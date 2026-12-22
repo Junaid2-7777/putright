@@ -12,23 +12,24 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 
 from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, Response
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from .engine import BROKEN, Release, first_check, import_threads, look_up_moves, mend, reported, retest
+from .engine import Release, first_check, import_threads, look_up_moves, mend, reported, retest
 from .lab import LabDown
 from .libraries import LIBRARIES
 from .message import supplied
+from .pace import URGENT
 from .record import RECORDS, record
-from .repair import Answered, answer
+from .repair import Answered, CannotAnswer, answer
 from .replay import load
 from .settings import ROOT
 from .store import Store, now
 from .tracing import start as start_tracing
 
 PAGES = Path(__file__).parent / "pages"
-QUESTIONS_PER_HOUR = 8
+QUESTIONS_PER_HOUR, QUESTIONS_PER_HOUR_FROM_ALL = 8, 60
 
 
 class Ask(BaseModel):
@@ -42,6 +43,10 @@ class Version(BaseModel):
 class Report(BaseModel):
     note: str = Field(min_length=3, max_length=1000)
     version: str
+
+
+class SentBack(BaseModel):
+    note: str = Field(min_length=3, max_length=600)
 
 
 class Approval(BaseModel):
@@ -61,13 +66,15 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index") -
         store.event("tracing", f"Traces go to {start_tracing()}.")
         if store.one("select 1 from answers where status='unchecked'"):
             background(run_first_check())
+        carry_on()
         yield
 
     app = FastAPI(title="Putright", docs_url=None, redoc_url=None, lifespan=life)
     jobs: dict[str, dict] = {}
-    work = {"running": "", "checked": {}, "steps": {}}
+    work = {"running": "", "checked": {}, "steps": {}, "again": []}  # again: answers whose repair a person sent back
     keep: set[asyncio.Task] = set()
-    slots = asyncio.Semaphore(3)
+    # People who are waiting on the page never queue behind a long run of repairs.
+    repairing, visiting = asyncio.Semaphore(3), asyncio.Semaphore(2)
     app.state.store = store
     if not store.get("release"):
         store.put("release", start)
@@ -104,8 +111,15 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index") -
         key = os.getenv("PUTRIGHT_DESK_KEY", "")
         given = request.headers.get("x-desk-key") or request.query_params.get("key") or request.cookies.get("desk") or ""
         local = request.client is not None and request.client.host in ("127.0.0.1", "::1", "testclient") and not request.headers.get("x-forwarded-for")
-        if not (secrets.compare_digest(given, key) if key else local):
+        if not (secrets.compare_digest(given.encode(), key.encode()) if key else local):
             raise HTTPException(403, "The desk is for the operator.")
+
+    @app.middleware("http")
+    async def always_current(request: Request, call_next) -> Response:
+        """Browsers ask again before reusing a page, so nobody sees an old page beside new data."""
+        response = await call_next(request)
+        response.headers.setdefault("cache-control", "no-cache")
+        return response
 
     @app.get("/")
     def ask_page() -> FileResponse:
@@ -125,16 +139,21 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index") -
     app.mount("/pages", StaticFiles(directory=PAGES), name="pages")
 
     @app.get("/desk", dependencies=[Depends(operator)])
-    def desk_page(request: Request) -> FileResponse:
-        page = FileResponse(PAGES / "desk.html")
+    def desk_page(request: Request) -> Response:
+        """A key in the address moves into a cookie, so it does not stay in the address bar or in a shared link."""
         if key := request.query_params.get("key"):
-            page.set_cookie("desk", key, httponly=True, samesite="strict")
-        return page
+            page = RedirectResponse("/desk", status_code=303)
+            page.set_cookie("desk", key, httponly=True, samesite="strict", secure=request.url.scheme == "https")
+            return page
+        return FileResponse(PAGES / "desk.html")
 
     @app.post("/api/ask")
     async def ask(body: Ask, who: str = Depends(person)) -> dict:
-        recent = [j for j in jobs.values() if j["person"] == who and time.time() - j["began"] < 3600]
-        if len(recent) >= QUESTIONS_PER_HOUR:
+        for old in [k for k, j in jobs.items() if time.time() - j["began"] > 3600 and j["state"] != "working"]:
+            del jobs[old]
+        if len(jobs) >= QUESTIONS_PER_HOUR_FROM_ALL:
+            raise HTTPException(429, "Many people are asking right now. Please try again in a while.")
+        if sum(j["person"] == who for j in jobs.values()) >= QUESTIONS_PER_HOUR:
             raise HTTPException(429, "That is a lot of questions for one hour. Please try again later.")
         job = {"id": uuid.uuid4().hex[:10], "person": who, "question": body.question, "began": time.time(), "steps": [], "state": "working", "reason": ""}
         jobs[job["id"]] = job
@@ -143,7 +162,8 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index") -
 
     async def run_question(job: dict) -> None:
         version = store.get("release")
-        async with slots:
+        URGENT.set(True)
+        async with visiting:
             try:
                 out = await answer(job["question"], lab(version), watch=job["steps"].append)
             except LabDown:
@@ -154,8 +174,10 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index") -
                 job.update(state="failed", reason="Something went wrong on our side. Your question was not answered.")
                 return
         if not isinstance(out.result, Answered) or out.proof is None:
-            job.update(state="failed", reason=out.result.reason)
-            store.event("declined", "A question was declined because no answer could be proven.")
+            off_topic = isinstance(out.result, CannotAnswer) and out.result.off_topic
+            # Fixed words only. What the model says about its own failure is for the operator, not for the person.
+            job.update(state="failed", reason=f"I only answer questions about using {LIBRARIES[library].name}." if off_topic else f"I could not prove an answer on {version}, so I am not giving you one.")
+            store.event("declined", "A question was not about this library." if off_topic else f"No answer could be proven for a question. The agent said: {out.result.reason[:200]}")
             return
         r = out.result
         store.add_answer(id=job["id"], source="live", person=job["person"], question=job["question"], body="\n".join([r.explanation, "", "```python", r.code, "```", *supplied(out.proof.expects)]), answered=now()[:10], release=version,
@@ -192,8 +214,9 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index") -
         return {"ok": True}
 
     async def run_report(row: dict, body: Report) -> None:
+        URGENT.set(True)
         try:
-            async with slots:
+            async with visiting:
                 before, after = lab(row["release"]), lab(body.version)
                 await asyncio.gather(asyncio.to_thread(before.ready), asyncio.to_thread(after.ready))
                 await reported(store, row, body.note, Release(before, after, releases[body.version], datetime.now(UTC).date()), work["steps"][row["id"]].append)
@@ -207,7 +230,7 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index") -
         repairs = store.rows("""select r.id,r.answer,r.method,r.status,r.action,r.action_reason,r.approval,r.reason,r.after_release,a.person,a.source,a.answered,substr(a.question,1,140) as question,
           (select seen from deliveries d where d.repair=r.id) as seen, (select sent from deliveries d where d.repair=r.id) as sent from repairs r join answers a on a.id=r.answer where r.after_release=? or (r.approval='waiting' and r.status='repaired') or r.method='none' order by a.source desc, r.id""", store.get("release"))  # fmt: skip
         return {"package": about.package, "release": store.get("release"), "releases": list(releases), "work": work, "repairs": repairs,
-                "pending": store.rows("select id,person,source,answered,substr(question,1,140) as question from answers a where status='broken' and not exists(select 1 from repairs r where r.answer=a.id and r.after_release=(select value from settings where key='release')) order by source desc, answered desc"),
+                "pending": [{k: b[k] for k in ("id", "person", "source", "answered")} | {"question": b["question"][:140]} for b in unfinished()],
                 "cells": store.rows("select id,status,source,answered from answers order by answered,rowid"), "events": store.rows("select * from events order by id desc limit 12")}  # fmt: skip
 
     @app.get("/api/answer/{answer_id}", dependencies=[Depends(operator)])
@@ -225,6 +248,8 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index") -
         current = store.get("release")
         if work["running"]:
             raise HTTPException(409, "A re-test is already running.")
+        if work["again"]:
+            raise HTTPException(409, "The agent is still working on a repair you sent back.")
         if body.version not in releases or list(releases).index(body.version) <= list(releases).index(current):
             raise HTTPException(400, "Choose a later release.")
         if waiting := store.one("select count(*) as n from repairs where approval='waiting' and status='repaired'")["n"]:
@@ -233,16 +258,44 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index") -
         background(run_release(current, body.version))
         return {"ok": True}
 
-    async def run_release(old: str, new: str) -> None:
+    def before_this(version: str) -> str:
+        return list(releases)[max(list(releases).index(version) - 1, 0)]
+
+    def carry_on() -> None:
+        """Pick up what a restart cut short: a re-test, the repairs after it, or a person's report."""
+        here, left = store.get("release"), unfinished()
+        if cut := store.get("retesting"):
+            work["running"] = f"Re-testing on {cut}"
+            background(run_release(here, cut))
+        elif any(b["tested_on"] == here for b in left):
+            store.event("resumed", f"The app restarted during the repairs for {here}. Carrying on.")
+            work["running"] = "Carrying on with the repairs"
+            background(run_release(store.get("release_before") or before_this(here), here, retested=True))
+        for b in left:
+            if b["source"] == "live" and b["tested_on"] != here and not cut:
+                work["steps"][b["id"]] = []
+                background(run_report(b, Report(note="(sent before a restart)", version=b["tested_on"])))
+
+    def unfinished() -> list[dict]:
+        """Broken answers with no repair yet. A person can report a break on a release not loaded here, so a repair for a later release counts as well."""
+        order = list(releases)
+        handled = {r["answer"] for r in store.rows("select answer, after_release from repairs") if order.index(r["after_release"]) >= order.index(store.get("release"))}
+        return [b for b in store.rows("select a.*, (select release from results r where r.answer=a.id order by r.id desc limit 1) as tested_on from answers a where status='broken' order by source desc, answered desc") if b["id"] not in handled]
+
+    async def run_release(old: str, new: str, retested: bool = False) -> None:
         try:
             before, after = lab(old), lab(new)
             await asyncio.gather(asyncio.to_thread(before.ready), asyncio.to_thread(after.ready))
-            store.event("release", f"Release {new} arrived.")
             today = date.fromisoformat(releases[new])
             release = Release(before, after, releases[new], today)
-            await asyncio.to_thread(retest, store, release, lambda a, v: work["checked"].__setitem__(a["id"], v))
-            store.put("release", new)
-            broken = store.rows("select a.* from answers a where a.status=? order by a.source desc, a.answered desc", BROKEN)
+            if not retested:
+                store.event("release", f"Release {new} arrived.")
+                store.put("retesting", new)
+                await asyncio.to_thread(retest, store, release, lambda a, v: work["checked"].__setitem__(a["id"], v))
+                store.put("release_before", old)
+                store.put("release", new)
+                store.put("retesting", "")
+            broken = [b for b in unfinished() if b["tested_on"] == new]
             known: dict = {}
             details = {b["id"]: json.loads(store.one("select detail from results where answer=? order by id desc", b["id"])["detail"]) for b in broken}
             if names := sorted({tuple(p) for d in details.values() for p in d["gone"]}):
@@ -253,7 +306,8 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index") -
             work["running"] = f"Repairing {len(broken)} answers"
 
             async def one(row: dict) -> None:
-                async with slots:
+                async with repairing:
+                    URGENT.set(row["source"] == "live")
                     steps = work["steps"].setdefault(row["id"], [])
                     # Live answers were given on the real calendar, history on the replay's calendar.
                     when = release if row["source"] == "history" else Release(before, after, release.published, datetime.now(UTC).date())
@@ -281,6 +335,34 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index") -
         for row in ready:
             store.approve(row["id"])
         return {"approved": len(ready)}
+
+    @app.post("/api/again/{repair_id}", dependencies=[Depends(operator)])
+    async def again(repair_id: int, body: SentBack) -> dict:
+        """The operator says what is wrong with a repair, and the agent tries once more through the same gate."""
+        found = store.one("select r.*, a.source from repairs r join answers a on a.id=r.answer where r.id=?", repair_id)
+        if not found or found["approval"] != "waiting" or found["after_release"] not in releases:
+            raise HTTPException(409, "This repair is not waiting for a decision.")
+        if found["answer"] in work["again"]:
+            raise HTTPException(409, "The agent is already working on this one.")
+        work["again"].append(found["answer"])
+        work["steps"][found["answer"]] = []
+        store.event("sent back", f"The operator sent a repair back: {body.note}", found["answer"])
+        background(run_again(found, body.note))
+        return {"ok": True}
+
+    async def run_again(found: dict, note: str) -> None:
+        URGENT.set(True)
+        try:
+            async with visiting:
+                row = store.one("select * from answers where id=?", found["answer"])
+                detail = json.loads(store.one("select detail from results where answer=? and release=? order by id desc", found["answer"], found["after_release"])["detail"])
+                before, after = lab(found["before_release"]), lab(found["after_release"])
+                today = date.fromisoformat(releases[found["after_release"]]) if found["source"] == "history" else datetime.now(UTC).date()
+                await mend(store, row, detail, Release(before, after, releases[found["after_release"]], today), watch=work["steps"][found["answer"]].append, note=note)
+        except Exception as error:
+            store.event("error", f"The second try stopped: {type(error).__name__}: {str(error)[:200]}", found["answer"])
+        finally:
+            work["again"].remove(found["answer"])
 
     @app.post("/api/decline/{repair_id}", dependencies=[Depends(operator)])
     def decline(repair_id: int) -> dict:

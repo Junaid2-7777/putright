@@ -1,4 +1,6 @@
 """Fast tests: no Docker, no network, no model."""
+import asyncio
+import time
 from datetime import date
 
 import pytest
@@ -63,14 +65,14 @@ def test_best_path_stays_close_to_what_the_person_used():
 class FakeLab:
     root, roots, family, version = "lib.core", ("lib",), (), "2.0"
 
-    def __init__(self, lines=(), ok=True):
-        self.lines, self.ok = lines, ok
+    def __init__(self, lines=(), ok=True, model_calls=0):
+        self.lines, self.ok, self.model_calls = lines, ok, model_calls
 
     def probe(self, pairs):
         return dict.fromkeys(pairs, "ok")
 
     def run(self, code, stub=False):
-        return {"ok": self.ok, "error": "boom", "printed": "", "lines": list(self.lines), "model_calls": 0}
+        return {"ok": self.ok, "error": "boom", "printed": "", "lines": list(self.lines), "model_calls": self.model_calls}
 
 
 GOOD = "from lib.core import A\na = A()"
@@ -83,8 +85,12 @@ GOOD = "from lib.core import A\na = A()"
     (GOOD, "import sys\nsys.modules['lib'] = 1", "assert a", "sys.modules"),
     (GOOD, "from unittest.mock import patch", "assert a", "Do not patch"),
     (GOOD, "exec('x = 1')", "assert a", "exec"),
-    ("from lib.core import A\na = A('stub reply')", "", "assert a", "test stand-in"),
+    ("from lib.core import A\na = A('stub reply')", "", "assert a", "speaks of the test"),
     ("from lib.core import MockThing\na = MockThing()", "", "assert a", "pretends"),
+    ("from lib.core import A\n# uses the stand-in from setup\na = A()", "", "assert a", "speaks of the test"),
+    ("from lib.core import A\na = A(client=A().client)", "", "assert a", "somewhere else"),
+    ("from lib.core import A\na = A(api_key='test')", "", "assert a", "made-up key"),
+    ("import os\nfrom lib.core import A\nos.environ['OPENAI_API_KEY'] = 'abc'\na = A()", "", "assert a", "made-up key"),
     (GOOD + "\nA.run = 1", "", "assert a", "attribute of a class"),
     (GOOD, "try:\n    pass\nexcept Exception:\n    pass", "assert a", "try/except"),
     ("from lib.core import A, B\na = A()", "", "assert a", "never uses"),
@@ -111,21 +117,62 @@ def test_setup_may_import_the_same_library_name():
     assert prove(GOOD, "from lib.core import A", "assert a", FakeLab([1, 2, 3, 4]), []).kind == "ran"
 
 
+def paced(*sent, **limits):
+    pacer = Pacer(**limits)
+    pacer.base.executemany("insert into sent values(?, ?)", sent)
+    return pacer
+
+
 def test_the_pacer_waits_when_full_or_blocked():
-    pacer = Pacer(per_minute=2)
-    pacer.sent.extend([100.0, 110.0])
+    pacer = paced((100.0, 0), (110.0, 0), per_minute=2)
     assert pacer.delay(120.0) == 40.0
     assert pacer.delay(161.0) == 0.0
-    pacer.blocked_until = 200.0
+    pacer.base.execute("update blocked set until = 200")
     assert pacer.delay(170.0) == 30.0
 
 
 def test_the_pacer_keeps_inside_the_token_limit():
-    pacer = Pacer(tokens_per_minute=100)
-    pacer.used.extend([(100.0, 60), (110.0, 30)])
+    pacer = paced((100.0, 60), (110.0, 30), tokens_per_minute=100)
     assert pacer.delay(120.0, 10) == 0.0
     assert pacer.delay(120.0, 50) == 40.0
     assert pacer.delay(120.0, 95) == 50.0
+
+
+def test_work_nobody_waits_for_leaves_room_for_visitors():
+    pacer = paced(*((100.0 + n, 0) for n in range(8)), per_minute=10)
+    assert pacer.delay(120.0, urgent=False) == 40.0 and pacer.delay(120.0, urgent=True) == 0.0
+
+
+def test_two_programs_share_one_limit(tmp_path):
+    one, two = (Pacer(per_minute=2, kept_back=0, shared=tmp_path / "pace.db") for _ in range(2))
+    asyncio.run(one.turn(5))
+    asyncio.run(two.turn(5))
+    assert one.spent() == two.spent() == (2, 10) and one.delay(time.time()) > 50
+    two.block(80)
+    assert one.delay(time.time()) > 70
+
+
+AGENT = "from lib.core import Agent, Tool\nfrom lib.llms.openai import OpenAI\ndef add(a, b):\n    return a + b\ntool = Tool(fn=add)\nagent = Agent(tools=[tool], llm=OpenAI())\n"
+
+
+@pytest.mark.parametrize("by_hand", ["tool.call(1, 2)", "add(1, 2)"])
+def test_the_gate_refuses_a_tool_run_by_hand(by_hand):
+    code, lab = AGENT + f"out = {by_hand}", FakeLab(range(1, 20), model_calls=1)
+    with pytest.raises(Rejected, match="by hand"):
+        prove(code, "", "assert out", lab, [])
+    assert prove(code, "", "assert out", lab, [], old=f"Try {by_hand}").kind == "ran", "the old answer did it too"
+
+
+def test_the_gate_refuses_a_model_that_is_set_up_and_never_called():
+    code = AGENT + "out = agent.run('add 1 and 2')"
+    with pytest.raises(Rejected, match="nothing ever calls it"):
+        prove(code, "", "assert out", FakeLab(range(1, 20)), [])
+    assert prove(code, "", "assert out", FakeLab(range(1, 20), model_calls=2), []).kind == "ran"
+
+
+def test_a_rule_added_later_does_not_make_an_old_answer_look_broken():
+    code = AGENT + "out = add(1, 2)  # uses the stand-in from setup"
+    assert prove(code, "", "assert out", FakeLab(range(1, 20)), [], fresh=False).kind == "ran"
 
 
 def test_the_gate_refuses_code_that_never_ran():

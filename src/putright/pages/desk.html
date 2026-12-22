@@ -45,13 +45,17 @@ function kind(cell, data, byAnswer) {
 function act(r) {
   if (r.approval === 'approved') return ['done', r.sent ? (r.seen ? 'Correction sent and seen' : 'Correction sent') : r.action === 'tell' ? 'Approved. Not sent: this person is from public history' : 'Stored answer corrected, nobody messaged']
   if (r.approval === 'declined') return ['done', 'Declined']
+  if (r.again) return ['', 'Trying again with your note']
   return {tell: ['tell', 'Tell this person'], 'correct quietly': ['', 'Correct quietly, no message'], 'needs a person': ['person', 'Needs a person']}[r.action] || ['', r.action]
 }
 async function refresh() {
-  const data = await get('/api/desk'), byAnswer = new Map(data.repairs.map(r => [r.answer, r]))
+  const data = await get('/api/desk')
+  for (const r of data.repairs) r.again = data.work.again.includes(r.answer)
+  const byAnswer = new Map(data.repairs.map(r => [r.answer, r]))
   $('release').textContent = data.package + ' ' + data.release
   const busy = data.work.running
-  $('headline').textContent = busy || (data.repairs.length ? `${data.repairs.length} answers broke on ${data.release}` : `${data.cells.length} answers on record for ${data.release}`)
+  const broke = data.repairs.filter(r => r.after_release === data.release && r.method !== 'none').length
+  $('headline').textContent = busy || (broke ? `${broke} answer${broke === 1 ? '' : 's'} broke on ${data.release}` : `${data.cells.length} answers on record for ${data.release}`)
   const later = data.releases.slice(data.releases.indexOf(data.release) + 1)
   if ($('next').dataset.for !== data.release) { $('next').replaceChildren(...later.map(v => el('option', '', v))); $('next').dataset.for = data.release }
   $('go').disabled = !!busy
@@ -87,7 +91,7 @@ async function refresh() {
   $('log').replaceChildren(...data.events.map(e => el('p', '', `${new Date(e.at).toLocaleTimeString()}  ${e.text}`)))
   if (chosen) {
     const repair = byAnswer.get(chosen), key = JSON.stringify([chosen, repair, (data.work.steps[chosen] || []).length])
-    if (key !== shown && !($('panel').contains(document.activeElement) && document.activeElement.tagName === 'TEXTAREA')) { shown = key; draw(await get('/api/answer/' + chosen), data.work.steps[chosen] || []) }
+    if (key !== shown && !($('panel').contains(document.activeElement) && document.activeElement.tagName === 'TEXTAREA')) { shown = key; draw(await get('/api/answer/' + chosen), data.work.steps[chosen] || [], repair?.again) }
   }
 }
 function codeOf(text) { return [...text.matchAll(/```(?:python|py)?[^\n]*\n([\s\S]*?)```/g)].map(m => m[1].trimEnd()).join('\n\n') || text }
@@ -97,7 +101,7 @@ function marked(code, other, cls) {
   pre.append(box); return pre
 }
 function column(title, node) { const d = el('div'); d.append(el('h3', '', title), node); return d }
-function draw(a, live) {
+function draw(a, live, again) {
   const panel = $('panel'), r = a.repairs.at(-1), was = codeOf(a.original_body || a.body), parts = []
   const check = a.results.at(-1)
   parts.push(el('p', 'question', a.question.split('\n')[0]))
@@ -106,6 +110,7 @@ function draw(a, live) {
     if (live.length) parts.push(steps(live))
     panel.replaceChildren(...parts); return
   }
+  if (again) { parts.push(el('p', 'verdict', 'The agent is trying again with your note.'), steps(live)); panel.replaceChildren(...parts); return }
   parts.push(el('p', 'verdict', r.action_reason))
   if (r.status === 'repaired') {
     const pair = el('div', 'pair'); pair.append(column(`What the bot said, for ${a.original_release || a.release}`, marked(was, r.code, 'gone')), column(`Proven for ${r.after_release}`, marked(r.code, was, 'fresh'))); parts.push(pair)
@@ -128,9 +133,18 @@ function draw(a, live) {
     yes.onclick = async () => { yes.disabled = true; try { await send('/api/approve/' + r.id, {message: box.value}) } catch (e) { $('problem').textContent = e.message } shown = ''; box.blur(); refresh() }
     no.onclick = async () => { await send('/api/decline/' + r.id); shown = ''; refresh() }
     row.append(yes, no); if (a.source !== 'live' && r.action === 'tell') row.append(el('small', '', 'This person is from public history. Nothing will be posted to GitHub.'))
-    parts.push(label, box, row)
-  } else if (r.approval !== 'waiting') parts.push(el('p', 'do done', act({...r, sent: r.approval === 'approved' && a.source === 'live' && r.action === 'tell'})[1]))
+    parts.push(label, box, row, sendBack(r))
+  } else if (r.approval === 'waiting') parts.push(sendBack(r))
+  else parts.push(el('p', 'do done', act({...r, sent: r.approval === 'approved' && a.source === 'live' && r.action === 'tell'})[1]))
   panel.replaceChildren(...parts)
+}
+function sendBack(r) {
+  const box = el('details', 'back'), form = el('form'), note = el('textarea'), row = el('div', 'actions')
+  note.rows = 2; note.required = true; note.minLength = 3; note.maxLength = 600; note.placeholder = 'For example: run the agent instead of calling the tool yourself.'
+  note.setAttribute('aria-label', 'What is wrong with this repair')
+  row.append(el('button', 'plain', 'Send back')); form.append(note, row); box.append(el('summary', '', 'Send back to the agent with a note'), form)
+  form.onsubmit = async event => { event.preventDefault(); try { await send('/api/again/' + r.id, {note: note.value}) } catch (e) { $('problem').textContent = e.message } note.blur(); shown = ''; refresh() }
+  return box
 }
 function steps(list) {
   const ol = el('ol', 'steps')

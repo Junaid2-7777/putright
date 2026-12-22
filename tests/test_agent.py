@@ -1,0 +1,110 @@
+"""The agent's rules with a scripted model and a fake lab: no network, no key, no Docker."""
+import asyncio
+
+import pytest
+from pydantic_ai.messages import ModelResponse, ToolCallPart
+from pydantic_ai.models.function import FunctionModel
+
+from putright import repair
+from putright.proof import Proof, Rejected
+
+
+class FakeLab:
+    package, root, roots, family, version, model = "lib", "lib.core", ("lib",), (), "1", 'Model("x")'
+
+
+GOOD = {"code": "from lib.core import A\na = A()", "check": "assert a", "explanation": "Use A.", "evidence": []}
+
+
+def script(monkeypatch, *calls):
+    """Make the model reply with these tool calls, in order. The last one repeats."""
+    asked, offered = [], []
+
+    def respond(messages, info):
+        offered.append({t.name for t in info.output_tools})
+        name, arguments = calls[min(len(asked), len(calls) - 1)]
+        asked.append(name)
+        return ModelResponse(parts=[ToolCallPart(name, arguments)])
+
+    monkeypatch.setattr(repair, "model", lambda _="": FunctionModel(respond))
+    monkeypatch.setattr(repair, "prove", lambda *_: Proof("ran", "1", 2, 0, []))
+    asked_and_offered[id(asked)] = offered
+    return asked
+
+
+asked_and_offered = {}
+JUNK = ("cannot_answer", {"off_topic": False, "reason": "placeholder"})
+
+
+def test_giving_up_before_trying_is_refused(monkeypatch):
+    asked = script(monkeypatch, JUNK, JUNK, ("answered", GOOD))
+    out = asyncio.run(repair.answer("How do I use A?", FakeLab()))
+    assert out.status == "answered" and out.proof and asked == ["cannot_answer", "cannot_answer", "answered"]
+
+
+def test_a_stuck_model_gets_one_clean_start_and_no_more(monkeypatch):
+    asked = script(monkeypatch, JUNK, JUNK, JUNK, JUNK, ("answered", GOOD))
+    assert asyncio.run(repair.answer("How do I use A?", FakeLab())).status == "answered" and len(asked) == 5
+    asked = script(monkeypatch, JUNK)
+    assert asyncio.run(repair.answer("How do I use A?", FakeLab())).status == "not answered" and len(asked) == 8
+
+
+@pytest.mark.parametrize("reason", ["This is about the weather.", "placeholder"])
+def test_a_question_about_something_else_is_declined_at_once(monkeypatch, reason):
+    asked = script(monkeypatch, ("cannot_answer", {"off_topic": True, "reason": reason}))
+    out = asyncio.run(repair.answer("What is the weather?", FakeLab()))
+    assert out.status == "not answered" and out.result.off_topic and len(asked) == 1
+
+
+class ReadableLab(FakeLab):
+    def names(self):
+        return {}
+
+
+def test_giving_up_is_not_on_offer_once_the_lookups_are_spent(monkeypatch):
+    asked = script(monkeypatch, *[("search", {"word": "A"})] * 14, ("answered", GOOD))
+    assert asyncio.run(repair.answer("How do I use A?", ReadableLab())).status == "answered"
+    offered = asked_and_offered[id(asked)]
+    assert offered[0] == {"answered", "cannot_answer"} and offered[-1] == {"answered"}
+
+
+EMPTY = ("answered", {**GOOD, "code": "x"})
+
+
+def test_empty_submissions_end_the_conversation_and_a_clean_one_begins(monkeypatch):
+    asked = script(monkeypatch, EMPTY, EMPTY, ("answered", GOOD))
+    out = asyncio.run(repair.answer("How do I use A?", FakeLab()))
+    assert out.status == "answered" and len(asked) == 3
+    asked = script(monkeypatch, EMPTY)
+    assert asyncio.run(repair.answer("How do I use A?", FakeLab())).status == "not answered" and len(asked) == 4
+
+
+def test_a_repair_gets_the_same_clean_start(monkeypatch):
+    done = {**GOOD, "code": "from lib.core import B\nb = B()  # B replaces the class that was removed", "check": "assert b"}
+    script(monkeypatch, ("repaired", {**done, "code": "x"}), ("repaired", {**done, "code": "x"}), ("repaired", done))
+    monkeypatch.setattr(repair, "briefing", lambda case: "")
+    out = asyncio.run(repair.repair(repair.Case("q", "a", [("lib.core", "A")], FakeLab(), FakeLab())))
+    assert out.status == "repaired" and [s["ok"] for s in out.steps] == [False, False, True]
+
+
+def test_after_an_empty_submission_the_agent_may_say_the_feature_is_gone(monkeypatch):
+    why = "Release 2 has no question generator any more. I searched for question, dataset and pairs."
+    asked = script(monkeypatch, ("repaired", {**GOOD, "code": "x"}), ("cannot_repair", {"reason": "placeholder"}), ("cannot_repair", {"reason": why}), ("repaired", {**GOOD, "code": "x"}))
+    monkeypatch.setattr(repair, "briefing", lambda case: "")
+    out = asyncio.run(repair.repair(repair.Case("q", "a", [("lib.core", "A")], FakeLab(), FakeLab())))
+    offered = asked_and_offered[id(asked)]
+    assert offered[0] == {"repaired"} and offered[1] == {"repaired", "cannot_repair"}
+    assert out.status == "needs a person" and out.result.reason == why and len(asked) == 5  # the clean start got stuck, so the first reason stands
+
+
+def test_a_real_failure_is_not_repeated(monkeypatch):
+    done = {**GOOD, "code": "from lib.core import B\nb = B()  # B replaces the class that was removed", "check": "assert b"}
+    asked = script(monkeypatch, ("repaired", done), ("cannot_repair", {"reason": "B needs a key that nobody has."}))
+
+    def failed(*_):
+        raise Rejected("it failed on 1", tested=True)
+
+    monkeypatch.setattr(repair, "prove", failed)
+    monkeypatch.setattr(repair, "briefing", lambda case: "")
+    out = asyncio.run(repair.repair(repair.Case("q", "a", [("lib.core", "A")], FakeLab(), FakeLab())))
+    assert out.status == "needs a person" and out.result.reason.startswith("B needs") and asked == ["repaired", "cannot_repair"]

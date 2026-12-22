@@ -99,24 +99,6 @@ def test_a_reviewer_objection_gets_one_more_try_and_no_more(world, monkeypatch):
     assert len(seen) == 2 and row["status"] == "needs a person" and "It never searches." in row["reason"]
 
 
-def test_a_stuck_agent_gets_one_clean_start_but_a_real_failure_is_not_repeated(world, monkeypatch):
-    from putright.repair import CannotRepair, Outcome
-
-    store, release = world
-    monkeypatch.setattr(engine, "find_move", lambda *_: None)
-    for ran_something, tries in ((False, 2), (True, 1)):
-        seen = []
-
-        async def repair(case, *_, seen=seen, ran_something=ran_something):
-            seen.append(case.lookups_left)
-            case.lookups_left, case.tested = 0, ran_something
-            return Outcome("needs a person", CannotRepair(reason="stuck"), None, [], 1.0, 10)
-
-        monkeypatch.setattr(engine, "repair", repair)
-        row = asyncio.run(engine.mend(store, store.one("select * from answers where id='broke'"), {"gone": [OLD]}, release))
-        assert seen == [14] * tries and row["status"] == "needs a person" and row["reason"] == "stuck"
-
-
 def test_the_proof_becomes_the_check_for_the_next_release(world):
     store, release = world
     asyncio.run(engine.mend(store, store.one("select * from answers where id='broke'"), {"gone": [OLD]}, release))
@@ -148,3 +130,37 @@ def test_a_silent_reviewer_does_not_withdraw_its_objection(world, monkeypatch):
     monkeypatch.setattr(engine, "review", review)
     row = asyncio.run(engine.mend(store, store.one("select * from answers where id='broke'"), {"gone": [OLD]}, release))
     assert row["status"] == "needs a person" and "It never searches." in row["reason"]
+
+
+def test_a_moved_import_in_code_we_ran_before_is_run_again_and_the_message_says_so(world):
+    store, release = world
+    store.add_answer(id="ran", source="live", person="ran", question="q", body=f"```python\n{CODE}\n```", answered="2025-07-20", release="1", check_kind="proof",
+                     check={"code": CODE + "\ny = [x, mine]", "setup": "mine = 1", "check": "assert y"}, thread_open=True)  # fmt: skip
+    row = asyncio.run(engine.mend(store, store.one("select * from answers where id='ran'"), {"gone": [OLD]}, release))
+    assert row["status"] == "repaired" and row["method"] == "lookup" and row["proof"]["kind"] == "ran"
+    assert "I ran this on 2" in row["message"] and "did not run" not in row["message"] and "from your own project: `mine`" in row["message"]
+
+
+def test_a_note_from_the_desk_goes_to_the_agent_with_the_repair_it_is_about(world, monkeypatch):
+    from putright.proof import Proof
+    from putright.repair import Outcome, Repaired
+
+    store, release = world
+    broke, seen = store.one("select * from answers where id='broke'"), []
+    first = asyncio.run(engine.mend(store, broke, {"gone": [OLD]}, release))
+    assert first["method"] == "lookup"
+
+    async def repair(case):
+        seen.append(case)
+        return Outcome("repaired", Repaired(code="x = 2", check="assert x", explanation="Runs it.", evidence=[]), Proof("ran", "2", 1, 0, []), [], 1.0, 10)
+
+    async def review(*_):
+        return None
+
+    monkeypatch.setattr(engine, "repair", repair)
+    monkeypatch.setattr(engine, "review", review)
+    asyncio.run(engine.mend(store, broke, {"gone": [OLD]}, release, note="Run the agent."))
+    assert seen[0].objection == "Run the agent." and "support desk" in seen[0].objector and seen[0].proven_before[0]["code"] == first["code"]
+    now = store.rows("select method, code, approval from repairs where answer='broke'")
+    assert now == [{"method": "agent", "code": "x = 2", "approval": "waiting"}], "the second try replaces the first and still needs approval"
+

@@ -13,6 +13,7 @@ from opentelemetry.sdk.trace import ReadableSpan
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor, SpanExporter, SpanExportResult
 from opentelemetry.trace import Status, StatusCode
 
+from .runs import FORK_STEP, FORK_TRACE, record
 from .settings import ROOT
 
 KIND, INPUT, OUTPUT, SESSION = "gen_ai.span.kind", "input.value", "output.value", "session.id"
@@ -46,6 +47,7 @@ def start(path: Path = TRACES) -> str:
     provider = register(project_name="putright", project_type=ProjectType.OBSERVE, set_global_tracer_provider=True, verbose=False, batch=cloud, **own)
     if cloud:
         provider.add_span_processor(SimpleSpanProcessor(FileExporter(path)))
+    where += " and TrajectDB" if record(provider) else ""
     OpenAIInstrumentor().instrument(tracer_provider=provider)
     _started = True
     return where
@@ -63,6 +65,9 @@ class Span:
         self.span.set_attribute(OUTPUT, text(value))
         if not ok:
             self.span.set_status(Status(StatusCode.ERROR, text(value, 300)))
+
+    def forked_from(self, run: str, step: int) -> None:
+        self.span.set_attributes({FORK_TRACE: run, FORK_STEP: step})
 
     def score(self, name: str, passed: bool, why: str) -> None:
         """Attach a check result as an evaluation. It is measured by running code, not judged by a model."""

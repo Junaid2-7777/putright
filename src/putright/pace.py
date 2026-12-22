@@ -1,15 +1,20 @@
-"""Stay inside the model provider's limits. One pacer is shared by everything in the program."""
+"""Stay inside the model provider's limits. One pacer is shared by every program on this computer that uses the key."""
 from __future__ import annotations
 
 import asyncio
 import logging
 import re
+import sqlite3
 import time
-from collections import deque
+from contextvars import ContextVar
+from pathlib import Path
 
 import httpx
 
+from .settings import ROOT
+
 log = logging.getLogger("putright")
+URGENT: ContextVar[bool] = ContextVar("urgent", default=False)  # True while a person is waiting for the result
 
 
 class Pacer:
@@ -17,58 +22,63 @@ class Pacer:
 
     Measured on 23 December 2026 with Adaption: 25 requests per clock minute, and a block at 219,000 to 226,000 tokens a minute when
     the reserved reply (max_tokens) is counted in full, used or not. So the pacer counts what is reserved.
+    Work nobody is waiting for leaves a fifth of both limits free, so a visitor's question can start at once.
     """
 
-    def __init__(self, per_minute: int = 23, tokens_per_minute: int = 200_000, max_waits: int = 5):
-        self.per_minute, self.budget, self.max_waits = per_minute, tokens_per_minute, max_waits
-        self.sent: deque[float] = deque()
-        self.used: deque[tuple[float, int]] = deque()
-        self.blocked_until = 0.0
+    def __init__(self, per_minute: int = 23, tokens_per_minute: int = 200_000, max_waits: int = 5, shared: Path | None = None, kept_back: float = 0.2):
+        self.per_minute, self.budget, self.max_waits, self.kept_back = per_minute, tokens_per_minute, max_waits, kept_back
+        if shared:
+            shared.parent.mkdir(parents=True, exist_ok=True)
+        self.base = sqlite3.connect(shared or ":memory:", timeout=20, isolation_level=None, check_same_thread=False)
+        self.base.execute("create table if not exists sent(at real, tokens integer)")
+        self.base.execute("create table if not exists blocked(id integer primary key check(id=1), until real)")
+        self.base.execute("insert or ignore into blocked values(1, 0)")
 
-    def delay(self, now: float, size: int = 0) -> float:
-        while self.sent and now - self.sent[0] >= 60:
-            self.sent.popleft()
-        full = self.sent[0] + 60 - now if len(self.sent) >= self.per_minute else 0.0
-        while self.used and now - self.used[0][0] >= 60:
-            self.used.popleft()
-        spend, over = sum(n for _, n in self.used) + size, 0.0
-        for at, tokens in self.used:  # wait until enough old tokens are more than a minute old
-            if spend <= self.budget:
+    def delay(self, now: float, size: int = 0, urgent: bool = True) -> float:
+        """Seconds until a request of this size may go out."""
+        sent = self.base.execute("select at, tokens from sent where at > ? order by at", (now - 60,)).fetchall()
+        share = 1.0 if urgent else 1 - self.kept_back
+        most, budget = max(int(self.per_minute * share), 1), self.budget * share
+        full = sent[len(sent) - most][0] + 60 - now if len(sent) >= most else 0.0
+        spend, over = sum(n for _, n in sent) + size, 0.0
+        for at, tokens in sent:  # wait until enough old tokens are more than a minute old
+            if spend <= budget:
                 break
             spend, over = spend - tokens, at + 60 - now
-        return max(full, over, self.blocked_until - now, 0.0)
+        return max(full, over, self.base.execute("select until from blocked").fetchone()[0] - now, 0.0)
 
     async def turn(self, size: int = 0) -> None:
-        """Wait for room, then reserve it."""
-        while (wait := self.delay(time.monotonic(), size)) > 0:
+        """Wait for room, then reserve it. The lock keeps two programs from taking the same room."""
+        while True:
+            now = time.time()
+            self.base.execute("begin immediate")
+            try:
+                wait = self.delay(now, size, URGENT.get())
+                if wait <= 0:
+                    self.base.execute("delete from sent where at < ?", (now - 120,))
+                    self.base.execute("insert into sent values(?, ?)", (now, size))
+            finally:
+                self.base.execute("commit")
+            if wait <= 0:
+                return
             await asyncio.sleep(min(wait + 0.05, 3))
-        now = time.monotonic()
-        self.sent.append(now)
-        self.used.append((now, size))
 
-    def tokens(self) -> int:
-        """Tokens used in the last minute."""
-        now = time.monotonic()
-        while self.used and now - self.used[0][0] >= 60:
-            self.used.popleft()
-        return sum(n for _, n in self.used)
+    def spent(self) -> tuple[int, int]:
+        """Requests and tokens in the last minute."""
+        return self.base.execute("select count(*), coalesce(sum(tokens), 0) from sent where at > ?", (time.time() - 60,)).fetchone()
 
     def read(self, headers: httpx.Headers) -> None:
         """Follow the provider's own counter when it sends one. Its window ends at a clock time, not a minute after we began."""
         left, reset = headers.get("x-ratelimit-remaining"), headers.get("x-ratelimit-reset")
-        log.debug("remaining %s reset %s now %.0f status tokens %d requests %d", left, reset, time.time(), self.tokens(), len(self.sent))
+        log.debug("remaining %s reset %s now %.0f requests %d tokens %d", left, reset, time.time(), *self.spent())
         if left is not None and reset and left.isdigit() and reset.isdigit() and int(left) <= 1:
             self.block(min(max(int(reset) - time.time(), 0.0), 90.0) + 0.5)
 
     def block(self, seconds: float) -> None:
-        self.blocked_until = max(self.blocked_until, time.monotonic() + seconds)
-
-    @property
-    def waiting(self) -> int:
-        return round(max(self.blocked_until - time.monotonic(), 0))
+        self.base.execute("update blocked set until = max(until, ?)", (time.time() + seconds,))
 
 
-PACER = Pacer()
+PACER = Pacer(shared=ROOT / ".cache" / "pace.db")
 
 
 def reserved(body: bytes) -> int:
@@ -86,6 +96,6 @@ class PacedClient(httpx.AsyncClient):
                 return response
             text = (await response.aread()).decode("utf-8", "replace")
             asked = re.search(r"after (\d+) sec", text)
-            log.warning("provider limit reached after %d requests and %d tokens in the last minute; waiting (%s)", len(PACER.sent), PACER.tokens(), text[:160])
+            log.warning("provider limit reached after %d requests and %d tokens in the last minute; waiting (%s)", *PACER.spent(), text[:160])
             PACER.block(min(float(asked.group(1)) if asked else 30.0, 90.0) + 1)
         return response

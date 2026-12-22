@@ -1,0 +1,14 @@
+[Unit]
+Description=Putright
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+User=putright
+WorkingDirectory=/opt/putright
+ExecStart=/usr/local/bin/uv run --no-dev putright serve --port 8017 --db /opt/putright/.cache/live.db
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

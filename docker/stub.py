@@ -32,6 +32,29 @@ def arguments(schema, named=None):
     return {k: sample(props.get(k, {}), named) for k in schema.get("required", list(props))}
 
 
+def words(messages):
+    parts = [m.get("content") or "" for m in messages]
+    return "\n".join(p if isinstance(p, str) else "\n".join(x.get("text") or "" for x in p if isinstance(x, dict)) for p in parts)
+
+
+def asked_schema(text):
+    """The JSON schema an output parser wrote into the prompt. The last one counts, because an example often comes first."""
+    if "schema" not in text.lower() or "Thought:" in text:
+        return None
+    found, at = None, text.find("{")
+    while at != -1:
+        try:
+            value, end = json.JSONDecoder().raw_decode(text, at)
+        except ValueError:
+            value, end = None, at + 1
+        if isinstance(value, dict) and isinstance(value.get("properties"), dict):
+            found = value
+        at = text.find("{", end)
+    if not found and "{{" in text:  # LlamaIndex leaves the braces doubled
+        return asked_schema(text.replace("{{", "{").replace("}}", "}"))
+    return found
+
+
 def vector(text, size):
     seed = hashlib.sha256(json.dumps(text).encode()).digest()
     return [(seed[i % 32] - 127.5) / 128 for i in range(size)]
@@ -48,6 +71,8 @@ def reply(body):
     wanted = body.get("response_format") or {}
     if wanted.get("type") == "json_schema":
         return {"role": "assistant", "content": json.dumps(arguments(wanted["json_schema"].get("schema", {})))}, "stop"
+    if schema := asked_schema(words(messages)):
+        return {"role": "assistant", "content": json.dumps(arguments(schema))}, "stop"
     text = json.dumps(messages)
     if "action_input" in text:  # LangChain's JSON protocol
         tool = re.search(r"(?:one of|names?)(?::|\s|\\n)*\[?([\w-]+)", text)
@@ -58,7 +83,12 @@ def reply(body):
         if tool and "Action Input: test" not in text:
             return {"role": "assistant", "content": f"Thought: I should use a tool\nAction: {tool[1]}\nAction Input: test"}, "stop"
         return {"role": "assistant", "content": "Thought: I now know the final answer\nFinal Answer: stub reply"}, "stop"
-    if "Thought:" in text and "Action:" in text:
+    if "Thought:" in text and "Action:" in text:  # LlamaIndex's text protocol: use the first tool once, then answer
+        prompt, spoken = words(messages), words([m for m in messages if m.get("role") not in ("system", "developer")])
+        tool, args = re.search(r"Tool Name: *(\S+)", prompt), re.search(r"Tool Args: *(?=\{)", prompt)
+        if tool and args and "Observation:" not in spoken:
+            step = json.dumps(arguments(json.JSONDecoder().raw_decode(prompt, args.end())[0]))
+            return {"role": "assistant", "content": f"Thought: I need to use a tool to help me answer the question.\nAction: {tool[1]}\nAction Input: {step}"}, "stop"
         return {"role": "assistant", "content": "Thought: I can answer without using any more tools.\nAnswer: stub reply"}, "stop"
     return {"role": "assistant", "content": "stub reply"}, "stop"
 

@@ -69,6 +69,51 @@ def test_new_code_works_after(new):
     assert proof.kind == "ran" and proof.model_calls > 1
 
 
+REACT_OLD = """from llama_index.core.agent import ReActAgent
+from llama_index.core.tools import FunctionTool
+from llama_index.llms.openai import OpenAI
+def multiply(a: int, b: int) -> int:
+    \"\"\"Multiply two numbers.\"\"\"
+    return a * b
+agent = ReActAgent.from_tools([FunctionTool.from_defaults(fn=multiply)], llm=OpenAI(model="gpt-4o"))
+reply = agent.chat("2 x 3")"""
+REACT_NEW = """import asyncio
+from llama_index.core.agent import ReActAgent
+from llama_index.llms.openai import OpenAI
+def multiply(a: int, b: int) -> int:
+    \"\"\"Multiply two numbers.\"\"\"
+    return a * b
+agent = ReActAgent(tools=[multiply], llm=OpenAI(model="gpt-4o"))
+async def main():
+    return await agent.run("2 x 3")
+reply = asyncio.run(main())"""
+
+
+def test_a_text_agent_uses_its_tool_by_itself(old, new):
+    """If the stand-in never asked for the tool, the only way to run the tool's lines would be to call it by hand."""
+    assert prove(REACT_OLD, "", "assert 'stub reply' in str(reply)", old, []).model_calls == 2
+    assert prove(REACT_NEW, "", "assert reply.tool_calls[0].tool_name == 'multiply'", new, []).model_calls == 2
+
+
+def test_one_method_can_be_read(new):
+    assert "tools" in new.read("llama_index.core.agent.workflow", "AgentWorkflow.from_tools_or_functions")["signature"]
+
+
+def test_the_stand_in_answers_in_the_shape_a_prompt_asks_for(new):
+    code = """from llama_index.core.output_parsers import PydanticOutputParser
+from llama_index.core.program import LLMTextCompletionProgram
+from llama_index.llms.openai import OpenAI
+from pydantic import BaseModel
+
+class Joke(BaseModel):
+    setup: str
+    score: int
+
+program = LLMTextCompletionProgram.from_defaults(output_parser=PydanticOutputParser(Joke), prompt_template_str="Tell a joke.", llm=OpenAI(model="gpt-4o"))
+joke = program()"""
+    assert prove(code, "", "assert joke.score == 1", new, []).model_calls == 1
+
+
 @pytest.mark.parametrize(("name", "code", "setup", "check"), [
     ("still the removed class", WORKER, ADD, "assert reply"),
     ("an invented class", AGENT.replace("FunctionAgent", "ToolCallingAgent"), ADD, "assert reply"),

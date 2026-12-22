@@ -37,7 +37,8 @@ flowchart LR
   G -- refused, with the reason --> E
   G -- proven --> S[Second opinion]
   S --> W[Rules: tell, correct quietly, or ask a person]
-  W --> H[Operator approves]
+  W --> H[Operator decides]
+  H -- sent back with a note --> E
   H --> M[The person sees the correction]
   G -. the proof is kept as a test .-> B
 ```
@@ -48,12 +49,12 @@ flowchart LR
 4. **A gate that is not a model decides.** It runs the repair and refuses it unless every line really ran.
 5. **A second model from another maker** says whether the repair still does the job. If it objects, the agent hears why and gets one more try. If it still objects, a person takes over. It can never approve anything.
 6. **Plain rules decide who hears about it**, and give the reason in one sentence.
-7. **A person approves.** They may change the wording, but not the code that was proven. One correction is sent once, to one person.
+7. **A person decides.** They approve it, decline it, or send it back with a note, and the agent tries again through the same gate. They may change the wording, but not the code that was proven. One correction is sent once, to one person.
 8. **The correction becomes the new check**, so the next release tests it too. A person can also say "this did not work for me", which starts the same loop for one answer.
 
 ## How it avoids hallucination
 
-The model never decides what is true. It may only propose code, and the code is run against the real release before anyone sees it. The gate refuses invented classes, invented arguments, a faked library, hidden errors, lines that never ran, checks that check nothing, test text left in the code, and code riskier than the answer it corrects. We planted ten bad repairs against the real library, and all ten were refused ([`tests/test_lab.py`](tests/test_lab.py)). If nothing can be proven, Putright says so and passes the case to a person. The message to the person is filled in from checked facts, not written by a model, and it states what was not checked.
+The model never decides what is true. It may only propose code, and the code is run against the real release before anyone sees it. The gate refuses invented classes, invented arguments, a faked library, hidden errors, lines that never ran, checks that check nothing, pretend parts and test text left in the code, made-up keys, model calls sent somewhere else, a model that is set up and never called, a tool run by hand so its lines count, and code riskier than the answer it corrects. We planted ten bad repairs against the real library, and all ten were refused ([`tests/test_lab.py`](tests/test_lab.py)). If nothing can be proven, Putright says so and passes the case to a person. The message to the person is filled in from checked facts, not written by a model, and it states what was not checked.
 
 ## Results
 
@@ -79,6 +80,16 @@ LlamaIndex 0.13.0 removed whole features, so most answers had to be rewritten. W
 | Knows which of its repairs failed | Yes, 1 went to a person | No |
 
 Read this with care. Thirteen answers is a small set. Seven of them share a thread with an answer we used while building, and we had read two more threads before. The second model also takes part in Putright's own loop, which favours Putright in that row. The model alone was allowed 24,000 tokens for its reply, because with Putright's own limit of 7,000 it gave no reply 11 times out of 13. Every case is in [`evidence/repairs-0.13.0-locked.json`](evidence/repairs-0.13.0-locked.json).
+
+### What a passed gate does not tell you
+
+We then ran the whole app on LangChain 1.0.0, a library the agent had never worked on. The lookup repaired 445 of the 462 broken answers in about 25 seconds, and all 17 repairs the agent made passed the gate and the second model. We read those 17, and **6 were not fit to send**. They held test text, pretend embeddings, or an Azure model whose calls had been sent to OpenAI. The code ran, so the gate was satisfied.
+
+The gate now refuses all of that. On the next run the agent repaired 16 of 17 and passed one to a person. One of the 16 still had a step only the test needed, so we taught the stand-in model to answer in the shape a prompt asks for, which removes the reason for that step. The 12 held-back repairs above contain nothing of the kind.
+
+We also measured the second model. Shown 16 repairs paired with somebody else's question, it refused 14. That is useful, and it is not proof. This is why a person approves every repair the agent makes. The runs are in [`evidence/live-run-langchain-1.0.0-first.json`](evidence/live-run-langchain-1.0.0-first.json), [`evidence/live-run-langchain-1.0.0.json`](evidence/live-run-langchain-1.0.0.json) and [`evidence/second-model-check.json`](evidence/second-model-check.json).
+
+### The same proofs, run again
 
 Future AGI's evaluation kit ran all 12 Putright proofs again in fresh containers, and all 12 passed.
 
@@ -112,16 +123,18 @@ Then serve LangChain on its own port and ledger:
 uv run putright serve --library langchain --port 8018 --db langchain.db
 ```
 
-Re-test the history against a release without the web app:
+To put it on a server, see [`deploy/`](deploy/README.md).
+
+**Check our main number yourself, with no key.** This needs only Docker. It builds two sealed images and re-tests the 598 LangChain answers:
 
 ```bash
-uv run putright replay --before 0.12.52 --after 0.13.0 --answers data/year-2024.jsonl data/answers.jsonl --given-before 2025-07-30
+uv run putright replay --package langchain --before 0.3.27 --after 1.0.0 --answers data/langchain.jsonl --given-before 2025-10-17
 ```
 
 Tests:
 
 ```bash
-uv run pytest tests/test_rules.py tests/test_loop.py    # two seconds, no Docker or network
+uv run pytest tests/test_rules.py tests/test_loop.py tests/test_web.py tests/test_agent.py    # three seconds, no Docker or network
 uv run pytest tests/test_lab.py tests/test_lab_langchain.py   # two minutes, runs the real libraries in the sealed lab
 ```
 

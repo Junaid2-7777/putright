@@ -13,9 +13,10 @@ from .lab import Lab, LabDown, LabError
 from .message import moved, rewritten
 from .moves import Move, find_move, look_ahead
 from .proof import Rejected, prove
-from .repair import Case, Repaired, repair
+from .repair import Case, Repaired, fresh_start, repair
 from .review import review
 from .rewrite import apply
+from .runs import before_the_repair
 from .snippets import code_blocks, imports
 from .store import Store, now
 from .tracing import span
@@ -42,7 +43,7 @@ def check_answer(answer: dict, lab: Lab, known: dict | None = None) -> tuple[str
             return BROKEN, {"gone": gone}
         return (UNKNOWN if any(verdicts[p] == "unknown" for p in pairs) else FINE), {"gone": []}
     try:
-        prove(check["code"], check["setup"], check["check"], lab, [])
+        prove(check["code"], check["setup"], check["check"], lab, [], fresh=False)
         return FINE, {"gone": []}
     except LabError as error:
         return UNKNOWN, {"error": str(error)[-600:], "gone": []}
@@ -101,15 +102,16 @@ def look_up_moves(gone: list[tuple[str, str]], release: Release, known: dict | N
     return {p: known[p] for p in gone}
 
 
-async def mend(store: Store, answer: dict, detail: dict, release: Release, known: dict | None = None, watch=None, use_agent: bool = True) -> dict:
+async def mend(store: Store, answer: dict, detail: dict, release: Release, known: dict | None = None, watch=None, use_agent: bool = True, note: str = "") -> dict:
+    """note is what a person at the desk said about the last repair. It goes to the agent, and the result passes the same gate."""
     with span("put right one answer", "AGENT", {"answer": answer["id"], "removed": detail["gone"], "release": release.after.version}, session=answer["id"]) as s:
-        row = await _mend(store, answer, detail, release, known, watch, use_agent)
+        row = await _mend(store, answer, detail, release, known, watch, use_agent, note)
         s.output({k: row[k] for k in ("status", "method", "action", "action_reason", "reason")})
         s.score("repair_proven", row["status"] == "repaired", row["reason"] or "The proof gate passed.")
         return row
 
 
-async def _mend(store: Store, answer: dict, detail: dict, release: Release, known: dict | None, watch, use_agent: bool) -> dict:
+async def _mend(store: Store, answer: dict, detail: dict, release: Release, known: dict | None, watch, use_agent: bool, note: str) -> dict:
     """Try the lookup first. Call the agent only if a name has no certain new home, or if moving it does not make the code run."""
     gone = [tuple(p) for p in detail["gone"]]
     check = json.loads(answer["check_data"])
@@ -122,7 +124,7 @@ async def _mend(store: Store, answer: dict, detail: dict, release: Release, know
         with span("look up where imports went", "TOOL", gone) as s:
             moves = await asyncio.to_thread(look_up_moves, gone, release, known)
             s.output({f"{m}:{n}": move and f"{move.new[0]}:{move.new[1]}" for (m, n), move in moves.items()})
-    if gone and all(moves.values()):
+    if gone and all(moves.values()) and not note:
         found = [m for m in moves.values() if m]
         source = check["code"] if answer["check_kind"] == "proof" else "\n\n".join(b for b in code_blocks(answer["body"]) if _parses(b))
         code = apply(source, moves)
@@ -130,13 +132,20 @@ async def _mend(store: Store, answer: dict, detail: dict, release: Release, know
         try:
             if answer["check_kind"] == "proof":
                 proven = (await asyncio.to_thread(prove, code, check["setup"], check["check"], release.after, gone)).dict() | {"setup": check["setup"], "check": check["check"]}
-            row |= {"status": "repaired", "code": code, "proof": proven, "message": moved(package, version, found, code, on),
-                    "steps": [{"step": "look up", "about": f"{m.old[0]}:{m.old[1]} is now {m.new[0]}, {m.found}{' ' + m.package + ' ' + (m.package_version or '') if m.package else ''}", "ok": True} for m in found]}  # fmt: skip
+            row |= {"status": "repaired", "code": code, "proof": proven, "message": moved(package, version, found, code, on, answer["check_kind"] == "proof", proven.get("expects")),
+                    "steps": [{"step": "look up", "about": f"{m.old[0]}:{m.old[1]} is now {m.new[0]}, {m.found}{' (' + ' '.join(x for x in (m.package, m.package_version) if x) + ')' if m.package else ''}", "ok": True} for m in found]}  # fmt: skip
         except Rejected as why:
             row["steps"] = [{"step": "look up", "about": f"moving the imports was not enough: {str(why)[-250:]}", "ok": False}]
 
     if row["status"] != "repaired" and use_agent:
-        case = Case(answer["question"], answer["body"], gone, release.before, release.after, watch=watch, proven_before=proven_repairs(store, version, gone))
+        case = Case(answer["question"], answer["body"], gone, release.before, release.after, watch=watch, proven_before=proven_repairs(store, version, gone, answer["id"]))
+        if note:
+            last = store.one("select code from repairs where answer=? and after_release=?", answer["id"], version)
+            case.objection, case.objector = note, "the person who runs this support desk"
+            if last and last["code"]:
+                case.sent_back, case.branch = last["code"], await asyncio.to_thread(before_the_repair, answer["id"])
+                case.lookups_left = 8 if case.branch else case.lookups_left
+            case.proven_before = [{"removed": "the same names, but it was sent back", "code": last["code"]}, *case.proven_before] if last and last["code"] else case.proven_before
         if detail.get("error"):
             case.answer += f"\n\nWhat happens now on {version}:\n{detail['error']}"
         try:
@@ -190,10 +199,10 @@ async def reported(store: Store, answer: dict, note: str, release: Release, watc
     return verdict
 
 
-def proven_repairs(store: Store, version: str, gone: list[tuple[str, str]], most: int = 2) -> list[dict]:
+def proven_repairs(store: Store, version: str, gone: list[tuple[str, str]], but_not: str = "", most: int = 2) -> list[dict]:
     """What already worked on this release for the same removed names. Only code that passed the gate is remembered."""
     names, found = {n for _, n in gone}, []
-    for row in store.rows("select code, proof from repairs where after_release=? and status='repaired' and method='agent'", version):
+    for row in store.rows("select code, proof from repairs where after_release=? and status='repaired' and method='agent' and answer!=? and approval!='declined'", version, but_not):
         removed = {n for _, n in json.loads(row["proof"]).get("removed", [])}
         if shared := len(names & removed):
             found.append((shared, len(removed), {"removed": ", ".join(sorted(removed)), "code": row["code"]}))
@@ -203,23 +212,18 @@ def proven_repairs(store: Store, version: str, gone: list[tuple[str, str]], most
 async def _repair_and_review(case: Case, answer: dict):
     """A proven repair gets a second opinion. If that says "no", the agent hears why and gets one more try, through the same gate."""
     out = await repair(case)
-    if not out.proof and not case.tested:
-        # Models sometimes get stuck before writing anything real. A clean start is worth one try; a real failure is not repeated.
-        case = replace(case, lookups_left=14, topped_up=False, gave_up=0)
-        first, out = out, await repair(case)
-        out.seconds = round(first.seconds + out.seconds, 1)
     if not (isinstance(out.result, Repaired) and out.proof):
         return out, None
     names = [f"{m}:{n}" for m, n in case.gone]
-    opinion = await review(answer["question"], answer["body"], out.result.code, names)
+    opinion = await review(answer["question"], answer["body"], out.result.code, names, out.proof.expects)
     if not opinion or opinion.does_the_job != "no":
         return out, opinion
-    again = replace(case, proof=None, lookups_left=8, objection=opinion.missing, proven_before=[{"removed": "the same names, but the reviewer objected", "code": out.result.code}])
+    again = replace(fresh_start(case), lookups_left=8, objection=opinion.missing, proven_before=[{"removed": "the same names, but the reviewer objected", "code": out.result.code}])
     second = await repair(again)
     if isinstance(second.result, Repaired) and second.proof:
         second.seconds, second.tokens = round(out.seconds + second.seconds, 1), out.tokens + second.tokens
         # No answer from the reviewer is not a yes: the first objection stands until it is withdrawn.
-        return second, await review(answer["question"], answer["body"], second.result.code, names) or opinion
+        return second, await review(answer["question"], answer["body"], second.result.code, names, second.proof.expects) or opinion
     return out, opinion
 
 

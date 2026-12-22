@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 
 from .lab import Lab
@@ -37,11 +38,28 @@ def main() -> None:
     page.add_argument("--host", default="127.0.0.1")
     page.add_argument("--db", type=Path, default=ROOT / "putright.db")
     page.add_argument("--library", choices=list(LIBRARIES), default="llama-index")
+    page.add_argument("--trajectdb", metavar="URL", help="keep every agent run in this TrajectDB, for example http://127.0.0.1:4318")
     page.add_argument("--no-history", action="store_true", help="start with an empty ledger")
+    runs = commands.add_parser("runs", help="what the recorded agent runs in TrajectDB say together (needs TRAJECTDB_URL)")
+    runs.add_argument("--load", type=Path, nargs="+", default=[], help="first add the runs from these trace files")
     args = parser.parse_args()
+
+    if args.command == "runs":
+        from . import runs as recorded
+
+        try:
+            for path in args.load:
+                print(f"{path}: {recorded.load(path)} steps sent")
+            for name, value in recorded.summary().items():
+                print(f"  {name.replace('_', ' '):32}{value}")
+        except recorded.Down as why:
+            raise SystemExit(f"TrajectDB: {why}") from why
 
     if args.command == "serve":
         import uvicorn
+
+        if args.trajectdb:
+            os.environ["TRAJECTDB_URL"] = args.trajectdb
 
         from .web import create
 

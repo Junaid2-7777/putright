@@ -56,6 +56,18 @@ class Joke(BaseModel):
     score: int
 
 joke = ChatOpenAI(model="gpt-4o").with_structured_output(Joke).invoke("tell me a joke")"""
+PARSER = """from langchain_core.output_parsers import PydanticOutputParser
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_openai import ChatOpenAI
+from pydantic import BaseModel
+
+class Joke(BaseModel):
+    setup: str
+    score: int
+
+parser = PydanticOutputParser(pydantic_object=Joke)
+prompt = ChatPromptTemplate.from_template("Tell a joke.\\n{shape}").partial(shape=parser.get_format_instructions())
+joke = (prompt | ChatOpenAI(model="gpt-4o") | parser).invoke({})"""
 
 
 @pytest.fixture(scope="module")
@@ -69,8 +81,8 @@ def new():
 
 
 @pytest.mark.parametrize(("code", "check"), [
-    (CHAIN, "assert reply.content == 'stub reply'"), (AGENT, "assert len(result['messages']) == 4"), (REACT, "assert out['output'] == 'stub reply'"), (JSON_AGENT, "assert out['output'] == 'stub reply'"), (SHAPE, "assert joke.score == 1"),
-], ids=["chain", "agent", "text agent", "JSON agent", "structured reply"])  # fmt: skip
+    (CHAIN, "assert reply.content == 'stub reply'"), (AGENT, "assert len(result['messages']) == 4"), (REACT, "assert out['output'] == 'stub reply'"), (JSON_AGENT, "assert out['output'] == 'stub reply'"), (SHAPE, "assert joke.score == 1"), (PARSER, "assert joke.score == 1"),
+], ids=["chain", "agent", "text agent", "JSON agent", "structured reply", "output parser"])  # fmt: skip
 def test_common_code_runs_with_no_network(new, code, check):
     assert prove(code, "", check, new, []).model_calls >= 1
 

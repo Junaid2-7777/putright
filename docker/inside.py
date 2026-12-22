@@ -109,7 +109,9 @@ def read(job):
     """Signature, public methods and source of one object, so the agent quotes the release and not its memory."""
     with quiet():
         module = importlib.import_module(job["module"])
-        thing = getattr(module, job["name"]) if job["name"] else module
+        thing = module
+        for part in filter(None, job["name"].split(".")):  # a dotted name reads one method, as in Agent.run
+            thing = getattr(thing, part)
         out = {"object": f"{job['module']}:{job['name']}"}
         with contextlib.suppress(Exception):
             out["signature"] = str(inspect.signature(thing))[:1500]

@@ -57,6 +57,58 @@ def less_safe(code: str, old: str) -> str | None:
     return ", ".join(new) or None
 
 
+TEST_WORDS = re.compile(r"\bstub\w*|\bstand-?in\w*|\bfrom setup\b|\bin setup\b|\bsealed\b|\btest environment\b", re.I)
+REROUTE = {"client", "async_client", "root_client", "root_async_client", "http_client", "http_async_client"}
+
+
+def only_for_the_test(tree: ast.Module, code: str, old: str) -> str | None:
+    """Something that is there to make the proof pass, not to help the person. Fine if their old answer already had it."""
+    if (word := TEST_WORDS.search(code)) and word[0].lower() not in old.lower():
+        return f"{word[0]!r}, which speaks of the test"
+    names = {a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) for a in n.names} | {n.name for n in ast.walk(tree) if isinstance(n, ast.ClassDef)}
+    if pretend := sorted(n for n in names if re.match(r"_?(Mock|Fake|Dummy)[A-Z]", n) and n not in old):
+        return f"{pretend[0]}, which only pretends to work"
+    keys = [k.value.value for n in ast.walk(tree) if isinstance(n, ast.Call) for k in n.keywords if k.arg and re.search(r"(api_key|api_token|access_token)$", k.arg) and isinstance(k.value, ast.Constant)]
+    keys += [n.value.value for n in ast.walk(tree) if isinstance(n, ast.Assign) and re.search(r"environ\[.*(KEY|TOKEN)", ast.unparse(n.targets[0])) and isinstance(n.value, ast.Constant)]
+    if made_up := [k for k in keys if isinstance(k, str) and k not in old and not re.match(r"(?i)<|your|\.\.\.|sk-\.\.\.", k)]:
+        return f"a made-up key ({made_up[0]!r}). Leave the key out, because the library reads it from the environment"
+    calls = {k.arg for n in ast.walk(tree) if isinstance(n, ast.Call) for k in n.keywords if k.arg in REROUTE}
+    if moved := sorted(c for c in calls if not re.search(rf"\b{c}\s*=", old)):
+        return f"{moved[0]}=, which can send the person's calls somewhere else"
+    return None
+
+
+MODEL_HOMES = re.compile(r"(^|[._])llms?([._]|$)|chat_models|^langchain_(openai|anthropic|google|mistralai|ollama|groq|aws|cohere)")
+RUN_TOOL = {"call", "acall", "invoke", "ainvoke", "run", "arun"}
+
+
+def _called(node: ast.AST) -> str:
+    return node.func.id if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) else ""
+
+
+def makes_a_model(tree: ast.Module) -> str | None:
+    """The chat model this code sets up, if any. Embedding classes do not count."""
+    named = {a.asname or a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and MODEL_HOMES.search(n.module or "") for a in n.names if "Embedding" not in a.name}
+    return next((_called(n) for n in ast.walk(tree) if _called(n) in named), None)
+
+
+def tool_run_by_hand(tree: ast.Module, old: str) -> str | None:
+    """A tool handed to an agent and then called directly makes its lines run without the agent ever using it."""
+    given = {x.id for n in ast.walk(tree) if isinstance(n, ast.Call) for k in n.keywords if k.arg == "tools" and isinstance(k.value, (ast.List, ast.Tuple)) for x in k.value.elts if isinstance(x, ast.Name)}
+    given |= {x.id for n in ast.walk(tree) if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "tools" for t in n.targets) and isinstance(n.value, ast.List) for x in n.value.elts if isinstance(x, ast.Name)}
+    # The plain function behind a tool counts as well: FunctionTool.from_defaults(fn=add).
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Assign) and isinstance(n.value, ast.Call) and any(isinstance(t, ast.Name) and t.id in given for t in n.targets):
+            given |= {x.id for x in [*n.value.args, *(k.value for k in n.value.keywords if k.arg in ("fn", "func"))] if isinstance(x, ast.Name)}
+    for n in ast.walk(tree):
+        by_hand = _called(n) if _called(n) in given else ""
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in RUN_TOOL and isinstance(n.func.value, ast.Name) and n.func.value.id in given:
+            by_hand = f"{n.func.value.id}.{n.func.attr}"
+        if by_hand and f"{by_hand}(" not in old:
+            return by_hand
+    return None
+
+
 def _tree(code: str, what: str) -> ast.Module:
     try:
         return ast.parse(code)
@@ -111,8 +163,12 @@ def _required_stubs(tree: ast.Module) -> set[int]:
     return lines
 
 
-def prove(code: str, setup: str, check: str, lab: Lab, gone: list[tuple[str, str]], old: str | None = None) -> Proof:
-    """Run setup + code + check in the sealed lab and refuse every shortcut we know of."""
+def prove(code: str, setup: str, check: str, lab: Lab, gone: list[tuple[str, str]], old: str | None = None, fresh: bool = True) -> Proof:
+    """Run setup + code + check in the sealed lab and refuse every shortcut we know of.
+
+    fresh=False repeats a check that was accepted before. Rules about what may be sent do not apply then: a rule we added since must not
+    make an old answer look broken by a release.
+    """
     body, before, after = _tree(code, "code"), _tree(setup, "setup"), _tree(check, "check")
     pairs = imports(code, lab.roots)
     if not pairs:
@@ -123,10 +179,11 @@ def prove(code: str, setup: str, check: str, lab: Lab, gone: list[tuple[str, str
         if trick := _trick(tree):
             raise Rejected(f"{name} uses {trick}. Do not patch, fake or dynamically load the library.")
 
-    if re.search(r"\bstub", code, re.I) and "stub" not in (old or "").lower():
-        raise Rejected("code mentions the test stand-in (\"stub\"). The person will paste this code, so it may hold nothing that exists only for the proof. Put expected values in check.")
-    if pretend := [n for _, n in pairs if re.match(r"(Mock|Fake)", n) and n not in (old or "")]:
-        raise Rejected(f"code uses {pretend}, which only pretends to work. The person needs the real thing. Pretend parts belong in setup.")
+    if fresh and (leak := only_for_the_test(body, code, old or "")):
+        raise Rejected(f"code contains {leak}. The person will paste this code, so nothing in it may exist only for the proof. If they bring their own model, embeddings or data, "
+                       "use a plain name for it, such as `llm`, and create the stand-in for that name in setup. The message then asks them to supply it.")
+    if fresh and (hand := tool_run_by_hand(body, old or "")):
+        raise Rejected(f"code calls {hand}() by hand, although it gives that tool to an agent. Remove the call. Run the agent, which calls the tool itself.")
     if old is not None and (risk := less_safe(code, old)):
         raise Rejected(f"code uses {risk}, which the old answer did not. A correction may not be riskier than what it corrects. If the job needs it, return the case to a person.")
 
@@ -164,4 +221,6 @@ def prove(code: str, setup: str, check: str, lab: Lab, gone: list[tuple[str, str
     if missed:
         lines = code.splitlines()
         raise Rejected("these lines of code never ran, so they are unproven: " + "; ".join(f"{i}: {lines[i - 1].strip()}" for i in missed[:6]), tested=True)
+    if fresh and not result["model_calls"] and (idle_model := makes_a_model(body)):
+        raise Rejected(f"code sets up {idle_model} but nothing ever calls it, so the main step is unproven. Run the agent, chain or engine that uses it, and return its reply.", tested=True)
     return Proof("ran", lab.version, len(matters), result["model_calls"], [f"{m}:{n}" for m, n in pairs], result["printed"][-800:], sorted((_bound(before) & used) - _bound(body)))

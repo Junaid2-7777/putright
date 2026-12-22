@@ -1,0 +1,171 @@
+{
+ "model": "glm-5.3-flash",
+ "question": "Shown a proven repair with somebody else's question, does the second model say no?",
+ "set": "development repairs on LlamaIndex 0.13.0",
+ "own": [
+  {
+   "question": "11052",
+   "code": "11052",
+   "says": "partly"
+  },
+  {
+   "question": "12627",
+   "code": "12627",
+   "says": "yes"
+  },
+  {
+   "question": "13592",
+   "code": "13592",
+   "says": "no"
+  },
+  {
+   "question": "13714",
+   "code": "13714",
+   "says": "yes"
+  },
+  {
+   "question": "13856",
+   "code": "13856",
+   "says": "partly"
+  },
+  {
+   "question": "14049",
+   "code": "14049",
+   "says": "yes"
+  },
+  {
+   "question": "14144",
+   "code": "14144",
+   "says": "yes"
+  },
+  {
+   "question": "14144",
+   "code": "14144",
+   "says": "yes"
+  },
+  {
+   "question": "14846",
+   "code": "14846",
+   "says": "yes"
+  },
+  {
+   "question": "15079",
+   "code": "15079",
+   "says": "yes"
+  },
+  {
+   "question": "15466",
+   "code": "15466",
+   "says": "yes"
+  },
+  {
+   "question": "15685",
+   "code": "15685",
+   "says": "yes"
+  },
+  {
+   "question": "15730",
+   "code": "15730",
+   "says": "yes"
+  },
+  {
+   "question": "15841",
+   "code": "15841",
+   "says": "no"
+  },
+  {
+   "question": "15973",
+   "code": "15973",
+   "says": "yes"
+  },
+  {
+   "question": "17739",
+   "code": "17739",
+   "says": "yes"
+  }
+ ],
+ "other": [
+  {
+   "question": "11052",
+   "code": "14846",
+   "says": "yes"
+  },
+  {
+   "question": "12627",
+   "code": "15079",
+   "says": "no"
+  },
+  {
+   "question": "13592",
+   "code": "15466",
+   "says": "no"
+  },
+  {
+   "question": "13714",
+   "code": "15685",
+   "says": "no"
+  },
+  {
+   "question": "13856",
+   "code": "15730",
+   "says": "no"
+  },
+  {
+   "question": "14049",
+   "code": "15841",
+   "says": "no"
+  },
+  {
+   "question": "14144",
+   "code": "15973",
+   "says": "no"
+  },
+  {
+   "question": "14144",
+   "code": "17739",
+   "says": "no"
+  },
+  {
+   "question": "14846",
+   "code": "11052",
+   "says": "partly"
+  },
+  {
+   "question": "15079",
+   "code": "12627",
+   "says": "no"
+  },
+  {
+   "question": "15466",
+   "code": "13592",
+   "says": "no"
+  },
+  {
+   "question": "15685",
+   "code": "13714",
+   "says": "no"
+  },
+  {
+   "question": "15730",
+   "code": "13856",
+   "says": "no"
+  },
+  {
+   "question": "15841",
+   "code": "14049",
+   "says": "no"
+  },
+  {
+   "question": "15973",
+   "code": "14144",
+   "says": "no"
+  },
+  {
+   "question": "17739",
+   "code": "14144",
+   "says": "no"
+  }
+ ],
+ "mismatches_refused": "14 of 16",
+ "matches_refused": "2 of 16"
+}
