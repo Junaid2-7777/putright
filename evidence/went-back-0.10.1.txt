@@ -1,0 +1,3 @@
+204 broken answers in 175 threads, 126 people
+any comment after the release: 39; bot 23; person 23
+new import path mentioned after the release: by the bot 0, by a person 2

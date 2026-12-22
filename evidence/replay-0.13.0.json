@@ -1,0 +1,772 @@
+{
+ "before": "0.12.52",
+ "after": "0.13.0",
+ "broke": [
+  {
+   "id": "ee4f289937",
+   "url": "https://github.com/run-llama/llama_index/issues/17739#issuecomment-2641868452",
+   "date": "2025-02-07",
+   "person": "person-011",
+   "thread_open": false,
+   "closed": "2025-02-07",
+   "imports": [
+    [
+     "llama_index.core.agent",
+     "FunctionCallingAgentWorker"
+    ],
+    [
+     "llama_index.core.agent",
+     "StructuredPlannerAgent"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "llama_index.core.agent",
+     "FunctionCallingAgentWorker"
+    ],
+    [
+     "llama_index.core.agent",
+     "StructuredPlannerAgent"
+    ]
+   ]
+  },
+  {
+   "id": "47365d8a8c",
+   "url": "https://github.com/run-llama/llama_index/issues/18394#issuecomment-2785709229",
+   "date": "2025-04-08",
+   "person": "person-037",
+   "thread_open": false,
+   "closed": "2025-04-08",
+   "imports": [
+    [
+     "llama_index.core.agent",
+     "AgentRunner"
+    ],
+    [
+     "llama_index.core.tools.query_engine",
+     "QueryEngineTool"
+    ]
+   ],
+   "locked": true,
+   "gone": [
+    [
+     "llama_index.core.agent",
+     "AgentRunner"
+    ]
+   ]
+  },
+  {
+   "id": "3231030aaf",
+   "url": "https://github.com/run-llama/llama_index/issues/19151#issuecomment-2990742339",
+   "date": "2025-06-20",
+   "person": "person-050",
+   "thread_open": false,
+   "closed": "2025-06-20",
+   "imports": [
+    [
+     "llama_index.core.agent",
+     "MultimodalReActAgentWorker"
+    ]
+   ],
+   "locked": true,
+   "gone": [
+    [
+     "llama_index.core.agent",
+     "MultimodalReActAgentWorker"
+    ]
+   ]
+  }
+ ],
+ "still_fine": 166,
+ "already_bad": [
+  {
+   "id": "2f7267be0f",
+   "url": "https://github.com/run-llama/llama_index/issues/17516#issuecomment-2591763963",
+   "date": "2025-01-15",
+   "person": "person-004",
+   "thread_open": false,
+   "closed": "2025-01-18",
+   "imports": [
+    [
+     "llama_index.core.node_parser",
+     "JSONNodeParser"
+    ],
+    [
+     "llama_index.core.node_parser",
+     "SentenceSplitter"
+    ],
+    [
+     "llama_index.core.node_parser.file.json",
+     "Document"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "llama_index.core.node_parser.file.json",
+     "Document"
+    ]
+   ]
+  },
+  {
+   "id": "02cb422099",
+   "url": "https://github.com/run-llama/llama_index/issues/17641#issuecomment-2615771845",
+   "date": "2025-01-27",
+   "person": "person-012",
+   "thread_open": false,
+   "closed": "2025-01-27",
+   "imports": [
+    [
+     "llama_index.core.llms",
+     "ChatMessage"
+    ],
+    [
+     "llama_index.core.memory",
+     "ChatMemoryBuffer"
+    ],
+    [
+     "llama_index.core.query_engine",
+     "NLSQLTableQueryEngine"
+    ],
+    [
+     "llama_index.core.query_pipeline",
+     "QueryPipeline"
+    ],
+    [
+     "llama_index.core.retrievers.base",
+     "BaseRetriever"
+    ]
+   ],
+   "locked": true,
+   "gone": [
+    [
+     "llama_index.core.query_pipeline",
+     "QueryPipeline"
+    ]
+   ],
+   "never_worked": [
+    [
+     "llama_index.core.retrievers.base",
+     "BaseRetriever"
+    ]
+   ]
+  },
+  {
+   "id": "4cdf6c1b1c",
+   "url": "https://github.com/run-llama/llama_index/issues/17716#issuecomment-2635740080",
+   "date": "2025-02-05",
+   "person": "person-013",
+   "thread_open": false,
+   "closed": "2025-02-05",
+   "imports": [
+    [
+     "llama_index.core.workflow",
+     "InputEvent"
+    ],
+    [
+     "llama_index.core.workflow",
+     "ToolCallEvent"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "llama_index.core.workflow",
+     "InputEvent"
+    ],
+    [
+     "llama_index.core.workflow",
+     "ToolCallEvent"
+    ]
+   ]
+  },
+  {
+   "id": "4b26856d46",
+   "url": "https://github.com/run-llama/llama_index/issues/17851#issuecomment-2664880642",
+   "date": "2025-02-18",
+   "person": "person-016",
+   "thread_open": false,
+   "closed": "2025-05-29",
+   "imports": [
+    [
+     "llama_index.core.async_utils",
+     "asyncio_run"
+    ],
+    [
+     "llama_index.core.embeddings.openai",
+     "OpenAIEmbedding"
+    ],
+    [
+     "llama_index.core.ingestion.pipeline",
+     "IngestionPipeline"
+    ],
+    [
+     "llama_index.core.node_parser",
+     "SentenceSplitter"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "llama_index.core.embeddings.openai",
+     "OpenAIEmbedding"
+    ]
+   ]
+  },
+  {
+   "id": "f3f72c3294",
+   "url": "https://github.com/run-llama/llama_index/issues/18094#issuecomment-2728972612",
+   "date": "2025-03-17",
+   "person": "person-011",
+   "thread_open": false,
+   "closed": "2025-03-17",
+   "imports": [
+    [
+     "llama_index.core.agent.legacy.react.base",
+     "ReActAgent"
+    ],
+    [
+     "llama_index.core.agent.types",
+     "ChatMessage"
+    ],
+    [
+     "llama_index.core.agent.types",
+     "MessageRole"
+    ]
+   ],
+   "locked": true,
+   "gone": [
+    [
+     "llama_index.core.agent.legacy.react.base",
+     "ReActAgent"
+    ]
+   ],
+   "never_worked": [
+    [
+     "llama_index.core.agent.types",
+     "ChatMessage"
+    ],
+    [
+     "llama_index.core.agent.types",
+     "MessageRole"
+    ]
+   ]
+  },
+  {
+   "id": "261704da46",
+   "url": "https://github.com/run-llama/llama_index/issues/18157#issuecomment-2732466388",
+   "date": "2025-03-18",
+   "person": "person-030",
+   "thread_open": false,
+   "closed": "2025-03-20",
+   "imports": [
+    [
+     "llama_index.core.ingestion",
+     "IngestionPipeline"
+    ],
+    [
+     "llama_index.core.ingestion.callbacks",
+     "BaseCallbackHandler"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "llama_index.core.ingestion.callbacks",
+     "BaseCallbackHandler"
+    ]
+   ]
+  },
+  {
+   "id": "508039b70f",
+   "url": "https://github.com/run-llama/llama_index/issues/18208#issuecomment-2740884642",
+   "date": "2025-03-20",
+   "person": "person-034",
+   "thread_open": false,
+   "closed": "2025-03-20",
+   "imports": [
+    [
+     "llama_index.core.workflow.workflow",
+     "StopEvent"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "llama_index.core.workflow.workflow",
+     "StopEvent"
+    ]
+   ]
+  },
+  {
+   "id": "5fcdc2ad09",
+   "url": "https://github.com/run-llama/llama_index/issues/18345#issuecomment-2771835223",
+   "date": "2025-04-02",
+   "person": "person-036",
+   "thread_open": false,
+   "closed": "2025-07-09",
+   "imports": [
+    [
+     "llama_index.core.schema",
+     "NODE_REGISTRY"
+    ],
+    [
+     "llama_index.core.schema",
+     "NodeWithScore"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "llama_index.core.schema",
+     "NODE_REGISTRY"
+    ]
+   ]
+  },
+  {
+   "id": "dea5c5a535",
+   "url": "https://github.com/run-llama/llama_index/issues/18589#issuecomment-2844578348",
+   "date": "2025-05-01",
+   "person": "person-042",
+   "thread_open": false,
+   "closed": "2026-03-30",
+   "imports": [
+    [
+     "llama_index.core",
+     "IngestionCache"
+    ],
+    [
+     "llama_index.core",
+     "IngestionPipeline"
+    ],
+    [
+     "llama_index.core",
+     "SimpleChatEngine"
+    ],
+    [
+     "llama_index.core.storage.docstore",
+     "SimpleDocumentStore"
+    ],
+    [
+     "llama_index.core.text_splitter",
+     "SentenceSplitter"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "llama_index.core",
+     "IngestionCache"
+    ],
+    [
+     "llama_index.core",
+     "IngestionPipeline"
+    ],
+    [
+     "llama_index.core",
+     "SimpleChatEngine"
+    ]
+   ]
+  },
+  {
+   "id": "31f57fd795",
+   "url": "https://github.com/run-llama/llama_index/issues/18715#issuecomment-2876489100",
+   "date": "2025-05-13",
+   "person": "person-011",
+   "thread_open": false,
+   "closed": "2025-06-18",
+   "imports": [
+    [
+     "llama_index.core.agent.memory",
+     "ChatMemoryBuffer"
+    ],
+    [
+     "llama_index.core.agent.react.step",
+     "ReActAgentWorker"
+    ],
+    [
+     "llama_index.core.agent.react.step",
+     "Task"
+    ],
+    [
+     "llama_index.core.agent.react.step",
+     "TaskStep"
+    ],
+    [
+     "llama_index.core.agent.workflow",
+     "AgentWorkflow"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "llama_index.core.agent.react.step",
+     "ReActAgentWorker"
+    ],
+    [
+     "llama_index.core.agent.react.step",
+     "Task"
+    ],
+    [
+     "llama_index.core.agent.react.step",
+     "TaskStep"
+    ]
+   ],
+   "never_worked": [
+    [
+     "llama_index.core.agent.memory",
+     "ChatMemoryBuffer"
+    ]
+   ]
+  },
+  {
+   "id": "908e965f53",
+   "url": "https://github.com/run-llama/llama_index/issues/18715#issuecomment-2880235129",
+   "date": "2025-05-14",
+   "person": "person-011",
+   "thread_open": false,
+   "closed": "2025-06-18",
+   "imports": [
+    [
+     "llama_index.core.tools.function_tool",
+     "FunctionTool"
+    ],
+    [
+     "llama_index.core.workflow.context",
+     "Context"
+    ],
+    [
+     "llama_index.core.workflow.metadata",
+     "ToolMetadata"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "llama_index.core.workflow.metadata",
+     "ToolMetadata"
+    ]
+   ]
+  },
+  {
+   "id": "f6fe31a8c2",
+   "url": "https://github.com/run-llama/llama_index/issues/19175#issuecomment-2994234752",
+   "date": "2025-06-22",
+   "person": "person-011",
+   "thread_open": false,
+   "closed": "2025-06-22",
+   "imports": [
+    [
+     "llama_index.core.tools.function_tool",
+     "FunctionTool"
+    ],
+    [
+     "llama_index.core.workflow.context",
+     "Context"
+    ],
+    [
+     "llama_index.core.workflow.metadata",
+     "ToolMetadata"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "llama_index.core.workflow.metadata",
+     "ToolMetadata"
+    ]
+   ]
+  },
+  {
+   "id": "9b87302865",
+   "url": "https://github.com/run-llama/llama_index/issues/19175#issuecomment-2998690269",
+   "date": "2025-06-24",
+   "person": "person-011",
+   "thread_open": false,
+   "closed": "2025-06-22",
+   "imports": [
+    [
+     "llama_index.core.agent.types",
+     "ChatMessage"
+    ],
+    [
+     "llama_index.core.agent.workflow.base_agent",
+     "BaseWorkflowAgent"
+    ],
+    [
+     "llama_index.core.workflow",
+     "AgentOutput"
+    ],
+    [
+     "llama_index.core.workflow",
+     "Context"
+    ],
+    [
+     "llama_index.core.workflow",
+     "HumanResponseEvent"
+    ],
+    [
+     "llama_index.core.workflow",
+     "InputRequiredEvent"
+    ],
+    [
+     "llama_index.core.workflow",
+     "StopEvent"
+    ],
+    [
+     "llama_index.core.workflow",
+     "ToolCallResult"
+    ],
+    [
+     "llama_index.core.workflow",
+     "Workflow"
+    ],
+    [
+     "llama_index.core.workflow",
+     "step"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "llama_index.core.agent.types",
+     "ChatMessage"
+    ],
+    [
+     "llama_index.core.workflow",
+     "AgentOutput"
+    ],
+    [
+     "llama_index.core.workflow",
+     "ToolCallResult"
+    ]
+   ]
+  },
+  {
+   "id": "4fae8b9cc8",
+   "url": "https://github.com/run-llama/llama_index/issues/19175#issuecomment-2998732428",
+   "date": "2025-06-24",
+   "person": "person-011",
+   "thread_open": false,
+   "closed": "2025-06-22",
+   "imports": [
+    [
+     "llama_index.core.agent.types",
+     "ChatMessage"
+    ],
+    [
+     "llama_index.core.agent.workflow.base_agent",
+     "BaseWorkflowAgent"
+    ],
+    [
+     "llama_index.core.workflow",
+     "AgentOutput"
+    ],
+    [
+     "llama_index.core.workflow",
+     "Context"
+    ],
+    [
+     "llama_index.core.workflow",
+     "HumanResponseEvent"
+    ],
+    [
+     "llama_index.core.workflow",
+     "InputRequiredEvent"
+    ],
+    [
+     "llama_index.core.workflow",
+     "StopEvent"
+    ],
+    [
+     "llama_index.core.workflow",
+     "step"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "llama_index.core.agent.types",
+     "ChatMessage"
+    ],
+    [
+     "llama_index.core.workflow",
+     "AgentOutput"
+    ]
+   ]
+  },
+  {
+   "id": "d244c5d7e0",
+   "url": "https://github.com/run-llama/llama_index/issues/19268#issuecomment-3019132625",
+   "date": "2025-06-30",
+   "person": "person-053",
+   "thread_open": false,
+   "closed": "2025-06-30",
+   "imports": [
+    [
+     "llama_index.core.postprocessor",
+     "Dedup"
+    ],
+    [
+     "llama_index.core.postprocessor",
+     "Rerank"
+    ],
+    [
+     "llama_index.core.query_engine",
+     "CitationQueryEngine"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "llama_index.core.postprocessor",
+     "Dedup"
+    ],
+    [
+     "llama_index.core.postprocessor",
+     "Rerank"
+    ]
+   ]
+  },
+  {
+   "id": "fa063c9165",
+   "url": "https://github.com/run-llama/llama_index/issues/19320#issuecomment-3035860304",
+   "date": "2025-07-04",
+   "person": "person-011",
+   "thread_open": false,
+   "closed": "2025-07-05",
+   "imports": [
+    [
+     "llama_index.core",
+     "SimpleDirectoryReader"
+    ],
+    [
+     "llama_index.core",
+     "SimpleWebPageReader"
+    ],
+    [
+     "llama_index.core.schema",
+     "Document"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "llama_index.core",
+     "SimpleWebPageReader"
+    ]
+   ]
+  },
+  {
+   "id": "81ec4f457e",
+   "url": "https://github.com/run-llama/llama_index/issues/19441#issuecomment-3077779375",
+   "date": "2025-07-16",
+   "person": "person-055",
+   "thread_open": false,
+   "closed": "2025-07-16",
+   "imports": [
+    [
+     "llama_index.core.query_engine",
+     "ResponseMode"
+    ],
+    [
+     "llama_index.core.query_engine",
+     "RetrieverQueryEngine"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "llama_index.core.query_engine",
+     "ResponseMode"
+    ]
+   ]
+  },
+  {
+   "id": "dbdc197732",
+   "url": "https://github.com/run-llama/llama_index/issues/19522#issuecomment-3115359394",
+   "date": "2025-07-24",
+   "person": "person-058",
+   "thread_open": false,
+   "closed": "2025-07-28",
+   "imports": [
+    [
+     "llama_index.core.transform",
+     "AllowMetadata"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "llama_index.core.transform",
+     "AllowMetadata"
+    ]
+   ]
+  },
+  {
+   "id": "8cc8e33f8f",
+   "url": "https://github.com/run-llama/llama_index/issues/21062#issuecomment-4081675164",
+   "date": "2026-03-18",
+   "person": "person-076",
+   "thread_open": false,
+   "closed": "2026-08-11",
+   "imports": [
+    [
+     "llama_index.core.transform",
+     "AllowMetadata"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "llama_index.core.transform",
+     "AllowMetadata"
+    ]
+   ]
+  },
+  {
+   "id": "dfa9c72de3",
+   "url": "https://github.com/run-llama/llama_index/issues/21950#issuecomment-4695959455",
+   "date": "2026-06-12",
+   "person": "person-079",
+   "thread_open": true,
+   "closed": null,
+   "imports": [
+    [
+     "llama_index.core.base.llms.types",
+     "ToolCallBlock"
+    ],
+    [
+     "llama_index.core.memory.memory",
+     "Memory"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "llama_index.core.base.llms.types",
+     "ToolCallBlock"
+    ]
+   ]
+  }
+ ],
+ "could_not_check": []
+}

@@ -1,0 +1,38 @@
+"""Who hears about a broken answer. Plain rules, no model: every decision can be explained in one sentence."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date
+
+TELL, QUIET, PERSON, NOTHING = "tell", "correct quietly", "needs a person", "nothing"
+RECENT_DAYS = 30
+
+
+@dataclass(frozen=True)
+class Decision:
+    action: str
+    reason: str
+
+
+def decide(
+    *, status: str, repaired: bool, answered: date, today: date, thread_open: bool, told_before: bool = False,
+    stays_on_old: bool = False, recent_days: int = RECENT_DAYS,
+) -> Decision:  # fmt: skip
+    """status is the check result on the new release: fine, broken or unknown."""
+    if status == "fine":
+        return Decision(NOTHING, "The answer still works on the new release.")
+    if status == "unknown":
+        return Decision(PERSON, "The answer could not be checked, so nobody is told anything until a person looks.")
+    if told_before:
+        return Decision(NOTHING, "This person was already told about this release.")
+    age = (today - answered).days
+    live = thread_open or age <= recent_days
+    if not repaired:
+        return Decision(PERSON, "The answer is broken and no repair could be proven." if live else "Broken with no proven repair. The answer is old and closed, so this can wait.")
+    if stays_on_old:
+        return Decision(QUIET, "This person said they stay on the old release, where the answer still works.")
+    if thread_open:
+        return Decision(TELL, f"The conversation is still open, and the answer from {age} days ago no longer works.")
+    if age <= recent_days:
+        return Decision(TELL, f"Answered {age} days ago, so the person may still be using it.")
+    return Decision(QUIET, f"Answered {age} days ago and closed. The stored answer is corrected, and nobody is messaged.")
