@@ -1,0 +1,24 @@
+{
+ "split": "locked",
+ "commit": "7a6c1be",
+ "answers": 78,
+ "people": 60,
+ "answers_fully_repaired": 73,
+ "distinct_removed_names": 96,
+ "repaired_in_release": 76,
+ "repaired_in_add_on": 15,
+ "handed_to_agent_or_person": [
+  "llama_index.callbacks:OpenInferenceCallbackHandler",
+  "llama_index.graph_stores:NebulaGraphStore",
+  "llama_index.llms.anyscale_utils:resolve_anyscale_credentials",
+  "llama_index.vector_stores.registry:VECTOR_STORE_TYPE_TO_VECTOR_STORE_CLASS",
+  "llama_index.vector_stores.registry:VectorStoreType"
+ ],
+ "same_path_as_official_table": 41,
+ "other_path": {
+  "same": 39
+ },
+ "add_on_or_no_table_entry_not_compared": 11,
+ "wrong_against_table": 0,
+ "seconds": 58
+}

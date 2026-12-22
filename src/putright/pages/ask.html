@@ -13,19 +13,20 @@
 </header>
 <main>
   <section class="opening" id="opening">
-    <h1>Ask about LlamaIndex.<br>If the answer stops being true, you will hear from us.</h1>
+    <h1>Ask about <span id="library">this library</span>.<br>If the answer stops being true, you will hear from us.</h1>
     <p>Every answer is code that has really run on the release shown above. When a new release breaks it, the correction comes to this page.</p>
   </section>
   <div id="thread" aria-live="polite"></div>
   <form id="form">
     <label for="q">Your question</label>
-    <textarea id="q" rows="3" minlength="8" maxlength="2000" required placeholder="How do I let an agent search my own documents?"></textarea>
+    <textarea id="q" rows="3" minlength="8" maxlength="2000" required></textarea>
     <div class="row"><small>Do not paste private code or keys.</small><button>Ask</button></div>
     <p class="problem" id="problem" role="alert"></p>
   </form>
 </main>
 <script src="/pages/common.js"></script>
 <script>
+let releases = [], pack = ''
 const thread = document.getElementById('thread'), drawn = new Map()
 const words = {search: 'Searching the release', list: 'Reading what a module offers', read: 'Reading the source', try: 'Trying code', proof: 'Running the final check'}
 
@@ -39,16 +40,27 @@ function answerCard(a) {
   }
   const old = el('section', a.corrections.length ? 'answer replaced' : 'answer')
   if (a.corrections.length) old.append(el('p', 'note', 'What I told you before'))
-  old.append(prose(a.body), el('p', 'proof', `Ran on llama-index-core ${a.release} with test data and a stand-in for the AI model`))
+  old.append(prose(a.body), el('p', 'proof', `Ran on ${pack} ${a.release} with test data and a stand-in for the AI model`))
   card.append(old)
   if (!a.corrections.length) {
     const label = el('label', 'stay'), box = el('input')
     box.type = 'checkbox'; box.checked = !!a.stays_on_old
     box.onchange = () => send('/api/stay/' + a.id)
     label.append(box, ` I am staying on ${a.release}, so do not message me when a newer release breaks this`)
-    card.append(label)
+    card.append(label, a.reported ? el('p', 'note', 'You said this did not work. We are re-testing it, and a person will look at the result.') : reportForm(a))
   }
   return card
+}
+function reportForm(a) {
+  const box = el('details'), form = el('form'), note = el('textarea'), pick = el('select'), problem = el('p', 'problem')
+  note.required = true; note.minLength = 3; note.maxLength = 1000; note.rows = 2; note.placeholder = 'What happened? An error message helps.'
+  note.setAttribute('aria-label', 'What happened'); pick.setAttribute('aria-label', 'Your release')
+  pick.append(...releases.map(v => { const o = el('option', '', v); o.selected = v === a.release; return o }))
+  const row = el('div', 'row'), which = el('label', 'stay', 'My release '); which.append(pick)
+  row.append(which, el('button', 'plain', 'Send report')); form.append(note, row, problem)
+  form.onsubmit = async event => { event.preventDefault(); try { await send('/api/failed/' + a.id, {note: note.value, version: pick.value}); await refresh() } catch (e) { problem.textContent = e.message } }
+  box.append(el('summary', '', 'This did not work for me'), form)
+  return box
 }
 function waitingCard(j) {
   const card = el('article', 'exchange')
@@ -59,7 +71,10 @@ function waitingCard(j) {
 }
 async function refresh() {
   const me = await get('/api/me')
-  document.getElementById('release').textContent = 'llama-index-core ' + me.release
+  releases = me.releases; pack = me.package
+  document.getElementById('release').textContent = pack + ' ' + me.release
+  document.getElementById('library').textContent = me.library
+  document.getElementById('q').placeholder = me.example
   document.getElementById('opening').hidden = me.answers.length + me.waiting.length > 0
   const now = new Map()
   for (const a of me.answers) now.set(a.id, [JSON.stringify(a), () => answerCard(a)])

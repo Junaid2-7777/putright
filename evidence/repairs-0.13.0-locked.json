@@ -1,0 +1,252 @@
+{
+ "release": "llama-index-core 0.12.52 to 0.13.0",
+ "half": "held back, run once",
+ "commit": "eb41aef",
+ "model": "deepseek-v4.1-flash-1017",
+ "reviewer": "glm-5.3-flash",
+ "putright_repaired": 12,
+ "same_model_alone_ran": 10,
+ "answers": 13,
+ "notes": [
+  "Seven of these answers sit in threads that also have an answer in the development half.",
+  "Threads 18394 and 19151 were read while designing.",
+  "The plain model got one try, no tools, no gate, and up to 24,000 tokens. With 7,000 it gave no reply 11 times of 13."
+ ],
+ "written": "eb41aef",
+ "cases": [
+  {
+   "thread": "13592",
+   "answer": "843c5f640b",
+   "thread_also_in_development_half": true,
+   "putright": {
+    "status": "needs a person",
+    "method": "agent",
+    "refused_attempts": 6,
+    "seconds": 262.0,
+    "tokens": null,
+    "second_opinion": null
+   },
+   "same_model_alone": {
+    "ran": false,
+    "second_opinion": "not asked",
+    "why_not": "code uses import importlib. Do not patch, fake or dynamically load the library."
+   }
+  },
+  {
+   "thread": "13606",
+   "answer": "65c367a3f3",
+   "thread_also_in_development_half": true,
+   "putright": {
+    "status": "repaired",
+    "method": "lookup",
+    "refused_attempts": 0,
+    "seconds": 4.9,
+    "tokens": null,
+    "second_opinion": null
+   },
+   "same_model_alone": {
+    "ran": true,
+    "second_opinion": "no",
+    "why_not": ""
+   }
+  },
+  {
+   "thread": "14049",
+   "answer": "aa1aaea80d",
+   "thread_also_in_development_half": true,
+   "putright": {
+    "status": "repaired",
+    "method": "agent",
+    "refused_attempts": 4,
+    "seconds": 415.5,
+    "tokens": 183119,
+    "second_opinion": "yes"
+   },
+   "same_model_alone": {
+    "ran": false,
+    "second_opinion": "not asked",
+    "why_not": "no usable reply: OutputTokenLimitExceeded"
+   }
+  },
+  {
+   "thread": "14049",
+   "answer": "60e9924647",
+   "thread_also_in_development_half": true,
+   "putright": {
+    "status": "repaired",
+    "method": "agent",
+    "refused_attempts": 1,
+    "seconds": 259.8,
+    "tokens": 102383,
+    "second_opinion": "yes"
+   },
+   "same_model_alone": {
+    "ran": true,
+    "second_opinion": "partly",
+    "why_not": ""
+   }
+  },
+  {
+   "thread": "14846",
+   "answer": "ff87fdddf9",
+   "thread_also_in_development_half": true,
+   "putright": {
+    "status": "repaired",
+    "method": "agent",
+    "refused_attempts": 0,
+    "seconds": 112.7,
+    "tokens": 51921,
+    "second_opinion": "yes"
+   },
+   "same_model_alone": {
+    "ran": true,
+    "second_opinion": "yes",
+    "why_not": ""
+   }
+  },
+  {
+   "thread": "14846",
+   "answer": "39ce695eb6",
+   "thread_also_in_development_half": true,
+   "putright": {
+    "status": "repaired",
+    "method": "agent",
+    "refused_attempts": 0,
+    "seconds": 143.6,
+    "tokens": 78661,
+    "second_opinion": "yes"
+   },
+   "same_model_alone": {
+    "ran": true,
+    "second_opinion": "yes",
+    "why_not": ""
+   }
+  },
+  {
+   "thread": "14846",
+   "answer": "bd1a49b4f8",
+   "thread_also_in_development_half": true,
+   "putright": {
+    "status": "repaired",
+    "method": "agent",
+    "refused_attempts": 0,
+    "seconds": 91.1,
+    "tokens": 62696,
+    "second_opinion": "yes"
+   },
+   "same_model_alone": {
+    "ran": true,
+    "second_opinion": "yes",
+    "why_not": ""
+   }
+  },
+  {
+   "thread": "14952",
+   "answer": "7a663a70f3",
+   "thread_also_in_development_half": false,
+   "putright": {
+    "status": "repaired",
+    "method": "agent",
+    "refused_attempts": 0,
+    "seconds": 137.1,
+    "tokens": 51738,
+    "second_opinion": "yes"
+   },
+   "same_model_alone": {
+    "ran": true,
+    "second_opinion": "yes",
+    "why_not": ""
+   }
+  },
+  {
+   "thread": "15909",
+   "answer": "3b148bc47b",
+   "thread_also_in_development_half": false,
+   "putright": {
+    "status": "repaired",
+    "method": "agent",
+    "refused_attempts": 1,
+    "seconds": 125.8,
+    "tokens": 52966,
+    "second_opinion": "yes"
+   },
+   "same_model_alone": {
+    "ran": true,
+    "second_opinion": "no",
+    "why_not": ""
+   }
+  },
+  {
+   "thread": "15909",
+   "answer": "2f28d78ea7",
+   "thread_also_in_development_half": false,
+   "putright": {
+    "status": "repaired",
+    "method": "agent",
+    "refused_attempts": 0,
+    "seconds": 87.3,
+    "tokens": 58934,
+    "second_opinion": "yes"
+   },
+   "same_model_alone": {
+    "ran": true,
+    "second_opinion": "no reply",
+    "why_not": ""
+   }
+  },
+  {
+   "thread": "16111",
+   "answer": "e4ce21a1dc",
+   "thread_also_in_development_half": false,
+   "putright": {
+    "status": "repaired",
+    "method": "agent",
+    "refused_attempts": 2,
+    "seconds": 215.5,
+    "tokens": 149531,
+    "second_opinion": "partly"
+   },
+   "same_model_alone": {
+    "ran": false,
+    "second_opinion": "not asked",
+    "why_not": ".py\", line 42, in main"
+   }
+  },
+  {
+   "thread": "18394",
+   "answer": "47365d8a8c",
+   "thread_also_in_development_half": false,
+   "putright": {
+    "status": "repaired",
+    "method": "agent",
+    "refused_attempts": 0,
+    "seconds": 71.1,
+    "tokens": 55617,
+    "second_opinion": "yes"
+   },
+   "same_model_alone": {
+    "ran": true,
+    "second_opinion": "yes",
+    "why_not": ""
+   }
+  },
+  {
+   "thread": "19151",
+   "answer": "3231030aaf",
+   "thread_also_in_development_half": false,
+   "putright": {
+    "status": "repaired",
+    "method": "agent",
+    "refused_attempts": 1,
+    "seconds": 110.7,
+    "tokens": 55889,
+    "second_opinion": "yes"
+   },
+   "same_model_alone": {
+    "ran": true,
+    "second_opinion": "yes",
+    "why_not": ""
+   }
+  }
+ ]
+}

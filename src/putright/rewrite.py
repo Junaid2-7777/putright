@@ -26,3 +26,26 @@ def apply(code: str, moves: dict[tuple[str, str], Move]) -> str:
     for start, end, new in sorted(edits, reverse=True):
         lines[start - 1 : end] = new
     return "\n".join(lines)
+
+
+def tidy(code: str, check: str = "") -> str:
+    """Drop imported names that nothing uses. Only import lines change. What comes out is what gets tested and sent."""
+    try:
+        tree, later = ast.parse(code), ast.parse(check)
+    except SyntaxError:
+        return code  # the gate reports it
+    used = {n.id for t in (tree, later) for n in ast.walk(t) if isinstance(n, ast.Name)}
+    lines, edits = code.splitlines(), []
+    for node in tree.body:
+        if not isinstance(node, (ast.Import, ast.ImportFrom)) or getattr(node, "module", "") == "__future__":
+            continue
+        keep = [a for a in node.names if a.name == "*" or (a.asname or a.name.split(".")[0]) in used]
+        if len(keep) == len(node.names):
+            continue
+        names = ", ".join(f"{a.name} as {a.asname}" if a.asname else a.name for a in keep)
+        start = f"from {'.' * node.level}{node.module or ''} import " if isinstance(node, ast.ImportFrom) else "import "
+        edits.append((node.lineno, node.end_lineno, [start + names] if keep else []))
+    for start, end, new in sorted(edits, reverse=True):
+        if ";" not in lines[start - 1]:
+            lines[start - 1 : end] = new
+    return "\n".join(lines).strip("\n")

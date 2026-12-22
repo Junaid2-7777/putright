@@ -1,0 +1,55 @@
+{
+ "releases": [
+  {
+   "release": "0.10.1",
+   "broken_answers": 203,
+   "people": 126,
+   "threads": 175,
+   "bot_commented_later": 23,
+   "bot_corrected": 1,
+   "person_corrected": 3
+  },
+  {
+   "release": "0.11.0",
+   "broken_answers": 23,
+   "people": 19,
+   "threads": 19,
+   "bot_commented_later": 1,
+   "bot_corrected": 0,
+   "person_corrected": 0
+  },
+  {
+   "release": "0.12.52",
+   "broken_answers": 2,
+   "people": 2,
+   "threads": 2,
+   "bot_commented_later": 0,
+   "bot_corrected": 0,
+   "person_corrected": 0
+  },
+  {
+   "release": "0.13.0",
+   "broken_answers": 30,
+   "people": 21,
+   "threads": 21,
+   "bot_commented_later": 0,
+   "bot_corrected": 0,
+   "person_corrected": 0
+  },
+  {
+   "release": "0.14.26",
+   "broken_answers": 13,
+   "people": 10,
+   "threads": 11,
+   "bot_commented_later": 0,
+   "bot_corrected": 0,
+   "person_corrected": 0
+  }
+ ],
+ "total": {
+  "broken_answers": 271,
+  "people": 174,
+  "bot_corrected_threads": 1,
+  "person_corrected_threads": 3
+ }
+}

@@ -21,7 +21,10 @@
     <ul class="legend" id="legend"></ul>
   </section>
   <section class="split" id="split" hidden>
-    <nav class="list" id="list" aria-label="Broken answers"></nav>
+    <div>
+      <button class="plain" id="quiet" hidden></button>
+      <nav class="list" id="list" aria-label="Broken answers"></nav>
+    </div>
     <article class="panel" id="panel"></article>
   </section>
   <section class="log" id="log" aria-label="What happened"></section>
@@ -30,14 +33,14 @@
 <script>
 const $ = id => document.getElementById(id)
 let chosen = null, shown = '', cellNodes = new Map()
-const names = {'': 'Still works', waiting: 'Not re-tested yet', broken: 'Broken by this release', mended: 'Repair proven', person: 'Needs a person', before: 'Did not work even before this release'}
+const names = {'': 'Passes its check', waiting: 'Not tested yet', broken: 'Broken by this release', mended: 'Repaired and checked', person: 'Needs a person', before: 'Already failing', unsure: 'Could not be checked'}
 
 function kind(cell, data, byAnswer) {
   const repair = byAnswer.get(cell.id), checked = data.work.checked[cell.id]
   if (repair) return repair.status === 'repaired' ? 'mended' : 'person'
   if (data.work.running.startsWith('Re-testing') && !checked) return 'waiting'
   const state = checked || cell.status
-  return {broken: 'broken', 'already broken': 'before', unknown: 'person', corrected: 'mended'}[state] || ''
+  return {broken: 'broken', 'already broken': 'before', unknown: 'unsure', corrected: 'mended', unchecked: 'waiting'}[state] || ''
 }
 function act(r) {
   if (r.approval === 'approved') return ['done', r.sent ? (r.seen ? 'Correction sent and seen' : 'Correction sent') : r.action === 'tell' ? 'Approved. Not sent: this person is from public history' : 'Stored answer corrected, nobody messaged']
@@ -46,12 +49,13 @@ function act(r) {
 }
 async function refresh() {
   const data = await get('/api/desk'), byAnswer = new Map(data.repairs.map(r => [r.answer, r]))
-  $('release').textContent = 'llama-index-core ' + data.release
+  $('release').textContent = data.package + ' ' + data.release
   const busy = data.work.running
   $('headline').textContent = busy || (data.repairs.length ? `${data.repairs.length} answers broke on ${data.release}` : `${data.cells.length} answers on record for ${data.release}`)
   const later = data.releases.slice(data.releases.indexOf(data.release) + 1)
   if ($('next').dataset.for !== data.release) { $('next').replaceChildren(...later.map(v => el('option', '', v))); $('next').dataset.for = data.release }
-  $('go').disabled = !!busy || !later.length
+  $('go').disabled = !!busy
+  for (const node of [$('go'), $('next'), document.querySelector('label[for=next]')]) node.hidden = !later.length
 
   const totals = {}
   for (const cell of data.cells) {
@@ -67,11 +71,13 @@ async function refresh() {
   }
   $('legend').replaceChildren(...Object.entries(totals).map(([k, n]) => { const li = el('li'); li.append(el('span', 'cell ' + k), el('b', '', n), names[k]); return li }))
 
-  const pending = data.cells.filter(c => kind(c, data, byAnswer) === 'broken' && !byAnswer.has(c.id))
+  const pending = data.pending, doing = {search: 'searching the release', list: 'reading a module', read: 'reading source', try: 'running code', proof: 'checking the proof'}
+  const quiet = data.repairs.filter(r => r.approval === 'waiting' && r.status === 'repaired' && r.method === 'lookup' && r.action === 'correct quietly').length
+  $('quiet').hidden = !quiet; $('quiet').textContent = `Approve ${quiet} that used no AI and message nobody`
   $('split').hidden = !data.repairs.length && !pending.length && !chosen
   const items = data.repairs.map(r => { const [cls, text] = act(r); return {id: r.answer, who: r.source === 'live' ? 'Live visitor' : r.person, day: r.answered, q: r.question, cls, text} })
-    .concat(pending.map(c => ({id: c.id, who: c.source === 'live' ? 'Live visitor' : 'Past answer', day: c.answered, q: '', cls: '', text: 'Repairing. Steps so far: ' + (data.work.steps[c.id] || []).length})))
-  if (!chosen && items.length) chosen = items[0].id
+    .concat(pending.map(c => ({id: c.id, who: c.source === 'live' ? 'Live visitor' : c.person, day: c.answered, q: c.question, cls: '', text: (s => s.length ? `Step ${s.length}: ${doing[s.at(-1).step] || s.at(-1).step}` : busy.startsWith('Repairing') ? 'Waiting for the agent' : 'Waiting')(data.work.steps[c.id] || [])})))
+  if (!chosen && items.length && !busy.startsWith('Re-testing')) chosen = items[0].id
   $('list').replaceChildren(...items.map(i => {
     const node = el('button', 'item'); node.type = 'button'; node.setAttribute('aria-current', i.id === chosen)
     node.append(el('span', '', `${i.who}, answered ${i.day}`), el('b', '', i.q.split('\n')[0]), el('span', 'do ' + i.cls, i.text))
@@ -102,14 +108,16 @@ function draw(a, live) {
   }
   parts.push(el('p', 'verdict', r.action_reason))
   if (r.status === 'repaired') {
-    const pair = el('div', 'pair'); pair.append(column(`What the bot said, for ${a.release}`, marked(was, r.code, 'gone')), column(`Proven for ${r.after_release}`, marked(r.code, was, 'fresh'))); parts.push(pair)
+    const pair = el('div', 'pair'); pair.append(column(`What the bot said, for ${a.original_release || a.release}`, marked(was, r.code, 'gone')), column(`Proven for ${r.after_release}`, marked(r.code, was, 'fresh'))); parts.push(pair)
   } else parts.push(el('p', '', r.reason), column('What the bot said', marked(was, was, '')))
   const facts = el('dl', 'facts'), add = (k, v) => facts.append(el('dt', '', k), el('dd', '', v)), p = r.proof
   const gone = JSON.parse(check?.detail || '{}').gone || []
   if (gone.length) add('Removed', gone.map(g => g.join(':')).join(', '))
-  if (p.kind === 'ran') add('Proof', `Ran on ${p.release} with no network: ${p.lines_run} statements, ${p.model_calls} calls to a stand-in model`)
+  if (p.kind === 'ran') add('Proof', `Ran on ${p.release} with no network: ${p.lines_run} statement${p.lines_run === 1 ? '' : 's'}, ${p.model_calls} call${p.model_calls === 1 ? '' : 's'} to a stand-in model`)
   if (p.kind === 'imports') add('Proof', `Imports checked on ${p.release}. The rest was not run`)
   if (r.status === 'repaired') add('Repaired by', r.method === 'lookup' ? 'Looking up where the import went. No AI used' : `AI agent, ${p.seconds} seconds`)
+  if (r.method === 'agent' && p.kind === 'ran' && !p.review) add('Second opinion', 'None. The second model did not answer, so read this one closely')
+  if (p.review) add('Second opinion', `Another AI model was asked if this still does the job: ${p.review.does_the_job}. ${p.review.missing}`)
   if (a.url) { const dd = el('dd'), link = el('a', '', 'Original public answer'); link.href = a.url; link.rel = 'noreferrer'; link.target = '_blank'; dd.append(link); facts.append(el('dt', '', 'Source'), dd) }
   parts.push(facts)
   if (r.steps.length) parts.push(steps(r.steps))
@@ -130,6 +138,7 @@ function steps(list) {
   return column('How it got there', ol)
 }
 $('go').onclick = async () => { $('problem').textContent = ''; try { await send('/api/release', {version: $('next').value}); chosen = null; shown = ''; await refresh() } catch (e) { $('problem').textContent = e.message } }
+$('quiet').onclick = async () => { await send('/api/approve-quiet'); shown = ''; refresh() }
 loop(refresh, 1000)
 </script>
 </body>

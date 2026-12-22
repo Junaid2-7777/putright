@@ -1,0 +1,33 @@
+{
+ "library": "langchain 0.3.27 to 1.0.0",
+ "split": "locked",
+ "commit": "eb41aef",
+ "answers": 171,
+ "people": 144,
+ "answers_fully_repaired": 162,
+ "distinct_removed_names": 199,
+ "repaired_names": 191,
+ "how": {
+  "in the package the library moved its old code to": 41,
+  "in the package the old release was already taking it from": 140,
+  "in this release": 10
+ },
+ "handed_to_agent_or_person": [
+  "langchain:hub",
+  "langchain.agents.mrkl.prompt:FORMAT_INSTRUCTIONS",
+  "langchain.agents.mrkl.prompt:PREFIX",
+  "langchain.agents.mrkl.prompt:SUFFIX",
+  "langchain.callbacks:tracing_enabled",
+  "langchain.globals:set_llm_cache",
+  "langchain.schema:BaseMemory",
+  "langchain.tools.render:format_tool_to_openai_function"
+ ],
+ "in_official_tables": 143,
+ "same_path": 124,
+ "other_path": {
+  "same object": 19
+ },
+ "wrong_against_table": 0,
+ "not_in_tables_checked_by_import_only": 48,
+ "seconds": 157
+}

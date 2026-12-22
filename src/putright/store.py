@@ -11,7 +11,7 @@ SCHEMA = """
 create table if not exists answers(
   id text primary key, source text not null, person text not null, question text not null, body text not null, answered text not null,
   release text not null, check_kind text not null, check_data text not null, thread_open integer not null, url text,
-  stays_on_old integer not null default 0, status text not null default 'confirmed', original_body text);
+  stays_on_old integer not null default 0, status text not null default 'confirmed', original_body text, original_release text);
 create table if not exists results(
   id integer primary key, answer text not null references answers(id), release text not null, verdict text not null, detail text not null, at text not null);
 create table if not exists repairs(
@@ -75,8 +75,16 @@ class Store:
             if row["approval"] != "waiting":
                 return dict(row)
             text = message if message is not None else row["message"]
+            if row["code"] not in text.replace("\r\n", "\n"):
+                raise ValueError("The wording may be changed, but the code must stay exactly as it was proven.")
             self.db.execute("update repairs set approval='approved', message=? where id=?", (text, repair))
-            self.db.execute("update answers set status='corrected', original_body=coalesce(original_body, body), body=? where id=?", (text, row["answer"]))
+            self.db.execute("update answers set status='corrected', original_body=coalesce(original_body, body), original_release=coalesce(original_release, release), body=?, release=? where id=?", (text, row["after_release"], row["answer"]))
+            # The proof becomes the answer's new check, so the next release tests the correction and not the answer it replaced.
+            proof = json.loads(row["proof"])
+            if "check" in proof:
+                self.db.execute("update answers set check_kind='proof', check_data=? where id=?", (json.dumps({"code": row["code"], "setup": proof["setup"], "check": proof["check"]}), row["answer"]))
+            elif "imports" in proof:
+                self.db.execute("update answers set check_kind='imports', check_data=? where id=?", (json.dumps({"imports": proof["imports"]}), row["answer"]))
             if row["action"] == "tell" and row["source"] == "live":
                 self.db.execute("insert or ignore into deliveries(repair,person,message,sent) values(?,?,?,?)", (repair, row["person"], text, now()))
             self.db.execute("insert into events(at,kind,answer,text) values(?,?,?,?)", (now(), "approved", row["answer"], "A person approved the correction."))

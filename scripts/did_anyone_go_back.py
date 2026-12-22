@@ -1,24 +1,45 @@
-"""After the release, did the thread ever mention the new import path? Counts only, no names or text."""
+"""After a release broke an answer, did anyone return to that thread to correct it? Prints counts only.
+
+  python scripts/did_anyone_go_back.py
+
+"Corrected" is counted generously: any later comment that names a replacement import path or the new release.
+Threads are those returned by GitHub, with at most 60 comments each.
+"""
 import json
 import re
-import sys
 from pathlib import Path
 
+LLAMA = [("0.10.1", ["before-0.10"], "2024-02-12T18:34", r"llama_index\.core|0\.10"),
+         ("0.11.0", ["year-2024", "answers"], "2024-08-22", r"\bSettings\b|0\.11"),
+         ("0.12.52", ["year-2024", "answers"], "2025-07-22", r"0\.12\.\d\d"),
+         ("0.13.0", ["year-2024", "answers"], "2025-07-30", r"FunctionAgent|AgentWorkflow|0\.13"),
+         ("0.14.26", ["year-2024", "answers"], "2026-11-13", r"0\.14")]  # fmt: skip
+CHAIN = [("1.0.0", ["langchain"], "2025-10-17", r"langchain[_-](?:classic|community|core|openai)|\b1\.0")]
 root = Path(__file__).resolve().parents[1]
-report, cache, release, needle = sys.argv[1:5]  # evidence/replay-0.10.1.json before-0.10 2024-02-12T18:34 "llama_index\.core"
-broke = json.loads((root / report).read_text(encoding="utf-8"))["broke"]
-threads = {t["url"]: t for t in json.loads((root / ".cache" / f"{cache}.json").read_text(encoding="utf-8"))}
-urls = {a["url"].split("#")[0] for a in broke}
-later = bot = person = fixed_bot = fixed_person = 0
-for url in urls:
-    after = [c for c in threads[url]["comments"]["nodes"] if c["createdAt"] > release]
-    by_bot = [c for c in after if (c["author"] or {}).get("login") == "dosubot"]
-    by_person = [c for c in after if (c["author"] or {}).get("login") != "dosubot"]
-    later += bool(after)
-    bot += bool(by_bot)
-    person += bool(by_person)
-    fixed_bot += any(re.search(needle, c["body"]) for c in by_bot)
-    fixed_person += any(re.search(needle, c["body"]) for c in by_person)
-print(f"{len(broke)} broken answers in {len(urls)} threads, {len({a['person'] for a in broke})} people")
-print(f"any comment after the release: {later}; bot {bot}; person {person}")
-print(f"new import path mentioned after the release: by the bot {fixed_bot}, by a person {fixed_person}")
+
+
+def count(cases: list, replay: str, out: str) -> None:
+    report, answers, everyone = [], 0, set()
+    for release, caches, day, needle in cases:
+        broke = json.loads((root / f"evidence/{replay}-{release}.json").read_text(encoding="utf-8"))["broke"]
+        threads = {t["url"]: t for c in caches for t in json.loads((root / f".cache/{c}.json").read_text(encoding="utf-8"))}
+        row = {"release": release, "broken_answers": len(broke), "people": len(asked := {(threads[a["url"].split("#")[0]]["author"] or {}).get("login", "deleted") for a in broke}),
+               "threads": len({a["url"].split("#")[0] for a in broke}), "bot_commented_later": 0, "bot_corrected": 0, "person_corrected": 0}  # fmt: skip
+        for url in {a["url"].split("#")[0] for a in broke}:
+            later = [c for c in threads[url]["comments"]["nodes"] if c["createdAt"] > day]
+            bot = [c["body"] for c in later if (c["author"] or {}).get("login") == "dosubot"]
+            people = [c["body"] for c in later if (c["author"] or {}).get("login") != "dosubot"]
+            row["bot_commented_later"] += bool(bot)
+            row["bot_corrected"] += any(re.search(needle, b) for b in bot)
+            row["person_corrected"] += any(re.search(needle, b) for b in people)
+        everyone |= asked
+        answers += len(broke)
+        report.append(row)
+        print(row)
+    total = {"broken_answers": answers, "people": len(everyone), "bot_corrected_threads": sum(r["bot_corrected"] for r in report), "person_corrected_threads": sum(r["person_corrected"] for r in report)}
+    print(total)
+    (root / f"evidence/{out}.json").write_text(json.dumps({"releases": report, "total": total}, indent=1) + "\n", encoding="utf-8", newline="\n")
+
+
+count(LLAMA, "replay", "went-back")
+count(CHAIN, "langchain", "langchain-went-back")

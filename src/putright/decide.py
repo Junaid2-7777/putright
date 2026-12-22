@@ -25,14 +25,15 @@ def decide(
         return Decision(PERSON, "The answer could not be checked, so nobody is told anything until a person looks.")
     if told_before:
         return Decision(NOTHING, "This person was already told about this release.")
-    age = (today - answered).days
+    age = max(0, (today - answered).days)
+    ago = "today" if age == 0 else "1 day ago" if age == 1 else f"{age} days ago"
     live = thread_open or age <= recent_days
     if not repaired:
         return Decision(PERSON, "The answer is broken and no repair could be proven." if live else "Broken with no proven repair. The answer is old and closed, so this can wait.")
     if stays_on_old:
         return Decision(QUIET, "This person said they stay on the old release, where the answer still works.")
     if thread_open:
-        return Decision(TELL, f"The conversation is still open, and the answer from {age} days ago no longer works.")
+        return Decision(TELL, f"The conversation is still open, and the answer from {ago} no longer works.")
     if age <= recent_days:
-        return Decision(TELL, f"Answered {age} days ago, so the person may still be using it.")
-    return Decision(QUIET, f"Answered {age} days ago and closed. The stored answer is corrected, and nobody is messaged.")
+        return Decision(TELL, f"Answered {ago}, so the person may still be using it.")
+    return Decision(QUIET, f"Answered {ago} and closed. The stored answer is corrected, and nobody is messaged.")

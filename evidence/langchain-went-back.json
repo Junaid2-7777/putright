@@ -1,0 +1,19 @@
+{
+ "releases": [
+  {
+   "release": "1.0.0",
+   "broken_answers": 462,
+   "people": 315,
+   "threads": 392,
+   "bot_commented_later": 0,
+   "bot_corrected": 0,
+   "person_corrected": 4
+  }
+ ],
+ "total": {
+  "broken_answers": 462,
+  "people": 315,
+  "bot_corrected_threads": 0,
+  "person_corrected_threads": 4
+ }
+}

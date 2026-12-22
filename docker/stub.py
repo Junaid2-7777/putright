@@ -7,6 +7,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import struct
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -15,9 +16,20 @@ CALLS = []
 SAMPLE = {"string": "test", "integer": 1, "number": 1.0, "boolean": True, "array": [], "object": {}}
 
 
-def arguments(schema):
-    props = schema.get("properties", {})
-    return {k: SAMPLE.get(props.get(k, {}).get("type", "string"), "test") for k in schema.get("required", list(props))}
+def sample(schema, named):
+    """A value that fits the schema."""
+    if "$ref" in schema:
+        schema = named.get(schema["$ref"].split("/")[-1], {})
+    if schema.get("enum"):
+        return schema["enum"][0]
+    if schema.get("properties"):
+        return arguments(schema, named)
+    return SAMPLE.get(schema.get("type", "string"), "test") if isinstance(schema.get("type", "string"), str) else "test"
+
+
+def arguments(schema, named=None):
+    props, named = schema.get("properties", {}), schema.get("$defs") or named or {}
+    return {k: sample(props.get(k, {}), named) for k in schema.get("required", list(props))}
 
 
 def vector(text, size):
@@ -33,7 +45,19 @@ def reply(body):
         if spec["name"] not in used:
             call = {"index": 0, "id": f"call_{len(CALLS)}", "type": "function", "function": {"name": spec["name"], "arguments": json.dumps(arguments(spec.get("parameters", {})))}}
             return {"role": "assistant", "content": None, "tool_calls": [call]}, "tool_calls"
+    wanted = body.get("response_format") or {}
+    if wanted.get("type") == "json_schema":
+        return {"role": "assistant", "content": json.dumps(arguments(wanted["json_schema"].get("schema", {})))}, "stop"
     text = json.dumps(messages)
+    if "action_input" in text:  # LangChain's JSON protocol
+        tool = re.search(r"(?:one of|names?)(?::|\s|\\n)*\[?([\w-]+)", text)
+        step = {"action": tool[1], "action_input": "test"} if tool and "TOOL RESPONSE" not in text and "Observation:" not in text else {"action": "Final Answer", "action_input": "stub reply"}
+        return {"role": "assistant", "content": f"```json\n{json.dumps(step)}\n```"}, "stop"
+    if "Thought:" in text and "Final Answer:" in text:
+        tool = re.search(r"one of \[([\w-]+)", text)  # LangChain's text protocol: use the first tool once, then finish
+        if tool and "Action Input: test" not in text:
+            return {"role": "assistant", "content": f"Thought: I should use a tool\nAction: {tool[1]}\nAction Input: test"}, "stop"
+        return {"role": "assistant", "content": "Thought: I now know the final answer\nFinal Answer: stub reply"}, "stop"
     if "Thought:" in text and "Action:" in text:
         return {"role": "assistant", "content": "Thought: I can answer without using any more tools.\nAnswer: stub reply"}, "stop"
     return {"role": "assistant", "content": "stub reply"}, "stop"
@@ -64,6 +88,12 @@ class Handler(BaseHTTPRequestHandler):
                 rows = [base64.b64encode(struct.pack(f"<{len(r)}f", *r)).decode() for r in rows]
             data = [{"object": "embedding", "index": i, "embedding": r} for i, r in enumerate(rows)]
             return self.send(json.dumps({**base, "object": "list", "data": data, "usage": usage}).encode())
+        if self.path.endswith("/completions") and "messages" not in body:  # the older endpoint, which takes a prompt
+            prompts = body.get("prompt") if isinstance(body.get("prompt"), list) else [body.get("prompt")]
+            texts = [reply({"messages": [{"role": "user", "content": p}]})[0]["content"] for p in prompts]
+            choices = [{"index": i, "text": t, "logprobs": None, "finish_reason": "stop"} for i, t in enumerate(texts)]
+            data = json.dumps({**base, "object": "text_completion", "choices": choices, "usage": usage})
+            return self.send(f"data: {data}\n\ndata: [DONE]\n\n".encode(), "text/event-stream") if body.get("stream") else self.send(data.encode())
         message, why = reply(body)
         if not body.get("stream"):
             choice = {"index": 0, "message": message, "finish_reason": why}

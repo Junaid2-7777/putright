@@ -1,0 +1,85 @@
+"""Future AGI tracing. With FI keys, traces go to the dashboard. Without them, the same spans are written to a local file."""
+from __future__ import annotations
+
+import json
+import os
+import threading
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
+from pathlib import Path
+
+from opentelemetry import trace
+from opentelemetry.sdk.trace import ReadableSpan
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor, SpanExporter, SpanExportResult
+from opentelemetry.trace import Status, StatusCode
+
+from .settings import ROOT
+
+KIND, INPUT, OUTPUT, SESSION = "gen_ai.span.kind", "input.value", "output.value", "session.id"
+TRACES = ROOT / ".cache" / "traces.jsonl"
+_started = False
+
+
+class FileExporter(SpanExporter):
+    def __init__(self, path: Path):
+        self.path, self.lock = path, threading.Lock()
+        path.parent.mkdir(parents=True, exist_ok=True)
+
+    def export(self, spans: Sequence[ReadableSpan]) -> SpanExportResult:
+        with self.lock, self.path.open("a", encoding="utf-8") as file:
+            file.writelines(json.dumps(json.loads(s.to_json()), ensure_ascii=False) + "\n" for s in spans)
+        return SpanExportResult.SUCCESS
+
+
+def start(path: Path = TRACES) -> str:
+    """Turn tracing on once. Returns where traces go."""
+    global _started
+    cloud = bool(os.getenv("FI_API_KEY") and os.getenv("FI_SECRET_KEY"))
+    where = "Future AGI and a local file" if cloud else "a local file"
+    if _started:
+        return where
+    from fi_instrumentation import register
+    from fi_instrumentation.fi_types import ProjectType
+    from traceai_openai import OpenAIInstrumentor
+
+    own = {} if cloud else {"span_exporter": FileExporter(path)}
+    provider = register(project_name="putright", project_type=ProjectType.OBSERVE, set_global_tracer_provider=True, verbose=False, batch=cloud, **own)
+    if cloud:
+        provider.add_span_processor(SimpleSpanProcessor(FileExporter(path)))
+    OpenAIInstrumentor().instrument(tracer_provider=provider)
+    _started = True
+    return where
+
+
+def text(value: object, limit: int = 6000) -> str:
+    return (value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str))[:limit]
+
+
+class Span:
+    def __init__(self, span: trace.Span):
+        self.span = span
+
+    def output(self, value: object, ok: bool = True) -> None:
+        self.span.set_attribute(OUTPUT, text(value))
+        if not ok:
+            self.span.set_status(Status(StatusCode.ERROR, text(value, 300)))
+
+    def score(self, name: str, passed: bool, why: str) -> None:
+        """Attach a check result as an evaluation. It is measured by running code, not judged by a model."""
+        self.span.add_event("gen_ai.evaluation.result", {
+            "gen_ai.evaluation.name": name, "gen_ai.evaluation.score.value": float(passed),
+            "gen_ai.evaluation.score.label": "pass" if passed else "fail", "gen_ai.evaluation.explanation": text(why, 600)})  # fmt: skip
+        self.span.set_attribute(f"eval.{name}", passed)
+
+
+@contextmanager
+def span(name: str, kind: str, given: object = "", session: str = "") -> Iterator[Span]:
+    """kind is one of AGENT, TOOL, CHAIN, GUARDRAIL or EVALUATOR."""
+    with trace.get_tracer("putright").start_as_current_span(name) as current:
+        current.set_attribute(KIND, kind)
+        current.set_attribute(INPUT, text(given))
+        if kind == "TOOL":
+            current.set_attribute("gen_ai.tool.name", name)
+        if session:
+            current.set_attribute(SESSION, session)
+        yield Span(current)

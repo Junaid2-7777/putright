@@ -1,0 +1,33 @@
+{
+ "library": "langchain 0.3.27 to 1.0.0",
+ "split": "dev",
+ "commit": "01dc309",
+ "answers": 291,
+ "people": 210,
+ "answers_fully_repaired": 283,
+ "distinct_removed_names": 260,
+ "repaired_names": 252,
+ "how": {
+  "in the package the library moved its old code to": 64,
+  "in the package the old release was already taking it from": 177,
+  "in this release": 11
+ },
+ "handed_to_agent_or_person": [
+  "langchain:globals",
+  "langchain:hub",
+  "langchain.callbacks.manager:Callbacks",
+  "langchain.callbacks.tracers.log_stream:",
+  "langchain.chains.qa_with_sources.refine_prompts:DEFAULT_REFINE_PROMPT",
+  "langchain.globals:set_verbose",
+  "langchain.memory:ChatMessageHistory",
+  "langchain.tools.render:format_tool_to_openai_function"
+ ],
+ "in_official_tables": 180,
+ "same_path": 162,
+ "other_path": {
+  "same object": 18
+ },
+ "wrong_against_table": 0,
+ "not_in_tables_checked_by_import_only": 72,
+ "seconds": 97
+}

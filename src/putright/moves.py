@@ -8,6 +8,10 @@ from .wheels import names_in
 
 RELEASE = "in this release"
 ADD_ON = "in an add-on package"
+PASSED_ON = "in the package the old release was already taking it from"
+SUCCESSOR = "in the package the library moved its old code to"
+# Where a library keeps the code it retired. The new path must still be the same place inside that package, and must import.
+SUCCESSORS = {"langchain": "langchain_classic"}
 
 
 @dataclass(frozen=True)
@@ -62,8 +66,20 @@ def package_guesses(old_module: str, homes: list[str]) -> list[tuple[str, str]]:
     return guesses
 
 
-def find_move(old: tuple[str, str], before: Lab, after: Lab, released: str) -> Move | None:
-    """Same name, one clear new home. Anything less certain returns None and goes to the agent."""
+def _elsewhere(old: tuple[str, str], before: Lab) -> list[tuple[tuple[str, str], str, str]]:
+    """The same thing in a different installed package: [(new import, module that must define it, how it was found)]"""
+    root, found = before.root.split(".")[0], before.origins([old])[old]
+    if not found:
+        return []
+    home, path = found
+    options = [((path, old[1]), home, PASSED_ON)] if home.split(".")[0] != root else []
+    if successor := SUCCESSORS.get(root):
+        options += [((successor + m[len(root):], old[1]), successor + home[len(root):], SUCCESSOR) for m in (old[0], path) if home.startswith(root + ".")]
+    return options
+
+
+def _here(old: tuple[str, str], before: Lab, after: Lab) -> tuple[str, str] | None:
+    """The same name inside the new release, if it has one clear home."""
     module, name = old
     homes, was = _homes(after.index(), name), _homes(before.index(), name)
     origin = next((home for home, paths in was.items() if module in paths), None)
@@ -71,10 +87,29 @@ def find_move(old: tuple[str, str], before: Lab, after: Lab, released: str) -> M
     # Two different things can share a name. Accept a new home only if it sits in the same place as the old one,
     # or if the name was unique before and is unique now.
     home = same_place[0] if len(same_place) == 1 else next(iter(homes)) if len(homes) == 1 and len(was) <= 1 else None
-    if home:
-        new = (best_path(home, homes[home], module), name)
-        if after.probe([new])[new] == "ok":
-            return Move(old, new, RELEASE)
+    return (best_path(home, homes[home], module), name) if home else None
+
+
+def look_ahead(gone: list[tuple[str, str]], before: Lab, after: Lab) -> None:
+    """Answer the questions find_move will ask about many names, using three containers instead of several per name."""
+    before.origins_ahead(gone)
+    inside = [new for old in gone if (new := _here(old, before, after))]
+    outside = [new for old in gone for new, _, _ in _elsewhere(old, before)]
+    after.probe_ahead(inside + outside)
+    after.origins_ahead([new for new in outside if after.works(new)])
+
+
+def find_move(old: tuple[str, str], before: Lab, after: Lab, released: str) -> Move | None:
+    """Same name, one clear new home. Anything less certain returns None and goes to the agent."""
+    if (new := _here(old, before, after)) and after.works(new):
+        return Move(old, new, RELEASE)
+    for new, expected, how in _elsewhere(old, before):
+        # Accepted only if it really imports and is defined in the same module there.
+        if after.works(new) and (after.origins([new])[new] or [None])[0] == expected:
+            return Move(old, new, how, new[0].split(".")[0].replace("_", "-"))
+    module, name = old
+    was = _homes(before.index(), name)
+    origin = next((home for home, paths in was.items() if module in paths), None)
     for package, module_path in package_guesses(module, [origin] if origin else list(was)):
         inside = names_in(package, released)
         if inside:

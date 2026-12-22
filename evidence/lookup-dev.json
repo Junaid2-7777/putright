@@ -1,0 +1,28 @@
+{
+ "split": "dev",
+ "commit": "9429941",
+ "answers": 125,
+ "people": 88,
+ "answers_fully_repaired": 116,
+ "distinct_removed_names": 159,
+ "repaired_in_release": 124,
+ "repaired_in_add_on": 27,
+ "handed_to_agent_or_person": [
+  "llama_index.finetuning:EmbeddingAdapterFinetuneEngine",
+  "llama_index.graph_stores:NebulaGraphStore",
+  "llama_index.indices.struct_store.json_query:JSONType",
+  "llama_index.question_gen.guidance_generator:GuidanceQuestionGenerator",
+  "llama_index.tools.tool_spec.notion.base:NotionToolSpec",
+  "llama_index.vector_stores.registry:VECTOR_STORE_CLASS_TO_VECTOR_STORE_TYPE",
+  "llama_index.vector_stores.registry:VECTOR_STORE_TYPE_TO_VECTOR_STORE_CLASS",
+  "llama_index.vector_stores.registry:VectorStoreType"
+ ],
+ "same_path_as_official_table": 79,
+ "other_path": {
+  "same": 42,
+  "official path fails": 1
+ },
+ "add_on_or_no_table_entry_not_compared": 29,
+ "wrong_against_table": 0,
+ "seconds": 100
+}

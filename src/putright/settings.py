@@ -19,6 +19,7 @@ REVIEWER = os.getenv("PUTRIGHT_REVIEWER", "glm-5.3-flash")
 
 
 def model(name: str = ""):
+    """The chat model behind both agents."""
     import httpx
     from openai import AsyncOpenAI
     from pydantic_ai.models.openai import OpenAIChatModel

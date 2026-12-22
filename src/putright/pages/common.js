@@ -14,7 +14,7 @@ async function call(url, options) {
 const get = url => call(url)
 const send = (url, body) => call(url, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body || {})})
 async function loop(work, every) {
-  try { await work(); document.body.classList.remove('offline') } catch { document.body.classList.add('offline') }
+  try { await work(); document.body.classList.remove('offline') } catch (error) { console.error(error); document.body.classList.add('offline') }
   setTimeout(() => loop(work, every), every)
 }
 function inline(node, text) {

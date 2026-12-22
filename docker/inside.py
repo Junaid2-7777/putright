@@ -5,6 +5,7 @@ import inspect
 import io
 import json
 import pathlib
+import re
 import sys
 import traceback
 import warnings
@@ -46,19 +47,6 @@ def modules(package):
             continue
 
 
-def find(job):
-    """Where a name lives in this release: exact matches first, then names that contain the word."""
-    word, exact, near = job["name"], [], set()
-    with quiet():
-        for module in modules(job["package"]):
-            for name in dir(module):
-                if name == word:
-                    exact.append(module.__name__)
-                elif word.lower() in name.lower() and getattr(getattr(module, name), "__module__", "") == module.__name__:
-                    near.add(f"{module.__name__}:{name}")
-    return {"exact": sorted(exact, key=lambda m: (m.count("."), len(m)))[:6], "similar": sorted(near, key=len)[:25]}
-
-
 def index(job):
     """Every public name in the release and where it can be imported from, shortest path first."""
     where = {}
@@ -75,6 +63,28 @@ def index(job):
                     if home.startswith(job["package"]) or name.isupper():
                         where.setdefault(name, []).append([module.__name__, home])
     return {n: sorted(v, key=lambda p: (p[0].count("."), len(p[0])))[:40] for n, v in where.items()}
+
+
+def origins(job):
+    """Where each imported thing is really defined, and the shortest public path that gives the very same object."""
+    out = []
+    with quiet():
+        for module, name in job["pairs"]:
+            found = None
+            with contextlib.suppress(BaseException):
+                thing = getattr(importlib.import_module(module), name)
+                home = getattr(thing, "__module__", None) if inspect.isclass(thing) or inspect.isfunction(thing) else None
+                if home:
+                    path, parts = home, home.split(".")
+                    for size in range(1, len(parts)):
+                        shorter = ".".join(parts[:size])
+                        with contextlib.suppress(BaseException):
+                            if getattr(importlib.import_module(shorter), name, None) is thing:
+                                path = shorter
+                                break
+                    found = [home, path]
+            out.append(found)
+    return out
 
 
 def outline(job):
@@ -114,6 +124,22 @@ def read(job):
     return out
 
 
+def where(problem, code):
+    """The failing line of the proof and what its names held, so the next attempt does not have to guess."""
+    here, trail = None, problem.__traceback__
+    while trail:
+        here = trail if trail.tb_frame.f_code.co_filename == "proof.py" else here
+        trail = trail.tb_next
+    if here is None:
+        return ""
+    text, known, held = code.splitlines()[here.tb_lineno - 1].strip(), {**here.tb_frame.f_globals, **here.tb_frame.f_locals}, []
+    for name in sorted(set(re.findall(r"[A-Za-z_]\w*", text)) & set(known)):
+        if not callable(known[name]) and not inspect.ismodule(known[name]):
+            with contextlib.suppress(Exception):
+                held.append(f"{name} = {known[name]!r}"[:240])
+    return f"\nThe line that failed: {text}\n" + "\n".join(held[:6])
+
+
 def run(job):
     """Run a proof and report which of its lines really executed."""
     lines, printed, code = set(), io.StringIO(), job["code"]
@@ -139,8 +165,9 @@ def run(job):
             exec(compile(code, "proof.py", "exec"), {"__name__": "__main__"})
         except SystemExit as stop:
             error = None if stop.code in (None, 0) else f"SystemExit: {stop.code}"
-        except BaseException:
-            error = traceback.format_exc()[-2500:]
+        except BaseException as problem:
+            sys.settrace(None)
+            error = traceback.format_exc()[-2500:] + where(problem, code)
         finally:
             sys.settrace(None)
     return {"ok": error is None, "error": error, "printed": printed.getvalue()[-6000:], "lines": sorted(lines), "model_calls": len(sys.modules["stub"].CALLS) if job.get("stub") else 0}
@@ -149,7 +176,7 @@ def run(job):
 if __name__ == "__main__":
     job = json.load(sys.stdin)
     try:
-        result = {"result": {"probe": probe, "find": find, "index": index, "outline": outline, "read": read, "run": run}[job["do"]](job)}
+        result = {"result": {"probe": probe, "index": index, "origins": origins, "outline": outline, "read": read, "run": run}[job["do"]](job)}
     except BaseException as error:
         result = {"failed": f"{type(error).__name__}: {error}"[:1500]}
     sys.__stdout__.write("\n@@" + json.dumps(result))

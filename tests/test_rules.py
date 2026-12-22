@@ -8,7 +8,7 @@ from putright.moves import RELEASE, Move, best_path
 from putright.pace import Pacer
 from putright.proof import Rejected, prove
 from putright.rewrite import apply
-from putright.snippets import answer_imports
+from putright.snippets import answer_imports, imports
 from putright.store import Store
 
 TODAY = date(2025, 7, 30)
@@ -27,9 +27,20 @@ def test_who_hears_about_it(change, action):
     assert choose(**change) == action
 
 
+def test_the_reason_says_when_in_plain_words():
+    said = lambda day: decide(status="broken", repaired=True, answered=date(2026, 12, day), today=date(2026, 12, 22), thread_open=True).reason  # noqa: E731
+    assert "from today" in said(22) and "from 1 day ago" in said(21) and "from 5 days ago" in said(17)
+    assert "from today" in said(23)  # a visitor whose clock is ahead
+
+
 def test_only_library_imports_are_collected():
     text = "Try\n```python\nimport os\nfrom lib.agent import A, B as C\nfrom other import D\n```\nand\n```python\nthis is not python\n```"
     assert answer_imports(text, "lib") == [("lib.agent", "A"), ("lib.agent", "B")]
+
+
+def test_a_library_can_be_made_of_several_packages():
+    code = "from lib_core.x import A\nimport lib\nfrom library import B\nfrom lib.y import C"
+    assert imports(code, ("lib", "lib_core")) == [("lib", ""), ("lib.y", "C"), ("lib_core.x", "A")]
 
 
 def test_rewrite_changes_only_the_broken_import():
@@ -50,7 +61,7 @@ def test_best_path_stays_close_to_what_the_person_used():
 
 
 class FakeLab:
-    root, version = "lib.core", "2.0"
+    root, roots, family, version = "lib.core", ("lib",), (), "2.0"
 
     def __init__(self, lines=(), ok=True):
         self.lines, self.ok = lines, ok
@@ -69,7 +80,12 @@ GOOD = "from lib.core import A\na = A()"
     ("a = 1", "", "assert a", "imports nothing"),
     ("from lib.core import Old\nb = Old()", "", "assert b", "still imports"),
     (GOOD, "class A: pass", "assert a", "setup defines"),
-    (GOOD, "import sys\nsys.modules['lib'] = 1", "assert a", "Do not patch"),
+    (GOOD, "import sys\nsys.modules['lib'] = 1", "assert a", "sys.modules"),
+    (GOOD, "from unittest.mock import patch", "assert a", "Do not patch"),
+    (GOOD, "exec('x = 1')", "assert a", "exec"),
+    ("from lib.core import A\na = A('stub reply')", "", "assert a", "test stand-in"),
+    ("from lib.core import MockThing\na = MockThing()", "", "assert a", "pretends"),
+    (GOOD + "\nA.run = 1", "", "assert a", "attribute of a class"),
     (GOOD, "try:\n    pass\nexcept Exception:\n    pass", "assert a", "try/except"),
     ("from lib.core import A, B\na = A()", "", "assert a", "never uses"),
     (GOOD, "", "assert True", "at least one assert"),
@@ -79,6 +95,16 @@ GOOD = "from lib.core import A\na = A()"
 def test_the_gate_refuses_shortcuts(code, setup, check, says):
     with pytest.raises(Rejected, match=says):
         prove(code, setup, check, FakeLab([1, 2, 3]), [("lib.core", "Old")])
+
+
+def test_ordinary_method_names_are_not_mistaken_for_tricks():
+    code = "from lib.core import A\na = A()\na.exec('x')\na.memory = 1"
+    assert prove(code, "", "assert a", FakeLab([1, 2, 3, 4, 5]), []).kind == "ran"
+
+
+def test_docstrings_do_not_count_as_code_that_never_ran():
+    code = 'from lib.core import A\ndef f():\n    """Says what it does."""\n    return A()\ng = f()'
+    assert prove(code, "", "assert g", FakeLab([1, 2, 4, 5, 6]), []).lines_run == 2
 
 
 def test_setup_may_import_the_same_library_name():
@@ -92,6 +118,14 @@ def test_the_pacer_waits_when_full_or_blocked():
     assert pacer.delay(161.0) == 0.0
     pacer.blocked_until = 200.0
     assert pacer.delay(170.0) == 30.0
+
+
+def test_the_pacer_keeps_inside_the_token_limit():
+    pacer = Pacer(tokens_per_minute=100)
+    pacer.used.extend([(100.0, 60), (110.0, 30)])
+    assert pacer.delay(120.0, 10) == 0.0
+    assert pacer.delay(120.0, 50) == 40.0
+    assert pacer.delay(120.0, 95) == 50.0
 
 
 def test_the_gate_refuses_code_that_never_ran():
@@ -131,3 +165,57 @@ def test_an_unproven_repair_cannot_be_approved():
     s, r = seeded(status="needs a person")
     with pytest.raises(ValueError):
         s.approve(r)
+
+
+def test_tidy_drops_only_names_nothing_uses():
+    from putright.rewrite import tidy
+
+    code = "import os\nfrom lib.core import (\n    Used,\n    Idle,\n)\nfrom lib.llm import Chat\n\nx = Used()"
+    assert tidy(code) == "from lib.core import Used\n\nx = Used()"
+    assert "Chat" in tidy(code, "assert isinstance(x, Chat)")
+    assert tidy("import a.b\na.b.go()") == "import a.b\na.b.go()"
+
+
+def test_only_empty_stubs_a_base_class_requires_may_stay_unrun():
+    import ast
+
+    from putright.proof import _required_stubs
+
+    code = "class A(Base):\n    def need(self):\n        return {}\n    def real(self):\n        return 'music'\n    def work(self):\n        x = go()\n        return None\ndef tool():\n    return {}"
+    assert _required_stubs(ast.parse(code)) == {3}
+
+
+def test_the_message_names_what_the_person_must_supply():
+    from putright.message import rewritten
+
+    text = rewritten("lib", "2", "Moved.", "", "run(index_1, index_2)", "1 May 2025", ["index_1", "index_2"])
+    assert "expects these from your own project: `index_1`, `index_2`." in text
+    assert "own project" not in rewritten("lib", "2", "Moved.", "", "run()", "1 May 2025", [])
+
+
+def test_code_may_not_lean_on_an_import_that_only_setup_has():
+    from putright.proof import Rejected, prove
+
+    class NoLab:
+        root, roots, version = "lib.core", ("lib",), "2"
+
+    with pytest.raises(Rejected, match="only setup imports"):
+        prove("from lib.core import Index\nx = Index(Document('a'))", "from lib.core import Document", "assert x", NoLab(), [])
+
+
+def test_a_correction_may_not_be_riskier_than_the_answer_it_corrects():
+    from putright.proof import less_safe
+
+    assert less_safe("import subprocess\nsubprocess.run(['ls'])", "from lib import safe_exec") == "subprocess"
+    assert less_safe("import subprocess\nsubprocess.run(['ls'])", "import subprocess") is None
+    assert less_safe("import os\nos.system('ls')", "") == "os.system"
+    assert less_safe("load(allow_dangerous_deserialization=True)", "") == "allow_dangerous_deserialization=True"
+    assert less_safe("import os\nos.path.join('a')", "") is None
+
+
+def test_trimming_old_lookups_keeps_the_signature():
+    from putright.repair import brief
+
+    kept = brief({"object": "a:B", "signature": "(self, tools, llm)", "methods": ["run"], "source": "x" * 5000}, "long")
+    assert kept["signature"] == "(self, tools, llm)" and len(str(kept)) < 300
+    assert brief({"a": 1}, "y" * 5000).startswith("yyy") and len(brief({"a": 1}, "y" * 5000)) < 900

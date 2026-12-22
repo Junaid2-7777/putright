@@ -1,0 +1,3945 @@
+{
+ "before": "0.1.20",
+ "after": "0.2.0",
+ "broke": [],
+ "still_fine": 465,
+ "already_bad": [
+  {
+   "id": "c6758e4cd6",
+   "url": "https://github.com/langchain-ai/langchain/issues/7037#issuecomment-1618581726",
+   "date": "2023-07-03",
+   "person": "person-002",
+   "thread_open": false,
+   "closed": "2023-10-09",
+   "imports": [
+    [
+     "langchain.callbacks.async_handler",
+     "AsyncCallbackHandler"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.callbacks.async_handler",
+     "AsyncCallbackHandler"
+    ]
+   ]
+  },
+  {
+   "id": "c4e3b55712",
+   "url": "https://github.com/langchain-ai/langchain/issues/7493#issuecomment-1633057370",
+   "date": "2023-07-12",
+   "person": "person-019",
+   "thread_open": false,
+   "closed": "2024-03-21",
+   "imports": [
+    [
+     "langchain",
+     "LLMMathChain"
+    ],
+    [
+     "langchain",
+     "OpenAI"
+    ],
+    [
+     "langchain",
+     "SQLDatabase"
+    ],
+    [
+     "langchain",
+     "SQLDatabaseChain"
+    ],
+    [
+     "langchain",
+     "SerpAPIWrapper"
+    ],
+    [
+     "langchain.agents",
+     "AgentType"
+    ],
+    [
+     "langchain.agents",
+     "Tool"
+    ],
+    [
+     "langchain.agents",
+     "initialize_agent"
+    ],
+    [
+     "langchain.agents.types",
+     "AGENT_TO_CLASS"
+    ],
+    [
+     "langchain.chat_models",
+     "ChatOpenAI"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain",
+     "SQLDatabaseChain"
+    ]
+   ]
+  },
+  {
+   "id": "2086b976b1",
+   "url": "https://github.com/langchain-ai/langchain/issues/7548#issuecomment-1631116497",
+   "date": "2023-07-11",
+   "person": "person-020",
+   "thread_open": false,
+   "closed": "2023-07-12",
+   "imports": [
+    [
+     "langchain.callbacks.async_handler",
+     "AsyncCallbackHandler"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.callbacks.async_handler",
+     "AsyncCallbackHandler"
+    ]
+   ]
+  },
+  {
+   "id": "379f0964ae",
+   "url": "https://github.com/langchain-ai/langchain/issues/7559#issuecomment-1631440414",
+   "date": "2023-07-11",
+   "person": "person-023",
+   "thread_open": false,
+   "closed": "2023-10-31",
+   "imports": [
+    [
+     "langchain.agents",
+     "ChatOpenAI"
+    ],
+    [
+     "langchain.chains.openai_functions.qa_with_structure",
+     "QAGenerateChain"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.agents",
+     "ChatOpenAI"
+    ],
+    [
+     "langchain.chains.openai_functions.qa_with_structure",
+     "QAGenerateChain"
+    ]
+   ]
+  },
+  {
+   "id": "1110717c38",
+   "url": "https://github.com/langchain-ai/langchain/issues/7609#issuecomment-1633114650",
+   "date": "2023-07-12",
+   "person": "person-024",
+   "thread_open": false,
+   "closed": "2023-07-13",
+   "imports": [
+    [
+     "langchain.callbacks.async_handler",
+     "AsyncCallbackHandler"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.callbacks.async_handler",
+     "AsyncCallbackHandler"
+    ]
+   ]
+  },
+  {
+   "id": "68b65e4c29",
+   "url": "https://github.com/langchain-ai/langchain/issues/8170#issuecomment-1649133573",
+   "date": "2023-07-25",
+   "person": "person-048",
+   "thread_open": false,
+   "closed": "2024-02-15",
+   "imports": [
+    [
+     "langchain.conversational_retrieval",
+     "ConversationalRetrievalChain"
+    ],
+    [
+     "langchain.retrieval_qa",
+     "RetrievalQA"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.conversational_retrieval",
+     "ConversationalRetrievalChain"
+    ],
+    [
+     "langchain.retrieval_qa",
+     "RetrievalQA"
+    ]
+   ]
+  },
+  {
+   "id": "bd5a4ed71b",
+   "url": "https://github.com/langchain-ai/langchain/issues/8227#issuecomment-1649987672",
+   "date": "2023-07-25",
+   "person": "person-020",
+   "thread_open": false,
+   "closed": "2023-10-31",
+   "imports": [
+    [
+     "langchain.llms.azureml_endpoint",
+     "AzureMLHttpClient"
+    ],
+    [
+     "langchain.llms.azureml_endpoint",
+     "AzureMLOnlineEndpoint"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.llms.azureml_endpoint",
+     "AzureMLHttpClient"
+    ]
+   ]
+  },
+  {
+   "id": "54f7a2a546",
+   "url": "https://github.com/langchain-ai/langchain/issues/8458#issuecomment-1656763118",
+   "date": "2023-07-29",
+   "person": "person-054",
+   "thread_open": false,
+   "closed": "2023-11-04",
+   "imports": [
+    [
+     "langchain.callbacks.async_handler",
+     "AsyncCallbackHandler"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.callbacks.async_handler",
+     "AsyncCallbackHandler"
+    ]
+   ]
+  },
+  {
+   "id": "760ef936a4",
+   "url": "https://github.com/langchain-ai/langchain/issues/8524#issuecomment-1658848848",
+   "date": "2023-07-31",
+   "person": "person-057",
+   "thread_open": false,
+   "closed": "2023-09-22",
+   "imports": [
+    [
+     "langchain.chains.sql_database.base",
+     "SQLDatabaseChain"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.chains.sql_database.base",
+     "SQLDatabaseChain"
+    ]
+   ]
+  },
+  {
+   "id": "3cde37c8d5",
+   "url": "https://github.com/langchain-ai/langchain/issues/8623#issuecomment-1662484039",
+   "date": "2023-08-02",
+   "person": "person-060",
+   "thread_open": false,
+   "closed": "2023-08-23",
+   "imports": [
+    [
+     "langchain.schema.retriever",
+     "BaseRetriever"
+    ],
+    [
+     "langchain.schema.retriever",
+     "Document"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.schema.retriever",
+     "Document"
+    ]
+   ]
+  },
+  {
+   "id": "69da0991cc",
+   "url": "https://github.com/langchain-ai/langchain/issues/8691#issuecomment-1664768156",
+   "date": "2023-08-03",
+   "person": "person-062",
+   "thread_open": false,
+   "closed": "2023-12-03",
+   "imports": [
+    [
+     "langchain",
+     "LLMMathChain"
+    ],
+    [
+     "langchain",
+     "OpenAI"
+    ],
+    [
+     "langchain",
+     "SQLDatabase"
+    ],
+    [
+     "langchain",
+     "SQLDatabaseChain"
+    ],
+    [
+     "langchain",
+     "SerpAPIWrapper"
+    ],
+    [
+     "langchain.agents",
+     "AgentType"
+    ],
+    [
+     "langchain.agents",
+     "Tool"
+    ],
+    [
+     "langchain.agents",
+     "initialize_agent"
+    ],
+    [
+     "langchain.agents.types",
+     "AGENT_TO_CLASS"
+    ],
+    [
+     "langchain.chat_models",
+     "ChatOpenAI"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain",
+     "SQLDatabaseChain"
+    ]
+   ]
+  },
+  {
+   "id": "e04daa192c",
+   "url": "https://github.com/langchain-ai/langchain/issues/8821#issuecomment-1666856096",
+   "date": "2023-08-06",
+   "person": "person-067",
+   "thread_open": false,
+   "closed": "2023-11-14",
+   "imports": [
+    [
+     "langchain.agents",
+     "create_pandas_dataframe_agent"
+    ],
+    [
+     "langchain.agents.agent_types",
+     "AgentType"
+    ],
+    [
+     "langchain.chat_models",
+     "ChatOpenAI"
+    ],
+    [
+     "langchain.tools.python",
+     "PythonAstREPLTool"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.tools.python",
+     "PythonAstREPLTool"
+    ]
+   ]
+  },
+  {
+   "id": "7a58f8c164",
+   "url": "https://github.com/langchain-ai/langchain/issues/8953#issuecomment-1672703900",
+   "date": "2023-08-10",
+   "person": "person-071",
+   "thread_open": false,
+   "closed": "2023-11-16",
+   "imports": [
+    [
+     "langchain.chains.api.base",
+     "APIChain"
+    ],
+    [
+     "langchain.chains.llm",
+     "LLMChain"
+    ],
+    [
+     "langchain.schema",
+     "BaseLLMOutputParser"
+    ],
+    [
+     "langchain.schema",
+     "BasePromptTemplate"
+    ],
+    [
+     "langchain.schema.language_model",
+     "BaseLanguageModel"
+    ],
+    [
+     "langchain.utilities.requests",
+     "TextRequestsWrapper"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.utilities.requests",
+     "TextRequestsWrapper"
+    ]
+   ]
+  },
+  {
+   "id": "d68193b9ca",
+   "url": "https://github.com/langchain-ai/langchain/issues/8985#issuecomment-1672726682",
+   "date": "2023-08-10",
+   "person": "person-073",
+   "thread_open": false,
+   "closed": "2023-11-29",
+   "imports": [
+    [
+     "langchain.chains",
+     "ConversationalRetrievalChain"
+    ],
+    [
+     "langchain.chains",
+     "MergerRetriever"
+    ],
+    [
+     "langchain.chains",
+     "RetrievalQA"
+    ],
+    [
+     "langchain.chat_models",
+     "ChatOpenAI"
+    ],
+    [
+     "langchain.embeddings",
+     "OpenAIEmbeddings"
+    ],
+    [
+     "langchain.vectorstores",
+     "OpenSearchVectorSearch"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.chains",
+     "MergerRetriever"
+    ]
+   ]
+  },
+  {
+   "id": "6b091e99b8",
+   "url": "https://github.com/langchain-ai/langchain/issues/9231#issuecomment-1678238322",
+   "date": "2023-08-14",
+   "person": "person-085",
+   "thread_open": false,
+   "closed": "2023-11-21",
+   "imports": [
+    [
+     "langchain",
+     "LLMChain"
+    ],
+    [
+     "langchain.callbacks.manager",
+     "CallbackManagerForRetrieverRun"
+    ],
+    [
+     "langchain.llms.base",
+     "BaseLLM"
+    ],
+    [
+     "langchain.output_parsers",
+     "PydanticOutputParser"
+    ],
+    [
+     "langchain.prompts",
+     "PromptTemplate"
+    ],
+    [
+     "langchain.retrievers.base",
+     "BaseRetriever"
+    ],
+    [
+     "langchain.retrievers.multi_query",
+     "MultiQueryRetriever"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.retrievers.base",
+     "BaseRetriever"
+    ]
+   ]
+  },
+  {
+   "id": "130da60d8f",
+   "url": "https://github.com/langchain-ai/langchain/issues/9273#issuecomment-1722270875",
+   "date": "2023-09-16",
+   "person": "person-087",
+   "thread_open": false,
+   "closed": "2023-12-25",
+   "imports": [
+    [
+     "langchain.llms",
+     "LLM"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.llms",
+     "LLM"
+    ]
+   ]
+  },
+  {
+   "id": "551e03681f",
+   "url": "https://github.com/langchain-ai/langchain/issues/9299#issuecomment-1680709607",
+   "date": "2023-08-16",
+   "person": "person-089",
+   "thread_open": false,
+   "closed": "2023-11-27",
+   "imports": [
+    [
+     "langchain.llms",
+     "YourNewLLMClass"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.llms",
+     "YourNewLLMClass"
+    ]
+   ]
+  },
+  {
+   "id": "e5091f1b73",
+   "url": "https://github.com/langchain-ai/langchain/issues/9316#issuecomment-1680684869",
+   "date": "2023-08-16",
+   "person": "person-092",
+   "thread_open": false,
+   "closed": "2023-11-26",
+   "imports": [
+    [
+     "langchain.text_splitter",
+     "Document"
+    ],
+    [
+     "langchain.text_splitter",
+     "RecursiveCharacterTextSplitter"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.text_splitter",
+     "Document"
+    ]
+   ]
+  },
+  {
+   "id": "661eef12ce",
+   "url": "https://github.com/langchain-ai/langchain/issues/9324#issuecomment-1680822604",
+   "date": "2023-08-16",
+   "person": "person-092",
+   "thread_open": false,
+   "closed": "2023-12-19",
+   "imports": [
+    [
+     "langchain.document_loaders.pdf",
+     "PyPDFLoader"
+    ],
+    [
+     "langchain.documents",
+     "Document"
+    ],
+    [
+     "langchain.embeddings.openai",
+     "OpenAIEmbeddings"
+    ],
+    [
+     "langchain.vectorstores",
+     "Meilisearch"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.document_loaders.pdf",
+     "PyPDFLoader"
+    ],
+    [
+     "langchain.documents",
+     "Document"
+    ]
+   ]
+  },
+  {
+   "id": "357ac8f5b8",
+   "url": "https://github.com/langchain-ai/langchain/issues/9553#issuecomment-1686786626",
+   "date": "2023-08-21",
+   "person": "person-101",
+   "thread_open": false,
+   "closed": "2023-11-27",
+   "imports": [
+    [
+     "langchain.agents",
+     "AgentType"
+    ],
+    [
+     "langchain.agents",
+     "initialize_agent"
+    ],
+    [
+     "langchain.llms",
+     "ChatOpenAI"
+    ],
+    [
+     "langchain.memory",
+     "ConversationBufferMemory"
+    ],
+    [
+     "langchain.prompts",
+     "MessagesPlaceholder"
+    ],
+    [
+     "langchain.prompts",
+     "PromptTemplate"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.llms",
+     "ChatOpenAI"
+    ]
+   ]
+  },
+  {
+   "id": "08c1dab49c",
+   "url": "https://github.com/langchain-ai/langchain/issues/9976#issuecomment-1710538622",
+   "date": "2023-09-07",
+   "person": "person-114",
+   "thread_open": false,
+   "closed": "2023-12-14",
+   "imports": [
+    [
+     "langchain.tools.human",
+     "AutomatedHumanInputRun"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.tools.human",
+     "AutomatedHumanInputRun"
+    ]
+   ]
+  },
+  {
+   "id": "b8547ce376",
+   "url": "https://github.com/langchain-ai/langchain/issues/9987#issuecomment-1698914212",
+   "date": "2023-08-30",
+   "person": "person-020",
+   "thread_open": false,
+   "closed": "2023-11-03",
+   "imports": [
+    [
+     "langchain.llms.azureml_endpoint",
+     "AzureMLEndpoint"
+    ],
+    [
+     "langchain.llms.azureml_endpoint",
+     "AzureMLEndpointClient"
+    ],
+    [
+     "langchain.llms.azureml_endpoint",
+     "LlamaContentFormatter"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.llms.azureml_endpoint",
+     "AzureMLEndpoint"
+    ],
+    [
+     "langchain.llms.azureml_endpoint",
+     "LlamaContentFormatter"
+    ]
+   ]
+  },
+  {
+   "id": "308cdc18d9",
+   "url": "https://github.com/langchain-ai/langchain/issues/10035#issuecomment-1700616302",
+   "date": "2023-08-31",
+   "person": "person-116",
+   "thread_open": false,
+   "closed": "2023-12-07",
+   "imports": [
+    [
+     "langchain.chains",
+     "LLMChain"
+    ],
+    [
+     "langchain.chains.conversational_retrieval",
+     "ConversationalRetrievalChain"
+    ],
+    [
+     "langchain.chains.router",
+     "MultiRouteChain"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.chains.conversational_retrieval",
+     "ConversationalRetrievalChain"
+    ]
+   ]
+  },
+  {
+   "id": "213bd49684",
+   "url": "https://github.com/langchain-ai/langchain/issues/10277#issuecomment-1707968213",
+   "date": "2023-09-06",
+   "person": "person-018",
+   "thread_open": false,
+   "closed": "2023-12-13",
+   "imports": [
+    [
+     "langchain.chains",
+     "SQLDatabaseChain"
+    ],
+    [
+     "langchain.llm",
+     "OpenAI"
+    ],
+    [
+     "langchain.utilities",
+     "SQLDatabase"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.chains",
+     "SQLDatabaseChain"
+    ],
+    [
+     "langchain.llm",
+     "OpenAI"
+    ]
+   ]
+  },
+  {
+   "id": "e38a7cd9ae",
+   "url": "https://github.com/langchain-ai/langchain/issues/10336#issuecomment-1710520921",
+   "date": "2023-09-07",
+   "person": "person-130",
+   "thread_open": false,
+   "closed": "2024-02-15",
+   "imports": [
+    [
+     "langchain.embeddings",
+     "Embeddings"
+    ],
+    [
+     "langchain.prompts.example_selector.semantic_similarity",
+     "SemanticSimilarityExampleSelector"
+    ],
+    [
+     "langchain.vectorstore",
+     "VectorStore"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.embeddings",
+     "Embeddings"
+    ],
+    [
+     "langchain.vectorstore",
+     "VectorStore"
+    ]
+   ]
+  },
+  {
+   "id": "753e05e72c",
+   "url": "https://github.com/langchain-ai/langchain/issues/10339#issuecomment-1710576569",
+   "date": "2023-09-07",
+   "person": "person-131",
+   "thread_open": false,
+   "closed": "2023-12-14",
+   "imports": [
+    [
+     "langchain.agents",
+     "AgentType"
+    ],
+    [
+     "langchain.agents",
+     "initialize_agent"
+    ],
+    [
+     "langchain.agents",
+     "load_tools"
+    ],
+    [
+     "langchain.callbacks",
+     "StreamingLastResponseCallbackHandler"
+    ],
+    [
+     "langchain.llms",
+     "OpenAI"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.callbacks",
+     "StreamingLastResponseCallbackHandler"
+    ]
+   ]
+  },
+  {
+   "id": "798ba26c35",
+   "url": "https://github.com/langchain-ai/langchain/issues/10427#issuecomment-1712940760",
+   "date": "2023-09-10",
+   "person": "person-135",
+   "thread_open": false,
+   "closed": "2023-12-18",
+   "imports": [
+    [
+     "langchain.chat_models.base",
+     "BaseChatModel"
+    ],
+    [
+     "langchain.chat_models.base",
+     "ChatResult"
+    ],
+    [
+     "langchain.llms.ctransformers",
+     "CTransformers"
+    ],
+    [
+     "langchain.schema.messages",
+     "AIMessage"
+    ],
+    [
+     "langchain.schema.messages",
+     "ChatGeneration"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.chat_models.base",
+     "ChatResult"
+    ],
+    [
+     "langchain.schema.messages",
+     "ChatGeneration"
+    ]
+   ]
+  },
+  {
+   "id": "945b2551d2",
+   "url": "https://github.com/langchain-ai/langchain/issues/10481#issuecomment-1715551793",
+   "date": "2023-09-12",
+   "person": "person-137",
+   "thread_open": false,
+   "closed": "2024-03-26",
+   "imports": [
+    [
+     "langchain",
+     "ElasticsearchDatabaseChain"
+    ],
+    [
+     "langchain",
+     "OpenAI"
+    ],
+    [
+     "langchain.embeddings",
+     "ElasticsearchEmbeddings"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain",
+     "ElasticsearchDatabaseChain"
+    ]
+   ]
+  },
+  {
+   "id": "e2c0569069",
+   "url": "https://github.com/langchain-ai/langchain/issues/10524#issuecomment-1718725362",
+   "date": "2023-09-14",
+   "person": "person-139",
+   "thread_open": false,
+   "closed": "2024-02-13",
+   "imports": [
+    [
+     "langchain",
+     "OpenSearchVectorSearch"
+    ],
+    [
+     "langchain.embeddings",
+     "OpenAIEmbeddings"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain",
+     "OpenSearchVectorSearch"
+    ]
+   ]
+  },
+  {
+   "id": "f4deb7153c",
+   "url": "https://github.com/langchain-ai/langchain/issues/10529#issuecomment-1717275918",
+   "date": "2023-09-13",
+   "person": "person-140",
+   "thread_open": false,
+   "closed": "2023-12-20",
+   "imports": [
+    [
+     "langchain.langchain.retrievers.document_compressors.base",
+     "BaseDocumentCompressor"
+    ],
+    [
+     "langchain.langchain.retrievers.document_compressors.base",
+     "BaseDocumentTransformer"
+    ],
+    [
+     "langchain.langchain.retrievers.document_compressors.base",
+     "DocumentCompressorPipeline"
+    ],
+    [
+     "langchain.schema",
+     "Document"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.langchain.retrievers.document_compressors.base",
+     "BaseDocumentCompressor"
+    ],
+    [
+     "langchain.langchain.retrievers.document_compressors.base",
+     "BaseDocumentTransformer"
+    ],
+    [
+     "langchain.langchain.retrievers.document_compressors.base",
+     "DocumentCompressorPipeline"
+    ]
+   ]
+  },
+  {
+   "id": "872b5f15e0",
+   "url": "https://github.com/langchain-ai/langchain/issues/10549#issuecomment-1717978200",
+   "date": "2023-09-13",
+   "person": "person-142",
+   "thread_open": false,
+   "closed": "2023-12-20",
+   "imports": [
+    [
+     "langchain.language_models",
+     "HuggingFaceLanguageModel"
+    ],
+    [
+     "langchain.prompt_templates",
+     "TextPromptTemplate"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.language_models",
+     "HuggingFaceLanguageModel"
+    ],
+    [
+     "langchain.prompt_templates",
+     "TextPromptTemplate"
+    ]
+   ]
+  },
+  {
+   "id": "43c770f5bf",
+   "url": "https://github.com/langchain-ai/langchain/issues/10549#issuecomment-1718085578",
+   "date": "2023-09-13",
+   "person": "person-142",
+   "thread_open": false,
+   "closed": "2023-12-20",
+   "imports": [
+    [
+     "langchain.prompt_templates",
+     "BasePromptTemplate"
+    ],
+    [
+     "langchain.prompt_templates",
+     "Prompt"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.prompt_templates",
+     "BasePromptTemplate"
+    ],
+    [
+     "langchain.prompt_templates",
+     "Prompt"
+    ]
+   ]
+  },
+  {
+   "id": "a0bf725885",
+   "url": "https://github.com/langchain-ai/langchain/issues/10582#issuecomment-1719552318",
+   "date": "2023-09-14",
+   "person": "person-144",
+   "thread_open": false,
+   "closed": "2023-09-27",
+   "imports": [
+    [
+     "langchain.agents",
+     "AgentType"
+    ],
+    [
+     "langchain.agents",
+     "initialize_agent"
+    ],
+    [
+     "langchain.agents.agent_toolkits.new_toolkit.toolkit",
+     "NewToolkit"
+    ],
+    [
+     "langchain.tools",
+     "Tool"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.agents.agent_toolkits.new_toolkit.toolkit",
+     "NewToolkit"
+    ]
+   ]
+  },
+  {
+   "id": "96daba56ce",
+   "url": "https://github.com/langchain-ai/langchain/issues/10582#issuecomment-1719610224",
+   "date": "2023-09-14",
+   "person": "person-144",
+   "thread_open": false,
+   "closed": "2023-09-27",
+   "imports": [
+    [
+     "langchain.agents.agent_toolkits.base",
+     "BaseToolkit"
+    ],
+    [
+     "langchain.agents.agent_toolkits.datetime_toolkit",
+     "DatetimeToolkit"
+    ],
+    [
+     "langchain.tools.datetime_tool.tool",
+     "DatetimeTool"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.agents.agent_toolkits.datetime_toolkit",
+     "DatetimeToolkit"
+    ],
+    [
+     "langchain.tools.datetime_tool.tool",
+     "DatetimeTool"
+    ]
+   ]
+  },
+  {
+   "id": "05dbec2442",
+   "url": "https://github.com/langchain-ai/langchain/issues/10582#issuecomment-1737787975",
+   "date": "2023-09-27",
+   "person": "person-144",
+   "thread_open": false,
+   "closed": "2023-09-27",
+   "imports": [
+    [
+     "langchain.agents.agent_toolkits.base",
+     "BaseToolkit"
+    ],
+    [
+     "langchain.tools.base",
+     "BaseTool"
+    ],
+    [
+     "langchain.tools.datetime_tool.tool",
+     "DatetimeTool"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.tools.datetime_tool.tool",
+     "DatetimeTool"
+    ]
+   ]
+  },
+  {
+   "id": "d5f0bcafb6",
+   "url": "https://github.com/langchain-ai/langchain/issues/10606#issuecomment-1720253033",
+   "date": "2023-09-14",
+   "person": "person-143",
+   "thread_open": false,
+   "closed": "2023-12-25",
+   "imports": [
+    [
+     "langchain.structured_query",
+     "StructuredQuery"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.structured_query",
+     "StructuredQuery"
+    ]
+   ]
+  },
+  {
+   "id": "a3a94ee083",
+   "url": "https://github.com/langchain-ai/langchain/issues/10618#issuecomment-1720552801",
+   "date": "2023-09-15",
+   "person": "person-007",
+   "thread_open": false,
+   "closed": "2023-09-15",
+   "imports": [
+    [
+     "langchain.chat_models",
+     "HumanMessage"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.chat_models",
+     "HumanMessage"
+    ]
+   ]
+  },
+  {
+   "id": "dc123b0737",
+   "url": "https://github.com/langchain-ai/langchain/issues/10664#issuecomment-1722069061",
+   "date": "2023-09-16",
+   "person": "person-149",
+   "thread_open": false,
+   "closed": "2023-12-25",
+   "imports": [
+    [
+     "langchain.llms",
+     "AzureChatOpenAI"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.llms",
+     "AzureChatOpenAI"
+    ]
+   ]
+  },
+  {
+   "id": "2307dac581",
+   "url": "https://github.com/langchain-ai/langchain/issues/10834#issuecomment-1727553847",
+   "date": "2023-09-20",
+   "person": "person-155",
+   "thread_open": false,
+   "closed": "2024-03-29",
+   "imports": [
+    [
+     "langchain.chains",
+     "RetrievalQAChain"
+    ],
+    [
+     "langchain.document_transformers",
+     "LongContextReorder"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.chains",
+     "RetrievalQAChain"
+    ]
+   ]
+  },
+  {
+   "id": "4ac936f171",
+   "url": "https://github.com/langchain-ai/langchain/issues/10996#issuecomment-1732766312",
+   "date": "2023-09-25",
+   "person": "person-160",
+   "thread_open": false,
+   "closed": "2024-01-30",
+   "imports": [
+    [
+     "langchain.document_loaders.parsers.language.cpp",
+     "CPPSegmenter"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.document_loaders.parsers.language.cpp",
+     "CPPSegmenter"
+    ]
+   ]
+  },
+  {
+   "id": "98e109cedc",
+   "url": "https://github.com/langchain-ai/langchain/issues/11155#issuecomment-1744274180",
+   "date": "2023-10-03",
+   "person": "person-137",
+   "thread_open": false,
+   "closed": "2024-02-15",
+   "imports": [
+    [
+     "langchain.llms",
+     "BaseOpenAI"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.llms",
+     "BaseOpenAI"
+    ]
+   ]
+  },
+  {
+   "id": "3a1a132c74",
+   "url": "https://github.com/langchain-ai/langchain/issues/11211#issuecomment-1740499482",
+   "date": "2023-09-29",
+   "person": "person-168",
+   "thread_open": false,
+   "closed": "2023-09-29",
+   "imports": [
+    [
+     "langchain.chains",
+     "ConversationChain"
+    ],
+    [
+     "langchain.llms",
+     "OpenAI"
+    ],
+    [
+     "langchain.memory",
+     "BaseMemory"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.memory",
+     "BaseMemory"
+    ]
+   ]
+  },
+  {
+   "id": "e0d50fc645",
+   "url": "https://github.com/langchain-ai/langchain/issues/11243#issuecomment-1741585189",
+   "date": "2023-09-29",
+   "person": "person-170",
+   "thread_open": false,
+   "closed": "2024-03-25",
+   "imports": [
+    [
+     "langchain.sql",
+     "QueryChecker"
+    ],
+    [
+     "langchain.sql",
+     "SQLDatabaseChain"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.sql",
+     "QueryChecker"
+    ],
+    [
+     "langchain.sql",
+     "SQLDatabaseChain"
+    ]
+   ]
+  },
+  {
+   "id": "637e17bf6f",
+   "url": "https://github.com/langchain-ai/langchain/issues/11243#issuecomment-1741594852",
+   "date": "2023-09-30",
+   "person": "person-170",
+   "thread_open": false,
+   "closed": "2024-03-25",
+   "imports": [
+    [
+     "langchain.sql",
+     "QueryChecker"
+    ],
+    [
+     "langchain.sql",
+     "SQLDatabaseChain"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.sql",
+     "QueryChecker"
+    ],
+    [
+     "langchain.sql",
+     "SQLDatabaseChain"
+    ]
+   ]
+  },
+  {
+   "id": "a79550300f",
+   "url": "https://github.com/langchain-ai/langchain/issues/11243#issuecomment-1741783732",
+   "date": "2023-09-30",
+   "person": "person-170",
+   "thread_open": false,
+   "closed": "2024-03-25",
+   "imports": [
+    [
+     "langchain.sql",
+     "SQLDatabaseChain"
+    ],
+    [
+     "langchain.sql.query_checker",
+     "QueryChecker"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.sql",
+     "SQLDatabaseChain"
+    ],
+    [
+     "langchain.sql.query_checker",
+     "QueryChecker"
+    ]
+   ]
+  },
+  {
+   "id": "d334231f3e",
+   "url": "https://github.com/langchain-ai/langchain/issues/11303#issuecomment-1744089836",
+   "date": "2023-10-03",
+   "person": "person-172",
+   "thread_open": false,
+   "closed": "2023-10-06",
+   "imports": [
+    [
+     "langchain.schema.retriever",
+     "BaseRetriever"
+    ],
+    [
+     "langchain.schema.retriever",
+     "Document"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.schema.retriever",
+     "Document"
+    ]
+   ]
+  },
+  {
+   "id": "2d56aafe35",
+   "url": "https://github.com/langchain-ai/langchain/issues/11303#issuecomment-1744704088",
+   "date": "2023-10-03",
+   "person": "person-172",
+   "thread_open": false,
+   "closed": "2023-10-06",
+   "imports": [
+    [
+     "langchain.schema.retriever",
+     "BaseRetriever"
+    ],
+    [
+     "langchain.schema.retriever",
+     "Document"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.schema.retriever",
+     "Document"
+    ]
+   ]
+  },
+  {
+   "id": "f432ad3227",
+   "url": "https://github.com/langchain-ai/langchain/issues/11337#issuecomment-1748681869",
+   "date": "2023-10-05",
+   "person": "person-174",
+   "thread_open": false,
+   "closed": "2024-02-15",
+   "imports": [
+    [
+     "langchain.llms",
+     "OpenAI"
+    ],
+    [
+     "langchain.llms",
+     "SQLDatabase"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.llms",
+     "SQLDatabase"
+    ]
+   ]
+  },
+  {
+   "id": "ca640de7ae",
+   "url": "https://github.com/langchain-ai/langchain/issues/11337#issuecomment-1748806074",
+   "date": "2023-10-05",
+   "person": "person-174",
+   "thread_open": false,
+   "closed": "2024-02-15",
+   "imports": [
+    [
+     "langchain.llms",
+     "OpenAI"
+    ],
+    [
+     "langchain.llms",
+     "SQLDatabase"
+    ],
+    [
+     "langchain.schema",
+     "BasePromptTemplate"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.llms",
+     "SQLDatabase"
+    ]
+   ]
+  },
+  {
+   "id": "55c605289a",
+   "url": "https://github.com/langchain-ai/langchain/issues/11373#issuecomment-1746183798",
+   "date": "2023-10-04",
+   "person": "person-177",
+   "thread_open": false,
+   "closed": "2024-02-07",
+   "imports": [
+    [
+     "langchain.llms.openai",
+     "OpenAIEmbeddings"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.llms.openai",
+     "OpenAIEmbeddings"
+    ]
+   ]
+  },
+  {
+   "id": "be475a268a",
+   "url": "https://github.com/langchain-ai/langchain/issues/11673#issuecomment-1767539307",
+   "date": "2023-10-18",
+   "person": "person-190",
+   "thread_open": false,
+   "closed": "2023-11-15",
+   "imports": [
+    [
+     "langchain.chains",
+     "LLMChain"
+    ],
+    [
+     "langchain.chains",
+     "StuffDocumentsChain"
+    ],
+    [
+     "langchain.chains.openai_functions.utils",
+     "get_llm_kwargs"
+    ],
+    [
+     "langchain.llms",
+     "BaseLanguageModel"
+    ],
+    [
+     "langchain.llms",
+     "OpenAI"
+    ],
+    [
+     "langchain.output_parsers",
+     "PydanticOutputFunctionsParser"
+    ],
+    [
+     "langchain.prompts",
+     "ChatPromptTemplate"
+    ],
+    [
+     "langchain.prompts",
+     "HumanMessage"
+    ],
+    [
+     "langchain.prompts",
+     "HumanMessagePromptTemplate"
+    ],
+    [
+     "langchain.prompts",
+     "PromptTemplate"
+    ],
+    [
+     "langchain.prompts",
+     "SystemMessage"
+    ],
+    [
+     "langchain.schemas",
+     "QuestionAnswer"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.llms",
+     "BaseLanguageModel"
+    ],
+    [
+     "langchain.output_parsers",
+     "PydanticOutputFunctionsParser"
+    ],
+    [
+     "langchain.prompts",
+     "HumanMessage"
+    ],
+    [
+     "langchain.prompts",
+     "SystemMessage"
+    ],
+    [
+     "langchain.schemas",
+     "QuestionAnswer"
+    ]
+   ]
+  },
+  {
+   "id": "3cd7bdb654",
+   "url": "https://github.com/langchain-ai/langchain/issues/11823#issuecomment-1763372159",
+   "date": "2023-10-15",
+   "person": "person-191",
+   "thread_open": false,
+   "closed": "2024-02-09",
+   "imports": [
+    [
+     "langchain.chains.summarize",
+     "load_summarize_chain"
+    ],
+    [
+     "langchain.llms",
+     "GPT3LanguageModel"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.llms",
+     "GPT3LanguageModel"
+    ]
+   ]
+  },
+  {
+   "id": "784d01ea0d",
+   "url": "https://github.com/langchain-ai/langchain/issues/11836#issuecomment-1763512258",
+   "date": "2023-10-15",
+   "person": "person-193",
+   "thread_open": false,
+   "closed": "2024-04-10",
+   "imports": [
+    [
+     "langchain.llm",
+     "ChatOpenAI"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.llm",
+     "ChatOpenAI"
+    ]
+   ]
+  },
+  {
+   "id": "272d44acff",
+   "url": "https://github.com/langchain-ai/langchain/issues/11837#issuecomment-1763516604",
+   "date": "2023-10-15",
+   "person": "person-194",
+   "thread_open": false,
+   "closed": "2024-02-11",
+   "imports": [
+    [
+     "langchain",
+     "SQLDatabaseChain"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain",
+     "SQLDatabaseChain"
+    ]
+   ]
+  },
+  {
+   "id": "f393e43930",
+   "url": "https://github.com/langchain-ai/langchain/issues/11894#issuecomment-1765367826",
+   "date": "2023-10-16",
+   "person": "person-197",
+   "thread_open": false,
+   "closed": "2024-03-18",
+   "imports": [
+    [
+     "langchain.chains",
+     "Chain"
+    ],
+    [
+     "langchain.chains",
+     "NatBotChain"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.chains",
+     "Chain"
+    ]
+   ]
+  },
+  {
+   "id": "3d328dba32",
+   "url": "https://github.com/langchain-ai/langchain/issues/11958#issuecomment-1767628841",
+   "date": "2023-10-18",
+   "person": "person-018",
+   "thread_open": false,
+   "closed": "2024-04-24",
+   "imports": [
+    [
+     "langchain.agents",
+     "AgentExecutor"
+    ],
+    [
+     "langchain.agents",
+     "SQLDatabaseAgent"
+    ],
+    [
+     "langchain.agents",
+     "Tool"
+    ],
+    [
+     "langchain.chains",
+     "SQLDatabaseChain"
+    ],
+    [
+     "langchain.llms",
+     "Replicate"
+    ],
+    [
+     "langchain.memory",
+     "ConversationBufferWindowMemory"
+    ],
+    [
+     "langchain.memory.chat_memory",
+     "ChatMessageHistory"
+    ],
+    [
+     "langchain.memory.chat_message_histories",
+     "SQLDatabaseChatMessageHistory"
+    ],
+    [
+     "langchain.prompts",
+     "ChatPromptTemplate"
+    ],
+    [
+     "langchain.prompts",
+     "FewShotPromptTemplate"
+    ],
+    [
+     "langchain.prompts",
+     "HumanMessagePromptTemplate"
+    ],
+    [
+     "langchain.prompts",
+     "MessagesPlaceholder"
+    ],
+    [
+     "langchain.prompts",
+     "SystemMessage"
+    ],
+    [
+     "langchain.schema.output_parser",
+     "StrOutputParser"
+    ],
+    [
+     "langchain.schema.runnable",
+     "GetLocalVar"
+    ],
+    [
+     "langchain.schema.runnable",
+     "PutLocalVar"
+    ],
+    [
+     "langchain.schema.runnable",
+     "RunnableLambda"
+    ],
+    [
+     "langchain.schema.runnable",
+     "RunnablePassthrough"
+    ],
+    [
+     "langchain.utilities",
+     "GoogleSearchAPIWrapper"
+    ],
+    [
+     "langchain.utilities",
+     "SQLDatabase"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.agents",
+     "SQLDatabaseAgent"
+    ],
+    [
+     "langchain.chains",
+     "SQLDatabaseChain"
+    ],
+    [
+     "langchain.memory.chat_memory",
+     "ChatMessageHistory"
+    ],
+    [
+     "langchain.memory.chat_message_histories",
+     "SQLDatabaseChatMessageHistory"
+    ],
+    [
+     "langchain.prompts",
+     "SystemMessage"
+    ],
+    [
+     "langchain.schema.runnable",
+     "GetLocalVar"
+    ],
+    [
+     "langchain.schema.runnable",
+     "PutLocalVar"
+    ]
+   ]
+  },
+  {
+   "id": "a92fc4afac",
+   "url": "https://github.com/langchain-ai/langchain/issues/11980#issuecomment-1768590205",
+   "date": "2023-10-18",
+   "person": "person-174",
+   "thread_open": false,
+   "closed": "2024-04-22",
+   "imports": [
+    [
+     "langchain.llms",
+     "OpenAI"
+    ],
+    [
+     "langchain.llms",
+     "SQLDatabase"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.llms",
+     "SQLDatabase"
+    ]
+   ]
+  },
+  {
+   "id": "6a3e86b580",
+   "url": "https://github.com/langchain-ai/langchain/issues/11985#issuecomment-1768902997",
+   "date": "2023-10-18",
+   "person": "person-018",
+   "thread_open": false,
+   "closed": "2024-02-13",
+   "imports": [
+    [
+     "langchain.langchain.sql_agent",
+     "SQLAgent"
+    ],
+    [
+     "langchain.langchain.sql_database_chain",
+     "SQLDatabaseChain"
+    ],
+    [
+     "langchain.memory.chat_message_histories.singlestoredb",
+     "SingleStoreDBChatMessageHistory"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.langchain.sql_agent",
+     "SQLAgent"
+    ],
+    [
+     "langchain.langchain.sql_database_chain",
+     "SQLDatabaseChain"
+    ]
+   ]
+  },
+  {
+   "id": "f2ebf2cf35",
+   "url": "https://github.com/langchain-ai/langchain/issues/11985#issuecomment-1771179459",
+   "date": "2023-10-19",
+   "person": "person-018",
+   "thread_open": false,
+   "closed": "2024-02-13",
+   "imports": [
+    [
+     "langchain",
+     "LangChain"
+    ],
+    [
+     "langchain.memory",
+     "SingleStoreDBChatMessageHistory"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain",
+     "LangChain"
+    ]
+   ]
+  },
+  {
+   "id": "90017c3abe",
+   "url": "https://github.com/langchain-ai/langchain/issues/11985#issuecomment-1771211843",
+   "date": "2023-10-19",
+   "person": "person-018",
+   "thread_open": false,
+   "closed": "2024-02-13",
+   "imports": [
+    [
+     "langchain.langchain",
+     "LangChain"
+    ],
+    [
+     "langchain.memory.chat_message_histories.singlestoredb",
+     "SingleStoreDBChatMessageHistory"
+    ],
+    [
+     "langchain.sqlagent",
+     "SQLAgent"
+    ],
+    [
+     "langchain.sqldatabasechain",
+     "SQLDatabaseChain"
+    ],
+    [
+     "langchain.vectorstores.fake_embeddings",
+     "FakeEmbeddings"
+    ],
+    [
+     "langchain.vectorstores.singlestoredb",
+     "SingleStoreDB"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.langchain",
+     "LangChain"
+    ],
+    [
+     "langchain.sqlagent",
+     "SQLAgent"
+    ],
+    [
+     "langchain.sqldatabasechain",
+     "SQLDatabaseChain"
+    ],
+    [
+     "langchain.vectorstores.fake_embeddings",
+     "FakeEmbeddings"
+    ]
+   ]
+  },
+  {
+   "id": "472c40ce02",
+   "url": "https://github.com/langchain-ai/langchain/issues/12001#issuecomment-1769737516",
+   "date": "2023-10-19",
+   "person": "person-202",
+   "thread_open": false,
+   "closed": "2023-10-19",
+   "imports": [
+    [
+     "langchain.embeddings.bedrock",
+     "BedrockEmbeddings"
+    ],
+    [
+     "langchain.vectorstore",
+     "VectorstoreIndexCreator"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.vectorstore",
+     "VectorstoreIndexCreator"
+    ]
+   ]
+  },
+  {
+   "id": "4bf3695375",
+   "url": "https://github.com/langchain-ai/langchain/issues/12005#issuecomment-1771101318",
+   "date": "2023-10-19",
+   "person": "person-202",
+   "thread_open": false,
+   "closed": "2024-02-14",
+   "imports": [
+    [
+     "langchain.chains",
+     "RetrievalQAWithSourcesChain"
+    ],
+    [
+     "langchain.retrievers",
+     "VectorstoreRetriever"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.retrievers",
+     "VectorstoreRetriever"
+    ]
+   ]
+  },
+  {
+   "id": "01e5901e0c",
+   "url": "https://github.com/langchain-ai/langchain/issues/12120#issuecomment-1793613463",
+   "date": "2023-11-05",
+   "person": "person-205",
+   "thread_open": false,
+   "closed": "2023-12-15",
+   "imports": [
+    [
+     "langchain.tools.steam_api",
+     "SteamAPIWrapper"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.tools.steam_api",
+     "SteamAPIWrapper"
+    ]
+   ]
+  },
+  {
+   "id": "386fdf60ae",
+   "url": "https://github.com/langchain-ai/langchain/issues/12175#issuecomment-1776075640",
+   "date": "2023-10-23",
+   "person": "person-190",
+   "thread_open": false,
+   "closed": "2024-02-14",
+   "imports": [
+    [
+     "langchain.chains.conversational_retrieval",
+     "ConversationalRetrievalChain"
+    ],
+    [
+     "langchain.output_parsers.retry",
+     "RetryOutputParser"
+    ],
+    [
+     "langchain.schema",
+     "OutputParserException"
+    ],
+    [
+     "langchain.schema",
+     "PromptValue"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.chains.conversational_retrieval",
+     "ConversationalRetrievalChain"
+    ]
+   ]
+  },
+  {
+   "id": "c6b6fa163a",
+   "url": "https://github.com/langchain-ai/langchain/issues/12175#issuecomment-1776455985",
+   "date": "2023-10-24",
+   "person": "person-190",
+   "thread_open": false,
+   "closed": "2024-02-14",
+   "imports": [
+    [
+     "langchain.agents.structured_chat.output_parser",
+     "StructuredChatOutputParserWithRetries"
+    ],
+    [
+     "langchain.chains.llm",
+     "LLMChain"
+    ],
+    [
+     "langchain.langchain.output_parsers.retry",
+     "RetryOutputParser"
+    ],
+    [
+     "langchain.output_parsers.pydantic",
+     "PydanticOutputParser"
+    ],
+    [
+     "langchain.schema",
+     "OutputParserException"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.langchain.output_parsers.retry",
+     "RetryOutputParser"
+    ]
+   ]
+  },
+  {
+   "id": "ddc906db42",
+   "url": "https://github.com/langchain-ai/langchain/issues/12290#issuecomment-1779826755",
+   "date": "2023-10-25",
+   "person": "person-212",
+   "thread_open": false,
+   "closed": "2024-02-10",
+   "imports": [
+    [
+     "langchain.llms",
+     "OpenAI"
+    ],
+    [
+     "langchain.llms",
+     "SQLDatabase"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.llms",
+     "SQLDatabase"
+    ]
+   ]
+  },
+  {
+   "id": "e2fd42fd11",
+   "url": "https://github.com/langchain-ai/langchain/issues/12413#issuecomment-1782592491",
+   "date": "2023-10-27",
+   "person": "person-200",
+   "thread_open": false,
+   "closed": "2024-02-10",
+   "imports": [
+    [
+     "langchain.documents",
+     "Document"
+    ],
+    [
+     "langchain.embeddings.openai",
+     "OpenAIEmbeddings"
+    ],
+    [
+     "langchain.vectorstores",
+     "Chroma"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.documents",
+     "Document"
+    ]
+   ]
+  },
+  {
+   "id": "f52b85b232",
+   "url": "https://github.com/langchain-ai/langchain/issues/12421#issuecomment-1783120223",
+   "date": "2023-10-27",
+   "person": "person-215",
+   "thread_open": false,
+   "closed": "2024-02-14",
+   "imports": [
+    [
+     "langchain.chains.retrieval_qa",
+     "RetrievalQA"
+    ],
+    [
+     "langchain.schema.callback_manager",
+     "CallbackManagerForChainRun"
+    ],
+    [
+     "langchain.schema.retriever",
+     "Document"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.chains.retrieval_qa",
+     "RetrievalQA"
+    ],
+    [
+     "langchain.schema.callback_manager",
+     "CallbackManagerForChainRun"
+    ],
+    [
+     "langchain.schema.retriever",
+     "Document"
+    ]
+   ]
+  },
+  {
+   "id": "511d4151b0",
+   "url": "https://github.com/langchain-ai/langchain/issues/12495#issuecomment-1833801178",
+   "date": "2023-11-30",
+   "person": "person-216",
+   "thread_open": false,
+   "closed": "2024-03-18",
+   "imports": [
+    [
+     "langchain.sql",
+     "SQLDatabase"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.sql",
+     "SQLDatabase"
+    ]
+   ]
+  },
+  {
+   "id": "3372b411b8",
+   "url": "https://github.com/langchain-ai/langchain/issues/12495#issuecomment-1841061755",
+   "date": "2023-12-05",
+   "person": "person-216",
+   "thread_open": false,
+   "closed": "2024-03-18",
+   "imports": [
+    [
+     "langchain.schema.callbacks.tracers",
+     "BaseTracer"
+    ],
+    [
+     "langchain.schema.run",
+     "Run"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.schema.callbacks.tracers",
+     "BaseTracer"
+    ],
+    [
+     "langchain.schema.run",
+     "Run"
+    ]
+   ]
+  },
+  {
+   "id": "29eeac0a1a",
+   "url": "https://github.com/langchain-ai/langchain/issues/12616#issuecomment-1786353348",
+   "date": "2023-10-31",
+   "person": "person-225",
+   "thread_open": false,
+   "closed": "2024-02-08",
+   "imports": [
+    [
+     "langchain.vectorstores._pgvector_data_models",
+     "CollectionStore"
+    ],
+    [
+     "langchain.vectorstores._pgvector_data_models",
+     "EmbeddingStore"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.vectorstores._pgvector_data_models",
+     "CollectionStore"
+    ],
+    [
+     "langchain.vectorstores._pgvector_data_models",
+     "EmbeddingStore"
+    ]
+   ]
+  },
+  {
+   "id": "1c434711f0",
+   "url": "https://github.com/langchain-ai/langchain/issues/12629#issuecomment-1787006776",
+   "date": "2023-10-31",
+   "person": "person-226",
+   "thread_open": false,
+   "closed": "2024-02-15",
+   "imports": [
+    [
+     "langchain.vectorstores._pgvector_data_models",
+     "CollectionStore"
+    ],
+    [
+     "langchain.vectorstores._pgvector_data_models",
+     "EmbeddingStore"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.vectorstores._pgvector_data_models",
+     "CollectionStore"
+    ],
+    [
+     "langchain.vectorstores._pgvector_data_models",
+     "EmbeddingStore"
+    ]
+   ]
+  },
+  {
+   "id": "630602a595",
+   "url": "https://github.com/langchain-ai/langchain/issues/12875#issuecomment-1793367489",
+   "date": "2023-11-04",
+   "person": "person-234",
+   "thread_open": false,
+   "closed": "2024-02-14",
+   "imports": [
+    [
+     "langchain.memory.chat_message_histories.elasticsearch",
+     "ElasticsearchChatMessageHistory"
+    ],
+    [
+     "langchain.schema.messages",
+     "TextMessage"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.schema.messages",
+     "TextMessage"
+    ]
+   ]
+  },
+  {
+   "id": "85fac0705b",
+   "url": "https://github.com/langchain-ai/langchain/issues/13125#issuecomment-1803899783",
+   "date": "2023-11-09",
+   "person": "person-250",
+   "thread_open": false,
+   "closed": "2024-02-16",
+   "imports": [
+    [
+     "langchain.tools.sql_database.tool",
+     "BaseSQLDatabaseTool"
+    ],
+    [
+     "langchain.tools.sql_database.tool",
+     "BaseTool"
+    ],
+    [
+     "langchain.utilities.sql_database",
+     "SQLDatabase"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.tools.sql_database.tool",
+     "BaseTool"
+    ]
+   ]
+  },
+  {
+   "id": "cef4c4bf6c",
+   "url": "https://github.com/langchain-ai/langchain/issues/13129#issuecomment-1803956380",
+   "date": "2023-11-09",
+   "person": "person-250",
+   "thread_open": false,
+   "closed": "2024-02-15",
+   "imports": [
+    [
+     "langchain.agents.agent_toolkits.sql.base",
+     "BaseTool"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.agents.agent_toolkits.sql.base",
+     "BaseTool"
+    ]
+   ]
+  },
+  {
+   "id": "c5714aade9",
+   "url": "https://github.com/langchain-ai/langchain/issues/13129#issuecomment-1804035825",
+   "date": "2023-11-09",
+   "person": "person-250",
+   "thread_open": false,
+   "closed": "2024-02-15",
+   "imports": [
+    [
+     "langchain.agents.agent_toolkits.sql.base",
+     "BaseTool"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.agents.agent_toolkits.sql.base",
+     "BaseTool"
+    ]
+   ]
+  },
+  {
+   "id": "3a83f69b63",
+   "url": "https://github.com/langchain-ai/langchain/issues/13186#issuecomment-1805431460",
+   "date": "2023-11-10",
+   "person": "person-253",
+   "thread_open": false,
+   "closed": "2024-02-16",
+   "imports": [
+    [
+     "langchain.schema.language_model",
+     "ChineseLanguageModel"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.schema.language_model",
+     "ChineseLanguageModel"
+    ]
+   ]
+  },
+  {
+   "id": "1cda4c15a1",
+   "url": "https://github.com/langchain-ai/langchain/issues/13195#issuecomment-1805658119",
+   "date": "2023-11-10",
+   "person": "person-254",
+   "thread_open": false,
+   "closed": "2024-02-16",
+   "imports": [
+    [
+     "langchain.chains",
+     "RunnableParallel"
+    ],
+    [
+     "langchain.chains",
+     "RunnablePassthrough"
+    ],
+    [
+     "langchain.chat_models",
+     "AzureChatOpenAI"
+    ],
+    [
+     "langchain.embeddings",
+     "OpenAIEmbeddings"
+    ],
+    [
+     "langchain.output_parsers",
+     "StrOutputParser"
+    ],
+    [
+     "langchain.prompts",
+     "ChatPromptTemplate"
+    ],
+    [
+     "langchain.vectorstores",
+     "Chroma"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.chains",
+     "RunnableParallel"
+    ],
+    [
+     "langchain.chains",
+     "RunnablePassthrough"
+    ],
+    [
+     "langchain.output_parsers",
+     "StrOutputParser"
+    ]
+   ]
+  },
+  {
+   "id": "598e80cbb3",
+   "url": "https://github.com/langchain-ai/langchain/issues/13273#issuecomment-1811009997",
+   "date": "2023-11-14",
+   "person": "person-255",
+   "thread_open": false,
+   "closed": "2024-03-18",
+   "imports": [
+    [
+     "langchain.embeddings.openai",
+     "OpenAIEmbeddings"
+    ],
+    [
+     "langchain.vectorstores",
+     "DistanceStrategy"
+    ],
+    [
+     "langchain.vectorstores",
+     "FAISS"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.vectorstores",
+     "DistanceStrategy"
+    ]
+   ]
+  },
+  {
+   "id": "90e1e58715",
+   "url": "https://github.com/langchain-ai/langchain/issues/13277#issuecomment-1807556109",
+   "date": "2023-11-13",
+   "person": "person-257",
+   "thread_open": false,
+   "closed": "2024-02-19",
+   "imports": [
+    [
+     "langchain.llms",
+     "OpenAI"
+    ],
+    [
+     "langchain.llms",
+     "SQLDatabase"
+    ],
+    [
+     "langchain.schema",
+     "BasePromptTemplate"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.llms",
+     "SQLDatabase"
+    ]
+   ]
+  },
+  {
+   "id": "a17ec8849c",
+   "url": "https://github.com/langchain-ai/langchain/issues/13282#issuecomment-1807625863",
+   "date": "2023-11-13",
+   "person": "person-258",
+   "thread_open": false,
+   "closed": "2024-03-13",
+   "imports": [
+    [
+     "langchain.load",
+     ""
+    ],
+    [
+     "langchain.memory",
+     "BaseChatMessageHistory"
+    ],
+    [
+     "langchain.memory",
+     "ConversationBufferMemory"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.memory",
+     "BaseChatMessageHistory"
+    ]
+   ]
+  },
+  {
+   "id": "184757ba81",
+   "url": "https://github.com/langchain-ai/langchain/issues/13289#issuecomment-1807981671",
+   "date": "2023-11-13",
+   "person": "person-261",
+   "thread_open": false,
+   "closed": "2024-02-19",
+   "imports": [
+    [
+     "langchain.callbacks.manager",
+     "AsyncCallbackManagerForLLMRun"
+    ],
+    [
+     "langchain.callbacks.manager",
+     "CallbackManagerForLLMRun"
+    ],
+    [
+     "langchain.chat_models.ollama",
+     "ChatOllama"
+    ],
+    [
+     "langchain.schema",
+     "ChatGenerationChunk"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.schema",
+     "ChatGenerationChunk"
+    ]
+   ]
+  },
+  {
+   "id": "49639160c4",
+   "url": "https://github.com/langchain-ai/langchain/issues/13414#issuecomment-1813188591",
+   "date": "2023-11-15",
+   "person": "person-265",
+   "thread_open": false,
+   "closed": "2024-03-13",
+   "imports": [
+    [
+     "langchain.embedding.openai",
+     "OpenAIEmbeddings"
+    ],
+    [
+     "langchain.vectorstores.epsilla",
+     "Epsilla"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.embedding.openai",
+     "OpenAIEmbeddings"
+    ]
+   ]
+  },
+  {
+   "id": "6fbf6d08fc",
+   "url": "https://github.com/langchain-ai/langchain/issues/13446#issuecomment-1814005362",
+   "date": "2023-11-16",
+   "person": "person-266",
+   "thread_open": false,
+   "closed": "2024-02-22",
+   "imports": [
+    [
+     "langchain.chains.conversational_retrieval",
+     "ConversationalRetrievalChain"
+    ],
+    [
+     "langchain.chat_models.openai",
+     "ChatOpenAI"
+    ],
+    [
+     "langchain.document_loaders",
+     "PyPDFDirectoryLoader"
+    ],
+    [
+     "langchain.embeddings",
+     "OpenAIEmbeddings"
+    ],
+    [
+     "langchain.prompts",
+     "ChatPromptTemplate"
+    ],
+    [
+     "langchain.schema",
+     "Document"
+    ],
+    [
+     "langchain.schema.output_parser",
+     "StrOutputParser"
+    ],
+    [
+     "langchain.schema.runnable",
+     "RunnablePassthrough"
+    ],
+    [
+     "langchain.text_splitter",
+     "RecursiveCharacterTextSplitter"
+    ],
+    [
+     "langchain.vectorstores",
+     "FAISS"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.chains.conversational_retrieval",
+     "ConversationalRetrievalChain"
+    ]
+   ]
+  },
+  {
+   "id": "0d3610b8a1",
+   "url": "https://github.com/langchain-ai/langchain/issues/13599#issuecomment-1819443661",
+   "date": "2023-11-20",
+   "person": "person-275",
+   "thread_open": false,
+   "closed": "2023-11-26",
+   "imports": [
+    [
+     "langchain.memory.conversation_summaries",
+     "ConversationSummaryMemory"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.memory.conversation_summaries",
+     "ConversationSummaryMemory"
+    ]
+   ]
+  },
+  {
+   "id": "0dc127b970",
+   "url": "https://github.com/langchain-ai/langchain/issues/13696#issuecomment-1822037022",
+   "date": "2023-11-22",
+   "person": "person-277",
+   "thread_open": false,
+   "closed": "2023-11-22",
+   "imports": [
+    [
+     "langchain.chains",
+     "ConversationChain"
+    ],
+    [
+     "langchain.chains",
+     "load_qa_chain"
+    ],
+    [
+     "langchain.llms",
+     "OpenAI"
+    ],
+    [
+     "langchain.memory",
+     "ConversationBufferWindowMemory"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.chains",
+     "load_qa_chain"
+    ]
+   ]
+  },
+  {
+   "id": "273a62c457",
+   "url": "https://github.com/langchain-ai/langchain/issues/13719#issuecomment-1822730876",
+   "date": "2023-11-22",
+   "person": "person-182",
+   "thread_open": false,
+   "closed": "2024-05-13",
+   "imports": [
+    [
+     "langchain.callbacks.base",
+     "CallbackHandler"
+    ],
+    [
+     "langchain.callbacks.manager",
+     "CallbackManager"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.callbacks.base",
+     "CallbackHandler"
+    ]
+   ]
+  },
+  {
+   "id": "cf28447826",
+   "url": "https://github.com/langchain-ai/langchain/issues/13792#issuecomment-1826211675",
+   "date": "2023-11-25",
+   "person": "person-217",
+   "thread_open": false,
+   "closed": "2024-03-13",
+   "imports": [
+    [
+     "langchain.agents.structured_chat.output_parser",
+     "YourOutputParser"
+    ],
+    [
+     "langchain.callbacks.base",
+     "YourCallbackManager"
+    ],
+    [
+     "langchain.tools",
+     "YourTool"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.agents.structured_chat.output_parser",
+     "YourOutputParser"
+    ],
+    [
+     "langchain.callbacks.base",
+     "YourCallbackManager"
+    ],
+    [
+     "langchain.tools",
+     "YourTool"
+    ]
+   ]
+  },
+  {
+   "id": "8c93bc1f2b",
+   "url": "https://github.com/langchain-ai/langchain/issues/13821#issuecomment-1825953426",
+   "date": "2023-11-24",
+   "person": "person-279",
+   "thread_open": false,
+   "closed": "2024-03-13",
+   "imports": [
+    [
+     "langchain.langchain",
+     "LangChainTracer"
+    ],
+    [
+     "langchain.llms",
+     "ChatOpenAI"
+    ],
+    [
+     "langchain.llms",
+     "GooglePalm"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.langchain",
+     "LangChainTracer"
+    ],
+    [
+     "langchain.llms",
+     "ChatOpenAI"
+    ]
+   ]
+  },
+  {
+   "id": "31ee1f6745",
+   "url": "https://github.com/langchain-ai/langchain/issues/13859#issuecomment-1826441053",
+   "date": "2023-11-25",
+   "person": "person-144",
+   "thread_open": false,
+   "closed": "2023-11-26",
+   "imports": [
+    [
+     "langchain.tools",
+     "YourTool"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.tools",
+     "YourTool"
+    ]
+   ]
+  },
+  {
+   "id": "72b4c542ee",
+   "url": "https://github.com/langchain-ai/langchain/issues/14082#issuecomment-1834433266",
+   "date": "2023-11-30",
+   "person": "person-285",
+   "thread_open": false,
+   "closed": "2024-03-18",
+   "imports": [
+    [
+     "langchain.callbacks.manager",
+     "CallbackManagerForRetrieverRun"
+    ],
+    [
+     "langchain.schema.retriever",
+     "BaseRetriever"
+    ],
+    [
+     "langchain.schema.retriever",
+     "Document"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.schema.retriever",
+     "Document"
+    ]
+   ]
+  },
+  {
+   "id": "f0659e60a6",
+   "url": "https://github.com/langchain-ai/langchain/issues/14088#issuecomment-1834544906",
+   "date": "2023-11-30",
+   "person": "person-286",
+   "thread_open": false,
+   "closed": "2023-11-30",
+   "imports": [
+    [
+     "langchain.retrievers.base",
+     "BaseRetriever"
+    ],
+    [
+     "langchain.retrievers.contextual_compression",
+     "ContextualCompressionRetriever"
+    ],
+    [
+     "langchain.retrievers.document_compressors.base",
+     "BaseDocumentCompressor"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.retrievers.base",
+     "BaseRetriever"
+    ]
+   ]
+  },
+  {
+   "id": "64d9b130bf",
+   "url": "https://github.com/langchain-ai/langchain/issues/14134#issuecomment-1836575022",
+   "date": "2023-12-01",
+   "person": "person-156",
+   "thread_open": false,
+   "closed": "2023-12-04",
+   "imports": [
+    [
+     "langchain",
+     "Callback"
+    ],
+    [
+     "langchain",
+     "LCEL"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain",
+     "Callback"
+    ],
+    [
+     "langchain",
+     "LCEL"
+    ]
+   ]
+  },
+  {
+   "id": "a5d054453b",
+   "url": "https://github.com/langchain-ai/langchain/issues/14134#issuecomment-1836610562",
+   "date": "2023-12-01",
+   "person": "person-156",
+   "thread_open": false,
+   "closed": "2023-12-04",
+   "imports": [
+    [
+     "langchain.callbacks",
+     "Callback"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.callbacks",
+     "Callback"
+    ]
+   ]
+  },
+  {
+   "id": "7987146b6c",
+   "url": "https://github.com/langchain-ai/langchain/issues/14207#issuecomment-1837747969",
+   "date": "2023-12-04",
+   "person": "person-293",
+   "thread_open": false,
+   "closed": "2024-03-18",
+   "imports": [
+    [
+     "langchain",
+     "TextGenerationInferenceChain"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain",
+     "TextGenerationInferenceChain"
+    ]
+   ]
+  },
+  {
+   "id": "ec5f14b4b3",
+   "url": "https://github.com/langchain-ai/langchain/issues/14209#issuecomment-1837857090",
+   "date": "2023-12-04",
+   "person": "person-295",
+   "thread_open": false,
+   "closed": "2024-03-19",
+   "imports": [
+    [
+     "langchain.agent",
+     "AgentInput"
+    ],
+    [
+     "langchain.tools",
+     "BaseTool"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.agent",
+     "AgentInput"
+    ]
+   ]
+  },
+  {
+   "id": "2b3c6f14ff",
+   "url": "https://github.com/langchain-ai/langchain/issues/14209#issuecomment-1851352078",
+   "date": "2023-12-12",
+   "person": "person-295",
+   "thread_open": false,
+   "closed": "2024-03-19",
+   "imports": [
+    [
+     "langchain.agents",
+     "AgentType"
+    ],
+    [
+     "langchain.agents",
+     "initialize_agent"
+    ],
+    [
+     "langchain.agents.agent_toolkits",
+     "PlayWrightBrowserToolkit"
+    ],
+    [
+     "langchain.chat_models",
+     "ChatOpenAI"
+    ],
+    [
+     "langchain.tools.playwright.utils",
+     "create_async_playwright_browser"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.tools.playwright.utils",
+     "create_async_playwright_browser"
+    ]
+   ]
+  },
+  {
+   "id": "530542f8f0",
+   "url": "https://github.com/langchain-ai/langchain/issues/14229#issuecomment-1838841866",
+   "date": "2023-12-04",
+   "person": "person-020",
+   "thread_open": false,
+   "closed": "2024-05-15",
+   "imports": [
+    [
+     "langchain.schema.retriever",
+     "BaseRetriever"
+    ],
+    [
+     "langchain.schema.retriever",
+     "Document"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.schema.retriever",
+     "Document"
+    ]
+   ]
+  },
+  {
+   "id": "92e8d4706f",
+   "url": "https://github.com/langchain-ai/langchain/issues/14229#issuecomment-1840814138",
+   "date": "2023-12-05",
+   "person": "person-020",
+   "thread_open": false,
+   "closed": "2024-05-15",
+   "imports": [
+    [
+     "langchain.schema.retriever",
+     "AsyncCallbackManagerForRetrieverRun"
+    ],
+    [
+     "langchain.schema.retriever",
+     "BaseRetriever"
+    ],
+    [
+     "langchain.schema.retriever",
+     "Document"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.schema.retriever",
+     "AsyncCallbackManagerForRetrieverRun"
+    ],
+    [
+     "langchain.schema.retriever",
+     "Document"
+    ]
+   ]
+  },
+  {
+   "id": "5c86dba6bf",
+   "url": "https://github.com/langchain-ai/langchain/issues/14302#issuecomment-1841995370",
+   "date": "2023-12-06",
+   "person": "person-300",
+   "thread_open": false,
+   "closed": "2023-12-11",
+   "imports": [
+    [
+     "langchain.llms.llama_llm",
+     "LlamaLLM"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.llms.llama_llm",
+     "LlamaLLM"
+    ]
+   ]
+  },
+  {
+   "id": "efdb438e4c",
+   "url": "https://github.com/langchain-ai/langchain/issues/14401#issuecomment-1845534404",
+   "date": "2023-12-07",
+   "person": "person-307",
+   "thread_open": false,
+   "closed": "2024-03-17",
+   "imports": [
+    [
+     "langchain",
+     "load_qa_chain"
+    ],
+    [
+     "langchain.prompts",
+     "PromptTemplate"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain",
+     "load_qa_chain"
+    ]
+   ]
+  },
+  {
+   "id": "a67d93f29c",
+   "url": "https://github.com/langchain-ai/langchain/issues/14616#issuecomment-1852628297",
+   "date": "2023-12-12",
+   "person": "person-298",
+   "thread_open": false,
+   "closed": "2024-04-10",
+   "imports": [
+    [
+     "langchain.docstore.s3",
+     "S3DocStore"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.docstore.s3",
+     "S3DocStore"
+    ]
+   ]
+  },
+  {
+   "id": "5361637303",
+   "url": "https://github.com/langchain-ai/langchain/issues/15158#issuecomment-1869385863",
+   "date": "2023-12-26",
+   "person": "person-325",
+   "thread_open": false,
+   "closed": "2024-04-02",
+   "imports": [
+    [
+     "langchain.chains.llm",
+     "LLMChain"
+    ],
+    [
+     "langchain.llms.base",
+     "BaseLLM"
+    ],
+    [
+     "langchain.prompts.prompt",
+     "PromptTemplate"
+    ],
+    [
+     "langchain.retrievers.base",
+     "BaseRetriever"
+    ],
+    [
+     "langchain.retrievers.multi_query",
+     "MultiQueryRetriever"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.retrievers.base",
+     "BaseRetriever"
+    ]
+   ]
+  },
+  {
+   "id": "d77f61db65",
+   "url": "https://github.com/langchain-ai/langchain/issues/15266#issuecomment-1882969969",
+   "date": "2024-01-09",
+   "person": "person-174",
+   "thread_open": false,
+   "closed": "2024-04-16",
+   "imports": [
+    [
+     "langchain.sql",
+     "SQLDatabaseChain"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.sql",
+     "SQLDatabaseChain"
+    ]
+   ]
+  },
+  {
+   "id": "2ec05816ab",
+   "url": "https://github.com/langchain-ai/langchain/issues/15299#issuecomment-1871683575",
+   "date": "2023-12-29",
+   "person": "person-330",
+   "thread_open": false,
+   "closed": "2024-01-29",
+   "imports": [
+    [
+     "langchain.langchain.agents.openai_assistant.base",
+     "OpenAIAssistantRunnable"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.langchain.agents.openai_assistant.base",
+     "OpenAIAssistantRunnable"
+    ]
+   ]
+  },
+  {
+   "id": "c88b2bbe57",
+   "url": "https://github.com/langchain-ai/langchain/issues/15633#issuecomment-1879636145",
+   "date": "2024-01-06",
+   "person": "person-337",
+   "thread_open": false,
+   "closed": "2024-01-07",
+   "imports": [
+    [
+     "langchain.memory.base_message",
+     "BaseMessage"
+    ],
+    [
+     "langchain.memory.chat_message_histories.elasticsearch",
+     "ElasticsearchChatMessageHistory"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.memory.base_message",
+     "BaseMessage"
+    ]
+   ]
+  },
+  {
+   "id": "de8df3a833",
+   "url": "https://github.com/langchain-ai/langchain/issues/15689#issuecomment-1880525157",
+   "date": "2024-01-08",
+   "person": "person-335",
+   "thread_open": false,
+   "closed": "2024-04-15",
+   "imports": [
+    [
+     "langchain.vectorstores",
+     "Document"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.vectorstores",
+     "Document"
+    ]
+   ]
+  },
+  {
+   "id": "d7b23eae6b",
+   "url": "https://github.com/langchain-ai/langchain/issues/15880#issuecomment-1887202069",
+   "date": "2024-01-11",
+   "person": "person-342",
+   "thread_open": false,
+   "closed": "2024-04-18",
+   "imports": [
+    [
+     "langchain.chains",
+     "LLMCheckerChain"
+    ],
+    [
+     "langchain.llms",
+     "YourCustomLLM"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.llms",
+     "YourCustomLLM"
+    ]
+   ]
+  },
+  {
+   "id": "b2de7cf34f",
+   "url": "https://github.com/langchain-ai/langchain/issues/16364#issuecomment-1903826595",
+   "date": "2024-01-22",
+   "person": "person-350",
+   "thread_open": false,
+   "closed": "2024-04-30",
+   "imports": [
+    [
+     "langchain.agents.agent_toolkits.base",
+     "BaseAgentToolkit"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.agents.agent_toolkits.base",
+     "BaseAgentToolkit"
+    ]
+   ]
+  },
+  {
+   "id": "c31242c9a4",
+   "url": "https://github.com/langchain-ai/langchain/issues/16429#issuecomment-1907051834",
+   "date": "2024-01-23",
+   "person": "person-353",
+   "thread_open": false,
+   "closed": "2024-06-19",
+   "imports": [
+    [
+     "langchain.callbacks",
+     "tracing_enabled"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.callbacks",
+     "tracing_enabled"
+    ]
+   ]
+  },
+  {
+   "id": "30e08fe69e",
+   "url": "https://github.com/langchain-ai/langchain/issues/16429#issuecomment-1907052650",
+   "date": "2024-01-23",
+   "person": "person-353",
+   "thread_open": false,
+   "closed": "2024-06-19",
+   "imports": [
+    [
+     "langchain.callbacks",
+     "tracing_enabled"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.callbacks",
+     "tracing_enabled"
+    ]
+   ]
+  },
+  {
+   "id": "5a883c9ba7",
+   "url": "https://github.com/langchain-ai/langchain/issues/16489#issuecomment-1907374931",
+   "date": "2024-01-24",
+   "person": "person-356",
+   "thread_open": false,
+   "closed": "2024-05-01",
+   "imports": [
+    [
+     "langchain.callbacks.base",
+     "BaseCallbackManager"
+    ],
+    [
+     "langchain.callbacks.base",
+     "CallbackEvent"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.callbacks.base",
+     "CallbackEvent"
+    ]
+   ]
+  },
+  {
+   "id": "4f2ae14af8",
+   "url": "https://github.com/langchain-ai/langchain/issues/16489#issuecomment-1907478838",
+   "date": "2024-01-24",
+   "person": "person-356",
+   "thread_open": false,
+   "closed": "2024-05-01",
+   "imports": [
+    [
+     "langchain.callbacks.base",
+     "BaseCallbackManager"
+    ],
+    [
+     "langchain.callbacks.base",
+     "CallbackEvent"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.callbacks.base",
+     "CallbackEvent"
+    ]
+   ]
+  },
+  {
+   "id": "a792a2a71f",
+   "url": "https://github.com/langchain-ai/langchain/issues/16489#issuecomment-1907578994",
+   "date": "2024-01-24",
+   "person": "person-356",
+   "thread_open": false,
+   "closed": "2024-05-01",
+   "imports": [
+    [
+     "langchain.callbacks",
+     "BaseCallbackManager"
+    ],
+    [
+     "langchain.callbacks",
+     "CallbackEvent"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.callbacks",
+     "BaseCallbackManager"
+    ],
+    [
+     "langchain.callbacks",
+     "CallbackEvent"
+    ]
+   ]
+  },
+  {
+   "id": "a5ee842b5a",
+   "url": "https://github.com/langchain-ai/langchain/issues/16791#issuecomment-1917357493",
+   "date": "2024-01-30",
+   "person": "person-259",
+   "thread_open": false,
+   "closed": "2024-05-07",
+   "imports": [
+    [
+     "langchain.memory",
+     "BaseChatMemory"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.memory",
+     "BaseChatMemory"
+    ]
+   ]
+  },
+  {
+   "id": "cfd69a71f2",
+   "url": "https://github.com/langchain-ai/langchain/issues/16791#issuecomment-1917463841",
+   "date": "2024-01-30",
+   "person": "person-259",
+   "thread_open": false,
+   "closed": "2024-05-07",
+   "imports": [
+    [
+     "langchain.memory",
+     "BaseChatMemory"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.memory",
+     "BaseChatMemory"
+    ]
+   ]
+  },
+  {
+   "id": "8f85dadaf2",
+   "url": "https://github.com/langchain-ai/langchain/issues/16826#issuecomment-1918952994",
+   "date": "2024-01-31",
+   "person": "person-174",
+   "thread_open": false,
+   "closed": "2024-05-13",
+   "imports": [
+    [
+     "langchain.memory",
+     "BaseMemory"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.memory",
+     "BaseMemory"
+    ]
+   ]
+  },
+  {
+   "id": "1584a2d374",
+   "url": "https://github.com/langchain-ai/langchain/issues/16826#issuecomment-1920958339",
+   "date": "2024-02-01",
+   "person": "person-174",
+   "thread_open": false,
+   "closed": "2024-05-13",
+   "imports": [
+    [
+     "langchain.chains",
+     "ConversationChain"
+    ],
+    [
+     "langchain.llms",
+     "OpenAI"
+    ],
+    [
+     "langchain.memory.sql",
+     "SQLDatabaseMemory"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.memory.sql",
+     "SQLDatabaseMemory"
+    ]
+   ]
+  },
+  {
+   "id": "33ee330af2",
+   "url": "https://github.com/langchain-ai/langchain/issues/16826#issuecomment-1926273035",
+   "date": "2024-02-05",
+   "person": "person-174",
+   "thread_open": false,
+   "closed": "2024-05-13",
+   "imports": [
+    [
+     "langchain.chains",
+     "ConversationChain"
+    ],
+    [
+     "langchain.llms",
+     "OpenAI"
+    ],
+    [
+     "langchain.memory.sql",
+     "SQLDatabaseChain"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.memory.sql",
+     "SQLDatabaseChain"
+    ]
+   ]
+  },
+  {
+   "id": "cbb0bd3d92",
+   "url": "https://github.com/langchain-ai/langchain/issues/17210#issuecomment-1933129461",
+   "date": "2024-02-07",
+   "person": "person-364",
+   "thread_open": false,
+   "closed": "2024-02-23",
+   "imports": [
+    [
+     "langchain.agents.mrkl",
+     "PromptTemplate"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.agents.mrkl",
+     "PromptTemplate"
+    ]
+   ]
+  },
+  {
+   "id": "5bfc9f40c1",
+   "url": "https://github.com/langchain-ai/langchain/issues/17299#issuecomment-1935450263",
+   "date": "2024-02-09",
+   "person": "person-092",
+   "thread_open": false,
+   "closed": "2024-02-09",
+   "imports": [
+    [
+     "langchain.text_splitter",
+     "Document"
+    ],
+    [
+     "langchain.text_splitter",
+     "RecursiveCharacterTextSplitter"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.text_splitter",
+     "Document"
+    ]
+   ]
+  },
+  {
+   "id": "e3effa65b6",
+   "url": "https://github.com/langchain-ai/langchain/issues/17299#issuecomment-1935470305",
+   "date": "2024-02-09",
+   "person": "person-092",
+   "thread_open": false,
+   "closed": "2024-02-09",
+   "imports": [
+    [
+     "langchain.embeddings",
+     "Embeddings"
+    ],
+    [
+     "langchain.text_splitter",
+     "Document"
+    ],
+    [
+     "langchain.vectorstores",
+     "Chroma"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.embeddings",
+     "Embeddings"
+    ],
+    [
+     "langchain.text_splitter",
+     "Document"
+    ]
+   ]
+  },
+  {
+   "id": "a9f4841eb5",
+   "url": "https://github.com/langchain-ai/langchain/issues/17412#issuecomment-1938731836",
+   "date": "2024-02-12",
+   "person": "person-092",
+   "thread_open": false,
+   "closed": "2024-02-14",
+   "imports": [
+    [
+     "langchain.vectorstore",
+     "Chroma"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.vectorstore",
+     "Chroma"
+    ]
+   ]
+  },
+  {
+   "id": "96c696a6e9",
+   "url": "https://github.com/langchain-ai/langchain/issues/17412#issuecomment-1938929780",
+   "date": "2024-02-12",
+   "person": "person-092",
+   "thread_open": false,
+   "closed": "2024-02-14",
+   "imports": [
+    [
+     "langchain.vectorstore",
+     "Chroma"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.vectorstore",
+     "Chroma"
+    ]
+   ]
+  },
+  {
+   "id": "d931bf2339",
+   "url": "https://github.com/langchain-ai/langchain/issues/17487#issuecomment-1942721137",
+   "date": "2024-02-13",
+   "person": "person-329",
+   "thread_open": false,
+   "closed": "2024-05-22",
+   "imports": [
+    [
+     "langchain",
+     "SQLDatabase"
+    ],
+    [
+     "langchain",
+     "SQLDatabaseChain"
+    ],
+    [
+     "langchain.prompt",
+     "FewShotPromptTemplate"
+    ],
+    [
+     "langchain.prompt",
+     "SQL_PROMPTS"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain",
+     "SQLDatabaseChain"
+    ],
+    [
+     "langchain.prompt",
+     "FewShotPromptTemplate"
+    ],
+    [
+     "langchain.prompt",
+     "SQL_PROMPTS"
+    ]
+   ]
+  },
+  {
+   "id": "9b3d938716",
+   "url": "https://github.com/langchain-ai/langchain/issues/17487#issuecomment-1942737549",
+   "date": "2024-02-13",
+   "person": "person-329",
+   "thread_open": false,
+   "closed": "2024-05-22",
+   "imports": [
+    [
+     "langchain.sql",
+     "SQLDatabaseChain"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.sql",
+     "SQLDatabaseChain"
+    ]
+   ]
+  },
+  {
+   "id": "f2c87f903b",
+   "url": "https://github.com/langchain-ai/langchain/issues/17517#issuecomment-1943561948",
+   "date": "2024-02-14",
+   "person": "person-367",
+   "thread_open": false,
+   "closed": "2024-02-14",
+   "imports": [
+    [
+     "langchain.chains.retrieval_qa",
+     "SelfQueryRetrieval"
+    ],
+    [
+     "langchain.prompts",
+     "PromptTemplate"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.chains.retrieval_qa",
+     "SelfQueryRetrieval"
+    ]
+   ]
+  },
+  {
+   "id": "660bb55c4c",
+   "url": "https://github.com/langchain-ai/langchain/issues/17518#issuecomment-1943619574",
+   "date": "2024-02-14",
+   "person": "person-367",
+   "thread_open": false,
+   "closed": "2024-02-14",
+   "imports": [
+    [
+     "langchain.chains.retrieval_qa",
+     "SelfQueryRetrieval"
+    ],
+    [
+     "langchain.prompts",
+     "PromptTemplate"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.chains.retrieval_qa",
+     "SelfQueryRetrieval"
+    ]
+   ]
+  },
+  {
+   "id": "c7a6f5a122",
+   "url": "https://github.com/langchain-ai/langchain/issues/17703#issuecomment-1951386481",
+   "date": "2024-02-18",
+   "person": "person-368",
+   "thread_open": false,
+   "closed": "2024-02-19",
+   "imports": [
+    [
+     "langchain",
+     "Runnable"
+    ],
+    [
+     "langchain",
+     "chain"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain",
+     "Runnable"
+    ],
+    [
+     "langchain",
+     "chain"
+    ]
+   ]
+  },
+  {
+   "id": "fd321f0d48",
+   "url": "https://github.com/langchain-ai/langchain/issues/17737#issuecomment-1952807951",
+   "date": "2024-02-19",
+   "person": "person-092",
+   "thread_open": false,
+   "closed": "2024-02-20",
+   "imports": [
+    [
+     "langchain.prompts.few_shot",
+     "FewShotPromptTemplate"
+    ],
+    [
+     "langchain.prompts.string",
+     "StringPromptTemplate"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "langchain.prompts.string",
+     "StringPromptTemplate"
+    ]
+   ]
+  }
+ ],
+ "could_not_check": []
+}

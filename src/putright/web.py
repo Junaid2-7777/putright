@@ -7,7 +7,8 @@ import os
 import secrets
 import time
 import uuid
-from datetime import date, datetime
+from contextlib import asynccontextmanager
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, Response
@@ -15,21 +16,19 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from .engine import BROKEN, Release, import_threads, mend, retest
-from .lab import Lab, LabDown
+from .engine import BROKEN, Release, first_check, import_threads, look_up_moves, mend, reported, retest
+from .lab import LabDown
+from .libraries import LIBRARIES
+from .message import supplied
+from .record import RECORDS, record
 from .repair import Answered, answer
 from .replay import load
 from .settings import ROOT
 from .store import Store, now
+from .tracing import start as start_tracing
 
 PAGES = Path(__file__).parent / "pages"
-EXTRAS = ("llama-index-llms-openai", "llama-index-embeddings-openai", "llama-index-readers-file", "llama-index-multi-modal-llms-openai")
-RELEASES = {"0.12.52": "2025-07-29", "0.13.0": "2025-07-30", "0.14.26": "2026-12-01"}
 QUESTIONS_PER_HOUR = 8
-
-
-def lab(version: str) -> Lab:
-    return Lab("llama-index-core", "llama_index.core", version, EXTRAS)
 
 
 class Ask(BaseModel):
@@ -40,12 +39,31 @@ class Version(BaseModel):
     version: str
 
 
+class Report(BaseModel):
+    note: str = Field(min_length=3, max_length=1000)
+    version: str
+
+
 class Approval(BaseModel):
     message: str | None = Field(default=None, max_length=12000)
 
 
-def create(db: Path | str, history: bool = True, start: str = "0.12.52") -> FastAPI:
-    app, store = FastAPI(title="Putright", docs_url=None, redoc_url=None), Store(db)
+def create(db: Path | str, history: bool = True, library: str = "llama-index") -> FastAPI:
+    store = Store(db)
+    if store.get("library", library) != library:
+        raise SystemExit(f"This ledger holds {store.get('library')} answers. Use another file with --db for {library}.")
+    store.put("library", library)
+    about = LIBRARIES[library]
+    lab, releases, start = about.lab, about.releases, next(iter(about.releases))
+
+    @asynccontextmanager
+    async def life(_: FastAPI):
+        store.event("tracing", f"Traces go to {start_tracing()}.")
+        if store.one("select 1 from answers where status='unchecked'"):
+            background(run_first_check())
+        yield
+
+    app = FastAPI(title="Putright", docs_url=None, redoc_url=None, lifespan=life)
     jobs: dict[str, dict] = {}
     work = {"running": "", "checked": {}, "steps": {}}
     keep: set[asyncio.Task] = set()
@@ -53,16 +71,26 @@ def create(db: Path | str, history: bool = True, start: str = "0.12.52") -> Fast
     app.state.store = store
     if not store.get("release"):
         store.put("release", start)
-        cache = ROOT / ".cache" / "answers.json"
-        if history and cache.exists():
-            rows = [r for r in load(ROOT / "data" / "answers.jsonl") if r["date"] <= RELEASES[start]]
-            count = import_threads(store, rows, json.loads(cache.read_text(encoding="utf-8")), start, date.fromisoformat(RELEASES[start]))
+        years = [name for name in about.history if (ROOT / ".cache" / f"{name}.json").exists()]
+        if history and years:
+            rows = [r for name in years for r in load(ROOT / "data" / f"{name}.jsonl") if r["date"] <= releases[start]]
+            threads = [t for name in years for t in json.loads((ROOT / ".cache" / f"{name}.json").read_text(encoding="utf-8"))]
+            count = import_threads(store, rows, threads, start, date.fromisoformat(releases[start]))
             store.event("imported", f"Loaded {count} past answers from the bot's public history.")
 
     def background(coroutine) -> None:
         task = asyncio.create_task(coroutine)
         keep.add(task)
         task.add_done_callback(keep.discard)
+
+    async def run_first_check() -> None:
+        work["running"] = f"Testing past answers on {store.get('release')}"
+        try:
+            await asyncio.to_thread(lambda: first_check(store, lab(store.get("release")).ready()))
+        except Exception as error:
+            store.event("error", f"The first check stopped: {type(error).__name__}: {str(error)[:200]}")
+        finally:
+            work["running"] = ""
 
     def person(response: Response, putright: str | None = Cookie(default=None)) -> str:
         if putright and putright.startswith("visitor-") and len(putright) == 40:
@@ -82,6 +110,17 @@ def create(db: Path | str, history: bool = True, start: str = "0.12.52") -> Fast
     @app.get("/")
     def ask_page() -> FileResponse:
         return FileResponse(PAGES / "ask.html")
+
+    @app.get("/record")
+    def record_page() -> FileResponse:
+        return FileResponse(PAGES / "record.html")
+
+    @app.get("/api/record")
+    def the_record(library: str = "") -> dict:
+        library = library or store.get("library")
+        if library not in RECORDS:
+            raise HTTPException(404, "There is no record for that library.")
+        return record(library)
 
     app.mount("/pages", StaticFiles(directory=PAGES), name="pages")
 
@@ -119,31 +158,56 @@ def create(db: Path | str, history: bool = True, start: str = "0.12.52") -> Fast
             store.event("declined", "A question was declined because no answer could be proven.")
             return
         r = out.result
-        store.add_answer(id=job["id"], source="live", person=job["person"], question=job["question"], body=f"{r.explanation}\n\n```python\n{r.code}\n```", answered=now()[:10], release=version,
+        store.add_answer(id=job["id"], source="live", person=job["person"], question=job["question"], body="\n".join([r.explanation, "", "```python", r.code, "```", *supplied(out.proof.expects)]), answered=now()[:10], release=version,
                          check_kind="proof", check={"code": r.code, "setup": r.setup, "check": r.check, "evidence": r.evidence, "seconds": out.seconds}, thread_open=True)  # fmt: skip
         store.event("answered", f"Answered a live question; the code ran on {version}.", job["id"])
         job["state"] = "answered"
 
     @app.get("/api/me")
     def me(who: str = Depends(person)) -> dict:
-        mine = store.rows("select id,question,coalesce(original_body,body) as body,answered,release,stays_on_old from answers where person=? and source='live' order by rowid", who)
+        mine = store.rows("select id,question,coalesce(original_body,body) as body,answered,coalesce(original_release,release) as release,stays_on_old from answers where person=? and source='live' order by rowid", who)
         for a in mine:
             a["corrections"] = [d for d in store.inbox(who) if d["answer"] == a["id"]]
             for d in a["corrections"]:
                 store.seen(d["id"], who)
         waiting = [{k: j[k] for k in ("id", "question", "state", "reason")} | {"steps": [s["step"] for s in j["steps"]], "seconds": round(time.time() - j["began"])} for j in jobs.values() if j["person"] == who and j["state"] != "answered"]
-        return {"answers": mine, "waiting": waiting, "release": store.get("release")}
+        for a in mine:
+            a["reported"] = bool(store.one("select 1 from events where kind='reported' and answer=?", a["id"])) or a["id"] in work["steps"]
+        return {"library": about.name, "package": about.package, "example": about.example, "answers": mine, "waiting": waiting, "release": store.get("release"), "releases": list(releases)}
 
     @app.post("/api/stay/{answer_id}")
     def stay(answer_id: str, who: str = Depends(person)) -> dict:
         store.write("update answers set stays_on_old = 1 - stays_on_old where id=? and person=?", answer_id, who)
         return {"ok": True}
 
+    @app.post("/api/failed/{answer_id}")
+    async def failed(answer_id: str, body: Report, who: str = Depends(person)) -> dict:
+        row = store.one("select * from answers where id=? and person=? and source='live'", answer_id, who)
+        if not row or body.version not in releases:
+            raise HTTPException(404, "That answer was not found.")
+        if answer_id in work["steps"] or store.one("select 1 from repairs where answer=? and after_release=?", answer_id, body.version):
+            raise HTTPException(409, "We already have your report for this release and are working on it.")
+        work["steps"][answer_id] = []
+        background(run_report(row, body))
+        return {"ok": True}
+
+    async def run_report(row: dict, body: Report) -> None:
+        try:
+            async with slots:
+                before, after = lab(row["release"]), lab(body.version)
+                await asyncio.gather(asyncio.to_thread(before.ready), asyncio.to_thread(after.ready))
+                await reported(store, row, body.note, Release(before, after, releases[body.version], datetime.now(UTC).date()), work["steps"][row["id"]].append)
+        except Exception as error:
+            store.event("error", f"A report could not be handled: {type(error).__name__}: {str(error)[:200]}", row["id"])
+        finally:
+            work["steps"].pop(row["id"], None)
+
     @app.get("/api/desk", dependencies=[Depends(operator)])
     def desk() -> dict:
         repairs = store.rows("""select r.id,r.answer,r.method,r.status,r.action,r.action_reason,r.approval,r.reason,r.after_release,a.person,a.source,a.answered,substr(a.question,1,140) as question,
-          (select seen from deliveries d where d.repair=r.id) as seen, (select sent from deliveries d where d.repair=r.id) as sent from repairs r join answers a on a.id=r.answer order by a.source desc, r.id""")  # fmt: skip
-        return {"release": store.get("release"), "releases": list(RELEASES), "work": work, "repairs": repairs,
+          (select seen from deliveries d where d.repair=r.id) as seen, (select sent from deliveries d where d.repair=r.id) as sent from repairs r join answers a on a.id=r.answer where r.after_release=? or (r.approval='waiting' and r.status='repaired') or r.method='none' order by a.source desc, r.id""", store.get("release"))  # fmt: skip
+        return {"package": about.package, "release": store.get("release"), "releases": list(releases), "work": work, "repairs": repairs,
+                "pending": store.rows("select id,person,source,answered,substr(question,1,140) as question from answers a where status='broken' and not exists(select 1 from repairs r where r.answer=a.id and r.after_release=(select value from settings where key='release')) order by source desc, answered desc"),
                 "cells": store.rows("select id,status,source,answered from answers order by answered,rowid"), "events": store.rows("select * from events order by id desc limit 12")}  # fmt: skip
 
     @app.get("/api/answer/{answer_id}", dependencies=[Depends(operator)])
@@ -161,8 +225,10 @@ def create(db: Path | str, history: bool = True, start: str = "0.12.52") -> Fast
         current = store.get("release")
         if work["running"]:
             raise HTTPException(409, "A re-test is already running.")
-        if body.version not in RELEASES or list(RELEASES).index(body.version) <= list(RELEASES).index(current):
+        if body.version not in releases or list(releases).index(body.version) <= list(releases).index(current):
             raise HTTPException(400, "Choose a later release.")
+        if waiting := store.one("select count(*) as n from repairs where approval='waiting' and status='repaired'")["n"]:
+            raise HTTPException(409, f"{waiting} proven repairs still wait for your decision. Approve or decline them first.")
         work.update(running=f"Re-testing on {body.version}", checked={}, steps={})
         background(run_release(current, body.version))
         return {"ok": True}
@@ -172,21 +238,26 @@ def create(db: Path | str, history: bool = True, start: str = "0.12.52") -> Fast
             before, after = lab(old), lab(new)
             await asyncio.gather(asyncio.to_thread(before.ready), asyncio.to_thread(after.ready))
             store.event("release", f"Release {new} arrived.")
-            today = date.fromisoformat(RELEASES[new])
-            release = Release(before, after, RELEASES[new], today)
+            today = date.fromisoformat(releases[new])
+            release = Release(before, after, releases[new], today)
             await asyncio.to_thread(retest, store, release, lambda a, v: work["checked"].__setitem__(a["id"], v))
             store.put("release", new)
             broken = store.rows("select a.* from answers a where a.status=? order by a.source desc, a.answered desc", BROKEN)
-            work["running"] = f"Repairing {len(broken)} answers"
             known: dict = {}
+            details = {b["id"]: json.loads(store.one("select detail from results where answer=? order by id desc", b["id"])["detail"]) for b in broken}
+            if names := sorted({tuple(p) for d in details.values() for p in d["gone"]}):
+                work["running"] = f"Looking up where {len(names)} names went"
+                await asyncio.to_thread(look_up_moves, names, release, known)
+                # Visitors who are here now come first, then repairs that need no AI, which take a moment each.
+                broken.sort(key=lambda b: (b["source"] != "live", not all(known.get(tuple(p)) for p in details[b["id"]]["gone"])))
+            work["running"] = f"Repairing {len(broken)} answers"
 
             async def one(row: dict) -> None:
                 async with slots:
                     steps = work["steps"].setdefault(row["id"], [])
-                    last = store.one("select detail from results where answer=? order by id desc", row["id"])
                     # Live answers were given on the real calendar, history on the replay's calendar.
-                    when = release if row["source"] == "history" else Release(before, after, release.published, datetime.now().date())
-                    await mend(store, row, json.loads(last["detail"]), when, known, watch=steps.append)
+                    when = release if row["source"] == "history" else Release(before, after, release.published, datetime.now(UTC).date())
+                    await mend(store, row, details[row["id"]], when, known, watch=steps.append)
 
             for result in await asyncio.gather(*(one(b) for b in broken), return_exceptions=True):
                 if isinstance(result, BaseException):
@@ -202,6 +273,14 @@ def create(db: Path | str, history: bool = True, start: str = "0.12.52") -> Fast
             return {"approval": store.approve(repair_id, body.message)["approval"]}
         except (KeyError, ValueError) as error:
             raise HTTPException(400, str(error)) from error
+
+    @app.post("/api/approve-quiet", dependencies=[Depends(operator)])
+    def approve_quiet() -> dict:
+        """Approve in one go the corrections that message nobody and used no AI. Everything else is decided one at a time."""
+        ready = store.rows("select id from repairs where approval='waiting' and status='repaired' and method='lookup' and action='correct quietly'")
+        for row in ready:
+            store.approve(row["id"])
+        return {"approved": len(ready)}
 
     @app.post("/api/decline/{repair_id}", dependencies=[Depends(operator)])
     def decline(repair_id: int) -> dict:
