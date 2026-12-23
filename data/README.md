@@ -12,4 +12,6 @@
 | `fact-attacks-fresh.json`, `past-attacks-fresh.json` | The same, written later by an agent that did not know the rules. `first` holds what the gate said the one time they were unseen | our own |
 | `demo/`, `demo.db`, `demo-traces.jsonl` | A recorded run on made-up answers and two real versions of Docker's pages, for `putright demo` | see `demo/SOURCE.md` |
 
+The files `../evidence/real-answers*.json` hold the month of each public answer, whether staff, a bot or a user wrote it, and verdicts. They hold no links and no names, because a verdict should not point at a person. `own_day` and `today` are what Putright said, with its mistakes. `own_day_expected` and `page_of_today` are the opinion of one AI agent that compared the answer with the page, and often borderline. They judge a sentence against a page on one day, not the person who wrote it.
+
 The files with public answers hold a link, a date, a number in place of the person's name, and the names the code imports. They hold no user names and no text. `scripts/import_history.py` fetches the text to your own machine, into a folder that Git ignores.

@@ -85,7 +85,7 @@ def test_what_cannot_be_repaired_is_taken_back_and_a_stopped_agent_is_not_believ
     broke = lambda: store.one("select * from answers where id='broke'")  # noqa: E731
     row = asyncio.run(engine.mend(store, broke(), {"gone": [OLD]}, release))
     assert (row["status"], row["action"]) == ("taken back", "tell") and "unicorn" in row["reason"]
-    assert "removed `Old`, which that code needs" in row["message"] and "I have no new code for you" in row["message"] and "unicorn" not in row["message"]
+    assert "It needs `Old`, which does not work in that release." in row["message"] and "I have no new code for you" in row["message"] and "unicorn" not in row["message"]
     assert store.inbox("broke") == []
     store.approve(row["id"])
     assert "could not prove anything" in store.inbox("broke")[0]["message"] and broke()["status"] == "corrected"

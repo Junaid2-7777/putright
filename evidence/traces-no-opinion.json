@@ -1,0 +1,1299 @@
+{
+ "what": "Three traces of 23 December 2026, 00:47 UTC, recorded with Future AGI's tracer while Putright repaired three code answers. In each, the step 'mark the repair' asks the second model twice, and both replies are thinking only. Inputs and outputs are left out, because they hold text from public threads.",
+ "traces": [
+  {
+   "trace_id": "034781875b1e48f0b41153876a6e1187",
+   "spans": [
+    {
+     "n": 1,
+     "parent": null,
+     "name": "put right one answer",
+     "kind": "AGENT",
+     "start": "2026-12-23T00:47:15.629176Z",
+     "end": "2026-12-23T00:55:34.383870Z",
+     "status": "OK"
+    },
+    {
+     "n": 2,
+     "parent": 1,
+     "name": "look up where imports went",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:47:15.629708Z",
+     "end": "2026-12-23T00:47:15.630775Z",
+     "status": "OK"
+    },
+    {
+     "n": 3,
+     "parent": 1,
+     "name": "write the exam",
+     "kind": "EVALUATOR",
+     "start": "2026-12-23T00:47:16.448083Z",
+     "end": "2026-12-23T00:47:36.227572Z",
+     "status": "OK"
+    },
+    {
+     "n": 4,
+     "parent": 3,
+     "name": "ChatCompletion",
+     "kind": "LLM",
+     "start": "2026-12-23T00:47:16.629147Z",
+     "end": "2026-12-23T00:47:36.223575Z",
+     "status": "OK",
+     "model": "glm-5.3-flash",
+     "input_tokens": 882,
+     "output_tokens": 2268,
+     "of_which_thinking": 2087
+    },
+    {
+     "n": 5,
+     "parent": 1,
+     "name": "repair agent",
+     "kind": "AGENT",
+     "start": "2026-12-23T00:47:36.247259Z",
+     "end": "2026-12-23T00:53:09.023383Z",
+     "status": "OK"
+    },
+    {
+     "n": 6,
+     "parent": 5,
+     "name": "ChatCompletion",
+     "kind": "LLM",
+     "start": "2026-12-23T00:47:36.405920Z",
+     "end": "2026-12-23T00:47:38.549488Z",
+     "status": "OK",
+     "model": "deepseek-v4.1-flash-1017",
+     "input_tokens": 5013,
+     "output_tokens": 175,
+     "of_which_thinking": 74
+    },
+    {
+     "n": 7,
+     "parent": 5,
+     "name": "search",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:47:38.553507Z",
+     "end": "2026-12-23T00:47:38.555503Z",
+     "status": "OK"
+    },
+    {
+     "n": 8,
+     "parent": 5,
+     "name": "search",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:47:38.553507Z",
+     "end": "2026-12-23T00:47:38.557504Z",
+     "status": "OK"
+    },
+    {
+     "n": 9,
+     "parent": 5,
+     "name": "ChatCompletion",
+     "kind": "LLM",
+     "start": "2026-12-23T00:47:38.711288Z",
+     "end": "2026-12-23T00:47:39.847140Z",
+     "status": "OK",
+     "model": "deepseek-v4.1-flash-1017",
+     "input_tokens": 5239,
+     "output_tokens": 129,
+     "of_which_thinking": 25
+    },
+    {
+     "n": 10,
+     "parent": 5,
+     "name": "search",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:47:39.853102Z",
+     "end": "2026-12-23T00:47:39.856813Z",
+     "status": "OK"
+    },
+    {
+     "n": 11,
+     "parent": 5,
+     "name": "list_module",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:47:39.853632Z",
+     "end": "2026-12-23T00:47:44.092706Z",
+     "status": "ERROR"
+    },
+    {
+     "n": 12,
+     "parent": 5,
+     "name": "ChatCompletion",
+     "kind": "LLM",
+     "start": "2026-12-23T00:47:44.304540Z",
+     "end": "2026-12-23T00:48:19.533314Z",
+     "status": "OK",
+     "model": "deepseek-v4.1-flash-1017",
+     "input_tokens": 5442,
+     "output_tokens": 261,
+     "of_which_thinking": 165
+    },
+    {
+     "n": 13,
+     "parent": 5,
+     "name": "list_module",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:48:19.541829Z",
+     "end": "2026-12-23T00:48:23.997806Z",
+     "status": "OK"
+    },
+    {
+     "n": 14,
+     "parent": 5,
+     "name": "add_package",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:48:19.542829Z",
+     "end": "2026-12-23T00:48:20.030822Z",
+     "status": "ERROR"
+    },
+    {
+     "n": 15,
+     "parent": 5,
+     "name": "ChatCompletion",
+     "kind": "LLM",
+     "start": "2026-12-23T00:48:24.280832Z",
+     "end": "2026-12-23T00:48:36.996000Z",
+     "status": "OK",
+     "model": "deepseek-v4.1-flash-1017",
+     "input_tokens": 6675,
+     "output_tokens": 141,
+     "of_which_thinking": 34
+    },
+    {
+     "n": 16,
+     "parent": 5,
+     "name": "list_module",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:48:37.003063Z",
+     "end": "2026-12-23T00:48:39.283346Z",
+     "status": "ERROR"
+    },
+    {
+     "n": 17,
+     "parent": 5,
+     "name": "search",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:48:37.003592Z",
+     "end": "2026-12-23T00:48:37.006763Z",
+     "status": "OK"
+    },
+    {
+     "n": 18,
+     "parent": 5,
+     "name": "ChatCompletion",
+     "kind": "LLM",
+     "start": "2026-12-23T00:48:39.873235Z",
+     "end": "2026-12-23T00:48:43.461702Z",
+     "status": "OK",
+     "model": "deepseek-v4.1-flash-1017",
+     "input_tokens": 6158,
+     "output_tokens": 743,
+     "of_which_thinking": 639
+    },
+    {
+     "n": 19,
+     "parent": 5,
+     "name": "search",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:48:43.466731Z",
+     "end": "2026-12-23T00:48:43.470242Z",
+     "status": "OK"
+    },
+    {
+     "n": 20,
+     "parent": 5,
+     "name": "list_module",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:48:43.466731Z",
+     "end": "2026-12-23T00:48:43.470242Z",
+     "status": "OK"
+    },
+    {
+     "n": 21,
+     "parent": 5,
+     "name": "ChatCompletion",
+     "kind": "LLM",
+     "start": "2026-12-23T00:48:43.695061Z",
+     "end": "2026-12-23T00:49:21.926816Z",
+     "status": "OK",
+     "model": "deepseek-v4.1-flash-1017",
+     "input_tokens": 7369,
+     "output_tokens": 942,
+     "of_which_thinking": 809
+    },
+    {
+     "n": 22,
+     "parent": 5,
+     "name": "read_source",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:49:21.931859Z",
+     "end": "2026-12-23T00:49:29.340624Z",
+     "status": "OK"
+    },
+    {
+     "n": 23,
+     "parent": 5,
+     "name": "list_module",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:49:21.931859Z",
+     "end": "2026-12-23T00:49:30.343111Z",
+     "status": "OK"
+    },
+    {
+     "n": 24,
+     "parent": 5,
+     "name": "ChatCompletion",
+     "kind": "LLM",
+     "start": "2026-12-23T00:49:31.186077Z",
+     "end": "2026-12-23T00:49:45.616773Z",
+     "status": "OK",
+     "model": "deepseek-v4.1-flash-1017",
+     "input_tokens": 10260,
+     "output_tokens": 1222,
+     "of_which_thinking": 1132
+    },
+    {
+     "n": 25,
+     "parent": 5,
+     "name": "add_package",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:49:45.623241Z",
+     "end": "2026-12-23T00:49:45.912437Z",
+     "status": "OK"
+    },
+    {
+     "n": 26,
+     "parent": 5,
+     "name": "search",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:49:45.623763Z",
+     "end": "2026-12-23T00:49:45.628809Z",
+     "status": "OK"
+    },
+    {
+     "n": 27,
+     "parent": 5,
+     "name": "ChatCompletion",
+     "kind": "LLM",
+     "start": "2026-12-23T00:49:47.395197Z",
+     "end": "2026-12-23T00:50:46.349718Z",
+     "status": "OK",
+     "model": "deepseek-v4.1-flash-1017",
+     "input_tokens": 10799,
+     "output_tokens": 1366,
+     "of_which_thinking": 1218
+    },
+    {
+     "n": 28,
+     "parent": 5,
+     "name": "ChatCompletion",
+     "kind": "LLM",
+     "start": "2026-12-23T00:50:46.746291Z",
+     "end": "2026-12-23T00:50:59.742697Z",
+     "status": "OK",
+     "model": "deepseek-v4.1-flash-1017",
+     "input_tokens": 11580,
+     "output_tokens": 3420,
+     "of_which_thinking": 2634
+    },
+    {
+     "n": 29,
+     "parent": 5,
+     "name": "proof gate",
+     "kind": "GUARDRAIL",
+     "start": "2026-12-23T00:50:59.751308Z",
+     "end": "2026-12-23T00:50:59.761834Z",
+     "status": "ERROR"
+    },
+    {
+     "n": 30,
+     "parent": 5,
+     "name": "ChatCompletion",
+     "kind": "LLM",
+     "start": "2026-12-23T00:51:00.286399Z",
+     "end": "2026-12-23T00:51:22.234412Z",
+     "status": "OK",
+     "model": "deepseek-v4.1-flash-1017",
+     "input_tokens": 15076,
+     "output_tokens": 808,
+     "of_which_thinking": 18
+    },
+    {
+     "n": 31,
+     "parent": 5,
+     "name": "proof gate",
+     "kind": "GUARDRAIL",
+     "start": "2026-12-23T00:51:22.244632Z",
+     "end": "2026-12-23T00:51:41.567882Z",
+     "status": "ERROR"
+    },
+    {
+     "n": 32,
+     "parent": 5,
+     "name": "ChatCompletion",
+     "kind": "LLM",
+     "start": "2026-12-23T00:51:42.179289Z",
+     "end": "2026-12-23T00:51:53.074705Z",
+     "status": "OK",
+     "model": "deepseek-v4.1-flash-1017",
+     "input_tokens": 16463,
+     "output_tokens": 2389,
+     "of_which_thinking": 1591
+    },
+    {
+     "n": 33,
+     "parent": 5,
+     "name": "proof gate",
+     "kind": "GUARDRAIL",
+     "start": "2026-12-23T00:51:53.081856Z",
+     "end": "2026-12-23T00:52:31.667890Z",
+     "status": "ERROR"
+    },
+    {
+     "n": 34,
+     "parent": 33,
+     "name": "run with real replies",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:52:00.077541Z",
+     "end": "2026-12-23T00:52:28.365527Z",
+     "status": "OK"
+    },
+    {
+     "n": 35,
+     "parent": 5,
+     "name": "ChatCompletion",
+     "kind": "LLM",
+     "start": "2026-12-23T00:52:32.345574Z",
+     "end": "2026-12-23T00:52:46.284267Z",
+     "status": "OK",
+     "model": "deepseek-v4.1-flash-1017",
+     "input_tokens": 18768,
+     "output_tokens": 914,
+     "of_which_thinking": 54
+    },
+    {
+     "n": 36,
+     "parent": 5,
+     "name": "proof gate",
+     "kind": "GUARDRAIL",
+     "start": "2026-12-23T00:52:46.287960Z",
+     "end": "2026-12-23T00:53:09.019806Z",
+     "status": "OK"
+    },
+    {
+     "n": 37,
+     "parent": 36,
+     "name": "run with real replies",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:52:52.254324Z",
+     "end": "2026-12-23T00:53:02.520853Z",
+     "status": "OK"
+    },
+    {
+     "n": 38,
+     "parent": 1,
+     "name": "mark the repair",
+     "kind": "EVALUATOR",
+     "start": "2026-12-23T00:53:09.035937Z",
+     "end": "2026-12-23T00:55:34.381116Z",
+     "status": "ERROR",
+     "error": "Model token limit (12000) exceeded before any response was generated. Increase the `max_tokens` model setting, or simplify the prompt to result in a shorter response that will fit within the limit."
+    },
+    {
+     "n": 39,
+     "parent": 38,
+     "name": "ChatCompletion",
+     "kind": "LLM",
+     "start": "2026-12-23T00:53:09.126119Z",
+     "end": "2026-12-23T00:53:51.868056Z",
+     "status": "OK",
+     "model": "glm-5.3-flash",
+     "input_tokens": 2025,
+     "output_tokens": 6000,
+     "of_which_thinking": 6000
+    },
+    {
+     "n": 40,
+     "parent": 38,
+     "name": "ChatCompletion",
+     "kind": "LLM",
+     "start": "2026-12-23T00:53:51.949075Z",
+     "end": "2026-12-23T00:55:34.376574Z",
+     "status": "OK",
+     "model": "glm-5.3-flash",
+     "input_tokens": 2025,
+     "output_tokens": 12000,
+     "of_which_thinking": 12000
+    },
+    {
+     "n": 41,
+     "parent": 1,
+     "name": "decide who to tell",
+     "kind": "CHAIN",
+     "start": "2026-12-23T00:55:34.381116Z",
+     "end": "2026-12-23T00:55:34.383870Z",
+     "status": "OK"
+    }
+   ]
+  },
+  {
+   "trace_id": "13e90893b1bb430e98b821c9228935bc",
+   "spans": [
+    {
+     "n": 1,
+     "parent": 2,
+     "name": "look up where imports went",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:47:15.629708Z",
+     "end": "2026-12-23T00:47:16.515082Z",
+     "status": "OK"
+    },
+    {
+     "n": 2,
+     "parent": null,
+     "name": "put right one answer",
+     "kind": "AGENT",
+     "start": "2026-12-23T00:47:15.629708Z",
+     "end": "2026-12-23T00:56:13.756771Z",
+     "status": "OK"
+    },
+    {
+     "n": 3,
+     "parent": 2,
+     "name": "write the exam",
+     "kind": "EVALUATOR",
+     "start": "2026-12-23T00:47:16.542971Z",
+     "end": "2026-12-23T00:47:38.820056Z",
+     "status": "OK"
+    },
+    {
+     "n": 4,
+     "parent": 3,
+     "name": "ChatCompletion",
+     "kind": "LLM",
+     "start": "2026-12-23T00:47:16.725655Z",
+     "end": "2026-12-23T00:47:38.814545Z",
+     "status": "OK",
+     "model": "glm-5.3-flash",
+     "input_tokens": 1399,
+     "output_tokens": 2686,
+     "of_which_thinking": 2451
+    },
+    {
+     "n": 5,
+     "parent": 2,
+     "name": "repair agent",
+     "kind": "AGENT",
+     "start": "2026-12-23T00:47:39.978013Z",
+     "end": "2026-12-23T00:53:42.024477Z",
+     "status": "OK"
+    },
+    {
+     "n": 6,
+     "parent": 5,
+     "name": "ChatCompletion",
+     "kind": "LLM",
+     "start": "2026-12-23T00:47:40.180400Z",
+     "end": "2026-12-23T00:47:42.714590Z",
+     "status": "OK",
+     "model": "deepseek-v4.1-flash-1017",
+     "input_tokens": 3713,
+     "output_tokens": 274,
+     "of_which_thinking": 53
+    },
+    {
+     "n": 7,
+     "parent": 5,
+     "name": "list_module",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:47:42.719100Z",
+     "end": "2026-12-23T00:47:42.720134Z",
+     "status": "OK"
+    },
+    {
+     "n": 8,
+     "parent": 5,
+     "name": "search",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:47:42.720134Z",
+     "end": "2026-12-23T00:47:42.725222Z",
+     "status": "OK"
+    },
+    {
+     "n": 9,
+     "parent": 5,
+     "name": "search",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:47:42.720134Z",
+     "end": "2026-12-23T00:47:42.722710Z",
+     "status": "OK"
+    },
+    {
+     "n": 10,
+     "parent": 5,
+     "name": "read_source",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:47:42.720134Z",
+     "end": "2026-12-23T00:47:45.151737Z",
+     "status": "OK"
+    },
+    {
+     "n": 11,
+     "parent": 5,
+     "name": "ChatCompletion",
+     "kind": "LLM",
+     "start": "2026-12-23T00:47:45.381104Z",
+     "end": "2026-12-23T00:48:19.441714Z",
+     "status": "OK",
+     "model": "deepseek-v4.1-flash-1017",
+     "input_tokens": 4854,
+     "output_tokens": 253,
+     "of_which_thinking": 76
+    },
+    {
+     "n": 12,
+     "parent": 5,
+     "name": "read_source",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:48:19.537829Z",
+     "end": "2026-12-23T00:48:19.566631Z",
+     "status": "OK"
+    },
+    {
+     "n": 13,
+     "parent": 5,
+     "name": "search",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:48:19.538829Z",
+     "end": "2026-12-23T00:48:19.546829Z",
+     "status": "OK"
+    },
+    {
+     "n": 14,
+     "parent": 5,
+     "name": "search",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:48:19.540830Z",
+     "end": "2026-12-23T00:48:19.563118Z",
+     "status": "OK"
+    },
+    {
+     "n": 15,
+     "parent": 5,
+     "name": "ChatCompletion",
+     "kind": "LLM",
+     "start": "2026-12-23T00:48:19.932723Z",
+     "end": "2026-12-23T00:48:40.003323Z",
+     "status": "OK",
+     "model": "deepseek-v4.1-flash-1017",
+     "input_tokens": 4817,
+     "output_tokens": 72,
+     "of_which_thinking": 28
+    },
+    {
+     "n": 16,
+     "parent": 5,
+     "name": "add_package",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:48:40.007325Z",
+     "end": "2026-12-23T00:48:40.781417Z",
+     "status": "OK"
+    },
+    {
+     "n": 17,
+     "parent": 5,
+     "name": "ChatCompletion",
+     "kind": "LLM",
+     "start": "2026-12-23T00:48:40.964862Z",
+     "end": "2026-12-23T00:48:44.467715Z",
+     "status": "OK",
+     "model": "deepseek-v4.1-flash-1017",
+     "input_tokens": 5833,
+     "output_tokens": 342,
+     "of_which_thinking": 40
+    },
+    {
+     "n": 18,
+     "parent": 5,
+     "name": "read_source",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:48:44.472721Z",
+     "end": "2026-12-23T00:48:52.422255Z",
+     "status": "OK"
+    },
+    {
+     "n": 19,
+     "parent": 5,
+     "name": "read_source",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:48:44.472721Z",
+     "end": "2026-12-23T00:48:52.461389Z",
+     "status": "OK"
+    },
+    {
+     "n": 20,
+     "parent": 5,
+     "name": "read_source",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:48:44.472721Z",
+     "end": "2026-12-23T00:48:59.935746Z",
+     "status": "OK"
+    },
+    {
+     "n": 21,
+     "parent": 5,
+     "name": "read_source",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:48:44.472721Z",
+     "end": "2026-12-23T00:49:00.000937Z",
+     "status": "OK"
+    },
+    {
+     "n": 22,
+     "parent": 5,
+     "name": "ChatCompletion",
+     "kind": "LLM",
+     "start": "2026-12-23T00:49:00.285231Z",
+     "end": "2026-12-23T00:49:19.526647Z",
+     "status": "OK",
+     "model": "deepseek-v4.1-flash-1017",
+     "input_tokens": 6924,
+     "output_tokens": 245,
+     "of_which_thinking": 84
+    },
+    {
+     "n": 23,
+     "parent": 5,
+     "name": "read_source",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:49:19.532689Z",
+     "end": "2026-12-23T00:49:26.807762Z",
+     "status": "OK"
+    },
+    {
+     "n": 24,
+     "parent": 5,
+     "name": "read_source",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:49:19.532689Z",
+     "end": "2026-12-23T00:49:27.289994Z",
+     "status": "OK"
+    },
+    {
+     "n": 25,
+     "parent": 5,
+     "name": "ChatCompletion",
+     "kind": "LLM",
+     "start": "2026-12-23T00:49:27.713588Z",
+     "end": "2026-12-23T00:49:30.343111Z",
+     "status": "OK",
+     "model": "deepseek-v4.1-flash-1017",
+     "input_tokens": 7890,
+     "output_tokens": 243,
+     "of_which_thinking": 101
+    },
+    {
+     "n": 26,
+     "parent": 5,
+     "name": "ChatCompletion",
+     "kind": "LLM",
+     "start": "2026-12-23T00:49:30.630644Z",
+     "end": "2026-12-23T00:50:21.820643Z",
+     "status": "OK",
+     "model": "deepseek-v4.1-flash-1017",
+     "input_tokens": 7059,
+     "output_tokens": 11313,
+     "of_which_thinking": 9955
+    },
+    {
+     "n": 27,
+     "parent": 5,
+     "name": "proof gate",
+     "kind": "GUARDRAIL",
+     "start": "2026-12-23T00:50:22.290022Z",
+     "end": "2026-12-23T00:50:33.537698Z",
+     "status": "ERROR"
+    },
+    {
+     "n": 28,
+     "parent": 5,
+     "name": "ChatCompletion",
+     "kind": "LLM",
+     "start": "2026-12-23T00:50:34.452519Z",
+     "end": "2026-12-23T00:51:05.523343Z",
+     "status": "OK",
+     "model": "deepseek-v4.1-flash-1017",
+     "input_tokens": 18615,
+     "output_tokens": 7465,
+     "of_which_thinking": 6047
+    },
+    {
+     "n": 29,
+     "parent": 5,
+     "name": "proof gate",
+     "kind": "GUARDRAIL",
+     "start": "2026-12-23T00:51:05.530386Z",
+     "end": "2026-12-23T00:51:39.371487Z",
+     "status": "ERROR"
+    },
+    {
+     "n": 30,
+     "parent": 29,
+     "name": "run with real replies",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:51:21.998696Z",
+     "end": "2026-12-23T00:51:39.365522Z",
+     "status": "OK"
+    },
+    {
+     "n": 31,
+     "parent": 5,
+     "name": "ChatCompletion",
+     "kind": "LLM",
+     "start": "2026-12-23T00:51:40.754285Z",
+     "end": "2026-12-23T00:51:52.132191Z",
+     "status": "OK",
+     "model": "deepseek-v4.1-flash-1017",
+     "input_tokens": 26135,
+     "output_tokens": 1696,
+     "of_which_thinking": 220
+    },
+    {
+     "n": 32,
+     "parent": 5,
+     "name": "proof gate",
+     "kind": "GUARDRAIL",
+     "start": "2026-12-23T00:51:52.141222Z",
+     "end": "2026-12-23T00:52:49.715721Z",
+     "status": "ERROR"
+    },
+    {
+     "n": 33,
+     "parent": 32,
+     "name": "run with real replies",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:52:07.714962Z",
+     "end": "2026-12-23T00:52:31.332914Z",
+     "status": "OK"
+    },
+    {
+     "n": 34,
+     "parent": 5,
+     "name": "ChatCompletion",
+     "kind": "LLM",
+     "start": "2026-12-23T00:52:51.020129Z",
+     "end": "2026-12-23T00:53:00.929224Z",
+     "status": "OK",
+     "model": "deepseek-v4.1-flash-1017",
+     "input_tokens": 27898,
+     "output_tokens": 1562,
+     "of_which_thinking": 57
+    },
+    {
+     "n": 35,
+     "parent": 5,
+     "name": "proof gate",
+     "kind": "GUARDRAIL",
+     "start": "2026-12-23T00:53:00.936879Z",
+     "end": "2026-12-23T00:53:42.020292Z",
+     "status": "OK"
+    },
+    {
+     "n": 36,
+     "parent": 35,
+     "name": "run with real replies",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:53:15.417817Z",
+     "end": "2026-12-23T00:53:24.512787Z",
+     "status": "OK"
+    },
+    {
+     "n": 37,
+     "parent": 2,
+     "name": "mark the repair",
+     "kind": "EVALUATOR",
+     "start": "2026-12-23T00:53:42.039723Z",
+     "end": "2026-12-23T00:56:13.754661Z",
+     "status": "ERROR",
+     "error": "Model token limit (12000) exceeded before any response was generated. Increase the `max_tokens` model setting, or simplify the prompt to result in a shorter response that will fit within the limit."
+    },
+    {
+     "n": 38,
+     "parent": 37,
+     "name": "ChatCompletion",
+     "kind": "LLM",
+     "start": "2026-12-23T00:53:42.177361Z",
+     "end": "2026-12-23T00:54:30.422294Z",
+     "status": "OK",
+     "model": "glm-5.3-flash",
+     "input_tokens": 3300,
+     "output_tokens": 6000,
+     "of_which_thinking": 6000
+    },
+    {
+     "n": 39,
+     "parent": 37,
+     "name": "ChatCompletion",
+     "kind": "LLM",
+     "start": "2026-12-23T00:54:30.555165Z",
+     "end": "2026-12-23T00:56:13.750381Z",
+     "status": "OK",
+     "model": "glm-5.3-flash",
+     "input_tokens": 3300,
+     "output_tokens": 12000,
+     "of_which_thinking": 12000
+    },
+    {
+     "n": 40,
+     "parent": 2,
+     "name": "decide who to tell",
+     "kind": "CHAIN",
+     "start": "2026-12-23T00:56:13.756247Z",
+     "end": "2026-12-23T00:56:13.756247Z",
+     "status": "OK"
+    }
+   ]
+  },
+  {
+   "trace_id": "f3da3d0404654c019762e197052243d6",
+   "spans": [
+    {
+     "n": 1,
+     "parent": 2,
+     "name": "look up where imports went",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:47:15.630249Z",
+     "end": "2026-12-23T00:47:16.544068Z",
+     "status": "OK"
+    },
+    {
+     "n": 2,
+     "parent": null,
+     "name": "put right one answer",
+     "kind": "AGENT",
+     "start": "2026-12-23T00:47:15.630249Z",
+     "end": "2026-12-23T00:54:59.600435Z",
+     "status": "OK"
+    },
+    {
+     "n": 3,
+     "parent": 2,
+     "name": "write the exam",
+     "kind": "EVALUATOR",
+     "start": "2026-12-23T00:47:16.566643Z",
+     "end": "2026-12-23T00:47:28.779461Z",
+     "status": "OK"
+    },
+    {
+     "n": 4,
+     "parent": 3,
+     "name": "ChatCompletion",
+     "kind": "LLM",
+     "start": "2026-12-23T00:47:16.814854Z",
+     "end": "2026-12-23T00:47:28.764935Z",
+     "status": "OK",
+     "model": "glm-5.3-flash",
+     "input_tokens": 1416,
+     "output_tokens": 1270,
+     "of_which_thinking": 1013
+    },
+    {
+     "n": 5,
+     "parent": 2,
+     "name": "repair agent",
+     "kind": "AGENT",
+     "start": "2026-12-23T00:47:34.720841Z",
+     "end": "2026-12-23T00:52:14.888590Z",
+     "status": "OK"
+    },
+    {
+     "n": 6,
+     "parent": 5,
+     "name": "ChatCompletion",
+     "kind": "LLM",
+     "start": "2026-12-23T00:47:34.879112Z",
+     "end": "2026-12-23T00:47:37.848694Z",
+     "status": "OK",
+     "model": "deepseek-v4.1-flash-1017",
+     "input_tokens": 4973,
+     "output_tokens": 394,
+     "of_which_thinking": 197
+    },
+    {
+     "n": 7,
+     "parent": 5,
+     "name": "search",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:47:37.853786Z",
+     "end": "2026-12-23T00:47:37.856782Z",
+     "status": "OK"
+    },
+    {
+     "n": 8,
+     "parent": 5,
+     "name": "search",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:47:37.854783Z",
+     "end": "2026-12-23T00:47:37.859781Z",
+     "status": "OK"
+    },
+    {
+     "n": 9,
+     "parent": 5,
+     "name": "search",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:47:37.854783Z",
+     "end": "2026-12-23T00:47:37.861782Z",
+     "status": "OK"
+    },
+    {
+     "n": 10,
+     "parent": 5,
+     "name": "list_module",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:47:37.854783Z",
+     "end": "2026-12-23T00:47:37.860783Z",
+     "status": "OK"
+    },
+    {
+     "n": 11,
+     "parent": 5,
+     "name": "ChatCompletion",
+     "kind": "LLM",
+     "start": "2026-12-23T00:47:38.047360Z",
+     "end": "2026-12-23T00:47:39.708659Z",
+     "status": "OK",
+     "model": "deepseek-v4.1-flash-1017",
+     "input_tokens": 6252,
+     "output_tokens": 300,
+     "of_which_thinking": 34
+    },
+    {
+     "n": 12,
+     "parent": 5,
+     "name": "list_module",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:47:39.716302Z",
+     "end": "2026-12-23T00:47:41.909345Z",
+     "status": "OK"
+    },
+    {
+     "n": 13,
+     "parent": 5,
+     "name": "read_source",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:47:39.716302Z",
+     "end": "2026-12-23T00:47:42.071309Z",
+     "status": "OK"
+    },
+    {
+     "n": 14,
+     "parent": 5,
+     "name": "read_source",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:47:39.716844Z",
+     "end": "2026-12-23T00:47:39.728357Z",
+     "status": "OK"
+    },
+    {
+     "n": 15,
+     "parent": 5,
+     "name": "read_source",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:47:39.716844Z",
+     "end": "2026-12-23T00:47:39.731522Z",
+     "status": "OK"
+    },
+    {
+     "n": 16,
+     "parent": 5,
+     "name": "ChatCompletion",
+     "kind": "LLM",
+     "start": "2026-12-23T00:47:42.509425Z",
+     "end": "2026-12-23T00:47:44.689344Z",
+     "status": "OK",
+     "model": "deepseek-v4.1-flash-1017",
+     "input_tokens": 11427,
+     "output_tokens": 283,
+     "of_which_thinking": 60
+    },
+    {
+     "n": 17,
+     "parent": 5,
+     "name": "search",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:47:44.699859Z",
+     "end": "2026-12-23T00:47:44.705867Z",
+     "status": "OK"
+    },
+    {
+     "n": 18,
+     "parent": 5,
+     "name": "list_module",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:47:44.699859Z",
+     "end": "2026-12-23T00:47:47.242607Z",
+     "status": "OK"
+    },
+    {
+     "n": 19,
+     "parent": 5,
+     "name": "search",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:47:44.700869Z",
+     "end": "2026-12-23T00:47:44.708400Z",
+     "status": "OK"
+    },
+    {
+     "n": 20,
+     "parent": 5,
+     "name": "read_source",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:47:44.700869Z",
+     "end": "2026-12-23T00:47:44.708400Z",
+     "status": "OK"
+    },
+    {
+     "n": 21,
+     "parent": 5,
+     "name": "ChatCompletion",
+     "kind": "LLM",
+     "start": "2026-12-23T00:47:47.549116Z",
+     "end": "2026-12-23T00:48:19.716602Z",
+     "status": "OK",
+     "model": "deepseek-v4.1-flash-1017",
+     "input_tokens": 9579,
+     "output_tokens": 322,
+     "of_which_thinking": 73
+    },
+    {
+     "n": 22,
+     "parent": 5,
+     "name": "search",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:48:19.724622Z",
+     "end": "2026-12-23T00:48:19.733195Z",
+     "status": "OK"
+    },
+    {
+     "n": 23,
+     "parent": 5,
+     "name": "search",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:48:19.724622Z",
+     "end": "2026-12-23T00:48:19.760664Z",
+     "status": "OK"
+    },
+    {
+     "n": 24,
+     "parent": 5,
+     "name": "read_source",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:48:19.724622Z",
+     "end": "2026-12-23T00:48:22.445882Z",
+     "status": "OK"
+    },
+    {
+     "n": 25,
+     "parent": 5,
+     "name": "read_source",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:48:19.725621Z",
+     "end": "2026-12-23T00:48:19.789417Z",
+     "status": "OK"
+    },
+    {
+     "n": 26,
+     "parent": 5,
+     "name": "ChatCompletion",
+     "kind": "LLM",
+     "start": "2026-12-23T00:48:22.876588Z",
+     "end": "2026-12-23T00:48:39.280307Z",
+     "status": "OK",
+     "model": "deepseek-v4.1-flash-1017",
+     "input_tokens": 10103,
+     "output_tokens": 341,
+     "of_which_thinking": 91
+    },
+    {
+     "n": 27,
+     "parent": 5,
+     "name": "ChatCompletion",
+     "kind": "LLM",
+     "start": "2026-12-23T00:48:39.580898Z",
+     "end": "2026-12-23T00:49:26.418912Z",
+     "status": "OK",
+     "model": "deepseek-v4.1-flash-1017",
+     "input_tokens": 9077,
+     "output_tokens": 13064,
+     "of_which_thinking": 11687
+    },
+    {
+     "n": 28,
+     "parent": 5,
+     "name": "proof gate",
+     "kind": "GUARDRAIL",
+     "start": "2026-12-23T00:49:26.428432Z",
+     "end": "2026-12-23T00:49:35.321254Z",
+     "status": "ERROR"
+    },
+    {
+     "n": 29,
+     "parent": 5,
+     "name": "ChatCompletion",
+     "kind": "LLM",
+     "start": "2026-12-23T00:49:36.160076Z",
+     "end": "2026-12-23T00:49:43.513727Z",
+     "status": "OK",
+     "model": "deepseek-v4.1-flash-1017",
+     "input_tokens": 22796,
+     "output_tokens": 487,
+     "of_which_thinking": 213
+    },
+    {
+     "n": 30,
+     "parent": 5,
+     "name": "read_source",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:49:43.519253Z",
+     "end": "2026-12-23T00:49:45.694254Z",
+     "status": "OK"
+    },
+    {
+     "n": 31,
+     "parent": 5,
+     "name": "read_source",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:49:43.520259Z",
+     "end": "2026-12-23T00:49:43.524771Z",
+     "status": "OK"
+    },
+    {
+     "n": 32,
+     "parent": 5,
+     "name": "read_source",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:49:43.520259Z",
+     "end": "2026-12-23T00:49:45.666332Z",
+     "status": "OK"
+    },
+    {
+     "n": 33,
+     "parent": 5,
+     "name": "search",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:49:43.521259Z",
+     "end": "2026-12-23T00:49:43.524771Z",
+     "status": "OK"
+    },
+    {
+     "n": 34,
+     "parent": 5,
+     "name": "ChatCompletion",
+     "kind": "LLM",
+     "start": "2026-12-23T00:49:46.742819Z",
+     "end": "2026-12-23T00:50:22.268661Z",
+     "status": "OK",
+     "model": "deepseek-v4.1-flash-1017",
+     "input_tokens": 27874,
+     "output_tokens": 416,
+     "of_which_thinking": 109
+    },
+    {
+     "n": 35,
+     "parent": 5,
+     "name": "read_source",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:50:22.307637Z",
+     "end": "2026-12-23T00:50:24.972083Z",
+     "status": "ERROR"
+    },
+    {
+     "n": 36,
+     "parent": 5,
+     "name": "read_source",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:50:22.309638Z",
+     "end": "2026-12-23T00:50:27.760518Z",
+     "status": "ERROR"
+    },
+    {
+     "n": 37,
+     "parent": 5,
+     "name": "ChatCompletion",
+     "kind": "LLM",
+     "start": "2026-12-23T00:50:29.045804Z",
+     "end": "2026-12-23T00:50:38.037715Z",
+     "status": "OK",
+     "model": "deepseek-v4.1-flash-1017",
+     "input_tokens": 24414,
+     "output_tokens": 1844,
+     "of_which_thinking": 472
+    },
+    {
+     "n": 38,
+     "parent": 5,
+     "name": "proof gate",
+     "kind": "GUARDRAIL",
+     "start": "2026-12-23T00:50:38.044266Z",
+     "end": "2026-12-23T00:52:14.885548Z",
+     "status": "OK"
+    },
+    {
+     "n": 39,
+     "parent": 38,
+     "name": "run with real replies",
+     "kind": "TOOL",
+     "start": "2026-12-23T00:50:44.588299Z",
+     "end": "2026-12-23T00:51:49.541373Z",
+     "status": "OK"
+    },
+    {
+     "n": 40,
+     "parent": 2,
+     "name": "mark the repair",
+     "kind": "EVALUATOR",
+     "start": "2026-12-23T00:52:14.902619Z",
+     "end": "2026-12-23T00:54:59.597908Z",
+     "status": "ERROR",
+     "error": "Model token limit (12000) exceeded before any response was generated. Increase the `max_tokens` model setting, or simplify the prompt to result in a shorter response that will fit within the limit."
+    },
+    {
+     "n": 41,
+     "parent": 40,
+     "name": "ChatCompletion",
+     "kind": "LLM",
+     "start": "2026-12-23T00:52:15.032182Z",
+     "end": "2026-12-23T00:53:24.032996Z",
+     "status": "OK",
+     "model": "glm-5.3-flash",
+     "input_tokens": 3263,
+     "output_tokens": 6000,
+     "of_which_thinking": 6000
+    },
+    {
+     "n": 42,
+     "parent": 40,
+     "name": "ChatCompletion",
+     "kind": "LLM",
+     "start": "2026-12-23T00:53:24.183513Z",
+     "end": "2026-12-23T00:54:59.594713Z",
+     "status": "OK",
+     "model": "glm-5.3-flash",
+     "input_tokens": 3263,
+     "output_tokens": 12000,
+     "of_which_thinking": 12000
+    },
+    {
+     "n": 43,
+     "parent": 2,
+     "name": "decide who to tell",
+     "kind": "CHAIN",
+     "start": "2026-12-23T00:54:59.600435Z",
+     "end": "2026-12-23T00:54:59.600435Z",
+     "status": "OK"
+    }
+   ]
+  }
+ ]
+}

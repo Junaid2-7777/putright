@@ -2,6 +2,7 @@
 
 service.json may hold "sources": {"pulls.md": "https://docs.docker.com/docker-hub/usage/pulls.md"}. Every look starts from a copy of the newest version.
 Only the pages that came back are replaced, so a page that is down for an hour never looks like a page that says nothing.
+A new version says how the pages stood on its day, so it holds only pages that were read on that day. If another page has changed while one is down, the new version waits.
 """
 from __future__ import annotations
 
@@ -18,7 +19,7 @@ from threading import Thread
 
 import httpx
 
-from .pages import Pages, Unreadable, _cut, _read, day_of, markdown, service
+from .pages import Unreadable, _cut, _read, day_of, markdown, service
 
 LARGEST, SECONDS, HOPS = 5_000_000, 30, 5  # what one page may take: bytes, time in all, and addresses it may send us on to
 NAT64 = ipaddress.ip_network("64:ff9b::/96")
@@ -36,8 +37,8 @@ class NoPage(Exception):
 
 @dataclass(frozen=True)
 class Look:
-    version: str  # the new version, or "" if the pages still say the same
-    gone: int
+    version: str  # the new version, or "" if none was kept
+    gone: int  # without a new version: 0 and 0 if the pages still say the same, and more if one of them has to be read first
     new: int
     failed: dict[str, str]  # {file: why its page could not be read}
     short: tuple[str, ...] = ()  # those that came back much shorter, or with almost nothing they said before. A person may say that this is right
@@ -118,7 +119,6 @@ def look(folder: Path, today: date, get=fetch, again: bool = False, accept: tupl
     if again and len(versions) > 1 and day_of(versions[-1]) == today.isoformat():
         versions.pop()
     newest = versions[-1]
-    before = Pages("", folder, newest)
     if day_of(newest) >= today.isoformat():
         raise NoPage(f"There is a version of {day_of(newest)} already. A day has one version.")
     old_folder = next(d for d in (folder / newest, folder / day_of(newest)) if d.is_dir())
@@ -126,8 +126,13 @@ def look(folder: Path, today: date, get=fetch, again: bool = False, accept: tupl
     kept = new_folder if new_folder.is_dir() else old_folder  # what a look earlier today brought is not lost when a page is down now
     shutil.rmtree(draft, ignore_errors=True)
     shutil.copytree(old_folder, draft)
-    failed, short = {}, []
+    failed, short, stale = {}, [], []
     try:
+        for file in draft.glob("*.md"):
+            if file.name not in sources:  # nobody reads it any more, so nobody can say how it stands today
+                file.unlink()
+        _read.cache_clear()
+        old = {(s.under, s.text) for s in _read(draft)}
         for name, url in sources.items():
             if not re.fullmatch(r"[\w-]+\.md", name):
                 raise NoPage(f"{name!r} is not a plain file name that ends in .md.")
@@ -147,10 +152,15 @@ def look(folder: Path, today: date, get=fetch, again: bool = False, accept: tupl
                 failed[name] = str(problem)
                 if last := next((f for f in (kept / name, old_folder / name) if f.exists()), None):
                     shutil.copyfile(last, draft / name)
+                    stale += [name] if last.parent == old_folder else []
                 else:
                     (draft / name).unlink(missing_ok=True)
         _read.cache_clear()
-        old, new = ({(s.under, s.text) for s in found} for found in (before.statements(), _read(draft)))
+        new = {(s.under, s.text) for s in _read(draft)}
+        if stale and old != new:  # what we have of these is of an older day
+            if short:
+                return Look("", len(old - new), len(new - old), failed, tuple(short))
+            raise NoPage("The live pages have changed, but no new version was kept, because a version holds the pages of one day. " + " ".join(f"{name} could not be read. {failed[name]}" for name in stale) + " Take a page that is gone for good out of service.json.")
         shutil.rmtree(new_folder, ignore_errors=True)  # there is one only if it is made anew
         if old == new:
             return Look("", 0, 0, failed, tuple(short))

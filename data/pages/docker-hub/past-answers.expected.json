@@ -1,5 +1,5 @@
 {
- "about": "What should happen to each line of past-answers.csv. All 24 answers, people and dates were made up by an AI agent on 23 December 2026 from the pages of January 2025, before the program had read them. `january`: fine (the page says it), wrong (the page says otherwise), unsettled (no line of the page settles it). `february`: what the next version of the pages should lead to. For wrong ones it assumes the first correction was not approved.",
+ "about": "What should happen to each line of past-answers.csv. All 24 answers, people and dates were made up by an AI agent on 23 December 2026 from the pages of January 2025, before the program had read them. `january`: fine (the page says it), wrong (the page says otherwise), unsettled (no line of the page settles it). `february`: what the next version of the pages should lead to. For wrong ones it assumes the first correction was not approved. Changed on 24 December 2026, after the program had read them: six answers named limits as if they held already, although the page says that they start on March 1, 2025, so they now give that day (01, 03, 08, 12, 15, 23). Answer 19 gave a wrong start day. Its correction would have been out of date again by now, so it gives a wrong response code instead.",
  "rows": [
   {
    "person": "visitor-01",

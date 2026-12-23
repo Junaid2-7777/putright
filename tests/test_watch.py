@@ -63,6 +63,53 @@ def test_a_page_that_goes_down_later_that_day_loses_nothing(folder):
     assert (folder / "2026-12-23" / "prices.md").read_text(encoding="utf-8") == changed
 
 
+def two_pages(folder):
+    """A second page with an address of its own."""
+    (folder / "2026-01-05" / "limits.md").write_text("# Limits\n\nA file may be 5 MB in size.\n", encoding="utf-8")
+    about = json.loads((folder / "service.json").read_text(encoding="utf-8"))
+    about["sources"]["limits.md"] = "https://example.com/limits"
+    (folder / "service.json").write_text(json.dumps(about), encoding="utf-8")
+
+
+def test_a_page_nobody_reads_is_not_in_the_version_of_today(folder):
+    """It has no address, so nobody can say how it stands today. The old version keeps it."""
+    (folder / "2026-01-05" / "storage.md").write_text("# Storage\n\nThe Free plan has 2 GB of storage.\n", encoding="utf-8")
+    (folder / "2026-01-05" / "notice.md").write_text("The new limits start on 1 March 2026.\n", encoding="utf-8")
+    assert look(folder, TODAY, lambda _: PRICES).version == "" and days(folder) == ["2026-01-05"], "the pages that were read say the same"
+    seen = look(folder, TODAY, lambda _: PRICES.replace("10 exports", "5 exports"))
+    assert (seen.version, seen.gone, seen.new) == ("2026.12.23", 1, 1), "a page that was not read is not counted as changed"
+    assert [f.name for f in (folder / "2026-12-23").glob("*.md")] == ["prices.md"] and (folder / "2026-01-05" / "storage.md").exists()
+
+
+def test_a_new_version_waits_for_a_page_that_is_down(folder):
+    """Its last copy is of another day, and a message says "the page, as it stood on"."""
+    two_pages(folder)
+    changed, up = PRICES.replace("10 exports", "5 exports"), []
+
+    def get(url):
+        if "limits" not in url:
+            return changed
+        if not up:
+            raise NoPage("The page answered with 503.")
+        return "# Limits\n\nA file may be 5 MB in size.\n"
+
+    with pytest.raises(NoPage, match="limits.md could not be read. The page answered with 503."):
+        look(folder, TODAY, get)
+    assert days(folder) == ["2026-01-05"]
+    up.append(1)
+    assert look(folder, TODAY, get).version == "2026.12.23"
+    up.clear()
+    assert look(folder, TODAY, get, again=True).version == "2026.12.23", "the copy is of today"
+
+
+def test_a_new_version_waits_for_a_person_who_looks_at_a_short_page(folder):
+    two_pages(folder)
+    get = lambda url: "# Limits\n\nA file may be 9 MB in size.\n" if "limits" in url else "# Prices\n\nThe Free plan allows 5 exports per day.\n"  # noqa: E731
+    seen = look(folder, TODAY, get, accept=("limits.md",))
+    assert seen.version == "" and seen.short == ("prices.md",) and (seen.gone, seen.new) == (1, 1) and days(folder) == ["2026-01-05"]
+    assert look(folder, TODAY, get, accept=("limits.md", "prices.md")).version == "2026.12.23"
+
+
 def test_a_page_that_got_much_shorter_waits_for_a_person(folder):
     """It can be a fault or a cleaned-up page, and nothing on the page tells which."""
     page = "# Prices\n\nThe Free plan allows 5 exports per day.\n"

@@ -1,0 +1,109 @@
+{
+ "what": "Who gave the 280 public answers, and what today's page says of them. Collected and compared by an AI agent on 23 December 2026. `community`: other users. No names, links or texts are published here.",
+ "by_service": {
+  "cloudflare-workers": {
+   "answers": 80,
+   "given_by": {
+    "community": 37,
+    "staff": 40,
+    "bot": 3
+   },
+   "todays_page": {
+    "contradicts": 43,
+    "agrees": 33,
+    "silent": 4
+   },
+   "contradicted_given_by": {
+    "community": 20,
+    "staff": 22,
+    "bot": 1
+   }
+  },
+  "github-actions": {
+   "answers": 60,
+   "given_by": {
+    "staff": 20,
+    "community": 37,
+    "bot": 3
+   },
+   "todays_page": {
+    "contradicts": 17,
+    "silent": 6,
+    "agrees": 37
+   },
+   "contradicted_given_by": {
+    "staff": 6,
+    "community": 9,
+    "bot": 2
+   }
+  },
+  "gitlab-com": {
+   "answers": 40,
+   "given_by": {
+    "staff": 27,
+    "community": 13
+   },
+   "todays_page": {
+    "contradicts": 15,
+    "agrees": 24,
+    "silent": 1
+   },
+   "contradicted_given_by": {
+    "staff": 12,
+    "community": 3
+   }
+  },
+  "supabase": {
+   "answers": 50,
+   "given_by": {
+    "staff": 23,
+    "community": 22,
+    "bot": 5
+   },
+   "todays_page": {
+    "contradicts": 9,
+    "agrees": 31,
+    "silent": 10
+   },
+   "contradicted_given_by": {
+    "staff": 5,
+    "bot": 1,
+    "community": 3
+   }
+  },
+  "fly-io": {
+   "answers": 50,
+   "given_by": {
+    "staff": 34,
+    "community": 16
+   },
+   "todays_page": {
+    "contradicts": 28,
+    "silent": 1,
+    "agrees": 21
+   },
+   "contradicted_given_by": {
+    "staff": 19,
+    "community": 9
+   }
+  }
+ },
+ "all": {
+  "answers": 280,
+  "given_by": {
+   "community": 125,
+   "staff": 144,
+   "bot": 11
+  },
+  "todays_page": {
+   "contradicts": 112,
+   "agrees": 146,
+   "silent": 22
+  },
+  "contradicted_given_by": {
+   "community": 44,
+   "staff": 64,
+   "bot": 4
+  }
+ }
+}

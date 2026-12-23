@@ -6,6 +6,7 @@ import time
 from datetime import date, timedelta
 from pathlib import Path
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -36,10 +37,10 @@ def folder(tmp_path, monkeypatch):
     (folder / "service.json").write_text(json.dumps({"name": "Exporter", "sources": {"prices.md": "https://example.com/prices"}, "words": {"plans": ["Free", "Pro"], "counted": {"export": "exports?"}}}), encoding="utf-8")
     monkeypatch.setattr(web, "start_tracing", lambda: "nowhere")
 
-    async def correct(answer, check, gone, after, on, published, watch=None, note="", last_told=""):
+    async def correct(answer, check, gone, after, on, published, watch=None, note="", last_told="", before=None):
         said = next(s for s in after.statements() if "exports" in s.text)
         lines = [{"page": said.page, "under": said.under, "text": said.text}]
-        message = facts.corrected(facts.Said(facts.Stated(answer=said.text, because=[1], changed="The number."), lines, None, [], 1, 1), gone, on, published, check.get("standing") == tie.WRONG, bool(check.get("before_the_pages")))
+        message = facts.corrected(facts.Said(facts.Stated(answer=said.text, because=[1], changed="The number."), lines, None, [], 1, 1), gone, on, published, check.get("standing") == tie.WRONG, bool(check.get("before_the_pages")), then=facts.day_they_stood(gone, after, answer["release"], before.version))
         return {"method": "agent", "status": "repaired", "code": facts.quoted(lines), "message": message, "reason": "", "steps": [], "proof": {"lines": lines, "still_true": False}}
 
     monkeypatch.setattr(engine, "correct", correct)
@@ -86,12 +87,33 @@ def desk(folder, tmp_path, monkeypatch, asked):
 
 def quiet(client):
     """Wait until nothing runs any more."""
-    for _ in range(400):
+    for _ in range(1500):
         seen = client.get("/api/desk").json()
         if not seen["work"]["running"] and not seen["work"]["looking"]:
             return seen
         time.sleep(0.02)
     raise AssertionError(seen["work"])
+
+
+def stands_on(version):
+    return [{"page": s.page, "under": s.under, "text": s.text} for s in LIBRARIES["exporter"].lab(version).statements() if "exports" in s.text]
+
+
+def mine(client, exports=10, day="2026-01-06", release="2026.1.5"):
+    """An answer given to the visitor who is looking."""
+    client.get("/api/me")
+    who = web.hashlib.sha256(client.cookies["putright"].encode()).hexdigest()[:24]
+    client.store.add_answer(id="mine", source="live", person=f"visitor-{who}", question=HOW, body=f"The Free plan allows {exports} exports per day.", answered=day, release=release,
+                            check_kind="pages", check={"lines": stands_on(release)}, thread_open=True)  # fmt: skip
+
+
+def report(client, note="This is not right.", **more):
+    client.post("/api/failed/mine", json={"note": note, **more}).raise_for_status()
+    for _ in range(3000):
+        if not client.get("/api/me").json()["answers"][0]["testing"]:
+            return
+        time.sleep(0.02)
+    raise AssertionError("the report is still being tested")
 
 
 def statuses(client):
@@ -105,7 +127,7 @@ def test_an_answer_that_was_right_on_its_day_is_never_called_wrong(desk):
         said = {r["person"]: r["message"] for r in client.store.rows("select a.person, r.message from repairs r join answers a on a.id=r.answer")}
         assert statuses(client) == {"right-then": "broken", "right-now": "fine", "never-right": "broken", "early": "fine"}
         assert set(said) == {"right-then", "never-right"}
-        assert "is out of date." in said["right-then"] and "allows 10 exports" in said["right-then"].split("When I answered, it said:")[1]
+        assert "is out of date." in said["right-then"] and "allows 10 exports" in said["right-then"].split("The page of 5 January 2026 said:")[1]
         assert "was wrong." in said["never-right"]
 
 
@@ -118,11 +140,58 @@ def test_an_answer_from_before_the_first_page_we_hold_is_not_called_wrong(desk):
         assert facts.answer_in(message) == "The Free plan allows 10 exports per day."
 
 
+def more_versions(folder, *versions):
+    for day, text in versions:
+        (folder / day).mkdir(exist_ok=True)
+        (folder / day / "prices.md").write_text(text, encoding="utf-8")
+
+
+async def stuck(*_, **__):
+    return {"method": "agent", "status": "needs a person", "code": "", "message": "", "reason": "The provider was down.", "steps": [], "proof": {}}
+
+
+def test_a_correction_never_says_what_the_page_said_on_a_day_nobody_knows(desk, folder, monkeypatch):
+    """One answer is older than any page we hold. The other was wrong on its day, until a later page came to agree with it."""
+    write = engine.correct
+    monkeypatch.setattr(engine, "correct", stuck)
+    more_versions(folder, ("2026-01-05", page(10)), ("2026-06-01", page(5)), ("2026-09-01", page(3)))
+    with desk(on="2026.1.5") as client:
+        client.post("/api/answers", json=[given(10, "older", "2025-11-01"), given(5, "agreed-later")]).raise_for_status()
+        quiet(client)
+        assert statuses(client) == {"older": "fine", "agreed-later": "broken"}
+        monkeypatch.setattr(engine, "correct", write)
+        client.post("/api/release", json={"version": "2026.6.1"}).raise_for_status()
+        quiet(client)
+        assert statuses(client) == {"older": "broken", "agreed-later": "fine"}
+        found = {r["person"]: json.loads(r["check_data"]) for r in client.store.rows("select person, check_data from answers")}
+        assert found["agreed-later"]["own_day"] == "already broken" and found["agreed-later"]["before_the_pages"], "it was wrong on its day, and nothing that comes later changes that"
+        older = client.store.one("select r.id, r.message from repairs r join answers a on a.id=r.answer where a.person='older' and r.approval='waiting'")
+        assert "The page of 5 January 2026 said:" in older["message"] and "On 1 November 2025" in older["message"]
+        client.post(f"/api/approve/{older['id']}", json={}).raise_for_status()
+        client.post("/api/release", json={"version": "2026.9.1"}).raise_for_status()
+        quiet(client)
+        message = client.store.one("select r.message from repairs r join answers a on a.id=r.answer where a.person='agreed-later' and r.after_release='2026.9.1'")["message"]
+        assert "The page of 1 June 2026 said:" in message and "allows 5 exports" in message.split("The page of 1 June 2026 said:")[1]
+
+
+def test_the_desk_says_what_happened_to_the_answer(desk):
+    """Lines that are gone are no proof that the answer was wrong, and an answer that was wrong never lost its lines."""
+    with desk() as client:
+        client.post("/api/answers", json=[given(10, "gone", open=True), given(77, "wrong", open=True)]).raise_for_status()
+        quiet(client)
+        client.post(f"/api/approve/{client.store.one('select id from repairs')['id']}", json={}).raise_for_status()
+        client.post("/api/release", json={"version": "2026.6.1"}).raise_for_status()
+        quiet(client)
+        said = {r["person"]: r["action_reason"] for r in client.store.rows("select a.person, r.action_reason from repairs r join answers a on a.id=r.answer order by r.id desc")}  # the first one of each
+        assert said["gone"].startswith("The conversation is still open, and a line under the answer from ") and said["gone"].endswith(" is not on the pages of 1 June 2026.")
+        assert said["wrong"].startswith("The conversation is still open, and the answer from ") and said["wrong"].endswith(" does not match the page.")
+
+
 def test_what_the_page_of_that_day_left_open_is_held_against_the_page_of_today(desk, monkeypatch):
     """The page of January says nothing about the matter, and today's does."""
     whole = engine.reading
 
-    async def reading(question, answer, pages):
+    async def reading(question, answer, pages, *_):
         return {"standing": tie.UNSURE, "lines": [], "why": "No line settles it.", "parts": [], "rest": ""} if pages.version == "2026.1.5" else await whole(question, answer, pages)
 
     monkeypatch.setattr(engine, "reading", reading)
@@ -140,7 +209,7 @@ def test_what_the_page_of_that_day_left_open_is_held_against_the_page_of_today(d
 def open_answer(desk, monkeypatch):
     """A desk with one answer that no line settles."""
 
-    async def reading(question, answer, pages):
+    async def reading(question, answer, pages, *_):
         return {"standing": tie.UNSURE, "lines": [], "why": "No line settles it.", "parts": [], "rest": ""}
 
     monkeypatch.setattr(engine, "reading", reading)
@@ -151,7 +220,7 @@ def open_answer(desk, monkeypatch):
         yield client
 
 
-def test_a_person_can_say_that_an_open_answer_is_right_until_the_pages_change(open_answer):
+def test_a_person_can_say_that_an_open_answer_is_right_until_the_pages_say_something_new(open_answer):
     key = open_answer.store.one("select id from answers")["id"]
     assert open_answer.post(f"/api/by-hand/{key}", json={"right": True}, headers={"x-desk-key": "no"}).status_code == 403
     open_answer.post(f"/api/by-hand/{key}", json={"right": True}).raise_for_status()
@@ -161,7 +230,30 @@ def test_a_person_can_say_that_an_open_answer_is_right_until_the_pages_change(op
     open_answer.post("/api/release", json={"version": "2026.6.1"}).raise_for_status()
     quiet(open_answer)
     assert statuses(open_answer) == {"ann": "unknown"} and not open_answer.store.rows("select 1 from repairs")
-    assert "2026-01-05" in json.loads(open_answer.store.one("select detail from results order by id desc")["detail"])["error"]
+
+
+def test_an_open_answer_is_read_again_when_the_pages_say_something_new(desk, monkeypatch):
+    """January leaves it open. June has a line about it, which contradicts it. Nobody says that it was wrong in January."""
+    whole = engine.reading
+
+    async def reading(question, answer, pages, *_):
+        return {"standing": tie.UNSURE, "lines": [], "why": "No line settles it.", "parts": [], "rest": ""} if pages.version == "2026.1.5" else await whole(question, answer, pages)
+
+    monkeypatch.setattr(engine, "reading", reading)
+    with desk(on="2026.1.5") as client:
+        client.post("/api/answers", json=[given(10, "contradicted"), given(5, "borne-out")]).raise_for_status()
+        quiet(client)
+        assert set(statuses(client).values()) == {"unknown"}
+        client.post("/api/release", json={"version": "2026.6.1"}).raise_for_status()
+        quiet(client)
+        assert statuses(client) == {"contradicted": "broken", "borne-out": "fine"}
+        message = client.store.one("select message from repairs")["message"]
+        assert "does not match the page." in message and "wrong" not in message
+
+
+def test_an_open_answer_is_left_alone_when_nothing_new_is_said(open_answer):
+    release = engine.Release(LIBRARIES["exporter"].lab("2026.1.5"), LIBRARIES["exporter"].lab("2026.1.5"), "2026-06-01", today())
+    assert not engine.something_new(open_answer.store.one("select * from answers"), release)
 
 
 def test_a_person_can_say_that_an_open_answer_is_wrong_and_the_agent_gets_the_note(open_answer):
@@ -179,7 +271,7 @@ def test_a_person_can_say_that_an_open_answer_is_wrong_and_the_agent_gets_the_no
 
 def test_an_answer_a_person_calls_wrong_can_be_taken_back(monkeypatch):
     text = facts.withdrawn("The limit is 9.", [], "1 May 2025", "1 June 2026")
-    assert "A person has read it since" in text and "gone from the page" not in text and "> The limit is 9." in text
+    assert "A person has read it since" in text and "did not find it" not in text and "> The limit is 9." in text
 
 
 def test_an_answer_from_the_day_of_the_change_is_not_called_wrong(desk):
@@ -226,12 +318,28 @@ def test_a_correction_nobody_got_is_not_mistaken_for_the_answer(desk):
         assert client.get("/api/me").json()["answers"][0]["still_works_on"] == ""
 
 
-def test_a_report_on_an_older_page_is_refused(desk):
-    with desk(on="2026.6.1") as client:
-        client.get("/api/me")
-        who = web.hashlib.sha256(client.cookies["putright"].encode()).hexdigest()[:24]
-        client.store.add_answer(id="mine", source="live", person=f"visitor-{who}", question="How many?", body="Five.", answered="2026-07-01", release="2026.6.1", check_kind="pages", check={"lines": []}, thread_open=True)
-        assert client.post("/api/failed/mine", json={"note": "Not right.", "version": "2026.1.5"}).status_code == 400
+@pytest.mark.parametrize("version", ["", "2026.1.5", "2026.6.1", "2026.12.1"])
+def test_a_report_is_tested_on_the_pages_in_use(desk, folder, version):
+    """10 exports in January, 5 in June, 10 again in September. The desk went from January to September, and another one is not loaded yet.
+    A repair about any other version could never be approved."""
+    for day, exports in (("2026-09-01", 10), ("2026-12-01", 3)):
+        (folder / day).mkdir()
+        (folder / day / "prices.md").write_text(page(exports), encoding="utf-8")
+    with desk() as client:
+        mine(client)
+        load(client, "2026.9.1")
+        report(client, version=version)
+        assert client.store.rows("select after_release, method from repairs") == [{"after_release": "2026.9.1", "method": "none"}]
+        client.post("/api/decline/1").raise_for_status()
+        assert statuses(client).popitem()[1] != "broken", "the page in use says what the answer says"
+
+
+def test_an_answer_from_later_pages_is_not_tested_on_older_ones(desk):
+    """Only an older version of this program let a report move an answer ahead of the desk."""
+    with desk() as client:
+        mine(client, 5, "2026-07-01", "2026.6.1")
+        refused = client.post("/api/failed/mine", json={"note": "Not right."})
+        assert refused.status_code == 400 and refused.json()["detail"] == "The answer we keep now is for the pages of 1 June 2026, so a report cannot be tested on anything older."
 
 
 def test_an_answer_given_later_waits_for_its_version(desk, tmp_path):
@@ -312,10 +420,6 @@ def test_what_needs_a_person_gets_another_try_with_the_next_version(desk, folder
     (folder / "2026-09-01").mkdir()
     (folder / "2026-09-01" / "prices.md").write_text(page(5, 13), encoding="utf-8")
     write = engine.correct
-
-    async def stuck(*_, **__):
-        return {"method": "agent", "status": "needs a person", "code": "", "message": "", "reason": "The provider was down.", "steps": [], "proof": {}}
-
     monkeypatch.setattr(engine, "correct", stuck)
     with desk() as client:
         client.post("/api/answers", json=[given(10), given(77, "wrong")]).raise_for_status()
@@ -327,7 +431,7 @@ def test_what_needs_a_person_gets_another_try_with_the_next_version(desk, folder
         seen = quiet(client)
         found = {r["person"]: (r["status"], r["verdict"]) for r in seen["repairs"] if r["after_release"] == "2026.9.1"}
         assert found == {"ann": ("repaired", "still broken"), "wrong": ("repaired", "already broken")}
-        assert "allows 10 exports" in client.store.one("select message from repairs where after_release='2026.9.1' and message like '%out of date%'")["message"].split("When I answered, it said:")[1]
+        assert "allows 10 exports" in client.store.one("select message from repairs where after_release='2026.9.1' and message like '%out of date%'")["message"].split("The page of 5 January 2026 said:")[1]
 
 
 def test_a_version_that_had_to_wait_is_loaded_after_the_decision(desk, folder, monkeypatch):
@@ -367,22 +471,46 @@ def test_a_look_and_a_release_never_run_together(desk, folder, monkeypatch):
         looking.join()
 
 
-def test_the_example_bot_works(desk, monkeypatch):
+def test_the_example_bot_works(desk, monkeypatch, tmp_path):
     import importlib.util
 
     made = importlib.util.spec_from_file_location("your_bot", Path(__file__).parents[1] / "examples" / "your_bot.py")
-    bot, sent = importlib.util.module_from_spec(made), []
+    bot, sent, saved = importlib.util.module_from_spec(made), [], tmp_path / "sent.txt"
     made.loader.exec_module(bot)
     with desk(on="2026.6.1") as client:
         monkeypatch.setattr(bot, "putright", client)
         for _ in range(2):
             bot.remember("user-42", "How many exports?", "The Free plan allows 77 exports per day.")
         quiet(client)
-        assert bot.deliver(lambda *given: sent.append(given)) == 0 and not sent, "nothing goes out before somebody approves it"
+        bot.deliver(lambda *given: sent.append(given), saved)
+        assert not sent, "nothing goes out before somebody approves it"
         client.post(f"/api/approve/{client.store.one('select id from repairs')['id']}", json={}).raise_for_status()
-        last = bot.deliver(lambda *given: sent.append(given))
+        bot.deliver(lambda *given: sent.append(given), saved)
         assert len(sent) == 1 and sent[0][0] == "user-42" and "5 exports" in sent[0][1]
-        assert bot.deliver(lambda *given: sent.append(given), last) == last and len(sent) == 1
+        bot.deliver(lambda *given: sent.append(given), saved)
+        assert len(sent) == 1
+
+
+def test_the_example_bot_goes_on_after_a_failed_send(monkeypatch, tmp_path):
+    import importlib.util
+
+    made = importlib.util.spec_from_file_location("your_bot", Path(__file__).parents[1] / "examples" / "your_bot.py")
+    bot, sent = importlib.util.module_from_spec(made), []
+    made.loader.exec_module(bot)
+    waiting = [{"number": n, "person": f"p{n}", "message": "New numbers."} for n in (1, 2, 3)]
+    reply = lambda url, params: httpx.Response(200, json=[c for c in waiting if c["number"] > params["after"]], request=httpx.Request("GET", "http://putright" + url))  # noqa: E731
+    monkeypatch.setattr(bot, "putright", type("Client", (), {"get": staticmethod(reply)}))
+
+    def send(person, _):
+        if person == "p2" and len(sent) == 1:
+            sent.append("failed")
+            raise ConnectionError
+        sent.append(person)
+
+    with pytest.raises(ConnectionError):
+        bot.deliver(send, tmp_path / "sent.txt")
+    bot.deliver(send, tmp_path / "sent.txt")
+    assert sent == ["p1", "failed", "p2", "p3"], "nobody is written to twice"
 
 
 def test_a_hand_over_with_odd_input(desk):
@@ -409,3 +537,173 @@ def test_an_open_desk_shows_no_names_a_bot_knows(desk):
         del client.headers["x-desk-key"]
         seen = client.get("/api/desk").text + "".join(client.get(f"/api/answer/{c['id']}").text for c in client.get("/api/desk").json()["cells"])
         assert "ann@" not in seen and "Somebody" in seen
+
+
+def rows(client, after=0):
+    return client.get("/api/corrections", params={"after": after}).raise_for_status().json()
+
+
+def as_file(client):
+    import csv
+    import io
+
+    return list(csv.DictReader(io.StringIO(client.get("/api/outbox.csv").raise_for_status().text.lstrip("\ufeff"))))
+
+
+@pytest.fixture
+def approved(desk, folder):
+    """A free plan that goes from 10 exports to 5 and then to 4. The first correction is approved, and nobody has collected it."""
+    (folder / "2026-09-01").mkdir()
+    (folder / "2026-09-01" / "prices.md").write_text(page(4), encoding="utf-8")
+    with desk() as client:
+        client.post("/api/answers", json=[given(10)]).raise_for_status()
+        quiet(client)
+        load(client, "2026.6.1")
+        client.post("/api/approve/1", json={}).raise_for_status()
+        yield client
+
+
+def load(client, version):
+    client.post("/api/release", json={"version": version}).raise_for_status()
+    return quiet(client)
+
+
+@pytest.mark.parametrize("collected", [False, True])
+def test_only_a_correction_that_was_collected_is_called_an_earlier_one(approved, monkeypatch, collected):
+    told = []
+    write = engine.correct
+
+    async def correct(*args):
+        told.append(args[8])
+        return await write(*args)
+
+    monkeypatch.setattr(engine, "correct", correct)
+    if collected:
+        assert len(rows(approved)) == 1
+    load(approved, "2026.9.1")
+    assert ["5 exports" in t for t in told] == [collected]
+
+
+def test_neither_the_bot_nor_the_file_gets_a_correction_that_is_out_of_date(approved):
+    assert [r["number"] for r in as_file(approved)] == ["1"]
+    load(approved, "2026.9.1")
+    assert rows(approved) == as_file(approved) == [], "a newer page broke it, and a person has not decided yet"
+    approved.post("/api/approve/2", json={}).raise_for_status()
+    found = rows(approved)
+    assert len(found) == 1 and "4 exports" in found[0]["message"] and rows(approved, found[0]["number"]) == []
+
+
+def test_a_correction_that_was_taken_back_is_not_handed_out(approved):
+    store = approved.store
+    r = store.write("insert into repairs(answer,before_release,after_release,method,status,code,message,reason,proof,steps,action,action_reason,at) values((select id from answers),'2026.6.1','2026.9.1','agent','taken back','','Please do not go by it any more.','','{\"lines\": [], \"taken_back\": true}','[]','correct quietly','','2026')")
+    store.put("release", "2026.9.1")
+    assert rows(approved) == [], "nobody should get it while the decision to take it back waits"
+    approved.post(f"/api/approve/{r}", json={}).raise_for_status()
+    assert rows(approved) == as_file(approved) == []
+
+
+def test_a_correction_that_was_confirmed_since_is_still_handed_out(approved):
+    """Even to a bot that has moved on to higher numbers in the meantime."""
+    approved.post("/api/answers", json=[given(77, "bob", "2026-06-02")]).raise_for_status()
+    quiet(approved)
+    store = approved.store
+    r = store.write("insert into repairs(answer,before_release,after_release,method,status,code,message,reason,proof,steps,action,action_reason,at) values((select id from answers where person='ann'),'2026.6.1','2026.9.1','agent','repaired','','It still holds.','','{\"lines\": [], \"still_true\": true}','[]','correct quietly','','2026')")
+    store.write("update answers set status='broken' where person='ann'")
+    bobs = store.one("select r.id from repairs r join answers a on a.id=r.answer where a.person='bob'")["id"]
+    approved.post(f"/api/approve/{bobs}", json={}).raise_for_status()
+    seen = rows(approved)
+    assert [x["person"] for x in seen] == ["bob"]
+    store.put("release", "2026.9.1")
+    approved.post(f"/api/approve/{r}", json={}).raise_for_status()
+    late = rows(approved, seen[-1]["number"])
+    assert [x["person"] for x in late] == ["ann"] and "5 exports" in late[0]["message"]
+
+
+def test_a_correction_that_holds_again_reaches_a_bot_that_has_moved_on(desk, folder):
+    """10, 5, 4 and 5 again. Nobody approves anything about ann in between, so her correction for 5 simply holds again."""
+    for day, exports in (("2026-09-01", 4), ("2026-12-01", 5)):
+        (folder / day).mkdir()
+        (folder / day / "prices.md").write_text(page(exports), encoding="utf-8")
+    with desk() as client:
+        client.post("/api/answers", json=[given(10)]).raise_for_status()
+        quiet(client)
+        load(client, "2026.6.1")
+        client.post("/api/approve/1", json={}).raise_for_status()
+        load(client, "2026.9.1")
+        client.post("/api/decline/2").raise_for_status()
+        client.post("/api/answers", json=[given(77, "bob", "2026-09-02")]).raise_for_status()
+        quiet(client)
+        client.post("/api/approve/3", json={}).raise_for_status()
+        seen = rows(client)
+        assert [x["person"] for x in seen] == ["bob"]
+        load(client, "2026.12.1")
+        late = rows(client, seen[-1]["number"])
+        assert [x["person"] for x in late] == ["ann"] and late[0]["number"] > seen[-1]["number"]
+        assert rows(client, late[0]["number"]) == []
+
+
+def test_a_bot_that_counted_on_another_ledger_misses_nothing(approved):
+    found = rows(approved, 40)
+    assert [x["person"] for x in found] == ["ann"] and found[0]["number"] > 40 and rows(approved, found[0]["number"]) == []
+
+
+def test_the_file_says_what_was_taken_along_before(approved):
+    assert approved.get("/api/desk").json()["file_new"] == 1
+    first, second = as_file(approved)[0], as_file(approved)[0]
+    assert first["collected"] == "" and second["collected"] and first | second == second
+    seen = approved.get("/api/desk").json()
+    assert (seen["file"], seen["file_new"]) == (1, 0) and seen["repairs"][0]["collected"]
+
+
+def test_a_ledger_from_before_does_not_claim_to_know_what_was_collected(tmp_path):
+    from putright.store import Store
+
+    old = Store(tmp_path / "old.db")
+    old.add_answer(id="a", source="file", person="ann", question="How?", body="So.", answered="2026-01-06", release="1", check_kind="pages", check={}, thread_open=True)
+    old.write("insert into repairs(answer,before_release,after_release,method,status,approval,at) values('a','1','2','agent','repaired','approved','2026')")
+    old.write("insert into deliveries(repair,person,message,sent) values(1,'ann','Not so.','2026')")
+    with old.lock, old.db:
+        old.db.execute("alter table deliveries drop column collected")
+    old.db.close()
+    again = Store(tmp_path / "old.db")
+    assert again.outbox()[0]["collected"] == "unknown" and again.hand_out()[0]["collected"] == "unknown" and again.outbox()[0]["collected"] not in ("unknown", None)
+
+
+def test_a_repair_about_other_pages_can_only_be_declined(desk):
+    """From an older version of this program. The pages in use still say what the answer says, so it is not broken afterwards."""
+    with desk(on="2026.6.1") as client:
+        client.post("/api/answers", json=[given(10)]).raise_for_status()
+        quiet(client)
+        client.store.put("release", "2026.1.5")
+        refused = client.post("/api/approve/1", json={})
+        assert refused.status_code == 400 and not rows(client)
+        assert refused.json()["detail"] == "This is about the pages of 1 June 2026, and the desk works with the pages of 5 January 2026. So it can only be declined."
+        client.post("/api/decline/1").raise_for_status()
+        assert statuses(client) == {"ann": "fine"}
+
+
+def test_open_answers_are_listed_until_somebody_has_read_them(open_answer):
+    client, key = open_answer, open_answer.store.one("select id from answers")["id"]
+    waiting = client.get("/api/desk").json()["to_read"]
+    assert [a["answer"] for a in waiting] == [key] and waiting[0]["question"] == HOW
+    client.post(f"/api/by-hand/{key}", json={"right": True}).raise_for_status()
+    assert client.get("/api/desk").json()["to_read"] == []
+
+
+def test_an_answer_with_a_decision_waiting_is_not_read_by_hand_as_well(open_answer):
+    client, key = open_answer, open_answer.store.one("select id from answers")["id"]
+    client.store.write("insert into repairs(answer,before_release,after_release,method,status,message,reason,action,action_reason,at) values(?,'2026.1.5','2026.1.5','agent','repaired','x','','tell','','2026')", key)
+    client.store.put("release", "2026.6.1")
+    assert client.post(f"/api/by-hand/{key}", json={"right": True}).status_code == 409
+
+
+def test_a_guest_sees_no_names_in_what_waits_to_be_read(desk, monkeypatch):
+    async def reading(*_):
+        return {"standing": tie.UNSURE, "lines": [], "why": "No line settles it.", "parts": [], "rest": ""}
+
+    monkeypatch.setattr(engine, "reading", reading)
+    with desk(on="2026.6.1", open_desk=True) as client:
+        client.post("/api/answers", json=[given(77, "ann@example.com")]).raise_for_status()
+        quiet(client)
+        guest = TestClient(client.app).get("/api/desk")
+        assert guest.json()["to_read"][0]["person"] == "Somebody" and "ann@example" not in guest.text

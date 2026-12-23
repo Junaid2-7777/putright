@@ -18,6 +18,10 @@ MODEL = os.getenv("PUTRIGHT_MODEL", "deepseek-v4.1-flash-1017")
 REVIEWER = os.getenv("PUTRIGHT_REVIEWER", "glm-5.3-flash")
 
 
+class NoKey(RuntimeError):
+    pass
+
+
 def model(name: str = ""):
     """The chat model behind both agents."""
     import httpx
@@ -27,8 +31,10 @@ def model(name: str = ""):
 
     from .pace import PacedClient
 
-    key = os.getenv("ADAPTION_API_KEY") or os.getenv("OPENAI_API_KEY")
+    key = os.getenv("ADAPTION_API_KEY")  # no other name is tried: a key of another provider must never reach this address
     if not key:
-        raise RuntimeError("No model key. Copy .env.example to .env and set ADAPTION_API_KEY.")
+        raise NoKey("No model key. Copy .env.example to .env and set ADAPTION_API_KEY.")
+    for other in ("OPENAI_ORG_ID", "OPENAI_PROJECT_ID", "OPENAI_CUSTOM_HEADERS"):  # the client would add what the shell holds for OpenAI, even a key, whatever the address is
+        os.environ.pop(other, None)
     client = AsyncOpenAI(api_key=key, base_url=BASE_URL, max_retries=1, http_client=PacedClient(timeout=httpx.Timeout(120)))
     return OpenAIChatModel(name or MODEL, provider=OpenAIProvider(openai_client=client))

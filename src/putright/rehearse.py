@@ -48,7 +48,7 @@ class Rehearsal:
         self.lab, self.loop, self.tape = lab, loop, {}
 
     async def _fetch(self, asked: list[dict]) -> None:
-        key = os.getenv("ADAPTION_API_KEY") or os.getenv("OPENAI_API_KEY") or ""
+        key = os.getenv("ADAPTION_API_KEY") or ""
         async with PacedClient(timeout=httpx.Timeout(90), headers={"authorization": f"Bearer {key}"}) as web:
             replies = await asyncio.gather(*(real_reply(a, web) for a in asked))
         self.tape |= {a["key"]: r for a, r in zip(asked, replies, strict=True) if r}

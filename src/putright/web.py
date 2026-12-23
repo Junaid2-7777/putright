@@ -25,7 +25,7 @@ from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, BeforeValidator, Field
 
-from .decide import TELL
+from .decide import QUIET, TELL
 from .engine import (
     Release,
     doubted_by_hand,
@@ -47,12 +47,13 @@ from .lab import LabDown
 from .libraries import LIBRARIES
 from .message import around, careful
 from .pace import URGENT
-from .pages import service
+from .pages import day_of, service
 from .record import RECORDS, record
 from .repair import Answered, CannotAnswer, answer
 from .replay import load
 from .settings import ROOT
-from .store import Store, now, today
+from .store import COLUMNS, STAYS, Store, now, overtaken, today
+from .tie import FINE as STANDS
 from .tie import read
 from .tracing import TRACES, span
 from .tracing import start as start_tracing
@@ -91,7 +92,7 @@ class Version(BaseModel):
 
 class Report(BaseModel):
     note: Text = Field(min_length=3, max_length=1000)
-    version: str
+    version: str = ""  # of a library. Pages are the same for everybody, so there it is always the version in use
 
 
 class SentBack(BaseModel):
@@ -164,7 +165,7 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
     bot_key = os.getenv("PUTRIGHT_BOT_KEY") or store.get("bot_key") or secrets.token_urlsafe(24)
     store.put("bot_key", bot_key)  # it hands answers over and collects approved corrections. It cannot approve anything
     app.state.bot_key = bot_key
-    desk_cookie = "desk-" + re.sub(r"[^A-Za-z0-9_-]", "-", library)  # a browser shares cookies between ports, and two desks may be open side by side
+    desk_cookie = "desk-" + hashlib.sha256(desk_key.encode()).hexdigest()[:12]  # a browser shares cookies between ports, and two desks may be open side by side, even two of the same kind
     work = {"running": "", "checked": {}, "steps": {}, "again": [], "looking": False}  # again: answers whose repair a person sent back
     keep: set[asyncio.Task] = set()
     reporting: set[str] = set()  # answers a person reported and we are testing now
@@ -217,7 +218,7 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
                 _, left = await first_reading(store, lambda v: lab(v).ready(), releases, here, lambda a, v: work["checked"].__setitem__(a["id"], v))
                 unreadable.update(left)
                 if left:
-                    store.event("error", f"{len(left)} past answers could not be read, because the model gave no reply.")
+                    store.event("error", f"{len(left)} past answers could not be read, because {'the model gave no reply' if os.getenv('ADAPTION_API_KEY') else 'no model key is set'}.")
             else:
                 await asyncio.to_thread(first_check, store, lab, releases, here)
         except Exception as error:
@@ -393,6 +394,10 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
         mine = store.rows(f"select id,question,coalesce(original_body,body) as body,answered,coalesce(original_release,release) as release,stays_on_old,check_data,original_body is not null as mended from answers where person=? {'' if recorded else "and source='live'"} order by rowid", who)
         for a in mine:
             a["corrections"] = [d for d in store.inbox(who) if d["answer"] == a["id"]]
+            if recorded:  # what a person approved without telling them, and which approvals were the recording script's
+                a["quiet"] = store.one("select id, status, json_extract(proof, '$.still_true') as still_true, message, action_reason as why from repairs where answer=? and approval='approved' and action=? order by id desc", a["id"], QUIET)
+                for d in a["corrections"]:
+                    d["by_script"] = bool(store.one("select 1 from repairs where id=? and before_release=after_release", d["repair"]))
             for d in a["corrections"]:
                 if not getattr(app.state, "shared", False):  # a ledger that many people read must not remember who has read what
                     store.seen(d["id"], who)
@@ -400,33 +405,57 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
         for a in mine:
             kept, tested = json.loads(a.pop("check_data")), store.one("select release from results where answer=? and verdict='fine' order by id desc", a["id"])
             a["real_replies"], a["still_works_on"] = kept.get("real_replies", 0), tested["release"] if tested and tested["release"] != a["release"] and not a["mended"] else ""  # else the correction was tested, not this
-            a["reported"] = bool(store.one("select 1 from events where kind='reported' and answer=?", a["id"])) or a["id"] in reporting
-        changed = store.one("select count(*) as n from repairs r where after_release=? and method<>'none' and (select verdict from results t where t.answer=r.answer and t.release=r.after_release order by t.id desc limit 1) not in ('already broken', 'still broken')", store.get("release"))["n"] if recorded else 0
-        return {"library": about.name, "pages": bool(about.pages), "package": about.package, "recorded": recorded, "operator": holds_key(request), "own_copy": getattr(app.state, "own_copy", False), "people": people, "changed": changed, "who": who if recorded else "", "example": about.example, "answers": mine, "waiting": waiting, "public": open_desk, "release": store.get("release"), "releases": list(releases)}
+            a["testing"] = a["id"] in reporting
+            a["reported"] = a["testing"] or bool(store.one("select 1 from events where kind='reported' and answer=?", a["id"]))
+            a["looked_into"] = bool(about.pages and store.one("select 1 from repairs where answer=? and after_release=? and approval!='waiting'", a["id"], store.get("release")))
+        changed = store.one("select count(distinct answer) as n from results where release=? and verdict='broken'", store.get("release"))["n"] if recorded else 0
+        wrong = store.one("select count(*) as n from answers a where (select verdict from results where answer=a.id order by id limit 1)='already broken'")["n"] if recorded else 0
+        return {"library": about.name, "pages": bool(about.pages), "package": about.package, "recorded": recorded, "operator": holds_key(request), "own_copy": getattr(app.state, "own_copy", False), "people": people, "changed": changed, "wrong": wrong, "who": who if recorded else "", "example": about.example, "answers": mine, "waiting": waiting, "public": open_desk, "release": store.get("release"), "releases": list(releases)}
 
     @app.post("/api/stay/{answer_id}")
     def stay(answer_id: str, who: str = Depends(person)) -> dict:
         store.write("update answers set stays_on_old = 1 - stays_on_old where id=? and person=?", answer_id, who)
+        mind_who_stays(answer_id)
         return {"ok": True}
+
+    def mind_who_stays(answer_id: str) -> None:
+        """The desk says before the decision who will be told. Asked again after each repair, because somebody may tick the box while the agent works."""
+        if (row := store.one("select stays_on_old from answers where id=? and source='live'", answer_id)) is None:
+            return
+        action, why, was = (QUIET, STAYS, TELL) if row["stays_on_old"] else (TELL, "The conversation is still open.", QUIET)
+        store.write("update repairs set action=?, action_reason=? where answer=? and approval='waiting' and action=? and (action='tell' or action_reason=?)", action, why, answer_id, was, STAYS)
+
+    def in_name(version: str) -> str:
+        return f"the pages of {in_words(date.fromisoformat(day_of(version)))}" if about.pages else version
 
     @app.post("/api/failed/{answer_id}", dependencies=[Depends(live_run)])
     async def failed(request: Request, answer_id: str, body: Report, who: str = Depends(person)) -> dict:
         row = store.one("select * from answers where id=? and person=? and source='live'", answer_id, who)
+        if about.pages:
+            body.version = store.get("release")
         if not row or body.version not in releases:
             raise HTTPException(404, "That answer was not found.")
-        if about.pages and list(releases).index(body.version) < list(releases).index(row["release"]):
-            raise HTTPException(400, "This answer was given from a later version of the pages. Choose that one or a newer one.")
-        if answer_id not in reporting and any(b["id"] == answer_id for b in unfinished()):
-            raise HTTPException(409, "We already know that this answer has a problem and are working on it.")
+        if (about.pages or row["original_body"] is not None) and list(releases).index(body.version) < list(releases).index(row["release"]):
+            raise HTTPException(400, f"The answer we keep now is for {in_name(row['release'])}, so a report cannot be tested on anything older.")
         if answer_id in reporting:
-            raise HTTPException(409, "We already have your report for this release and are working on it.")
+            raise HTTPException(409, "We already have a report on this answer and are testing it.")
+        if work["running"].startswith("Re-testing"):  # this answer as well, and two agents on one answer could swap the text an operator is reading
+            raise HTTPException(409, "Every answer is being tested on a newer version right now. Please try again in a few minutes.")
+        if any(r["answer"] == answer_id and r["approval"] == "waiting" for r in repairs_shown()):  # one answer has one decision waiting at most
+            raise HTTPException(409, "This answer is already waiting for a person's decision.")
+        if any(b["id"] == answer_id for b in unfinished()):
+            raise HTTPException(409, "We already know that this answer has a problem.")
         if store.one("select 1 from repairs where answer=? and after_release=?", answer_id, body.version):
-            raise HTTPException(409, f"We already know that this answer has a problem on {body.version}. A person decides what to send you.")
+            raise HTTPException(409, f"We have already looked into this answer on {in_name(body.version)}.")
         take_a_turn(request)
-        reporting.add(answer_id)
-        work["steps"][answer_id] = []
-        background(run_report(row, body))
+        store.put(f"report {answer_id}", body.model_dump_json())  # so a restart does not lose it
+        start_report(row, body)
         return {"ok": True}
+
+    def start_report(row: dict, body: Report) -> None:
+        reporting.add(row["id"])
+        work["steps"][row["id"]] = []
+        background(run_report(row, body))
 
     async def run_report(row: dict, body: Report) -> None:
         URGENT.set(True)
@@ -435,25 +464,46 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
                 before, after = lab(row["release"]), lab(body.version)
                 await asyncio.gather(asyncio.to_thread(before.ready), asyncio.to_thread(after.ready))
                 await reported(store, row, body.note, Release(before, after, releases[body.version], today()), work["steps"].setdefault(row["id"], []).append)
+                mind_who_stays(row["id"])
         except Exception as error:
             store.event("error", f"A report could not be handled: {type(error).__name__}: {str(error)[:200]}", row["id"])
         finally:
             work["steps"].pop(row["id"], None)
             reporting.discard(row["id"])
+        store.put(f"report {row['id']}", "")  # not reached if the program is being stopped. The next start then takes the report up again
+
+    def repairs_shown() -> list[dict]:
+        """What the desk lists: the repairs for the release in use, those for the release an answer was last tested on, and whatever waits for a decision or came from a person."""
+        found = store.rows("""select (select verdict from results t where t.answer=r.answer and t.release=r.after_release order by t.id desc limit 1) as verdict, json_extract(a.check_data, '$.standing') as standing, json_extract(r.proof, '$.still_true') as still_true,
+          r.id,r.answer,r.method,r.status,r.action,r.action_reason,r.approval,r.reason,r.after_release,a.person,a.source,a.answered,substr(a.question,1,140) as question,a.release as now_on,a.original_body is not null as mended, d.seen, d.sent, d.collected
+          from repairs r join answers a on a.id=r.answer left join deliveries d on d.repair=r.id where r.after_release=? or r.method='none'
+          or r.approval='waiting' and (r.status in ('repaired','taken back') or r.after_release=(select release from results t where t.answer=r.answer order by t.id desc limit 1)) order by a.source desc, r.id""", store.get("release"))  # fmt: skip
+        return [r | {"blocked": too_late(r)} for r in found]
+
+    def too_late(repair: dict) -> str:
+        """Why a waiting repair can neither be approved nor tried again, or nothing."""
+        if repair["approval"] != "waiting":
+            return ""
+        if about.pages and repair["after_release"] != store.get("release"):
+            return f"This is about {in_name(repair['after_release'])}, and the desk works with {in_name(store.get('release'))}."
+        return overtaken(repair)
 
     @app.get("/api/desk", dependencies=[Depends(operator)])
     def desk(request: Request) -> dict:
         guest = not holds_key(request)
         doing = work | {"checked": dict(work["checked"]), "steps": {k: list(v) for k, v in dict(work["steps"]).items()}}  # read first, so the desk is never shown as idle beside answers that look untested
-        repairs = store.rows("""select (select verdict from results t where t.answer=r.answer and t.release=r.after_release order by t.id desc limit 1) as verdict, json_extract(a.check_data, '$.standing') as standing, r.id,r.answer,r.method,r.status,r.action,r.action_reason,r.approval,r.reason,r.after_release,a.person,a.source,a.answered,substr(a.question,1,140) as question,
-          (select seen from deliveries d where d.repair=r.id) as seen, (select sent from deliveries d where d.repair=r.id) as sent from repairs r join answers a on a.id=r.answer where r.after_release=? or (r.approval='waiting' and r.status in ('repaired','taken back')) or r.method='none' order by a.source desc, r.id""", store.get("release"))  # fmt: skip
+        repairs, read, pending, file = repairs_shown(), to_read(), unfinished(), store.outbox()
         events = store.rows("select * from events order by id desc limit 12")
+        numbers: dict[str, int] = {}
+        repairs = [r | {"who": numbers.setdefault(r["person"], len(numbers))} for r in repairs]  # a guest sees no names, and one person may have several answers
         if guest:  # an error may quote what a provider or a file said
             events = [e | {"text": e["text"].split(":")[0]} if e["kind"] == "error" else e for e in events]
-            repairs = [r | {"person": "Somebody"} if r["source"] == "file" else r for r in repairs]
-        return {"package": about.package, "pages": bool(about.pages), "live": about.live and not recorded, "recorded": recorded, "own_copy": getattr(app.state, "own_copy", False), "looking_only": guest, "unread": len(unreadable), "release": store.get("release"), "releases": list(releases), "work": doing, "repairs": repairs,
-                "pending": [{k: "Somebody" if k == "person" and guest and b["source"] == "file" else b[k] for k in ("id", "person", "source", "answered", "verdict")} | {"question": b["question"][:140]} for b in unfinished()],
-                "cells": store.rows("select id,status,source,answered,json_extract(check_data,'$.by_hand') is null and coalesce(json_array_length(check_data,'$.unchecked'),0) as partly,json_extract(check_data,'$.by_hand') is not null as by_hand from answers order by answered,rowid"), "events": events}  # fmt: skip
+            repairs, read, pending = ([r | {"person": "Somebody"} if r["source"] == "file" else r for r in rows] for rows in (repairs, read, pending))
+        return {"package": about.package, "pages": bool(about.pages), "live": about.live and not recorded, "recorded": recorded, "own_copy": getattr(app.state, "own_copy", False), "looking_only": guest, "unread": len(unreadable), "no_key": bool(unreadable) and not os.getenv("ADAPTION_API_KEY"), "release": store.get("release"), "releases": list(releases), "work": doing, "repairs": repairs,
+                "pending": [{k: b[k] for k in ("id", "person", "source", "answered", "verdict", "tested_on")} | {"question": b["question"][:140]} for b in pending],
+                "to_read": [{"answer": a["id"], "partly": a["status"] == "fine"} | {k: a[k] for k in ("person", "source", "answered")} | {"question": a["question"][:140]} for a in read],
+                "file": len(file), "file_new": sum(row["collected"] is None for row in file),
+                "cells": store.rows("select id,status,source,answered,json_extract(check_data,'$.by_hand') is null and coalesce(json_array_length(check_data,'$.unchecked'),0) as partly,json_extract(check_data,'$.by_hand') is not null as by_hand, (select case when r.status='taken back' then 'taken' when json_extract(r.proof,'$.still_true') then 'kept' else 'done' end from repairs r where r.answer=answers.id and r.approval='approved' order by r.id desc limit 1) as decided from answers order by answered,rowid"), "events": events}  # fmt: skip
 
     @app.get("/api/answer/{answer_id}", dependencies=[Depends(operator)])
     def detail(request: Request, answer_id: str) -> dict:
@@ -464,7 +514,8 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
             found["person"] = "Somebody"  # a bot may know people by a name or an address
         found["check_data"] = json.loads(found["check_data"])
         found["results"] = store.rows("select release,verdict,detail,at from results where answer=? order by id", answer_id)
-        found["repairs"] = [r | {"proof": json.loads(r["proof"]), "steps": json.loads(r["steps"])} for r in store.rows("select * from repairs where answer=? order by id", answer_id)]
+        now_on = {"now_on": found["release"], "mended": found["original_body"] is not None}
+        found["repairs"] = [r | {"proof": json.loads(r["proof"]), "steps": json.loads(r["steps"]), "blocked": too_late(r | now_on)} for r in store.rows("select r.*, d.seen, d.sent, d.collected from repairs r left join deliveries d on d.repair=r.id where r.answer=? order by r.id", answer_id)]
         return found
 
     @app.get("/api/trace/{answer_id}", dependencies=[Depends(operator)])
@@ -486,17 +537,17 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
         return took
 
     @app.get("/api/corrections", dependencies=[Depends(bot)])
-    def corrections(after: int = 0) -> list[dict]:
-        """Approved corrections for that bot to deliver, oldest first. Ask again with the last number it has seen."""
-        return [row for row in store.outbox() if row["number"] > after]
+    def corrections(after: int = Query(0, le=2**53)) -> list[dict]:
+        """Approved corrections that still hold, for that bot to deliver, oldest first. Ask again with the last number it has seen."""
+        return store.hand_out(after)
 
     @app.get("/api/outbox.csv", dependencies=[Depends(operator)])
     def outbox() -> Response:
-        """Approved corrections as a file, for the helpdesk that the past answers came from."""
+        """Approved corrections that still hold as a file, for the helpdesk that the past answers came from. Every file begins with the first one, and collected says which rows were taken along before."""
         text = io.StringIO(newline="")
-        rows = csv.DictWriter(text, ["number", "person", "question", "message", "approved", "repair"])
+        rows = csv.DictWriter(text, COLUMNS)
         rows.writeheader()
-        rows.writerows({k: for_a_sheet(v) for k, v in row.items()} for row in store.outbox())
+        rows.writerows({k: for_a_sheet(v) for k, v in row.items()} for row in store.hand_out())
         return Response("\ufeff" + text.getvalue(), media_type="text/csv", headers={"content-disposition": 'attachment; filename="corrections.csv"'})
 
     async def look_now(accept: tuple[str, ...] = ()) -> dict:
@@ -566,7 +617,7 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
         if body.version not in releases or list(releases).index(body.version) <= list(releases).index(current):
             raise HTTPException(400, "Choose a later release.")
         if waiting := store.one("select count(*) as n from repairs where approval='waiting' and status in ('repaired','taken back')")["n"]:
-            raise HTTPException(409, f"{waiting} corrections still wait for your decision. Approve or decline them first.")
+            raise HTTPException(409, f"{waiting} {'repair still waits' if waiting == 1 else 'repairs still wait'} for your decision. Approve or decline {'it' if waiting == 1 else 'them'} first.")
         work.update(running=f"Re-testing on {body.version}", checked={}, steps={})
         background(run_release(current, body.version))
         return {"ok": True}
@@ -591,11 +642,18 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
                 work["again"].append(found["answer"])
                 work["steps"][found["answer"]] = []
                 background(run_again(found, note["value"]))
+        if cut:
+            return
+        in_use = {"version": here} if about.pages else {}
+        reports = {note["key"].split(" ", 1)[1]: Report(**json.loads(note["value"]) | in_use) for note in store.rows("select key, value from settings where key like 'report %' and value!=''")}
         for b in left:
-            if b["source"] == "live" and b["tested_on"] != here and not cut:
-                work["steps"][b["id"]] = []
-                reporting.add(b["id"])
-                background(run_report(b, Report(note="(sent before a restart)", version=b["tested_on"])))
+            if b["source"] == "live" and b["tested_on"] != here:
+                start_report(b, reports.get(b["id"]) or Report(**{"note": "(sent before a restart)", "version": b["tested_on"]} | in_use))
+        for key, body in reports.items():
+            if key in {b["id"] for b in left} or body.version not in releases or store.one("select 1 from repairs where answer=? and after_release=?", key, body.version):
+                store.put(f"report {key}", "")  # its test was over, and what came of it is on the desk
+            elif row := store.one("select * from answers where id=?", key):
+                start_report(row, body)
 
     @app.post("/api/carry-on", dependencies=[Depends(operator), Depends(live_run)])
     async def carry_on_now() -> dict:
@@ -607,19 +665,31 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
         read_new_ones()
         return {"ok": True}
 
+    def one_repair(repair_id: int) -> dict | None:
+        return store.one("select r.*, a.source, a.release as now_on, a.original_body is not null as mended from repairs r join answers a on a.id=r.answer where r.id=?", repair_id)
+
     def waiting_repair(repair_id: int) -> dict | None:
-        found = store.one("select r.*, a.source from repairs r join answers a on a.id=r.answer where r.id=?", repair_id)
-        return found if found and found["approval"] == "waiting" and found["after_release"] in releases and (not about.pages or found["after_release"] == store.get("release")) else None  # pages that are gone settle nothing
+        found = one_repair(repair_id)
+        return found if found and found["approval"] == "waiting" and found["after_release"] in releases and not too_late(found) and not decision(found["answer"], repair_id) else None
+
+    def decision(answer_id: str, but_not: int = 0) -> bool:
+        """Does a finished repair of this answer wait for a decision? A second one beside it would stand in its way."""
+        return bool(store.one("select 1 from repairs where answer=? and id!=? and approval='waiting' and status in ('repaired', 'taken back')", answer_id, but_not))
+
+    def to_read() -> list[dict]:
+        """Answers that no line of the pages settles, or only in part, and nobody has read since the pages said something new about them. The operator says whether they are right."""
+        return store.rows("""select * from answers a where check_kind='pages' and (status='unknown' or status='fine' and json_array_length(check_data, '$.unchecked')>0 and json_extract(check_data, '$.by_hand') is null)
+          and not exists (select 1 from repairs r where r.answer=a.id and (r.after_release=? and r.approval!='declined' or r.approval='waiting' and r.status in ('repaired','taken back'))) order by answered, rowid""", store.get("release"))  # fmt: skip
 
     def not_sent_back(repair_id: int) -> None:
         if (found := store.one("select answer from repairs where id=?", repair_id)) and found["answer"] in work["again"]:
             raise HTTPException(409, "The agent is still working on your note for this one.")
 
     def unfinished() -> list[dict]:
-        """Broken answers with no repair yet. A person can report a break on a release not loaded here, so a repair for a later release counts as well."""
-        order = {version: n for n, version in enumerate(releases)}
-        handled = {r["answer"] for r in store.rows("select answer, after_release from repairs") if order.get(r["after_release"], -1) >= order[store.get("release")]}
-        return [b for b in store.rows("select a.*, (select release from results r where r.answer=a.id order by r.id desc limit 1) as tested_on, (select verdict from results r where r.answer=a.id order by r.id desc limit 1) as verdict from answers a where status='broken' order by source desc, answered desc") if b["id"] not in handled]
+        """Broken answers with no repair yet. A person can report a break on a release not loaded here, so a repair for a later release counts as well, and so does one for the release on which it was found broken."""
+        order, repairs = {version: n for n, version in enumerate(releases)}, store.rows("select answer, after_release from repairs")
+        handled = {r["answer"] for r in repairs if order.get(r["after_release"], -1) >= order[store.get("release")]} | {(r["answer"], r["after_release"]) for r in repairs}
+        return [b for b in store.rows("select a.*, (select release from results r where r.answer=a.id order by r.id desc limit 1) as tested_on, (select verdict from results r where r.answer=a.id order by r.id desc limit 1) as verdict from answers a where status='broken' order by source desc, answered desc") if b["id"] not in handled and (b["id"], b["tested_on"]) not in handled]
 
     async def run_release(old: str, new: str, retested: bool = False) -> None:
         try:
@@ -654,6 +724,7 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
                         await asyncio.to_thread(origin.ready)
                         when = Release(origin, after, release.published, calendar(row["source"], new, arriving=not retested))
                         await mend(store, row, details[row["id"]], when, known, watch=steps.append)
+                        mind_who_stays(row["id"])
                     finally:
                         work["steps"].pop(row["id"], None)  # what is listed here is being worked on now
 
@@ -670,6 +741,8 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
         not_sent_back(repair_id)
         if recorded and len(body.message or "") > 6000:
             raise HTTPException(400, "Please keep it under 6,000 letters.")
+        if (found := one_repair(repair_id)) and (why := too_late(found)):
+            raise HTTPException(400, f"{why} So it can only be declined.")
         try:
             return {"approval": store.approve(repair_id, body.message)["approval"]}
         except (KeyError, ValueError) as error:
@@ -678,18 +751,22 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
     @app.post("/api/approve-quiet", dependencies=[Depends(operator)])
     def approve_quiet() -> dict:
         """Approve in one go the corrections that message nobody and used no AI. Everything else is decided one at a time."""
-        ready = [r for r in store.rows("select id, answer from repairs where approval='waiting' and status='repaired' and method='lookup' and action='correct quietly'") if r["answer"] not in work["again"]]
+        ready, done = [r for r in store.rows("select id, answer from repairs where approval='waiting' and status='repaired' and method='lookup' and action='correct quietly'") if r["answer"] not in work["again"]], 0
         for row in ready:
-            store.approve(row["id"])
-        return {"approved": len(ready)}
+            if not too_late(one_repair(row["id"])):  # asked one by one, because each approval may overtake another
+                store.approve(row["id"])
+                done += 1
+        return {"approved": done}
 
     @app.post("/api/again/{repair_id}", dependencies=[Depends(operator), Depends(live_run)])
     async def again(repair_id: int, body: SentBack) -> dict:
         """The operator says what is wrong with a repair, and the agent tries once more through the same gate."""
         if not (found := waiting_repair(repair_id)):
-            raise HTTPException(409, "This repair is not waiting for a decision.")
-        if found["answer"] in work["again"]:
+            raise HTTPException(409, "This repair is not open for another try.")
+        if found["answer"] in work["again"] or found["answer"] in reporting:
             raise HTTPException(409, "The agent is already working on this one.")
+        if work["running"].startswith("Re-testing"):
+            raise HTTPException(409, "The answers are being tested on a newer version. Look at this one again when that is done.")
         work["again"].append(found["answer"])
         work["steps"][found["answer"]] = []
         store.put(f"again {repair_id}", body.note)  # so a restart does not lose it
@@ -700,14 +777,13 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
     @app.post("/api/by-hand/{answer_id}", dependencies=[Depends(operator)])
     async def by_hand(answer_id: str, body: ByHand) -> dict:
         """The operator read an answer that no line of the pages settles, or only in part, and says whether it is right."""
-        row, version = store.one("select * from answers where id=? and check_kind='pages'", answer_id), store.get("release")
-        if not row or not (row["status"] == "unknown" or row["status"] == "fine" and (check := json.loads(row["check_data"])).get("unchecked") and check.get("by_hand") != version) or store.one("select 1 from repairs where answer=? and after_release=? and approval!='declined'", answer_id, version):
+        row, version = next((a for a in to_read() if a["id"] == answer_id), None), store.get("release")
+        if not row:
             raise HTTPException(409, "This answer is not waiting for you to read it.")
         if work["running"].startswith("Re-testing"):
             raise HTTPException(409, "The answers are being tested on a newer version. Read it again when that is done.")
-        work["checked"].pop(answer_id, None)
         if body.right:
-            read_by_hand(store, row, version)
+            read_by_hand(store, row | {"check_data": json.dumps({"standing": STANDS} | json.loads(row["check_data"]))}, version)  # an answer of our own keeps no standing: it was given from the page
             return {"ok": True}
         live_run()
         if len(body.note) < 3:
@@ -728,6 +804,7 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
                 before, after = lab(found["before_release"]), lab(found["after_release"])
                 await asyncio.gather(asyncio.to_thread(before.ready), asyncio.to_thread(after.ready))
                 await mend(store, row, detail, Release(before, after, releases[found["after_release"]], calendar(found["source"], found["after_release"], arriving=True)), watch=work["steps"][found["answer"]].append, note=note)
+                mind_who_stays(found["answer"])
                 store.put(f"again {found['id']}", "")
         except Exception as error:
             store.event("error", f"The second try stopped: {type(error).__name__}: {str(error)[:200]}", found["answer"])
@@ -738,6 +815,8 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
     def decline(repair_id: int) -> dict:
         not_sent_back(repair_id)
         store.decline(repair_id)
+        if about.pages and (found := one_repair(repair_id)):  # it may have been about other pages than those in use, which still say what the answer says
+            store.write("update answers set status='fine' where id=? and status='broken' and (select verdict from results where answer=answers.id and release=? order by id desc limit 1)='fine'", found["answer"], store.get("release"))
         return {"ok": True}
 
     return app

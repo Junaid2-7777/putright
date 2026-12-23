@@ -129,6 +129,8 @@ class Lab:
     def ready(self) -> Lab:
         if self.added:
             return self.plus()
+        if not shutil.which("docker"):
+            raise LabDown("the docker program was not found on this computer")
         if subprocess.run(["docker", "image", "inspect", self.image], capture_output=True).returncode:
             cutoff = self.cutoff()
             # Libraries from before mid-2024 cannot be imported on Python 3.12.4 or later.

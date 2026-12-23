@@ -151,13 +151,167 @@ def test_the_answer_can_be_read_back_out_of_its_message():
     assert answer_in(facts.corrected(said, lines, "1 May 2025", "1 June 2025", earlier="told")) == "The limit is 200 per 6 hours."
 
 
+def test_an_answer_whose_numbers_still_stand_is_not_called_out_of_date():
+    lines = [{"page": "Limits", "under": "Limits", "text": ROW}]
+    said = facts.Said(facts.Stated(answer="The limit is 200 per 6 hours, and an owner can raise it.", because=[1], changed="An owner can raise it now."), lines, None, [], 1, 1)
+    for more in ({}, {"earlier": "told"}, {"part": "the limit is 200"}):
+        message = facts.corrected(said, lines, "1 May 2025", "1 June 2025", figures_stand=True, **more)
+        assert "out of date" not in message and "his is what the page says about that now" in message and "What is different: An owner can raise it now." in message
+        assert answer_in(message) == "The limit is 200 per 6 hours, and an owner can raise it."
+
+
 def test_a_second_correction_does_not_blame_the_first_answer():
     lines = [{"page": "Limits", "under": "Limits", "text": ROW}]
     said = facts.Said(facts.Stated(answer="The limit is 200 per 6 hours.", because=[1], changed="It was 40 per hour."), lines, None, [], 1, 1)
     told_before = facts.corrected(said, lines, "1 May 2025", "1 June 2025", earlier="told")
-    assert told_before.startswith("On 1 May 2025 I gave you an answer, and later I corrected it. That correction is out of date.") and "When I corrected it, it said:" in told_before
-    assert "When I answered" not in facts.corrected(said, lines, "1 May 2025", "1 June 2025", earlier="quiet")
-    assert "later I corrected it" in facts.withdrawn("Old.", lines, "1 May 2025", "1 June 2025", earlier="told") and "It stood on this" not in facts.withdrawn("Old.", lines, "1 May 2025", "1 June 2025", earlier="quiet")
+    assert told_before.startswith("On 1 May 2025 I gave you an answer, and later I corrected it. That correction is out of date.")
+    assert "later I corrected it" in facts.withdrawn("Old.", lines, "1 May 2025", "1 June 2025", earlier="told")
+
+
+def test_a_message_names_the_day_of_the_page_it_quotes():
+    """What the page said on the day of the answer nobody knows, unless a stored page is of that day."""
+    lines = [{"page": "Limits", "under": "Limits", "text": ROW}]
+    said = facts.Said(facts.Stated(answer="The limit is 200 per 6 hours.", because=[1], changed="It was 40 per hour."), lines, None, [], 1, 1)
+    for more in ({}, {"part": "40 pulls"}, {"earlier": "told"}, {"figures_stand": True}):
+        assert "The page of 21 January 2025 said:\n\n> " in facts.corrected(said, lines, "1 May 2025", "1 June 2025", then="21 January 2025", **more)
+        assert "Before that, it said:\n\n> " in facts.corrected(said, lines, "1 May 2025", "1 June 2025", **more)
+    for more in ({}, {"part": True}, {"earlier": "quiet"}):
+        assert "The page of 21 January 2025 said this about it, and I did not find it on the pages I have of 1 June 2025:\n\n> " in facts.withdrawn("Old.", lines, "1 May 2025", "1 June 2025", then="21 January 2025", **more)
+        assert "The page once said this about it, and I did not find it on the pages I have of 1 June 2025:\n\n> " in facts.withdrawn("Old.", lines, "1 May 2025", "1 June 2025", **more)
+
+
+def test_the_answer_is_found_in_messages_of_an_older_version_too():
+    """They are in the ledgers people have. Corrected once more, they must not be read as part of the answer."""
+    end = "The page, as it stood on 1 June 2025, says:\n\n> x\n\nWhen I answered, it said:\n\n> y"
+    for start in ("On 1 May 2025 I gave you an answer that is out of date.", "On 1 May 2025 I gave you an answer. The page still gives the numbers in it, and now says more about it."):
+        assert answer_in(f"{start}\n\nIt is 5.\n\nWhat changed: It was 4.\n\n{end}") == "It is 5."
+    assert answer_in(f"On 1 May 2025 I gave you an answer, and one part of it needs an addition. I said:\n\n> It was 4.\n\nThe page still gives these numbers, and now says more:\n\nIt is 5.\n\nWhat is different: x\n\n{end}") == "It is 5."
+    said = facts.Said(facts.Stated(answer="It is 5.", because=[1], changed="It was 4."), [{"page": "", "under": "", "text": "5"}], None, [], 1, 1)
+    for more in ({}, {"part": "It was 4."}, {"figures_stand": True}, {"part": "It was 4.", "figures_stand": True}, {"part": "It was 4.", "was_wrong": True}, {"earlier": "told", "figures_stand": True}):
+        assert answer_in(facts.corrected(said, said.lines, "1 May 2025", "1 June 2025", **more)) == "It is 5.", more
+
+
+PLANS = Names(plans=("Free", "Pro"), paid=("Pro",), free="Free", counted=(("request", "requests?"),))
+
+
+def corrected_by_the_agent(monkeypatch, tmp_path, question, before, after, answer, changed, old="", matters=True):
+    """One old answer, the page it stood on and the page of today. The agent's words are given, the gate is the real one. Counts how often a model is asked whether the change matters."""
+    for day, text in (("2025-01-21", before), ("2026-12-23", after)):
+        (tmp_path / day).mkdir(exist_ok=True)
+        (tmp_path / day / "a.md").write_text(f"# Limits\n\n{text}\n", encoding="utf-8")
+    then, now = (Pages("Svc", tmp_path, d, PLANS) for d in ("2025-01-21", "2026-12-23"))
+    gone = now.missing([{"page": s.page, "under": s.under, "text": s.text} for s in then.statements()])
+    box = []
+
+    async def ask(name, rules, prompt, kind, model_name):
+        if kind is tie.Parts:
+            return tie.Parts(facts=[])
+        if kind is facts.Compared:
+            box.append(name)
+            return facts.Compared(matters=matters, why="Both say the same.")
+        return tie.Found(problem="The page says something else.", everything_is_said=False)
+
+    monkeypatch.setattr(tie, "_ask", ask)
+    monkeypatch.setattr(facts, "_ask", ask)
+    script(monkeypatch, ("search", {"words": question}), *(("stated", {"answer": answer, "because": [0], "changed": c}) for c in ([changed] if isinstance(changed, str) else changed)), marks=Marks(supported=True, answers_it=True))
+    row = asyncio.run(facts.correct({"question": question, "body": old or before, "release": "2025-01-21"}, {"lines": gone, "standing": "fine", "why": ""}, gone, now, "1 May 2025", "23 December 2026", before=then))
+    return row, len(box)
+
+
+@pytest.mark.parametrize(("before", "after", "now_it_is"), [
+    ("The Pro plan costs $20 per month.", "The Pro plan costs $25 per month (was $20 per month).", "The Pro plan costs $25 per month."),
+    ("The Free plan includes 10 GB of storage.", "The Free plan includes 5 GB of storage, down from 10 GB.", "The Free plan includes 5 GB of storage."),
+])  # fmt: skip
+def test_an_old_price_that_is_still_printed_is_out_of_date(monkeypatch, tmp_path, before, after, now_it_is):
+    row, _ = corrected_by_the_agent(monkeypatch, tmp_path, "What do I get?", before, after, now_it_is, "It is not what it was.")
+    assert row["message"].startswith("On 1 May 2025 I gave you an answer that is out of date.") and "The page of 21 January 2025 said:" in row["message"]
+
+
+def test_a_rule_without_a_number_that_turned_round_is_not_played_down(monkeypatch, tmp_path):
+    """The gate sees that 10 GB still stands. It cannot see that backups are no longer free, so the message may not say that only something was added."""
+    row, _ = corrected_by_the_agent(monkeypatch, tmp_path, "What about backups?", "The Pro plan has 10 GB of storage and daily backups for free.", "The Pro plan has 10 GB of storage and charges for daily backups.",
+                                    "The Pro plan has 10 GB of storage and charges for daily backups.", "Backups are charged for.")  # fmt: skip
+    assert row["message"].startswith("On 1 May 2025 I gave you an answer. This is what the page says about that now.")
+
+
+SWAPPED = ("On Pro a request may run for 30 seconds and a cron job for 60 seconds.", "On Pro a request may run for 60 seconds and a cron job for 30 seconds.")
+
+
+@pytest.mark.parametrize(("before", "after", "old", "changed"), [
+    (*SWAPPED, SWAPPED[0], "A cron job has 30 seconds instead of 60."),
+    (*SWAPPED, "On Pro a request may run for 30 seconds.", "A request and a cron job have other times."),
+    ("The Free plan has 5 requests, and each may take 10 GB.", "The Free plan has 5 requests, and all of them share 10 GB.", "", "The requests share the 10 GB."),
+    ("The Pro plan needs at least 5 requests.", "The Pro plan allows up to 5 requests.", "", "Five is the most now."),
+])  # fmt: skip
+def test_the_same_amounts_can_mean_something_else(monkeypatch, tmp_path, before, after, old, changed):
+    """The gate sees that every amount still stands. Only a reader sees what became of them, and without a reader the person is told."""
+    for matters in (True, False):
+        row, asked = corrected_by_the_agent(monkeypatch, tmp_path, "What do I get?", before, after, after, changed, old=old, matters=matters)
+        assert asked == 1 and bool(row["proof"].get("same_for_them")) is not matters and after in row["message"]
+    assert row["proof"]["same_for_them"] == "Both say the same.", "the reader's own words, and no claim of ours about the page"
+
+
+def test_a_message_does_not_say_that_every_number_stands_in_the_lines(monkeypatch, tmp_path):
+    """The 60 is from the question. And an old answer that a line bears out may give a price per year where the line gives one per month."""
+    answer = "No. The Free plan allows 40 requests per hour, so 60 an hour is over the limit."
+    (tmp_path / "2026-12-23").mkdir()
+    (tmp_path / "2026-12-23" / "a.md").write_text("# Limits\n\nThe Free plan allows 40 requests per hour.\n", encoding="utf-8")
+    script(monkeypatch, ("search", {"words": "requests"}), ("stated", {"answer": answer, "because": [0]}))
+    said = asyncio.run(state("I need 60 requests per hour on Free. Is that fine?", Pages("Svc", tmp_path, "2026-12-23", PLANS)))
+    message = told(said.result.answer, said.lines, "23 December 2026")
+    assert "60 an hour" in message and "with the lines above and with your question" in message and "I know nothing that the page does not say." in message
+    assert not any("stands in" in text for text in (message, told(answer, said.lines, "1 June 2025", "a part"), *(s["about"] for s in said.steps)))
+
+
+@pytest.mark.parametrize(("changed", "news"), [
+    ("Docker Pro's pull rate limit per 6 hours is now unlimited, subject to fair use.", False),  # it was unlimited per hour
+    ("Docker Team's authenticated pull rate is now unlimited.", False),
+    ("The 25K pulls per month and the charge for more are gone.", True),
+    ("Docker Pro's pull rate is still unlimited, and the 25K pulls per month are gone.", True),
+    ("Docker Personal now allows 200 pulls per 6 hours.", True),
+    ("Docker Personal now allows 200 pulls per 6 hours instead of 40 pulls per hour.", True),
+])  # fmt: skip
+def test_what_was_so_before_is_not_news(changed, news):
+    demo = from_pages(Path(__file__).parents[1] / "data" / "demo")
+    assert bool(facts.no_news(changed, demo.lab("2025.1.21"))) is not news
+
+
+def test_a_note_that_calls_an_old_limit_new_is_sent_back(monkeypatch, tmp_path):
+    before, after = "The Pro plan allows 90 requests per hour. The Pro plan costs $20 per month.", "The Pro plan allows 90 requests per hour. The Pro plan costs $25 per month."
+    notes = ["The Pro plan now allows 90 requests per hour.", "The Pro plan now costs $25 per month."]
+    row, _ = corrected_by_the_agent(monkeypatch, tmp_path, "What does Pro cost?", before, after, "The Pro plan costs $25 per month.", notes, old="The Pro plan costs $20 per month.")
+    assert "What changed: The Pro plan now costs $25 per month." in row["message"] and any("said so before it changed" in s["about"] for s in row["steps"])
+    row, _ = corrected_by_the_agent(monkeypatch, tmp_path, "What does Pro cost?", before, after, "The Pro plan costs $25 per month.", notes[0], old="The Pro plan costs $20 per month.")
+    assert row["status"] == "repaired" and "What changed" not in row["message"], "refused twice, it is left out and the answer still goes"
+
+
+def test_our_own_words_do_not_reach_the_customer(monkeypatch, tmp_path):
+    """A recorded message said: "The gone statement's 200 minutes is no longer stated"."""
+    before, after = "The Pro plan costs $20 per month.", "The Pro plan costs $25 per month."
+    notes = ["The gone statement's $20 per month is now $25 per month.", "The Pro plan now costs $25 per month."]
+    row, _ = corrected_by_the_agent(monkeypatch, tmp_path, "What does Pro cost?", before, after, after, notes)
+    assert "What changed: The Pro plan now costs $25 per month." in row["message"] and any("means nothing to a customer" in s["about"] for s in row["steps"])
+    row, _ = corrected_by_the_agent(monkeypatch, tmp_path, "What does Pro cost?", before, after, after, notes[0])
+    assert row["status"] == "repaired" and "gone statement" not in row["message"]
+
+
+def test_a_reason_does_not_point_at_a_line_by_its_number(monkeypatch, pages):
+    """The numbers are for the models. And the reason is kept when the page has long changed."""
+    clear = lambda text: facts.in_the_open(text, pages[0])  # noqa: E731
+    assert clear("Line 160 says the minimum is 1.") == "A line on the page of 1 May 2025 says the minimum is 1."
+    assert clear("It is free, but the line [94] and lines 3, 5 and 7 differ.") == "It is free, but a line on the page of 1 May 2025 and lines on the page of 1 May 2025 differ."
+    assert clear("[2] says it is free, but [0] and [1] differ ([3]). [2] is newer.") == "A line on the page of 1 May 2025 says it is free, but lines on the page of 1 May 2025 differ (a line on the page of 1 May 2025). A line on the page of 1 May 2025 is newer."
+    assert clear("The page lists [404] and 3 lines.") == "The page lists [404] and 3 lines.", "no line has that number"
+    assert clear("See line 160, 40 pulls per hour. A deadline 5 days later.") == "See a line on the page of 1 May 2025, 40 pulls per hour. A deadline 5 days later."
+    script(monkeypatch, ("search", {"words": "price"}), ("cannot_say", {"off_topic": False, "reason": "Statement 1 names no price."}))
+    assert asyncio.run(state("What does Pro cost?", pages[0])).result.reason == "A statement on the page of 1 May 2025 names no price."
+
+    async def ask(name, rules, prompt, kind, model_name):
+        return tie.Parts(facts=[], rest="what line 2 says") if kind is tie.Parts else tie.Found(problem="Line 1 gives no price.")
+
+    monkeypatch.setattr(tie, "_ask", ask)
+    found = asyncio.run(tie.reading("What does Pro cost?", "It costs 9 dollars.", pages[0]))
+    assert found["why"] == "A line on the page of 1 May 2025 gives no price." and "line 2" not in found["rest"]
 
 
 def test_what_changed_may_name_the_old_rule():
@@ -195,8 +349,18 @@ def test_what_holds_for_a_plan_today_need_not_hold_for_an_old_one():
 def test_a_day_that_has_passed_is_of_no_use_to_anyone():
     on = facts.date(2026, 12, 23)
     assert facts.names_only_past_days("The new Docker Hub plan limits take effect on March 1, 2025.", on)
+    assert facts.names_only_past_days("Our new prices started on February 1, 2025.", on) and facts.names_only_past_days("The changes to storage are made between December 10, 2024, and March 1, 2025.", on)
     assert not facts.names_only_past_days("The new limits take effect on March 1, 2027.", on) and not facts.names_only_past_days("Docker Pro includes 200 minutes.", on)
     assert not facts.names_only_past_days("From March 1, 2025 you can pull 40 images per hour.", on)
+    for other in ("The new limits apply from February 1, 2025.", "The new limits take effect on March 1, 2025. No charges on image pulls or storage are incurred between December 10, 2024, and February 28, 2025.",
+                  "The new Docker Hub plan limits take effect on March 1, 2025. No Docker Hub image pull or storage charges apply between December 10, 2024, and February 28, 2025."):
+        assert facts.names_only_past_days(other, on), other
+    for rule in ("Since March 1, 2025, private repositories need a paid plan.", "A paid plan is required for private repositories starting March 1, 2025.", "The rule that private repositories need a paid plan applies from March 1, 2025.",
+                 "The new limits take effect on March 1, 2025. Private repositories need a paid plan.", "Your allowance resets on January 1.", "The next price change is on February 1.",
+                 "Docker Hub storage is not billed and pull limits take effect on March 1, 2025.", "Uploads are blocked and the new limits take effect on March 1, 2025.", "You must verify your account before the limits start on March 1, 2025.",
+                 "Overage charges for private repositories apply from March 1, 2025.", "The Free plan loses uploads as the new limits take effect on March 1, 2025.", "The storage limits and fees for private plans start on March 1, 2025.",
+                 "Storage is free and charges are waived between December 10, 2024, and February 28, 2025."):  # fmt: skip
+        assert not facts.names_only_past_days(rule, on), rule
 
 
 def test_a_note_on_what_changed_never_holds_up_a_good_answer(monkeypatch, pages):
@@ -379,7 +543,7 @@ def test_past_answers_from_a_file(monkeypatch, tmp_path, pages):
     file.write_text(PAST, encoding="utf-8")
     with TestClient(web.create(tmp_path / "ledger.db", library="docker-hub", answers=file), client=("127.0.0.1", 5000)) as client:
         client.headers["x-desk-key"] = client.app.state.desk_key
-        for _ in range(100):
+        for _ in range(600):  # the first use of Future AGI's kit takes a while to load
             desk = client.get("/api/desk").json()
             if desk["repairs"] and not desk["work"]["running"]:
                 break
@@ -549,6 +713,168 @@ def test_a_date_in_another_form_is_the_same_day():
     assert too_early("Docker Personal accounts get 100 pulls per hour.", [line], date(2025, 2, 22), "", DOCKER)
 
 
+OWN = Names(plans=("Free", "Pro", "Team"), paid=("Pro", "Team"), free="Free", counted=(("project", "projects?"), ("request", "requests?")))
+COST = "What does the Pro plan cost?"
+PRICED = "Plan: Pro. Price: $25 per month."
+
+
+@pytest.mark.parametrize("answer, line, question, fits", [
+    ("The Pro plan costs $25 per month.", PRICED, COST, True),  # a table seldom has the word "cost" in it
+    ("Pro is $25 per month.", PRICED, "How much is Pro?", True),
+    ("The Pro plan costs $25 per month.", "Pricing: Plan: Pro. Monthly price: $25. Storage: 100 GB.", COST, True),
+    ("The Pro plan costs $50.", "Plan: Pro. Setup fee: $50. Price: $25 per month.", COST, False),
+    ("The Pro plan costs $5 per month.", "Plan: Pro. Price: $25 per month. Backup add-on fee: $5 per month.", COST, False),
+    ("The Pro plan costs $10 per month.", "Plan: Pro. Price: $25 per month. Price per additional seat: $10 per month.", COST, False),
+    ("The Pro plan costs $50.", "Setup: Plan: Pro. Price: $50.", COST, False),
+    ("The Pro plan costs $5 per month.", "Option: Backups for Pro. Price: $5 per month.", COST, False),
+    ("Pro costs $25 per month. It has 100 projects.", "Plan: Pro. Price: $25 per month. Projects: 100.", COST, True),
+    ("The Pro plan now costs $25 per month instead of $20.", PRICED, "I pay $20 for Pro. Is that right?", True),
+    ("The Pro plan costs $25 per month.", PRICED, "What does a static IP address cost?", True),  # true, whatever they asked
+    ("A static IP address on Pro costs $25 per month.", PRICED, "What does a static IP address cost on Pro?", False),
+    ("On Pro it costs $25 per month.", PRICED, "What does a static IP address cost on Pro?", False),
+    ("An extra seat on Pro costs $25 per month.", PRICED, "What does an extra seat cost on Pro?", False),
+    ("The setup fee on Pro is $25 per month.", PRICED, "Is there a setup fee on Pro?", False),
+    ("Priority support on Pro costs $25 per month.", PRICED, "How much is priority support on Pro?", False),
+    ("Pro users pay $25 per month for overage.", PRICED, "What does going over the limit cost on Pro?", False),
+    ("Pro has unlimited requests.", "Pro users never pay extra and get unlimited requests.", "", True),
+    ("Pro has unlimited requests.", "Paid accounts are not throttled and have unlimited requests.", "", True),
+    ("Pro users are not rate limited and have unlimited requests.", "Pro users have unlimited requests.", "", True),
+    ("Free has unlimited requests.", "Free users without a contract get unlimited requests.", "", True),
+    ("Pro has unlimited requests.", "Unlimited requests are included in Pro and storage is not included.", "", True),
+    ("Pro has unlimited requests.", "Pro users pay extra and do not get unlimited requests.", "", False),
+    ("Pro has unlimited requests.", "Pro is a plan without unlimited requests.", "", False),
+    ("The Free plan has unlimited projects.", "The Free plan has unlimited projects.", "", True),
+    ("There is no limit on projects on the Free plan.", "The Free plan has unlimited projects.", "", True),
+    ("The Pro plan has unlimited projects.", "The Pro plan has unlimited projects, which are not counted towards storage.", "", True),
+    ("The Free plan has unlimited projects.", "The Free plan does not have unlimited projects.", "", False),
+    ("Projects are unlimited on the Free plan.", "Projects are no longer unlimited on the Free plan.", "", False),
+    ("The Free plan has unlimited projects.", "Unlimited projects are not included in the Free plan.", "", False),
+    ("The Free plan does not have unlimited projects.", "The Free plan has unlimited projects.", "", False),
+    ("The Free plan includes 5 projects.", "The Free plan previously included 5 projects.", "", False),
+    ("The Free plan includes 5 projects.", "Free plan: 2 projects (was 5 projects)", "", False),
+    ("The Free plan includes 2 projects.", "Free plan: 2 projects (was 5 projects)", "", True),
+    ("The Free plan previously included 5 projects.", "The Free plan previously included 5 projects.", "", True),
+    ("The Free plan includes 20 projects.", "The Free plan limit was previously 5 and is now 20 projects.", "", True),
+    ("The Free plan includes 5 projects.", "The Free plan limit was previously 5 and is now 20 projects.", "", False),
+    ("The Free plan allows 200 requests per 6 hours.", "The Free plan formerly allowed 100 and now 200 requests per 6 hours.", "", True),
+    ("The Free plan includes 5 projects.", "The Free plan used to include up to 5 projects.", "", False),
+    ("The Free plan includes 5 projects.", "The number of projects on the Free plan was raised to 5 projects.", "", True),
+    ("The Pro plan costs €25 per month.", "The Pro plan costs $25 per month.", "", False),
+    ("The Pro plan costs £25 per month.", "The Pro plan costs $25 per month.", "", False),
+    ("The Pro plan costs ₹25 per month.", "The Pro plan costs $25 per month.", "", False),
+    ("The Pro plan costs $25 per month.", "The Pro plan costs €25 per month.", "", False),
+    ("The Pro plan costs €25 per month.", "The Pro plan: €25 per month.", "", True),
+    ("The Pro plan costs 25 euros per month.", "The Pro plan costs €25 per month.", "", True),
+    ("The Pro plan costs 25 EUR per user.", "Pro: €25/user", "", True),
+    ("The Pro plan costs €4.99 per month.", "The Pro plan: 4.99 € per month.", "", True),
+    ("The Pro plan costs €1,500 per month.", "The Pro plan costs 1.500 € per month.", "", True),
+    ("The Pro plan costs €1.50 per month.", "The Pro plan costs 1.500 € per month.", "", False),
+    ("The Pro plan costs €1,500.50 per month.", "The Pro plan costs 1.500,50 € per month.", "", True),
+    ("The Pro plan costs €19.99 per month.", "The Pro plan costs 19,99 € per month.", "", True),
+    ("The Pro plan costs €99 per month.", "The Pro plan costs 19,99 € per month.", "", False),
+    ("The Pro plan costs €0.125 per hour.", "The Pro plan costs 0.125 € per hour.", "", True),
+    ("The Pro plan costs 1,500 € per month.", "The Pro plan costs €1,500 per month.", "", True),
+    ("The Pro plan starts at $20 per month.", "Pro plan: from $20 per month", "", True),
+    ("The Pro plan costs $20 per month.", "Pro plan: from $20 per month", "", False),
+    ("The Pro plan costs $20 per month.", "The price of the Pro plan goes from $20 to $25 per month.", "", False),
+    ("The Pro plan costs $25 per month.", "The price of the Pro plan went up from $20 to $25 per month.", "", True),
+    ("The Pro plan costs $3,836 per hour.", "The Pro plan costs $3.836 per hour.", "", False),
+    ("The Pro plan costs $3.836 per hour.", "The Pro plan costs $3.836 per hour.", "", True),
+    ("The Free plan has 1,000,000 requests.", "The Free plan has 1.000.000 requests.", "", True),
+    ("The Free plan has 10 requests.", "The Free plan has 10.000 requests.", "", False),
+])  # fmt: skip
+def test_what_an_amount_stands_for(answer, line, question, fits):
+    assert (gate(answer, [line], question, OWN) == []) is fits
+
+
+def test_a_reason_to_refuse_is_true_itself():
+    """The agent reads it, and the desk shows it. "Before the change" was said of a page that tells of no change, and "something else" of the very thing."""
+    assert "only where it starts" in gate("The Pro plan costs $20 per month.", ["Pro plan: from $20 per month"], "", OWN)[0]
+    assert "in the words of that line" in gate("Pro gives you 100 GB of disk space.", ["Plan: Pro. Storage: 100 GB."], "How much disk space does Pro have?", OWN)[0]
+
+
+WINTER = date(2026, 12, 23)
+
+
+@pytest.mark.parametrize("line", [
+    "Starting January 15, 2027, the Pro plan costs $25 per month.", "Starting on January 15, 2027, the Pro plan costs $25 per month.", "Beginning January 15, 2027, the Pro plan costs $25 per month.",
+    "Effective January 15, 2027, the Pro plan costs $25 per month.", "On January 15, 2027, the Pro plan goes up to $25 per month.", "The Pro plan costs $25 per month from January 15, 2027.",
+    "The Pro plan costs $25 per month, starting January 15, 2027.", "The Pro plan will cost $25 per month as of January 15, 2027.", "The price of the Pro plan goes up to $25 per month on January 15, 2027.",
+    "The Pro plan costs $20 per month now and $25 per month from January 15, 2027.", "The Pro plan costs $20 per month, and starting January 15, 2027, $25 per month.",
+    "After January 15, 2027, the Pro plan costs $25 per month.", "The $25 per month price of the Pro plan takes effect on January 15, 2027.",
+    "From January 15, 2027, the Pro plan costs $25 per month, and the old price of $20 no longer applies.", "The $20 price of the Pro plan is replaced by a price of $25 per month from January 15, 2027.",
+])  # fmt: skip
+def test_every_way_to_name_a_later_day_counts(line):
+    early = lambda answer, today=WINTER: too_early(answer, [line], today, "", OWN)  # noqa: E731
+    assert "January 15, 2027" in early("The Pro plan costs $25 per month.")[0]
+    assert early("From January 15, 2027, the Pro plan costs $25 per month.") == []
+    assert early("The Pro plan costs $25 per month.", date(2027, 1, 15)) == []
+    assert early("The Pro plan costs $20 per month.") == [], "what holds until then is true today"
+
+
+@pytest.mark.parametrize("answer, line, fits", [
+    ("The Pro plan costs $20 per month.", "Beginning January 15, 2027, the Pro plan costs $25 per month. Until then, the Pro plan costs $20 per month.", True),
+    ("The Pro plan costs $20 per month.", "Starting January 15, 2027, the Pro plan costs $25 per month instead of $20.", True),
+    ("The Pro plan has a trial of 30 days.", "The trial of 30 days of the Pro plan ends on January 15, 2027.", True),
+    ("The Free plan allows 100 requests per hour.", "Beginning January 15, 2027, these limits apply: Plan: Free. Requests per hour: 100.", False),
+    ("The Pro plan costs $10 per month.", "The Pro plan costs $10 per month until December 1, 2026.", False),
+    ("The Pro plan costs $10 per month.", "The Pro plan costs $10 per month until December 31, 2026.", True),
+    ("The Pro plan costs $10 per month.", "The Pro plan costs $10 per month until December 2026.", True),
+    ("The Pro plan costs $15 per month.", "The Pro plan costs $10 per month until December 1, 2026, and $15 per month after that.", True),
+    ("The Pro plan costs $15 per month.", "Until December 1, 2026, the Pro plan costs $10 per month, then $15 per month.", True),
+])  # fmt: skip
+def test_only_the_amount_that_waits_for_a_day_needs_it(answer, line, fits):
+    assert (too_early(answer, [line], WINTER, "", OWN) == []) is fits
+
+
+@pytest.mark.parametrize("line", [
+    "The limit of 5 projects on the Free plan no longer applies from January 15, 2027.", "The limit of 5 projects on the Free plan is removed as of January 15, 2027.", "The limit of 5 projects on the Free plan will be lifted starting January 15, 2027.",
+    "Effective January 15, 2027, the limit of 5 projects on the Free plan is removed.", "Beginning January 15, 2027, the limit of 5 projects on the Free plan no longer applies.", "The Free plan will no longer include 5 projects from January 15, 2027.",
+    "The limit of 5 projects on the Free plan ends as of January 15, 2027.", "From January 15, 2027, we remove the limit of 5 projects on the Free plan.", "The Free plan will not be limited to 5 projects from January 15, 2027.",
+    "From January 15, 2027, the limit of 5 projects on the Free plan rises to 20 projects.", "The limits of 5 projects and 10 GB on the Free plan are removed as of January 15, 2027.",
+])  # fmt: skip
+def test_a_limit_that_ends_on_a_later_day_holds_today(line):
+    say = lambda answer, today=WINTER, page=("The Free plan has a limit of 5 projects.", line): too_early(answer, list(page), today, "", OWN)  # noqa: E731
+    assert say("The Free plan has a limit of 5 projects.") == []
+    assert "does not begin on that day" in say("From January 15, 2027, the Free plan has a limit of 5 projects.")[0]
+    assert say("From January 15, 2027, the Free plan no longer has a limit of 5 projects.") == []
+    assert "held only until a day that has passed" in say("The Free plan has a limit of 5 projects.", date(2027, 2, 1), (line,))[0]
+
+
+@pytest.mark.parametrize("line", [
+    "From January 15, 2027, you can no longer have more than 5 projects on the Free plan.", "From January 15, 2027, the Free plan no longer has 20 projects but 5 projects.", "From January 15, 2027, the limit of 20 projects on the Free plan is dropped to 5 projects.",
+    "The limit of 20 projects on the Free plan is replaced by a limit of 5 projects from January 15, 2027.", "From January 15, 2027, projects over the limit of 5 projects on the Free plan are removed.",
+])  # fmt: skip
+def test_a_limit_that_begins_beside_something_that_ends_still_waits(line):
+    assert "does not hold yet" in too_early("The Free plan has a limit of 5 projects.", [line], WINTER, "", OWN)[0]
+
+
+@pytest.mark.parametrize(("notice", "covers"), [
+    ("The new limits take effect on March 1, 2027.", True), ("The limits for Free accounts will take effect on March 1, 2027.", True), ("The request limits take effect on March 1, 2027.", True),
+    ("The new storage limits take effect on March 1, 2027.", False), ("The new limits for Pro accounts take effect on March 1, 2027.", False), ("New prices take effect on March 1, 2027.", False), ("The next trial begins on March 1, 2027.", False),
+])  # fmt: skip
+def test_a_notice_covers_only_what_it_speaks_of(notice, covers):
+    """And what is said about a covered limit is true whether the table shows today's or the new ones."""
+    say = lambda answer: too_early(answer, [notice, "Plan: Free. Request limit per hour: 100. Price: $20 per month."], WINTER, "", OWN)  # noqa: E731
+    found = say("The Free plan has a limit of 100 requests per hour.")
+    assert bool(found) is covers and say("The price of the Free plan is $20 per month.") == []
+    if covers:
+        assert "does not hold yet" not in found[0] and f'where statement 0 says "{notice.rstrip(".")}"' in found[0]
+        assert say("The Free plan has a limit of 100 requests per hour. New limits take effect on March 1, 2027.") == [] and say("From March 1, 2027, the Free plan has a limit of 100 requests per hour.") == []
+
+
+def test_a_notice_without_a_figure_puts_off_the_limits_on_its_page():
+    """Docker, January 2025: "The Docker Hub plan limits will take effect on March 1, 2025". The table below it says 40 an hour and names no day."""
+    pages = LIBRARIES["docker-hub"].lab("2025.1.21")
+    early = lambda answer, question="": too_early(answer, list(pages.statements()), pages.day, question, pages.names)  # noqa: E731
+    assert "will take effect on March 1, 2025" in early("A free Personal account is limited to 40 Docker Hub pulls per hour.")[0]
+    assert early("From March 1, 2025, a free Personal account is limited to 40 Docker Hub pulls per hour.") == []
+    for holds in ("Docker Pro includes 25,000 Docker Hub pulls per month.", "Docker Pro includes up to 5 GB of private repository storage.", "Docker Personal includes 1 private repository.",
+                  "Docker Team has an unlimited pull rate per hour.", "Docker Pro includes 200 Docker Build Cloud minutes per month."):  # fmt: skip
+        assert early(holds) == []
+    assert early("Your plan gives you 5000 image pulls per day.", "How many pulls does my Legacy Docker Pro plan have?") == []
+
+
 def test_a_price_for_a_million_is_not_the_price_of_one():
     line = "Standard: $0.30 per additional million requests"
     assert gate("Each additional request costs $0.30.", [line], "", Names(counted=(("request", "requests?"),)))
@@ -607,3 +933,83 @@ def test_things_the_service_never_named_are_still_counted():
 def test_a_service_named_like_an_address_may_be_named(answer, link):
     said = gate(answer, ["GitLab CI/CD: On GitLab.com the token lasts 15 minutes."], "", Names(brand=("GitLab.com", "GitLab")))
     assert any("holds a link" in x for x in said) is link
+
+
+@pytest.mark.parametrize(("answer", "changed", "silent"), [
+    ("Yes. Pro accounts have unlimited private repositories.", "The pages no longer state the 5 GB private repository storage allowance.", True),
+    ("Docker Team has no stated private storage allowance.", "The 50 GB allowance is gone, and no private storage amount is stated now.", True),
+    ("Docker Pro includes a base allocation of minutes. The pages no longer state the monthly amount.", "The 200 minutes are gone.", True),
+    ("The pages give no storage size for a private repository.", "The 2 GB allowance is gone.", True),
+    ("You can make 200 pulls per 6 hours.", "The pages no longer state 40 pulls per hour.", False),
+    ("Pulls are unlimited on Docker Business.", "The 1 million pulls per month allowance is gone.", False),
+])  # fmt: skip
+def test_a_page_that_gives_no_figure_any_more_does_not_make_the_answer_out_of_date(answer, changed, silent):
+    said = facts.Said(facts.Stated(answer=answer, because=[1], changed=changed), [{"page": "p", "under": "", "text": "A line."}], None, [], 1, 1)
+    message = facts.corrected(said, [{"page": "p", "under": "", "text": "An old line."}], "4 February 2025", "23 December 2026")
+    assert ("is no longer borne out by the page." in message) is silent and ("is out of date." in message) is not silent
+
+
+def test_whoever_loses_a_figure_learns_which_pages_were_read():
+    """Docker's plans page of today sends readers to a price page that is not among those we read."""
+    lines, old = [{"page": "p", "under": "", "text": "A line."}], [{"page": "p", "under": "", "text": "An old line."}]
+    say = lambda answer, **more: facts.corrected(facts.Said(facts.Stated(answer=answer, because=[1], changed="The 200 minutes are gone."), lines, None, [], 1, 1), old, "4 February 2025", "23 December 2026", where=("https://a.example/x/", "https://a.example/y/"), **more)  # noqa: E731
+    for more in ({}, {"part": "200 minutes"}):
+        assert say("The pages no longer state how many minutes Pro includes.", **more).endswith("Another page may still give the figure.\n\nYou can look for yourself: https://a.example/x/ and https://a.example/y/")
+        assert "Another page" not in say("Pro includes 300 minutes per month.", **more)
+
+
+def test_an_old_answer_that_names_a_limit_before_it_begins_is_not_settled(monkeypatch):
+    """The page of January 2025 gives 40 an hour, and says that the limits start on 1 March. Our own recorded example had missed that."""
+    pages = LIBRARIES["docker-hub"].lab("2025.1.21")
+    number = lambda words: next(i for i, s in enumerate(pages.statements()) if words in str(s))  # noqa: E731
+    lines = [number("Pull rate limit per hour: 40"), number("take effect on March 1, 2025")]
+
+    async def reply(what, rules, prompt, kind, *_):
+        said = prompt.split("<answer>\n")[1].split("\n</answer>")[0]
+        return tie.Found(because=lines, everything_is_said=True) if kind is tie.Found else tie.Parts(facts=[tie.Part(said=said, because=lines)])
+
+    monkeypatch.setattr(tie, "_ask", reply)
+    read = lambda answer, day: asyncio.run(tie.reading("How often can I pull?", answer, pages, day))  # noqa: E731
+    now, later = "With a free Docker Personal account you can pull 40 images per hour.", "From March 1, 2025, you can pull 40 images per hour with a free Docker Personal account."
+    early = read(now, date(2025, 2, 10))
+    assert early["standing"] == tie.UNSURE and early["why"] == 'The page also says "The Docker Hub plan limits will take effect on March 1, 2025". The answer leaves that out.'
+    assert read(now, date(2025, 3, 10))["standing"] == read(later, date(2025, 2, 10))["standing"] == tie.FINE, "from that day on it is so, and an answer that names the day was always right"
+
+
+def test_a_line_that_does_not_carry_a_claim_does_not_shield_it(monkeypatch):
+    """The model named one 429 line for "503" and the other one against it. That may not save the answer if the whole of it was found wrong too."""
+    pages = LIBRARIES["docker-hub"].lab("2025.1.21")
+    number = lambda words: next(i for i, s in enumerate(pages.statements()) if words in str(s))  # noqa: E731
+    limit, abuse = number("returns a 429 response code"), number("a simple 429 Too Many Requests")
+    question, answer = "Which response code means that we are over the pull limit?", "Docker Hub answers with a 503 response code when a pull is over the limit."
+    for against, standing in (([limit, abuse], tie.WRONG), ([], tie.UNSURE)):
+        async def reply(what, rules, prompt, kind, *_, against=against):
+            return tie.Found(against=against, problem="It is 429.", everything_is_said=False) if kind is tie.Found else tie.Parts(facts=[tie.Part(said=answer, because=[abuse], against=[limit])])
+
+        monkeypatch.setattr(tie, "_ask", reply)
+        assert asyncio.run(tie.reading(question, answer, pages))["standing"] == standing
+
+
+def test_the_made_up_answers_say_from_which_day_a_limit_holds():
+    pages, every = LIBRARIES["docker-hub"].lab("2025.1.21"), LIBRARIES["docker-hub"].lab("2025.1.21").statements()
+    for row in tie.read(LIBRARIES["docker-hub"].pages / "past-answers.csv"):
+        assert not too_early(row["answer"], list(every), max(pages.day, date.fromisoformat(row["date"])), row["question"], pages.names), row["person"]
+
+
+def test_a_rule_tells_the_second_model_which_figure_is_on_no_page(monkeypatch, pages):
+    """It sees a few lines, so it cannot know that something is gone from all of them, and it objected to sentences that were true."""
+    now, asked = pages[0], []
+    lines = [str(s) for s in now.statements()]
+    assert facts.gone_amounts("The Free plan includes 7 GB and 40 pulls per hour.", lines, now.names) == ["7 GB"]
+    assert facts.gone_amounts("It takes 7 GB, or 7168 MB.", [*lines, "Storage: 7168 MB."], now.names) == []
+    script(monkeypatch, ("search", {"words": "free pulls"}), ("stated", FREE | {"answer": "The Free plan allows 40 pulls per hour. The pages no longer state how much storage it includes.", "changed": "The 7 GB are gone."}))
+
+    async def second(question, *_):
+        asked.append(question)
+        return facts.Marks(supported=True, answers_it=True)
+
+    monkeypatch.setattr(facts, "mark", second)
+    gone = [{"page": "Limits", "under": "", "text": "The Free plan includes 7 GB."}]
+    asyncio.run(state("What do I get for free?", now, old="The Free plan includes 7 GB.", old_lines=gone))
+    asyncio.run(state("What do I get for free?", now))
+    assert "none of them gives 7 GB any more" in asked[0] and "A rule without AI" not in asked[-1]

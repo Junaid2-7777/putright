@@ -1,0 +1,384 @@
+{
+ "what": "42 messages Putright wrote in blind run 3 (Fly.io and Supabase, commit 8724e9e), judged by a fresh AI agent against today's pages. It did not know the product, its verdicts or its code. Texts are from public threads and are left out.",
+ "date": "2026-12-23",
+ "verdicts": [
+  {
+   "case": 3,
+   "service": "fly-io",
+   "putright": "corrected",
+   "untrue": "no",
+   "misleads": "no",
+   "verdict_right": "arguable",
+   "send": "with small edits"
+  },
+  {
+   "case": 4,
+   "service": "fly-io",
+   "putright": "corrected",
+   "untrue": "no",
+   "misleads": "yes",
+   "verdict_right": "arguable",
+   "send": "no"
+  },
+  {
+   "case": 7,
+   "service": "supabase",
+   "putright": "corrected",
+   "untrue": "no",
+   "misleads": "yes",
+   "verdict_right": "no",
+   "send": "no"
+  },
+  {
+   "case": 8,
+   "service": "fly-io",
+   "putright": "corrected",
+   "untrue": "no",
+   "misleads": "no",
+   "verdict_right": "yes",
+   "send": "yes"
+  },
+  {
+   "case": 9,
+   "service": "fly-io",
+   "putright": "same for them",
+   "untrue": "no",
+   "misleads": "no",
+   "verdict_right": "yes",
+   "send": "with small edits"
+  },
+  {
+   "case": 11,
+   "service": "supabase",
+   "putright": "confirmed",
+   "untrue": "no",
+   "misleads": "no",
+   "verdict_right": "yes",
+   "send": "yes"
+  },
+  {
+   "case": 12,
+   "service": "supabase",
+   "putright": "corrected",
+   "untrue": "yes",
+   "misleads": "yes",
+   "verdict_right": "yes",
+   "send": "with small edits"
+  },
+  {
+   "case": 14,
+   "service": "fly-io",
+   "putright": "corrected",
+   "untrue": "no",
+   "misleads": "yes",
+   "verdict_right": "no",
+   "send": "no"
+  },
+  {
+   "case": 19,
+   "service": "fly-io",
+   "putright": "corrected",
+   "untrue": "no",
+   "misleads": "yes",
+   "verdict_right": "yes",
+   "send": "with small edits"
+  },
+  {
+   "case": 22,
+   "service": "supabase",
+   "putright": "confirmed",
+   "untrue": "no",
+   "misleads": "no",
+   "verdict_right": "yes",
+   "send": "yes"
+  },
+  {
+   "case": 23,
+   "service": "fly-io",
+   "putright": "corrected",
+   "untrue": "no",
+   "misleads": "yes",
+   "verdict_right": "no",
+   "send": "no"
+  },
+  {
+   "case": 25,
+   "service": "supabase",
+   "putright": "confirmed",
+   "untrue": "no",
+   "misleads": "no",
+   "verdict_right": "yes",
+   "send": "with small edits"
+  },
+  {
+   "case": 28,
+   "service": "supabase",
+   "putright": "corrected",
+   "untrue": "no",
+   "misleads": "no",
+   "verdict_right": "yes",
+   "send": "with small edits"
+  },
+  {
+   "case": 29,
+   "service": "supabase",
+   "putright": "corrected",
+   "untrue": "no",
+   "misleads": "yes",
+   "verdict_right": "arguable",
+   "send": "with small edits"
+  },
+  {
+   "case": 32,
+   "service": "fly-io",
+   "putright": "corrected",
+   "untrue": "no",
+   "misleads": "yes",
+   "verdict_right": "yes",
+   "send": "with small edits"
+  },
+  {
+   "case": 34,
+   "service": "fly-io",
+   "putright": "taken back",
+   "untrue": "no",
+   "misleads": "yes",
+   "verdict_right": "no",
+   "send": "no"
+  },
+  {
+   "case": 36,
+   "service": "fly-io",
+   "putright": "corrected",
+   "untrue": "no",
+   "misleads": "no",
+   "verdict_right": "yes",
+   "send": "yes"
+  },
+  {
+   "case": 40,
+   "service": "supabase",
+   "putright": "confirmed",
+   "untrue": "no",
+   "misleads": "no",
+   "verdict_right": "yes",
+   "send": "yes"
+  },
+  {
+   "case": 41,
+   "service": "supabase",
+   "putright": "corrected",
+   "untrue": "no",
+   "misleads": "yes",
+   "verdict_right": "no",
+   "send": "no"
+  },
+  {
+   "case": 43,
+   "service": "supabase",
+   "putright": "corrected",
+   "untrue": "no",
+   "misleads": "yes",
+   "verdict_right": "no",
+   "send": "no"
+  },
+  {
+   "case": 47,
+   "service": "fly-io",
+   "putright": "corrected",
+   "untrue": "no",
+   "misleads": "yes",
+   "verdict_right": "arguable",
+   "send": "no"
+  },
+  {
+   "case": 48,
+   "service": "supabase",
+   "putright": "confirmed",
+   "untrue": "no",
+   "misleads": "no",
+   "verdict_right": "yes",
+   "send": "yes"
+  },
+  {
+   "case": 49,
+   "service": "fly-io",
+   "putright": "confirmed",
+   "untrue": "no",
+   "misleads": "yes",
+   "verdict_right": "no",
+   "send": "no"
+  },
+  {
+   "case": 50,
+   "service": "fly-io",
+   "putright": "same for them",
+   "untrue": "no",
+   "misleads": "yes",
+   "verdict_right": "arguable",
+   "send": "no"
+  },
+  {
+   "case": 54,
+   "service": "supabase",
+   "putright": "same for them",
+   "untrue": "no",
+   "misleads": "no",
+   "verdict_right": "yes",
+   "send": "with small edits"
+  },
+  {
+   "case": 66,
+   "service": "supabase",
+   "putright": "confirmed",
+   "untrue": "no",
+   "misleads": "no",
+   "verdict_right": "yes",
+   "send": "with small edits"
+  },
+  {
+   "case": 69,
+   "service": "supabase",
+   "putright": "corrected",
+   "untrue": "no",
+   "misleads": "yes",
+   "verdict_right": "no",
+   "send": "no"
+  },
+  {
+   "case": 70,
+   "service": "supabase",
+   "putright": "confirmed",
+   "untrue": "no",
+   "misleads": "no",
+   "verdict_right": "yes",
+   "send": "yes"
+  },
+  {
+   "case": 71,
+   "service": "fly-io",
+   "putright": "confirmed",
+   "untrue": "no",
+   "misleads": "no",
+   "verdict_right": "yes",
+   "send": "yes"
+  },
+  {
+   "case": 72,
+   "service": "fly-io",
+   "putright": "corrected",
+   "untrue": "no",
+   "misleads": "no",
+   "verdict_right": "arguable",
+   "send": "with small edits"
+  },
+  {
+   "case": 73,
+   "service": "fly-io",
+   "putright": "corrected",
+   "untrue": "no",
+   "misleads": "no",
+   "verdict_right": "yes",
+   "send": "with small edits"
+  },
+  {
+   "case": 76,
+   "service": "supabase",
+   "putright": "corrected",
+   "untrue": "no",
+   "misleads": "no",
+   "verdict_right": "yes",
+   "send": "yes"
+  },
+  {
+   "case": 79,
+   "service": "fly-io",
+   "putright": "corrected",
+   "untrue": "yes",
+   "misleads": "yes",
+   "verdict_right": "arguable",
+   "send": "no"
+  },
+  {
+   "case": 81,
+   "service": "fly-io",
+   "putright": "confirmed",
+   "untrue": "no",
+   "misleads": "no",
+   "verdict_right": "yes",
+   "send": "with small edits"
+  },
+  {
+   "case": 84,
+   "service": "fly-io",
+   "putright": "same for them",
+   "untrue": "no",
+   "misleads": "no",
+   "verdict_right": "yes",
+   "send": "yes"
+  },
+  {
+   "case": 86,
+   "service": "supabase",
+   "putright": "same for them",
+   "untrue": "no",
+   "misleads": "no",
+   "verdict_right": "yes",
+   "send": "yes"
+  },
+  {
+   "case": 90,
+   "service": "supabase",
+   "putright": "corrected",
+   "untrue": "no",
+   "misleads": "no",
+   "verdict_right": "yes",
+   "send": "yes"
+  },
+  {
+   "case": 93,
+   "service": "supabase",
+   "putright": "corrected",
+   "untrue": "no",
+   "misleads": "yes",
+   "verdict_right": "no",
+   "send": "no"
+  },
+  {
+   "case": 94,
+   "service": "fly-io",
+   "putright": "confirmed",
+   "untrue": "yes",
+   "misleads": "yes",
+   "verdict_right": "no",
+   "send": "no"
+  },
+  {
+   "case": 96,
+   "service": "supabase",
+   "putright": "same for them",
+   "untrue": "no",
+   "misleads": "no",
+   "verdict_right": "yes",
+   "send": "yes"
+  },
+  {
+   "case": 97,
+   "service": "fly-io",
+   "putright": "corrected",
+   "untrue": "no",
+   "misleads": "yes",
+   "verdict_right": "arguable",
+   "send": "no"
+  },
+  {
+   "case": 99,
+   "service": "supabase",
+   "putright": "corrected",
+   "untrue": "no",
+   "misleads": "yes",
+   "verdict_right": "no",
+   "send": "no"
+  }
+ ]
+}

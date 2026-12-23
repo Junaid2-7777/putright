@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 
 from .pages import Statement, _read
 from .review import _ask
+from .settings import NoKey
 from .watch import NoPage, fetch
 
 RULES = """You prepare a checker that compares answers with the published pages of one service. It needs the words of that service.
@@ -88,7 +89,10 @@ async def new_service(folder: Path, name: str, urls: list[str], today: date, get
         lines = _read(day)
         if not lines:
             raise NoPage("Nothing could be read from these pages.")
-        words = await propose(lines)
+        try:
+            words = await propose(lines)
+        except NoKey:  # the folder is of use without it: the words can be filled in by hand
+            words = None
         about = {"name": name, "example": words.example if words else "", "sources": sources, "words": checked(words, "\n".join(map(str, lines))) if words else {}}
         (folder / "service.json").write_text(json.dumps(about, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     except BaseException:

@@ -48,6 +48,7 @@ async def record() -> None:
     await every_broken_one(Release(about.lab(old), about.lab(old), about.releases[old], today))
     for row in store.rows("select id from repairs where status in ('repaired', 'taken back')"):
         store.approve(row["id"])
+    store.hand_out()  # the helpdesk of this made-up service collects them, as it would with the CSV from the desk
     release = Release(about.lab(old), about.lab(new), day, today)
     store.event("release", f"Release {new} arrived.")
     retest(store, release)

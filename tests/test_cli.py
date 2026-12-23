@@ -1,0 +1,118 @@
+"""The commands of the README, one after the other, on a computer that lacks something. No model, no network, no Docker."""
+import re
+import socket
+import sys
+from pathlib import Path
+
+import pytest
+
+from putright import cli, lab, settings, web
+
+ROOT = Path(__file__).parents[1]
+
+
+@pytest.fixture
+def putright(monkeypatch):
+    """Type one command. Nothing is really served."""
+    monkeypatch.setattr(web, "start_tracing", lambda: "nowhere")
+    monkeypatch.setattr(cli, "run", lambda *_: None)
+
+    def typed(*args):
+        monkeypatch.setattr(sys, "argv", ["putright", *map(str, args)])
+        cli.main()
+
+    return typed
+
+
+@pytest.fixture
+def no_key(monkeypatch):
+    for name in ("ADAPTION_API_KEY", "PUTRIGHT_BASE_URL", "PUTRIGHT_MODEL"):
+        monkeypatch.delenv(name, raising=False)
+
+
+def a_port():
+    with socket.create_server(("127.0.0.1", 0)) as s:
+        return s.getsockname()[1]
+
+
+def test_the_key_of_another_provider_is_never_sent(no_key, monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "a-key-of-somebody-else")
+    with pytest.raises(settings.NoKey, match="ADAPTION_API_KEY"):
+        settings.model()
+    for file in (ROOT / "src").rglob("*.py"):
+        assert "OPENAI_API_KEY" not in file.read_text(encoding="utf-8"), file
+
+
+def test_nothing_the_shell_holds_for_openai_goes_to_another_provider(monkeypatch):
+    """The client reads these by itself. The last one can hold a whole key. The request is only built, not sent."""
+    from openai._models import FinalRequestOptions
+
+    monkeypatch.setenv("ADAPTION_API_KEY", "ours")
+    for name, value in {"OPENAI_API_KEY": "theirs", "OPENAI_ADMIN_KEY": "theirs", "OPENAI_ORG_ID": "theirs", "OPENAI_PROJECT_ID": "theirs", "OPENAI_CUSTOM_HEADERS": "api-key: theirs\nAuthorization: Bearer theirs"}.items():
+        monkeypatch.setenv(name, value)
+    request = settings.model().client._build_request(FinalRequestOptions(method="post", url="/chat/completions", json_data={}))
+    assert request.headers["authorization"] == "Bearer ours" and not [name for name, value in request.headers.items() if "theirs" in value]
+
+
+def test_every_library_gets_a_ledger_of_its_own(putright, monkeypatch):
+    opened = []
+    monkeypatch.setattr(web, "create", lambda db, **more: opened.append((db, more["library"])) or type("App", (), {"state": type("S", (), {"desk_key": "k", "bot_key": "b"})})())
+    for name in ("docker-hub", "llama-index"):
+        putright("serve", "--library", name, "--port", a_port())
+    putright("serve", "--db", "mine.db", "--port", a_port())
+    assert opened == [(cli.ROOT / "putright-docker-hub.db", "docker-hub"), (cli.ROOT / "putright-llama-index.db", "llama-index"), (Path("mine.db"), "llama-index")]
+
+
+def test_a_second_demo_leaves_the_first_one_alone(putright, monkeypatch):
+    decided = []
+
+    def run(app, *_):
+        store = app.state.store
+        if not decided:
+            store.write("update repairs set approval='declined' where approval='waiting'")
+            decided.append(1)
+            putright("demo", "--port", a_port())  # while the first is still open
+            assert not store.rows("select 1 from repairs where approval='waiting'")
+        else:
+            decided.append(len(store.rows("select 1 from repairs where approval='waiting'")))
+
+    monkeypatch.setattr(cli, "run", run)
+    putright("demo", "--port", a_port())
+    assert decided == [1, 19], "every start shows all 19 decisions again"
+
+
+@pytest.mark.parametrize("command", ["demo", "serve"])
+def test_a_port_that_is_taken_is_named_before_anything_else(putright, monkeypatch, command):
+    monkeypatch.setattr(web, "create", lambda *_, **__: pytest.fail("a ledger was opened"))
+    with socket.create_server(("127.0.0.1", 0)) as s:
+        port = s.getsockname()[1]
+        with pytest.raises(SystemExit, match=f"Port {port} is in use.*--port {port + 1}"):
+            putright(command, "--port", port)
+
+
+def test_replay_without_docker_says_so(putright, monkeypatch):
+    monkeypatch.setattr(lab.shutil, "which", lambda _: None)
+    with pytest.raises(SystemExit, match="This needs Docker.*docker program was not found"):
+        putright("replay", "--package", "llama-index", "--before", "0.12.52", "--after", "0.13.0")
+
+
+def test_a_new_service_without_a_key_keeps_its_folder(no_key, putright, monkeypatch, tmp_path, capsys):
+    from putright import onboard
+
+    whole = onboard.new_service
+    page = "# Prices\n\nThe Free plan allows 10 exports per day.\n"
+    monkeypatch.setattr(onboard, "new_service", lambda folder, name, urls, today: whole(folder, name, urls, today, lambda _: page))
+    putright("new", tmp_path / "exporter", "--name", "Exporter", "https://example.com/prices")
+    said = capsys.readouterr().out
+    assert (tmp_path / "exporter" / "service.json").exists() and "ADAPTION_API_KEY" in said and 'Fill in "words"' in said
+
+
+def test_what_the_example_settings_point_to_exists():
+    text = (ROOT / ".env.example").read_text(encoding="utf-8")
+    for heading, file in re.findall(r'see "([^"]+)" in (\S+\.md)', text):
+        assert re.search(rf"(?m)^#+ .*{heading}", (ROOT / file).read_text(encoding="utf-8")), heading
+    assert ".cache/traces.jsonl" in text and "traces.jsonl" in (ROOT / "src/putright/tracing.py").read_text(encoding="utf-8")
+    code = "".join(f.read_text(encoding="utf-8") for f in [*(ROOT / "src").rglob("*.py"), *(ROOT / "scripts").rglob("*.py")])
+    for name in re.findall(r"(?m)^#? ?([A-Z][A-Z_]+)=", text):
+        assert name in code or name.startswith("FI_"), name
+

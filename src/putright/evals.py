@@ -45,7 +45,7 @@ def kit() -> Any:
         def compute_one(self, inputs):
             case = _cases[inputs.context]
             wrong = loose(inputs.response, case["lines"], case["question"], case["names"])
-            return {"output": float(not wrong), "reason": "; ".join(wrong) or "Every number, unit and name stands in the lines."}
+            return {"output": float(not wrong), "reason": "; ".join(wrong) or "Every number, unit and name was compared with the lines and the question, without an objection."}
 
     class SecondOpinion(BaseMetric[HallucinationInput]):
         """What the second model said while the repair was made. Nothing is asked again."""

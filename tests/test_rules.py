@@ -37,12 +37,22 @@ def test_who_hears_about_it(change, action):
 
 
 def test_the_reason_says_when_in_plain_words():
-    assert decide(status="broken", repaired=True, answered=date(2026, 12, 22), today=date(2026, 12, 22), thread_open=True, same_for_them="Still 400 ms.") == Decision(QUIET, "The page changed, but not for this person. Still 400 ms.")
+    assert decide(status="broken", repaired=True, answered=date(2026, 12, 22), today=date(2026, 12, 22), thread_open=True, same_for_them="Still 400 ms.") == Decision(QUIET, "A second model compared the old answer with the new one, and says that the change does not matter to this person: Still 400 ms.")
     over = lambda **more: decide(status="broken", repaired=False, taken_back=True, answered=date(2025, 1, 28), today=date(2026, 12, 23), thread_open=True, **more).action  # noqa: E731
     assert over() == TELL and over(only_a_past_day=True) == QUIET
     said = lambda day: decide(status="broken", repaired=True, answered=date(2026, 12, day), today=date(2026, 12, 22), thread_open=True).reason  # noqa: E731
     assert "from today" in said(22) and "from 1 day ago" in said(21) and "from 5 days ago" in said(17)
     assert "from today" in said(23)  # a visitor whose clock is ahead
+
+
+def test_a_reason_is_true_of_what_happened():
+    """An open conversation is one reason for code that fails, for lines that are gone and for a page that says something else."""
+    say = lambda **more: decide(status="broken", repaired=True, answered=date(2025, 7, 20), today=TODAY, thread_open=True, **more).reason  # noqa: E731
+    assert say() == "The conversation is still open, and the answer from 10 days ago fails on this release."
+    assert say(broke="a line under the answer from {ago} is not on the pages of 1 June") == "The conversation is still open, and a line under the answer from 10 days ago is not on the pages of 1 June."
+    assert "told" not in say(still_true=True), "the answer on record may be a correction that nobody was told"
+    assert "reworded" not in say(still_true=True), "a person may have doubted an answer whose page never changed"
+    assert "still works" not in say(stays_on_old=True), "nobody has tested it there again"
 
 
 def test_only_library_imports_are_collected():

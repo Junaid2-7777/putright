@@ -9,7 +9,11 @@ from pathlib import Path
 
 from packaging.version import Version
 
+from .decide import QUIET
 from .fact_gate import numbers
+
+STAYS = "This person said they stay on the old release."  # the same words as in decide.py
+COLUMNS = ("number", "person", "question", "message", "approved", "repair", "collected")  # of the file for the helpdesk, and of the list for a bot
 
 SCHEMA = """
 create table if not exists answers(
@@ -24,7 +28,7 @@ create table if not exists repairs(
   proof text not null default '{}', steps text not null default '[]', action text not null default '', action_reason text not null default '',
   approval text not null default 'waiting', at text not null, unique(answer, after_release));
 create table if not exists deliveries(
-  id integer primary key, repair integer not null unique references repairs(id), person text not null, message text not null, sent text not null, seen text, reply text);
+  id integer primary key, repair integer not null unique references repairs(id), person text not null, message text not null, sent text not null, seen text, reply text, collected text);
 create table if not exists events(id integer primary key, at text not null, kind text not null, answer text, text text not null);
 create table if not exists settings(key text primary key, value text not null);
 """
@@ -38,6 +42,22 @@ def now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
+def replaces(later: dict, earlier: dict) -> bool:
+    """The proofs of two repairs of one answer. After a confirmation the earlier message is still right, and after a correction of another part of a long answer as well."""
+    if later.get("still_true") or later.get("same_for_them"):
+        return False
+    if not later.get("parts") or not earlier.get("parts"):
+        return True
+    return not earlier.get("taken_back") and earlier["parts"][-1]["said"] not in [p["said"] for p in later["parts"]]
+
+
+def overtaken(repair: dict | sqlite3.Row) -> str:
+    """Why a repair comes too late, or nothing. now_on and mended say what its answer stands on."""
+    if repair["mended"] and Version(repair["after_release"]) < Version(repair["now_on"]):
+        return f"A person has already approved a repair of this answer for a later release, {repair['now_on']}."
+    return ""
+
+
 class Store:
     def __init__(self, path: Path | str = ":memory:"):
         self.lock = threading.RLock()
@@ -47,6 +67,10 @@ class Store:
         self.db.executescript(SCHEMA)
         if "closed" not in {c["name"] for c in self.db.execute("pragma table_info(answers)")}:  # a ledger from before this was kept
             self.db.execute("alter table answers add column closed text")
+        if "collected" not in {c["name"] for c in self.db.execute("pragma table_info(deliveries)")}:
+            with self.db:
+                self.db.execute("alter table deliveries add column collected text")
+                self.db.execute("update deliveries set collected=''")  # nobody wrote down whether these were
 
     def write(self, sql: str, *args) -> int:
         with self.lock, self.db:
@@ -82,8 +106,8 @@ class Store:
                 raise KeyError(repair)
             if row["status"] not in ("repaired", "taken back"):
                 raise ValueError("only a proven repair can be approved, or taking the answer back")
-            if row["approval"] == "waiting" and row["mended"] and Version(row["after_release"]) < Version(row["now_on"]):
-                raise ValueError(f"this answer was already corrected for a later release, {row['now_on']}")
+            if row["approval"] == "waiting" and (why := overtaken(row)):
+                raise ValueError(why)
             if row["approval"] != "waiting":
                 return dict(row)
             text = message if message is not None else row["message"]
@@ -101,20 +125,36 @@ class Store:
                 self.db.execute("update answers set check_kind='pages', check_data=? where id=?", (json.dumps({"lines": proof.get("watched", proof["lines"])} | {k: proof[k] for k in ("taken_back", "parts", "unchecked") if proof.get(k)}), row["answer"]))
             elif "imports" in proof:
                 self.db.execute("update answers set check_kind='imports', check_data=? where id=?", (json.dumps({"imports": proof["imports"]}), row["answer"]))
-            if row["action"] == "tell" and row["source"] != "history" and not row["stays_on_old"]:
+            if row["action"] == "tell" and row["source"] != "history" and row["stays_on_old"]:  # they said so after this was written
+                self.db.execute("update repairs set action=?, action_reason=? where id=?", (QUIET, STAYS, repair))
+            elif row["action"] == "tell" and row["source"] != "history":
                 self.db.execute("insert or ignore into deliveries(repair,person,message,sent) values(?,?,?,?)", (repair, row["person"], text, now()))
-            self.db.execute("insert into events(at,kind,answer,text) values(?,?,?,?)", (now(), "approved", row["answer"], "A person approved the correction."))
+            self.db.execute("insert into events(at,kind,answer,text) values(?,?,?,?)", (now(), "approved", row["answer"], "A person approved taking an answer back." if row["status"] == "taken back" else "A person confirmed an answer." if proof.get("still_true") else "A person approved the correction."))
             return dict(self.db.execute("select * from repairs where id=?", (repair,)).fetchone())
 
     def decline(self, repair: int) -> None:
         self.write("update repairs set approval='declined' where id=? and approval='waiting'", repair)
 
     def outbox(self) -> list[dict]:
-        """Approved corrections for people this program has no page for. The desk hands them over as a file."""
-        return self.rows("select d.id as number, d.person, a.question, d.message, d.sent as approved, r.id as repair from deliveries d join repairs r on r.id=d.repair join answers a on a.id=r.answer where a.source='file' order by d.id")
+        """Approved corrections for people this program has no page for, as long as they hold. One that a later page broke waits for the next decision, and one that was replaced or taken back is gone.
+        collected: when the bot or the file first took it along. None if neither did yet."""
+        rows, here = self.rows("select d.id as number, d.person, a.question, d.message, d.sent as approved, r.id as repair, case d.collected when '' then 'unknown' else d.collected end as collected, r.answer, r.proof from deliveries d join repairs r on r.id=d.repair join answers a on a.id=r.answer where a.source='file' and a.status not in ('broken', 'already broken') order by d.id"), self.get("release")
+        later = lambda row: self.rows("select proof from repairs where answer=? and id>? and (approval='approved' or approval='waiting' and after_release=?)", row["answer"], row["repair"], here)  # noqa: E731
+        return [row for row in rows if not any(replaces(json.loads(n["proof"]), json.loads(row["proof"])) for n in later(row))]
+
+    def hand_out(self, after: int = 0) -> list[dict]:
+        """What a bot or a helpdesk takes along. It is written down, because only then may a later message say "later I corrected it".
+        In what it returns, collected is from before this call: None says that a row goes out for the first time."""
+        with self.lock, self.db:
+            for row in self.outbox():  # one that was held back while the bot moved on. The bot asks for higher numbers only, so it gets one
+                if row["collected"] is None and row["number"] <= after:
+                    self.db.execute("update deliveries set id=(select max(max(id), ?)+1 from deliveries) where id=?", (after, row["number"]))
+            rows = [row for row in self.outbox() if row["number"] > after]
+            self.db.executemany("update deliveries set collected=? where id=? and coalesce(collected, '')=''", [(now(), row["number"]) for row in rows])
+        return [{k: row[k] for k in COLUMNS} for row in rows]
 
     def inbox(self, person: str) -> list[dict]:
-        return self.rows("select d.*, r.answer from deliveries d join repairs r on r.id=d.repair where d.person=? order by d.id", person)
+        return self.rows("select d.*, r.answer, r.status from deliveries d join repairs r on r.id=d.repair where d.person=? order by d.sent, d.id", person)
 
     def seen(self, delivery: int, person: str) -> None:
         self.write("update deliveries set seen=? where id=? and person=? and seen is null", now(), delivery, person)

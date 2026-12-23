@@ -11,7 +11,7 @@ import unicodedata
 from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import date
-from functools import cached_property
+from functools import cache, cached_property, lru_cache
 from itertools import combinations
 
 ONES = {w: n for n, w in enumerate("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(), 1)}
@@ -25,7 +25,8 @@ MONTHS = "January|February|March|April|May|June|July|August|September|October|No
 DATE = re.compile(rf"\b(?:(\d+)(?:st|nd|rd|th)? (?:of )?)?({MONTHS})\b(?: (\d{{1,2}})(?:st|nd|rd|th)?\b)?(?:,? (\d{{4}}))?")
 SECONDS = {"millisecond": 0.001, "second": 1, "minute": 60, "hour": 3600, "day": 86400, "week": 604800, "month": 2592000, "year": 31536000}
 KILOBYTES = {"KB": 1, "KiB": 1.024, "MB": 1e3, "MiB": 1048.576, "GB": 1e6, "GiB": 1073741.824, "TB": 1e9}
-UNITS = {"millisecond": "milliseconds?", "USD": "USD", "EUR": "euros?|EUR", "GBP": "pounds?|GBP", "MiB": "MiB", "KiB": "KiB", "GiB": "GiB", "user": "users?|members?|seats?|people", **{x: x for x in ("KB", "MB", "GB", "TB")}, **{x: f"{x}s?" for x in TIMES.split("|")}}
+UNITS = {"millisecond": "milliseconds?", "USD": "USD", "EUR": "euros?|EUR", "GBP": "pounds?|GBP", "INR": "rupees?|INR", "MiB": "MiB", "KiB": "KiB", "GiB": "GiB", "user": "users?|members?|seats?|people", **{x: x for x in ("KB", "MB", "GB", "TB")}, **{x: f"{x}s?" for x in TIMES.split("|")}}
+MONEY = {"$": "USD", "€": "EUR", "£": "GBP", "₹": "INR"}
 
 STEPS = {"millisecond": (1000, "second"), "second": (60, "minute"), "minute": (60, "hour"), "hour": (24, "day"), "month": (12, "year")}
 
@@ -45,7 +46,7 @@ SAME = [(re.compile(pattern, re.I), put) for pattern, put in [
     (r"n['’]t\b|(?<=can)not\b", " not"),
     (r"\b(?:not|without|no|never) (?:\w+ )?(?:sign\w*|log\w*)[ -]?in\b|\b(?:without|no) (?:an? )?(?:\w+ )?account\b|\banonymous\w*|\bnot authenticated\b", "unauthenticated"),
     (r"\b(?:no|not \w+) more than\b", "up to"),
-    (r"\b(?:no|without|not have)(?: an?| any)? ((?:[\w-]+ ){0,6}?)(?:limits?|restrictions?)\b", r"unlimited \1"),
+    (r"\b(?:no|without|not have)(?: an?| any)? ((?:[\w-]+ ){0,6}?)(?:limits?|restrictions?)\b(?! of \d)", r"unlimited \1"),  # "no longer a limit of 5" may mean one of 20
     (r"\blimits? (?:are|is) removed\b|\bnot limited\b", "unlimited"),
     (r"\b(hour|week|month|year)ly\b", r"per \1"),
     (r"\bas (?:many|much) ((?:[\w-]+ ){0,3}?)as (?:you|they|we|I) (?:like|want|need|wish)\b", r"unlimited \1"),
@@ -67,6 +68,7 @@ SAME = [(re.compile(pattern, re.I), put) for pattern, put in [
     (r"(?<=\d)[ -]?([kmgt])bytes?\b", lambda m: f" {m[1].upper()}B"),
     (r"\$ ?(\d+(?:\.\d+)?)(?: ?(?:USD|dollars?)\b)?", r"\1 USD"),
     (r"(?<=\d) ?dollars?\b", " USD"),
+    *((rf"{sign} ?(\d+(?:\.\d+)?)|(?<![\w.])(\d+(?:\.\d+)?) ?{sign}", lambda m, code=code: f"{m[1] or m[2]} {code}") for sign, code in MONEY.items() if sign != "$"),
     (r"/mo\b", "/month"),
     (r"/mins?\b", "/minute"),
     (r"/secs?\b", "/second"),
@@ -133,7 +135,7 @@ NAMES: ContextVar[Names] = ContextVar("the words of the service whose answer is 
 
 # Claims without a number. A sentence about the same plan has to say it in the second words, or in the same ones where those are empty.
 CLAIMS = [
-    (r"\b(?:costs?|charge[ds]?|bill(?:ed|s)?|fees?|pays?)\b", r"\b(?:cost|charge|bill|fee|pay)|\bUSD\b"),
+    (r"\b(?:costs?|charge[ds]?|bill(?:ed|s)?|fees?|pays?)\b", r"\b(?:cost|charge|bill|fee|pay)|\b(?:USD|EUR|GBP|INR)\b"),
     (r"\b(?:discontinued|retired|cancell?ed|no longer (?:available|offered|sold))\b", r"discontinued|retired|cancell?ed|no longer"),
     (r"\b(?:refund|reimburse|compensat|guarantee|promise)\w*", ""),
     (r"\b(?:twice|thrice|half|double|triple|quadruple)\w*|\btimes (?:as|more)\b|\w+fold\b|\bthe same (?=(?:as|for|on|with|amount|number|limit)\b)|\bthe same(?=[.,;]|$)", ""),
@@ -145,15 +147,24 @@ WEIGHED = re.compile(r"\b(?:not|no|if|when|over|above|beyond|exceed\w*|under|bel
 BEGINS = re.compile(r"\b(?:start|begin|takes? effect|comes? into force|as of|effective|(?:apply|applies|valid|in force) from)", re.I)
 ENDS = re.compile(r"\b(?:until|before|ends?|expires?|between)\b", re.I)
 FLOOR = re.compile(r"\b(?:at least|a minimum of|no less than|no fewer than|(?:(?:allow|give|get|include|offer|have|ha|cover|need)s?|(?:can|may)(?: \w+)?) (?:you )?(?:more than|over|fewer than|less than|under)) $", re.I)
+BEGINNING = r"takes? effect|comes? into (?:force|effect)|go(?:es)? into effect"
 STARTING = re.compile(rf"(?:^|: )(?:Starting|As of|From) (?:{DATE.pattern})")
+OPENING = re.compile(rf"(?:^|: )(?:Starting|Beginning|Effective|As of|From|After)(?: on)? (?:{DATE.pattern})")
+LATER = re.compile(rf"(?:\b(?:[Ss]tarting|[Bb]eginning|[Ee]ffective|[Aa]s of|[Ff]rom|{BEGINNING})(?: on)?|\b(?:[Oo]n|After)) (?:{DATE.pattern})")
+UNTIL = re.compile(rf"\b[Uu]ntil (?:{DATE.pattern})")
+NOTICE = re.compile(rf"(?:^|[:.] )([^:.]+?) (?:(?:will|shall) )?(?:{BEGINNING}|starts?|begins?|appl(?:y|ies))(?: on| from)? (?:{DATE.pattern})")
+NOT_LATER = re.compile(r"\b(?:legacy|old|current|currently|today|now|until|previous|previously)\b", re.I)
 OLDER = r"(?:legacy|old|older|former|previous|earlier|grandfathered|original|discontinued)"
 OLD, EXAMPLE = re.compile(r"\b(?:legacy|old)\b", re.I), re.compile(r"\b(?:previous|above|following|this) example\b|(?:^|: |^# )Example\b|\bestimated costs?\b", re.I)
 CLAUSE = re.compile(r"(?<=[.!?;:]) |,? (?:while|whereas|but)\b ")
 LINK = re.compile(r"https?://|www\.|\w\.(?:com|io|org|net|dev|sh|co|app)\b|\bdot (?:com|io|org|net|dev)\b", re.I)
 
 
+EURO = re.compile(r"(?<![\w.,])([1-9]\d{0,2}(?:\.\d{3})+|\d+)(,\d\d)?(?= ?(?:€|euros?\b|EUR\b))", re.I)  # 1.500 € and 19,99 €, as pages write it that put the sign last
+
+
 def figures(text: str) -> str:
-    """The text with every number in one form: 1M, 1,000,000, "a million", 1e6 and full-width digits all become 1000000."""
+    """The text with every number in one form: 1M, 1,000,000, "a million", 1e6 and full-width digits all become 1000000. $3.836 is no 3,836: one dot separates thousands only in 10.000."""
 
     def spelled(m: re.Match) -> str:
         whole = part = 0
@@ -170,15 +181,21 @@ def figures(text: str) -> str:
         value = float(re.sub(r"[.,_'](?=\d{3}(?!\d))", "", m[1]) + (m[2] or "")) * SIZES.get((m[3] or "").lower(), 1)
         return f"{value:g}" if value < 1e5 else str(int(value))
 
+    text = EURO.sub(lambda m: m[1].replace(".", "") + (m[2] or "").replace(",", "."), text)
     text = "".join(c if c.isascii() or not c.isnumeric() else f"{unicodedata.numeric(c):g}" if c.isdecimal() else f" {unicodedata.numeric(c):g}" for c in text)
-    text = re.sub(r"(?<![\w.])(0(?=\.)|\d+(?:[.,_']\d{3}(?!\d))*)(\.\d+|e\+?\d\b)?(?:[ -]?(k|m|thousand|million|hundred|dozen)\b)?", written, text, flags=re.I)
+    text = re.sub(r"(?<![\w.])(0(?=\.)|\d{1,3}(?:\.\d{3}(?!\d)){2,}|\d{1,3}\.000(?!\d)|\d+(?:[,_']\d{3}(?!\d))*)(\.\d+|e\+?\d\b)?(?:[ -]?(k|m|thousand|million|hundred|dozen)\b)?", written, text, flags=re.I)
     text = re.sub(r"\b(?:no|any|each|every|this|that|the|more than) one\b|\bone\b(?: (?:of|more|thing|that|which|who|is|runs)\b|(?![ -]\w))", " ", text, flags=re.I)  # nothing is counted here
     return re.sub(rf"\b(?:{SPELLED})(?:(?:[ -]|(?<=hundred) and |(?<=thousand) and )(?:{SPELLED}))*\b", spelled, text, flags=re.I)
 
 
 def wording(text: str) -> str:
+    return _worded(text, NAMES.get())
+
+
+@lru_cache(maxsize=20_000)  # the same lines of a page are read again for every answer
+def _worded(text: str, names: Names) -> str:
     text = figures(spelled_out(re.sub(r"(?<![\d.,])(\d{1,3})(?:[\u00a0\u202f](?=\d{3}\b)| (?=000\b))", r"\1,", text)))  # "10 000 MB" is not 0 MB
-    for pattern, put in NAMES.get().same:
+    for pattern, put in names.same:
         text = pattern.sub(put, text)
     return text
 
@@ -216,7 +233,7 @@ def dated(answer: str, text: str) -> bool:
 
 def shares(text: str) -> list[set[str]]:
     """What a limit counts for: the words after "per" or "for each", unless that is a time."""
-    return [set(re.findall(r"\w+", m[1].lower())) for m in re.finditer(r"(?:\b(?:per|for each|for every)[ -]|(?:(?<=\d)|(?<=USD))/ ?)(?!\d)((?:\w+ ?){1,3})", RATE.sub(" ", wording(text)), re.I)]
+    return [set(re.findall(r"\w+", m[1].lower())) for m in re.finditer(r"(?:\b(?:per|for each|for every)[ -]|(?:(?<=\d)|(?<=USD|EUR|GBP|INR))/ ?)(?!\d)((?:\w+ ?){1,3})", RATE.sub(" ", wording(text)), re.I)]
 
 
 def stems(text: str) -> set[str]:
@@ -226,9 +243,14 @@ def stems(text: str) -> set[str]:
 
 def who(text: str) -> list[tuple[int, int, frozenset[str]]]:
     """Every plan or kind of user the text names, in order, with its place."""
-    found = sorted(((m.start(), m.end(), kinds) for pattern, kinds in NAMES.get().who for m in pattern.finditer(text)), key=lambda x: x[:2])
+    return list(_named(text, NAMES.get()))
+
+
+@lru_cache(maxsize=20_000)
+def _named(text: str, names: Names) -> tuple[tuple[int, int, frozenset[str]], ...]:
+    found = sorted(((m.start(), m.end(), kinds) for pattern, kinds in names.who for m in pattern.finditer(text)), key=lambda x: x[:2])
     found = [x for x in found if not any(len(y[2]) == 1 and y[0] <= x[0] and x[1] <= y[1] and y[:2] != x[:2] for y in found)]  # in "Pro+" and "Team Plus" there is no Pro and no Team
-    return [x for x in found if len(x[2]) == 1 or not any(len(y[2]) == 1 and y[0] < x[1] and x[0] < y[1] and x[0] >= y[0] for y in found)]
+    return tuple(x for x in found if len(x[2]) == 1 or not any(len(y[2]) == 1 and y[0] < x[1] and x[0] < y[1] and x[0] >= y[0] for y in found))
 
 
 def nameless(text: str) -> str:
@@ -350,6 +372,17 @@ def claims(clause: str) -> list[Claim]:
     return sorted([*out, *lengths], key=lambda c: c.at)  # "arrives within 5 days" is a claim of its own, "100 pulls within 5 days" is one with its rate
 
 
+_SAME_HALF = r"(?:(?!\b(?:and|but|while|although)\b)[^,;()])*"  # "never pay extra and get unlimited pulls" denies nothing about the pulls
+NOT_ENDLESS = re.compile(rf"\b(?:not|never|no longer|nor)\b{_SAME_HALF}\bunlimited\b|\bwithout (?:\w+ )?unlimited\b|\bunlimited\b{_SAME_HALF}\b(?:not|never|no longer) (?:\w+ )?(?:included|available|offered|allowed|supported|part)\b", re.I)
+WAS = r"\b(?:(?:was|were)(?: (?:only|just|limited to|up to|at|about))*|(?:previously|formerly|used to)(?: (?!(?:now|and|but|is|are)\b)[^\W\d][\w-]*){0,4}?)"  # "was raised to 10" is what it is now
+SPEAKS_OF_THEN = re.compile(r"\b(?:was|were|previously|formerly|used to|before|no longer|instead)\b", re.I)
+ABOUT_THE_PAGE = re.compile(r"\bonly (?:appears?|occurs?|shows? up|mentioned|(?:in|as|for) an example)\b|\b(?:appears?|occurs?|shows? up|(?:is|are) mentioned) (?:\w+ ){0,2}(?:only|nowhere|just)\b|\bnowhere (?:else )?(?:on|in) the pages?\b", re.I)
+NO_SUBJECT = {"dollar", "usd", "euro", "eur", "pound", "gbp", "rupe", "inr", "month", "hour", "minut", "second", "year", "week", "day", "per", "plan", "every", "each", "allow", "includ", "get", "giv", "same", "appli", "apply", "hold"}
+
+
+PRICE_TALK = stems("price cost pay how much what does do would will was the you now today current currently still only just instead before from until since start account subscription tier user")
+
+
 def carriers(claim: Claim, statements: list[list[Cell]], said: str = "") -> list[Cell]:
     """The cells that say it. Of a table row only those count whose column has the words around the number, and only if the row is about something the answer or the question names."""
     out = []
@@ -382,6 +415,17 @@ def readings(clause: str, said: list[Claim], before: list[frozenset[str]]) -> li
     return [left, right, *([one_by_one] if len(one_by_one) == len(said) else [])]
 
 
+def _its_price(claim: Claim, cell: Cell, clause: str, question: str) -> bool:
+    """"Plan: Pro. Price: $25" is what the plan costs, and nothing else. A setup fee, an add-on or one more seat is another thing, whether the row, the heading, the answer or the question names it."""
+    clause = DATE.sub(" ", clause)
+    plain = lambda text: stems(nameless(text)) - NO_SUBJECT <= PRICE_TALK  # noqa: E731
+    named = who(clause)
+    if not plain(clause) or not plain(question) and not (named and re.fullmatch(rf"\W*(?:(?:the|an?|your|our|now|today|currently|from|since|until|starting|as|of)\W+)*{NAMES.get().branded}", clause[: named[0][0]], re.I)):
+        return False  # "The Pro plan costs $25" is true whatever they asked. "On Pro it costs $25" is not, if they asked about a static address
+    column, row = stems(cell.column) - NO_SUBJECT, stems(nameless(re.split(r"(?<=[.;]) ", cell.whole)[0])) - NO_SUBJECT
+    return claim.unit in MONEY.values() and bool(column) and column <= {"pric", "cost"} and row <= {"pric", "cost", "tier", "subscription", "compar", "limit", "overview"}
+
+
 def unproven(claim: Claim, kinds: frozenset[str], statements: list[list[Cell]], clause: str, answer: str, question: str) -> str:
     """Why the statements do not say this number of these people, or nothing."""
     found = carriers(claim, statements, f"{answer} {question}")
@@ -399,6 +443,13 @@ def unproven(claim: Claim, kinds: frozenset[str], statements: list[list[Cell]], 
     if others and max(map(fits, others)) > max(map(fits, found)):
         return f'the statement that fits "{what}" best gives another number'
     everything = f"{answer} {question}"
+    subject = stems(nameless(clause if len(stems(nameless(clause)) - NO_SUBJECT) > 2 else everything)) - NO_SUBJECT  # "$1 of credit" does not follow from "Wildcard certificates: $1/mo"
+    if subject and all((here := stems(nameless(c.whole)) - NO_SUBJECT) and not subject & here and not _its_price(claim, c, clause, question) for c in found):
+        return f'"{what}" stands in "{found[0].whole.strip()[:80]}", and this sentence does not say what it is in the words of that line'
+    if claim.value == "unlimited" and all(bool(NOT_ENDLESS.search(c.text)) != bool(NOT_ENDLESS.search(clause)) for c in found):
+        return f'only one of the two denies "unlimited": the page says "{found[0].whole.strip()[:80]}"'
+    if all(re.search(rf"{WAS} {re.escape(claim.value)}\b", c.text, re.I) for c in found) and not SPEAKS_OF_THEN.search(clause):
+        return f'"{what}" is what it was before'
     if all("unauthenticated" in c.about for c in found) and "unauthenticated" not in everything.lower():
         return f'"{what}" holds for people who are not signed in. Say so'
     if all("legacy" in c.whole.lower() and "upgrade" not in c.whole.lower() for c in found) and not OLD.search(everything):
@@ -420,11 +471,14 @@ def unproven(claim: Claim, kinds: frozenset[str], statements: list[list[Cell]], 
         return f'"{what}" is not the default, {usual[0][1]} is'
     if all(usual) and not re.search(r"\bdefault", answer, re.I) and all(m[1] == claim.value for m in usual):
         return f'"{what}" is only the default. Say so'
-    starts = [STARTING.search(c.whole) for c in found]
-    if all(starts) and not any(dated(answer, s[0]) for s in starts):
+    starts = [STARTING.search(c.whole) for c in found if not _ending(claim, c)]
+    if starts and all(starts) and not any(dated(answer, s[0]) for s in starts):
         return f'"{what}" holds from a day on. Say from which: {starts[0][0].removeprefix(": ")}'
     if all(re.search(rf"\bfrom {claim.value}\b", c.text) for c in found) and not re.search(rf"\bfrom {claim.value}\b|\b(?:was|were|used to|before|instead)\b", clause, re.I):
-        return f'"{what}" is what it was before the change'
+        if all(re.search(rf"\bfrom {claim.value}\b.*?\bto \d|\b(?:up|down|went|cut|(?:lower|rais|increas|reduc|decreas|chang|dropp?)\w*)\b[^.;]*?\bfrom {claim.value}\b", c.text, re.I) for c in found):
+            return f'"{what}" is what it was before the change'
+        if not re.search(r"\b(?:start|begin|at least|minimum|or more)", clause, re.I):
+            return f'"{what}" is only where it starts: the page says "from". Say so'
     if re.search(rf"\bfrom {claim.value}\b", clause, re.I) and all(re.search(r"\bfrom \d", c.text) and not re.search(rf"\bfrom {claim.value}\b", c.text) for c in found):
         return f'"{what}" is what it became, not what it was'
     return ""
@@ -511,7 +565,9 @@ def _loose(answer: str, lines: list[str], question: str) -> list[str]:
         out.append(f'no statement counts per "{", ".join(extra)}"')
     if re.search(r"\bnever\b", said, re.I) and not re.search(r"\b(?:never|not?|unlimited)\b", given, re.I):
         out.append('"never" does not follow from the statements')
-    known = {w.lower().rstrip("s") for w in re.findall(r"[A-Za-z][\w-]*", ' '.join(lines))} | {"i", "a", "you", "ip"} | {w.lower().rstrip("s") for w in NAMES.get().brand}
+    if m := ABOUT_THE_PAGE.search(said):  # "100 appears only in an example" was untrue: another line of the page gave it to people who are not signed in
+        out.append(f'"{m[0]}" is a claim about all of the pages, and a few statements cannot bear it out. Leave it out')
+    known = {w.lower().rstrip("s") for w in re.findall(r"[A-Za-z][\w-]*", ' '.join(lines))} | {"i", "a", "you", "ip", *map(str.lower, MONEY.values())} | {w.lower().rstrip("s") for w in NAMES.get().brand}
     named = {w for w in re.findall(r"(?<![.!?:] )(?<!^)(?<!\n)\b([A-Z][\w-]*)", spelled_out(answer)) if w.lower().rstrip("s") not in known}
     if named:
         out.append(f"the answer names {', '.join(sorted(named))}, which the statements do not")
@@ -530,6 +586,17 @@ def _loose(answer: str, lines: list[str], question: str) -> list[str]:
 def loosely(text: str) -> str:
     """People write MB for MiB."""
     return re.sub(r"\b([KMG])iB\b", r"\1B", text)
+
+
+def gone_amounts(text: str, lines: list[str], names: Names | None = None) -> list[str]:
+    """The amounts of the text that no line gives, for any plan or thing: "2 GB". A reader who sees a few lines cannot know that, and this has read them all."""
+    token = NAMES.set(names or Names())
+    try:
+        amounts = [(claim, clause) for clause in CLAUSE.split(wording(loosely(text))) for claim in claims(clause) if claim.unit and claim.value != "unlimited"]
+        rows = [piece for line in lines for c in cells(loosely(line)) for piece in c.by_plan()] if amounts else []
+        return list(dict.fromkeys(f"{claim.value} {claim.unit}" for claim, clause in amounts if not any(gives(claim, clause, c) for c in rows)))
+    finally:
+        NAMES.reset(token)
 
 
 def same_amounts(text: str, lines: list[str], names: Names | None = None, most: int = 12) -> list[int]:
@@ -648,23 +715,104 @@ def narrower(said: str, before: list[str], now: list[str], question: str = "", n
         NAMES.reset(token)
 
 
-def too_early(answer: str, every: list[str], today: date, question: str = "", names: Names | None = None) -> list[str]:
-    """A number that another line of the page gives only from a later day on. The table row an answer stands on may not say so."""
+# Words around an amount that say it is gone from that day on: "will no longer include 5 GB", "the limit of 5 projects is removed", "5 GB grow to 10 GB".
+# What is not in these lists counts as an amount that begins, and the answer is asked to name the day.
+_GAP, _SHORT_GAP = (rf"(?: (?!(?:{stop})\b)[^\W\d][\w-]*){{0,5}} $" for stop in (r"and|but|over|above|beyond|than|exceed\w*", r"and|but|over|above|beyond|than|exceed\w*|with|by|for|after|within"))
+_ENDING = r"end(?:s|ed)?|expires?|stops?|ceases?|lapses?|go(?:es)? away|(?:is|are|was|were|be|been|being|gets?)(?: \w+)? (?:removed|lifted|dropped|ended|retired|discontinued|withdrawn|abolished|replaced|scrapped|cancell?ed|phased out)(?! to\b)"
+_CHANGING = r"(?:grow|ris|increas|go|mov|drop|fall|chang|rais|lower|cut|reduc|decreas|replac|upgrad|switch|becom)\w*(?: \w+){0,2}? (?:to|by|with|into)(?: \w+){0,2}? \d+"
+STOPS_BEFORE = re.compile(rf"\b(?:(?:no longer|not (?:be |also )?(?:limited|capped|restricted|appl|includ|offer|cost|have|get|give|allow|provide|cover|come|available)\w*){_GAP}|(?:remove|lift|drop|end|retire|discontinue|withdraw|abolish|replace|scrap|cancel)s?{_SHORT_GAP})", re.I)
+STOPS_AFTER = re.compile(rf"^(?:(?!, |; | (?:and|but|while|whereas|or) (?!\d)).)*?\b(?:no longer|not (?:be )?(?:appl|includ|offer|available)\w*|{_ENDING}|{_CHANGING})\b", re.I)
+STAYS = re.compile(rf"\b(?:keep|continue|remain|stay)s?{_SHORT_GAP}", re.I)
+
+
+def _stops(text: str, at: int, value: str) -> bool:
+    """Does the sentence say that this amount ends, and not that it begins? "Images over 5 GB are removed" begins a limit of 5 GB."""
+    before, after = text[:at], text[at + len(value) :]
+    return bool(STOPS_BEFORE.search(before) or STOPS_AFTER.search(after) and not re.search(r"\b(?:for|after|over|above|beyond|than|within|exceed\w*)(?: (?:the|a|this) limit of)? $", before, re.I))
+
+
+def _spots(claim: Claim, text: str) -> list[int]:
+    return [x.start() for x in VALUE.finditer(_undated(text)) if x[0].lower() == claim.value]
+
+
+def _ending(claim: Claim, cell: Cell) -> bool:
+    text = _undated(cell.text)
+    return bool(at := _spots(claim, cell.text)) and all(_stops(text, x, claim.value) for x in at)
+
+
+def _undated(text: str) -> str:
+    return DATE.sub(lambda d: " " * len(d[0]), text)  # the 1 of "April 1" is no amount
+
+
+def too_early(answer: str, every: list, today: date, question: str = "", names: Names | None = None) -> list[str]:
+    """An amount that the page gives only from a later day on, or gave only until a day that has passed. The table row an answer stands on may not say so.
+    every: the statements of all pages. today: the day of the pages."""
     token = NAMES.set(names or Names())
     try:
-        out, before = [], [kinds for *_, kinds in who(wording(question))] or [frozenset()]
-        later = [(n, line, m) for n, line in enumerate(every) if (m := STARTING.search(line)) and (day := written_day(dates(m[0])[0], today)) and day > today and not dated(f"{answer} {question}", m[0])]
-        for clause in CLAUSE.split(wording(answer)) if later else ():
+        out, before, said = [], [kinds for *_, kinds in who(wording(question))] or [frozenset()], f"{answer} {question}"
+        lines = [spelled_out(str(x)) for x in every]
+        row = cache(lambda n: cells(lines[n]))
+        ahead = lambda m: (day := written_day(dates(m[0])[-1], today)) and day > today and not dated(said, m[0])  # noqa: E731
+        over = lambda m: (written := dates(m[0])[-1])[2] and (day := written_day(written, today)) and (day < today if written[1] else (day.year, day.month) < (today.year, today.month)) and not dated(said, m[0])  # noqa: E731  "until March 2025" is not over in March
+        days = [(n, m) for n, x in enumerate(lines) for m in LATER.finditer(x)]
+        later, ended = list(dict.fromkeys(n for n, m in days if ahead(m))), [n for n, x in enumerate(lines) if any(map(over, UNTIL.finditer(x))) or any(over(m) for i, m in days if i == n)]
+        told = [] if OLD.search(said) else [(n, m) for n, x in enumerate(lines) for m in NOTICE.finditer(x) if ahead(m) and not numbers(DATE.sub(" ", m[0]))]
+        for clause in CLAUSE.split(wording(answer)) if days or ended or told else ():
             named = [kinds for *_, kinds in groups(clause)] or before
             for claim in (c for c in claims(clause) if c.unit):
-                for n, line, m in later:
-                    if any((claim.near or not rates(c.text)) and (not c.about or any(c.about & kinds for kinds in named)) for c in carriers(claim, [cells(line)])):
-                        out.append(f'"{claim.value} {claim.unit}" does not hold yet: statement {n} says "{m[0].removeprefix(": ")}". Say so, and name that statement too')
-                        break
+                giving = lambda n, claim=claim, named=named: [c for c in carriers(claim, [row(n)]) if (claim.near or not rates(c.text)) and (not c.about or any(c.about & kinds for kinds in named))]  # noqa: E731
+                done = lambda n, c, claim=claim: _put_off(claim, "", c, over, UNTIL) or any(over(m) for x, m in days if x == n) and _ending(claim, c)  # noqa: E731
+                what = f"{claim.value} {claim.unit}"
+                if found := next(((n, day) for n in later for c in giving(n) if (day := _put_off(claim, lines[n], c, ahead))), None):
+                    out.append(f'"{what}" does not hold yet: statement {found[0]} says "{found[1]}". Say so, and name that statement too')
+                elif claim.value != "unlimited" and (found := next(((n, m) for n, m in told for i, x in enumerate(lines) if _same_page(every, n, i) and re.search(r"\blimit", x, re.I) and not NOT_LATER.search(x)
+                                                                    for c in giving(i) if _meant(m[1], c)), None)):  # fmt: skip
+                    out.append(f'"{what}" is a limit on the page where statement {found[0]} says "{found[1][0].lstrip(":. ")}". Say that as well, and name that statement too')
+                elif found := next((lines[n] for n, m in days if LATER.search(clause) and dated(clause, m[0]) for c in giving(n) if _ending(claim, c) and not any(_stops(_undated(clause), x, claim.value) for x in _spots(claim, clause))), None):
+                    out.append(f'"{what}" does not begin on that day: the page says "{found.strip()[:120]}"')
+                elif ended and not SPEAKS_OF_THEN.search(clause) and any(done(n, c) for n in ended for c in giving(n)) and all(done(n, c) for n in range(len(lines)) for c in giving(n)):
+                    out.append(f'"{what}" held only until a day that has passed')
             before = named
         return list(dict.fromkeys(out))
     finally:
         NAMES.reset(token)
+
+
+ANY_LIMIT = stems("the our these all new updated following usage rate limits account plan user subscription tier customer")  # "the new usage limits" are all of them, "the storage limits" are not
+
+
+def _meant(subject: str, cell: Cell) -> bool:
+    """Is this cell one of "the plan limits" that a notice speaks of? "The storage limits" are no pull limits, and those for Team accounts are not the ones of Pro.
+    Prices are left out: a page that announces new ones often still shows today's."""
+    words, plans = stems(nameless(subject)) - NO_SUBJECT, frozenset().union(*(kinds for *_, kinds in who(subject)))
+    return "limit" in words and "limit" in stems(cell.column or cell.text) and words - ANY_LIMIT <= stems(cell.whole) and (not plans or bool(plans & cell.about))
+
+
+def _same_page(every: list, one: int, other: int) -> bool:
+    return getattr(every[one], "page", "") == getattr(every[other], "page", "")
+
+
+def _put_off(claim: Claim, line: str, cell: Cell, when, words: re.Pattern = LATER) -> str:
+    """The day that this amount waits for, or that it ended on, in the page's words. A day at the start of the line holds for all of it, and one at the start of a sentence for
+    the sentence. Elsewhere it holds for what comes after it in its clause, or else for the last amount before it: "$20 now and $25 from January 15"."""
+    held_then = lambda text, at: re.search(r"\b(?:instead of|rather than|not|from) $", text[:at]) or words is LATER and (STAYS.search(text[:at]) or _stops(_undated(text), at, claim.value))  # noqa: E731  in "from $20 to $25" the 20 is what holds until then
+    if (m := OPENING.search(line)) and when(m) and not re.search(r"\b(?:until|currently|today)\b", cell.text, re.I):
+        return "" if all(held_then(cell.text, at) for at in _spots(claim, cell.text)) else m[0].removeprefix(": ")
+    for i, text in enumerate([cell.text, *re.split(r"(?<=,) (?=and |but |while |whereas )", cell.text)]):
+        for m in filter(when, words.finditer(text)):
+            if (first := not text[: m.start()].split(": ")[-1].strip()) != (i == 0):
+                continue
+            there = [x for x in claims(text) if x.unit == claim.unit] or [x for x in claims(text) if not x.unit]
+            before, after = [x for x in there if x.at < m.start()][-1:], [x for x in there if x.at >= m.end()]
+            if words is UNTIL:
+                held = after[:1] if first else before
+            else:
+                held = there if first else after or before
+            if m[0][:3].lower() == "on " and not first:
+                held = [x for x in held if text[: x.at].endswith(" to ")]  # "goes up to $25 on January 15", but not "the trial of 30 days ends on"
+            if any(x.value == claim.value and not held_then(text, x.at) for x in held):
+                return m[0]
+    return ""
 
 
 def written_day(written: tuple[str, str, str], today: date) -> date | None:
@@ -698,6 +846,8 @@ def gives(claim: Claim, clause: str, cell: Cell) -> bool | None:
     slack = 0.1 if re.search(r"\b(?:about|around|roughly|approximately|nearly|almost)\b", clause, re.I) else 0.03  # 0.5 GB for 512 MB is not wrong
     near = lambda x, y: abs(x - y) <= slack * max(x, y)  # noqa: E731
     mine, often = claim.direct and _span(claim.direct), [_span(rate) for rate in rates(cell.text)]
+    if often and not there and claim.unit in SECONDS and re.search(r"\bevery $", clause[: claim.at], re.I):  # "every 24 hours" is "daily"
+        return any(near(float(claim.value) * SECONDS[claim.unit], x) for x in often)
     if claim.value == "unlimited" or endless and not there:
         if not there and not endless or mine and often and not any(near(mine, x) for x in often):
             return None

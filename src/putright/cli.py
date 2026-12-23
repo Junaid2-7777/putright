@@ -4,12 +4,15 @@ from __future__ import annotations
 import argparse
 import asyncio
 import contextlib
+import errno
 import json
 import os
 import shutil
+import socket
+import tempfile
 from pathlib import Path
 
-from .lab import Lab
+from .lab import Lab, LabDown, LabError
 from .libraries import LIBRARIES, from_pages
 from .replay import load, replay
 
@@ -24,6 +27,15 @@ def lab(package: str, version: str, also: tuple[str, ...] = ()) -> Lab:
     if package == "langchain":
         extras = ("langchain-community", "langchain-classic") if version.startswith("1.") else ("langchain-community",)
     return Lab(package, IMPORT_ROOTS.get(package, package.replace("-", "_")), version, (*extras, *also)).ready()
+
+
+def free(host: str, port: int) -> None:
+    """Asked before anything else is started or copied."""
+    try:
+        socket.create_server((host, port), family=socket.AF_INET6 if ":" in host else socket.AF_INET).close()
+    except OSError as why:
+        if why.errno == errno.EADDRINUSE:
+            raise SystemExit(f"Port {port} is in use, perhaps by another Putright. Choose another one, for example --port {port + 1}.") from why
 
 
 def run(app, host: str, port: int, say: str) -> None:
@@ -57,7 +69,7 @@ def main() -> None:
     page = commands.add_parser("serve", help="run the question page and the operator desk")
     page.add_argument("--port", type=int, default=8017)
     page.add_argument("--host", default="127.0.0.1")
-    page.add_argument("--db", type=Path, default=ROOT / "putright.db")
+    page.add_argument("--db", type=Path, help="the ledger. If you leave it out, it is putright-NAME.db in the project folder, one for each library or service")
     page.add_argument("--library", choices=list(LIBRARIES), default="llama-index")
     page.add_argument("--trajectdb", metavar="URL", help="keep every agent run in this TrajectDB, for example http://127.0.0.1:4318")
     page.add_argument("--pages", type=Path, metavar="FOLDER", help="your own service: a folder with service.json and one folder of Markdown pages for each day they changed")
@@ -90,9 +102,14 @@ def main() -> None:
 
     if args.command == "new":
         from .onboard import new_service
+        from .settings import model
         from .store import today
         from .watch import NoPage
 
+        try:
+            model()
+        except RuntimeError as missing:
+            print(f"{missing} Without it, no model can propose the words of your service.")
         try:
             about = asyncio.run(new_service(args.folder, args.name, args.url, today()))
         except NoPage as why:
@@ -102,10 +119,11 @@ def main() -> None:
             print("A model proposed these words, and the ones that are not on the pages were removed. Read them once: the gate uses them to tell plans and limits apart.")
             print(json.dumps(about["words"], indent=1, ensure_ascii=False))
         else:
-            print("No model could be reached, so the gate cannot tell plans apart yet. Fill in \"words\", as in data/pages/docker-hub/service.json.")
+            print("No model proposed the words of this service, so the gate cannot tell its plans apart yet. Fill in \"words\", as in data/pages/docker-hub/service.json.")
         print(f"Change them in {args.folder / 'service.json'}. Then:\n  putright serve --pages {args.folder} --look-every 6")
 
     if args.command == "demo":
+        free(args.host, args.port)
         what = "A recorded run: 24 made-up answers met Docker's real page of January 2025, then the one of 23 December 2026. No model is asked now."
         if args.public:
             from .showcase import Showcase
@@ -113,13 +131,15 @@ def main() -> None:
             return run(Showcase(ROOT / "data" / "demo.db", ROOT / "data" / "demo-traces.jsonl"), args.host, args.port, f"{what}\nEvery browser gets its own copy: http://{args.host}:{args.port}/")
         from .web import create
 
-        copy = ROOT / ".cache" / "demo.db"
-        copy.parent.mkdir(exist_ok=True)
-        shutil.copyfile(ROOT / "data" / "demo.db", copy)  # so that every start shows the same
-        app = create(copy, library="demo", traces=ROOT / "data" / "demo-traces.jsonl", recorded=True)
-        run(app, args.host, args.port, f"{what}\nDesk  http://{args.host}:{args.port}/desk?key={app.state.desk_key}")
+        with tempfile.TemporaryDirectory(prefix="putright-demo-", ignore_cleanup_errors=True) as folder:  # every start shows the same, and never touches one that is still open
+            app = create(shutil.copyfile(ROOT / "data" / "demo.db", Path(folder) / "demo.db"), library="demo", traces=ROOT / "data" / "demo-traces.jsonl", recorded=True)
+            try:
+                run(app, args.host, args.port, f"{what}\nDesk  http://{args.host}:{args.port}/desk?key={app.state.desk_key}")
+            finally:
+                app.state.store.db.close()
 
     if args.command == "serve":
+        free(args.host, args.port)
         if args.trajectdb:
             os.environ["TRAJECTDB_URL"] = args.trajectdb
 
@@ -129,11 +149,12 @@ def main() -> None:
         try:
             model()
         except RuntimeError as missing:
-            print(f"{missing} Without it, questions and agent repairs fail. The rest works.")
+            print(f"{missing} Without it no question can be answered, no past answer read and nothing repaired by the agent. For a look without a key: putright demo")
 
         if args.pages:
             args.library = args.pages.resolve().name
             LIBRARIES[args.library] = from_pages(args.pages)
+        args.db = args.db or ROOT / f"putright-{args.library}.db"  # a ledger belongs to one library
         app = create(args.db, history=not args.no_history, library=args.library, answers=args.answers, look_every=args.look_every, open_desk=args.open_desk)
         run(app, args.host, args.port, f"Questions  http://{args.host}:{args.port}/\nDesk       http://{args.host}:{args.port}/desk?key={app.state.desk_key}\nThe desk link is for the operator only.\nYour bot   POST http://{args.host}:{args.port}/api/answers with the header x-bot-key: {app.state.bot_key}")
 
@@ -141,7 +162,10 @@ def main() -> None:
         answers = [a for path in args.answers for a in load(path)]
         if args.given_before:
             answers = [a for a in answers if a["date"] < args.given_before]
-        shift = replay(answers, lab(args.package, args.before, tuple(args.also)), lab(args.package, args.after, tuple(args.also)))
+        try:
+            shift = replay(answers, lab(args.package, args.before, tuple(args.also)), lab(args.package, args.after, tuple(args.also)))
+        except (LabDown, LabError, OSError) as why:
+            raise SystemExit(f"This needs Docker, and the test lab could not be used: {why}") from why
         print(f"{args.package} {args.before} -> {args.after}: {len(answers)} stored answers")
         print(f"  still fine       {shift.still_fine}")
         print(f"  broken by this   {len(shift.broke)}")

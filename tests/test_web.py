@@ -93,7 +93,7 @@ def test_a_new_release_waits_for_open_decisions(app):
     mine = ask(app)["answers"][0]["id"]
     app.app.state.store.write("insert into repairs(answer,before_release,after_release,method,status,code,message,reason,proof,steps,action,action_reason,at) values(?,'0','0.3.27','agent','repaired','x','m','','{}','[]','tell','','2026')", mine)
     found = app.post("/api/release", json={"version": "1.0.0"})
-    assert found.status_code == 409 and "wait for your decision" in found.json()["detail"]
+    assert found.status_code == 409 and found.json()["detail"] == "1 repair still waits for your decision. Approve or decline it first."
     assert app.post("/api/release", json={"version": "0.3.27"}).status_code == 400
 
 
@@ -175,7 +175,7 @@ def test_the_trace_of_an_answer(app, tmp_path):
         return json.dumps({"name": name, "context": {"trace_id": "0xa1", "span_id": span}, "parent_id": parent, "start_time": f"2026-12-23T01:00:0{start}Z", "end_time": f"2026-12-23T01:00:0{end}Z",
                            "status": {"status_code": "OK"}, "attributes": {"gen_ai.span.kind": kind} | more.pop("attributes", {}), "events": more.pop("events", [])})  # fmt: skip
 
-    score = {"name": "gen_ai.evaluation.result", "attributes": {"gen_ai.evaluation.name": "repair_proven", "gen_ai.evaluation.score.label": "pass", "gen_ai.evaluation.explanation": "It ran."}}
+    score = {"name": "gen_ai.evaluation.result", "attributes": {"gen_ai.evaluation.name": "repair_proof", "gen_ai.evaluation.score.label": "pass", "gen_ai.evaluation.explanation": "It ran."}}
     file = tmp_path / "t.jsonl"
     file.write_text("\n".join([
         line("ChatCompletion", "LLM", "0x2", "0x1", "1", "3", attributes={"gen_ai.request.model": "m", "gen_ai.usage.input_tokens": 10, "gen_ai.usage.output_tokens": 5, "output.value": "hello"}),
@@ -185,7 +185,7 @@ def test_the_trace_of_an_answer(app, tmp_path):
     (run,) = waterfall("ans-1", file)
     assert (run["seconds"], run["model_calls"], run["tokens"]) == (4.0, 1, 15)
     assert [(s["name"], s["depth"], s["at"], s["seconds"]) for s in run["steps"]] == [("put right one answer", 0, 0.0, 4.0), ("Model call", 1, 1.0, 2.0)]
-    assert run["steps"][0]["scores"] == [{"name": "repair_proven", "passed": True, "why": "It ran."}]
+    assert run["steps"][0]["scores"] == [{"name": "repair_proof", "passed": True, "why": "It ran."}]
     assert waterfall('"', file) == waterfall("ans-9", file) == waterfall("ans-1", tmp_path / "none.jsonl") == []
 
 
@@ -265,6 +265,11 @@ def test_the_recorded_run_opens_without_a_key(monkeypatch, tmp_path):
         assert len(reads("")["people"]) == 24 and reads(told["person"])["answers"][0]["corrections"] == []
         client.post(f"/api/approve/{told['id']}", json={}).raise_for_status()
         assert reads(told["person"])["who"] == told["person"] and len(reads(told["person"])["answers"][0]["corrections"]) == 1
+        assert not reads(told["person"])["answers"][0]["corrections"][0]["by_script"], "a person approved this one"
+        assert reads("")["changed"] == len({r["answer"] for r in ledger.rows("select answer from results where release=? and verdict='broken'", desk["release"])}) == 19, "the start page counts the answers whose lines are gone, and says no more than that"
+        quiet = next(r for r in desk["repairs"] if r["action"] == "correct quietly" and r["approval"] == "waiting")
+        client.post(f"/api/approve/{quiet['id']}", json={}).raise_for_status()
+        assert "The page, as it stood on" in reads(quiet["person"])["answers"][0]["quiet"]["message"] and not any(d["repair"] == quiet["id"] for d in reads(quiet["person"])["answers"][0]["corrections"])
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js")

@@ -13,8 +13,8 @@ if TYPE_CHECKING:
 
 
 def opening(package: str, version: str, on: str, again: bool) -> str:
-    """again: this person already got a correction of that answer, so the code that broke is the corrected one."""
-    return f"On {on} I gave you code, and later I corrected it. The corrected code no longer works on {package} {version}." if again else f"On {on} I gave you code that no longer works on {package} {version}."
+    """again: this person already got a correction of that answer, so the code that broke is the corrected one. Nobody claims here that it ever worked: they may name any release."""
+    return f"On {on} I gave you code, and later I corrected it. The corrected code does not work on {package} {version}." if again else f"On {on} I gave you code that does not work on {package} {version}."
 
 
 def careful(code: str, question: str) -> list[str]:
@@ -39,8 +39,8 @@ def moved(package: str, version: str, moves: list[Move], code: str, on: str, ran
 
 def withdrawn(package: str, version: str, gone: list[str], on: str, again: bool = False) -> str:
     """For an answer that broke and could not be repaired. No model wrote a word of it."""
-    removed = f"{package} {version} removed {', '.join(f'`{name}`' for name in gone[:8])}, which that code needs." if gone else "It fails there in my test."
-    return "\n\n".join([f"{opening(package, version, on, again)} {removed}", f"I looked for something to put in its place and could not prove anything, so I have no new code for you. Please do not use the old code on {version}.", staying(version)])
+    why = f"It needs {', '.join(f'`{name}`' for name in gone[:8])}, which {'do' if len(gone) > 1 else 'does'} not work in that release." if gone else "It fails there in my test."  # some names are still there, and only raise an error
+    return "\n\n".join([f"{opening(package, version, on, again)} {why}", f"I looked for something to put in its place and could not prove anything, so I have no new code for you. Please do not use the old code on {version}.", staying(version)])
 
 
 def _is_code(text: str) -> bool:
@@ -95,7 +95,8 @@ def tested(version: str, real_replies: int, model_calls: int = 1) -> str:
 
 
 def staying(version: str) -> str:
-    return f"This break comes with {version}. If you stay on your current version, you do not need to change anything for it."
+    """An earlier release may have broken it already, and the person may use an older one than the answer was made for."""
+    return f"This is about {version}. If your code still works on the version you have, you do not need to change anything for it."
 
 
 def rewritten(package: str, version: str, explanation: str, lost: str, code: str, on: str, extra: list[str] = (), real_replies: int = 0, model_calls: int = 1, again: bool = False) -> str:

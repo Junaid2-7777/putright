@@ -18,8 +18,8 @@
     <h1>Ask about <span id="library">this library</span>.<br>If the answer stops being true, you will hear from us.</h1>
   </section>
   <section class="opening shown" id="shown" hidden>
-    <h1>A support bot gave <span id="gave"></span> answers.<br>Then Docker changed its page, and <span id="changed"></span> of them no longer held.</h1>
-    <p>The people are made up. The pages and the corrections are real. This copy is yours alone, so try it: approve a correction as the operator, then read it here as the person who asked.</p>
+    <h1>We wrote <span id="gave"></span> answers that a support bot could have given. <span id="wrong"></span> were wrong from the start and were corrected. Then Docker changed its page, and the lines under <span id="changed"></span> of the <span id="all"></span> were gone.</h1>
+    <p>The people and their old answers are made up. The pages and the corrections are real. This copy is yours alone, so try it: approve a correction as the operator, then read it here as the person who asked.</p>
     <p><a class="button" href="/desk">Open the operator's desk</a></p>
   </section>
   <section class="recorded" id="recorded" hidden>
@@ -53,8 +53,8 @@ function answerCard(a, isNew) {
   if (last) {
     const box = el('details', 'past'), past = prose(a.body, codeOf(last.message), 'gone')
     box.append(el('summary', '', `What I told you on ${day(a.answered)}`), past)
-    for (const d of a.corrections.slice(0, -1)) box.append(el('p', 'note', `Then I corrected it on ${day(d.sent)}`), prose(d.message, codeOf(last.message), 'gone'))
-    card.append(slip(last.message, codeOf(older), family, `Approved by a person, ${day(last.sent)}`), box)
+    for (const d of a.corrections.slice(0, -1)) box.append(el('p', 'note', `Then I ${d.status === 'taken back' ? 'took it back' : 'corrected it'} on ${day(d.sent)}`), prose(d.message, codeOf(last.message), 'gone'))
+    card.append(slip(last.message, codeOf(older), family, last.by_script ? `Approved by the script that made this recording, ${day(last.sent)}` : `Approved by a person, ${day(last.sent)}`, last.status === 'taken back' ? 'Taken back' : 'Correction'), ...(a.quiet?.id > last.repair ? since(a.quiet) : []), box)
     return card
   }
   const box = el('section', 'answer'), text = prose(a.body), foot = el('div', 'after')
@@ -64,18 +64,26 @@ function answerCard(a, isNew) {
   stay.type = 'checkbox'; stay.checked = !!a.stays_on_old
   stay.onchange = async () => { problem.textContent = ''; try { await send('/api/stay/' + a.id) } catch (e) { stay.checked = !stay.checked; problem.textContent = e.message } }
   label.append(stay, `I am staying on ${a.release}. Do not message me when a newer release breaks this.`)
-  foot.append(...(me.pages ? [] : [label]), problem, me.recorded ? '' : a.reported ? el('p', 'note', 'You said this did not work. We are testing it again, and a person will look at the result.') : reportForm(a))
+  foot.append(...(me.pages ? [] : [label]), problem, me.recorded ? '' : a.reported ? el('p', 'note', a.testing ? 'You said this did not work. We are testing it again, and a person will look at the result.' : 'You said this did not work. Your report went to the operator.') : a.looked_into ? el('p', 'note', `We have already looked into this answer on the pages of ${dated(me.release)}.`) : reportForm(a))
   box.append(text, ...(me.recorded ? [] : [foot])); card.append(box)
+  if (a.quiet) card.append(...since(a.quiet))
   return card
+}
+/* What was decided on the desk without a message to this person */
+function since(quiet) {
+  const now = el('details', 'past'), did = quiet.status === 'taken back' ? 'Taken back' : quiet.still_true ? 'Confirmed' : 'Corrected'
+  now.append(el('summary', '', 'What the bot has on record since'), linked(prose(quiet.message)))
+  return [el('p', 'note', `${did} on the desk, and this person got no message about it. ${quiet.why.replace(/ (The stored answer|It) is (corrected|taken back), and nobody is messaged\./, '')}`), now]
 }
 function reportForm(a) {
   const box = el('details'), form = el('form'), note = el('textarea'), pick = el('select'), problem = el('p', 'problem'), go = el('button', 'plain', 'Send report')
   note.required = true; note.minLength = 3; note.maxLength = 1000; note.rows = 2
   const what = el('label', '', 'What happened? An error message helps.'), which = el('label', '', 'Your release ')
-  pick.append(...me.releases.map(v => { const o = el('option', '', v); o.selected = v === a.release; return o }))
+  pick.append(...me.releases.map(v => { const o = el('option', '', v); o.value = v; o.selected = v === a.release; return o }))
   what.append(note); which.append(pick)
-  const row = el('div', 'row'); row.append(which, go); form.append(what, row, problem); problem.setAttribute('role', 'alert')
-  form.onsubmit = async event => { event.preventDefault(); go.disabled = true; problem.textContent = ''; try { await send('/api/failed/' + a.id, {note: note.value, version: pick.value}); await refresh() } catch (e) { problem.textContent = e.message } go.disabled = false }
+  const row = el('div', 'row'); row.append(...(me.pages ? [] : [which]), go); form.append(what, row, problem); problem.setAttribute('role', 'alert')  // everybody reads the same page, the one in use
+  form.onsubmit = async event => { event.preventDefault(); go.disabled = true; problem.textContent = ''; try { await send('/api/failed/' + a.id, {note: note.value, ...(me.pages ? {} : {version: pick.value})}); await refresh() } catch (e) { problem.textContent = e.message } go.disabled = false }
+  if (me.public) form.prepend(el('p', 'note', 'This is a public demonstration: anyone can read what you write here.'))
   box.append(el('summary', '', me.pages ? 'This is not right' : 'This did not work for me'), form)
   return box
 }
@@ -98,7 +106,7 @@ async function refresh() {
   me = await get('/api/me' + location.search)
   $('to-desk').hidden = !me.operator
   if (me.recorded) {
-    $('shown').hidden = !me.own_copy; $('gave').textContent = $('many').textContent = me.people.length; $('changed').textContent = me.changed
+    $('shown').hidden = !me.own_copy; $('gave').textContent = $('all').textContent = $('many').textContent = me.people.length; $('wrong').textContent = me.wrong; $('changed').textContent = me.changed
     $('recorded').hidden = false; $('form').hidden = true
     if (!$('who').children.length) $('who').append(...me.people.map(p => { const o = el('option', '', `${p.person}: ${p.question}`); o.value = p.person; o.selected = p.person === me.who; return o }))
   }
@@ -123,7 +131,7 @@ async function refresh() {
     const node = i.state ? waitingCard(i) : answerCard(i, isNew), news = loaded && (!had || corrected > had.corrected)
     had ? had.node.replaceWith(node) : $('thread').append(node)
     drawn.set(i.id, {key, node, corrected, n: i.n, sent: i.corrections?.at(-1)?.sent || '', moved: news ? ++moves : had?.moved || 0, waits: i.state === 'working', question: i.question})
-    if (isNew) { document.title = 'A correction for you'; $('news').textContent = 'A correction has arrived for: ' + i.question }
+    if (isNew) { document.title = 'News about your answer'; $('news').textContent = 'There is news about the answer to: ' + i.question }
     else if (had?.waits && i.state !== 'working') $('news').textContent = i.state ? i.reason : 'Your answer is ready.'
     if (isNew && loaded && !document.activeElement.matches('textarea,select')) requestAnimationFrame(() => scrollTo({top: 0, behavior: 'smooth'}))
   }

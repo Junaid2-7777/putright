@@ -15,11 +15,11 @@ from datetime import date
 
 from . import evals
 from .decide import QUIET, TELL, Decision, decide
-from .facts import correct
+from .facts import correct, in_words
 from .lab import Lab, LabDown, LabError
 from .message import around, moved, rewritten, withdrawn
 from .moves import Move, find_move, look_ahead
-from .pages import Pages, day_of
+from .pages import Pages
 from .proof import Rejected, prove
 from .repair import STOPPED, Case, Outcome, Repaired, fresh_start, repair, worded
 from .review import review, set_exam
@@ -29,6 +29,7 @@ from .snippets import answer_imports, code_blocks, imports
 from .store import Store, now
 from .tie import FINE as STANDS
 from .tie import WRONG, NoReply, reading
+from .tie import around as lines_near
 from .tracing import span
 
 BROKEN, FINE, UNKNOWN = "broken", "fine", "unknown"
@@ -50,8 +51,6 @@ def check_answer(answer: dict, lab: Lab | Pages, known: dict | None = None) -> t
     if answer["check_kind"] == "pages":
         if check.get("standing", STANDS) != STANDS:  # it never stood on the page, so a new version of the page did not break it
             return check["standing"], {"gone": [], "lines": check["lines"], "error": check["why"]}
-        if check.get("by_hand", lab.version) != lab.version and not lab.missing(check["lines"]):
-            return UNKNOWN, {"gone": [], "lines": [], "error": f"A person read it beside the pages of {day_of(check['by_hand'])} and said it is right. The pages have changed since, and no line shows whether it still holds."}
         gone = lab.missing(check["lines"])
         return (BROKEN if gone else FINE), {"gone": [], "lines": gone}
     if answer["check_kind"] == "imports":
@@ -99,6 +98,12 @@ def unread(store: Store, releases: dict[str, str], current: str) -> list[dict]:
     return [a for a in store.rows("select * from answers where status='unchecked' order by answered desc") if a["release"] in reached(releases, current)]
 
 
+def something_new(answer: dict, release: Release) -> bool:
+    """Do the new pages have a line close to this answer that the old ones did not have? Then what was open may be settled now, by either side."""
+    old, every = {s.text for s in release.before.statements()}, release.after.statements()
+    return any(s.text not in old for s in every) and any(every[i].text not in old for i in lines_near(answer["question"], answer["body"], release.after))
+
+
 def _record(store: Store, answer: dict, version: str, verdict: str, detail: dict) -> None:
     store.write("insert into results(answer,release,verdict,detail,at) values(?,?,?,?,?)", answer["id"], version, verdict, json.dumps(detail), now())
 
@@ -113,8 +118,14 @@ def retest(store: Store, release: Release, watch: Callable[[dict, str], None] | 
     counts: dict[str, int] = {}
     for answer in answers:
         waits = answer["status"] == BROKEN and answer["id"] not in declined
-        if waits and json.loads(answer["check_data"]).get("standing") == WRONG:  # the new page may agree with it, so it is read again there
-            store.write("update answers set status='unchecked', release=? where id=?", release.after.version, answer["id"])
+        check = json.loads(answer["check_data"])
+        if waits and check.get("standing") == WRONG:  # the new page may agree with it, so it is read again there, and its lines are then from a later page than the answer
+            store.write("update answers set status='unchecked', release=?, check_data=? where id=?", release.after.version, json.dumps(check | {"before_the_pages": True}), answer["id"])
+            continue
+        if answer["check_kind"] == "pages" and answer["status"] in (UNKNOWN, FINE) and (check.get("standing") == UNKNOWN or check.get("unchecked") or check.get("by_hand")) and not release.after.missing(check["lines"]) and something_new(answer, release):
+            check |= {"before_the_pages": True}  # its own page did not settle it, so nobody can say that it was wrong then
+            check.pop("by_hand", None)
+            store.write("update answers set status='unchecked', release=?, check_data=? where id=?", release.after.version, json.dumps(check), answer["id"])
             continue
         if answer["check_kind"] == "imports":
             verdict, detail = _compared([tuple(p) for p in json.loads(answer["check_data"])["imports"]], old, new)
@@ -194,7 +205,7 @@ async def first_reading(store: Store, lab: Callable[[str], Pages], releases: dic
         async with turns:
             then = lab(answer["release"])
             with span("read a past answer", "AGENT", {"question": answer["question"], "answer": answer["body"], "pages": then.version}, session=answer["id"]) as s:
-                found = await reading(answer["question"], answer["body"], then)
+                found = await reading(answer["question"], answer["body"], then, date.fromisoformat(answer["answered"][:10]))
                 own_day = found["standing"]
                 if own_day != STANDS and then.version != current:  # today's page may bear it out, contradict it, or say something where the page of that day said nothing
                     today = await reading(answer["question"], answer["body"], lab(current))
@@ -204,7 +215,7 @@ async def first_reading(store: Store, lab: Callable[[str], Pages], releases: dic
                         found["before_the_pages"] = True  # nobody can say that it was wrong on that day
                 s.output(found)
             verdict, lines, why = found["standing"], found["lines"], found["why"]
-            check = json.loads(answer["check_data"]) | {"unchecked": []} | found | {"own_day": own_day}
+            check = {"own_day": own_day} | json.loads(answer["check_data"]) | {"unchecked": []} | found  # read again on a later page, it keeps what the page of its own day said of it
             detail = {"gone": [], "lines": lines if verdict == WRONG else [], "error": why}
             if verdict == STANDS and own_day == STANDS and then.version != current:
                 _record(store, answer, then.version, verdict, detail)
@@ -239,28 +250,27 @@ async def mend(store: Store, answer: dict, detail: dict, release: Release, known
     with span("put right one answer", "AGENT", {"answer": answer["id"], "removed": detail["gone"], "release": release.after.version}, session=answer["id"]) as s:
         row = await _mend(store, answer, detail, release, known, watch, use_agent, note)
         s.output({k: row[k] for k in ("status", "method", "action", "action_reason", "reason")})
-        s.score("repair_proven", row["status"] == "repaired", row["reason"] or "The proof gate passed.")
+        s.score("repair_proof", row["status"] == "repaired", row["reason"] or "The proof gate passed.")
         return row
-
-
-def in_words(day: date) -> str:
-    return f"{day.day} {day:%B %Y}"
 
 
 async def _mend(store: Store, answer: dict, detail: dict, release: Release, known: dict | None, watch, use_agent: bool, note: str) -> dict:
     if answer["check_kind"] == "pages":
-        on, published = in_words(date.fromisoformat(answer["answered"][:10])), in_words(date.fromisoformat(release.published))
-        row = await correct(answer, json.loads(answer["check_data"]), detail.get("lines") or [], release.after, on, published, watch, note, _last_told(store, answer, release))
+        on, published, check = in_words(date.fromisoformat(answer["answered"][:10])), in_words(date.fromisoformat(release.published)), json.loads(answer["check_data"])
+        lines = detail.get("lines") or []
+        detail = detail | {"lines": lines if check.get("standing") == WRONG else release.after.missing(lines)}  # an answer that no line settles comes with all of its lines, and most may still be there
+        row = await correct(answer, check, detail["lines"], release.after, on, published, watch, note, _last_told(store, answer, release), release.before)
     else:
         row = await _mend_code(store, answer, detail, release, known, watch, use_agent, note)
     if scores := await asyncio.to_thread(evals.score, answer, row, release.after.names if answer["check_kind"] == "pages" else None):
         row["proof"]["evals"] = scores
-    return _keep(store, answer, release, row)
+    return _keep(store, answer, release, row, bool(detail.get("lines")))
 
 
 def _last_told(store: Store, answer: dict, release: Release) -> str:
-    """The last correction of this answer that reached the person, for another release. An approved one need not have: they may have asked to be left alone."""
-    row = store.one("select d.message from deliveries d join repairs r on r.id=d.repair where r.answer=? and r.after_release<>? order by d.id desc", answer["id"], release.after.version)
+    """The last correction of this answer that went out to the person, for another release. An approved one need not have: they may have asked to be left alone,
+    or neither the bot nor the helpdesk has collected it."""
+    row = store.one("select d.message from deliveries d join repairs r on r.id=d.repair join answers a on a.id=r.answer where r.answer=? and r.after_release<>? and (a.source!='file' or d.collected>'') order by r.id desc", answer["id"], release.after.version)
     return row["message"] if row else ""
 
 
@@ -330,14 +340,17 @@ async def _mend_code(store: Store, answer: dict, detail: dict, release: Release,
     return row
 
 
-def _keep(store: Store, answer: dict, release: Release, row: dict) -> dict:
+def _keep(store: Store, answer: dict, release: Release, row: dict, lines_gone: bool) -> dict:
     """Decide who hears about it, and write the result down for the operator."""
+    broke = {}
+    if answer["check_kind"] == "pages":  # a page that falls silent does not say that the answer was wrong
+        broke = {"broke": "the answer from {ago} does not match the page" if json.loads(answer["check_data"]).get("standing") == WRONG else f"a line under the answer from {{ago}} is not on the pages of {in_words(date.fromisoformat(release.published))}" if lines_gone else "a person at this desk says that the answer from {ago} is wrong"}
     version, day = release.after.version, date.fromisoformat(answer["answered"][:10])
     open_now = bool(answer["thread_open"]) if answer["source"] != "history" else _still_open(answer.get("closed"), release.today)
     told = store.one("select 1 from deliveries d join repairs r on r.id=d.repair where d.person=? and r.answer=? and r.after_release=?", answer["person"], answer["id"], version)
     facts = {"repaired": row["status"] == "repaired", "answered": str(day), "today": str(release.today), "thread_open": open_now, "taken_back": row["status"] == "taken back"}
     with span("decide who to tell", "CHAIN", facts) as s:
-        choice = decide(status="broken", repaired=row["status"] == "repaired", answered=day, today=release.today, thread_open=open_now, told_before=bool(told), stays_on_old=bool(answer["stays_on_old"]), still_true=bool(row["proof"].get("still_true")), same_for_them=row["proof"].get("same_for_them", ""), taken_back=row["status"] == "taken back", only_a_past_day=bool(row["proof"].get("only_a_past_day")))
+        choice = decide(status="broken", repaired=row["status"] == "repaired", answered=day, today=release.today, thread_open=open_now, told_before=bool(told), stays_on_old=bool(answer["stays_on_old"]), still_true=bool(row["proof"].get("still_true")), same_for_them=row["proof"].get("same_for_them", ""), taken_back=row["status"] == "taken back", only_a_past_day=bool(row["proof"].get("only_a_past_day")), **broke)
         if choice.action == TELL and answer["source"] == "history" and _later_in_thread(store, answer):
             choice = Decision(QUIET, "This person got a later answer in the same conversation that broke as well. They get one message, about that one.")
         s.output({"action": choice.action, "reason": choice.reason})
@@ -352,7 +365,7 @@ def _keep(store: Store, answer: dict, release: Release, row: dict) -> dict:
 
 
 def read_by_hand(store: Store, answer: dict, version: str) -> None:
-    """A person read an answer that no line settles, and says it is right. That holds for these pages only: when they change, the person is asked again."""
+    """A person read an answer that no line settles, and says it is right. It is read again as soon as the pages say something new about it."""
     check = json.loads(answer["check_data"])
     check |= {"by_hand": version} | ({} if check["standing"] == STANDS else {"standing": STANDS, "lines": [], "why": ""})
     _record(store, answer, version, FINE, {"gone": [], "lines": []})
@@ -383,7 +396,7 @@ async def reported(store: Store, answer: dict, note: str, release: Release, watc
     why = f"The person says this did not work on {version}, but its check still passes there. They wrote: {note}" if verdict == FINE else f"The person says this did not work on {version}, and it could not be re-tested. They wrote: {note}"
     store.write("insert into repairs(answer,before_release,after_release,method,status,reason,action,action_reason,at) values(?,?,?,'none','needs a person',?,'needs a person','The check and the person disagree, so a person decides.',?) "
                 "on conflict(answer,after_release) do update set reason=excluded.reason, action_reason=excluded.action_reason where approval='waiting' and status not in ('repaired','taken back')", answer["id"], answer["release"], version, why, now())  # fmt: skip
-    store.event("reported", f"A person said an answer failed on {version}, but its check passes. Sent to the operator.", answer["id"])
+    store.event("reported", f"A person said an answer failed on {version}, " + ("but its check passes" if verdict == FINE else "and it could not be re-tested") + ". Sent to the operator.", answer["id"])
     return verdict
 
 

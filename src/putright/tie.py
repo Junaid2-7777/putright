@@ -19,8 +19,8 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field
 
-from .fact_gate import EXAMPLE, bears, clash, has_amount, loose, same_amounts, unchecked
-from .facts import _flat, closest, mark, shown
+from .fact_gate import EXAMPLE, bears, clash, has_amount, loose, same_amounts, too_early, unchecked
+from .facts import _flat, closest, in_the_open, mark, shown
 from .pages import Pages
 from .review import _ask
 
@@ -126,9 +126,10 @@ def around(question: str, answer: str, pages: Pages) -> list[int]:
     return list(dict.fromkeys([*same_amounts(answer, every, pages.names), *(i for some in each for i in some), *closest(pages, f"{question[:2500]} {answer}", 40)]))[:80]
 
 
-async def parts(question: str, answer: str, pages: Pages) -> tuple[list[dict], str]:
+async def parts(question: str, answer: str, pages: Pages, seen_wrong: bool = False) -> tuple[list[dict], str]:
     """The facts of an answer that the page settles, each with its lines and whether they bear it out, and the rest in a few words.
-    For answers that hold more than facts: advice, a guess about one person's code, a link."""
+    For answers that hold more than facts: advice, a guess about one person's code, a link.
+    seen_wrong: the answer as a whole was found to be wrong. A line that the model names for a part, but that does not carry it, then no longer shields it."""
     every = pages.statements()
     near = await asyncio.to_thread(around, question, answer, pages)
     prompt = f"<question>\n{question[:2500]}\n</question>\n\n<answer>\n{answer[:LONGEST]}\n</answer>\n\n<lines>\n{shown(pages, near)}\n</lines>"
@@ -142,7 +143,7 @@ async def parts(question: str, answer: str, pages: Pages) -> tuple[list[dict], s
             because, against = ([i for i in dict.fromkeys(some) if 0 <= i < len(every) and not EXAMPLE.search(str(every[i]))] for some in (part.because, part.against))
             if because and bears(part.said, [str(every[i]) for i in because], question, pages.names):
                 out.append({"said": part.said, "standing": FINE, "lines": _kept(pages, because)})
-            elif not because and (other := [i for i in against if clash(part.said, [str(every[i])], question, pages.names, [str(x) for x in every])]):
+            elif (not because or seen_wrong) and (other := [i for i in against if clash(part.said, [str(every[i])], question, pages.names, [str(x) for x in every])]):
                 out.append({"said": part.said, "standing": WRONG, "lines": _kept(pages, other)})
             else:
                 refused.append(f"{part.said!r}: the lines {because or against} do not carry it, or not alone. Every number and unit of the part has to stand in them. Copy fewer words, or point at the right lines.")
@@ -186,13 +187,30 @@ def left_out(question: str, answer: str, parts: list[dict], pages: Pages) -> lis
     return unchecked(answer, [p["said"] for p in parts], [f"{x['page']}, {x['under']}: {x['text']}" for p in parts for x in p["lines"]], question, pages.names)
 
 
-async def reading(question: str, answer: str, pages: Pages) -> dict:
-    """How an answer stands on the page: as a whole, or else those facts in it that the page speaks of. In the form the ledger keeps.
+async def reading(question: str, answer: str, pages: Pages, day: date | None = None) -> dict:
+    """How an answer stands on the page, in the form the ledger keeps. day: when it was given, if that is later than the page.
+    "You can pull 40 an hour" is on a page that also says "from 1 March". Before that day a person has to read it, and nobody is told anything."""
+    found = await _reading(question, answer, pages)
+    if found["standing"] == FINE and (early := await asyncio.to_thread(too_early, answer, list(pages.statements()), max(day or pages.day, pages.day), question, pages.names)):
+        found |= {"standing": UNSURE, "why": _plainly(early[0])}
+    return found
+
+
+def _plainly(problem: str) -> str:
+    """The gate speaks to the agent, which knows the lines by their numbers. A person does not."""
+    line = re.search(r'statement \d+ says "(.+?)"', problem)
+    return f'The page also says "{line[1]}". The answer leaves that out.' if line else f"{problem[:1].upper()}{problem[1:]}."
+
+
+async def _reading(question: str, answer: str, pages: Pages) -> dict:
+    """As a whole, or else those facts in it that the page speaks of.
     An answer is called wrong only if both readings find the same: a suggestion such as "wait 15 seconds" beside a limit of 30 is no mistake."""
     verdict, lines, why = await tie(question, answer, pages)
+    why = in_the_open(why, pages)
     if verdict == FINE or len(answer) > LONGEST:
         return {"standing": verdict, "lines": lines, "why": why, "parts": [], "rest": ""}
-    found, rest = await parts(question, answer, pages)
+    found, rest = await parts(question, answer, pages, verdict == WRONG)
+    rest = in_the_open(rest, pages)
     seconded = await asyncio.gather(*(_said_there(p, pages) for p in found))
     refused, found = [f'"{p["said"]}"' for p, holds in zip(found, seconded, strict=True) if not holds], [p for p, holds in zip(found, seconded, strict=True) if holds]
     if not found:
@@ -200,7 +218,18 @@ async def reading(question: str, answer: str, pages: Pages) -> dict:
     verdict = WRONG if any(p["standing"] == WRONG for p in found) else FINE
     held = [p for p in found if p["standing"] == verdict]
     return {"standing": verdict, "lines": list({x["text"]: x for p in held for x in p["lines"]}.values()), "why": (why or "The page says something else about a part of the answer.") if verdict == WRONG else "", "parts": held, "rest": rest,
-            "unchecked": [*await asyncio.to_thread(left_out, question, answer, found, pages), *refused]}
+            "unchecked": [*await asyncio.to_thread(left_out, question, answer, found, pages), *refused, *(side_remark(answer, held, pages) if verdict == FINE else [])]}
+
+
+def side_remark(answer: str, parts: list[dict], pages: Pages) -> list[str]:
+    """What the answer mainly says, if only a remark beside it was checked: "though you'd be billed accordingly" does not settle "there should be no limits"."""
+    left, whole = _flat(answer), len(_flat(answer))
+    for part in sorted(parts, key=lambda p: -len(p["said"])):
+        left = left.replace(_flat(part["said"]), "\n")
+    pieces = sorted((p.strip(" ,;:.-") for p in re.split(r"(?<=[.!?])\s+|\n+", left)), key=len, reverse=True)
+    if len(left.replace("\n", "").strip()) <= whole / 2 or not pieces or len(pieces[0].split()) < 4 or any(has_amount(p["said"], pages.names) for p in parts):
+        return []
+    return [f'"{pieces[0][:90]}{"…" if len(pieces[0]) > 90 else ""}"']
 
 
 @dataclass

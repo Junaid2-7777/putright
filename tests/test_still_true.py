@@ -332,3 +332,96 @@ def test_a_space_can_separate_thousands():
     for text in ("up to 10 000 MB", "up to 10\u00a0000 MB", "up to 10\u202f000 MB"):
         assert numbers(text) == {"10000"}
     assert numbers("Python 3 100 jobs") == {"3", "100"}
+
+
+def test_a_side_remark_does_not_stand_for_the_whole_answer(monkeypatch, tmp_path):
+    (now,) = pages(tmp_path, "You are billed for the volumes that you create.\n\nA repository may be 10 GB in size.")
+    models(monkeypatch, {"said": "you are billed for volumes", "because": [0]})
+    got = asyncio.run(tie.reading("Limits?", "There should be no limits on the number of apps or on how often you scale them, though you are billed for volumes.", now))
+    assert got["standing"] == tie.FINE and got["unchecked"] == ['"there should be no limits on the number of apps or on how often you scale them, though"']
+    models(monkeypatch, {"said": "a repository may be 10 GB", "because": [1]})
+    got = asyncio.run(tie.reading("Limits?", "You could try to clean up old branches and tags first, since a repository may be 10 GB, and then push once more.", now))
+    assert not got["unchecked"]  # the fact is what they asked for, and the rest is advice
+
+
+def test_every_24_hours_is_daily():
+    line = "Volume snapshots: We take daily block-level snapshots of volumes."
+    assert bears("volume snapshots are scheduled every 24 hours", [line], "", N)
+    assert not bears("volume snapshots are scheduled every 6 hours", [line], "", N) and not bears("volume snapshots are scheduled every 24 hours", [line.replace("daily", "hourly")], "", N)
+
+
+def test_a_number_said_of_another_thing_carries_nothing():
+    from putright.fact_gate import loose
+
+    row = "Network prices / Managed SSL certificates: Wildcard certificates: $1/mo"
+    assert loose("New accounts get $1 of credit without a card.", [row], "Is it free?", N)
+    assert not loose("A wildcard certificate is $1 per month.", [row], "What does a certificate cost?", N)
+    assert not loose("It is $1 per month.", [row], "What does a wildcard certificate cost?", N), "a short sentence is about what was asked"
+
+
+@pytest.mark.parametrize("quiet", [True, False])
+def test_a_second_model_decides_whether_a_change_without_a_number_matters(monkeypatch, tmp_path, quiet):
+    """Without its yes the person is told, also if every amount stood on the old page as well: the gate does not see what an amount means."""
+    then, now = pages(tmp_path, "- A job may run for 6 hours. An owner can raise it to 12 hours. It has a shared CPU.", "- A job may run for 6 hours. An owner can raise it to 12 hours.")
+    old, new = kept(then, 0), kept(now, 0)
+    models(monkeypatch, supported=False)
+
+    async def agent(*_, **__):
+        return facts.Said(facts.Stated(answer="A job may run for 6 hours. An owner can raise it to 12 hours.", because=[0], changed="An owner can raise it to 12 hours."), new, None, [], 1, 1)
+
+    async def matters(*_):
+        return "The same two times." if quiet else ""
+
+    monkeypatch.setattr(facts, "state", agent)
+    monkeypatch.setattr(facts, "nothing_changes", matters)
+    answer = {"question": "How long may a job run?", "body": "A job may run for 6 hours.", "original_body": None}
+    row = asyncio.run(facts.correct(answer, {"lines": old, "standing": tie.FINE, "why": ""}, old, now, "1 May 2025", "1 June 2026", before=then))
+    assert bool(row["proof"].get("same_for_them")) is quiet
+    assert ("This is what the page says about that now." in row["message"]) is not quiet and "out of date" not in row["message"]
+
+
+@pytest.mark.parametrize("was_wrong", [False, True])
+def test_the_second_model_knows_what_counts_as_an_answer_to_a_dropped_figure(monkeypatch, tmp_path, was_wrong):
+    """It objected to "unlimited", because the old monthly figure was not mentioned, and a good correction was thrown away."""
+    then, now = pages(tmp_path, "- Pulls per month: 25,000.", "- The pull rate is unlimited.")
+    asked, prompts = [], []
+
+    class Run:
+        output = facts.Stated(answer="The pull rate is unlimited.", because=[0], changed="The monthly figure is gone.")
+        usage = type("U", (), {"total_tokens": 1})()
+        all_messages = staticmethod(lambda: [])
+
+    class Agent:
+        async def run(self, prompt, **_):
+            prompts.append(prompt)
+            return Run()
+
+    async def mark(question, *_):
+        asked.append(question)
+        return facts.Marks(supported=True, answers_it=len(asked) > 1, problem="Nothing on the monthly figure.")
+
+    monkeypatch.setattr(facts, "_agent", Agent)
+    monkeypatch.setattr(facts, "mark", mark)
+    said = asyncio.run(facts.state("How many pulls?", now, None, "You get 25,000 pulls per month.", kept(then, 0), was_wrong=was_wrong))
+    assert isinstance(said.result, facts.Stated) and len(asked) == 2
+    assert all(("what applies instead answers this" in q) is not was_wrong for q in asked)
+    assert ("they no longer state the rest" in prompts[1]) is not was_wrong
+
+
+def test_nobody_says_what_the_rest_of_the_page_does_not_say():
+    """A demo message said that a figure "appears only in an example". Another line gave it to people who are not signed in."""
+    from putright.fact_gate import loose
+
+    row = "User type: Personal. Pull rate limit per 6 hours: 200. Example: ratelimit-limit: 100;w=21600."
+    for claim in ("The 100 figure appears only in an example.", "The 100 only appears in an example.", "The 100 is mentioned nowhere else."):
+        assert any("all of the pages" in w for w in loose(f"Personal allows 200 pulls per 6 hours. {claim}", [row], "How many pulls?", N)), claim
+    assert not any("all of the pages" in w for w in loose("The pages now list only 200 pulls per 6 hours.", [row], "How many pulls?", N))
+
+
+def test_a_page_that_falls_silent_does_not_make_an_answer_wrong():
+    lines = [{"page": "Limits", "under": "Limits", "text": "Each plan includes a base allocation of minutes."}]
+    said = facts.Said(facts.Stated(answer="The pages no longer state how many minutes Pro includes.", because=[0], changed="The figure is gone."), lines, None, [], 1, 1)
+    for more in ({}, {"earlier": "told"}, {"part": "Pro includes 100 minutes"}):
+        message = facts.corrected(said, lines, "1 May 2025", "1 June 2025", **more)
+        assert "is no longer borne out by the page." in message and "out of date" not in message
+        assert facts.answer_in(message) == "The pages no longer state how many minutes Pro includes."

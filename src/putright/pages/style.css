@@ -137,6 +137,8 @@ a.button:hover{background:#0c2aa8}
 .cell.read{background:var(--paper);border-color:var(--pen)}
 .cell.mended{background:var(--pen);border-color:var(--pen)}
 .cell.done{background:#bccafb;border-color:var(--pen)}
+.cell.kept{background:radial-gradient(circle,var(--pen) 28%,var(--paper) 34%);border-color:var(--pen)}
+.cell.taken{background:linear-gradient(135deg,var(--pen) 50%,var(--paper) 50%);border-color:var(--pen)}
 .cell.live{width:calc(var(--cell)*3 + 6px)}
 .cells .cell[aria-current=true]{outline:3px solid var(--ink);outline-offset:1px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:14px;color:var(--soft);list-style:none;padding:0}
@@ -163,7 +165,7 @@ progress::-moz-progress-bar{background:var(--pen)}
 .queue [open]>summary span::before{rotate:45deg}
 .queue summary b{font-variant-numeric:tabular-nums}
 .tell>summary{color:var(--pen)}
-.person>summary{color:var(--amber)}
+:is(.person,.read)>summary{color:var(--amber)}
 .group>div{border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--paper);margin-top:4px}
 .item{display:grid;gap:1px;width:100%;text-align:left;background:var(--paper);border:0;border-radius:0;color:var(--ink);font-weight:400;padding:9px 14px;font-size:15px;line-height:1.45}
 .item+.item{border-top:1px solid var(--line)}
@@ -217,7 +219,7 @@ progress::-moz-progress-bar{background:var(--pen)}
 .run{display:grid;gap:8px}
 .run ol{list-style:none;padding:0;border-top:1px solid var(--line)}
 .run ol li{border-bottom:1px solid var(--line)}
-.run li summary{display:grid;grid-template-columns:minmax(160px,280px) minmax(80px,1fr) 58px 62px;gap:14px;align-items:center;padding:5px 0;color:var(--ink);list-style:none;font-size:14px}
+.run li summary{display:grid;grid-template-columns:minmax(160px,280px) minmax(80px,1fr) 52px 92px;gap:12px;align-items:center;padding:5px 0;color:var(--ink);list-style:none;font-size:14px}
 .run li summary::-webkit-details-marker{display:none}
 .run li summary:hover{background:var(--field)}
 .run .step{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

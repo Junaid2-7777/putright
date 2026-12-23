@@ -1,0 +1,383 @@
+"""What the pages say, read off the real pages: their own scripts run in Node.js over what the program answers. Every sentence has to be true in the state it stands in."""
+import json
+import re
+import shutil
+import subprocess
+import time
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from test_handover import asked, desk, folder, given, load, mine, page, quiet, report, stands_on  # noqa: F401  (the service and its stand-ins)
+from test_races import Ready, a_repair, broken_on, client, stored, visitor
+
+from putright import engine, facts, tie, web
+from putright.libraries import Library
+
+HERE, PAGES = Path(__file__).parent, Path(web.__file__).parent / "pages"
+pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js")
+
+
+def read(name, replies, then="", search=""):
+    """{id: what can be read there}, and what `then` gave."""
+    html = (PAGES / name).read_text(encoding="utf-8")
+    scripts = [(PAGES / "common.js").read_text(encoding="utf-8"), *re.findall(r"(?s)<script>(.*?)</script>", html)]
+    found = subprocess.run(["node", str(HERE / "browser.js")], input=json.dumps({"html": html, "scripts": scripts, "replies": replies, "then": then, "search": search}), capture_output=True, text=True, encoding="utf-8")
+    assert found.returncode == 0 and not found.stderr, found.stderr[-1500:]
+    out = json.loads(found.stdout)
+    return out["text"] | {"value": out["value"]}
+
+
+def on_the_desk(client, open_answer=""):
+    seen = client.get("/api/desk").json()
+    replies = {"/api/desk": seen} | {f"/api/answer/{c['id']}": client.get(f"/api/answer/{c['id']}").json() for c in seen["cells"]}
+    return read("desk.html", replies, f"pick({json.dumps(open_answer)})" if open_answer else "")
+
+
+def for_the_person(client, who=""):
+    search = f"?as={who}" if who else ""
+    return read("ask.html", {f"/api/me{search}": client.get(f"/api/me{search}").json()}, search=search)
+
+
+@pytest.fixture
+def demo(monkeypatch, tmp_path):
+    """The recorded run, as `putright demo` opens it."""
+    monkeypatch.setattr(web, "start_tracing", lambda: "nowhere")
+    data = Path(web.__file__).parents[2] / "data"
+    shutil.copyfile(data / "demo.db", tmp_path / "demo.db")
+    with TestClient(web.create(tmp_path / "demo.db", library="demo", recorded=True)) as client:
+        client.headers["x-desk-key"] = client.app.state.desk_key
+        client.app.state.own_copy = True
+        yield client
+
+
+def of(client, person):
+    return next(r for r in client.get("/api/desk").json()["repairs"] if r["person"] == person and r["approval"] == "waiting")
+
+
+def approve(client, *repairs):
+    for r in repairs:
+        client.post(f"/api/approve/{r['id']}", json={}).raise_for_status()
+
+
+def test_the_start_page_says_what_is_made_up(demo):
+    said = for_the_person(demo)["shown"]
+    assert "We wrote 24 answers that a support bot could have given." in said and "3 were wrong from the start and were corrected. Then Docker changed its page, and the lines under 19 of the 24 were gone." in said
+    assert "The people and their old answers are made up. The pages and the corrections are real." in said
+
+
+def test_the_page_changed_under_the_three_corrections_as_well(demo):
+    """19 is 16 first answers and the corrections of the 3 that were wrong. The start page and the desk both say so."""
+    store = demo.app.state.store
+    first = {r["answer"]: r["verdict"] for r in store.rows("select answer, verdict from results order by id desc")}
+    gone = {r["answer"] for r in store.rows("select answer from results where release=? and verdict='broken'", store.get("release"))}
+    wrong = {a for a, verdict in first.items() if verdict == "already broken"}
+    assert len(gone) == 19 and len(wrong) == 3 and wrong < gone and {first[a] for a in gone - wrong} == {"fine"}
+    assert "The page then changed under them as well." in on_the_desk(demo)["recorded"]
+
+
+def test_the_desk_counts_decisions_and_not_corrections(demo):
+    seen = on_the_desk(demo)
+    assert seen["headline"].endswith("changed under 19 of 24 stored answers")
+    assert seen["under"] == "8 people will be told if you approve. 11 more decisions wait, and nobody is messaged for them. 4 answers wait for you to read them."
+
+
+def test_open_answers_are_in_the_queue(demo):
+    approve(demo, *(r for r in demo.get("/api/desk").json()["repairs"] if r["approval"] == "waiting"))
+    seen = on_the_desk(demo)
+    assert seen["under"] == "You have decided on every repair. 4 answers wait for you to read them."
+    assert "Nothing waits for you." not in seen["queue"] and seen["queue"].count("Putright could not settle it") == 4
+    assert re.sub(r"\s", "", seen["legend"]) == "11Corrected3Confirmed5Takenback1Thepagestillsaysit4Notsettled,foryoutoread"
+    for a in demo.get("/api/desk").json()["to_read"]:
+        demo.post(f"/api/by-hand/{a['answer']}", json={"right": True}).raise_for_status()
+    seen = on_the_desk(demo)
+    assert seen["under"] == "You have decided on every repair." and "Nothing waits for you." in seen["queue"]
+
+
+@pytest.mark.parametrize(("person", "before", "after"), [
+    ("visitor-18", "If you approve, the old answer is taken back.", "Taken back. Nobody was messaged."),
+    ("visitor-07", "The page still says it, in other lines.", "Confirmed. Nobody was messaged."),
+    ("visitor-01", "If you approve, the stored answer is corrected.", "Corrected. Nobody was messaged."),
+])  # fmt: skip
+def test_the_desk_says_what_really_happened(demo, person, before, after):
+    r = of(demo, person)
+    assert before in on_the_desk(demo, r["answer"])["panel"]
+    approve(demo, r)
+    said = on_the_desk(demo, r["answer"])
+    assert after in said["panel"]
+    assert f"{after.split('.')[0]} on the desk, and this person got no message about it." in for_the_person(demo, person)["thread"]
+
+
+def test_a_low_score_gets_no_excuse(demo):
+    said = on_the_desk(demo, of(demo, "visitor-01")["answer"])["panel"]
+    assert "This score only compares words." in said and "table" not in said.split("Future AGI evals")[1].split("What the bot said")[0]
+
+
+def test_only_a_link_that_is_not_ours_gets_a_warning(demo):
+    r = of(demo, "visitor-17")
+    said = on_the_desk(demo, r["answer"])["panel"]
+    assert "You can look for yourself: https://docs.docker.com" in said and "Check this link" not in said
+    demo.app.state.store.write("update repairs set message=replace(message, 'Please do not', 'See https://evil.example. Please do not') where id=?", r["id"])
+    assert "Open it before you approve: https://evil.example" in on_the_desk(demo, r["answer"])["panel"]
+
+
+def test_our_own_addresses_can_be_clicked_and_no_others(demo):
+    r = of(demo, "visitor-17")
+    approve(demo, r)
+    me = demo.get("/api/me?as=visitor-17").json()
+    me["answers"][0]["body"] += "\n\nYou can look for yourself: https://evil.example/old"
+    links = "[...$('thread').querySelectorAll('a')].map(a => a.href)"
+    found = read("ask.html", {"/api/me?as=visitor-17": me}, links, "?as=visitor-17")["value"]
+    assert found and all(url.startswith("https://docs.docker.com/") for url in found), found
+
+
+def test_a_correction_that_was_taken_back_says_so_to_the_person(demo):
+    """Visitor 19 was told of a correction. Had the pages dropped that line too, it would be withdrawn as visitor 6's answer was."""
+    store, theirs, like = demo.app.state.store, of(demo, "visitor-19"), of(demo, "visitor-06")
+    row = store.rows("select * from repairs where id=?", like["id"])[0]
+    store.write("update repairs set status=?, code=?, message=?, action=?, action_reason=?, proof=? where id=?", *(row[k] for k in ("status", "code", "message", "action", "action_reason", "proof")), theirs["id"])
+    assert "Taken back on the desk" not in for_the_person(demo, "visitor-19")["thread"]
+    approve(demo, of(demo, "visitor-19"))
+    assert "Taken back on the desk, and this person got no message about it." in for_the_person(demo, "visitor-19")["thread"]
+
+
+def test_a_doubt_on_the_first_version_does_not_blame_the_pages(desk, monkeypatch):  # noqa: F811
+    async def reading(*_):
+        return {"standing": tie.UNSURE, "lines": [], "why": "No line settles it.", "parts": [], "rest": ""}
+
+    monkeypatch.setattr(engine, "reading", reading)
+    with desk() as client:
+        client.post("/api/answers", json=[given(10, name) for name in ("ann", "bob", "cy")]).raise_for_status()
+        quiet(client)
+        key = client.store.one("select id from answers where person='ann'")["id"]
+        client.post(f"/api/by-hand/{key}", json={"right": False, "note": "It is per week."}).raise_for_status()
+        for _ in range(1500):  # a busy computer is slow
+            if not client.get("/api/desk").json()["work"]["again"]:
+                break
+            time.sleep(0.02)
+        seen = on_the_desk(client)
+        assert seen["headline"] == "3 answers on record for 5 January 2026" and seen["under"] == "1 person will be told if you approve. 2 answers wait for you to read them."
+
+
+def test_a_person_with_two_answers_is_one_person(desk):  # noqa: F811
+    with desk(on="2026.6.1") as client:
+        client.post("/api/answers", json=[given(77), given(78)]).raise_for_status()
+        quiet(client)
+        seen = on_the_desk(client)
+        assert "1 person will be told if you approve." in seen["under"] and "1 person will be told if you approve" in seen["queue"]
+
+
+def test_the_public_page_warns_before_a_report(desk):  # noqa: F811
+    for public in (False, True):
+        with desk(on="2026.6.1", open_desk=public) as client:
+            client.get("/api/me")
+            who = web.hashlib.sha256(client.cookies["putright"].encode()).hexdigest()[:24]
+            client.store.add_answer(id="mine", source="live", person=f"visitor-{who}", question="How many?", body="Five.", answered="2026-07-01", release="2026.6.1", check_kind="pages", check={"lines": []}, thread_open=True)
+            me = client.get("/api/me").json()
+            forms = "[...$('thread').querySelectorAll('form')].map(f => f.textContent).join()"
+            said = read("ask.html", {"/api/me": me}, forms)["value"]
+            assert ("anyone can read what you write here" in said) == public and "5 January 2026" not in said, "only versions this answer can be tested on"
+
+
+def test_a_stuck_ledger_can_be_freed_on_the_desk(desk):  # noqa: F811
+    """Two decisions for one answer, from a ledger that an older version of this program wrote."""
+    with desk(on="2026.6.1") as client:
+        client.post("/api/answers", json=[given(10)]).raise_for_status()
+        quiet(client)
+        key = client.store.one("select id from answers")["id"]
+        client.store.write("insert into repairs(answer,before_release,after_release,method,status,reason,action,action_reason,at) values(?,'2026.1.5','2026.1.5','none','needs a person','They wrote: no.','needs a person','','2026')", key)
+        seen = on_the_desk(client, key)
+        assert "1 person will be told, if you approve." in seen["panel"] and seen["under"].startswith("1 person will be told if you approve.") and "Approve" in seen["panel"]
+        first = client.store.one("select id from repairs where status='repaired'")["id"]
+        client.post(f"/api/approve/{first}", json={}).raise_for_status()
+        seen = on_the_desk(client, key)
+        assert "Close it" in seen["panel"] and "the agent cannot try again here" in seen["panel"]
+
+
+@pytest.fixture
+def reworded(folder, monkeypatch):  # noqa: F811
+    """In June the page says the same in other words, so the answer is confirmed and nobody is messaged. In September the number changes."""
+    (folder / "2026-06-01" / "prices.md").write_text(page(10).replace("allows 10 exports per day", "lets you make 10 exports per day"), encoding="utf-8")
+    (folder / "2026-09-01").mkdir()
+    (folder / "2026-09-01" / "prices.md").write_text(page(4), encoding="utf-8")
+    write = engine.correct
+
+    async def correct(answer, check, gone, after, on, published, *more):
+        if after.version != "2026.6.1":
+            return await write(answer, check, gone, after, on, published, *more)
+        lines = stands_on("2026.6.1")
+        return {"method": "agent", "status": "repaired", "code": facts.quoted(lines), "message": facts.told(answer["body"], lines, published), "reason": "", "steps": [], "proof": {"lines": lines, "still_true": True}}
+
+    monkeypatch.setattr(engine, "correct", correct)
+
+
+def test_a_report_comes_back_into_the_queue_after_a_later_decision(desk, reworded):  # noqa: F811
+    with desk() as client:
+        mine(client)
+        report(client, "It stops after 3 on my account.")
+        load(client, "2026.6.1")
+        seen = on_the_desk(client, "mine")
+        assert "It stops after 3" in seen["panel"].split("Also waiting")[1].split("What the bot said")[0], "whoever decides has to see it"
+        client.post("/api/approve/2", json={}).raise_for_status()
+        seen = on_the_desk(client, "mine")
+        assert seen["under"] == "1 needs a person." and "Nothing waits for you." not in seen["queue"] and "It stops after 3" in seen["panel"] and "Close it" in seen["panel"]
+        assert "Your report went to the operator." in for_the_person(client)["thread"]
+        client.post("/api/decline/1").raise_for_status()
+        assert on_the_desk(client)["under"] == "You have decided on every repair."
+
+
+def test_a_confirmed_answer_offers_no_report_that_would_be_refused(desk, reworded):  # noqa: F811
+    with desk() as client:
+        mine(client)
+        assert "This is not right" in for_the_person(client)["thread"]
+        load(client, "2026.6.1")
+        client.post("/api/approve/1", json={}).raise_for_status()
+        said, told = for_the_person(client)["thread"], "We have already looked into this answer on the pages of 1 June 2026."
+        assert told in said and "This is not right" not in said
+        assert client.post("/api/failed/mine", json={"note": "Not right."}).json()["detail"] == told
+
+
+def test_a_confirmed_answer_is_not_called_a_correction_later(desk, reworded):  # noqa: F811
+    with desk() as client:
+        mine(client)
+        load(client, "2026.6.1")
+        client.post("/api/approve/1", json={}).raise_for_status()
+        load(client, "2026.9.1")
+        said = on_the_desk(client, "mine")["panel"]
+        assert "What is stored now" in said and "First answered 6 January 2026" in said and "last correction" not in said
+
+
+def can_only_be_declined(c, answer, repair, why):
+    seen = on_the_desk(c, answer)
+    assert "will be told" not in seen["under"] + seen["queue"] + seen["panel"] and "Can only be declined" in seen["queue"]
+    assert why in seen["panel"] and "This one can only be declined." in seen["panel"] and "What was proposed" in seen["panel"]
+    assert not any(words in seen["panel"] for words in ("Approve", "Send back", "Change the wording", "if you approve", "Not approved yet"))
+    assert c.post(f"/api/approve/{repair}", json={}).json()["detail"] == f"{why} So it can only be declined."
+    assert c.post("/api/approve-quiet").json() == {"approved": 0} and c.post(f"/api/again/{repair}", json={"note": "Once more."}).status_code == 409
+    c.post(f"/api/decline/{repair}").raise_for_status()
+
+
+def test_a_repair_about_other_pages_offers_no_approval(desk):  # noqa: F811
+    """A ledger of an older version of this program may hold one."""
+    with desk(on="2026.6.1") as c:
+        c.post("/api/answers", json=[given(10)]).raise_for_status()
+        key = quiet(c)["cells"][0]["id"]
+        c.store.put("release", "2026.1.5")
+        can_only_be_declined(c, key, 1, "This is about the pages of 1 June 2026, and the desk works with the pages of 5 January 2026.")
+        seen = on_the_desk(c, key)
+        assert "Declined. Nothing was sent or changed." in seen["panel"] and "The page still says it" in seen["legend"]
+
+
+def test_a_repair_for_an_older_release_than_the_approved_one_offers_no_approval(monkeypatch, tmp_path):
+    monkeypatch.setattr(web, "start_tracing", lambda: "nowhere")
+    monkeypatch.setattr(Library, "lab", lambda self, version: Ready(version))
+    with client(tmp_path / "x.db") as c:
+        store = c.app.state.store
+        stored(store, status="broken")
+        store.put("release", "0.13.0")
+        broken_on(store, "mine", "0.13.0")
+        c.post(f"/api/approve/{a_repair(store, 'mine')}", json={}).raise_for_status()
+        broken_on(store, "mine", "0.12.52")
+        r = a_repair(store, "mine", release="0.12.52", method="lookup", action="correct quietly")
+        can_only_be_declined(c, "mine", r, "A person has already approved a repair of this answer for a later release, 0.13.0.")
+        assert "Sent. The person has not opened the page yet." in on_the_desk(c, "mine")["panel"], "the approved one is shown again"
+
+
+def test_what_was_read_by_hand_stays_read_until_the_pages_say_something_new(desk, folder, monkeypatch):  # noqa: F811
+    """The panel promises that. September loses a line about something else, and December has a new one about exports."""
+    for day, text in (("2026-09-01", page(5).replace("\n\nAsk us for a longer trial of any plan.\n", "\n")), ("2026-12-01", page(5) + "\nExports of 3 seats and more are free of charge.\n")):
+        (folder / day).mkdir()
+        (folder / day / "prices.md").write_text(text, encoding="utf-8")
+
+    async def reading(question, answer, pages, *_):
+        return {"standing": tie.FINE, "lines": stands_on(pages.version)[:1], "why": "", "parts": [], "rest": "", "unchecked": ["3 seats"]}
+
+    monkeypatch.setattr(engine, "reading", reading)
+    with desk(on="2026.6.1") as client:
+        client.post("/api/answers", json=[given(5, day="2026-07-01")]).raise_for_status()
+        key = quiet(client)["cells"][0]["id"]
+        assert "it stays as it is until the pages say something new about it" in on_the_desk(client, key)["panel"]
+        client.post(f"/api/by-hand/{key}", json={"right": True}).raise_for_status()
+        load(client, "2026.9.1")
+        seen = on_the_desk(client, key)
+        assert "Nothing waits for you." in seen["queue"] and "You read it and said it is right" in seen["legend"] and "You decide this one" not in seen["panel"]
+        load(client, "2026.12.1")
+        seen = on_the_desk(client, key)
+        assert "1 answer waits for you to read it." in seen["under"] and "You decide this one" in seen["panel"] and "You read it" not in seen["legend"]
+
+
+def test_a_declined_answer_is_called_broken_and_nothing_else(desk, folder, monkeypatch):  # noqa: F811
+    """Not "wrong from the start": one is older than the first page, and the other was right in January. And not "the page still says it"."""
+    (folder / "2026-09-01").mkdir()
+    (folder / "2026-09-01" / "prices.md").write_text(page(4), encoding="utf-8")
+    legend = lambda c: re.sub(r"\s+", " ", on_the_desk(c)["legend"])  # noqa: E731
+    with desk() as client:
+        client.post("/api/answers", json=[given(77, day="2025-11-01"), given(10, "bob")]).raise_for_status()
+        quiet(client)
+        client.post("/api/decline/1").raise_for_status()
+        assert legend(client) == "1Broken, not corrected 1The page still says it"
+        load(client, "2026.6.1")
+        for r in client.store.rows("select id from repairs where approval='waiting'"):
+            client.post(f"/api/decline/{r['id']}").raise_for_status()
+        assert legend(client) == "2Broken, not corrected"
+        load(client, "2026.9.1")
+        assert legend(client) == "2Broken, not corrected"
+
+
+def test_an_answer_that_is_still_broken_is_not_shown_as_passing(desk, folder, monkeypatch):  # noqa: F811
+    """No repair in June, and the one in September is declined."""
+    (folder / "2026-09-01").mkdir()
+    (folder / "2026-09-01" / "prices.md").write_text(page(4), encoding="utf-8")
+    write = engine.correct
+
+    async def correct(answer, check, gone, after, *more):
+        found = await write(answer, check, gone, after, *more)
+        return found | {"status": "needs a person", "reason": "It ran out of tries."} if after.version == "2026.6.1" else found
+
+    monkeypatch.setattr(engine, "correct", correct)
+    with desk() as client:
+        client.post("/api/answers", json=[given(10)]).raise_for_status()
+        quiet(client)
+        load(client, "2026.6.1")
+        load(client, "2026.9.1")
+        client.post("/api/decline/2").raise_for_status()
+        assert "Broken, not corrected" in on_the_desk(client)["legend"]
+
+
+def test_the_release_in_use_is_not_blamed_for_a_break_on_another_one(monkeypatch, tmp_path):
+    """A visitor on a later release reported it, and the agent is still at work."""
+    monkeypatch.setattr(web, "start_tracing", lambda: "nowhere")
+    monkeypatch.setattr(Library, "lab", lambda self, version: Ready(version))
+    with client(tmp_path / "x.db") as c:
+        store = c.app.state.store
+        stored(store, person=visitor(c), status="broken")
+        store.put("release", "0.13.0")
+        broken_on(store, "mine", "0.14.26")
+        seen = on_the_desk(c)
+        assert seen["headline"] == "1 answer on record for 0.13.0" and "1 has no repair yet." in seen["under"]
+
+
+def test_a_guest_reads_the_same_number_of_people(desk):  # noqa: F811
+    with desk(on="2026.6.1", open_desk=True) as client:
+        client.post("/api/answers", json=[given(77), given(78), given(79, "bob")]).raise_for_status()
+        quiet(client)
+        operator = on_the_desk(client)
+        del client.headers["x-desk-key"]
+        guest = on_the_desk(client)
+        assert guest["under"] == operator["under"] == "2 people will be told if you approve." and "Somebody" in guest["queue"] and "ann" not in guest["queue"]
+
+
+def test_a_declined_proposal_is_not_called_stored_or_read(demo):
+    for person, before in (("visitor-18", "What is stored if you approve"), ("visitor-17", "The message for this person")):
+        r = of(demo, person)
+        assert before in on_the_desk(demo, r["answer"])["panel"]
+        demo.post(f"/api/decline/{r['id']}").raise_for_status()
+        said = on_the_desk(demo, r["answer"])
+        assert "What was proposed" in said["panel"] and "Declined. Nothing was sent or changed." in said["panel"] and before not in said["panel"]
+        assert "Broken, not corrected" in said["legend"]
+
+
+def test_every_decision_has_a_look_of_its_own():
+    css, code = (PAGES / "style.css").read_text(encoding="utf-8"), Path(web.__file__).read_text(encoding="utf-8")
+    for state in re.search(r"then '(\w+)' when json_extract\(r.proof,'\$.still_true'\) then '(\w+)' else '(\w+)'", code).groups():
+        assert f".cell.{state}{{" in css and not re.search(rf"(?m)(^|[,}}])\.{state}\b", css), state

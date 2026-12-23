@@ -77,7 +77,7 @@ def reads_storage(monkeypatch):
 
 @pytest.fixture
 def unsettled(monkeypatch):
-    async def reading(q, a, p):
+    async def reading(q, a, p, *_):
         return {"standing": tie.UNSURE, "lines": [], "why": "No line settles it.", "parts": [], "rest": ""}
 
     monkeypatch.setattr(engine, "reading", reading)
@@ -112,6 +112,35 @@ def test_partly_right_comes_back_when_the_pages_change(desk, reads_storage):
         )
 
 
+def test_a_doubt_does_not_say_that_lines_are_gone_which_still_stand(desk, reads_storage, monkeypatch):
+    """The page gives the storage and not the minutes. The next version drops one unrelated sentence, and then a person says that the minutes are wrong."""
+    whole = tie._ask
+
+    async def no_part(name, rules, prompt, kind, model_name):
+        found = await whole(name, rules, prompt, kind, model_name)
+        return tie.Parts(facts=[]) if kind is tie.Parts else found.model_copy(update={"because": [next(int(x[1 : x.index("]")]) for x in prompt.split("<lines>\n")[1].split("\n") if "storage" in x)]})
+
+    async def state(*_, **__):
+        return facts.Said(facts.CannotSay(off_topic=False, reason="The page gives no minutes."), [], None, [], 1, 1, True)
+
+    monkeypatch.setattr(tie, "_ask", no_part)
+    monkeypatch.setattr(facts, "state", state)
+    with desk() as c:
+        folder = LIBRARIES["svc"].pages
+        (Path(folder) / "2026-06-01" / "plans.md").write_text("# Plans\n\nThe Free plan has 500 MB of storage.\n", encoding="utf-8")
+        _read.cache_clear()
+        c.post("/api/answers", json=[given() | {"open": True}]).raise_for_status()
+        quiet(c)
+        go(c, "2026.6.1")
+        row = c.store.one("select * from answers")
+        assert row["status"] == "unknown" and "500 MB" in json.loads(row["check_data"])["lines"][0]["text"]
+        c.post(f"/api/by-hand/{row['id']}", json={"right": False, "note": "The minutes are not true."}).raise_for_status()
+        quiet(c)
+        repair = c.store.one("select * from repairs")
+        assert (repair["status"], repair["action"]) == ("taken back", "tell") and "a person at this desk says that the answer from " in repair["action_reason"]
+        assert "A person has read it since" in repair["message"] and "The Free plan has 500 MB of storage." not in repair["message"]
+
+
 def test_the_second_reading_by_hand_is_remembered(desk, unsettled):
     with desk() as c:
         c.post("/api/answers", json=[given()]).raise_for_status()
@@ -139,13 +168,13 @@ def test_a_click_during_the_retest_does_not_carry_over_to_the_new_pages(desk, un
         quiet(c)
         key = c.store.one("select id from answers where person='ann'")["id"]
         c.post("/api/release", json={"version": "2026.6.1"}).raise_for_status()
-        for _ in range(100):
+        for _ in range(1500):
             if c.store.one("select 1 from results where answer=? and release='2026.6.1'", key):
                 break
             time.sleep(0.01)
         code = c.post(f"/api/by-hand/{key}", json={"right": True}).status_code
-        quiet(c)
-        assert code == 409 or c.store.one("select status from answers where id=?", key)["status"] == "unknown"
+        seen, check = quiet(c), json.loads(c.store.one("select check_data from answers where id=?", key)["check_data"])
+        assert code == 409 or check["by_hand"] == seen["release"]  # what they read was the new page
 
 
 def test_a_doubt_during_the_retest_is_not_answered_from_the_old_pages(desk, unsettled, monkeypatch):
@@ -158,7 +187,7 @@ def test_a_doubt_during_the_retest_is_not_answered_from_the_old_pages(desk, unse
 
     monkeypatch.setattr(engine, "check_answer", slow)
 
-    async def correct(answer, check, gone, after, on, published, watch=None, note="", last_told=""):
+    async def correct(answer, check, gone, after, on, published, watch=None, note="", last_told="", before=None):
         s = next(s for s in after.statements() if "storage" in s.text)
         lines = [{"page": s.page, "under": s.under, "text": s.text}]
         said = facts.Said(facts.Stated(answer=s.text, because=[0], changed="x"), lines, None, [], 1, 1)
@@ -178,7 +207,7 @@ def test_a_doubt_during_the_retest_is_not_answered_from_the_old_pages(desk, unse
         quiet(c)
         key = c.store.one("select id from answers where person='ann'")["id"]
         c.post("/api/release", json={"version": "2026.6.1"}).raise_for_status()
-        for _ in range(100):
+        for _ in range(1500):
             if c.store.one("select 1 from results where answer=? and release='2026.6.1'", key):
                 break
             time.sleep(0.01)
@@ -211,6 +240,17 @@ def test_after_wrong_by_mistake_it_can_still_be_right(desk, unsettled, monkeypat
         quiet(c)
         c.post(f"/api/decline/{c.store.one('select id from repairs')['id']}").raise_for_status()
         assert c.post(f"/api/by-hand/{key}", json={"right": True}).status_code == 200
+
+
+def test_an_answer_of_our_own_can_be_right_as_well(desk):
+    """It was given from the page and never read against it, so its check says nothing about where it stands."""
+    with desk() as c:
+        c.store.add_answer(
+            id="own", source="live", person="visitor-x", question="What do I get for free?", body=ANSWER, answered="2026-01-06",
+            release="2026.1.5", check_kind="pages", check={"lines": []}, thread_open=True, status="unknown",
+        )  # fmt: skip
+        c.post("/api/by-hand/own", json={"right": True}).raise_for_status()
+        assert c.store.one("select status from answers")["status"] == "fine" and c.get("/api/desk").json()["to_read"] == []
 
 
 def test_an_approved_rewording_keeps_the_warning(desk, reads_storage, monkeypatch):
@@ -250,7 +290,7 @@ def test_a_cut_off_doubt_is_not_answered_from_pages_that_are_gone(desk, unsettle
         go(c, "2026.6.1")
     used = []
 
-    async def correct(answer, check, gone, after, on, published, watch=None, note="", last_told=""):
+    async def correct(answer, check, gone, after, on, published, watch=None, note="", last_told="", before=None):
         used.append(after.version)
         s = after.statements()[0]
         lines = [{"page": s.page, "under": s.under, "text": s.text}]

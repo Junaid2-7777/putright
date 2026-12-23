@@ -87,10 +87,18 @@ function names(list, cls, most = 6) {
 function fact(list, label, ...values) {
   const value = el('dd'); value.append(...values); list.append(el('dt', '', label), value)
 }
+// Only the last sentence of a message gets links. This program wrote it. Old answers and lines of a page are other people's text.
+function linked(box) {
+  const last = box.lastElementChild, own = 'You can look for yourself: '
+  if (last?.tagName !== 'P' || !last.textContent.startsWith(own)) return box
+  const parts = last.textContent.slice(own.length).split(/(https?:\/\/\S+)/)
+  last.replaceChildren(own, ...parts.map((part, i) => { if (i % 2 === 0) return part; const a = el('a', '', part); a.href = part; a.rel = 'noreferrer'; a.target = '_blank'; return a }))
+  return box
+}
 // The correction as the person receives it. The desk shows the same thing before it is sent.
-function slip(message, before, family, note) {
-  const box = el('section', 'slip'), top = el('div', 'slip-top'), text = prose(message, before, 'fresh'), head = el('div', 'row')
-  head.append(el('b', '', 'Correction'), el('span', 'note', note)); top.append(head)
+function slip(message, before, family, note, label = 'Correction') {
+  const box = el('section', 'slip'), top = el('div', 'slip-top'), text = linked(prose(message, before, 'fresh')), head = el('div', 'row')
+  head.append(el('b', '', label), el('span', 'note', note)); top.append(head)
   if (text.firstElementChild?.tagName === 'P') { const h = el('h3'); h.append(...text.firstElementChild.childNodes); text.firstElementChild.remove(); top.append(h) }
   if (text.firstElementChild?.tagName === 'P' && message.includes('\n\nThe page, as it stood on ')) text.firstElementChild.className = 'lead'  // the right answer, before all the proof
   const {out, put} = swap(before, codeOf(message), family), list = el('dl', 'swap')
