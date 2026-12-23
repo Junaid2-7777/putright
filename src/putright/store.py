@@ -7,11 +7,13 @@ import threading
 from datetime import UTC, datetime
 from pathlib import Path
 
+from packaging.version import Version
+
 SCHEMA = """
 create table if not exists answers(
   id text primary key, source text not null, person text not null, question text not null, body text not null, answered text not null,
   release text not null, check_kind text not null, check_data text not null, thread_open integer not null, url text,
-  stays_on_old integer not null default 0, status text not null default 'confirmed', original_body text, original_release text);
+  stays_on_old integer not null default 0, status text not null default 'confirmed', original_body text, original_release text, closed text);
 create table if not exists results(
   id integer primary key, answer text not null references answers(id), release text not null, verdict text not null, detail text not null, at text not null);
 create table if not exists repairs(
@@ -37,6 +39,8 @@ class Store:
         self.db.row_factory = sqlite3.Row
         self.db.execute("pragma foreign_keys = on")
         self.db.executescript(SCHEMA)
+        if "closed" not in {c["name"] for c in self.db.execute("pragma table_info(answers)")}:  # a ledger from before this was kept
+            self.db.execute("alter table answers add column closed text")
 
     def write(self, sql: str, *args) -> int:
         with self.lock, self.db:
@@ -60,18 +64,20 @@ class Store:
         self.write("insert into settings values(?,?) on conflict(key) do update set value=excluded.value", key, value)
 
     def add_answer(self, *, id: str, source: str, person: str, question: str, body: str, answered: str, release: str, check_kind: str,
-                   check: dict, thread_open: bool, url: str | None = None, status: str = "confirmed") -> None:  # fmt: skip
-        self.write("insert or replace into answers(id,source,person,question,body,answered,release,check_kind,check_data,thread_open,url,status) values(?,?,?,?,?,?,?,?,?,?,?,?)",
-                   id, source, person, question, body, answered, release, check_kind, json.dumps(check), int(thread_open), url, status)  # fmt: skip
+                   check: dict, thread_open: bool, url: str | None = None, status: str = "confirmed", closed: str | None = None) -> None:  # fmt: skip
+        self.write("insert or replace into answers(id,source,person,question,body,answered,release,check_kind,check_data,thread_open,url,status,closed) values(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                   id, source, person, question, body, answered, release, check_kind, json.dumps(check), int(thread_open), url, status, closed)  # fmt: skip
 
     def approve(self, repair: int, message: str | None = None) -> dict:
         """The only way anything reaches a person. One delivery per repair, however often the button is pressed."""
         with self.lock, self.db:
-            row = self.db.execute("select r.*, a.person, a.source from repairs r join answers a on a.id=r.answer where r.id=?", (repair,)).fetchone()
+            row = self.db.execute("select r.*, a.person, a.source, a.stays_on_old, a.release as now_on from repairs r join answers a on a.id=r.answer where r.id=?", (repair,)).fetchone()
             if row is None:
                 raise KeyError(repair)
             if row["status"] != "repaired":
                 raise ValueError("only a proven repair can be approved")
+            if row["approval"] == "waiting" and Version(row["after_release"]) < Version(row["now_on"]):
+                raise ValueError(f"this answer was already corrected for a later release, {row['now_on']}")
             if row["approval"] != "waiting":
                 return dict(row)
             text = message if message is not None else row["message"]
@@ -82,10 +88,10 @@ class Store:
             # The proof becomes the answer's new check, so the next release tests the correction and not the answer it replaced.
             proof = json.loads(row["proof"])
             if "check" in proof:
-                self.db.execute("update answers set check_kind='proof', check_data=? where id=?", (json.dumps({"code": row["code"], "setup": proof["setup"], "check": proof["check"]}), row["answer"]))
+                self.db.execute("update answers set check_kind='proof', check_data=? where id=?", (json.dumps({"code": row["code"], "setup": proof["setup"], "check": proof["check"], "added": proof.get("added") or []}), row["answer"]))
             elif "imports" in proof:
                 self.db.execute("update answers set check_kind='imports', check_data=? where id=?", (json.dumps({"imports": proof["imports"]}), row["answer"]))
-            if row["action"] == "tell" and row["source"] == "live":
+            if row["action"] == "tell" and row["source"] == "live" and not row["stays_on_old"]:
                 self.db.execute("insert or ignore into deliveries(repair,person,message,sent) values(?,?,?,?)", (repair, row["person"], text, now()))
             self.db.execute("insert into events(at,kind,answer,text) values(?,?,?,?)", (now(), "approved", row["answer"], "A person approved the correction."))
             return dict(self.db.execute("select * from repairs where id=?", (repair,)).fetchone())

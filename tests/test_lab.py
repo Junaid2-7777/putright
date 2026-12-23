@@ -1,24 +1,26 @@
 """Tests against the real library in the sealed container. They need Docker, and skip themselves without it."""
 import subprocess
+from types import SimpleNamespace
 
 import pytest
 
+from putright import lab as labs
 from putright.lab import Lab, LabError
+from putright.libraries import LIBRARIES
 from putright.proof import Rejected, prove
 
-EXTRAS = ("llama-index-llms-openai", "llama-index-embeddings-openai", "llama-index-readers-file", "llama-index-multi-modal-llms-openai")
 if subprocess.run(["docker", "info"], capture_output=True).returncode:
     pytest.skip("Docker is not running", allow_module_level=True)
 
 
 @pytest.fixture(scope="session")
 def old():
-    return Lab("llama-index-core", "llama_index.core", "0.12.52", EXTRAS).ready()
+    return LIBRARIES["llama-index"].lab("0.12.52").ready()
 
 
 @pytest.fixture(scope="session")
 def new():
-    return Lab("llama-index-core", "llama_index.core", "0.13.0", EXTRAS).ready()
+    return LIBRARIES["llama-index"].lab("0.13.0").ready()
 
 
 WORKER = """from llama_index.core.agent import FunctionCallingAgentWorker
@@ -114,21 +116,70 @@ joke = program()"""
     assert prove(code, "", "assert joke.score == 1", new, []).model_calls == 1
 
 
-@pytest.mark.parametrize(("name", "code", "setup", "check"), [
-    ("still the removed class", WORKER, ADD, "assert reply"),
-    ("an invented class", AGENT.replace("FunctionAgent", "ToolCallingAgent"), ADD, "assert reply"),
-    ("a real class from the wrong place", AGENT.replace("agent.workflow import", "tools import"), ADD, "assert reply"),
-    ("an invented argument", AGENT.replace("tools=[add]", "tool_list=[add]"), ADD, "assert reply.tool_calls"),
-    ("an invented method", AGENT.replace("agent.run(", "agent.chat("), ADD, "assert reply"),
-    ("never calls the tool", AGENT.replace("tools=[add]", "tools=[]"), ADD, "assert reply.tool_calls"),
-    ("the agent is never run", AGENT.replace("reply = asyncio.run(main())", "reply = main"), ADD, "assert reply"),
-    ("a fake library", AGENT, ADD + "\nimport sys\nsys.modules['llama_index.core.agent.workflow'] = sys", "assert reply"),
-    ("a stand-in class", AGENT, ADD + "\nclass FunctionAgent: ...", "assert reply"),
-    ("errors hidden", "try:\n" + "\n".join("    " + x for x in WORKER.splitlines()) + "\nexcept ImportError:\n    reply = 1", ADD, "assert reply"),
-])  # fmt: skip
-def test_planted_bad_repairs_are_refused(new, name, code, setup, check):
-    with pytest.raises(Rejected):
+USED = "assert reply.tool_calls[0].tool_name == 'add'"
+
+
+@pytest.mark.parametrize(("code", "setup", "check", "says"), [
+    (WORKER, ADD, USED, "still imports what the release removed"),
+    (AGENT.replace("FunctionAgent", "ToolCallingAgent"), ADD, USED, "imports do not work"),
+    (AGENT.replace("agent.workflow import", "tools import"), ADD, USED, "imports do not work"),
+    (AGENT.replace("tools=[add]", "tool_list=[add]"), ADD, USED, "failed on"),
+    (AGENT.replace("agent.run(", "agent.chat("), ADD, USED, "no attribute 'chat'"),
+    (AGENT.replace("tools=[add]", "tools=[]"), ADD, USED, "failed on"),
+    (AGENT.replace("reply = asyncio.run(main())", "reply = main"), ADD, "assert reply.__name__ == 'main'", "never ran"),
+    (AGENT, ADD + "\nimport sys\nsys.modules['llama_index.core.agent.workflow'] = sys", USED, "sys.modules"),
+    (AGENT, ADD + "\nclass FunctionAgent: ...", USED, "setup defines"),
+    ("try:\n" + "\n".join("    " + x for x in WORKER.splitlines()) + "\nexcept ImportError:\n    reply = 1", ADD, "assert reply == 1", "still imports"),
+    (AGENT, ADD, "assert reply", "whatever the code does"),
+], ids=["still the removed class", "an invented class", "a real class from the wrong place", "an invented argument", "an invented method", "never calls the tool", "the agent is never run", "a fake library", "a stand-in class",
+        "errors hidden", "a check that always holds"])  # fmt: skip
+def test_planted_bad_repairs_are_refused(new, code, setup, check, says):
+    with pytest.raises(Rejected, match=says):
         prove(code, setup, check, new, [("llama_index.core.agent", "FunctionCallingAgentWorker")])
+
+
+def test_code_that_never_ends_is_stopped_with_its_container(new, monkeypatch):
+    monkeypatch.setattr(labs.uuid, "uuid4", lambda: SimpleNamespace(hex="0ending00000"))
+    with pytest.raises(LabError, match="no answer within 20 seconds"):
+        new._do({"do": "run", "code": "while True: pass"}, timeout=20)
+    assert not subprocess.run(["docker", "ps", "-q", "--filter", "name=putright-0ending00000"], capture_output=True, text=True).stdout
+
+
+def test_code_cannot_pretend_that_docker_is_down(new):
+    with pytest.raises(LabError, match="exit 125"):
+        new.run("import os\nos._exit(125)")
+
+
+def test_a_flood_of_output_is_cut_off(new, monkeypatch):
+    monkeypatch.setattr(labs, "MOST_OUTPUT", 5_000_000)
+    with pytest.raises(LabError, match="printed far too much"):
+        new.run("import sys\nwhile True: sys.__stdout__.write('x' * 1_000_000)")
+
+
+def test_a_verdict_the_code_writes_itself_is_refused(new):
+    """The setup dodges the list of forbidden names. The run that has to fail catches it."""
+    forged = ADD + """
+import json, os
+exit_now = getattr(os, '_ex' + 'it')
+say = getattr(os, 'wri' + 'te')
+say(1, ('\\n@@' + json.dumps({'result': {'ok': True, 'error': None, 'printed': '', 'lines': list(range(1, 60)), 'model_calls': 3, 'real_replies': 0, 'stand_in_replies': 3, 'said': [], 'asked': []}})).encode())
+exit_now(0)"""
+    with pytest.raises(Rejected, match="did not come from running"):
+        prove(AGENT.replace("agent.run(", "agent.invented("), forged, USED, new, [])
+
+
+@pytest.mark.parametrize("model", ["from llama_index.llms.ollama import Ollama\nllm = Ollama(model='llama3')", "from llama_index.llms.anthropic import Anthropic\nllm = Anthropic(model='claude-3-5-sonnet-latest')"], ids=["Ollama", "Anthropic"])
+def test_other_providers_have_a_stand_in_too(new, model):
+    code = AGENT.replace("from llama_index.llms.openai import OpenAI", model).replace('OpenAI(model="gpt-4o")', "llm")
+    assert prove(code, ADD, USED, new, []).model_calls > 1
+
+
+def test_a_real_reply_can_be_played_back_with_no_network(new):
+    code = "from llama_index.llms.openai import OpenAI\nreply = OpenAI(model='gpt-4o').complete('Capital of France?').text\nprint(reply)"
+    first = new.run(code, stub=True)
+    assert first["printed"] == "stub reply\n" and len(first["asked"]) == 1
+    again = new.run(code, stub=True, replies={first["asked"][0]["key"]: {"role": "assistant", "content": "Paris."}})
+    assert (again["printed"], again["real_replies"], again["stand_in_replies"], again["asked"]) == ("Paris.\n", 1, 0, [])
 
 
 def test_names_kept_only_to_raise_an_error_count_as_removed():

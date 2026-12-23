@@ -1,0 +1,102 @@
+"""The words around the code pass a gate as well: what they name must exist, and nothing the person had may vanish without being said."""
+from __future__ import annotations
+
+import ast
+import re
+
+from .lab import Lab
+from .moves import package_guesses
+from .proof import MODEL_HOMES, TEST_WORDS
+from .snippets import FENCE
+from .wheels import names_in
+
+EMPTY_TALK = re.compile(r"\bplaceholder\b|\blorem\b|\bTODO\b|\btbd\b", re.I)
+# Settings that decide where the person's data goes, what it costs, or how hard their code works.
+WATCHED = {"api_base", "base_url", "openai_api_base", "azure_endpoint", "azure_deployment", "deployment_name", "deployment_id", "api_version", "engine", "temperature", "max_tokens",
+           "num_workers", "max_workers", "workers", "max_concurrency", "similarity_top_k", "top_k", "top_n", "k", "persist_dir", "persist_directory", "collection_name", "token_limit"}  # fmt: skip
+ANY_FENCE = re.compile(r"```[^\n]*\n(.*?)```", re.S)
+
+
+def _trees(text: str) -> list[ast.Module]:
+    found = []
+    for block in ANY_FENCE.findall(text.replace("\r", "")):
+        try:
+            found.append(ast.parse(block))
+        except SyntaxError:
+            continue
+    return found
+
+
+def left_out(old: str, new: str) -> list[str]:
+    """Settings and providers in the person's own code or the old answer that the new answer neither uses nor mentions."""
+    has = lambda word: re.search(rf"(?<!\w){re.escape(word)}(?!\w)", new, re.I)  # noqa: E731
+    out: dict[str, None] = {}
+    for tree in _trees(old):
+        homes = {a.asname or a.name: n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module for a in n.names if MODEL_HOMES.search(n.module) or "embedding" in n.module.lower()}
+        called = {n.func.id for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
+        out |= dict.fromkeys(name for name in homes if name in called and not has(name))
+        for call in (n for n in ast.walk(tree) if isinstance(n, ast.Call)):
+            for k in call.keywords:
+                if k.arg in WATCHED and not has(k.arg):
+                    out[k.arg] = None
+                elif k.arg in ("model", "model_name") and isinstance(k.value, ast.Constant) and isinstance(k.value.value, str) and not has(k.value.value):
+                    out[k.value.value] = None
+    return list(out)[:8]
+
+
+def unknown_names(text: str, known: str, before: Lab, after: Lab) -> list[str]:
+    """Paths of the library named in words or comments that exist in neither release."""
+    tops = {r.split(".")[0] for r in after.roots}
+    named = {w.rstrip("._") for w in re.findall(rf"(?<![\w./-])(?:{'|'.join(map(re.escape, tops))})(?:_\w+)?(?:\.\w+)+|(?<![\w./-])(?:{'|'.join(map(re.escape, tops))})_\w+", text)}
+    wrong = []
+    for path in sorted(named):
+        if path in known:
+            continue
+        parts = path.split(".")
+        tries = [(path, "")] + [(".".join(parts[:i]), parts[i]) for i in range(len(parts) - 1, 0, -1)]
+        if not any(v == "ok" for lab in (after, before) for v in lab.probe(tries[:3]).values()):
+            wrong.append(path)
+    return wrong
+
+
+def packages(code: str, before_text: str, after: Lab, released: str) -> tuple[list[str], list[str]]:
+    """(packages to install first, imports that lead nowhere). A package the person's code already imported is not listed."""
+    modules = sorted({n.module for n in ast.walk(ast.parse(code)) if isinstance(n, ast.ImportFrom) and n.module and not n.level} | {a.name for n in ast.walk(ast.parse(code)) if isinstance(n, ast.Import) for a in n.names})
+    found, nowhere = {}, []
+    here = after.installs(modules)
+    for module in modules:
+        if re.search(rf"(?<!\w){re.escape(module)}(?!\w)", before_text):
+            continue
+        if here.get(module):
+            found |= dict.fromkeys(here[module])
+        elif any(module == r or module.startswith((r + ".", r + "_")) for r in {x.split(".")[0] for x in after.roots}) and after.probe([(module, "")])[(module, "")] != "ok":
+            package = next((p for p, _ in [*package_guesses(module, []), (module.split(".")[0].replace("_", "-"), "")] if names_in(p, released)), None)
+            found |= {package: None} if package else {}
+            nowhere += [] if package else [module]
+    return list(found), nowhere
+
+
+def objections(explanation: str, lost: str, code: str, supply: dict[str, str], expects: list[str], known: str, before: Lab, after: Lab, released: str) -> list[str]:
+    """What is wrong with the words, as notes to the agent."""
+    out, words = [], f"{explanation}\n{lost}"
+    if len(explanation.strip()) < 25 or EMPTY_TALK.search(words):
+        out.append("`explanation` is what the person reads first. Say in one or two sentences what changed and what replaces it")
+    if (test := TEST_WORDS.search(words + "\n" + "\n".join(supply.values()))) and test[0].lower() not in known.lower():
+        out.append(f"the text says {test[0]!r}. The person knows nothing about our test, so leave it out")
+    if re.search(r"https?://|www\.|\bpip3? install\b", words):
+        out.append("the text holds a link or an install command. Leave both out: the message adds the packages to install by itself, from published data")
+    comments = "\n".join(re.findall(r"#.*", code))
+    if wrong := unknown_names(f"{words}\n{comments}", known, before, after):
+        out.append(f"the text names {', '.join(wrong)}, which exists in neither release")
+    if bare := [n for n in expects if len(supply.get(n, "").strip()) < 8]:
+        out.append(f"`supply` must show in a line or two of code how the person creates {', '.join(bare)}, or which of their own things it is")
+    for name, how in supply.items():
+        if re.search(rf"^\s*(from|import)\s|\b{re.escape(name)}\s*=|\bimport \w+$", how, re.M):
+            try:
+                _, nowhere = packages(FENCE.sub(r"\1", how), known, after, released)
+            except SyntaxError:
+                out.append(f"`supply` for {name} mixes words and code. Write lines of Python that run, or only plain words")
+                continue
+            if nowhere:
+                out.append(f"`supply` for {name} imports {', '.join(nowhere)}, which is in no published package")
+    return out

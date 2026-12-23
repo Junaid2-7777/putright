@@ -1,4 +1,5 @@
 // Everything from people, models and GitHub is placed as text, never as HTML.
+const $ = id => document.getElementById(id)
 function el(tag, cls, text) {
   const node = document.createElement(tag)
   if (cls) node.className = cls
@@ -6,7 +7,7 @@ function el(tag, cls, text) {
   return node
 }
 async function call(url, options) {
-  const reply = await fetch(url, options)
+  const reply = await fetch(url, options).catch(() => { throw new Error('The connection was lost. Please try again.') })
   const body = await reply.json().catch(() => ({}))
   if (!reply.ok) throw new Error(typeof body.detail === 'string' ? body.detail : 'That did not work. Please check what you typed and try again.')
   return body
@@ -17,29 +18,101 @@ async function loop(work, every) {
   try { await work(); document.body.classList.remove('offline') } catch (error) { console.error(error); document.body.classList.add('offline') }
   setTimeout(() => loop(work, every), every)
 }
+const day = date => new Date(date.length === 10 ? date + 'T12:00' : date).toLocaleDateString('en-GB', {day: 'numeric', month: 'long', year: 'numeric'})
+const count = (n, one, many = one + 's') => `${n.toLocaleString('en')} ${n === 1 ? one : many}`
+const doing = {search: 'Searching the release', list: 'Reading what a module offers', read: 'Reading the source', add: 'Adding a separate package', proof: 'Running the code', 'look up': 'Looking up where the import went'}
+
 function inline(node, text) {
   text.split(/(`[^`]+`)/).forEach(part => node.append(part.startsWith('`') && part.length > 2 ? el('code', '', part.slice(1, -1)) : part))
   return node
 }
-function prose(text) {
+const FENCE = /```(?:python|py)?[^\n]*\n([\s\S]*?)```/g
+const codeOf = text => [...text.matchAll(FENCE)].map(m => m[1].trimEnd()).join('\n\n') || text
+
+// Lines that are not in the other version are marked.
+function codeBox(code, other, cls) {
+  const box = el('div', 'code'), pre = el('pre'), inner = el('code'), copy = el('button', 'copy', 'Copy')
+  const same = other === undefined ? null : new Set(other.split('\n').map(l => l.trim()))
+  for (const line of code.split('\n')) inner.append(el('span', same && line.trim() && !same.has(line.trim()) ? cls : '', line))
+  copy.type = 'button'
+  copy.onclick = async () => {
+    try { await navigator.clipboard.writeText(code); copy.textContent = 'Copied' } catch { getSelection().selectAllChildren(inner); copy.textContent = 'Press Ctrl+C' }
+    setTimeout(() => copy.textContent = 'Copy', 1800)
+  }
+  pre.tabIndex = 0; pre.setAttribute('aria-label', 'Code'); pre.append(inner); box.append(pre, copy)
+  return box
+}
+function prose(text, other, cls) {
   const box = el('div', 'prose')
-  text.split(/```(?:python|py)?[^\n]*\n([\s\S]*?)```/).forEach((part, i) => {
-    if (i % 2) {
-      const pre = el('pre'), copy = el('button', 'copy', 'Copy')
-      copy.type = 'button'
-      copy.onclick = async () => { await navigator.clipboard.writeText(part.trimEnd()); copy.textContent = 'Copied'; setTimeout(() => copy.textContent = 'Copy', 1500) }
-      pre.append(el('code', '', part.trimEnd()))
-      const wrap = el('div', 'code'); wrap.append(pre, copy); box.append(wrap)
-      return
-    }
+  text.split(new RegExp(FENCE.source)).forEach((part, i) => {
+    if (i % 2) return box.append(codeBox(part.trimEnd(), other, cls))
     for (const block of part.split(/\n{2,}/)) {
-      const lines = block.split('\n').filter(l => l.trim())
-      if (!lines.length) continue
-      const items = lines.filter(l => /^\s*[-*] /.test(l))
-      const text = lines.filter(l => !/^\s*[-*] /.test(l))
-      if (text.length) box.append(inline(el('p'), text.join(' ')))
-      if (items.length) { const list = el('ul'); items.forEach(l => list.append(inline(el('li'), l.replace(/^\s*[-*] /, '')))); box.append(list) }
+      const lines = block.split('\n').filter(l => l.trim()), bullet = /^\s*[-*] /
+      const words = lines.filter(l => !bullet.test(l)), items = lines.filter(l => bullet.test(l))
+      if (words.length) box.append(inline(el('p'), words.join(' ')))
+      if (items.length) { const list = el('ul'); items.forEach(l => list.append(inline(el('li'), l.replace(bullet, '')))); box.append(list) }
     }
   })
   return box
+}
+
+// What changes between two versions of the code: the names each one takes from the library, or else the calls it makes on them.
+function swap(before, after, family) {
+  const read = code => {
+    const from = new Map(), calls = new Set()
+    const rest = code.replace(/^[ \t]*from[ \t]+([\w.]+)[ \t]+import[ \t]+(\([^)]*\)|[^\n]+)/gm, (_, module, names) => {
+      if (module.startsWith(family)) for (const part of names.replace(/[()\\]|#.*/g, '').split(',')) if (part.trim()) from.set(part.trim().split(/\s/)[0], module)
+      return ''
+    })
+    for (const [found, name] of rest.matchAll(/\b([A-Za-z_]\w*)(?:\.\w+)?(?=\()/g)) if (from.has(name)) calls.add(found + '()')
+    return {from, calls}
+  }
+  const a = read(before), b = read(after), only = (x, y) => [...x].filter(n => !y.has(n))
+  let out = only(a.from.keys(), b.from), put = only(b.from.keys(), a.from)
+  for (const [name, module] of a.from) if (b.from.has(name) && b.from.get(name) !== module) { out.push(module); put.push(b.from.get(name)) }
+  if (!out.length && !put.length) { out = only(a.calls, b.calls); put = only(b.calls, a.calls) }
+  return {out: [...new Set(out)], put: [...new Set(put)]}
+}
+function names(list, cls, most = 6) {
+  const box = el('span', 'names')
+  for (const name of list.slice(0, most)) box.append(el('span', cls, name))
+  if (list.length > most) box.append(el('span', 'note', `and ${list.length - most} more`))
+  return box
+}
+function fact(list, label, ...values) {
+  const value = el('dd'); value.append(...values); list.append(el('dt', '', label), value)
+}
+// The correction as the person receives it. The desk shows the same thing before it is sent.
+function slip(message, before, family, note) {
+  const box = el('section', 'slip'), top = el('div', 'slip-top'), text = prose(message, before, 'fresh'), head = el('div', 'row')
+  head.append(el('b', '', 'Correction'), el('span', 'note', note)); top.append(head)
+  if (text.firstElementChild?.tagName === 'P') { const h = el('h3'); h.append(...text.firstElementChild.childNodes); text.firstElementChild.remove(); top.append(h) }
+  const {out, put} = swap(before, codeOf(message), family), list = el('dl', 'swap')
+  // Code can also stop using a name that still works. If the message names what broke, only that is struck.
+  const said = message.split('```')[0], named = out.filter(n => said.includes(n.replace('()', '')))
+  if (out.length) fact(list, 'Take out', names(named.length ? named : out, 'struck'))
+  if (put.length) fact(list, 'Put in', names(put, 'put'))
+  if (list.children.length) top.append(list)
+  tested(text, [...text.children].find(p => /^I (ran|checked) /.test(p.textContent)))
+  box.append(top, text)
+  return box
+}
+// How the code was tested is said right above the code.
+function tested(text, line) {
+  if (!line) return
+  line.className = 'tested'
+  const code = text.querySelector('.code')
+  code ? code.before(line) : text.append(line)
+}
+
+// Arrow keys move inside a group of squares or rows. A group with one stop takes a single press of Tab.
+function roam(box, item, oneStop, then) {
+  box.addEventListener('keydown', e => {
+    const all = [...box.querySelectorAll(item)].filter(n => n.offsetParent), at = all.indexOf(document.activeElement)
+    const wide = all.findIndex(n => n.offsetTop > all[0].offsetTop), row = wide < 0 ? all.length : wide
+    const to = all[at + ({ArrowRight: 1, ArrowLeft: -1, ArrowDown: row, ArrowUp: -row}[e.key] || NaN)]
+    if (at < 0 || !to) return
+    e.preventDefault(); e.stopPropagation(); to.focus(); then?.(to)
+  })
+  if (oneStop) box.addEventListener('focusin', e => { box.querySelectorAll('[tabindex="0"]').forEach(n => n.tabIndex = -1); e.target.tabIndex = 0 })
 }

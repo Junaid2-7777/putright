@@ -4,95 +4,118 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ask Putright</title>
+<link rel="icon" href="/pages/icon.svg">
 <link rel="stylesheet" href="/pages/style.css">
 </head>
 <body class="ask">
 <header>
   <a class="mark" href="/">Put<i>right</i></a>
   <span class="release" id="release"></span>
+  <nav><a href="/record">What releases break</a></nav>
 </header>
 <main>
   <section class="opening" id="opening">
     <h1>Ask about <span id="library">this library</span>.<br>If the answer stops being true, you will hear from us.</h1>
-    <p>Every answer is code that has really run on the release shown above. When a new release breaks it, the correction comes to this page.</p>
   </section>
-  <div id="thread" aria-live="polite"></div>
   <form id="form">
-    <label for="q">Your question</label>
-    <textarea id="q" rows="3" minlength="8" maxlength="2000" required></textarea>
-    <div class="row"><small>Do not paste private code or keys.</small><button>Ask</button></div>
+    <label for="q" id="ask">Your question</label>
+    <div class="field"><textarea id="q" rows="1" minlength="8" maxlength="2000" required aria-describedby="care"></textarea><button id="go">Ask</button></div>
+    <p class="note" id="care">Do not paste private code or keys.</p>
     <p class="problem" id="problem" role="alert"></p>
   </form>
+  <ol class="promise" id="promise">
+    <li><b>You ask.</b> The answer is code that ran on <span id="now">the current release</span> with test data and a stand-in for the AI model.</li>
+    <li><b>A new release comes out.</b> We run your answer again on it.</li>
+    <li><b>If it broke, you hear from us.</b> A person approves the correction, and it appears on this page.</li>
+  </ol>
+  <p class="unseen" id="news" role="status"></p>
+  <div id="thread"></div>
 </main>
 <script src="/pages/common.js"></script>
 <script>
-let releases = [], pack = ''
-const thread = document.getElementById('thread'), drawn = new Map()
-const words = {search: 'Searching the release', list: 'Reading what a module offers', read: 'Reading the source', try: 'Trying code', proof: 'Running the final check'}
+let me, moves = 0, loaded = false
+const drawn = new Map()
 
-function answerCard(a) {
-  const card = el('article', 'exchange')
-  card.append(el('p', 'question', a.question))
-  for (const d of a.corrections) {
-    const slip = el('section', 'slip')
-    slip.append(el('h2', '', 'Correction'), prose(d.message))
-    card.append(slip)
+function answerCard(a, isNew) {
+  const card = el('article', isNew ? 'exchange new' : 'exchange'), family = me.package.split('-')[0]
+  card.append(el('h2', 'question', a.question))
+  const last = a.corrections.at(-1), older = a.corrections.at(-2)?.message || a.body
+  if (last) {
+    const box = el('details', 'past'), past = prose(a.body, codeOf(last.message), 'gone')
+    box.append(el('summary', '', `What I told you on ${day(a.answered)}`), past)
+    for (const d of a.corrections.slice(0, -1)) box.append(el('p', 'note', `Then I corrected it on ${day(d.sent)}`), prose(d.message, codeOf(last.message), 'gone'))
+    card.append(slip(last.message, codeOf(older), family, `Approved by a person, ${day(last.sent)}`), box)
+    return card
   }
-  const old = el('section', a.corrections.length ? 'answer replaced' : 'answer')
-  if (a.corrections.length) old.append(el('p', 'note', 'What I told you before'))
-  old.append(prose(a.body), el('p', 'proof', `Ran on ${pack} ${a.release} with test data and a stand-in for the AI model`))
-  card.append(old)
-  if (!a.corrections.length) {
-    const label = el('label', 'stay'), box = el('input')
-    box.type = 'checkbox'; box.checked = !!a.stays_on_old
-    box.onchange = () => send('/api/stay/' + a.id)
-    label.append(box, ` I am staying on ${a.release}, so do not message me when a newer release breaks this`)
-    card.append(label, a.reported ? el('p', 'note', 'You said this did not work. We are re-testing it, and a person will look at the result.') : reportForm(a))
-  }
+  const box = el('section', 'answer'), text = prose(a.body), foot = el('div', 'after')
+  text.append(el('p', '', `Ran on ${me.package} ${a.release} with test data${a.real_replies ? ' and real replies from an AI model' : ' and a stand-in for the AI model'}.${a.still_works_on ? ` Tested again: it still works on ${a.still_works_on}.` : ''}`)); tested(text, text.lastElementChild)
+  const label = el('label', 'stay'), stay = el('input'), problem = el('p', 'problem')
+  stay.type = 'checkbox'; stay.checked = !!a.stays_on_old
+  stay.onchange = async () => { problem.textContent = ''; try { await send('/api/stay/' + a.id) } catch (e) { stay.checked = !stay.checked; problem.textContent = e.message } }
+  label.append(stay, `I am staying on ${a.release}. Do not message me when a newer release breaks this.`)
+  foot.append(label, problem, a.reported ? el('p', 'note', 'You said this did not work. We are testing it again, and a person will look at the result.') : reportForm(a))
+  box.append(text, foot); card.append(box)
   return card
 }
 function reportForm(a) {
-  const box = el('details'), form = el('form'), note = el('textarea'), pick = el('select'), problem = el('p', 'problem')
-  note.required = true; note.minLength = 3; note.maxLength = 1000; note.rows = 2; note.placeholder = 'What happened? An error message helps.'
-  note.setAttribute('aria-label', 'What happened'); pick.setAttribute('aria-label', 'Your release')
-  pick.append(...releases.map(v => { const o = el('option', '', v); o.selected = v === a.release; return o }))
-  const row = el('div', 'row'), which = el('label', 'stay', 'My release '); which.append(pick)
-  row.append(which, el('button', 'plain', 'Send report')); form.append(note, row, problem)
-  form.onsubmit = async event => { event.preventDefault(); try { await send('/api/failed/' + a.id, {note: note.value, version: pick.value}); await refresh() } catch (e) { problem.textContent = e.message } }
+  const box = el('details'), form = el('form'), note = el('textarea'), pick = el('select'), problem = el('p', 'problem'), go = el('button', 'plain', 'Send report')
+  note.required = true; note.minLength = 3; note.maxLength = 1000; note.rows = 2
+  const what = el('label', '', 'What happened? An error message helps.'), which = el('label', '', 'Your release ')
+  pick.append(...me.releases.map(v => { const o = el('option', '', v); o.selected = v === a.release; return o }))
+  what.append(note); which.append(pick)
+  const row = el('div', 'row'); row.append(which, go); form.append(what, row, problem); problem.setAttribute('role', 'alert')
+  form.onsubmit = async event => { event.preventDefault(); go.disabled = true; problem.textContent = ''; try { await send('/api/failed/' + a.id, {note: note.value, version: pick.value}); await refresh() } catch (e) { problem.textContent = e.message } go.disabled = false }
   box.append(el('summary', '', 'This did not work for me'), form)
   return box
 }
 function waitingCard(j) {
-  const card = el('article', 'exchange')
-  card.append(el('p', 'question', j.question))
-  if (j.state === 'failed') card.append(el('p', 'answer', j.reason))
-  else card.append(el('p', 'working', `${words[j.steps.at(-1)] || 'Starting'}. ${j.seconds} seconds so far.`))
+  const card = el('article', 'exchange'), box = el('section', 'answer')
+  card.append(el('h2', 'question', j.question), box)
+  if (j.state === 'failed') {
+    const again = el('button', 'plain', 'Change the question')
+    again.type = 'button'; again.onclick = () => { $('q').value = j.question; $('q').focus() }
+    box.append(el('p', 'said', j.reason), again)
+    return card
+  }
+  const trail = el('div', 'trail')
+  for (const s of j.steps) trail.append(el('span', s === 'proof' ? 'cell mended' : 'cell'))
+  trail.append(el('span', 'cell now'))
+  box.append(el('p', 'said', j.steps.length ? doing[j.steps.at(-1)] || 'Working' : 'Starting'), trail, el('p', 'note', `${count(j.steps.length, 'step')}, ${count(j.seconds, 'second')} so far. You can leave this page and come back.`))
   return card
 }
 async function refresh() {
-  const me = await get('/api/me')
-  releases = me.releases; pack = me.package
-  document.getElementById('release').textContent = pack + ' ' + me.release
-  document.getElementById('library').textContent = me.library
-  document.getElementById('q').placeholder = me.example
-  document.getElementById('opening').hidden = me.answers.length + me.waiting.length > 0
-  const now = new Map()
-  for (const a of me.answers) now.set(a.id, [JSON.stringify(a), () => answerCard(a)])
-  for (const j of me.waiting) now.set(j.id, [JSON.stringify(j), () => waitingCard(j)])
-  for (const [id, [key, make]] of now) {
-    const had = drawn.get(id)
-    if (had && had.key === key) continue
-    const node = make()
-    had ? had.node.replaceWith(node) : thread.append(node)
-    drawn.set(id, {key, node})
+  me = await get('/api/me')
+  $('release').textContent = me.package + ' ' + me.release
+  $('now').textContent = me.release
+  $('library').textContent = me.library
+  $('q').placeholder = me.example
+  const some = me.answers.length + me.waiting.length > 0
+  $('opening').hidden = $('promise').hidden = some; $('ask').textContent = some ? 'Ask another question' : 'Your question'
+  const items = [...me.answers.map((a, n) => ({...a, n})), ...me.waiting.map((j, n) => ({...j, n: 1e6 + n}))]
+  for (const [id, d] of drawn) if (d.waits && !items.some(i => i.id === id)) items.push({id, question: d.question, state: 'failed', reason: 'The app restarted and lost this question. Please ask it again.', steps: [], n: d.n})
+  for (const i of items) {
+    const had = drawn.get(i.id), corrected = i.corrections?.length || 0, isNew = i.corrections?.some(d => !d.seen)
+    const key = JSON.stringify({...i, corrections: corrected})
+    if (had?.key === key) continue
+    const node = i.state ? waitingCard(i) : answerCard(i, isNew), news = loaded && (!had || corrected > had.corrected)
+    had ? had.node.replaceWith(node) : $('thread').append(node)
+    drawn.set(i.id, {key, node, corrected, n: i.n, sent: i.corrections?.at(-1)?.sent || '', moved: news ? ++moves : had?.moved || 0, waits: i.state === 'working', question: i.question})
+    if (isNew) { document.title = 'A correction for you'; $('news').textContent = 'A correction has arrived for: ' + i.question }
+    else if (had?.waits && i.state !== 'working') $('news').textContent = i.state ? i.reason : 'Your answer is ready.'
+    if (isNew && loaded && !document.activeElement.matches('textarea,select')) requestAnimationFrame(() => scrollTo({top: 0, behavior: 'smooth'}))
   }
+  // The latest news is on top: what changed while the page was open, then corrections, then other answers.
+  const order = [...drawn.values()].sort((a, b) => b.moved - a.moved || b.sent.localeCompare(a.sent) || b.n - a.n)
+  order.forEach((d, i) => { if ($('thread').children[i] !== d.node) $('thread').insertBefore(d.node, $('thread').children[i]) })
+  loaded = true
 }
-document.getElementById('form').onsubmit = async event => {
+$('form').onsubmit = async event => {
   event.preventDefault()
-  const box = document.getElementById('q'), problem = document.getElementById('problem')
-  problem.textContent = ''
-  try { await send('/api/ask', {question: box.value}); box.value = ''; await refresh() } catch (error) { problem.textContent = error.message }
+  $('problem').textContent = ''; $('go').disabled = true
+  try { await send('/api/ask', {question: $('q').value}); $('q').value = ''; await refresh() } catch (error) { $('problem').textContent = error.message }
+  $('go').disabled = false
 }
+$('q').onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('form').requestSubmit() }
 loop(refresh, 1500)
 </script>
 </body>

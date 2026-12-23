@@ -11,7 +11,8 @@ The app starts a sealed container for every check, so it needs a machine where i
 
    ```
    ADAPTION_API_KEY=...
-   PUTRIGHT_DESK_KEY=...      # long and random; without it the desk only opens on the server itself
+   PUTRIGHT_DESK_KEY=...      # long and random; without it the app makes one and prints the link when it starts
+   PUTRIGHT_LABS=3            # sealed containers at once, each with up to 1.5 GB
    ```
 
 3. Run `uv sync --no-dev`, then import the public history as in the main README.
@@ -19,6 +20,8 @@ The app starts a sealed container for every check, so it needs a machine where i
 5. Install Caddy, put your domain in `Caddyfile`, and copy it to `/etc/caddy/`. Caddy gets the certificate by itself.
 6. Open `https://your-domain/desk?key=...` once. The key moves into a cookie and leaves the address bar. The server log still holds that one address, so keep the log private.
 
-**What visitors can cost you.** One person may ask 8 questions an hour, and everyone together 60. Set a spending limit at the model provider as well.
+**What visitors can cost you.** One address may ask or report 8 times an hour, and everyone together 60 times. Somebody with many addresses can still fill the hour, so set a spending limit at the model provider as well.
+
+**What the server keeps.** Questions, answers and every agent step stay in `.cache/`. If you set Future AGI keys, the same steps go to that service.
 
 **Before you share the link,** open `/desk` in a private window. It must refuse you.

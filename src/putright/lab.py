@@ -1,13 +1,15 @@
 """Sealed lab: one Docker image per library release. Untrusted code never runs outside it."""
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
 import subprocess
 import threading
 import urllib.request
-from dataclasses import dataclass
+import uuid
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -16,13 +18,17 @@ DOCKER, CACHE = ROOT / "docker", ROOT / ".cache"
 # Fixed when the program starts, so editing the lab files cannot pull the image from under a running repair.
 RECIPE = b"".join((DOCKER / name).read_bytes().replace(b"\r", b"") for name in ("Dockerfile", "probe.py", "inside.py", "stub.py"))
 SEAL = [
-    "--rm", "-i", "--network", "none", "--read-only", "--tmpfs", "/tmp:size=64m,mode=1777", "--memory", "1500m", "--memory-swap", "1500m",
+    "--rm", "-i", "--pull", "never", "--network", "none", "--read-only", "--tmpfs", "/tmp:size=64m,mode=1777", "--memory", "1500m", "--memory-swap", "1500m",
     "--cpus", "2", "--pids-limit", "256", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
     "--user", "65534:65534",
 ]  # fmt: skip
 
 
+MOST_OUTPUT = 50_000_000  # bytes. The index of a large library is a few million
+SLOTS = threading.BoundedSemaphore(int(os.getenv("PUTRIGHT_LABS", "3")))  # containers this program runs at once
 PROBED: dict[tuple[str, tuple[str, str]], str] = {}  # {(image, import): verdict}. A release never changes
+
+ADDING = threading.Lock()
 
 
 class LabError(RuntimeError):
@@ -48,6 +54,7 @@ class Lab:
     extras: tuple[str, ...] = ()  # add-on packages the answers also use, at the versions of that day
     family: tuple[str, ...] = ()  # other packages that count as this library, for example langchain_core
     model: str = 'OpenAI(model="gpt-4o") from llama_index.llms.openai'  # how proof code should ask for a model
+    added: tuple[str, ...] = ()  # packages one repair asked for, installed on top of the usual image
 
     @property
     def roots(self) -> tuple[str, ...]:
@@ -56,18 +63,39 @@ class Lab:
 
     @property
     def image(self) -> str:
-        return f"putright-lab:{self.package}-{self.version}-{hashlib.sha256(RECIPE + repr(self.extras).encode()).hexdigest()[:8]}"
+        usual = f"putright-lab:{self.package}-{self.version}-{hashlib.sha256(RECIPE + repr(self.extras).encode()).hexdigest()[:8]}"
+        return f"{usual}-with-{'-'.join(self.added)}"[:128] if self.added else usual
 
-    def cutoff(self) -> str:
-        """One day after this release was published."""
+    def plus(self, *packages: str) -> Lab:
+        """The same release with more published packages beside it. Only ready-made wheels are taken, so nothing of theirs runs while installing."""
+        lab = replace(self, added=tuple(sorted({*self.added, *packages})))
+        with ADDING:  # two repairs often want the same package
+            if not lab.added or not subprocess.run(["docker", "image", "inspect", lab.image], capture_output=True).returncode:
+                return lab
+            usual = replace(self, added=()).ready()
+            # Some add-ons need PyTorch only to be imported. Its plain build has no graphics card parts, which saves gigabytes, but its index gives no dates.
+            recipe = (f"FROM {usual.image}\nUSER root\nRUN uv pip install --system --no-cache --only-binary :all: --torch-backend cpu --exclude-newer-package torch=2099-01-01 "
+                      f"--exclude-newer {self.cutoff(14)} {self.package}=={self.version} {' '.join(lab.added)}\nUSER 65534\n")  # fmt: skip
+            try:
+                built = subprocess.run(["docker", "build", "-q", "-t", lab.image, "-"], input=recipe, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=240)
+            except subprocess.TimeoutExpired as late:
+                raise LabError(f"{', '.join(packages)} is too large to add here") from late
+            if built.returncode:
+                raise LabError(f"{', '.join(packages)} cannot be installed beside {self.package} {self.version}: {built.stderr[-500:]}")
+            return lab
+
+    def cutoff(self, days: int = 1) -> str:
+        """So many days after this release was published. An add-on often follows a few days later."""
         with urllib.request.urlopen(f"https://pypi.org/pypi/{self.package}/{self.version}/json", timeout=30) as page:
             files = json.load(page)["urls"]
         if not files:
             raise LabError(f"{self.package} {self.version} is not on PyPI")
         published = datetime.fromisoformat(min(f["upload_time"] for f in files))
-        return (published + timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        return (published + timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     def ready(self) -> Lab:
+        if self.added:
+            return self.plus()
         if subprocess.run(["docker", "image", "inspect", self.image], capture_output=True).returncode:
             cutoff = self.cutoff()
             # Libraries from before mid-2024 cannot be imported on Python 3.12.4 or later.
@@ -81,23 +109,64 @@ class Lab:
                 raise LabError(f"could not build {self.package} {self.version}: {built.stderr[-600:]}")
         return self
 
+    def _sealed(self, job: dict, timeout: int) -> tuple[int, str, str]:
+        """One container for one job: (exit code, output, errors). It is always stopped when time or room runs out."""
+        name, late, out, errors = f"putright-{uuid.uuid4().hex[:12]}", threading.Event(), bytearray(), bytearray()
+
+        def stop() -> None:
+            late.set()
+            box.kill()  # first: while nobody reads its output, Docker cannot stop a container that keeps printing
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                subprocess.run(["docker", "kill", name], capture_output=True, timeout=30)  # ending the docker command does not end the container
+
+        def listen() -> None:
+            while part := box.stderr.read1(65536):
+                errors.extend(part[: max(0, 100_000 - len(errors))])
+
+        with SLOTS:
+            try:
+                box = subprocess.Popen(["docker", "run", "--name", name, "--log-driver", "none", *SEAL, self.image], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            except OSError as missing:
+                raise LabDown(f"docker could not be started: {missing}") from missing
+            clock, ear = threading.Timer(timeout, stop), threading.Thread(target=listen, daemon=True)
+            with box:
+                clock.start()
+                ear.start()
+                try:
+                    with contextlib.suppress(OSError):
+                        box.stdin.write(json.dumps(job).encode())
+                        box.stdin.close()
+                    while part := box.stdout.read1(65536):
+                        out.extend(part)
+                        if len(out) > MOST_OUTPUT:
+                            stop()
+                            raise LabError("the code printed far too much")
+                    box.wait()
+                except BaseException:
+                    stop()
+                    raise
+                finally:
+                    clock.cancel()
+                    ear.join(5)
+        if late.is_set():
+            raise LabError(f"no answer within {timeout} seconds")
+        return box.returncode, out.decode("utf-8", "replace"), errors.decode("utf-8", "replace")
+
     def _do(self, job: dict, timeout: int = 120):
+        code, out, errors = self._sealed(job, timeout)
+        # The code inside can choose any exit code. Docker is down only if Docker itself does not answer.
+        if code and subprocess.run(["docker", "image", "inspect", self.image], capture_output=True).returncode:
+            raise LabDown(errors[-400:])
+        _, marker, tail = out.rpartition("\n@@")
+        if code or not marker:
+            raise LabError(f"the lab stopped without a result (exit {code}): {errors[-400:]}")
         try:
-            done = subprocess.run(
-                ["docker", "run", *SEAL, self.image], input=json.dumps(job), capture_output=True, text=True,
-                encoding="utf-8", errors="replace", timeout=timeout,
-            )  # fmt: skip
-        except subprocess.TimeoutExpired as late:
-            raise LabError(f"no answer within {timeout} seconds") from late
-        if done.returncode in (125, 126, 127):
-            raise LabDown(done.stderr[-400:])
-        _, marker, tail = done.stdout.rpartition("\n@@")
-        if not marker:
-            raise LabError(f"lab stopped without a result (exit {done.returncode}): {done.stderr[-400:]}")
-        reply = json.loads(tail)
-        if "failed" in reply:
-            raise LabError(reply["failed"])
-        return reply["result"]
+            reply = json.loads(tail)
+            if "failed" not in reply:
+                return reply["result"]
+        except (ValueError, KeyError, TypeError, RecursionError) as error:
+            raise LabError("the lab's result could not be read") from error
+        raise LabError(str(reply["failed"]))
 
     def probe(self, pairs: list[tuple[str, str]]) -> dict[tuple[str, str], str]:
         pairs = [tuple(p) for p in pairs]
@@ -119,7 +188,7 @@ class Lab:
 
     def index(self, root: str = "") -> dict[str, list[list[str]]]:
         """Cached on disk: walking a whole library takes several seconds and a release never changes."""
-        extras = hashlib.sha256(repr(self.extras).encode()).hexdigest()[:6]
+        extras = hashlib.sha256(repr(self.extras + self.added).encode()).hexdigest()[:6]
         kept = CACHE / f"index-{self.package}-{self.version}-{extras}{'-' + root if root else ''}.json"
         if not kept.exists():
             CACHE.mkdir(exist_ok=True)
@@ -163,6 +232,11 @@ class Lab:
     def read(self, module: str, name: str = "", limit: int = 9000) -> dict:
         return self._kept({"do": "read", "module": module, "name": name, "limit": limit})
 
-    def run(self, code: str, stub: bool = False) -> dict:
-        """Run a proof. With stub=True, calls to OpenAI reach a pretend provider inside the container."""
-        return self._do({"do": "run", "code": code, "stub": stub}, timeout=90)
+    def installs(self, modules: list[str]) -> dict[str, list[str]]:
+        """{module: package to install}, empty where the library brings the package itself."""
+        return self._kept({"do": "installs", "package": self.package, "modules": sorted(set(modules))}) if modules else {}
+
+    def run(self, code: str, stub: bool = False, replies: dict[str, dict] | None = None, span: tuple[int, int] | None = None) -> dict:
+        """Run a proof. With stub=True, calls to a model reach a pretend provider inside the container. replies holds recorded real ones.
+        span is the first and last line of the code itself, between setup and check."""
+        return self._do({"do": "run", "code": code, "stub": stub, "replies": replies or {}, "span": span, "roots": self.roots}, timeout=90)

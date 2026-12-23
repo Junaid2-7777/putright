@@ -30,9 +30,9 @@ def test_a_recorded_talk_becomes_the_agents_own_history():
 
 def test_without_a_database_nothing_changes(monkeypatch):
     monkeypatch.delenv("TRAJECTDB_URL", raising=False)
-    assert runs.record(TracerProvider()) is False and runs.before_the_repair("abc") is None and runs.where_it_stopped() is None
+    assert runs.record(TracerProvider()) is False and runs.before_the_repair("abc", "2") is None and runs.where_it_stopped() is None
     monkeypatch.setenv("TRAJECTDB_URL", "http://127.0.0.1:9")
-    assert runs.before_the_repair("abc") is None and runs.before_the_repair("x' OR 1=1 --") is None
+    assert runs.before_the_repair("abc", "2") is None and runs.before_the_repair("x' OR 1=1 --", "2") is None
 
 
 def a_case(**more):
@@ -92,6 +92,6 @@ def test_a_run_is_recorded_and_replayed_exactly(monkeypatch):
         step("ChatCompletion", "LLM", **{"gen_ai.input.messages": json.dumps(TALK[:1])})  # the second model's turn is not the agent's
         runs.recorder.waiting.join()
         run = f"{trace.get_current_span().get_span_context().trace_id:032x}"
-    branch = runs.before_the_repair(answer)
+    branch = runs.before_the_repair(answer, "2")
     assert (branch.run, branch.step) == (run, 4) and branch.messages == TALK
     assert runs.recorder.lost == 0 and runs.summary()["steps"] == 7

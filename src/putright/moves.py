@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+from http.client import HTTPException
 
 from .lab import Lab
 from .wheels import names_in
@@ -108,10 +109,15 @@ def find_move(old: tuple[str, str], before: Lab, after: Lab, released: str) -> M
         if after.works(new) and (after.origins([new])[new] or [None])[0] == expected:
             return Move(old, new, how, new[0].split(".")[0].replace("_", "-"))
     module, name = old
+    if "." in before.root and module.startswith(before.root + ".") or module == before.root != module.split(".")[0]:
+        return None  # llama_index.core belongs to one package, so no add-on can hold it. Do not ask PyPI about names anybody could register
     was = _homes(before.index(), name)
     origin = next((home for home, paths in was.items() if module in paths), None)
     for package, module_path in package_guesses(module, [origin] if origin else list(was)):
-        inside = names_in(package, released)
+        try:
+            inside = names_in(package, released)
+        except (OSError, HTTPException):  # PyPI cannot be reached. This name is not certain; the others go on
+            return None
         if inside:
             version, modules = inside
             for path in sorted((m for m, names in modules.items() if name in names), key=lambda m: (m != module_path, m.count("."), len(m))):

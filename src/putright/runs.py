@@ -4,11 +4,13 @@ Switched on by TRAJECTDB_URL. Without it, or while the database is down, Putrigh
 """
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import queue
 import re
 import threading
+import time
 import urllib.error
 import urllib.request
 from collections import defaultdict
@@ -17,6 +19,8 @@ from datetime import datetime
 
 from opentelemetry import trace
 from opentelemetry.sdk.trace import ReadableSpan, SpanProcessor
+
+from .settings import MODEL
 
 STEP, FORK_TRACE, FORK_STEP = "putright.step", "putright.forked_from_trace", "putright.forked_from_step"
 PROJECT, WHOLE = "putright", "whole_message"
@@ -39,12 +43,12 @@ def call(path: str, body: dict, seconds: float = 20) -> dict:
             return json.loads(reply.read() or b"{}")
     except urllib.error.HTTPError as error:
         raise Down(f"{error.code}: {error.read().decode(errors='replace')[:300]}") from error
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, http.client.HTTPException) as error:
         raise Down(str(error)) from error
 
 
 def ask(sql: str) -> list[dict]:
-    return call("/api/v1/query", {"query": sql})["rows"]
+    return call("/api/v1/query", {"query": sql}, 5)["rows"]
 
 
 def pack(message: dict) -> dict:
@@ -118,10 +122,16 @@ class Recorder(SpanProcessor):
                 steps.append(self.waiting.get())
             try:
                 call("/api/v1/spans/batch", {"spans": steps})
-            except Down:
+            except Exception:  # this thread must never die: others wait for it
                 self.lost += len(steps)
             for _ in steps:
                 self.waiting.task_done()
+
+    def settle(self, seconds: float = 3) -> None:
+        """Give the last steps a moment to arrive. Not queue.join(): that has no limit, and other agents keep adding."""
+        end = time.monotonic() + seconds
+        while self.waiting.unfinished_tasks and time.monotonic() < end:
+            time.sleep(0.05)
 
 
 recorder: Recorder | None = None
@@ -151,18 +161,20 @@ def back_to(run: str, step: int) -> Branch:
     return Branch(run, step, [unpack(m) for m in found["reconstructed_messages"]])
 
 
-def before_the_repair(answer: str) -> Branch | None:
+def before_the_repair(answer: str, version: str) -> Branch | None:
     """The moment before the agent wrote its last tested repair for this answer: all its reading done, the code not yet written."""
     if not re.fullmatch(r"[0-9a-zA-Z_-]{1,64}", answer):
         return None
     try:
         if recorder:
-            recorder.waiting.join()
+            recorder.settle()
         for run in ask(f"SELECT trace_id FROM spans WHERE conversation_id = '{answer}' AND name = 'put right one answer' ORDER BY start_ns DESC LIMIT 3"):
             steps = ask(f"SELECT step_index, kind, name FROM spans WHERE trace_id = '{run['trace_id']}' AND kind IN ('LLM', 'GUARDRAIL') ORDER BY step_index")
             gates = [i for i, s in enumerate(steps) if s["name"] == "proof gate"]
             if gates and (wrote := [s["step_index"] for s in steps[: gates[-1]] if s["kind"] == "LLM"]):
-                return back_to(run["trace_id"], wrote[-1])
+                branch = back_to(run["trace_id"], wrote[-1])
+                # The same answer may have been repaired for another release before. That conversation is about other code.
+                return branch if any(f"New release: {version}." in str(m.get("content")) for m in branch.messages) else None
     except (Down, KeyError):
         return None
     return None
@@ -174,8 +186,8 @@ def where_it_stopped() -> Branch | None:
     try:
         if not recorder or not run:
             return None
-        recorder.waiting.join()
-        last = ask(f"SELECT step_index FROM spans WHERE trace_id = '{run:032x}' AND kind = 'LLM' ORDER BY step_index DESC LIMIT 1")
+        recorder.settle()
+        last = ask(f"SELECT step_index FROM spans WHERE trace_id = '{run:032x}' AND kind = 'LLM' AND model = '{MODEL}' ORDER BY step_index DESC LIMIT 1")
         return back_to(f"{run:032x}", last[0]["step_index"]) if last else None
     except (Down, KeyError):
         return None

@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Re-tests what a support bot already told people, and puts right what a new release broke."
 requires-python = ">=3.12,<3.13"
 dependencies = [
+  "packaging>=24",
   "openai==3.74.1",
   "pydantic-ai-slim[openai]==2.83.0",
   "python-dotenv>=1.0",
@@ -11,12 +12,12 @@ dependencies = [
   "uvicorn>=0.30",
   "fi-instrumentation-otel==1.5.2",
   "traceai-openai==0.1.16",
-  "agent-learning-kit==0.3.9",
 ]
 [project.scripts]
 putright = "putright.cli:main"
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.6"]
+evals = ["agent-learning-kit==0.3.9"]  # Future AGI's evaluators, used by scripts/score_with_future_agi.py
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

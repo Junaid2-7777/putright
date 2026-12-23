@@ -4,155 +4,370 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Putright desk</title>
+<link rel="icon" href="/pages/icon.svg">
 <link rel="stylesheet" href="/pages/style.css">
 </head>
 <body class="desk">
-<header><a class="mark" href="/desk">Put<i>right</i> desk</a><span class="release" id="release"></span></header>
+<header>
+  <a class="mark" href="/desk">Put<i>right</i> desk</a>
+  <span class="release" id="release"></span>
+  <nav><a href="/">Question page</a><a href="/record">Record</a></nav>
+</header>
 <main>
   <section class="arrival">
-    <strong id="headline"></strong>
-    <label for="next">Next release</label>
-    <select id="next"></select>
-    <button id="go">Load release and re-test</button>
+    <div>
+      <h1 id="headline">Opening the ledger</h1>
+      <p id="under"></p>
+    </div>
+    <form id="load" hidden>
+      <label for="next">Next release</label>
+      <select id="next"></select>
+      <button id="go">Load release and re-test</button>
+    </form>
+    <progress id="bar" aria-label="Progress" hidden></progress>
     <p class="problem" id="problem" role="alert"></p>
   </section>
-  <section class="ledger" aria-label="Every stored answer">
+  <section class="ledger" aria-label="Every stored answer, oldest first">
     <div class="cells" id="cells"></div>
     <ul class="legend" id="legend"></ul>
   </section>
   <section class="split" id="split" hidden>
-    <div>
-      <button class="plain" id="quiet" hidden></button>
-      <nav class="list" id="list" aria-label="Broken answers"></nav>
-    </div>
-    <article class="panel" id="panel"></article>
+    <nav class="queue" id="queue" aria-label="Broken answers">
+      <div class="bulk" id="bulk" hidden><p></p><button></button></div>
+      <p class="empty" id="empty">Nothing waits for you.</p>
+    </nav>
+    <article class="panel" id="panel" tabindex="-1" aria-label="The chosen answer"></article>
   </section>
-  <section class="log" id="log" aria-label="What happened"></section>
+  <details class="log"><summary>Log</summary><div id="log"></div></details>
 </main>
 <script src="/pages/common.js"></script>
 <script>
-const $ = id => document.getElementById(id)
-let chosen = null, shown = '', cellNodes = new Map()
-const names = {'': 'Passes its check', waiting: 'Not tested yet', broken: 'Broken by this release', mended: 'Repaired and checked', person: 'Needs a person', before: 'Already failing', unsure: 'Could not be checked'}
+let data, byAnswer = new Map(), chosen = null, shown = '', order = []
+const cells = new Map(), groups = new Map()
+const states = {broken: 'Broken, not corrected', mended: 'Repaired, waits for you', person: 'Needs a person', done: 'Corrected', '': 'Passes its check', before: 'Already failing before', unsure: 'Could not be checked', waiting: 'Not tested yet'}
+const NOBODY = 'Nobody is messaged: the stored answer is corrected, and new questions use it.'
 
-function kind(cell, data, byAnswer) {
-  const repair = byAnswer.get(cell.id), checked = data.work.checked[cell.id]
-  if (repair) return repair.status === 'repaired' ? 'mended' : 'person'
+/* The top of the page: what happened, and what waits */
+function kind(cell) {
+  const r = byAnswer.get(cell.id), checked = data.work.checked[cell.id]
+  if (r) return r.approval === 'approved' ? 'done' : r.approval === 'declined' ? 'broken' : r.status === 'repaired' ? 'mended' : 'person'
   if (data.work.running.startsWith('Re-testing') && !checked) return 'waiting'
-  const state = checked || cell.status
-  return {broken: 'broken', 'already broken': 'before', unknown: 'unsure', corrected: 'mended', unchecked: 'waiting'}[state] || ''
+  const state = checked === 'fine' && cell.status === 'corrected' ? 'corrected' : checked || cell.status
+  return {broken: 'broken', 'already broken': 'before', unknown: 'unsure', corrected: 'done', unchecked: 'waiting'}[state] || ''
 }
-function act(r) {
-  if (r.approval === 'approved') return ['done', r.sent ? (r.seen ? 'Correction sent and seen' : 'Correction sent') : r.action === 'tell' ? 'Approved. Not sent: this person is from public history' : 'Stored answer corrected, nobody messaged']
-  if (r.approval === 'declined') return ['done', 'Declined']
-  if (r.again) return ['', 'Trying again with your note']
-  return {tell: ['tell', 'Tell this person'], 'correct quietly': ['', 'Correct quietly, no message'], 'needs a person': ['person', 'Needs a person']}[r.action] || ['', r.action]
-}
-async function refresh() {
-  const data = await get('/api/desk')
-  for (const r of data.repairs) r.again = data.work.again.includes(r.answer)
-  const byAnswer = new Map(data.repairs.map(r => [r.answer, r]))
+function drawTop() {
+  const busy = data.work.running, later = data.releases.slice(data.releases.indexOf(data.release) + 1), all = data.cells.length
+  const mine = data.repairs.filter(r => r.after_release === data.release && r.method !== 'none'), broke = mine.length + data.pending.length
+  const wait = data.repairs.filter(r => r.approval === 'waiting'), tell = wait.filter(told).length, person = wait.filter(r => r.status !== 'repaired').length, quiet = wait.length - tell - person
+  const tested = Object.values(data.work.checked), easy = mine.filter(r => r.method === 'lookup').length, bar = $('bar')
   $('release').textContent = data.package + ' ' + data.release
-  const busy = data.work.running
-  const broke = data.repairs.filter(r => r.after_release === data.release && r.method !== 'none').length
-  $('headline').textContent = busy || (broke ? `${broke} answer${broke === 1 ? '' : 's'} broke on ${data.release}` : `${data.cells.length} answers on record for ${data.release}`)
-  const later = data.releases.slice(data.releases.indexOf(data.release) + 1)
+  $('headline').textContent = busy || (broke ? `${data.package} ${data.release} broke ${broke} of ${count(all, 'stored answer')}` : `${count(all, 'answer')} on record for ${data.release}`)
+  $('under').textContent = busy.startsWith('Re-testing') ? `${tested.length.toLocaleString('en')} of ${all.toLocaleString('en')} tested. ${tested.filter(v => v === 'broken').length} broken so far.`
+    : busy.startsWith('Repairing') ? `${mine.length} done, ${data.pending.length} to go.${easy ? ` ${easy} needed no AI.` : ''}`
+    : busy ? '' : [tell && `${count(tell, 'person', 'people')} will be told if you approve.`, quiet && `${quiet}${tell ? ' more' : ''} ${quiet === 1 ? 'repair waits' : 'repairs wait'} for your decision, and nobody is messaged for ${quiet === 1 ? 'it' : 'them'}.`, person && `${person} ${person === 1 ? 'needs' : 'need'} a person.`].filter(Boolean).join(' ')
+      || (broke ? 'You have decided on every repair.' : later.length ? 'Load the next release to see which ones stop working.' : 'This is the newest release.')
+  const [did, of] = busy.startsWith('Re-testing') ? [tested.length, all] : [mine.length, broke]
+  bar.hidden = !/^(Re-testing|Repairing)/.test(busy); bar.max = of || 1; bar.value = did
   if ($('next').dataset.for !== data.release) { $('next').replaceChildren(...later.map(v => el('option', '', v))); $('next').dataset.for = data.release }
-  $('go').disabled = !!busy
-  for (const node of [$('go'), $('next'), document.querySelector('label[for=next]')]) node.hidden = !later.length
+  $('load').hidden = !later.length; $('go').disabled = !!busy; $('go').className = tell + quiet ? 'plain' : ''
 
   const totals = {}
   for (const cell of data.cells) {
-    const k = kind(cell, data, byAnswer); totals[k] = (totals[k] || 0) + 1
-    let node = cellNodes.get(cell.id)
+    const k = kind(cell), cls = `cell ${k}${cell.source === 'live' ? ' live' : ''}`, about = `${states[k]}. Answered ${day(cell.answered)}`
+    totals[k] = (totals[k] || 0) + 1
+    let node = cells.get(cell.id)
     if (!node) {
-      node = el('button'); node.type = 'button'; node.onclick = () => { chosen = cell.id; shown = ''; refresh() }
-      $('cells').append(node); cellNodes.set(cell.id, node)
+      node = el('button'); node.type = 'button'; node.tabIndex = cells.size ? -1 : 0; node.onclick = () => pick(cell.id)
+      $('cells').append(node); cells.set(cell.id, node)
     }
-    const cls = `cell ${k}${cell.source === 'live' ? ' live' : ''}`, about = `${names[k]}. Answered ${cell.answered}`
     if (node.className !== cls) node.className = cls
     if (node.title !== about) { node.title = about; node.setAttribute('aria-label', about) }
   }
-  $('legend').replaceChildren(...Object.entries(totals).map(([k, n]) => { const li = el('li'); li.append(el('span', 'cell ' + k), el('b', '', n), names[k]); return li }))
+  mark(cells.values(), node => node === cells.get(chosen))
+  only($('legend'), totals, () => Object.keys(states).filter(k => totals[k]).map(k => { const li = el('li'); li.append(el('span', 'cell ' + k), el('b', '', totals[k].toLocaleString('en')), states[k]); return li }))
+}
+/* Draws again only when something changed, so focus and scrolling stay where they are */
+function only(node, key, make) {
+  const now = JSON.stringify(key)
+  if (node.dataset.key === now) return
+  const held = node.contains(document.activeElement) && document.activeElement.dataset.id
+  node.dataset.key = now; node.replaceChildren(...make())
+  if (held) node.querySelector(`[data-id="${CSS.escape(held)}"]`)?.focus()
+}
 
-  const pending = data.pending, doing = {search: 'searching the release', list: 'reading a module', read: 'reading source', try: 'running code', proof: 'checking the proof'}
-  const quiet = data.repairs.filter(r => r.approval === 'waiting' && r.status === 'repaired' && r.method === 'lookup' && r.action === 'correct quietly').length
-  $('quiet').hidden = !quiet; $('quiet').textContent = `Approve ${quiet} that used no AI and message nobody`
-  $('split').hidden = !data.repairs.length && !pending.length && !chosen
-  const items = data.repairs.map(r => { const [cls, text] = act(r); return {id: r.answer, who: r.source === 'live' ? 'Live visitor' : r.person, day: r.answered, q: r.question, cls, text} })
-    .concat(pending.map(c => ({id: c.id, who: c.source === 'live' ? 'Live visitor' : c.person, day: c.answered, q: c.question, cls: '', text: (s => s.length ? `Step ${s.length}: ${doing[s.at(-1).step] || s.at(-1).step}` : busy.startsWith('Repairing') ? 'Waiting for the agent' : 'Waiting')(data.work.steps[c.id] || [])})))
-  if (!chosen && items.length && !busy.startsWith('Re-testing')) chosen = items[0].id
-  $('list').replaceChildren(...items.map(i => {
-    const node = el('button', 'item'); node.type = 'button'; node.setAttribute('aria-current', i.id === chosen)
-    node.append(el('span', '', `${i.who}, answered ${i.day}`), el('b', '', i.q.split('\n')[0]), el('span', 'do ' + i.cls, i.text))
-    node.onclick = () => { chosen = i.id; shown = ''; refresh() }
-    return node
-  }))
-  $('log').replaceChildren(...data.events.map(e => el('p', '', `${new Date(e.at).toLocaleTimeString()}  ${e.text}`)))
-  if (chosen) {
-    const repair = byAnswer.get(chosen), key = JSON.stringify([chosen, repair, (data.work.steps[chosen] || []).length])
-    if (key !== shown && !($('panel').contains(document.activeElement) && document.activeElement.tagName === 'TEXTAREA')) { shown = key; draw(await get('/api/answer/' + chosen), data.work.steps[chosen] || [], repair?.again) }
+const mark = (nodes, is) => { for (const n of nodes) if ((n.getAttribute('aria-current') === 'true') !== is(n)) n.setAttribute('aria-current', is(n)) }
+
+/* The queue */
+const told = r => r.source === 'live' && r.action === 'tell' && r.status === 'repaired'
+const bulk = r => r.method === 'lookup' && r.action === 'correct quietly'
+const going = id => data.work.running || data.work.again.includes(id) || id in data.work.steps
+const title = q => q.split('\n')[0].replace(/\[(question|bug|documentation|feature request)\]:?\s*/i, '').trim() || 'No title'
+function outcome(r) {
+  if (r.approval === 'declined') return 'Declined. Nothing was sent or changed'
+  if (told(r)) return r.seen ? 'Sent, and the person has seen it' : 'Sent. The person has not opened the page yet'
+  return r.action === 'tell' ? 'Corrected. Not sent: this person is from public history' : 'Corrected. Nobody was messaged'
+}
+function progress(id) {
+  const steps = data.work.steps[id]
+  return !going(id) ? 'Stopped with no repair' : steps?.length ? `Step ${steps.length}: ${(doing[steps.at(-1).step] || 'Working').toLowerCase()}` : steps ? 'Starting' : 'Waiting for the agent'
+}
+function drawQueue() {
+  const wait = data.repairs.filter(r => r.approval === 'waiting' && !r.again), fixed = wait.filter(r => r.status === 'repaired'), quick = fixed.filter(bulk)
+  const work = [...data.repairs.filter(r => r.again), ...data.pending.map(p => ({...p, answer: p.id}))].map(r => ({...r, text: progress(r.answer), live: going(r.answer)}))
+    .sort((a, b) => !!data.work.steps[b.answer] - !!data.work.steps[a.answer])
+  $('bulk').hidden = !quick.length
+  $('bulk').firstChild.textContent = `${count(quick.length, 'answer')} repaired by lookup, with no AI. Nobody is messaged.`
+  $('bulk').lastChild.textContent = `Approve all ${quick.length}`
+  const tell = fixed.filter(told)
+  const list = [
+    ['tell', `${count(tell.length, 'person', 'people')} will be told`, tell],
+    ['work', 'The agent is working on', work.filter(r => r.live)],
+    ['quiet', 'Nobody is messaged', fixed.filter(r => !told(r) && !bulk(r))],
+    ['person', 'Needs a person', [...wait.filter(r => r.status !== 'repaired'), ...work.filter(r => !r.live)]],
+    ['quick', 'Nobody is messaged, no AI used', quick],
+    ['done', 'Decided', data.repairs.filter(r => r.approval !== 'waiting').map(r => ({...r, text: outcome(r)}))],
+  ]
+  $('empty').hidden = list.slice(0, 5).some(g => g[2].length)
+  order = list.slice(0, 5).flatMap(g => g[2]).map(r => r.answer)
+  if (!chosen && !data.work.running.startsWith('Re-testing')) chosen = order[0] || data.repairs[0]?.answer || null
+  for (const [id, name, rows] of list) {
+    let box = groups.get(id)
+    if (!box) {
+      box = el('details', 'group ' + id); box.open = !['quick', 'done'].includes(id); box.append(el('summary'), el('div'))
+      box.ontoggle = drawQueue; groups.set(id, box); $('queue').append(box)
+    }
+    box.hidden = !rows.length
+    only(box.firstChild, [name, rows.length], () => id === 'tell' ? [el('span', '', name)] : [el('span', '', name), el('b', '', rows.length)])
+    if (box.open) only(box.lastChild, rows.map(r => [r.answer, r.text]), () => rows.map(r => {
+      const node = el('button', 'item'); node.type = 'button'; node.dataset.id = r.answer; node.onclick = () => pick(r.answer)
+      node.append(el('b', '', title(r.question)), el('span', '', `${r.source === 'live' ? 'Live visitor' : r.person}, ${day(r.answered)}`))
+      if (r.text) node.append(el('span', r.live ? 'going' : '', r.text))
+      return node
+    }))
+    mark(box.lastChild.children, node => node.dataset.id === chosen)
   }
 }
-function codeOf(text) { return [...text.matchAll(/```(?:python|py)?[^\n]*\n([\s\S]*?)```/g)].map(m => m[1].trimEnd()).join('\n\n') || text }
-function marked(code, other, cls) {
-  const same = new Set(other.split('\n').map(l => l.trim())), pre = el('pre'), box = el('code')
-  for (const line of code.split('\n')) box.append(el('span', line.trim() && !same.has(line.trim()) ? cls : '', line))
-  pre.append(box); return pre
+async function pick(id) {
+  chosen = id; shown = ''; drawQueue(); mark(cells.values(), node => node === cells.get(id))
+  await show()
+  if (innerWidth <= 900) $('panel').scrollIntoView(); else toTop()
 }
-function column(title, node) { const d = el('div'); d.append(el('h3', '', title), node); return d }
-function draw(a, live, again) {
-  const panel = $('panel'), r = a.repairs.at(-1), was = codeOf(a.original_body || a.body), parts = []
-  const check = a.results.at(-1)
-  parts.push(el('p', 'question', a.question.split('\n')[0]))
-  if (!r) {
-    parts.push(el('p', 'verdict', check ? {fine: `Still works on ${check.release}.`, broken: `Stopped working on ${check.release}.`, 'already broken': 'This answer had an import that failed even before this release.', unknown: 'Could not be checked.'}[check.verdict] : 'Not re-tested yet.'), column('What the bot said', marked(was, was, '')))
-    if (live.length) parts.push(steps(live))
-    panel.replaceChildren(...parts); return
+const toTop = () => { if ($('panel').getBoundingClientRect().top < 0) $('panel').scrollIntoView() }
+
+/* One answer: who hears, what broke, what replaced it, how it was tested */
+function why(text) {
+  const lines = text.split('\n').map(l => l.trim()).filter(Boolean), at = lines.findIndex(l => l.startsWith('The line that failed'))
+  return at > 0 && /\w/.test(lines[at - 1]) ? `${lines[at - 1]} ${lines[at]}` : lines[at] || lines.at(-1) || ''
+}
+function draw(a, live) {
+  const r = a.repairs.at(-1), fixed = r?.status === 'repaired', again = data.work.again.includes(a.id), family = data.package.split('-')[0], parts = [], facts = el('dl', 'facts')
+  const there = a.results.filter(x => x.release === r?.after_release), check = (fixed && there.filter(x => x.verdict === 'broken').at(-1)) || there.at(-1) || a.results.at(-1), detail = JSON.parse(check?.detail || '{}'), gone = detail.gone || []
+  const waits = r?.approval === 'waiting' && !again, p = r?.proof || {}, sent = r && told({...r, source: a.source})
+  const pending = data.pending.some(x => x.id === a.id), active = again || (pending && going(a.id))
+  const verdict = active ? (again ? 'The agent is trying again with your note.' : live.length ? 'The agent is repairing this answer now.' : 'Broken. The agent will repair it soon.')
+    : pending ? 'Nobody is messaged. The repair stopped before it was done.'
+    : !r ? {fine: `Still passes its check on ${check?.release}.`, broken: `Stopped working on ${check?.release}.`, 'already broken': 'Already failing before this release, so it is not repaired here.', unknown: 'Could not be checked.'}[check?.verdict] || 'Not tested yet.'
+    : !waits ? outcome({...r, source: a.source, seen: byAnswer.get(a.id)?.seen}) + '.'
+    : !fixed ? 'Nobody is messaged. This one needs you.' : sent ? '1 person will be told, if you approve.' : NOBODY
+  const top = el('div', 'case'), back = el('a', 'back', 'Back to the queue'); back.href = '#queue'
+  top.append(back, el('p', 'verdict', verdict))
+  if (active) top.append(el('p', 'note', 'Nobody hears anything until you approve.'))
+  else if (pending) {
+    const more = el('button', '', 'Carry on with unfinished repairs'), problem = el('p', 'problem'); more.type = 'button'; problem.setAttribute('role', 'alert')
+    more.onclick = pressed(more, problem, () => send('/api/carry-on'))
+    top.append(el('p', 'note', 'No work is running on this answer now.'), more, problem)
   }
-  if (again) { parts.push(el('p', 'verdict', 'The agent is trying again with your note.'), steps(live)); panel.replaceChildren(...parts); return }
-  parts.push(el('p', 'verdict', r.action_reason))
-  if (r.status === 'repaired') {
-    const pair = el('div', 'pair'); pair.append(column(`What the bot said, for ${a.original_release || a.release}`, marked(was, r.code, 'gone')), column(`Proven for ${r.after_release}`, marked(r.code, was, 'fresh'))); parts.push(pair)
-  } else parts.push(el('p', '', r.reason), column('What the bot said', marked(was, was, '')))
-  const facts = el('dl', 'facts'), add = (k, v) => facts.append(el('dt', '', k), el('dd', '', v)), p = r.proof
-  const gone = JSON.parse(check?.detail || '{}').gone || []
-  if (gone.length) add('Removed', gone.map(g => g.join(':')).join(', '))
-  if (p.kind === 'ran') add('Proof', `Ran on ${p.release} with no network: ${p.lines_run} statement${p.lines_run === 1 ? '' : 's'}, ${p.model_calls} call${p.model_calls === 1 ? '' : 's'} to a stand-in model`)
-  if (p.kind === 'imports') add('Proof', `Imports checked on ${p.release}. The rest was not run`)
-  if (r.status === 'repaired') add('Repaired by', r.method === 'lookup' ? 'Looking up where the import went. No AI used' : `AI agent, ${p.seconds} seconds`)
-  if (r.method === 'agent' && p.kind === 'ran' && !p.review) add('Second opinion', 'None. The second model did not answer, so read this one closely')
-  if (p.review) add('Second opinion', `Another AI model was asked if this still does the job: ${p.review.does_the_job}. ${p.review.missing}`)
-  if (a.url) { const dd = el('dd'), link = el('a', '', 'Original public answer'); link.href = a.url; link.rel = 'noreferrer'; link.target = '_blank'; dd.append(link); facts.append(el('dt', '', 'Source'), dd) }
-  parts.push(facts)
-  if (r.steps.length) parts.push(steps(r.steps))
-  if (r.status === 'repaired' && r.approval === 'waiting') {
-    const box = el('textarea'); box.rows = 9; box.value = r.message; box.id = 'message'
-    const label = el('h3', '', r.action === 'tell' ? 'Message to send' : 'New stored answer'), row = el('div', 'actions')
-    const yes = el('button', '', r.action === 'tell' ? 'Approve and send' : 'Approve correction'), no = el('button', 'plain', 'Decline')
-    yes.onclick = async () => { yes.disabled = true; try { await send('/api/approve/' + r.id, {message: box.value}) } catch (e) { $('problem').textContent = e.message } shown = ''; box.blur(); refresh() }
-    no.onclick = async () => { await send('/api/decline/' + r.id); shown = ''; refresh() }
-    row.append(yes, no); if (a.source !== 'live' && r.action === 'tell') row.append(el('small', '', 'This person is from public history. Nothing will be posted to GitHub.'))
-    parts.push(label, box, row, sendBack(r))
-  } else if (r.approval === 'waiting') parts.push(sendBack(r))
-  else parts.push(el('p', 'do done', act({...r, sent: r.approval === 'approved' && a.source === 'live' && r.action === 'tell'})[1]))
-  panel.replaceChildren(...parts)
+  else if (r && !waits) top.append(...nextButton())
+  else if (r) top.append(el('p', 'note', r.action_reason.replace(' The stored answer is corrected, and nobody is messaged.', '') + (fixed && r.action === 'tell' && !sent ? ' This person is from public history, and nothing is posted to GitHub.' : '')))
+  top.append(el('h2', '', title(a.question)))
+  const about = el('p', 'note', `${a.source === 'live' ? 'Live visitor' : a.person}, answered ${day(a.answered)}`)
+  if (a.url) { const link = el('a', '', 'Open the public thread'); link.href = a.url; link.rel = 'noreferrer'; link.target = '_blank'; about.append('. ', link) }
+  top.append(about)
+  if (a.question.trim().includes('\n')) { const whole = el('details'); whole.append(el('summary', '', 'Read the whole question'), el('p', 'whole', a.question)); top.append(whole) }
+  parts.push(top, facts)
+
+  // The answer this repair replaces: what is stored now, or what was stored before it was approved.
+  const earlier = a.repairs.slice(0, -1).filter(x => x.approval === 'approved').at(-1), was = codeOf(r?.approval === 'approved' ? earlier?.message || a.original_body || a.body : a.body)
+  if (gone.length) fact(facts, 'What broke', el('span', '', `${check.release} removed`), names(gone.map(g => g[1] || g[0]), 'struck'), el('span', 'note', ` from ${[...new Set(gone.map(g => g[0]))].slice(0, 3).join(', ')}`))
+  else if (check?.verdict === 'broken') fact(facts, 'What broke', `The code fails on ${check.release}. `, el('span', 'note', why(detail.error || '')))
+  const put = fixed && !again ? swap(was, r.code, family).put : []
+  if (put.length) fact(facts, 'What it uses now', names(put, 'put'))
+  if (p.need && !again) fact(facts, 'What they need', p.need.wants)
+  if (fixed && !again) {
+    fact(facts, 'How it was tested', ranWith(p))
+    if (r.method === 'agent') fact(facts, 'Second opinion', ...opinion(p))
+    fact(facts, 'Repaired by', r.method === 'lookup' ? 'A lookup of where the import went. No AI was used.' : `An AI agent, in ${Math.round(p.seconds)} seconds.`)
+  }
+  if (active || pending) parts.push(timeline(live, active, active || 'stopped'))
+  else if (r && !fixed) parts.push(...stuck(r, a, facts))
+  else if (r?.steps.length) parts.push(timeline(r.steps, false, r.steps.some(s => s.step === 'proof' && !s.ok)))
+
+  const said = el('div'), box = el('div', 'pair'), last = r?.before_release || a.results.filter(x => x.verdict === 'fine').at(-1)?.release || a.release
+  said.append(el('h3', '', earlier ? 'The last correction' : 'What the bot said'), el('p', 'note', `${day(a.answered)}, last tested on ${last}`), codeBox(was, fixed && !again ? r.code : undefined, 'gone')); box.append(said)
+  parts.push(box)
+  if (fixed && !again) {
+    const reads = el('div'), text = slip(r.message, was, family, waits ? 'Not approved yet' : r.approval === 'approved' ? 'Approved' : 'Declined')
+    reads.append(el('h3', '', sent ? 'What this person reads' : 'What is stored instead'), el('p', 'note', p.kind !== 'ran' ? 'Imports checked, not run' : p.real_replies ? `Ran on ${p.release} with real AI replies` : p.model_calls ? `Ran on ${p.release} with a stand-in model` : `Ran on ${p.release}`), text)
+    box.append(reads); said.append(...tests(p))
+    if (waits) {
+      const edit = el('button', 'plain small', 'Change the wording'); edit.type = 'button'
+      edit.onclick = () => {
+        const area = el('textarea'); area.id = 'message'; area.defaultValue = r.message; area.rows = 22; area.setAttribute('aria-label', 'Message')
+        text.replaceWith(area); edit.replaceWith(el('p', 'note', 'Change any words you like. The code must stay exactly as it was tested.')); area.focus()
+      }
+      reads.append(edit)
+      parts.push(...careful(p), decide(r, sent))
+    }
+  }
+  $('panel').replaceChildren(...parts.filter(p => p !== facts || p.children.length))
 }
-function sendBack(r) {
-  const box = el('details', 'back'), form = el('form'), note = el('textarea'), row = el('div', 'actions')
-  note.rows = 2; note.required = true; note.minLength = 3; note.maxLength = 600; note.placeholder = 'For example: run the agent instead of calling the tool yourself.'
-  note.setAttribute('aria-label', 'What is wrong with this repair')
-  row.append(el('button', 'plain', 'Send back')); form.append(note, row); box.append(el('summary', '', 'Send back to the agent with a note'), form)
-  form.onsubmit = async event => { event.preventDefault(); try { await send('/api/again/' + r.id, {note: note.value}) } catch (e) { $('problem').textContent = e.message } note.blur(); shown = ''; refresh() }
+function ranWith(p) {
+  if (p.kind !== 'ran') return `Imports checked on ${p.release}, not run.`
+  const model = p.real_replies ? ` and ${count(p.real_replies, 'reply', 'replies')} from a real AI model` : p.model_calls ? ' and a stand-in for the AI model' : ''
+  return `Ran on ${p.release} with test data${model}. ${count(p.lines_run, 'statement')} ran.`
+}
+/* The other model wrote what a good answer must do before any repair existed, and marked each point afterwards */
+function opinion(p) {
+  const v = p.review
+  if (!v) return ['None. The second model did not answer, so read this one closely.']
+  const words = {yes: 'Another AI model thinks this helps the person.', partly: 'Another AI model thinks this helps, with something still missing.', no: 'Another AI model thinks this does not help the person.'}[v.does_the_job]
+  if (!v.points?.length) return [`${words} ${v.missing || ''}`]
+  const list = el('ul', 'marks')
+  for (const m of v.points) { const li = el('li', m.met ? 'met' : 'open'); li.append(el('b', '', m.met ? 'Met. ' : 'Not met. '), m.point.replace(/\.?$/, '. '), el('span', 'note', m.met ? '' : m.seen)); list.append(li) }
+  for (const x of [v.wrong, v.swapped, v.fails_in_use]) if (x && v.missing.includes(x)) { const li = el('li', 'open'); li.append(el('b', '', 'Problem. '), x); list.append(li) }
+  return [words + (p.need ? ' It wrote this list before the repair began.' : ''), list]
+}
+/* What the lab checked, and what was not real while it did */
+function tests(p) {
+  if (p.kind !== 'ran') return []
+  const list = el('ul')
+  list.append(el('li', '', !p.model_calls ? 'The AI model: the code made no calls to it.' : p.real_replies ? `The AI model: the code ran with a stand-in, then again with ${count(p.real_replies, 'reply', 'replies')} from ${p.real_model || 'a real model'}. The lab has no network, so the replies were played back.` : `The AI model: ${count(p.model_calls, 'call')} went to a stand-in, not to a real model.`))
+  if (p.expects?.length) { const li = el('li', '', 'What the person must bring: '); li.append(names(p.expects, 'bring', 20)); list.append(li) }
+  if (p.files?.length) { const li = el('li', '', 'Made up for the test, and named in the message: '); li.append(names(p.files, 'bring', 20)); list.append(li) }
+  if (p.added?.length) { const li = el('li', '', 'Installed beside the release, because this moved to a package of its own: '); li.append(names(p.added, 'bring', 20)); list.append(li) }
+  if (p.not_run?.length) { const li = el('li', '', 'Not reached by the test: '); li.append(names(p.not_run, 'bring', 20)); list.append(li) }
+  const parts = [el('h3', '', 'What was tested'), el('p', 'note', 'The code ran, and then these had to be true.'), p.check ? codeBox(p.check) : el('p', '', 'No checks were kept.'), el('h3', '', 'What was stood in for'), list]
+  if (p.printed) parts.push(el('h3', '', 'What it printed'), codeBox(p.printed))
+  if (p.setup) parts.push(el('p', 'note', 'Set up for the test only. The person does not get this part.'), codeBox(p.setup))
+  return parts
+}
+/* What no test can settle, right above the buttons */
+function careful(p) {
+  const out = []
+  if (p.dropped?.length) {
+    const warn = el('div', 'warning')
+    warn.append(el('h3', '', `The agent dropped ${p.dropped.length === 1 ? 'this test after it' : 'these tests after they'} failed:`), codeBox(p.dropped.join('\n'))); out.push(warn)
+  }
+  if (p.unverified?.length) {
+    const warn = el('div', 'warning'), text = el('p', '', 'No test can tell whether a provider offers this, and the old answer did not name it: ')
+    text.append(names(p.unverified, 'bring', 20)); warn.append(el('h3', '', 'Check the name of the AI model'), text); out.push(warn)
+  }
+  return out
+}
+/* No repair: what was tried, what failed, and what the person can do */
+function stuck(r, a, facts) {
+  const refused = r.steps.filter(s => s.step === 'proof' && !s.ok), looked = r.steps.filter(s => ['search', 'list', 'read', 'add'].includes(s.step)).length
+  const ran = r.steps.filter(s => s.step === 'proof' && s.ok).length
+  if (r.steps.length) fact(facts, 'What was tried', `The agent looked things up ${count(looked, 'time')} and submitted ${count(refused.length + ran, 'repair')}. The gate refused ${refused.length}.`)
+  fact(facts, r.method === 'none' ? 'The report' : 'What failed', r.reason)
+  if (refused.length) {
+    const list = el('ul'), reasons = [...new Set(refused.map(refusal))]
+    list.append(...reasons.slice(-4).map(x => el('li', '', x))); fact(facts, 'What the gate refused', list)
+  }
+  const can = el('div', 'can'), form = noteForm(r), list = el('ul')
+  can.append(el('h3', '', 'What you can do'))
+  if (r.approval === 'waiting') can.append(el('p', '', 'Tell the agent what to do differently. It tries again, and the code is tested in the same way.'), form)
+  if (a.url) { const li = el('li', '', 'Or answer it yourself in the '), link = el('a', '', 'public thread'); link.href = a.url; link.rel = 'noreferrer'; link.target = '_blank'; li.append(link, '. Putright never posts there.'); list.append(li) }
+  list.append(el('li', '', 'Or leave it. The answer stays marked, and nobody is messaged.')); can.append(list)
+  return [can, ...(r.steps.length ? [timeline(r.steps)] : [])]
+}
+function refusal(s) {
+  if (/^refused: an empty/.test(s.about)) return 'The agent sent no real code.'
+  // The server keeps the last 300 letters, so a long reason can start in the middle of a word.
+  return s.about.length >= 300 && s.about.startsWith(why(s.about).slice(0, 20)) ? '… ' + why(s.about).replace(/^\S+ /, '') : why(s.about).replace(/^refused: /, '').replace(/^[a-z]/, c => c.toUpperCase())
+}
+/* Lookups of the same kind are one line. Every test of a repair is a line of its own. */
+function timeline(list, active, open) {
+  const box = el('details', 'steps'), ol = el('ol'), kinds = {search: 'Searched for ', list: 'Read what is in ', read: 'Read the source of ', add: 'Added the package '}, refused = list.filter(s => s.step === 'proof' && !s.ok).length
+  let before = '', passed = false
+  const add = (s, cls, text) => { const li = el('li', cls); li.append(el('span', 'time', s?.at === undefined ? '' : `${Math.round(s.at)} s`), el('span', '', text)); ol.append(li) }
+  for (const s of list) {
+    if (passed) { add(null, 'bad', 'The second model objected, so the agent tried again.'); passed = false; before = '' }
+    const about = s.about.replace(/^([\w.]+):(?=\w)/, '').replace(/ in new(?=:|$)/, '').replace(/ in old(?=:|$)/, ' (old release)').replace(/: (\d+) found$/, ' ($1 found)')
+    if (kinds[s.step]) { if (before === s.step) ol.lastChild.lastChild.append(', ' + about); else add(s, '', kinds[s.step] + about) }
+    else if (s.step === 'proof') { add(s, s.ok ? 'good' : 'bad', s.ok ? `Passed: it ${s.about}.` : `Refused: ${refusal(s)}`); passed = s.ok }
+    else add(s, s.step === 'give up' ? 'bad' : '', s.step === 'give up' ? 'Wanted to give up. Refused: nothing had run yet.' : s.step === 'look up' ? `Looked it up: ${about}` : `${s.step}: ${about}`)
+    before = s.step
+  }
+  if (active) add(null, 'going', list.length ? 'Working on the next step' : 'Waiting for its turn')
+  box.open = !!open; box.append(el('summary', '', active ? 'What the agent is doing' : `${open === 'stopped' ? 'What the agent did before it stopped' : 'How the agent got there'}: ${count(list.length, 'step')}${refused ? `, ${refused} refused` : ''}`), ol)
   return box
 }
-function steps(list) {
-  const ol = el('ol', 'steps')
-  for (const s of list) ol.append(el('li', s.ok ? '' : 'bad', `${s.at !== undefined ? s.at + ' s, ' : ''}${s.step}: ${s.about.split('\n').filter(x => x.trim()).at(-1) || ''}`))
-  return column('How it got there', ol)
+/* The decision */
+function pressed(button, problem, work) {
+  return async event => {
+    event?.preventDefault(); button.disabled = true; problem.textContent = ''
+    try { await work(); shown = ''; await refresh(); toTop(); $('next-one')?.focus({preventScroll: true}) } catch (e) { problem.textContent = e.message; button.disabled = false; button.focus() }
+    button.disabled = false
+  }
 }
-$('go').onclick = async () => { $('problem').textContent = ''; try { await send('/api/release', {version: $('next').value}); chosen = null; shown = ''; await refresh() } catch (e) { $('problem').textContent = e.message } }
-$('quiet').onclick = async () => { await send('/api/approve-quiet'); shown = ''; refresh() }
+function decide(r, sent) {
+  const bar = el('div', 'decide'), row = el('div', 'actions'), problem = el('p', 'problem'), form = noteForm(r)
+  const yes = el('button', '', sent ? 'Approve and send' : 'Approve'), no = el('button', 'plain', 'Decline'), back = el('button', 'plain', 'Send back')
+  for (const b of [yes, no, back]) b.type = 'button'
+  problem.setAttribute('role', 'alert'); form.hidden = true
+  yes.onclick = pressed(yes, problem, () => send('/api/approve/' + r.id, {message: $('message')?.value ?? r.message}))
+  no.onclick = pressed(no, problem, () => send('/api/decline/' + r.id))
+  back.onclick = () => { form.hidden = !form.hidden; back.setAttribute('aria-expanded', !form.hidden); if (!form.hidden) form.querySelector('textarea').focus() }
+  back.setAttribute('aria-expanded', false)
+  row.append(yes, no, back); bar.append(row, form, problem)
+  return bar
+}
+function noteForm(r) {
+  const form = el('form', 'send-back'), note = el('textarea'), problem = el('p', 'problem'), go = el('button', '', 'Send back to the agent')
+  note.rows = 2; note.required = true; note.minLength = 3; note.maxLength = 600; note.placeholder = 'For example: run the agent instead of calling the tool yourself.'
+  note.setAttribute('aria-label', 'Your note to the agent'); problem.setAttribute('role', 'alert'); form.append(note, go, problem)
+  form.onsubmit = pressed(go, problem, () => send('/api/again/' + r.id, {note: note.value}))
+  return form
+}
+function nextButton() {
+  const id = order.find(x => x !== chosen && byAnswer.get(x)?.approval === 'waiting')
+  if (!id) return []
+  const node = el('button', '', 'Next: ' + title(byAnswer.get(id).question)); node.type = 'button'; node.id = 'next-one'
+  node.onclick = async () => { await pick(id); $('panel').focus({preventScroll: true}) }
+  return [node]
+}
+
+// One at a time, so an older reply can never draw over a decision that was just made.
+let turn = Promise.resolve()
+const refresh = () => turn = turn.catch(() => {}).then(update)
+async function update() {
+  data = await get('/api/desk')
+  for (const r of data.repairs) r.again = data.work.again.includes(r.answer)
+  byAnswer = new Map(data.repairs.map(r => [r.answer, r]))
+  drawQueue(); drawTop()
+  only($('log'), data.events[0]?.id, () => data.events.map(e => el('p', e.kind === 'error' ? 'problem' : '', `${new Date(e.at).toLocaleString('en-GB', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})}  ${e.text}`)))
+  $('split').hidden = !data.repairs.length && !data.pending.length && !chosen
+  if (chosen) await show()
+}
+async function show() {
+  const id = chosen, steps = data.work.steps[id] || [], key = JSON.stringify([id, byAnswer.get(id), steps.length, going(id) && !byAnswer.has(id), data.pending.some(x => x.id === id)])
+  // A redraw would throw away what the operator is typing.
+  if (key === shown || (shown && [...$('panel').querySelectorAll('textarea')].some(t => t.value !== t.defaultValue || t === document.activeElement))) return
+  const found = await get('/api/answer/' + id)
+  if (id === chosen && key !== shown) { shown = key; draw(found, steps) }
+}
+$('load').onsubmit = async event => {
+  event.preventDefault(); $('problem').textContent = ''; $('go').disabled = true
+  try { await send('/api/release', {version: $('next').value}); chosen = null; shown = ''; await refresh() } catch (e) { $('problem').textContent = e.message; $('go').disabled = false }
+}
+$('bulk').lastChild.onclick = async event => {
+  event.target.disabled = true; $('problem').textContent = ''
+  try { await send('/api/approve-quiet'); shown = ''; await refresh() } catch (e) { $('problem').textContent = e.message }
+  event.target.disabled = false
+}
+roam($('cells'), '.cell', true)
+roam($('queue'), '.item', false, node => node.click())
 loop(refresh, 1000)
 </script>
 </body>

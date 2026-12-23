@@ -1,3 +1,14 @@
+{
+	servers {
+		timeouts {
+			read_header 10s
+			read_body 10s
+		}
+	}
+}
 your-domain.example {
+	request_body {
+		max_size 100KB
+	}
 	reverse_proxy 127.0.0.1:8017
 }

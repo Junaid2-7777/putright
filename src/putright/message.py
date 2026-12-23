@@ -1,10 +1,16 @@
-"""The correction a person receives. Filled in from checked facts only; no model writes it."""
+"""The correction a person receives. Filled in from checked facts. Only the sentence about what changed comes from the agent, and it passes a gate."""
 from __future__ import annotations
+
+import ast
+from typing import TYPE_CHECKING
 
 from .moves import ADD_ON, Move
 
+if TYPE_CHECKING:
+    from .repair import Outcome
 
-def moved(package: str, version: str, moves: list[Move], code: str, on: str, ran: bool = False, expects: list[str] | None = None) -> str:
+
+def moved(package: str, version: str, moves: list[Move], code: str, on: str, ran: bool = False, expects: list[str] | None = None, model_calls: int = 0, left_out: int = 0) -> str:
     lines = [f"On {on} I gave you code that no longer works on {package} {version}.", "", "These imports moved:"]
     lines += [f"- `{m.old[1]}`: from `{m.old[0]}` to `{m.new[0]}`" for m in moves]
     only_read = any(m.found == ADD_ON for m in moves)
@@ -12,20 +18,63 @@ def moved(package: str, version: str, moves: list[Move], code: str, on: str, ran
         lines += ["", f"Some now live in separate packages. Install them first: `pip install {' '.join(packages)}`"]
     checked = "I checked that the new imports exist" + (" (the ones in separate packages by reading the published package)" if only_read else "") + ". I did not run the rest of your code."
     if ran:
-        checked = f"I ran this on {version} with test data and a stand-in for the AI model. It has not been run with your data or a real model."
-    return "\n".join([*lines, "", "Corrected code:", "", "```python", code, "```", *supplied(expects or []), "", checked, "", f"This break comes with {version}. If you stay on your current version, you do not need to change anything for it."])
+        checked = tested(version, 0, model_calls)
+    if left_out:
+        checked += f" {left_out} piece{'s' if left_out > 1 else ''} of code in my old answer {'are' if left_out > 1 else 'is'} not complete Python and {'are' if left_out > 1 else 'is'} not repeated here."
+    return "\n".join([*lines, "", "Corrected code:", "", "```python", code, "```", *supplied(expects or []), "", checked, "", staying(version)])
 
 
-def supplied(names: list[str]) -> list[str]:
-    """Say which names in the code the person must bring themselves."""
+def _is_code(text: str) -> bool:
+    try:
+        return any(isinstance(n, (ast.Assign, ast.Import, ast.ImportFrom, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) for n in ast.parse(text).body)
+    except SyntaxError:
+        return False
+
+
+def supplied(names: list[str], how: dict[str, str] | None = None) -> list[str]:
+    """Say which names in the code the person must bring themselves, and how to make them."""
     if not names:
         return []
-    return ["", f"The code expects {'these' if len(names) > 1 else 'this'} from your own project: {', '.join(f'`{n}`' for n in names)}."]
+    lines, code = ["", f"The code expects {'these' if len(names) > 1 else 'this'} from your own project: {', '.join(f'`{n}`' for n in names)}."], []
+    for name in names:
+        text = (how or {}).get(name, "").strip().strip("`").removeprefix("python").strip()
+        if text and _is_code(text):
+            code.append(text)
+        elif text:
+            lines.append(f"- `{name}`: {text}")
+    first = list(dict.fromkeys(line for text in code for line in text.splitlines() if line.startswith(("from ", "import "))))  # several names often need the same import
+    rest = [line for text in code for line in text.splitlines() if not line.startswith(("from ", "import "))]
+    return [*lines, *(["", "For example:", "", "```python", *first, *([""] if first and rest else []), *rest, "```"] if code else [])]
 
 
-def rewritten(package: str, version: str, explanation: str, lost: str, code: str, on: str, expects: list[str] | None = None) -> str:
+def around(out: Outcome) -> list[str]:
+    """Everything the person needs besides the code itself. All of it was worked out by the gate, none of it by the model."""
+    quoted = lambda things: ", ".join(f"`{x}`" for x in things)  # noqa: E731
+    lines = supplied(out.proof.expects, {s.name: s.how for s in out.result.supply})
+    if out.proof.files:
+        lines += ["", f"The code reads {quoted(out.proof.files)}. My test made {'these' if len(out.proof.files) > 1 else 'this'} up, so use your own."]
+    if out.left_out:
+        lines += ["", f"Not carried over from your code: {quoted(out.left_out)}. Add them back where you still need them."]
+    if out.install:
+        lines += ["", f"Install first: `pip install {' '.join(out.install)}`"]
+    if out.proof.not_run:
+        lines += ["", f"My test did not reach {'these lines' if len(out.proof.not_run) > 1 else 'this line'}: {quoted(out.proof.not_run[:4])}."]
+    if "asyncio.run(main())" in out.result.code:
+        lines += ["", "In a notebook, replace `asyncio.run(main())` with `await main()`."]
+    return lines
+
+
+def tested(version: str, real_replies: int, model_calls: int = 1) -> str:
+    model = " and real replies from an AI model, though not from yours" if real_replies else " and a stand-in for the AI model" if model_calls else ""
+    return f"I ran this on {version} with test data{model}. It has not been run with your data."
+
+
+def staying(version: str) -> str:
+    return f"This break comes with {version}. If you stay on your current version, you do not need to change anything for it."
+
+
+def rewritten(package: str, version: str, explanation: str, lost: str, code: str, on: str, extra: list[str] = (), real_replies: int = 0, model_calls: int = 1) -> str:
     lines = [f"On {on} I gave you code that no longer works on {package} {version}.", "", explanation.strip()]
     if lost.strip():
         lines += ["", f"What you lose: {lost.strip()}"]
-    checked = f"I ran this on {version} with test data and a stand-in for the AI model. It has not been run with your data or a real model."
-    return "\n".join([*lines, "", "Corrected code:", "", "```python", code, "```", *supplied(expects or []), "", checked, "", f"This break comes with {version}. If you stay on your current version, you do not need to change anything for it."])
+    return "\n".join([*lines, "", "Corrected code:", "", "```python", code, "```", *extra, "", tested(version, real_replies, model_calls), "", staying(version)])

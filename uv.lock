@@ -1471,10 +1471,10 @@ name = "putright"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
-    { name = "agent-learning-kit" },
     { name = "fastapi" },
     { name = "fi-instrumentation-otel" },
     { name = "openai" },
+    { name = "packaging" },
     { name = "pydantic-ai-slim", extra = ["openai"] },
     { name = "python-dotenv" },
     { name = "traceai-openai" },
@@ -1486,13 +1486,16 @@ dev = [
     { name = "pytest" },
     { name = "ruff" },
 ]
+evals = [
+    { name = "agent-learning-kit" },
+]
 
 [package.metadata]
 requires-dist = [
-    { name = "agent-learning-kit", specifier = "==0.3.9" },
     { name = "fastapi", specifier = ">=0.115" },
     { name = "fi-instrumentation-otel", specifier = "==1.5.2" },
     { name = "openai", specifier = "==3.74.1" },
+    { name = "packaging", specifier = ">=24" },
     { name = "pydantic-ai-slim", extras = ["openai"], specifier = "==2.83.0" },
     { name = "python-dotenv", specifier = ">=1.0" },
     { name = "traceai-openai", specifier = "==0.1.16" },
@@ -1504,6 +1507,7 @@ dev = [
     { name = "pytest", specifier = ">=8" },
     { name = "ruff", specifier = ">=0.6" },
 ]
+evals = [{ name = "agent-learning-kit", specifier = "==0.3.9" }]
 
 [[package]]
 name = "pyasn1"

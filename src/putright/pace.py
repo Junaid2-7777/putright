@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import re
 import sqlite3
 import time
@@ -36,7 +37,7 @@ class Pacer:
 
     def delay(self, now: float, size: int = 0, urgent: bool = True) -> float:
         """Seconds until a request of this size may go out."""
-        sent = self.base.execute("select at, tokens from sent where at > ? order by at", (now - 60,)).fetchall()
+        sent = self.base.execute("select at, tokens from sent where at > ? and at <= ? order by at", (now - 60, now)).fetchall()
         share = 1.0 if urgent else 1 - self.kept_back
         most, budget = max(int(self.per_minute * share), 1), self.budget * share
         full = sent[len(sent) - most][0] + 60 - now if len(sent) >= most else 0.0
@@ -45,7 +46,7 @@ class Pacer:
             if spend <= budget:
                 break
             spend, over = spend - tokens, at + 60 - now
-        return max(full, over, self.base.execute("select until from blocked").fetchone()[0] - now, 0.0)
+        return max(full, over, min(self.base.execute("select until from blocked").fetchone()[0] - now, 91.0), 0.0)
 
     async def turn(self, size: int = 0) -> None:
         """Wait for room, then reserve it. The lock keeps two programs from taking the same room."""
@@ -78,7 +79,7 @@ class Pacer:
         self.base.execute("update blocked set until = max(until, ?)", (time.time() + seconds,))
 
 
-PACER = Pacer(shared=ROOT / ".cache" / "pace.db")
+PACER = Pacer(int(os.getenv("PUTRIGHT_PER_MINUTE", "23")), int(os.getenv("PUTRIGHT_TOKENS_PER_MINUTE", "200000")), shared=ROOT / ".cache" / "pace.db")
 
 
 def reserved(body: bytes) -> int:

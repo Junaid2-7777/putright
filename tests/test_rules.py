@@ -1,7 +1,9 @@
 """Fast tests: no Docker, no network, no model."""
 import asyncio
+import re
 import time
 from datetime import date
+from types import SimpleNamespace
 
 import pytest
 
@@ -12,6 +14,7 @@ from putright.proof import Rejected, prove
 from putright.rewrite import apply
 from putright.snippets import answer_imports, imports
 from putright.store import Store
+from putright.wording import left_out, objections
 
 TODAY = date(2025, 7, 30)
 
@@ -63,6 +66,7 @@ def test_best_path_stays_close_to_what_the_person_used():
 
 
 class FakeLab:
+    model = "a model of the library"
     root, roots, family, version = "lib.core", ("lib",), (), "2.0"
 
     def __init__(self, lines=(), ok=True, model_calls=0):
@@ -71,7 +75,9 @@ class FakeLab:
     def probe(self, pairs):
         return dict.fromkeys(pairs, "ok")
 
-    def run(self, code, stub=False):
+    def run(self, code, stub=False, replies=None, span=None):
+        if made := re.search(r"must-fail-\w+", code):
+            return {"ok": False, "error": f"RuntimeError: {made[0]}", "printed": "", "lines": [], "model_calls": 0}
         return {"ok": self.ok, "error": "boom", "printed": "", "lines": list(self.lines), "model_calls": self.model_calls}
 
 
@@ -79,24 +85,35 @@ GOOD = "from lib.core import A\na = A()"
 
 
 @pytest.mark.parametrize(("code", "setup", "check", "says"), [
-    ("a = 1", "", "assert a", "imports nothing"),
-    ("from lib.core import Old\nb = Old()", "", "assert b", "still imports"),
-    (GOOD, "class A: pass", "assert a", "setup defines"),
-    (GOOD, "import sys\nsys.modules['lib'] = 1", "assert a", "sys.modules"),
-    (GOOD, "from unittest.mock import patch", "assert a", "Do not patch"),
-    (GOOD, "exec('x = 1')", "assert a", "exec"),
-    ("from lib.core import A\na = A('stub reply')", "", "assert a", "speaks of the test"),
-    ("from lib.core import MockThing\na = MockThing()", "", "assert a", "pretends"),
-    ("from lib.core import A\n# uses the stand-in from setup\na = A()", "", "assert a", "speaks of the test"),
-    ("from lib.core import A\na = A(client=A().client)", "", "assert a", "somewhere else"),
-    ("from lib.core import A\na = A(api_key='test')", "", "assert a", "made-up key"),
-    ("import os\nfrom lib.core import A\nos.environ['OPENAI_API_KEY'] = 'abc'\na = A()", "", "assert a", "made-up key"),
-    (GOOD + "\nA.run = 1", "", "assert a", "attribute of a class"),
-    (GOOD, "try:\n    pass\nexcept Exception:\n    pass", "assert a", "try/except"),
-    ("from lib.core import A, B\na = A()", "", "assert a", "never uses"),
+    ("a = 1", "", "assert a == 1", "imports nothing"),
+    ("from lib.core import Old\nb = Old()", "", "assert b == 1", "still imports"),
+    (GOOD, "class A: pass", "assert a == 1", "setup defines"),
+    (GOOD, "import sys\nsys.modules['lib'] = 1", "assert a == 1", "sys.modules"),
+    (GOOD, "from unittest.mock import patch", "assert a == 1", "Do not patch"),
+    (GOOD, "exec('x = 1')", "assert a == 1", "exec"),
+    ("from lib.core import A\na = A('stub reply')", "", "assert a == 1", "speaks of the test"),
+    ("from lib.core import MockThing\na = MockThing()", "", "assert a == 1", "pretends"),
+    ("from lib.core import A\n# uses the stand-in from setup\na = A()", "", "assert a == 1", "speaks of the test"),
+    ("from lib.core import A\na = A(client=A().client)", "", "assert a == 1", "somewhere else"),
+    ("from lib.core import A\na = A(api_key='test')", "", "assert a == 1", "made-up key"),
+    ("import os\nfrom lib.core import A\nos.environ['OPENAI_API_KEY'] = 'abc'\na = A()", "", "assert a == 1", "made-up key"),
+    (GOOD + "\nA.run = 1", "", "assert a == 1", "changes the library or a class"),
+    (GOOD, "from lib import core\ncore.A = dict", "assert a == 1", "changes the library or a class"),
+    (GOOD + "\nb = getattr(a, 'gone', [])", "", "assert a == 1", "stays silent when the name does not exist"),
+    (GOOD + "\nb = later(1)", "", "assert a == 1", "which nothing defines"),
+    (GOOD + "\nb = work(1)", "from lib.core import A\ndef work(x):\n    return A()", "assert a == 1", "part of the answer"),
+    (GOOD + "\nb = 1", "import nest\nnest.apply()", "assert a == 1", "changes the program"),
+    (GOOD, "", "a = 1\nassert a == 1", "itself and then tests it"),
+    (GOOD + "\nif a: b = 1", "", "assert a == 1", "body on the same line"),
+    (GOOD, "try:\n    pass\nexcept Exception:\n    pass", "assert a == 1", "try/except"),
+    ("from lib.core import A, B\na = A()", "", "assert a == 1", "never uses"),
     (GOOD, "", "assert True", "at least one assert"),
     (GOOD, "", "a", "at least one assert"),
-    ("from lib.core import A\na = A(", "", "assert a", "not valid Python"),
+    (GOOD, "", "assert a", "whatever the code does"),
+    (GOOD, "", "assert a is a", "whatever the code does"),
+    (GOOD, "", "assert a == 1 or True", "whatever the code does"),
+    (GOOD, "", "assert a is not None", "whatever the code does"),
+    ("from lib.core import A\na = A(", "", "assert a == 1", "not valid Python"),
 ])  # fmt: skip
 def test_the_gate_refuses_shortcuts(code, setup, check, says):
     with pytest.raises(Rejected, match=says):
@@ -105,16 +122,16 @@ def test_the_gate_refuses_shortcuts(code, setup, check, says):
 
 def test_ordinary_method_names_are_not_mistaken_for_tricks():
     code = "from lib.core import A\na = A()\na.exec('x')\na.memory = 1"
-    assert prove(code, "", "assert a", FakeLab([1, 2, 3, 4, 5]), []).kind == "ran"
+    assert prove(code, "", "assert a == 1", FakeLab([1, 2, 3, 4, 5]), []).kind == "ran"
 
 
 def test_docstrings_do_not_count_as_code_that_never_ran():
     code = 'from lib.core import A\ndef f():\n    """Says what it does."""\n    return A()\ng = f()'
-    assert prove(code, "", "assert g", FakeLab([1, 2, 4, 5, 6]), []).lines_run == 2
+    assert prove(code, "", "assert g == 1", FakeLab([1, 2, 4, 5, 6]), []).lines_run == 2
 
 
 def test_setup_may_import_the_same_library_name():
-    assert prove(GOOD, "from lib.core import A", "assert a", FakeLab([1, 2, 3, 4]), []).kind == "ran"
+    assert prove(GOOD, "from lib.core import A", "assert a == 1", FakeLab([1, 2, 3, 4]), []).kind == "ran"
 
 
 def paced(*sent, **limits):
@@ -159,31 +176,62 @@ AGENT = "from lib.core import Agent, Tool\nfrom lib.llms.openai import OpenAI\nd
 def test_the_gate_refuses_a_tool_run_by_hand(by_hand):
     code, lab = AGENT + f"out = {by_hand}", FakeLab(range(1, 20), model_calls=1)
     with pytest.raises(Rejected, match="by hand"):
-        prove(code, "", "assert out", lab, [])
-    assert prove(code, "", "assert out", lab, [], old=f"Try {by_hand}").kind == "ran", "the old answer did it too"
+        prove(code, "", "assert out == 1", lab, [])
+    assert prove(code, "", "assert out == 1", lab, [], old=f"Try {by_hand}").kind == "ran", "the old answer did it too"
 
 
 def test_the_gate_refuses_a_model_that_is_set_up_and_never_called():
     code = AGENT + "out = agent.run('add 1 and 2')"
     with pytest.raises(Rejected, match="nothing ever calls it"):
-        prove(code, "", "assert out", FakeLab(range(1, 20)), [])
-    assert prove(code, "", "assert out", FakeLab(range(1, 20), model_calls=2), []).kind == "ran"
+        prove(code, "", "assert out == 1", FakeLab(range(1, 20)), [])
+    assert prove(code, "", "assert out == 1", FakeLab(range(1, 20), model_calls=2), []).kind == "ran"
 
 
 def test_a_rule_added_later_does_not_make_an_old_answer_look_broken():
     code = AGENT + "out = add(1, 2)  # uses the stand-in from setup"
-    assert prove(code, "", "assert out", FakeLab(range(1, 20)), [], fresh=False).kind == "ran"
+    assert prove(code, "", "assert out == 1", FakeLab(range(1, 20)), [], fresh=False).kind == "ran"
+
+
+def test_the_code_must_also_work_when_a_real_model_replies():
+    code, lab = "from lib.core import A\na = A()", FakeLab([1, 2, 3], model_calls=1)
+    real = {"ok": True, "error": None, "printed": "Paris", "lines": [1, 2, 3], "model_calls": 1, "real_replies": 1, "said": ["Capital of France?"]}
+    proof = prove(code, "", "assert a == 1", lab, [], rehearse=lambda *_: real)
+    assert (proof.real_replies, proof.printed, proof.said) == (1, "Paris", ["Capital of France?"])
+    failed = {**real, "ok": False, "error": "AssertionError\nThe line that failed: assert a == 'stub reply'\na = 'Paris'"}
+    with pytest.raises(Rejected, match="when a real model replied") as caught:
+        prove(code, "", "assert a == 1", lab, [], rehearse=lambda *_: failed)
+    assert caught.value.failed_test == "assert a == 'stub reply'"
+    assert prove(code, "", "assert a == 1", lab, [], rehearse=lambda *_: None).real_replies == 0, "no reply could be had, so the stand-in run counts"
+
+
+def test_a_program_that_writes_its_own_verdict_is_caught():
+    class Fooled(FakeLab):
+        def run(self, code, stub=False, replies=None, span=None):
+            return {"ok": True, "error": None, "printed": "", "lines": [1, 2, 3], "model_calls": 0}
+
+    with pytest.raises(Rejected, match="did not come from running"):
+        prove(GOOD, "", "assert a == 1", Fooled(), [])
+    for way in ("import os\nos._exit(0)", "from os import _exit\n_exit(0)", "import sys as s\ns.__stdout__.write('x')"):
+        with pytest.raises(Rejected, match="Do not patch"):
+            prove(GOOD, way, "assert a == 1", FakeLab([1, 2, 3]), [])
+
+
+@pytest.mark.parametrize("risk", ["from os import system\nsystem('ls')", "import os as o\no.remove('x')", "import requests\nrequests.post('http://x', json={})", "from shutil import rmtree\nrmtree('x')"])
+def test_a_correction_may_not_be_riskier_than_the_answer(risk):
+    with pytest.raises(Rejected, match="riskier"):
+        prove(f"{GOOD}\n{risk}", "", "assert a == 1", FakeLab(range(1, 9)), [], old="Use A.")
+    assert prove(f"{GOOD}\n{risk}", "", "assert a == 1", FakeLab(range(1, 9)), [], old=risk).kind == "ran", "the old answer did it too"
 
 
 def test_the_gate_refuses_code_that_never_ran():
     with pytest.raises(Rejected, match="never ran"):
-        prove("from lib.core import A\ndef f():\n    return A()\ng = f", "", "assert g", FakeLab([1, 2, 4, 5]), [])
+        prove("from lib.core import A\ndef f():\n    return A()\ng = f", "", "assert g == 1", FakeLab([1, 2, 4, 5]), [])
 
 
 def test_the_gate_refuses_a_failed_run_and_accepts_a_good_one():
     with pytest.raises(Rejected, match="failed on 2.0"):
-        prove(GOOD, "", "assert a", FakeLab([1, 2, 3], ok=False), [])
-    assert prove(GOOD, "x = 1", "assert a", FakeLab([1, 2, 3, 4]), []).label() == "ran on 2.0"
+        prove(GOOD, "", "assert a == 1", FakeLab([1, 2, 3], ok=False), [])
+    assert prove(GOOD, "x = 1", "assert a == 1", FakeLab([1, 2, 3, 4]), []).label() == "ran on 2.0"
 
 
 def seeded(source="live", action="tell", status="repaired"):
@@ -232,12 +280,31 @@ def test_only_empty_stubs_a_base_class_requires_may_stay_unrun():
     assert _required_stubs(ast.parse(code)) == {3}
 
 
-def test_the_message_names_what_the_person_must_supply():
-    from putright.message import rewritten
+def test_the_message_says_what_to_bring_install_and_change():
+    from putright.message import around, rewritten
 
-    text = rewritten("lib", "2", "Moved.", "", "run(index_1, index_2)", "1 May 2025", ["index_1", "index_2"])
-    assert "expects these from your own project: `index_1`, `index_2`." in text
-    assert "own project" not in rewritten("lib", "2", "Moved.", "", "run()", "1 May 2025", [])
+    llm = SimpleNamespace(name="llm", how="from lib.llms.groq import Groq\nllm = Groq(model='x')")
+    notes = SimpleNamespace(name="notes", how="your own list of texts")
+    proof = SimpleNamespace(expects=["llm", "notes"], files=["policy.txt"], not_run=["raise ValueError(x)"])
+    out = SimpleNamespace(proof=proof, result=SimpleNamespace(supply=[llm, notes], code="asyncio.run(main())"), install=["lib-extra"], left_out=["api_base"])
+    text = rewritten("lib", "2", "Moved.", "", "run(llm, notes)", "1 May 2025", around(out), 2)
+    for part in ("from your own project: `llm`, `notes`.", "llm = Groq(model='x')", "- `notes`: your own list of texts", "pip install lib-extra", "Not carried over from your code: `api_base`", "In a notebook", "real replies", "The code reads `policy.txt`", "did not reach this line: `raise ValueError(x)`"):
+        assert part in text
+    assert "own project" not in rewritten("lib", "2", "Moved.", "", "run()", "1 May 2025")
+
+
+def test_settings_that_vanish_are_noticed():
+    old = "```python\nfrom lib.llms.openai import OpenAI\nllm = OpenAI(model='gpt-4o-mini', api_base='https://bank.example', temperature=0, verbose=True)\n```"
+    assert left_out(old, "llm = OpenAI(model='gpt-4o')") == ["gpt-4o-mini", "api_base", "temperature"]
+    assert left_out(old, "OpenAI(model='gpt-4o-mini', api_base=url)  # temperature stays at its default") == []
+
+
+def test_words_may_only_name_what_exists():
+    ask = lambda explanation, supply, expects: objections(explanation, "", GOOD, supply, expects, "", FakeLab(), FakeLab(), "2025-01-01")  # noqa: E731
+    assert ask("Use A from lib.core, which replaces the old class.", {}, []) == []
+    assert "explanation" in ask("Placeholder", {}, [])[0]
+    assert "stand-in" in ask("The stand-in executor in setup is replaced by yours.", {}, [])[0]
+    assert "`supply` must show" in ask("Use A from lib.core, which replaces the old class.", {}, ["llm"])[0]
 
 
 def test_code_may_not_lean_on_an_import_that_only_setup_has():
@@ -266,3 +333,25 @@ def test_trimming_old_lookups_keeps_the_signature():
     kept = brief({"object": "a:B", "signature": "(self, tools, llm)", "methods": ["run"], "source": "x" * 5000}, "long")
     assert kept["signature"] == "(self, tools, llm)" and len(str(kept)) < 300
     assert brief({"a": 1}, "y" * 5000).startswith("yyy") and len(brief({"a": 1}, "y" * 5000)) < 900
+
+
+def test_what_the_person_brings_reads_as_code_or_as_words():
+    from putright.message import supplied
+
+    text = "\n".join(supplied(["a", "b", "c"], {"a": "from lib import A\na = A(1)", "b": "from lib import A\nb = A(2)", "c": "your own nodes, e.g. [Node(x=1)] from lib"}))
+    assert text.count("from lib import A") == 1 and "a = A(1)\nb = A(2)" in text, "one import is enough for two names"
+    assert "- `c`: your own nodes" in text, "words never end up inside the code"
+    compile(text.split("```python\n")[1].split("```")[0], "supply", "exec")
+
+
+@pytest.mark.parametrize(
+    ("code", "setup", "check", "why"),
+    [
+        ("from lib import run\ndef go():\n    run()\n    return 'four'\nresult = go()", "", "assert result == 'four'", "as it stands"),
+        ("from lib import run\nresult = run(llm)", "class Mine:\n    def ask(self): return 1\nllm = Mine()", "assert result.text == 'x'", "class of its own"),
+        ("from lib import Flow\ndef add(a):\n    return a\nflow = Flow([add])\nresult = flow.go()\nprint(add(1))", "", "assert result.text == 'x'", "by hand"),
+    ],
+)
+def test_more_ways_to_prove_nothing(code, setup, check, why):
+    with pytest.raises(Rejected, match=why):
+        prove(code, setup, check, FakeLab(), [])

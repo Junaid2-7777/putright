@@ -1,20 +1,23 @@
 """The loop: a release arrives, every stored answer is re-tested, broken ones are repaired, and each gets a decision."""
 from __future__ import annotations
 
+import ast
 import asyncio
 import json
+import math
 import re
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import date
 
-from .decide import decide
+from .decide import QUIET, TELL, Decision, decide
 from .lab import Lab, LabDown, LabError
-from .message import moved, rewritten
+from .message import around, moved, rewritten
 from .moves import Move, find_move, look_ahead
 from .proof import Rejected, prove
-from .repair import Case, Repaired, fresh_start, repair
-from .review import review
+from .repair import Case, Outcome, Repaired, fresh_start, repair, worded
+from .review import review, set_exam
 from .rewrite import apply
 from .runs import before_the_repair
 from .snippets import code_blocks, imports
@@ -43,14 +46,26 @@ def check_answer(answer: dict, lab: Lab, known: dict | None = None) -> tuple[str
             return BROKEN, {"gone": gone}
         return (UNKNOWN if any(verdicts[p] == "unknown" for p in pairs) else FINE), {"gone": []}
     try:
-        prove(check["code"], check["setup"], check["check"], lab, [], fresh=False)
+        prove(check["code"], check["setup"], check["check"], lab.plus(*check["added"]) if check.get("added") else lab, [], fresh=False)
         return FINE, {"gone": []}
-    except LabError as error:
+    except LabError as error:  # a package it was proven with does not go with this release, which says nothing about the code
         return UNKNOWN, {"error": str(error)[-600:], "gone": []}
     except Rejected as why:
+        if why.unchecked:
+            return UNKNOWN, {"error": str(why)[-600:], "gone": []}
         pairs = imports(check["code"], lab.roots)
         gone = [p for p, v in lab.probe(pairs).items() if v == "missing"]
         return BROKEN, {"gone": gone, "error": str(why)[-900:]}
+
+
+def _compared(pairs: list[tuple[str, str]], old: dict, new: dict) -> tuple[str, dict]:
+    """A release is blamed only for a name that worked before it and is missing now. Anything that could not be tried before stays unknown."""
+    detail = {"gone": [p for p in pairs if new[p] == "missing"]}
+    if any(old[p] == "missing" for p in pairs):
+        return ("already broken" if detail["gone"] else FINE), detail
+    if any(old[p] == "ok" and new[p] == "missing" for p in pairs):
+        return BROKEN, detail
+    return (UNKNOWN if any(v == "unknown" for p in pairs for v in (old[p], new[p])) else FINE), detail
 
 
 def retest(store: Store, release: Release, watch: Callable[[dict, str], None] | None = None) -> dict[str, int]:
@@ -61,13 +76,13 @@ def retest(store: Store, release: Release, watch: Callable[[dict, str], None] | 
     counts: dict[str, int] = {}
     for answer in answers:
         if answer["check_kind"] == "imports":
-            verdict, detail = check_answer(answer, release.after, new)
-            if verdict == BROKEN and check_answer(answer, release.before, old)[0] == BROKEN:
-                verdict = "already broken"
+            verdict, detail = _compared([tuple(p) for p in json.loads(answer["check_data"])["imports"]], old, new)
         else:
             verdict, detail = check_answer(answer, release.after)
+            if verdict == BROKEN and check_answer(answer, release.before)[0] == BROKEN:
+                verdict = "already broken"
         store.write("insert into results(answer,release,verdict,detail,at) values(?,?,?,?,?)", answer["id"], release.after.version, verdict, json.dumps(detail), now())
-        if verdict != FINE:
+        if verdict != FINE or answer["status"] in (BROKEN, "already broken", UNKNOWN, "unchecked"):
             store.write("update answers set status=? where id=?", verdict, answer["id"])
         counts[verdict] = counts.get(verdict, 0) + 1
         if watch:
@@ -117,6 +132,10 @@ async def _mend(store: Store, answer: dict, detail: dict, release: Release, know
     check = json.loads(answer["check_data"])
     package, version, day = release.after.package, release.after.version, date.fromisoformat(answer["answered"][:10])
     on = f"{day.day} {day:%B %Y}"
+    try:
+        after = release.after.plus(*check["added"]) if check.get("added") else release.after  # the same extra packages as when it was proven
+    except LabError:
+        after = release.after  # one of them does not go with this release. The agent will find that out
     row = {"method": "lookup", "status": "needs a person", "code": "", "message": "", "reason": "", "proof": {}, "steps": []}
 
     moves: dict[tuple[str, str], Move | None] = {}
@@ -126,57 +145,63 @@ async def _mend(store: Store, answer: dict, detail: dict, release: Release, know
             s.output({f"{m}:{n}": move and f"{move.new[0]}:{move.new[1]}" for (m, n), move in moves.items()})
     if gone and all(moves.values()) and not note:
         found = [m for m in moves.values() if m]
-        source = check["code"] if answer["check_kind"] == "proof" else "\n\n".join(b for b in code_blocks(answer["body"]) if _parses(b))
+        blocks = [check["code"]] if answer["check_kind"] == "proof" else code_blocks(answer["body"])
+        source, left_out = "\n\n".join(b for b in blocks if _parses(b)), sum(not _parses(b) for b in blocks)
         code = apply(source, moves)
         proven = {"kind": "imports", "release": version, "moves": [m.dict() for m in found], "imports": imports(code, release.after.family or release.after.root)}
         try:
             if answer["check_kind"] == "proof":
-                proven = (await asyncio.to_thread(prove, code, check["setup"], check["check"], release.after, gone)).dict() | {"setup": check["setup"], "check": check["check"]}
-            row |= {"status": "repaired", "code": code, "proof": proven, "message": moved(package, version, found, code, on, answer["check_kind"] == "proof", proven.get("expects")),
+                proven = (await asyncio.to_thread(prove, code, check["setup"], check["check"], after, gone)).dict() | {"setup": check["setup"], "check": check["check"], "added": check.get("added") or []}
+            row |= {"status": "repaired", "code": code, "proof": proven, "message": moved(package, version, found, code, on, answer["check_kind"] == "proof", proven.get("expects"), proven.get("model_calls", 0), left_out),
                     "steps": [{"step": "look up", "about": f"{m.old[0]}:{m.old[1]} is now {m.new[0]}, {m.found}{' (' + ' '.join(x for x in (m.package, m.package_version) if x) + ')' if m.package else ''}", "ok": True} for m in found]}  # fmt: skip
-        except Rejected as why:
+        except (Rejected, LabDown) as why:
             row["steps"] = [{"step": "look up", "about": f"moving the imports was not enough: {str(why)[-250:]}", "ok": False}]
 
     if row["status"] != "repaired" and use_agent:
-        case = Case(answer["question"], answer["body"], gone, release.before, release.after, watch=watch, proven_before=proven_repairs(store, version, gone, answer["id"]))
+        case = Case(answer["question"], answer["body"], gone, release.before, after, watch=watch, released=release.published, proven_before=proven_repairs(store, version, gone, answer["id"]))
         if note:
             last = store.one("select code from repairs where answer=? and after_release=?", answer["id"], version)
             case.objection, case.objector = note, "the person who runs this support desk"
             if last and last["code"]:
-                case.sent_back, case.branch = last["code"], await asyncio.to_thread(before_the_repair, answer["id"])
+                case.sent_back, case.branch = last["code"], await asyncio.to_thread(before_the_repair, answer["id"], version)
                 case.lookups_left = 8 if case.branch else case.lookups_left
             case.proven_before = [{"removed": "the same names, but it was sent back", "code": last["code"]}, *case.proven_before] if last and last["code"] else case.proven_before
         if detail.get("error"):
             case.answer += f"\n\nWhat happens now on {version}:\n{detail['error']}"
         try:
-            out, opinion = await _repair_and_review(case, answer)
+            out = await _repair_and_review(case, answer)
         except LabDown as down:
             row["reason"] = f"The test lab was down, so nothing could be proven: {str(down)[:200]}"
         else:
             row |= {"method": "agent", "steps": [*row["steps"], *out.steps]}
             if isinstance(out.result, Repaired) and out.proof:
-                row |= {"status": "repaired", "code": out.result.code, "message": rewritten(package, version, out.result.explanation, out.result.lost, out.result.code, on, out.proof.expects),
-                        "proof": {**out.proof.dict(), "removed": gone, "setup": out.result.setup, "check": out.result.check, "evidence": out.result.evidence, "seconds": out.seconds, "tokens": out.tokens}}  # fmt: skip
-                row["proof"]["review"] = opinion.model_dump() if opinion else None
-                if opinion and opinion.does_the_job == "no":
-                    row |= {"status": "needs a person", "reason": f"A repair ran, but a second model says it no longer does the job: {opinion.missing}"}
+                row |= {"status": "repaired", "code": out.result.code, "message": rewritten(package, version, out.result.explanation, out.result.lost, out.result.code, on, around(out), out.proof.real_replies, out.proof.model_calls),
+                        "proof": {**out.proof.dict(), "removed": gone, "setup": out.result.setup, "check": out.result.check, "evidence": out.result.evidence, "seconds": out.seconds, "tokens": out.tokens,
+                                  "dropped": out.dropped, "added": out.added, "need": out.need and out.need.model_dump(), "review": out.opinion and out.opinion.dict()}}  # fmt: skip
+                if out.opinion and out.opinion.does_the_job == "no":
+                    row |= {"status": "needs a person", "reason": f"A repair ran, but a second model says it does not help this person: {' '.join(out.opinion.problems)}"}
             else:
-                row["reason"] = out.result.reason
+                row["proof"] = {"need": out.need and out.need.model_dump(), "seconds": out.seconds, "tokens": out.tokens}
+                row["reason"] = out.result.reason + (f" What to tell them instead: {out.result.instead}" if getattr(out.result, "instead", "") else "")
     elif row["status"] != "repaired" and not row["reason"]:
         missing = [f"{m}:{n}" for (m, n), move in moves.items() if not move]
         row["reason"] = f"No certain new home was found for {', '.join(missing)}." if missing else "Moving the imports did not make the code run."
 
+    open_now = bool(answer["thread_open"]) if answer["source"] == "live" else _still_open(answer.get("closed"), release.today)
     told = store.one("select 1 from deliveries d join repairs r on r.id=d.repair where d.person=? and r.answer=? and r.after_release=?", answer["person"], answer["id"], version)
-    facts = {"repaired": row["status"] == "repaired", "answered": str(day), "today": str(release.today), "thread_open": bool(answer["thread_open"])}
+    facts = {"repaired": row["status"] == "repaired", "answered": str(day), "today": str(release.today), "thread_open": open_now}
     with span("decide who to tell", "CHAIN", facts) as s:
-        choice = _choose(answer, row, day, release, told)
+        choice = decide(status="broken", repaired=row["status"] == "repaired", answered=day, today=release.today, thread_open=open_now, told_before=bool(told), stays_on_old=bool(answer["stays_on_old"]))
+        if choice.action == TELL and answer["source"] == "history" and _later_in_thread(store, answer):
+            choice = Decision(QUIET, "This person got a later answer in the same conversation that broke as well. They get one message, about that one.")
         s.output({"action": choice.action, "reason": choice.reason})
     row["id"] = store.write(
         "insert into repairs(answer,before_release,after_release,method,status,code,message,reason,proof,steps,action,action_reason,at) values(?,?,?,?,?,?,?,?,?,?,?,?,?) "
         "on conflict(answer,after_release) do update set method=excluded.method,status=excluded.status,code=excluded.code,message=excluded.message,reason=excluded.reason,proof=excluded.proof,steps=excluded.steps,action=excluded.action,action_reason=excluded.action_reason,at=excluded.at where approval='waiting'",
         answer["id"], release.before.version, version, row["method"], row["status"], row["code"], row["message"], row["reason"], json.dumps(row["proof"]), json.dumps(row["steps"]), choice.action, choice.reason, now(),
     )  # fmt: skip
-    store.event("repair", f"{row['status']} by {row['method']}; {choice.action}: {choice.reason}", answer["id"])
+    if store.one("select approval from repairs where answer=? and after_release=?", answer["id"], version)["approval"] == "waiting":  # else a person decided meanwhile, and nothing was written
+        store.event("repair", f"{row['status']} by {row['method']}; {choice.action}: {choice.reason}", answer["id"])
     return row | {"action": choice.action, "action_reason": choice.reason}
 
 
@@ -200,35 +225,84 @@ async def reported(store: Store, answer: dict, note: str, release: Release, watc
 
 
 def proven_repairs(store: Store, version: str, gone: list[tuple[str, str]], but_not: str = "", most: int = 2) -> list[dict]:
-    """What already worked on this release for the same removed names. Only code that passed the gate is remembered."""
+    """What already worked on this release for the same removed names: repairs a person approved, or repairs of public history with which the
+    examiner found nothing wrong. A visitor's own case reaches nobody else before approval, and comments never travel, so text one person
+    planted cannot speak to the agent that works for the next."""
     names, found = {n for _, n in gone}, []
-    for row in store.rows("select code, proof from repairs where after_release=? and status='repaired' and method='agent' and answer!=? and approval!='declined'", version, but_not):
-        removed = {n for _, n in json.loads(row["proof"]).get("removed", [])}
+    for row in store.rows("select r.code, r.proof, r.approval, a.source from repairs r join answers a on a.id=r.answer where r.after_release=? and r.status='repaired' and r.method='agent' and r.answer!=? and r.approval!='declined'", version, but_not):
+        proof = json.loads(row["proof"])
+        if row["approval"] != "approved" and (row["source"] == "live" or (proof.get("review") or {}).get("does_the_job") != "yes"):
+            continue
+        removed = {n for _, n in proof.get("removed", [])}
         if shared := len(names & removed):
-            found.append((shared, len(removed), {"removed": ", ".join(sorted(removed)), "code": row["code"]}))
+            found.append((shared, len(removed), {"removed": ", ".join(sorted(removed)), "code": bare(row["code"])}))
     return [f[2] for f in sorted(found, key=lambda f: (-f[0], f[1]))[:most]]
 
 
-async def _repair_and_review(case: Case, answer: dict):
-    """A proven repair gets a second opinion. If that says "no", the agent hears why and gets one more try, through the same gate."""
-    out = await repair(case)
-    if not (isinstance(out.result, Repaired) and out.proof):
-        return out, None
-    names = [f"{m}:{n}" for m, n in case.gone]
-    opinion = await review(answer["question"], answer["body"], out.result.code, names, out.proof.expects)
-    if not opinion or opinion.does_the_job != "no":
-        return out, opinion
-    again = replace(fresh_start(case), lookups_left=8, objection=opinion.missing, proven_before=[{"removed": "the same names, but the reviewer objected", "code": out.result.code}])
-    second = await repair(again)
-    if isinstance(second.result, Repaired) and second.proof:
-        second.seconds, second.tokens = round(out.seconds + second.seconds, 1), out.tokens + second.tokens
-        # No answer from the reviewer is not a yes: the first objection stands until it is withdrawn.
-        return second, await review(answer["question"], answer["body"], second.result.code, names, second.proof.expects) or opinion
-    return out, opinion
+RANK = {"yes": 3, "": 2, "partly": 1, "no": 0}  # no opinion is better than an objection and worse than a clean pass
 
 
-def _choose(answer: dict, row: dict, day: date, release: Release, told: dict | None):
-    return decide(status="broken", repaired=row["status"] == "repaired", answered=day, today=release.today, thread_open=bool(answer["thread_open"]), told_before=bool(told), stays_on_old=bool(answer["stays_on_old"]))
+async def _repair_and_review(case: Case, answer: dict) -> Outcome:
+    """The exam is set before the repair starts and marked after it is proven. Open points go back to the agent, twice at most, through the same gate."""
+    need = case.need = await set_exam(answer["question"], answer["body"])
+    names, kept, began, tokens = [f"{m}:{n}" for m, n in case.gone], None, case.began, 0
+    says = lambda out: RANK[out.opinion.does_the_job if out.opinion else ""]  # noqa: E731
+    for left in (2, 1, 0):
+        out = await repair(case)
+        tokens += out.tokens
+        if not (isinstance(out.result, Repaired) and out.proof):
+            break
+        # No reply from the examiner is not a yes: an earlier objection stands until it is withdrawn.
+        out.opinion = await review(answer["question"], answer["body"], worded(out), need, names) or (kept.opinion if kept else None)
+        kept = out if kept is None or says(out) > says(kept) else kept
+        if not left or not out.opinion or not out.opinion.problems:
+            break
+        case = replace(fresh_start(case), lookups_left=8, objection="\n".join(out.opinion.problems), objector="a reviewer", proven_before=[{"removed": "the same names, but the reviewer objected", "code": out.result.code}])
+    kept = kept or out
+    kept.need, kept.tokens, kept.seconds = need, tokens, round(time.time() - began, 1)
+    return kept
+
+
+def _still_open(closed: str | None, today: date) -> bool:
+    return not closed or date.fromisoformat(closed) >= today
+
+
+def _later_in_thread(store: Store, answer: dict) -> bool:
+    thread = (answer["url"] or "").split("#")[0]
+    return bool(thread and store.one("select 1 from answers where person=? and url like ? || '#%' and (answered > ? or (answered = ? and rowid > (select rowid from answers where id=?))) and status in ('broken','corrected')",
+                                     answer["person"], thread, answer["answered"], answer["answered"], answer["id"]))  # fmt: skip
+
+
+def remembered(store: Store, question: str, version: str, most: int = 2) -> list[dict]:
+    """Stored answers about the same thing that work on this release today. This is how a correction that messaged nobody still helps the next person.
+    What visitors asked stays out: only public history and corrections a person approved are used, without comments."""
+    words = lambda text: set(re.findall(r"[a-z][a-z_]{2,}", text.lower()))  # noqa: E731
+    rows = store.rows("select id,source,question,body,check_kind,check_data,status,release from answers where status in ('fine','corrected') and (source='history' or status='corrected')")
+    asked_for, docs = words(question), [(r, words(r["question"])) for r in rows]
+    seen: dict[str, int] = {}
+    for _, has in docs:
+        for w in has:
+            seen[w] = seen.get(w, 0) + 1
+    weight = lambda shared: sum(math.log((len(docs) + 1) / seen[w]) + 0.1 for w in shared)  # noqa: E731
+    found = []
+    for row, has in docs:
+        ran, shared = row["check_kind"] == "proof", asked_for & has
+        code = json.loads(row["check_data"])["code"] if ran else "\n\n".join(code_blocks(row["body"]))
+        if len(shared) >= 2 and code:  # one that ran counts for more than one whose imports were checked
+            found.append((weight(shared) / (len(has) ** 0.5 + 1) * (1.5 if ran else 1), row["id"], f"{'Asked before' if row['source'] == 'history' else 'A corrected answer'} ({'this ran' if ran else 'its imports were checked, it was not run'})", bare(code)))
+    return [{"id": i, "removed": about, "code": code} for _, i, about, code in sorted(found, reverse=True)[:most]]
+
+
+def bare(code: str) -> str:
+    """The code without its comments and docstrings."""
+    try:
+        tree = ast.parse(code)
+    except SyntaxError:
+        return re.sub(r"(?m)^\s*#.*\n?|\s{2,}#.*$", "", code)
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and ast.get_docstring(node, clean=False) is not None:
+            node.body = node.body[1:] or [ast.Pass()]
+    return ast.unparse(tree)
 
 
 def _parses(code: str) -> bool:
@@ -245,6 +319,15 @@ def clean(text: str) -> str:
     return re.split(r"\n\*To (?:continue|reply)", text)[0].strip().removesuffix("---").strip()
 
 
+def asked(thread: dict, comment: dict) -> str:
+    """What the person had said by the time the bot gave this answer. Many answers reply to a later comment and not to the opening post."""
+    who = (thread.get("author") or {}).get("login")
+    before = [c for c in thread["comments"]["nodes"] if c["createdAt"] < comment["createdAt"]]
+    later = [clean(c["body"]) for c in before if (c.get("author") or {}).get("login") == who and who]
+    opening = f"{thread['title']}\n\n{clean(thread['body'])}"
+    return opening if not later else f"{opening[:2600]}\n\nLater the person wrote:\n" + "\n\n".join(t[:1200] for t in later[-2:])
+
+
 def import_threads(store: Store, rows: list[dict], threads: list[dict], release: str, today: date) -> int:
     """Load a bot's past public answers. People stay as person-001 and so on; nothing is ever sent to them from here."""
     store.event("importing", "Reading the bot's public history.")
@@ -252,6 +335,6 @@ def import_threads(store: Store, rows: list[dict], threads: list[dict], release:
     for row in rows:
         thread, comment = by_url[row["url"]]
         is_open = not row["closed"] or date.fromisoformat(row["closed"]) >= today
-        store.add_answer(id=row["id"], source="history", person=row["person"], question=f"{thread['title']}\n\n{clean(thread['body'])}", body=clean(comment["body"]),
-                         answered=row["date"], release=release, check_kind="imports", check={"imports": row["imports"]}, thread_open=is_open, url=row["url"], status="unchecked")  # fmt: skip
+        store.add_answer(id=row["id"], source="history", person=row["person"], question=asked(thread, comment), body=clean(comment["body"]),
+                         answered=row["date"], release=release, check_kind="imports", check={"imports": row["imports"]}, thread_open=is_open, url=row["url"], status="unchecked", closed=row["closed"])  # fmt: skip
     return len(rows)

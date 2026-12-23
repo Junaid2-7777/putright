@@ -10,7 +10,7 @@ from putright.proof import Proof, Rejected
 
 
 class FakeLab:
-    package, root, roots, family, version, model = "lib", "lib.core", ("lib",), (), "1", 'Model("x")'
+    package, root, roots, family, version, model, added = "lib", "lib.core", ("lib",), (), "1", 'Model("x")', ()
 
 
 GOOD = {"code": "from lib.core import A\na = A()", "check": "assert a", "explanation": "Use A.", "evidence": []}
@@ -27,7 +27,13 @@ def script(monkeypatch, *calls):
         return ModelResponse(parts=[ToolCallPart(name, arguments)])
 
     monkeypatch.setattr(repair, "model", lambda _="": FunctionModel(respond))
-    monkeypatch.setattr(repair, "prove", lambda *_: Proof("ran", "1", 2, 0, []))
+    async def nothing(*_):
+        return None
+
+    monkeypatch.setattr(repair, "prove", lambda *_, **__: Proof("ran", "1", 2, 0, []))
+    monkeypatch.setattr(repair, "read_the_words", lambda *_: None)
+    monkeypatch.setattr(repair, "set_exam", nothing)
+    monkeypatch.setattr(repair, "review", nothing)
     asked_and_offered[id(asked)] = offered
     return asked
 
@@ -101,7 +107,7 @@ def test_a_real_failure_is_not_repeated(monkeypatch):
     done = {**GOOD, "code": "from lib.core import B\nb = B()  # B replaces the class that was removed", "check": "assert b"}
     asked = script(monkeypatch, ("repaired", done), ("cannot_repair", {"reason": "B needs a key that nobody has."}))
 
-    def failed(*_):
+    def failed(*_, **__):
         raise Rejected("it failed on 1", tested=True)
 
     monkeypatch.setattr(repair, "prove", failed)

@@ -1,9 +1,11 @@
 """Future AGI tracing. With FI keys, traces go to the dashboard. Without them, the same spans are written to a local file."""
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import threading
+import time
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
@@ -27,6 +29,9 @@ class FileExporter(SpanExporter):
         path.parent.mkdir(parents=True, exist_ok=True)
 
     def export(self, spans: Sequence[ReadableSpan]) -> SpanExportResult:
+        with self.lock, contextlib.suppress(OSError):  # another program may have the file open
+            if self.path.exists() and self.path.stat().st_size > 100_000_000:
+                self.path.rename(self.path.with_stem(f"{self.path.stem}-{time.strftime('%Y%m%d-%H%M%S')}"))
         with self.lock, self.path.open("a", encoding="utf-8") as file:
             file.writelines(json.dumps(json.loads(s.to_json()), ensure_ascii=False) + "\n" for s in spans)
         return SpanExportResult.SUCCESS

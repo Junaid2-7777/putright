@@ -9,6 +9,7 @@ WorkingDirectory=/opt/putright
 ExecStart=/usr/local/bin/uv run --no-dev putright serve --port 8017 --db /opt/putright/.cache/live.db
 Restart=always
 RestartSec=5
+MemoryMax=3G
 
 [Install]
 WantedBy=multi-user.target

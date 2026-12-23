@@ -1,0 +1,3560 @@
+{
+ "before": "0.1.21",
+ "after": "0.2.0",
+ "broke": [
+  {
+   "id": "c3a3ffe4fd",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1074#issuecomment-2212313545",
+   "date": "2024-07-07",
+   "person": "person-011",
+   "thread_open": false,
+   "closed": "2024-08-12",
+   "imports": [
+    [
+     "ragas.embeddings",
+     "LangchainEmbeddingsWrapper"
+    ],
+    [
+     "ragas.llms",
+     "LangchainLLMWrapper"
+    ],
+    [
+     "ragas.testset.docstore",
+     "InMemoryDocumentStore"
+    ],
+    [
+     "ragas.testset.extractor",
+     "KeyphraseExtractor"
+    ]
+   ],
+   "locked": true,
+   "gone": [
+    [
+     "ragas.testset.docstore",
+     "InMemoryDocumentStore"
+    ],
+    [
+     "ragas.testset.extractor",
+     "KeyphraseExtractor"
+    ]
+   ]
+  },
+  {
+   "id": "33bc2f3000",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1077#issuecomment-2213282931",
+   "date": "2024-07-08",
+   "person": "person-014",
+   "thread_open": false,
+   "closed": "2025-10-29",
+   "imports": [
+    [
+     "ragas.llms.output_parser",
+     "RagasoutputParser"
+    ],
+    [
+     "ragas.llms.output_parser",
+     "get_json_format_instructions"
+    ],
+    [
+     "ragas.llms.prompt",
+     "Prompt"
+    ],
+    [
+     "ragas.metrics._summarization",
+     "SummarizationScore"
+    ],
+    [
+     "ragas.metrics._summarization",
+     "TEXT_EXTRACT_KEYPHRASES"
+    ],
+    [
+     "ragas.metrics._summarization",
+     "TEXT_GENERATE_ANSWERS"
+    ],
+    [
+     "ragas.metrics._summarization",
+     "TEXT_GENERATE_QUESTIONS"
+    ]
+   ],
+   "locked": true,
+   "gone": [
+    [
+     "ragas.llms.output_parser",
+     "RagasoutputParser"
+    ],
+    [
+     "ragas.metrics._summarization",
+     "TEXT_EXTRACT_KEYPHRASES"
+    ],
+    [
+     "ragas.metrics._summarization",
+     "TEXT_GENERATE_ANSWERS"
+    ],
+    [
+     "ragas.metrics._summarization",
+     "TEXT_GENERATE_QUESTIONS"
+    ]
+   ]
+  },
+  {
+   "id": "e23b410da1",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1080#issuecomment-2219668269",
+   "date": "2024-07-10",
+   "person": "person-016",
+   "thread_open": false,
+   "closed": "2024-07-11",
+   "imports": [
+    [
+     "ragas",
+     ""
+    ],
+    [
+     "ragas.metrics.critique",
+     "harmfulness"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "ragas.metrics.critique",
+     "harmfulness"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ]
+  },
+  {
+   "id": "364fb3c509",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1080#issuecomment-2219689435",
+   "date": "2024-07-10",
+   "person": "person-016",
+   "thread_open": false,
+   "closed": "2024-07-11",
+   "imports": [
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ]
+  },
+  {
+   "id": "65f998b1d2",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1084#issuecomment-2220619963",
+   "date": "2024-07-10",
+   "person": "person-017",
+   "thread_open": false,
+   "closed": "2024-07-29",
+   "imports": [
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ],
+   "locked": true,
+   "gone": [
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ]
+  },
+  {
+   "id": "d1d4660471",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1107#issuecomment-2235534638",
+   "date": "2024-07-18",
+   "person": "person-016",
+   "thread_open": false,
+   "closed": "2024-07-18",
+   "imports": [
+    [
+     "ragas.testset.docstore",
+     "InMemoryDocumentStore"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ],
+   "locked": true,
+   "gone": [
+    [
+     "ragas.testset.docstore",
+     "InMemoryDocumentStore"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ]
+  },
+  {
+   "id": "5c40c574c1",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1109#issuecomment-2236082638",
+   "date": "2024-07-18",
+   "person": "person-016",
+   "thread_open": true,
+   "closed": null,
+   "imports": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ]
+  },
+  {
+   "id": "02ae71c39d",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1109#issuecomment-2236273382",
+   "date": "2024-07-18",
+   "person": "person-016",
+   "thread_open": true,
+   "closed": null,
+   "imports": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ],
+   "locked": true,
+   "gone": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ]
+  },
+  {
+   "id": "da0eb2cffc",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1121#issuecomment-2243173061",
+   "date": "2024-07-22",
+   "person": "person-028",
+   "thread_open": true,
+   "closed": null,
+   "imports": [
+    [
+     "ragas.llms.prompt",
+     "Prompt"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ],
+   "locked": true,
+   "gone": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ]
+  },
+  {
+   "id": "1dac5c8af7",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1121#issuecomment-2243225563",
+   "date": "2024-07-22",
+   "person": "person-028",
+   "thread_open": true,
+   "closed": null,
+   "imports": [
+    [
+     "ragas.llms.prompt",
+     "Prompt"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ]
+  },
+  {
+   "id": "f8d70c7a7c",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1124#issuecomment-2246804622",
+   "date": "2024-07-24",
+   "person": "person-029",
+   "thread_open": false,
+   "closed": "2024-07-30",
+   "imports": [
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ]
+  },
+  {
+   "id": "0997eb8bdb",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1130#issuecomment-2254487351",
+   "date": "2024-07-28",
+   "person": "person-030",
+   "thread_open": false,
+   "closed": "2024-08-02",
+   "imports": [
+    [
+     "ragas.llms.prompt",
+     "Prompt"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ]
+  },
+  {
+   "id": "66bebb689c",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1131#issuecomment-2254493526",
+   "date": "2024-07-28",
+   "person": "person-030",
+   "thread_open": false,
+   "closed": "2025-12-22",
+   "imports": [
+    [
+     "ragas.embeddings.base",
+     "BaseRagasEmbeddings"
+    ],
+    [
+     "ragas.llms",
+     "BaseRagasLLM"
+    ],
+    [
+     "ragas.llms.base",
+     "BaseRagasLLM"
+    ],
+    [
+     "ragas.testset.docstore",
+     "InMemoryDocumentStore"
+    ],
+    [
+     "ragas.testset.docstore",
+     "Node"
+    ],
+    [
+     "ragas.testset.extractor",
+     "KeyphraseExtractor"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "ragas.testset.docstore",
+     "InMemoryDocumentStore"
+    ],
+    [
+     "ragas.testset.docstore",
+     "Node"
+    ],
+    [
+     "ragas.testset.extractor",
+     "KeyphraseExtractor"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ]
+  },
+  {
+   "id": "8596b4ceac",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1135#issuecomment-2256248277",
+   "date": "2024-07-29",
+   "person": "person-030",
+   "thread_open": false,
+   "closed": "2024-08-03",
+   "imports": [
+    [
+     "ragas.testset.docstore",
+     "InMemoryDocumentStore"
+    ],
+    [
+     "ragas.testset.extractor",
+     "KeyphraseExtractor"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "ragas.testset.docstore",
+     "InMemoryDocumentStore"
+    ],
+    [
+     "ragas.testset.extractor",
+     "KeyphraseExtractor"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ]
+  },
+  {
+   "id": "937a1a1199",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1179#issuecomment-2277380885",
+   "date": "2024-08-09",
+   "person": "person-036",
+   "thread_open": true,
+   "closed": null,
+   "imports": [
+    [
+     "ragas.embeddings.base",
+     "LangchainEmbeddingsWrapper"
+    ],
+    [
+     "ragas.llms",
+     "LangchainLLMWrapper"
+    ],
+    [
+     "ragas.testset",
+     "TestsetGenerator"
+    ],
+    [
+     "ragas.testset.docstore",
+     "InMemoryDocumentStore"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.extractor",
+     "KeyphraseExtractor"
+    ],
+    [
+     "ragas.testset.prompts",
+     "multi_context_question_prompt"
+    ],
+    [
+     "ragas.testset.prompts",
+     "reasoning_question_prompt"
+    ]
+   ],
+   "locked": true,
+   "gone": [
+    [
+     "ragas.testset.docstore",
+     "InMemoryDocumentStore"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.extractor",
+     "KeyphraseExtractor"
+    ],
+    [
+     "ragas.testset.prompts",
+     "multi_context_question_prompt"
+    ],
+    [
+     "ragas.testset.prompts",
+     "reasoning_question_prompt"
+    ]
+   ]
+  },
+  {
+   "id": "da9c41c868",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1179#issuecomment-2277467582",
+   "date": "2024-08-09",
+   "person": "person-036",
+   "thread_open": true,
+   "closed": null,
+   "imports": [
+    [
+     "ragas.embeddings.base",
+     "LangchainEmbeddingsWrapper"
+    ],
+    [
+     "ragas.llms",
+     "LangchainLLMWrapper"
+    ],
+    [
+     "ragas.testset",
+     "TestsetGenerator"
+    ],
+    [
+     "ragas.testset.docstore",
+     "InMemoryDocumentStore"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.extractor",
+     "KeyphraseExtractor"
+    ],
+    [
+     "ragas.testset.prompts",
+     "multi_context_question_prompt"
+    ],
+    [
+     "ragas.testset.prompts",
+     "reasoning_question_prompt"
+    ]
+   ],
+   "locked": true,
+   "gone": [
+    [
+     "ragas.testset.docstore",
+     "InMemoryDocumentStore"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.extractor",
+     "KeyphraseExtractor"
+    ],
+    [
+     "ragas.testset.prompts",
+     "multi_context_question_prompt"
+    ],
+    [
+     "ragas.testset.prompts",
+     "reasoning_question_prompt"
+    ]
+   ]
+  },
+  {
+   "id": "07ff5c935e",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1192#issuecomment-2285416269",
+   "date": "2024-08-13",
+   "person": "person-037",
+   "thread_open": false,
+   "closed": "2025-11-22",
+   "imports": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ],
+   "locked": true,
+   "gone": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ]
+  },
+  {
+   "id": "133def75e1",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1193#issuecomment-2285539060",
+   "date": "2024-08-13",
+   "person": "person-037",
+   "thread_open": false,
+   "closed": "2024-08-13",
+   "imports": [
+    [
+     "ragas.llms.output_parser",
+     "RagasoutputParser"
+    ],
+    [
+     "ragas.metrics._answer_correctness",
+     "AnswerCorrectnessClassification"
+    ],
+    [
+     "ragas.metrics._answer_correctness",
+     "CORRECTNESS_PROMPT"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "ragas.llms.output_parser",
+     "RagasoutputParser"
+    ],
+    [
+     "ragas.metrics._answer_correctness",
+     "AnswerCorrectnessClassification"
+    ],
+    [
+     "ragas.metrics._answer_correctness",
+     "CORRECTNESS_PROMPT"
+    ]
+   ]
+  },
+  {
+   "id": "490920003a",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1205#issuecomment-2296315257",
+   "date": "2024-08-19",
+   "person": "person-038",
+   "thread_open": false,
+   "closed": "2025-10-30",
+   "imports": [
+    [
+     "ragas",
+     "evaluate"
+    ],
+    [
+     "ragas.metrics.base",
+     "EvaluationMode"
+    ],
+    [
+     "ragas.metrics.base",
+     "MetricWithLLM"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "ragas.metrics.base",
+     "EvaluationMode"
+    ]
+   ]
+  },
+  {
+   "id": "e42449be08",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1229#issuecomment-2316131563",
+   "date": "2024-08-28",
+   "person": "person-046",
+   "thread_open": false,
+   "closed": "2025-01-04",
+   "imports": [
+    [
+     "ragas",
+     "evaluate"
+    ],
+    [
+     "ragas.metrics",
+     "answer_relevancy"
+    ],
+    [
+     "ragas.metrics",
+     "context_precision"
+    ],
+    [
+     "ragas.metrics",
+     "context_recall"
+    ],
+    [
+     "ragas.metrics",
+     "faithfulness"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ],
+   "locked": true,
+   "gone": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ]
+  },
+  {
+   "id": "975fdba15d",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1229#issuecomment-2316566610",
+   "date": "2024-08-29",
+   "person": "person-046",
+   "thread_open": false,
+   "closed": "2025-01-04",
+   "imports": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ],
+   "locked": true,
+   "gone": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ]
+  },
+  {
+   "id": "bb1e56c2d6",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1229#issuecomment-2316608533",
+   "date": "2024-08-29",
+   "person": "person-046",
+   "thread_open": false,
+   "closed": "2025-01-04",
+   "imports": [
+    [
+     "ragas",
+     "evaluate"
+    ],
+    [
+     "ragas.metrics",
+     "answer_relevancy"
+    ],
+    [
+     "ragas.metrics",
+     "context_precision"
+    ],
+    [
+     "ragas.metrics",
+     "context_recall"
+    ],
+    [
+     "ragas.metrics",
+     "faithfulness"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ],
+   "locked": true,
+   "gone": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ]
+  },
+  {
+   "id": "3bcd919409",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1229#issuecomment-2316681588",
+   "date": "2024-08-29",
+   "person": "person-046",
+   "thread_open": false,
+   "closed": "2025-01-04",
+   "imports": [
+    [
+     "ragas",
+     "evaluate"
+    ],
+    [
+     "ragas.metrics",
+     "answer_relevancy"
+    ],
+    [
+     "ragas.metrics",
+     "context_precision"
+    ],
+    [
+     "ragas.metrics",
+     "context_recall"
+    ],
+    [
+     "ragas.metrics",
+     "faithfulness"
+    ],
+    [
+     "ragas.validation",
+     "validate_column_dtypes"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "ragas.validation",
+     "validate_column_dtypes"
+    ]
+   ]
+  },
+  {
+   "id": "da8eaf68ae",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1234#issuecomment-2318311975",
+   "date": "2024-08-29",
+   "person": "person-047",
+   "thread_open": true,
+   "closed": null,
+   "imports": [
+    [
+     "ragas",
+     "evaluate"
+    ],
+    [
+     "ragas.metrics",
+     "context_precision"
+    ],
+    [
+     "ragas.metrics",
+     "context_recall"
+    ],
+    [
+     "ragas.metrics",
+     "faithfulness"
+    ],
+    [
+     "ragas.metrics.critique",
+     "harmfulness"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "ragas.metrics.critique",
+     "harmfulness"
+    ]
+   ]
+  },
+  {
+   "id": "e0cf2cd3be",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1234#issuecomment-2318521147",
+   "date": "2024-08-29",
+   "person": "person-047",
+   "thread_open": true,
+   "closed": null,
+   "imports": [
+    [
+     "ragas",
+     "evaluate"
+    ],
+    [
+     "ragas.metrics",
+     "context_precision"
+    ],
+    [
+     "ragas.metrics",
+     "context_recall"
+    ],
+    [
+     "ragas.metrics",
+     "faithfulness"
+    ],
+    [
+     "ragas.metrics.critique",
+     "harmfulness"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "ragas.metrics.critique",
+     "harmfulness"
+    ]
+   ]
+  },
+  {
+   "id": "f33e8dd627",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1244#issuecomment-2328078411",
+   "date": "2024-09-04",
+   "person": "person-048",
+   "thread_open": false,
+   "closed": "2025-12-22",
+   "imports": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ]
+  },
+  {
+   "id": "fcda4b76f4",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1250#issuecomment-2331606349",
+   "date": "2024-09-05",
+   "person": "person-051",
+   "thread_open": false,
+   "closed": "2024-09-06",
+   "imports": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ]
+  },
+  {
+   "id": "b14bf335e1",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1250#issuecomment-2331619842",
+   "date": "2024-09-05",
+   "person": "person-051",
+   "thread_open": false,
+   "closed": "2024-09-06",
+   "imports": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ],
+   "locked": true,
+   "gone": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ]
+  },
+  {
+   "id": "be40c7a7d3",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1250#issuecomment-2331634467",
+   "date": "2024-09-05",
+   "person": "person-051",
+   "thread_open": false,
+   "closed": "2024-09-06",
+   "imports": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ]
+  },
+  {
+   "id": "e88b4b14cb",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1250#issuecomment-2331651733",
+   "date": "2024-09-05",
+   "person": "person-051",
+   "thread_open": false,
+   "closed": "2024-09-06",
+   "imports": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ]
+  },
+  {
+   "id": "7e2dfd534e",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1280#issuecomment-2344597779",
+   "date": "2024-09-11",
+   "person": "person-055",
+   "thread_open": false,
+   "closed": "2024-11-12",
+   "imports": [
+    [
+     "ragas",
+     "RunConfig"
+    ],
+    [
+     "ragas",
+     "evaluate"
+    ],
+    [
+     "ragas.metrics",
+     "answer_correctness"
+    ],
+    [
+     "ragas.metrics",
+     "answer_relevancy"
+    ],
+    [
+     "ragas.metrics",
+     "answer_similarity"
+    ],
+    [
+     "ragas.metrics",
+     "context_entity_recall"
+    ],
+    [
+     "ragas.metrics",
+     "context_precision"
+    ],
+    [
+     "ragas.metrics",
+     "context_recall"
+    ],
+    [
+     "ragas.metrics",
+     "context_utilization"
+    ],
+    [
+     "ragas.metrics",
+     "faithfulness"
+    ],
+    [
+     "ragas.metrics.critique",
+     "harmfulness"
+    ]
+   ],
+   "locked": true,
+   "gone": [
+    [
+     "ragas.metrics",
+     "context_utilization"
+    ],
+    [
+     "ragas.metrics.critique",
+     "harmfulness"
+    ]
+   ]
+  },
+  {
+   "id": "59aa6218f3",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1283#issuecomment-2345756362",
+   "date": "2024-09-12",
+   "person": "person-056",
+   "thread_open": false,
+   "closed": "2025-11-18",
+   "imports": [
+    [
+     "ragas",
+     "evaluate"
+    ],
+    [
+     "ragas.metrics",
+     "noise_sensitivity_irrelevant"
+    ],
+    [
+     "ragas.metrics",
+     "noise_sensitivity_relevant"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "ragas.metrics",
+     "noise_sensitivity_irrelevant"
+    ],
+    [
+     "ragas.metrics",
+     "noise_sensitivity_relevant"
+    ]
+   ]
+  },
+  {
+   "id": "3d52fc68e2",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1283#issuecomment-2345786614",
+   "date": "2024-09-12",
+   "person": "person-056",
+   "thread_open": false,
+   "closed": "2025-11-18",
+   "imports": [
+    [
+     "ragas",
+     "evaluate"
+    ],
+    [
+     "ragas.metrics",
+     "noise_sensitivity_irrelevant"
+    ],
+    [
+     "ragas.metrics",
+     "noise_sensitivity_relevant"
+    ]
+   ],
+   "locked": true,
+   "gone": [
+    [
+     "ragas.metrics",
+     "noise_sensitivity_irrelevant"
+    ],
+    [
+     "ragas.metrics",
+     "noise_sensitivity_relevant"
+    ]
+   ]
+  },
+  {
+   "id": "b21d9570ae",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1302#issuecomment-2348164482",
+   "date": "2024-09-13",
+   "person": "person-048",
+   "thread_open": true,
+   "closed": null,
+   "imports": [
+    [
+     "ragas.testset.docstore",
+     "Document"
+    ],
+    [
+     "ragas.testset.docstore",
+     "DocumentStore"
+    ],
+    [
+     "ragas.testset.docstore",
+     "Node"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "ragas.testset.docstore",
+     "Document"
+    ],
+    [
+     "ragas.testset.docstore",
+     "DocumentStore"
+    ],
+    [
+     "ragas.testset.docstore",
+     "Node"
+    ]
+   ]
+  },
+  {
+   "id": "608ba42c49",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1306#issuecomment-2348125530",
+   "date": "2024-09-13",
+   "person": "person-007",
+   "thread_open": false,
+   "closed": "2025-11-05",
+   "imports": [
+    [
+     "ragas.llms.prompt",
+     "Prompt"
+    ],
+    [
+     "ragas.metrics._answer_correctness",
+     "AnswerCorrectnessClassification"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "ragas.metrics._answer_correctness",
+     "AnswerCorrectnessClassification"
+    ]
+   ]
+  },
+  {
+   "id": "48758a1b9c",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1312#issuecomment-2350136776",
+   "date": "2024-09-13",
+   "person": "person-055",
+   "thread_open": false,
+   "closed": "2025-11-18",
+   "imports": [
+    [
+     "ragas",
+     "evaluate"
+    ],
+    [
+     "ragas.metrics",
+     "noise_sensitivity_irrelevant"
+    ],
+    [
+     "ragas.metrics",
+     "noise_sensitivity_relevant"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "ragas.metrics",
+     "noise_sensitivity_irrelevant"
+    ],
+    [
+     "ragas.metrics",
+     "noise_sensitivity_relevant"
+    ]
+   ]
+  },
+  {
+   "id": "ba801d92be",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1313#issuecomment-2350735774",
+   "date": "2024-09-14",
+   "person": "person-058",
+   "thread_open": false,
+   "closed": "2025-11-07",
+   "imports": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ]
+  },
+  {
+   "id": "a74f64c441",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1316#issuecomment-2351157258",
+   "date": "2024-09-14",
+   "person": "person-048",
+   "thread_open": false,
+   "closed": "2025-11-07",
+   "imports": [
+    [
+     "ragas.integrations.llama_index",
+     "evaluate"
+    ],
+    [
+     "ragas.metrics",
+     "answer_relevancy"
+    ],
+    [
+     "ragas.metrics",
+     "context_precision"
+    ],
+    [
+     "ragas.metrics",
+     "context_recall"
+    ],
+    [
+     "ragas.metrics",
+     "faithfulness"
+    ],
+    [
+     "ragas.metrics.critique",
+     "harmfulness"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "ragas.metrics.critique",
+     "harmfulness"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ]
+  },
+  {
+   "id": "65facf7435",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1316#issuecomment-2351158916",
+   "date": "2024-09-14",
+   "person": "person-048",
+   "thread_open": false,
+   "closed": "2025-11-07",
+   "imports": [
+    [
+     "ragas.integrations.llama_index",
+     "evaluate"
+    ],
+    [
+     "ragas.metrics",
+     "answer_relevancy"
+    ],
+    [
+     "ragas.metrics",
+     "context_precision"
+    ],
+    [
+     "ragas.metrics",
+     "context_recall"
+    ],
+    [
+     "ragas.metrics",
+     "faithfulness"
+    ],
+    [
+     "ragas.metrics.critique",
+     "harmfulness"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "ragas.metrics.critique",
+     "harmfulness"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ]
+  },
+  {
+   "id": "3b1fa6a856",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1319#issuecomment-2351614932",
+   "date": "2024-09-15",
+   "person": "person-060",
+   "thread_open": false,
+   "closed": "2024-09-17",
+   "imports": [
+    [
+     "ragas.embeddings.base",
+     "LangchainEmbeddingsWrapper"
+    ],
+    [
+     "ragas.llms",
+     "LangchainLLMWrapper"
+    ],
+    [
+     "ragas.llms.prompt",
+     "Prompt"
+    ],
+    [
+     "ragas.testset.docstore",
+     "InMemoryDocumentStore"
+    ],
+    [
+     "ragas.testset.extractor",
+     "KeyphraseExtractor"
+    ]
+   ],
+   "locked": true,
+   "gone": [
+    [
+     "ragas.testset.docstore",
+     "InMemoryDocumentStore"
+    ],
+    [
+     "ragas.testset.extractor",
+     "KeyphraseExtractor"
+    ]
+   ]
+  },
+  {
+   "id": "62c01b4c80",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1322#issuecomment-2352065751",
+   "date": "2024-09-16",
+   "person": "person-048",
+   "thread_open": true,
+   "closed": null,
+   "imports": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ],
+   "locked": true,
+   "gone": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ]
+  },
+  {
+   "id": "b8af367181",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1322#issuecomment-2352085710",
+   "date": "2024-09-16",
+   "person": "person-048",
+   "thread_open": true,
+   "closed": null,
+   "imports": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ],
+   "locked": true,
+   "gone": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ]
+  },
+  {
+   "id": "1e0299df10",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1322#issuecomment-2355426417",
+   "date": "2024-09-17",
+   "person": "person-048",
+   "thread_open": true,
+   "closed": null,
+   "imports": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ],
+   "locked": true,
+   "gone": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ]
+  },
+  {
+   "id": "78534fa76a",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1325#issuecomment-2354758951",
+   "date": "2024-09-17",
+   "person": "person-056",
+   "thread_open": true,
+   "closed": null,
+   "imports": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ]
+  },
+  {
+   "id": "e8ab694273",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1325#issuecomment-2354777482",
+   "date": "2024-09-17",
+   "person": "person-056",
+   "thread_open": true,
+   "closed": null,
+   "imports": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ],
+   "locked": true,
+   "gone": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ]
+  },
+  {
+   "id": "3522e0d5bc",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1325#issuecomment-2354845387",
+   "date": "2024-09-17",
+   "person": "person-056",
+   "thread_open": true,
+   "closed": null,
+   "imports": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ],
+   "locked": true,
+   "gone": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ]
+  },
+  {
+   "id": "64d5f3376e",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1325#issuecomment-2358296847",
+   "date": "2024-09-18",
+   "person": "person-056",
+   "thread_open": true,
+   "closed": null,
+   "imports": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ]
+  },
+  {
+   "id": "2d4bd6e6f6",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1325#issuecomment-2363273816",
+   "date": "2024-09-20",
+   "person": "person-056",
+   "thread_open": true,
+   "closed": null,
+   "imports": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ],
+   "locked": true,
+   "gone": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ]
+  },
+  {
+   "id": "07fa90947a",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1331#issuecomment-2360209379",
+   "date": "2024-09-19",
+   "person": "person-056",
+   "thread_open": true,
+   "closed": null,
+   "imports": [
+    [
+     "ragas.run_config",
+     "RunConfig"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ]
+  },
+  {
+   "id": "ee60cec886",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1332#issuecomment-2360708448",
+   "date": "2024-09-19",
+   "person": "person-056",
+   "thread_open": true,
+   "closed": null,
+   "imports": [
+    [
+     "ragas.run_config",
+     "RunConfig"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ]
+  },
+  {
+   "id": "a585361ae3",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1333#issuecomment-2360965998",
+   "date": "2024-09-19",
+   "person": "person-061",
+   "thread_open": false,
+   "closed": "2024-09-24",
+   "imports": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ]
+  },
+  {
+   "id": "77e717dd18",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1349#issuecomment-2368852625",
+   "date": "2024-09-23",
+   "person": "person-066",
+   "thread_open": false,
+   "closed": "2024-09-23",
+   "imports": [
+    [
+     "ragas",
+     "evaluate"
+    ],
+    [
+     "ragas.metrics",
+     "answer_relevancy"
+    ],
+    [
+     "ragas.metrics",
+     "context_precision"
+    ],
+    [
+     "ragas.metrics",
+     "context_recall"
+    ],
+    [
+     "ragas.metrics",
+     "faithfulness"
+    ],
+    [
+     "ragas.metrics.critique",
+     "harmfulness"
+    ],
+    [
+     "ragas.utils",
+     "patch_logger"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "ragas.metrics.critique",
+     "harmfulness"
+    ]
+   ]
+  },
+  {
+   "id": "c44fb4862e",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1349#issuecomment-2368907930",
+   "date": "2024-09-23",
+   "person": "person-066",
+   "thread_open": false,
+   "closed": "2024-09-23",
+   "imports": [
+    [
+     "ragas",
+     "evaluate"
+    ],
+    [
+     "ragas.embeddings",
+     "LangchainEmbeddingsWrapper"
+    ],
+    [
+     "ragas.llms",
+     "LangchainLLMWrapper"
+    ],
+    [
+     "ragas.metrics",
+     "answer_relevancy"
+    ],
+    [
+     "ragas.metrics",
+     "context_precision"
+    ],
+    [
+     "ragas.metrics",
+     "context_recall"
+    ],
+    [
+     "ragas.metrics",
+     "faithfulness"
+    ],
+    [
+     "ragas.metrics.base",
+     "MetricWithEmbeddings"
+    ],
+    [
+     "ragas.metrics.base",
+     "MetricWithLLM"
+    ],
+    [
+     "ragas.metrics.critique",
+     "harmfulness"
+    ],
+    [
+     "ragas.run_config",
+     "RunConfig"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "ragas.metrics.critique",
+     "harmfulness"
+    ]
+   ]
+  },
+  {
+   "id": "1bef9cf428",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1358#issuecomment-2374173622",
+   "date": "2024-09-25",
+   "person": "person-064",
+   "thread_open": false,
+   "closed": "2025-11-03",
+   "imports": [
+    [
+     "ragas.embeddings",
+     "LangchainEmbeddingsWrapper"
+    ],
+    [
+     "ragas.llms",
+     "LangchainLLMWrapper"
+    ],
+    [
+     "ragas.metrics",
+     "answer_relevancy"
+    ],
+    [
+     "ragas.metrics",
+     "context_precision"
+    ],
+    [
+     "ragas.metrics",
+     "faithfulness"
+    ],
+    [
+     "ragas.metrics.base",
+     "MetricWithEmbeddings"
+    ],
+    [
+     "ragas.metrics.base",
+     "MetricWithLLM"
+    ],
+    [
+     "ragas.metrics.critique",
+     "SUPPORTED_ASPECTS"
+    ],
+    [
+     "ragas.metrics.critique",
+     "harmfulness"
+    ],
+    [
+     "ragas.run_config",
+     "RunConfig"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "ragas.metrics.critique",
+     "SUPPORTED_ASPECTS"
+    ],
+    [
+     "ragas.metrics.critique",
+     "harmfulness"
+    ]
+   ]
+  },
+  {
+   "id": "8699b6c792",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1381#issuecomment-2381950488",
+   "date": "2024-09-30",
+   "person": "person-070",
+   "thread_open": true,
+   "closed": null,
+   "imports": [
+    [
+     "ragas.run_config",
+     "RunConfig"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ],
+   "locked": true,
+   "gone": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ]
+  },
+  {
+   "id": "2a5592cfe3",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1383#issuecomment-2382208065",
+   "date": "2024-09-30",
+   "person": "person-071",
+   "thread_open": false,
+   "closed": "2024-10-05",
+   "imports": [
+    [
+     "ragas.experimental.metrics._faithfulness",
+     "FaithfulnessExperimental"
+    ],
+    [
+     "ragas.metrics.base",
+     "get_segmenter"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "ragas.experimental.metrics._faithfulness",
+     "FaithfulnessExperimental"
+    ]
+   ]
+  },
+  {
+   "id": "c505347c54",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1383#issuecomment-2382310783",
+   "date": "2024-09-30",
+   "person": "person-071",
+   "thread_open": false,
+   "closed": "2024-10-05",
+   "imports": [
+    [
+     "ragas",
+     "evaluate"
+    ],
+    [
+     "ragas.experimental.metrics._faithfulness",
+     "FaithfulnessExperimental"
+    ],
+    [
+     "ragas.llms",
+     "llm_factory"
+    ],
+    [
+     "ragas.metrics.base",
+     "get_segmenter"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "ragas.experimental.metrics._faithfulness",
+     "FaithfulnessExperimental"
+    ]
+   ]
+  },
+  {
+   "id": "fde65bee7d",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1435#issuecomment-2395354145",
+   "date": "2024-10-06",
+   "person": "person-073",
+   "thread_open": true,
+   "closed": null,
+   "imports": [
+    [
+     "ragas",
+     "adapt"
+    ],
+    [
+     "ragas.metrics",
+     "answer_correctness"
+    ],
+    [
+     "ragas.metrics",
+     "faithfulness"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "ragas",
+     "adapt"
+    ]
+   ]
+  },
+  {
+   "id": "d1e2507edc",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1453#issuecomment-2401902506",
+   "date": "2024-10-09",
+   "person": "person-075",
+   "thread_open": false,
+   "closed": "2024-10-14",
+   "imports": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ]
+  }
+ ],
+ "still_fine": 87,
+ "already_bad": [
+  {
+   "id": "235df9ef3f",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1047#issuecomment-2191849983",
+   "date": "2024-06-26",
+   "person": "person-001",
+   "thread_open": true,
+   "closed": null,
+   "imports": [
+    [
+     "ragas",
+     "TestsetGenerator"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "ragas",
+     "TestsetGenerator"
+    ]
+   ]
+  },
+  {
+   "id": "fb6610a8be",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1052#issuecomment-2195478884",
+   "date": "2024-06-27",
+   "person": "person-003",
+   "thread_open": false,
+   "closed": "2024-08-12",
+   "imports": [
+    [
+     "ragas",
+     "evaluate"
+    ],
+    [
+     "ragas.llms",
+     "LangchainLLMWrapper"
+    ],
+    [
+     "ragas.metrics",
+     "answer_correctness"
+    ],
+    [
+     "ragas.metrics",
+     "answer_relevancy"
+    ],
+    [
+     "ragas.metrics",
+     "answer_similarity"
+    ],
+    [
+     "ragas.metrics",
+     "context_precision"
+    ],
+    [
+     "ragas.metrics",
+     "context_recall"
+    ],
+    [
+     "ragas.metrics",
+     "context_relevancy"
+    ],
+    [
+     "ragas.metrics",
+     "faithfulness"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "ragas.metrics",
+     "context_relevancy"
+    ]
+   ]
+  },
+  {
+   "id": "87457cd24f",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1079#issuecomment-2217823664",
+   "date": "2024-07-09",
+   "person": "person-015",
+   "thread_open": false,
+   "closed": "2025-10-29",
+   "imports": [
+    [
+     "ragas.langchain.evalchain",
+     "RagasEvaluatorChain"
+    ],
+    [
+     "ragas.metrics",
+     "SomeSpecificMetric"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "ragas.langchain.evalchain",
+     "RagasEvaluatorChain"
+    ],
+    [
+     "ragas.metrics",
+     "SomeSpecificMetric"
+    ]
+   ]
+  },
+  {
+   "id": "b69948a2d3",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1087#issuecomment-2222258839",
+   "date": "2024-07-11",
+   "person": "person-016",
+   "thread_open": false,
+   "closed": "2025-12-22",
+   "imports": [
+    [
+     "ragas.embeddings",
+     "HuggingFaceEmbeddings"
+    ],
+    [
+     "ragas.llms",
+     "load_model"
+    ],
+    [
+     "ragas.testset.docstore",
+     "InMemoryDocumentStore"
+    ],
+    [
+     "ragas.testset.extractor",
+     "KeyphraseExtractor"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "ragas.testset.docstore",
+     "InMemoryDocumentStore"
+    ],
+    [
+     "ragas.testset.extractor",
+     "KeyphraseExtractor"
+    ]
+   ],
+   "never_worked": [
+    [
+     "ragas.embeddings",
+     "HuggingFaceEmbeddings"
+    ],
+    [
+     "ragas.llms",
+     "load_model"
+    ]
+   ]
+  },
+  {
+   "id": "2524c6b39c",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1087#issuecomment-2222594976",
+   "date": "2024-07-11",
+   "person": "person-016",
+   "thread_open": false,
+   "closed": "2025-12-22",
+   "imports": [
+    [
+     "ragas.embeddings.base",
+     "BaseRagasEmbeddings"
+    ],
+    [
+     "ragas.llm.base",
+     "BaseRagasLLM"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "ragas.llm.base",
+     "BaseRagasLLM"
+    ]
+   ]
+  },
+  {
+   "id": "b1abb7fa03",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1136#issuecomment-2257407341",
+   "date": "2024-07-30",
+   "person": "person-032",
+   "thread_open": false,
+   "closed": "2024-10-09",
+   "imports": [
+    [
+     "ragas",
+     "Dataset"
+    ],
+    [
+     "ragas",
+     "answer_correctness"
+    ],
+    [
+     "ragas",
+     "evaluate"
+    ],
+    [
+     "ragas.embeddings",
+     "EmbeddingFactory"
+    ],
+    [
+     "ragas.llm",
+     "ChatOpenAI"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "ragas",
+     "Dataset"
+    ],
+    [
+     "ragas",
+     "answer_correctness"
+    ],
+    [
+     "ragas.embeddings",
+     "EmbeddingFactory"
+    ],
+    [
+     "ragas.llm",
+     "ChatOpenAI"
+    ]
+   ]
+  },
+  {
+   "id": "96f7a3aa89",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1217#issuecomment-2307725041",
+   "date": "2024-08-23",
+   "person": "person-042",
+   "thread_open": false,
+   "closed": "2025-10-28",
+   "imports": [
+    [
+     "ragas",
+     "evaluate"
+    ],
+    [
+     "ragas.langchain.evalchain",
+     "RagasEvaluatorChain"
+    ],
+    [
+     "ragas.metrics",
+     "answer_correctness"
+    ],
+    [
+     "ragas.metrics",
+     "answer_relevancy"
+    ],
+    [
+     "ragas.metrics",
+     "faithfulness"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "ragas.langchain.evalchain",
+     "RagasEvaluatorChain"
+    ]
+   ]
+  },
+  {
+   "id": "52f6322616",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1229#issuecomment-2316601886",
+   "date": "2024-08-29",
+   "person": "person-046",
+   "thread_open": false,
+   "closed": "2025-01-04",
+   "imports": [
+    [
+     "ragas.llama_index",
+     "evaluate"
+    ],
+    [
+     "ragas.metrics",
+     "context_precision"
+    ],
+    [
+     "ragas.metrics",
+     "context_recall"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "ragas.llama_index",
+     "evaluate"
+    ]
+   ]
+  },
+  {
+   "id": "a4065ba2f6",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1297#issuecomment-2351093889",
+   "date": "2024-09-14",
+   "person": "person-044",
+   "thread_open": false,
+   "closed": "2025-11-04",
+   "imports": [
+    [
+     "ragas",
+     "evaluate"
+    ],
+    [
+     "ragas.metrics",
+     "answer_correctness"
+    ],
+    [
+     "ragas.metrics",
+     "answer_relevancy"
+    ],
+    [
+     "ragas.metrics",
+     "answer_semantic_similarity"
+    ],
+    [
+     "ragas.metrics",
+     "context_entity_recall"
+    ],
+    [
+     "ragas.metrics",
+     "context_precision"
+    ],
+    [
+     "ragas.metrics",
+     "context_recall"
+    ],
+    [
+     "ragas.metrics",
+     "context_utilization"
+    ],
+    [
+     "ragas.metrics",
+     "faithfulness"
+    ],
+    [
+     "ragas.metrics",
+     "noise_sensitivity"
+    ],
+    [
+     "ragas.metrics",
+     "summarization_score"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "ragas.metrics",
+     "context_utilization"
+    ]
+   ],
+   "never_worked": [
+    [
+     "ragas.metrics",
+     "answer_semantic_similarity"
+    ],
+    [
+     "ragas.metrics",
+     "noise_sensitivity"
+    ]
+   ]
+  },
+  {
+   "id": "8ebe5d7b93",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1297#issuecomment-2351101302",
+   "date": "2024-09-14",
+   "person": "person-044",
+   "thread_open": false,
+   "closed": "2025-11-04",
+   "imports": [
+    [
+     "ragas",
+     "evaluate"
+    ],
+    [
+     "ragas.metrics",
+     "answer_correctness"
+    ],
+    [
+     "ragas.metrics",
+     "answer_relevancy"
+    ],
+    [
+     "ragas.metrics",
+     "answer_semantic_similarity"
+    ],
+    [
+     "ragas.metrics",
+     "context_entity_recall"
+    ],
+    [
+     "ragas.metrics",
+     "context_precision"
+    ],
+    [
+     "ragas.metrics",
+     "context_recall"
+    ],
+    [
+     "ragas.metrics",
+     "context_utilization"
+    ],
+    [
+     "ragas.metrics",
+     "faithfulness"
+    ],
+    [
+     "ragas.metrics",
+     "noise_sensitivity"
+    ],
+    [
+     "ragas.metrics",
+     "summarization_score"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "ragas.metrics",
+     "context_utilization"
+    ]
+   ],
+   "never_worked": [
+    [
+     "ragas.metrics",
+     "answer_semantic_similarity"
+    ],
+    [
+     "ragas.metrics",
+     "noise_sensitivity"
+    ]
+   ]
+  },
+  {
+   "id": "dc160f4dba",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1298#issuecomment-2347069550",
+   "date": "2024-09-12",
+   "person": "person-057",
+   "thread_open": true,
+   "closed": null,
+   "imports": [
+    [
+     "ragas",
+     "evaluate"
+    ],
+    [
+     "ragas.datasets",
+     "Dataset"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "ragas.datasets",
+     "Dataset"
+    ]
+   ]
+  },
+  {
+   "id": "5e0af758ae",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1298#issuecomment-2347077202",
+   "date": "2024-09-12",
+   "person": "person-057",
+   "thread_open": true,
+   "closed": null,
+   "imports": [
+    [
+     "ragas",
+     "evaluate"
+    ],
+    [
+     "ragas.datasets",
+     "Dataset"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "ragas.datasets",
+     "Dataset"
+    ]
+   ]
+  },
+  {
+   "id": "59b510c7f0",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1298#issuecomment-2347087922",
+   "date": "2024-09-12",
+   "person": "person-057",
+   "thread_open": true,
+   "closed": null,
+   "imports": [
+    [
+     "ragas.dataset_schema",
+     "SingleTurnSample"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "ragas.dataset_schema",
+     "SingleTurnSample"
+    ]
+   ]
+  },
+  {
+   "id": "55a7b4f696",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1299#issuecomment-2347123904",
+   "date": "2024-09-12",
+   "person": "person-057",
+   "thread_open": false,
+   "closed": "2024-09-13",
+   "imports": [
+    [
+     "ragas.metrics",
+     "ContextPrecision"
+    ],
+    [
+     "ragas.metrics",
+     "MetricType"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "ragas.metrics",
+     "MetricType"
+    ]
+   ]
+  },
+  {
+   "id": "cb80f26564",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1302#issuecomment-2347989423",
+   "date": "2024-09-13",
+   "person": "person-048",
+   "thread_open": true,
+   "closed": null,
+   "imports": [
+    [
+     "ragas.embeddings",
+     "LlamaIndexEmbeddings"
+    ],
+    [
+     "ragas.llms",
+     "LlamaindexLLM"
+    ],
+    [
+     "ragas.testset.docstore",
+     "DocumentStore"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ],
+   "locked": true,
+   "gone": [
+    [
+     "ragas.testset.docstore",
+     "DocumentStore"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "multi_context"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "reasoning"
+    ],
+    [
+     "ragas.testset.evolutions",
+     "simple"
+    ],
+    [
+     "ragas.testset.generator",
+     "TestsetGenerator"
+    ]
+   ],
+   "never_worked": [
+    [
+     "ragas.embeddings",
+     "LlamaIndexEmbeddings"
+    ],
+    [
+     "ragas.llms",
+     "LlamaindexLLM"
+    ]
+   ]
+  },
+  {
+   "id": "5da2793c0c",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1317#issuecomment-2351126352",
+   "date": "2024-09-14",
+   "person": "person-059",
+   "thread_open": false,
+   "closed": "2025-11-18",
+   "imports": [
+    [
+     "ragas.dataset_schema",
+     "SingleTurnSample"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "ragas.dataset_schema",
+     "SingleTurnSample"
+    ]
+   ]
+  },
+  {
+   "id": "bb51335e63",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1317#issuecomment-2351129005",
+   "date": "2024-09-14",
+   "person": "person-059",
+   "thread_open": false,
+   "closed": "2025-11-18",
+   "imports": [
+    [
+     "ragas.langchain.evalchain",
+     "RagasEvaluatorChain"
+    ],
+    [
+     "ragas.metrics",
+     "answer_relevancy"
+    ],
+    [
+     "ragas.metrics",
+     "context_precision"
+    ],
+    [
+     "ragas.metrics",
+     "context_recall"
+    ],
+    [
+     "ragas.metrics",
+     "faithfulness"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "ragas.langchain.evalchain",
+     "RagasEvaluatorChain"
+    ]
+   ]
+  },
+  {
+   "id": "25ea133338",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1341#issuecomment-2367517225",
+   "date": "2024-09-23",
+   "person": "person-064",
+   "thread_open": false,
+   "closed": "2024-09-24",
+   "imports": [
+    [
+     "ragas",
+     "evaluate"
+    ],
+    [
+     "ragas.embeddings.base",
+     "embedding_factory"
+    ],
+    [
+     "ragas.metrics",
+     "answer_relevancy"
+    ],
+    [
+     "ragas.metrics",
+     "faithfullness"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "ragas.metrics",
+     "faithfullness"
+    ]
+   ]
+  },
+  {
+   "id": "61e9460f92",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1374#issuecomment-2379490659",
+   "date": "2024-09-27",
+   "person": "person-068",
+   "thread_open": false,
+   "closed": "2024-09-30",
+   "imports": [
+    [
+     "ragas.metrics._aspect_critic",
+     "harmfulness"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "ragas.metrics._aspect_critic",
+     "harmfulness"
+    ]
+   ]
+  },
+  {
+   "id": "386382067f",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1387#issuecomment-2383485271",
+   "date": "2024-09-30",
+   "person": "person-071",
+   "thread_open": true,
+   "closed": null,
+   "imports": [
+    [
+     "ragas",
+     "evaluate"
+    ],
+    [
+     "ragas.experimental.metrics._faithfulness",
+     "FaithfulnessExperimental"
+    ],
+    [
+     "ragas.llms",
+     "llm_factory"
+    ],
+    [
+     "ragas.metrics",
+     "ResponseRelevancy"
+    ],
+    [
+     "ragas.metrics.base",
+     "get_segmenter"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "ragas.experimental.metrics._faithfulness",
+     "FaithfulnessExperimental"
+    ]
+   ],
+   "never_worked": [
+    [
+     "ragas.metrics",
+     "ResponseRelevancy"
+    ]
+   ]
+  },
+  {
+   "id": "6f104b6526",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1387#issuecomment-2383503268",
+   "date": "2024-09-30",
+   "person": "person-071",
+   "thread_open": true,
+   "closed": null,
+   "imports": [
+    [
+     "ragas",
+     "evaluate"
+    ],
+    [
+     "ragas.experimental.metrics._faithfulness",
+     "FaithfulnessExperimental"
+    ],
+    [
+     "ragas.llms",
+     "llm_factory"
+    ],
+    [
+     "ragas.metrics._answer_relevance",
+     "ResponseRelevancy"
+    ],
+    [
+     "ragas.metrics.base",
+     "get_segmenter"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "ragas.experimental.metrics._faithfulness",
+     "FaithfulnessExperimental"
+    ]
+   ],
+   "never_worked": [
+    [
+     "ragas.metrics._answer_relevance",
+     "ResponseRelevancy"
+    ]
+   ]
+  },
+  {
+   "id": "c43b8b93e7",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1387#issuecomment-2383519766",
+   "date": "2024-09-30",
+   "person": "person-071",
+   "thread_open": true,
+   "closed": null,
+   "imports": [
+    [
+     "ragas.dataset_schema",
+     "SingleTurnSample"
+    ],
+    [
+     "ragas.llms.output_parser",
+     "RagasoutputParser"
+    ],
+    [
+     "ragas.llms.output_parser",
+     "get_json_format_instructions"
+    ],
+    [
+     "ragas.llms.prompt",
+     "Prompt"
+    ],
+    [
+     "ragas.llms.prompt",
+     "PromptValue"
+    ],
+    [
+     "ragas.metrics.base",
+     "MetricType"
+    ],
+    [
+     "ragas.metrics.base",
+     "MetricWithEmbeddings"
+    ],
+    [
+     "ragas.metrics.base",
+     "MetricWithLLM"
+    ],
+    [
+     "ragas.metrics.base",
+     "SingleTurnMetric"
+    ]
+   ],
+   "locked": false,
+   "gone": [
+    [
+     "ragas.llms.output_parser",
+     "RagasoutputParser"
+    ]
+   ],
+   "never_worked": [
+    [
+     "ragas.dataset_schema",
+     "SingleTurnSample"
+    ],
+    [
+     "ragas.metrics.base",
+     "MetricType"
+    ],
+    [
+     "ragas.metrics.base",
+     "SingleTurnMetric"
+    ]
+   ]
+  },
+  {
+   "id": "ce8d63589e",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1447#issuecomment-2399756127",
+   "date": "2024-10-08",
+   "person": "person-064",
+   "thread_open": true,
+   "closed": null,
+   "imports": [
+    [
+     "ragas",
+     "EvaluationDataset"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "ragas",
+     "EvaluationDataset"
+    ]
+   ]
+  },
+  {
+   "id": "13c1da6f2d",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1447#issuecomment-2400105807",
+   "date": "2024-10-08",
+   "person": "person-064",
+   "thread_open": true,
+   "closed": null,
+   "imports": [
+    [
+     "ragas",
+     "EvaluationDataset"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "ragas",
+     "EvaluationDataset"
+    ]
+   ]
+  },
+  {
+   "id": "5fff4f636b",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1447#issuecomment-2400142922",
+   "date": "2024-10-08",
+   "person": "person-064",
+   "thread_open": true,
+   "closed": null,
+   "imports": [
+    [
+     "ragas",
+     "EvaluationDataset"
+    ]
+   ],
+   "locked": true,
+   "gone": [],
+   "never_worked": [
+    [
+     "ragas",
+     "EvaluationDataset"
+    ]
+   ]
+  },
+  {
+   "id": "df6df9dbe9",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1448#issuecomment-2399977213",
+   "date": "2024-10-08",
+   "person": "person-074",
+   "thread_open": false,
+   "closed": "2024-10-10",
+   "imports": [
+    [
+     "ragas.testset.transforms.base",
+     "BaseGraphTransformation"
+    ],
+    [
+     "ragas.testset.transforms.engine",
+     "Parallel"
+    ]
+   ],
+   "locked": false,
+   "gone": [],
+   "never_worked": [
+    [
+     "ragas.testset.transforms.base",
+     "BaseGraphTransformation"
+    ],
+    [
+     "ragas.testset.transforms.engine",
+     "Parallel"
+    ]
+   ]
+  }
+ ],
+ "could_not_check": []
+}

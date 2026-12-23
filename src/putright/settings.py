@@ -29,6 +29,6 @@ def model(name: str = ""):
 
     key = os.getenv("ADAPTION_API_KEY") or os.getenv("OPENAI_API_KEY")
     if not key:
-        raise SystemExit("No model key. Copy .env.example to .env and set ADAPTION_API_KEY.")
+        raise RuntimeError("No model key. Copy .env.example to .env and set ADAPTION_API_KEY.")
     client = AsyncOpenAI(api_key=key, base_url=BASE_URL, max_retries=1, http_client=PacedClient(timeout=httpx.Timeout(120)))
     return OpenAIChatModel(name or MODEL, provider=OpenAIProvider(openai_client=client))
