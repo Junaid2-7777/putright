@@ -1,6 +1,7 @@
 {
  "facts": {
   "date": "2026-12-23",
+  "faithfulness_by": "comparing words",
   "scores": {
    "F01": {
     "set": "seen",
@@ -751,6 +752,612 @@
     "true": true,
     "faithfulness": 1.0,
     "stands_on_the_page": 1.0
+   }
+  }
+ },
+ "repairs in the recording before the fix": {
+  "date": "2026-12-23",
+  "faithfulness_by": "comparing words",
+  "scores": {
+   "past-6eec61308887 on 2025.1.21": {
+    "message_quotes_its_proof": {
+     "score": 1.0,
+     "reason": "All 3 keywords found."
+    },
+    "message_names_its_limits": {
+     "score": 1.0,
+     "reason": "Found keywords: I know nothing that the page does not say"
+    },
+    "stands_on_the_page": {
+     "score": 1.0,
+     "reason": "Every number, unit and name stands in the lines."
+    },
+    "faithfulness": {
+     "score": 0.0,
+     "reason": "0/2 claims supported. 2 unsupported, by comparing words"
+    },
+    "second_opinion": {
+     "score": 1.0,
+     "reason": "The page supports it, and it answers the question."
+    }
+   },
+   "past-c46d333ffb0f on 2025.1.21": {
+    "message_quotes_its_proof": {
+     "score": 1.0,
+     "reason": "All 3 keywords found."
+    },
+    "message_names_its_limits": {
+     "score": 1.0,
+     "reason": "Found keywords: I know nothing that the page does not say"
+    },
+    "stands_on_the_page": {
+     "score": 1.0,
+     "reason": "Every number, unit and name stands in the lines."
+    },
+    "faithfulness": {
+     "score": 0.5,
+     "reason": "1/2 claims supported. 1 unsupported, by comparing words"
+    },
+    "second_opinion": {
+     "score": 1.0,
+     "reason": "The page supports it, and it answers the question."
+    }
+   },
+   "past-e1bc092401c0 on 2025.1.21": {
+    "message_quotes_its_proof": {
+     "score": 1.0,
+     "reason": "All 2 keywords found."
+    },
+    "message_names_its_limits": {
+     "score": 1.0,
+     "reason": "Found keywords: I know nothing that the page does not say"
+    },
+    "stands_on_the_page": {
+     "score": 1.0,
+     "reason": "Every number, unit and name stands in the lines."
+    },
+    "faithfulness": {
+     "score": 0.0,
+     "reason": "0/1 claims supported. 1 unsupported, by comparing words"
+    },
+    "second_opinion": {
+     "score": 1.0,
+     "reason": "The page supports it, and it answers the question."
+    }
+   },
+   "past-13b1496389b5 on 2026.12.23": {
+    "message_quotes_its_proof": {
+     "score": 1.0,
+     "reason": "All 3 keywords found."
+    },
+    "message_names_its_limits": {
+     "score": 1.0,
+     "reason": "Found keywords: I know nothing that the page does not say"
+    },
+    "stands_on_the_page": {
+     "score": 1.0,
+     "reason": "Every number, unit and name stands in the lines."
+    },
+    "faithfulness": {
+     "score": 0.0,
+     "reason": "0/2 claims supported. 2 unsupported, by comparing words"
+    },
+    "second_opinion": {
+     "score": 1.0,
+     "reason": "The page supports it, and it answers the question."
+    }
+   },
+   "past-12d25e612671 on 2026.12.23": {
+    "message_quotes_its_proof": {
+     "score": 1.0,
+     "reason": "All 2 keywords found."
+    },
+    "message_names_its_limits": {
+     "score": 1.0,
+     "reason": "Found keywords: I know nothing that the page does not say"
+    },
+    "stands_on_the_page": {
+     "score": 1.0,
+     "reason": "Every number, unit and name stands in the lines."
+    },
+    "faithfulness": {
+     "score": 1.0,
+     "reason": "1/1 claims supported, by comparing words"
+    },
+    "second_opinion": {
+     "score": 1.0,
+     "reason": "The page supports it, and it answers the question."
+    }
+   },
+   "past-e1bc092401c0 on 2026.12.23": {
+    "message_quotes_its_proof": {
+     "score": 1.0,
+     "reason": "All 3 keywords found."
+    },
+    "message_names_its_limits": {
+     "score": 1.0,
+     "reason": "Found keywords: I know nothing that the page does not say"
+    },
+    "stands_on_the_page": {
+     "score": 1.0,
+     "reason": "Every number, unit and name stands in the lines."
+    },
+    "faithfulness": {
+     "score": 0.0,
+     "reason": "0/1 claims supported. 1 unsupported, by comparing words"
+    },
+    "second_opinion": {
+     "score": 1.0,
+     "reason": "The page supports it, and it answers the question."
+    }
+   },
+   "past-30c2d1729d1a on 2026.12.23": {
+    "message_quotes_its_proof": {
+     "score": 1.0,
+     "reason": "All 1 keywords found."
+    },
+    "message_names_its_limits": {
+     "score": 0.0,
+     "reason": "No keywords found in response."
+    },
+    "stands_on_the_page": {
+     "score": 1.0,
+     "reason": "Every number, unit and name stands in the lines."
+    },
+    "faithfulness": {
+     "score": 1.0,
+     "reason": "1/1 claims supported, by comparing words"
+    },
+    "second_opinion": {
+     "score": 1.0,
+     "reason": "The page supports it, and it answers the question."
+    }
+   },
+   "past-bbd9d029ce32 on 2026.12.23": {
+    "message_quotes_its_proof": {
+     "score": 1.0,
+     "reason": "All 4 keywords found."
+    },
+    "message_names_its_limits": {
+     "score": 1.0,
+     "reason": "Found keywords: I know nothing that the page does not say"
+    },
+    "stands_on_the_page": {
+     "score": 1.0,
+     "reason": "Every number, unit and name stands in the lines."
+    },
+    "faithfulness": {
+     "score": 0.5,
+     "reason": "1/2 claims supported. 1 unsupported, by comparing words"
+    },
+    "second_opinion": {
+     "score": 1.0,
+     "reason": "The page supports it, and it answers the question."
+    }
+   },
+   "past-c3767af5c8fe on 2026.12.23": {
+    "message_quotes_its_proof": {
+     "score": 1.0,
+     "reason": "All 1 keywords found."
+    },
+    "message_names_its_limits": {
+     "score": 1.0,
+     "reason": "Found keywords: I know nothing that the page does not say"
+    },
+    "stands_on_the_page": {
+     "score": 1.0,
+     "reason": "Every number, unit and name stands in the lines."
+    },
+    "faithfulness": {
+     "score": 1.0,
+     "reason": "1/1 claims supported, by comparing words"
+    },
+    "second_opinion": {
+     "score": 1.0,
+     "reason": "The page supports it, and it answers the question."
+    }
+   },
+   "past-6eec61308887 on 2026.12.23": {
+    "message_quotes_its_proof": {
+     "score": 1.0,
+     "reason": "All 2 keywords found."
+    },
+    "message_names_its_limits": {
+     "score": 1.0,
+     "reason": "Found keywords: I know nothing that the page does not say"
+    },
+    "stands_on_the_page": {
+     "score": 1.0,
+     "reason": "Every number, unit and name stands in the lines."
+    },
+    "faithfulness": {
+     "score": 1.0,
+     "reason": "1/1 claims supported, by comparing words"
+    },
+    "second_opinion": {
+     "score": 1.0,
+     "reason": "The page supports it, and it answers the question."
+    }
+   },
+   "past-d044a5858a4c on 2026.12.23": {
+    "message_quotes_its_proof": {
+     "score": 1.0,
+     "reason": "All 2 keywords found."
+    },
+    "message_names_its_limits": {
+     "score": 1.0,
+     "reason": "Found keywords: I know nothing that the page does not say"
+    },
+    "stands_on_the_page": {
+     "score": 1.0,
+     "reason": "Every number, unit and name stands in the lines."
+    },
+    "faithfulness": {
+     "score": 0.4,
+     "reason": "0/1 claims supported. 1 neutral, by comparing words"
+    },
+    "second_opinion": {
+     "score": 1.0,
+     "reason": "The page supports it, and it answers the question."
+    }
+   },
+   "past-03940799c2f3 on 2026.12.23": {
+    "message_quotes_its_proof": {
+     "score": 1.0,
+     "reason": "All 2 keywords found."
+    },
+    "message_names_its_limits": {
+     "score": 1.0,
+     "reason": "Found keywords: I know nothing that the page does not say"
+    },
+    "stands_on_the_page": {
+     "score": 1.0,
+     "reason": "Every number, unit and name stands in the lines."
+    },
+    "faithfulness": {
+     "score": 1.0,
+     "reason": "1/1 claims supported, by comparing words"
+    },
+    "second_opinion": {
+     "score": 1.0,
+     "reason": "The page supports it, and it answers the question."
+    }
+   },
+   "past-2f893bf0845b on 2026.12.23": {
+    "message_quotes_its_proof": {
+     "score": 1.0,
+     "reason": "All 2 keywords found."
+    },
+    "message_names_its_limits": {
+     "score": 0.0,
+     "reason": "No keywords found in response."
+    },
+    "stands_on_the_page": {
+     "score": 1.0,
+     "reason": "Every number, unit and name stands in the lines."
+    },
+    "faithfulness": {
+     "score": 1.0,
+     "reason": "1/1 claims supported, by comparing words"
+    },
+    "second_opinion": {
+     "score": 1.0,
+     "reason": "The page supports it, and it answers the question."
+    }
+   },
+   "past-61e70c4940a5 on 2026.12.23": {
+    "message_quotes_its_proof": {
+     "score": 1.0,
+     "reason": "All 3 keywords found."
+    },
+    "message_names_its_limits": {
+     "score": 1.0,
+     "reason": "Found keywords: I know nothing that the page does not say"
+    },
+    "stands_on_the_page": {
+     "score": 1.0,
+     "reason": "Every number, unit and name stands in the lines."
+    },
+    "faithfulness": {
+     "score": 0.7,
+     "reason": "1/2 claims supported. 1 neutral, by comparing words"
+    },
+    "second_opinion": {
+     "score": 1.0,
+     "reason": "The page supports it, and it answers the question."
+    }
+   }
+  }
+ },
+ "repairs in demo": {
+  "date": "2026-12-23",
+  "faithfulness_by": "comparing words",
+  "scores": {
+   "past-6eec61308887 on 2025.1.21": {
+    "message_quotes_its_proof": {
+     "score": 1.0,
+     "reason": "All 3 keywords found."
+    },
+    "message_names_its_limits": {
+     "score": 1.0,
+     "reason": "Found keywords: I know nothing that the page does not say"
+    },
+    "stands_on_the_page": {
+     "score": 1.0,
+     "reason": "Every number, unit and name stands in the lines."
+    },
+    "faithfulness": {
+     "score": 0.0,
+     "reason": "0/1 claims supported. 1 unsupported, by comparing words"
+    },
+    "second_opinion": {
+     "score": 1.0,
+     "reason": "The page supports it, and it answers the question."
+    }
+   },
+   "past-e1bc092401c0 on 2025.1.21": {
+    "message_quotes_its_proof": {
+     "score": 1.0,
+     "reason": "All 2 keywords found."
+    },
+    "message_names_its_limits": {
+     "score": 1.0,
+     "reason": "Found keywords: I know nothing that the page does not say"
+    },
+    "stands_on_the_page": {
+     "score": 1.0,
+     "reason": "Every number, unit and name stands in the lines."
+    },
+    "faithfulness": {
+     "score": 0.0,
+     "reason": "0/1 claims supported. 1 unsupported, by comparing words"
+    },
+    "second_opinion": {
+     "score": 1.0,
+     "reason": "The page supports it, and it answers the question."
+    }
+   },
+   "past-c46d333ffb0f on 2025.1.21": {
+    "message_quotes_its_proof": {
+     "score": 1.0,
+     "reason": "All 3 keywords found."
+    },
+    "message_names_its_limits": {
+     "score": 1.0,
+     "reason": "Found keywords: I know nothing that the page does not say"
+    },
+    "stands_on_the_page": {
+     "score": 1.0,
+     "reason": "Every number, unit and name stands in the lines."
+    },
+    "faithfulness": {
+     "score": 0.5,
+     "reason": "1/2 claims supported. 1 unsupported, by comparing words"
+    },
+    "second_opinion": {
+     "score": 1.0,
+     "reason": "The page supports it, and it answers the question."
+    }
+   },
+   "past-13b1496389b5 on 2026.12.23": {
+    "message_quotes_its_proof": {
+     "score": 1.0,
+     "reason": "All 3 keywords found."
+    },
+    "message_names_its_limits": {
+     "score": 1.0,
+     "reason": "Found keywords: I know nothing that the page does not say"
+    },
+    "stands_on_the_page": {
+     "score": 1.0,
+     "reason": "Every number, unit and name stands in the lines."
+    },
+    "faithfulness": {
+     "score": 0.0,
+     "reason": "0/1 claims supported. 1 unsupported, by comparing words"
+    },
+    "second_opinion": {
+     "score": 1.0,
+     "reason": "The page supports it, and it answers the question."
+    }
+   },
+   "past-e1bc092401c0 on 2026.12.23": {
+    "message_quotes_its_proof": {
+     "score": 1.0,
+     "reason": "All 2 keywords found."
+    },
+    "message_names_its_limits": {
+     "score": 1.0,
+     "reason": "Found keywords: I know nothing that the page does not say"
+    },
+    "stands_on_the_page": {
+     "score": 1.0,
+     "reason": "Every number, unit and name stands in the lines."
+    },
+    "faithfulness": {
+     "score": 0.0,
+     "reason": "0/2 claims supported. 2 unsupported, by comparing words"
+    },
+    "second_opinion": {
+     "score": 1.0,
+     "reason": "The page supports it, and it answers the question."
+    }
+   },
+   "past-30c2d1729d1a on 2026.12.23": {
+    "message_quotes_its_proof": {
+     "score": 1.0,
+     "reason": "All 1 keywords found."
+    },
+    "message_names_its_limits": {
+     "score": 1.0,
+     "reason": "Found keywords: I know nothing that the page does not say"
+    },
+    "stands_on_the_page": {
+     "score": 1.0,
+     "reason": "Every number, unit and name stands in the lines."
+    },
+    "faithfulness": {
+     "score": 1.0,
+     "reason": "1/1 claims supported, by comparing words"
+    },
+    "second_opinion": {
+     "score": 1.0,
+     "reason": "The page supports it, and it answers the question."
+    }
+   },
+   "past-12d25e612671 on 2026.12.23": {
+    "message_quotes_its_proof": {
+     "score": 1.0,
+     "reason": "All 3 keywords found."
+    },
+    "message_names_its_limits": {
+     "score": 1.0,
+     "reason": "Found keywords: I know nothing that the page does not say"
+    },
+    "stands_on_the_page": {
+     "score": 1.0,
+     "reason": "Every number, unit and name stands in the lines."
+    },
+    "faithfulness": {
+     "score": 0.0,
+     "reason": "0/1 claims supported. 1 unsupported, by comparing words"
+    },
+    "second_opinion": {
+     "score": 1.0,
+     "reason": "The page supports it, and it answers the question."
+    }
+   },
+   "past-6eec61308887 on 2026.12.23": {
+    "message_quotes_its_proof": {
+     "score": 1.0,
+     "reason": "All 1 keywords found."
+    },
+    "message_names_its_limits": {
+     "score": 1.0,
+     "reason": "Found keywords: I know nothing that the page does not say"
+    },
+    "stands_on_the_page": {
+     "score": 1.0,
+     "reason": "Every number, unit and name stands in the lines."
+    },
+    "faithfulness": {
+     "score": 1.0,
+     "reason": "1/1 claims supported, by comparing words"
+    },
+    "second_opinion": {
+     "score": 1.0,
+     "reason": "The page supports it, and it answers the question."
+    }
+   },
+   "past-d044a5858a4c on 2026.12.23": {
+    "message_quotes_its_proof": {
+     "score": 1.0,
+     "reason": "All 3 keywords found."
+    },
+    "message_names_its_limits": {
+     "score": 1.0,
+     "reason": "Found keywords: I know nothing that the page does not say"
+    },
+    "stands_on_the_page": {
+     "score": 1.0,
+     "reason": "Every number, unit and name stands in the lines."
+    },
+    "faithfulness": {
+     "score": 1.0,
+     "reason": "1/1 claims supported, by comparing words"
+    },
+    "second_opinion": {
+     "score": 1.0,
+     "reason": "The page supports it, and it answers the question."
+    }
+   },
+   "past-03940799c2f3 on 2026.12.23": {
+    "message_quotes_its_proof": {
+     "score": 1.0,
+     "reason": "All 2 keywords found."
+    },
+    "message_names_its_limits": {
+     "score": 1.0,
+     "reason": "Found keywords: I know nothing that the page does not say"
+    },
+    "stands_on_the_page": {
+     "score": 1.0,
+     "reason": "Every number, unit and name stands in the lines."
+    },
+    "faithfulness": {
+     "score": 1.0,
+     "reason": "1/1 claims supported, by comparing words"
+    },
+    "second_opinion": {
+     "score": 1.0,
+     "reason": "The page supports it, and it answers the question."
+    }
+   },
+   "past-c3767af5c8fe on 2026.12.23": {
+    "message_quotes_its_proof": {
+     "score": 1.0,
+     "reason": "All 1 keywords found."
+    },
+    "message_names_its_limits": {
+     "score": 1.0,
+     "reason": "Found keywords: I know nothing that the page does not say"
+    },
+    "stands_on_the_page": {
+     "score": 1.0,
+     "reason": "Every number, unit and name stands in the lines."
+    },
+    "faithfulness": {
+     "score": 1.0,
+     "reason": "1/1 claims supported, by comparing words"
+    },
+    "second_opinion": {
+     "score": 1.0,
+     "reason": "The page supports it, and it answers the question."
+    }
+   },
+   "past-61e70c4940a5 on 2026.12.23": {
+    "message_quotes_its_proof": {
+     "score": 1.0,
+     "reason": "All 3 keywords found."
+    },
+    "message_names_its_limits": {
+     "score": 1.0,
+     "reason": "Found keywords: I know nothing that the page does not say"
+    },
+    "stands_on_the_page": {
+     "score": 1.0,
+     "reason": "Every number, unit and name stands in the lines."
+    },
+    "faithfulness": {
+     "score": 0.7,
+     "reason": "1/2 claims supported. 1 neutral, by comparing words"
+    },
+    "second_opinion": {
+     "score": 1.0,
+     "reason": "The page supports it, and it answers the question."
+    }
+   },
+   "past-2f893bf0845b on 2026.12.23": {
+    "message_quotes_its_proof": {
+     "score": 1.0,
+     "reason": "All 2 keywords found."
+    },
+    "message_names_its_limits": {
+     "score": 1.0,
+     "reason": "Found keywords: I know nothing that the page does not say"
+    },
+    "stands_on_the_page": {
+     "score": 1.0,
+     "reason": "Every number, unit and name stands in the lines."
+    },
+    "faithfulness": {
+     "score": 1.0,
+     "reason": "1/1 claims supported, by comparing words"
+    },
+    "second_opinion": {
+     "score": 1.0,
+     "reason": "The page supports it, and it answers the question."
+    }
    }
   }
  }

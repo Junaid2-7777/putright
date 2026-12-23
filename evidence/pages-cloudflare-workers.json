@@ -3,53 +3,6 @@
  "model": "deepseek-v4.1-flash-1017",
  "second_model": "glm-5.3-flash",
  "questions": {
-  "free-subrequests": {
-   "ask": "How many subrequests can one request make on the Workers Free plan?",
-   "first": {
-    "right": true,
-    "answer": "The Workers Free plan has a subrequest limit of 50/request. For subrequests to internal services like Workers KV and Durable Objects, the limit is 1,000 per request, regardless of usage model.",
-    "declined": null,
-    "lines": [
-     {
-      "page": "Limits",
-      "under": "Account plan limits",
-      "text": "Feature: Subrequests. Workers Free: 50/request. Workers Paid (Bundled, Unbound) and Standard: 50/request (Bundled),<br> 1000/request (Unbound, Standard)."
-     },
-     {
-      "page": "Limits",
-      "under": "How many subrequests can I make?",
-      "text": "For subrequests to internal services like Workers KV and Durable Objects, the subrequest limit is 1,000 per request, regardless of usage model."
-     }
-    ],
-    "refused": 2,
-    "seconds": 169.4,
-    "tokens": 20134
-   },
-   "then": [
-    {
-     "version": "2025.2.10",
-     "happened": "still true",
-     "wanted": [
-      "still true"
-     ],
-     "right": true,
-     "action": "correct quietly",
-     "message": "The Workers Free plan has a subrequest limit of 50/request. For subrequests to internal services like Workers KV and Durable Objects, the limit is 1,000 per request, regardless of usage model.\n\nThe page, as published on 10 February 2025, says:\n\n> Limits, Account plan limits: Feature: Subrequests. Workers Free: 50/request. Workers Paid: 1000/request.\n>\n> Limits, How many subrequests can I make?: You can make 50 subrequests per request on Workers Free, and 1,000 subrequests per request on Workers Paid. Each subrequest in a redirect chain counts against this limit. This means that the number of subrequests a Worker makes could be greater than the number of fetch(request) calls in the Worker.\n>\n> Limits, How many subrequests can I make?: For subrequests to internal services like Workers KV and Durable Objects, the subrequest limit is 1,000 per request, regardless of the usage model configured for the Worker.",
-     "reason": ""
-    },
-    {
-     "version": "2026.11.18",
-     "happened": "corrected",
-     "wanted": [
-      "still true"
-     ],
-     "right": false,
-     "action": "tell",
-     "message": "On 1 March 2024 I gave you an answer that is out of date.\n\nOn Workers Free, the subrequest limit per invocation is 50. Subrequests to internal services on Workers Free are limited to 1,000.\n\nWhat changed: The internal-services figure is no longer fixed regardless of plan: on Workers Paid it now matches the configured subrequest limit (default 10,000), while Workers Free stays at 1,000.\n\nThe page, as published on 18 November 2026, says:\n\n> Limits, Subrequests: Limit: Subrequests per invocation. Workers Free: 50. Workers Paid: 10,000 (up to 10M).\n>\n> Limits, Subrequests: Limit: Subrequests to internal services. Workers Free: 1,000. Workers Paid: Matches configured limit (default 10,000).\n\nWhen I answered, it said:\n\n> Limits, Account plan limits: Feature: Subrequests. Workers Free: 50/request. Workers Paid: 1000/request.\n>\n> Limits, How many subrequests can I make?: You can make 50 subrequests per request on Workers Free, and 1,000 subrequests per request on Workers Paid. Each subrequest in a redirect chain counts against this limit. This means that the number of subrequests a Worker makes could be greater than the number of fetch(request) calls in the Worker.\n>\n> Limits, How many subrequests can I make?: For subrequests to internal services like Workers KV and Durable Objects, the subrequest limit is 1,000 per request, regardless of the usage model configured for the Worker.\n\nI checked that every number, unit and name in this answer stands in the lines above. I know nothing that the page does not say.",
-     "reason": ""
-    }
-   ]
-  },
   "free-worker-size": {
    "ask": "How big can my Worker be on the Workers Free plan?",
    "first": {
@@ -60,34 +13,36 @@
      {
       "page": "Limits",
       "under": "Worker size",
-      "text": "A Worker can be up to 10 MB in size _after compression_ on the Workers Paid plan, and up to 1 MB on the Workers Free plan."
+      "text": "A Worker can be up to 10 MB in size after compression on the Workers Paid plan, and up to 1 MB on the Workers Free plan."
      }
     ],
     "refused": 0,
-    "seconds": 228.7,
-    "tokens": 6189
+    "seconds": 61.4,
+    "tokens": 7444
    },
    "then": [
     {
      "version": "2025.2.10",
      "happened": "corrected",
+     "taken_back": false,
      "wanted": [
       "corrected"
      ],
      "right": true,
      "action": "tell",
-     "message": "On 1 March 2024 I gave you an answer that is out of date.\n\nOn the Workers Free plan, a Worker can be up to 3 MB in size after compression.\n\nWhat changed: The Workers Free plan Worker size limit is now 3 MB after compression, up from the 1 MB stated before.\n\nThe page, as published on 10 February 2025, says:\n\n> Limits, Worker size: A Worker can be up to 10 MB in size _after compression_ on the Workers Paid plan, and up to 3 MB on the Workers Free plan.\n>\n> Limits, Account plan limits: Feature: Worker size. Workers Free: 3 MB. Workers Paid: 10 MB.\n\nWhen I answered, it said:\n\n> Limits, Worker size: A Worker can be up to 10 MB in size _after compression_ on the Workers Paid plan, and up to 1 MB on the Workers Free plan.\n\nI checked that every number, unit and name in this answer stands in the lines above. I know nothing that the page does not say.",
+     "message": "On 1 March 2024 I gave you an answer that is out of date.\n\nOn the Workers Free plan, a Worker can be up to 3 MB in size after compression.\n\nWhat changed: The Workers Free size limit is now 3 MB after compression, not the 1 MB the old answer stated.\n\nThe page, as it stood on 10 February 2025, says:\n\n> Limits, Worker size: A Worker can be up to 10 MB in size after compression on the Workers Paid plan, and up to 3 MB on the Workers Free plan.\n>\n> Limits, Account plan limits: Feature: Worker size. Workers Free: 3 MB. Workers Paid: 10 MB.\n\nWhen I answered, it said:\n\n> Limits, Worker size: A Worker can be up to 10 MB in size after compression on the Workers Paid plan, and up to 1 MB on the Workers Free plan.\n\nI checked that every number, unit and name in this answer stands in the lines above. I know nothing that the page does not say.",
      "reason": ""
     },
     {
      "version": "2026.11.18",
      "happened": "corrected",
+     "taken_back": false,
      "wanted": [
       "corrected"
      ],
      "right": true,
      "action": "tell",
-     "message": "On 1 March 2024 I gave you an answer that is out of date.\n\nOn the Workers Free plan, a Worker can be up to 64 MiB in size, measured uncompressed. There is no compressed size limit; only the uncompressed bundle size counts.\n\nWhat changed: The Free plan limit is now 64 MiB and is measured on the uncompressed bundle, with no compressed size limit, instead of the old 3 MB after compression.\n\nThe page, as published on 18 November 2026, says:\n\n> Limits, Worker size: Limit: Worker size (uncompressed). Workers Free: 64 MiB. Workers Paid: 64 MiB.\n>\n> Limits, Worker size: There is no compressed size limit. Only the uncompressed bundle size counts.\n\nWhen I answered, it said:\n\n> Limits, Worker size: A Worker can be up to 10 MB in size _after compression_ on the Workers Paid plan, and up to 3 MB on the Workers Free plan.\n>\n> Limits, Account plan limits: Feature: Worker size. Workers Free: 3 MB. Workers Paid: 10 MB.\n\nI checked that every number, unit and name in this answer stands in the lines above. I know nothing that the page does not say.",
+     "message": "On 1 March 2024 I gave you an answer that is out of date.\n\nOn the Workers Free plan, a Worker can be up to 64 MiB in size, measured uncompressed. There is no compressed size limit; only the uncompressed bundle size counts.\n\nWhat changed: The limit is now 64 MiB uncompressed, not 3 MB after compression.\n\nThe page, as it stood on 18 November 2026, says:\n\n> Limits, Worker size: Limit: Worker size (uncompressed). Workers Free: 64 MiB. Workers Paid: 64 MiB.\n>\n> Limits, Worker size: There is no compressed size limit. Only the uncompressed bundle size counts.\n\nBefore that, it said:\n\n> Limits, Worker size: A Worker can be up to 10 MB in size after compression on the Workers Paid plan, and up to 3 MB on the Workers Free plan.\n>\n> Limits, Account plan limits: Feature: Worker size. Workers Free: 3 MB. Workers Paid: 10 MB.\n\nI checked that every number, unit and name in this answer stands in the lines above. I know nothing that the page does not say.",
      "reason": ""
     }
    ]
@@ -96,41 +51,137 @@
    "ask": "We pay for Workers and are on the Standard usage model. How many subrequests can one request make?",
    "first": {
     "right": true,
-    "answer": "Workers Paid on the Standard usage model has a subrequest limit of 1000/request.",
+    "answer": "The limit is 1,000 subrequests per request on the Standard usage model.",
     "declined": null,
     "lines": [
      {
       "page": "Limits",
       "under": "Account plan limits",
-      "text": "Feature: Subrequests. Workers Free: 50/request. Workers Paid (Bundled, Unbound) and Standard: 50/request (Bundled),<br> 1000/request (Unbound, Standard)."
+      "text": "Feature: Subrequests. Workers Free: 50/request. Workers Paid (Bundled, Unbound) and Standard: 50/request (Bundled), 1000/request (Unbound, Standard)."
      }
     ],
-    "refused": 2,
-    "seconds": 242.8,
-    "tokens": 7313
+    "refused": 1,
+    "seconds": 114.4,
+    "tokens": 14171
    },
    "then": [
     {
      "version": "2025.2.10",
      "happened": "still true",
+     "taken_back": false,
      "wanted": [
       "still true",
       "corrected"
      ],
      "right": true,
      "action": "correct quietly",
-     "message": "Workers Paid on the Standard usage model has a subrequest limit of 1000/request.\n\nThe page, as published on 10 February 2025, says:\n\n> Limits, How many subrequests can I make?: You can make 50 subrequests per request on Workers Free, and 1,000 subrequests per request on Workers Paid. Each subrequest in a redirect chain counts against this limit. This means that the number of subrequests a Worker makes could be greater than the number of fetch(request) calls in the Worker.\n>\n> Limits, How many subrequests can I make?: For subrequests to internal services like Workers KV and Durable Objects, the subrequest limit is 1,000 per request, regardless of the usage model configured for the Worker.\n>\n> Pricing, Workers: Users on the Workers Paid plan have access to the Standard usage model. Workers Enterprise accounts are billed based on the usage model specified in their contract. To switch to the Standard usage model, reach out to your CSM.",
+     "message": "Workers Paid allows 1,000 subrequests per request. The Standard usage model is available to Workers Paid accounts.\n\nThe page, as it stood on 10 February 2025, says:\n\n> Limits, Subrequests / How many subrequests can I make?: You can make 50 subrequests per request on Workers Free, and 1,000 subrequests per request on Workers Paid. Each subrequest in a redirect chain counts against this limit. This means that the number of subrequests a Worker makes could be greater than the number of fetch(request) calls in the Worker.\n>\n> Pricing, Workers: Users on the Workers Paid plan have access to the Standard usage model. Workers Enterprise accounts are billed based on the usage model specified in their contract. To switch to the Standard usage model, reach out to your CSM.",
      "reason": ""
     },
     {
      "version": "2026.11.18",
      "happened": "corrected",
+     "taken_back": false,
      "wanted": [
       "corrected"
      ],
      "right": true,
      "action": "tell",
-     "message": "On 1 March 2024 I gave you an answer that is out of date.\n\nThe Standard usage model does not change the technical subrequest limit; Workers Paid has a limit of 10,000/request, configurable up to 10 million.\n\nWhat changed: The technical subrequest limit is now 10,000/request and can be configured up to 10 million; the Standard usage model only affects billable usage.\n\nThe page, as published on 18 November 2026, says:\n\n> Pricing, How to switch usage models: Users on the Workers Paid plan have access to the Standard usage model. However, some users may still have a legacy usage model configured. Legacy usage models include Workers Unbound and Workers Bundled. Users are advised to move to the Workers Standard usage model. Changing the usage model only affects billable usage, and has no technical implications.\n>\n> Limits, Account plan limits: Feature: Subrequests. Workers Free: 50/request. Workers Paid: 10,000/request.\n>\n> Limits, Subrequests: Limit: Subrequests per invocation. Workers Free: 50. Workers Paid: 10,000 (up to 10M).\n>\n> Limits, Subrequests: Each subrequest in a redirect chain counts against this limit. The total number of subrequests may exceed the number of fetch() calls in your code. You can change the subrequest limit per Worker using the limits configuration in your Wrangler configuration file.\n\nWhen I answered, it said:\n\n> Limits, How many subrequests can I make?: You can make 50 subrequests per request on Workers Free, and 1,000 subrequests per request on Workers Paid. Each subrequest in a redirect chain counts against this limit. This means that the number of subrequests a Worker makes could be greater than the number of fetch(request) calls in the Worker.\n>\n> Limits, How many subrequests can I make?: For subrequests to internal services like Workers KV and Durable Objects, the subrequest limit is 1,000 per request, regardless of the usage model configured for the Worker.\n>\n> Pricing, Workers: Users on the Workers Paid plan have access to the Standard usage model. Workers Enterprise accounts are billed based on the usage model specified in their contract. To switch to the Standard usage model, reach out to your CSM.\n\nI checked that every number, unit and name in this answer stands in the lines above. I know nothing that the page does not say.",
+     "message": "On 1 March 2024 I gave you an answer that is out of date.\n\nWorkers Paid allows 10,000 subrequests per request, and the subrequest limit can be changed per Worker using the limits configuration in Wrangler, up to 10M.\n\nWhat changed: The Workers Paid subrequest limit is now 10,000 per request (up to 10M), not 1,000.\n\nThe page, as it stood on 18 November 2026, says:\n\n> Limits, Account plan limits: Feature: Subrequests. Workers Free: 50/request. Workers Paid: 10,000/request.\n>\n> Limits, Subrequests: Limit: Subrequests per invocation. Workers Free: 50. Workers Paid: 10,000 (up to 10M).\n>\n> Limits, Subrequests: Each subrequest in a redirect chain counts against this limit. The total number of subrequests may exceed the number of fetch() calls in your code. You can change the subrequest limit per Worker using the limits configuration in your Wrangler configuration file.\n\nBefore that, it said:\n\n> Limits, Subrequests / How many subrequests can I make?: You can make 50 subrequests per request on Workers Free, and 1,000 subrequests per request on Workers Paid. Each subrequest in a redirect chain counts against this limit. This means that the number of subrequests a Worker makes could be greater than the number of fetch(request) calls in the Worker.\n>\n> Pricing, Workers: Users on the Workers Paid plan have access to the Standard usage model. Workers Enterprise accounts are billed based on the usage model specified in their contract. To switch to the Standard usage model, reach out to your CSM.\n\nI checked that every number, unit and name in this answer stands in the lines above. I know nothing that the page does not say.",
+     "reason": ""
+    }
+   ]
+  },
+  "free-subrequests": {
+   "ask": "How many subrequests can one request make on the Workers Free plan?",
+   "first": {
+    "right": true,
+    "answer": "On the Workers Free plan, a request can make 50 subrequests.",
+    "declined": null,
+    "lines": [
+     {
+      "page": "Limits",
+      "under": "Account plan limits",
+      "text": "Feature: Subrequests. Workers Free: 50/request. Workers Paid (Bundled, Unbound) and Standard: 50/request (Bundled), 1000/request (Unbound, Standard)."
+     }
+    ],
+    "refused": 1,
+    "seconds": 120.9,
+    "tokens": 21287
+   },
+   "then": [
+    {
+     "version": "2025.2.10",
+     "happened": "still true",
+     "taken_back": false,
+     "wanted": [
+      "still true"
+     ],
+     "right": true,
+     "action": "correct quietly",
+     "message": "On the Workers Free plan, a request can make 50 subrequests.\n\nThe page, as it stood on 10 February 2025, says:\n\n> Limits, Subrequests / How many subrequests can I make?: You can make 50 subrequests per request on Workers Free, and 1,000 subrequests per request on Workers Paid. Each subrequest in a redirect chain counts against this limit. This means that the number of subrequests a Worker makes could be greater than the number of fetch(request) calls in the Worker.\n>\n> Limits, Account plan limits: Feature: Subrequests. Workers Free: 50/request. Workers Paid: 1000/request.",
+     "reason": ""
+    },
+    {
+     "version": "2026.11.18",
+     "happened": "still true",
+     "taken_back": false,
+     "wanted": [
+      "still true"
+     ],
+     "right": true,
+     "action": "correct quietly",
+     "message": "On the Workers Free plan, a request can make 50 subrequests.\n\nThe page, as it stood on 18 November 2026, says:\n\n> Limits, Subrequests: Limit: Subrequests per invocation. Workers Free: 50. Workers Paid: 10,000 (up to 10M).\n>\n> Limits, Account plan limits: Feature: Subrequests. Workers Free: 50/request. Workers Paid: 10,000/request.",
+     "reason": ""
+    }
+   ]
+  },
+  "startup-time": {
+   "ask": "How long may my Worker take to start up?",
+   "first": {
+    "right": true,
+    "answer": "A Worker must be parsed and execute its global scope (top-level code outside any handlers) within 400 ms, so its startup time limit is 400 ms. The same 400 ms Worker startup time limit applies on Workers Free and Workers Paid (Bundled, Unbound, and Standard).",
+    "declined": null,
+    "lines": [
+     {
+      "page": "Limits",
+      "under": "Worker startup time",
+      "text": "A Worker must be able to be parsed and execute its global scope (top-level code outside of any handlers) within 400 ms. Worker size can impact startup because there is more code to parse and evaluate. Avoiding expensive code in the global scope can keep startup efficient as well."
+     },
+     {
+      "page": "Limits",
+      "under": "Account plan limits",
+      "text": "Feature: Worker startup time. Workers Free: 400 ms. Workers Paid (Bundled, Unbound) and Standard: 400 ms."
+     }
+    ],
+    "refused": 0,
+    "seconds": 60.2,
+    "tokens": 7242
+   },
+   "then": [
+    {
+     "version": "2025.2.10",
+     "happened": "still true",
+     "taken_back": false,
+     "wanted": [
+      "untouched",
+      "still true"
+     ],
+     "right": true,
+     "action": "correct quietly",
+     "message": "A Worker must be parsed and execute its global scope (top-level code outside any handlers) within 400 ms, so its startup time limit is 400 ms. The same 400 ms limit applies on Workers Free and Workers Paid.\n\nThe page, as it stood on 10 February 2025, says:\n\n> Limits, Worker startup time: A Worker must be able to be parsed and execute its global scope (top-level code outside of any handlers) within 400 ms. Worker size can impact startup because there is more code to parse and evaluate. Avoiding expensive code in the global scope can keep startup efficient as well.\n>\n> Limits, Account plan limits: Feature: Worker startup time. Workers Free: 400 ms. Workers Paid: 400 ms.",
+     "reason": ""
+    },
+    {
+     "version": "2026.11.18",
+     "happened": "corrected",
+     "taken_back": false,
+     "wanted": [
+      "corrected"
+     ],
+     "right": true,
+     "action": "tell",
+     "message": "On 1 March 2024 I gave you an answer that is out of date.\n\nA Worker must parse and execute its global scope (top-level code outside of handlers) within 1 second, so its startup time limit is 1 second. The same 1 second limit applies on Workers Free and Workers Paid.\n\nWhat changed: The startup time limit is now 1 second instead of 400 ms, on both Workers Free and Workers Paid.\n\nThe page, as it stood on 18 November 2026, says:\n\n> Limits, Worker startup time: A Worker must parse and execute its global scope (top-level code outside of handlers) within 1 second. Larger bundles and expensive initialization code in global scope increase startup time.\n>\n> Limits, Account plan limits: Feature: Worker startup time. Workers Free: 1 second. Workers Paid: 1 second.\n\nBefore that, it said:\n\n> Limits, Worker startup time: A Worker must be able to be parsed and execute its global scope (top-level code outside of any handlers) within 400 ms. Worker size can impact startup because there is more code to parse and evaluate. Avoiding expensive code in the global scope can keep startup efficient as well.\n>\n> Limits, Account plan limits: Feature: Worker startup time. Workers Free: 400 ms. Workers Paid: 400 ms.\n\nI checked that every number, unit and name in this answer stands in the lines above. I know nothing that the page does not say.",
      "reason": ""
     }
    ]
@@ -145,83 +196,37 @@
      {
       "page": "Limits",
       "under": "Worker limits",
-      "text": "Feature: CPU time. Free: 10 ms. Bundled usage model: 50 ms HTTP request <br/> 50 ms Cron Trigger. Unbound and Standard usage model: 30 s HTTP request <br/> 15 min Cron Trigger <br/> 15 min Queue Consumer."
+      "text": "Feature: CPU time. Free: 10 ms. Bundled usage model: 50 ms HTTP request; 50 ms Cron Trigger. Unbound and Standard usage model: 30 s HTTP request; 15 min Cron Trigger; 15 min Queue Consumer."
      }
     ],
     "refused": 1,
-    "seconds": 114.9,
-    "tokens": 12619
+    "seconds": 116.4,
+    "tokens": 9290
    },
    "then": [
     {
      "version": "2025.2.10",
-     "happened": "corrected",
+     "happened": "still true",
+     "taken_back": false,
      "wanted": [
       "still true",
       "corrected"
      ],
      "right": true,
-     "action": "tell",
-     "message": "On 1 March 2024 I gave you an answer that is out of date.\n\nOn the Standard usage model, an HTTP request can use up to 30 seconds of CPU time per invocation; the 15-minute limit applies to Cron Trigger or Queue Consumer invocations.\n\nWhat changed: The page now states the 30-second CPU limit per invocation and separately gives a 15-minute limit for Cron Trigger or Queue Consumer invocations.\n\nThe page, as published on 10 February 2025, says:\n\n> Pricing, Workers: Users on the Workers Paid plan have access to the Standard usage model. Workers Enterprise accounts are billed based on the usage model specified in their contract. To switch to the Standard usage model, reach out to your CSM.\n>\n> Pricing, Workers: : Standard. Requests<sup>1, 2</sup>: 10 million included per month <br /> +$0.30 per additional million. Duration: No charge or limit for duration. CPU time: 30 million CPU milliseconds included per month<br /> +$0.02 per additional million CPU milliseconds<br /><br/> Max of 30 seconds of CPU time per invocation <br /> Max of 15 minutes of CPU time per Cron Trigger or Queue Consumer invocation.\n\nWhen I answered, it said:\n\n> Limits, Worker limits: Feature: CPU time. Free: 10 ms. Bundled usage model: 50 ms HTTP request <br/> 50 ms Cron Trigger. Unbound and Standard usage model: 30 s HTTP request <br/> 15 min Cron Trigger <br/> 15 min Queue Consumer.\n\nI checked that every number, unit and name in this answer stands in the lines above. I know nothing that the page does not say.",
+     "action": "correct quietly",
+     "message": "On the Standard usage model, an HTTP request can use up to 30 s of CPU time; Cron Trigger and Queue Consumer invocations can use up to 15 min.\n\nThe page, as it stood on 10 February 2025, says:\n\n> Pricing, Workers: Users on the Workers Paid plan have access to the Standard usage model. Workers Enterprise accounts are billed based on the usage model specified in their contract. To switch to the Standard usage model, reach out to your CSM.\n>\n> Limits, Worker limits: Feature: CPU time. Workers Free: 10 ms. Workers Paid: 30 s HTTP request; 15 min Cron Trigger.\n>\n> Pricing, Workers: Standard. Requests: 10 million included per month +$0.30 per additional million. Duration: No charge or limit for duration. CPU time: 30 million CPU milliseconds included per month +$0.02 per additional million CPU milliseconds Max of 30 seconds of CPU time per invocation Max of 15 minutes of CPU time per Cron Trigger or Queue Consumer invocation.",
      "reason": ""
     },
     {
      "version": "2026.11.18",
      "happened": "corrected",
+     "taken_back": false,
      "wanted": [
       "corrected"
      ],
      "right": true,
      "action": "tell",
-     "message": "On 1 March 2024 I gave you an answer that is out of date.\n\nOn the Standard usage model, an HTTP request can use up to 5 minutes of CPU time per invocation. The default limit is 30 seconds, and you can raise it in your Wrangler configuration or in the dashboard.\n\nWhat changed: The per-invocation maximum is now 5 minutes with a 30-second default, rather than a fixed 30-second cap, and the 15-minute figure now applies only to Cron Triggers on intervals of 1 hour or more.\n\nThe page, as published on 18 November 2026, says:\n\n> Pricing, Workers: : Standard. Requests<sup>1, 2, 3, 4</sup>: 10 million included per month <br /> +$0.30 per additional million. Duration: No charge or limit for duration. CPU time: 30 million CPU milliseconds included per month<br /> +$0.02 per additional million CPU milliseconds<br /><br/> Max of 5 minutes of CPU time per invocation (default: 30 seconds)<br /> Max of 15 minutes of CPU time per Cron Trigger invocation for intervals of 1 hour or more.\n>\n> Limits, CPU time: Limit: CPU time per HTTP request. Workers Free: 10 ms. Workers Paid: 5 min (default: 30 seconds).\n>\n> Limits, Error: exceeded CPU time limit {/* exceeded-cpu */}: Increase the CPU time limit — On the Workers Paid plan, you can raise the limit from the default 30 seconds up to 5 minutes (300,000 ms). Set this in your Wrangler configuration or in the dashboard.\n\nWhen I answered, it said:\n\n> Pricing, Workers: Users on the Workers Paid plan have access to the Standard usage model. Workers Enterprise accounts are billed based on the usage model specified in their contract. To switch to the Standard usage model, reach out to your CSM.\n>\n> Pricing, Workers: : Standard. Requests<sup>1, 2</sup>: 10 million included per month <br /> +$0.30 per additional million. Duration: No charge or limit for duration. CPU time: 30 million CPU milliseconds included per month<br /> +$0.02 per additional million CPU milliseconds<br /><br/> Max of 30 seconds of CPU time per invocation <br /> Max of 15 minutes of CPU time per Cron Trigger or Queue Consumer invocation.\n\nI checked that every number, unit and name in this answer stands in the lines above. I know nothing that the page does not say.",
-     "reason": ""
-    }
-   ]
-  },
-  "startup-time": {
-   "ask": "How long may my Worker take to start up?",
-   "first": {
-    "right": true,
-    "answer": "Your Worker may take up to 400 ms to start up. It must be parsed and execute its global scope (top-level code outside any handlers) within 400 ms. This 400 ms limit applies to Workers Free, Workers Paid (Bundled, Unbound), and Standard.",
-    "declined": null,
-    "lines": [
-     {
-      "page": "Limits",
-      "under": "Account plan limits",
-      "text": "Feature: Worker startup time. Workers Free: 400 ms. Workers Paid (Bundled, Unbound) and Standard: 400 ms."
-     },
-     {
-      "page": "Limits",
-      "under": "Worker startup time",
-      "text": "A Worker must be able to be parsed and execute its global scope (top-level code outside of any handlers) within 400 ms. Worker size can impact startup because there is more code to parse and evaluate. Avoiding expensive code in the global scope can keep startup efficient as well."
-     }
-    ],
-    "refused": 0,
-    "seconds": 96.9,
-    "tokens": 8141
-   },
-   "then": [
-    {
-     "version": "2025.2.10",
-     "happened": "corrected",
-     "wanted": [
-      "untouched",
-      "still true"
-     ],
-     "right": false,
-     "action": "tell",
-     "message": "On 1 March 2024 I gave you an answer that is out of date.\n\nYour Worker may take up to 400 ms to start up. It must be able to be parsed and execute its global scope (top-level code outside of any handlers) within 400 ms. The limit is 400 ms on both the Workers Free and Workers Paid plans.\n\nWhat changed: The plan table now gives a single Workers Paid figure of 400 ms instead of naming the Bundled, Unbound and Standard plans.\n\nThe page, as published on 10 February 2025, says:\n\n> Limits, Account plan limits: Feature: Worker startup time. Workers Free: 400 ms. Workers Paid: 400 ms.\n>\n> Limits, Worker startup time: A Worker must be able to be parsed and execute its global scope (top-level code outside of any handlers) within 400 ms. Worker size can impact startup because there is more code to parse and evaluate. Avoiding expensive code in the global scope can keep startup efficient as well.\n\nWhen I answered, it said:\n\n> Limits, Account plan limits: Feature: Worker startup time. Workers Free: 400 ms. Workers Paid (Bundled, Unbound) and Standard: 400 ms.\n\nI checked that every number, unit and name in this answer stands in the lines above. I know nothing that the page does not say.",
-     "reason": ""
-    },
-    {
-     "version": "2026.11.18",
-     "happened": "corrected",
-     "wanted": [
-      "corrected"
-     ],
-     "right": true,
-     "action": "tell",
-     "message": "On 1 March 2024 I gave you an answer that is out of date.\n\nYour Worker may take up to 1 second to start up. It must parse and execute its global scope (top-level code outside of handlers) within 1 second. This limit is 1 second on both the Workers Free and Workers Paid plans.\n\nWhat changed: The startup time limit is now 1 second instead of 400 ms, on both the Free and Paid plans.\n\nThe page, as published on 18 November 2026, says:\n\n> Limits, Worker startup time: A Worker must parse and execute its global scope (top-level code outside of handlers) within 1 second. Larger bundles and expensive initialization code in global scope increase startup time.\n>\n> Limits, Account plan limits: Feature: Worker startup time. Workers Free: 1 second. Workers Paid: 1 second.\n\nWhen I answered, it said:\n\n> Limits, Account plan limits: Feature: Worker startup time. Workers Free: 400 ms. Workers Paid: 400 ms.\n>\n> Limits, Worker startup time: A Worker must be able to be parsed and execute its global scope (top-level code outside of any handlers) within 400 ms. Worker size can impact startup because there is more code to parse and evaluate. Avoiding expensive code in the global scope can keep startup efficient as well.\n\nI checked that every number, unit and name in this answer stands in the lines above. I know nothing that the page does not say.",
+     "message": "On 1 March 2024 I gave you an answer that is out of date.\n\nOn the Workers Paid plan, an HTTP request can use up to 5 minutes of CPU time; the default is 30 seconds.\n\nThe page, as it stood on 18 November 2026, says:\n\n> Limits, CPU time: Limit: CPU time per HTTP request. Workers Free: 10 ms. Workers Paid: 5 min (default: 30 seconds).\n\nBefore that, it said:\n\n> Pricing, Workers: Users on the Workers Paid plan have access to the Standard usage model. Workers Enterprise accounts are billed based on the usage model specified in their contract. To switch to the Standard usage model, reach out to your CSM.\n>\n> Limits, Worker limits: Feature: CPU time. Workers Free: 10 ms. Workers Paid: 30 s HTTP request; 15 min Cron Trigger.\n>\n> Pricing, Workers: Standard. Requests: 10 million included per month +$0.30 per additional million. Duration: No charge or limit for duration. CPU time: 30 million CPU milliseconds included per month +$0.02 per additional million CPU milliseconds Max of 30 seconds of CPU time per invocation Max of 15 minutes of CPU time per Cron Trigger or Queue Consumer invocation.\n\nI checked that every number, unit and name in this answer stands in the lines above. I know nothing that the page does not say.",
      "reason": ""
     }
    ]
@@ -230,23 +235,24 @@
    "ask": "How many requests per minute can I get on the Workers Free plan before I am rate limited?",
    "first": {
     "right": true,
-    "answer": "On the Workers Free plan, you can make 1,000 requests per minute before the burst rate limit applies.",
+    "answer": "On the Workers Free plan, accounts are subject to a burst rate limit of 1,000 requests per minute.",
     "declined": null,
     "lines": [
      {
       "page": "Limits",
-      "under": "Burst rate",
+      "under": "Request / Burst rate",
       "text": "Accounts using the Workers Free plan are subject to a burst rate limit of 1,000 requests per minute. Users visiting a rate limited site will receive a Cloudflare 1015 error page. However if you are calling your Worker programmatically, you can detect the rate limit page and handle it yourself by looking for HTTP status code 429."
      }
     ],
     "refused": 0,
-    "seconds": 101.3,
-    "tokens": 2652
+    "seconds": 57.1,
+    "tokens": 2627
    },
    "then": [
     {
      "version": "2025.2.10",
      "happened": "untouched",
+     "taken_back": false,
      "wanted": [
       "untouched",
       "still true"
@@ -259,13 +265,59 @@
     {
      "version": "2026.11.18",
      "happened": "corrected",
+     "taken_back": false,
      "wanted": [
       "person",
       "corrected"
      ],
      "right": true,
      "action": "tell",
-     "message": "On 1 March 2024 I gave you an answer that is out of date.\n\nThere is no general limit on requests per second on the Workers Free plan, because Workers scale automatically across Cloudflare's global network. The Free plan does have a daily request limit of 100,000 requests, resetting at midnight UTC; once a Worker exceeds it, Cloudflare returns Error 1027.\n\nWhat changed: The pages now give the Free plan a daily limit of 100,000 requests and say Workers scale automatically across Cloudflare's global network.\n\nThe page, as published on 18 November 2026, says:\n\n> Limits, Daily requests: Workers scale automatically across the Cloudflare global network. There is no general limit on requests per second.\n>\n> Limits, Daily requests: Accounts on the Workers Free plan have a daily request limit of 100,000 requests, resetting at midnight UTC. When a Worker exceeds this limit, Cloudflare returns Error 1027.\n\nWhen I answered, it said:\n\n> Limits, Burst rate: Accounts using the Workers Free plan are subject to a burst rate limit of 1,000 requests per minute. Users visiting a rate limited site will receive a Cloudflare 1015 error page. However if you are calling your Worker programmatically, you can detect the rate limit page and handle it yourself by looking for HTTP status code 429.\n\nI checked that every number, unit and name in this answer stands in the lines above. I know nothing that the page does not say.",
+     "message": "On 1 March 2024 I gave you an answer that is out of date.\n\nThe pages do not give a per-minute rate limit for Workers Free. Workers Free accounts have a daily request limit of 100,000 requests, resetting at midnight UTC.\n\nWhat changed: The 1,000 requests per minute burst rate limit is no longer stated; the pages now give a daily request limit of 100,000 requests for Workers Free.\n\nThe page, as it stood on 18 November 2026, says:\n\n> Limits, Account plan limits: Feature: Requests. Workers Free: 100,000/day. Workers Paid: No limit.\n>\n> Limits, Daily requests: Accounts on the Workers Free plan have a daily request limit of 100,000 requests, resetting at midnight UTC. When a Worker exceeds this limit, Cloudflare returns Error 1027.\n\nWhen I answered, it said:\n\n> Limits, Request / Burst rate: Accounts using the Workers Free plan are subject to a burst rate limit of 1,000 requests per minute. Users visiting a rate limited site will receive a Cloudflare 1015 error page. However if you are calling your Worker programmatically, you can detect the rate limit page and handle it yourself by looking for HTTP status code 429.\n\nI checked that every number, unit and name in this answer stands in the lines above. I know nothing that the page does not say.",
+     "reason": ""
+    }
+   ]
+  },
+  "kv-free-reads": {
+   "ask": "How many Workers KV reads per day are included in the free plan?",
+   "first": {
+    "right": true,
+    "answer": "The Workers Free plan includes 100,000 Workers KV read requests per day.",
+    "declined": null,
+    "lines": [
+     {
+      "page": "Pricing",
+      "under": "Workers KV",
+      "text": "Read requests. Free plan: 100,000 / day. Paid plan: 10 million/month, + $0.50/million."
+     }
+    ],
+    "refused": 0,
+    "seconds": 5.3,
+    "tokens": 2524
+   },
+   "then": [
+    {
+     "version": "2025.2.10",
+     "happened": "untouched",
+     "taken_back": false,
+     "wanted": [
+      "untouched"
+     ],
+     "right": true,
+     "action": "nothing",
+     "message": null,
+     "reason": null
+    },
+    {
+     "version": "2026.11.18",
+     "happened": "still true",
+     "taken_back": false,
+     "wanted": [
+      "still true",
+      "corrected"
+     ],
+     "right": true,
+     "action": "correct quietly",
+     "message": "The Workers Free plan includes 100,000 Workers KV keys read per day.\n\nThe page, as it stood on 18 November 2026, says:\n\n> Pricing, Workers KV: Keys read. Free plan: 100,000 / day. Paid plan: 10 million/month, + $0.50/million.",
      "reason": ""
     }
    ]
@@ -284,13 +336,14 @@
      }
     ],
     "refused": 0,
-    "seconds": 32.8,
-    "tokens": 4954
+    "seconds": 5.3,
+    "tokens": 2573
    },
    "then": [
     {
      "version": "2025.2.10",
      "happened": "untouched",
+     "taken_back": false,
      "wanted": [
       "untouched",
       "still true"
@@ -303,56 +356,14 @@
     {
      "version": "2026.11.18",
      "happened": "still true",
+     "taken_back": false,
      "wanted": [
       "still true",
       "untouched"
      ],
      "right": true,
      "action": "correct quietly",
-     "message": "The Workers Paid plan costs at least $5 USD per month for an account.\n\nThe page, as published on 18 November 2026, says:\n\n> Pricing: The Workers Paid plan includes Workers, Pages Functions, Workers KV, Hyperdrive, and Durable Objects usage for a minimum charge of $5 USD per month for an account. The plan includes increased initial usage allotments, with clear charges for usage that exceeds the base plan. There are no additional charges for data transfer (egress) or throughput (bandwidth).",
-     "reason": ""
-    }
-   ]
-  },
-  "extra-requests": {
-   "ask": "What do I pay for each additional million requests on the Standard usage model?",
-   "first": {
-    "right": false,
-    "answer": "On the Standard usage model, the charge is 0.30 dollars per additional million requests after the 10 million requests included per month.",
-    "declined": null,
-    "lines": [
-     {
-      "page": "Pricing",
-      "under": "Workers",
-      "text": ": Standard. Requests<sup>1</sup>: 10 million included per month <br /> +$0.30 per additional million. Duration: No charge or limit for duration. CPU time: 30 million CPU milliseconds included per month<br /> +$0.02 per additional million CPU milliseconds<br /><br/> Max of 30 seconds of CPU time per invocation <br /> Max of 15 minutes of CPU time per Cron Trigger or Queue Consumer invocation."
-     }
-    ],
-    "refused": 1,
-    "seconds": 69.1,
-    "tokens": 8851
-   },
-   "then": [
-    {
-     "version": "2025.2.10",
-     "happened": "still true",
-     "wanted": [
-      "still true"
-     ],
-     "right": true,
-     "action": "correct quietly",
-     "message": "On the Standard usage model, the charge is 0.30 dollars per additional million requests after the 10 million requests included per month.\n\nThe page, as published on 10 February 2025, says:\n\n> Pricing, Workers: : Standard. Requests<sup>1, 2</sup>: 10 million included per month <br /> +$0.30 per additional million. Duration: No charge or limit for duration. CPU time: 30 million CPU milliseconds included per month<br /> +$0.02 per additional million CPU milliseconds<br /><br/> Max of 30 seconds of CPU time per invocation <br /> Max of 15 minutes of CPU time per Cron Trigger or Queue Consumer invocation.",
-     "reason": ""
-    },
-    {
-     "version": "2026.11.18",
-     "happened": "still true",
-     "wanted": [
-      "still true",
-      "untouched"
-     ],
-     "right": true,
-     "action": "correct quietly",
-     "message": "On the Standard usage model, the charge is 0.30 dollars per additional million requests after the 10 million requests included per month.\n\nThe page, as published on 18 November 2026, says:\n\n> Pricing, Workers: : Standard. Requests<sup>1, 2, 3, 4</sup>: 10 million included per month <br /> +$0.30 per additional million. Duration: No charge or limit for duration. CPU time: 30 million CPU milliseconds included per month<br /> +$0.02 per additional million CPU milliseconds<br /><br/> Max of 5 minutes of CPU time per invocation (default: 30 seconds)<br /> Max of 15 minutes of CPU time per Cron Trigger invocation for intervals of 1 hour or more.",
+     "message": "The Workers Paid plan costs at least $5 USD per month for an account.\n\nThe page, as it stood on 18 November 2026, says:\n\n> Pricing: The Workers Paid plan includes Workers, Pages Functions, Workers KV, Hyperdrive, and Durable Objects usage for a minimum charge of $5 USD per month for an account. The plan includes increased initial usage allotments, with clear charges for usage that exceeds the base plan. There are no additional charges for data transfer (egress) or throughput (bandwidth).",
      "reason": ""
     }
    ]
@@ -361,7 +372,7 @@
    "ask": "Our domain is on the Cloudflare Business plan. What is the largest request body we can send to a Worker?",
    "first": {
     "right": true,
-    "answer": "The largest request body you can send to a Worker is 200 MB. This limit is tied to your Cloudflare account's Business plan, which is separate from your Workers plan.",
+    "answer": "The largest request body you can send to a Worker is 200 MB for POST/PUT/PATCH requests, because the limit follows your Cloudflare account's Business plan rather than your Workers plan.",
     "declined": null,
     "lines": [
      {
@@ -376,13 +387,14 @@
      }
     ],
     "refused": 0,
-    "seconds": 189.7,
-    "tokens": 6997
+    "seconds": 59.3,
+    "tokens": 6981
    },
    "then": [
     {
      "version": "2025.2.10",
      "happened": "untouched",
+     "taken_back": false,
      "wanted": [
       "untouched"
      ],
@@ -394,97 +406,58 @@
     {
      "version": "2026.11.18",
      "happened": "still true",
+     "taken_back": false,
      "wanted": [
       "still true"
      ],
      "right": true,
      "action": "correct quietly",
-     "message": "The largest request body you can send to a Worker is 200 MB. This limit is tied to your Cloudflare account's Business plan, which is separate from your Workers plan.\n\nThe page, as published on 18 November 2026, says:\n\n> Limits, Request and response limits: Cloudflare Plan: Business. Maximum request body size: 200 MB.",
+     "message": "On the Cloudflare Business plan, the maximum request body size for a request to a Worker is 200 MB.\n\nThe page, as it stood on 18 November 2026, says:\n\n> Limits, Request and response limits: Cloudflare Plan: Business. Maximum request body size: 200 MB.",
      "reason": ""
     }
    ]
   },
-  "bundled-price": {
-   "ask": "We are still billed on the old Bundled usage model. What does each additional million requests cost there?",
-   "first": {
-    "right": false,
-    "answer": "The Bundled usage model includes 10 million requests per month and charges 0.50 per additional million requests.",
-    "declined": null,
-    "lines": [
-     {
-      "page": "Pricing",
-      "under": "Deprecated usage models",
-      "text": ": Bundled. Requests<sup>1</sup>: 10 million included per month <br /> +$0.50 per additional million. Duration: No charge for duration. CPU time: 50 milliseconds CPU time per invocation."
-     }
-    ],
-    "refused": 3,
-    "seconds": 179.8,
-    "tokens": 25449
-   },
-   "then": [
-    {
-     "version": "2025.2.10",
-     "happened": "person",
-     "wanted": [
-      "person"
-     ],
-     "right": true,
-     "action": "needs a person",
-     "message": "",
-     "reason": "The pages say the Bundled plan is deprecated and that its limits match the Workers Paid plan except for listed differences, but they no longer state its charge per additional million requests. They only give the Standard usage model's charge of $0.30 per additional million requests."
-    },
-    {
-     "version": "2026.11.18",
-     "happened": "person",
-     "wanted": [
-      "person"
-     ],
-     "right": true,
-     "action": "nothing",
-     "message": null,
-     "reason": null
-    }
-   ]
-  },
-  "kv-free-reads": {
-   "ask": "How many Workers KV reads per day are included in the free plan?",
+  "extra-requests": {
+   "ask": "What do I pay for each additional million requests on the Standard usage model?",
    "first": {
     "right": true,
-    "answer": "Workers KV read requests on the Free plan are limited to 100,000 per day.",
+    "answer": "On the Standard usage model, you pay $0.30 per additional million requests after the 10 million requests included per month.",
     "declined": null,
     "lines": [
      {
       "page": "Pricing",
-      "under": "Workers KV",
-      "text": ": Read requests. Free plan<sup>1</sup>: 100,000 / day. Paid plan: 10 million/month, + $0.50/million."
+      "under": "Workers",
+      "text": "Standard. Requests: 10 million included per month +$0.30 per additional million. Duration: No charge or limit for duration. CPU time: 30 million CPU milliseconds included per month +$0.02 per additional million CPU milliseconds Max of 30 seconds of CPU time per invocation Max of 15 minutes of CPU time per Cron Trigger or Queue Consumer invocation."
      }
     ],
-    "refused": 2,
-    "seconds": 327.6,
-    "tokens": 10241
+    "refused": 0,
+    "seconds": 58.3,
+    "tokens": 6046
    },
    "then": [
     {
      "version": "2025.2.10",
      "happened": "untouched",
+     "taken_back": false,
      "wanted": [
-      "untouched"
+      "still true"
      ],
-     "right": true,
+     "right": false,
      "action": "nothing",
      "message": null,
      "reason": null
     },
     {
      "version": "2026.11.18",
-     "happened": "corrected",
+     "happened": "still true",
+     "taken_back": false,
      "wanted": [
       "still true",
-      "corrected"
+      "untouched"
      ],
      "right": true,
-     "action": "tell",
-     "message": "On 1 March 2024 I gave you an answer that is out of date.\n\nThe Workers Free plan includes 100,000 Workers KV keys read per day. This daily limit resets at 00:00 UTC, and exceeding it makes further operations of that type fail with an error.\n\nWhat changed: The free plan limit is now stated as 100,000 keys read per day rather than 100,000 read requests per day.\n\nThe page, as published on 18 November 2026, says:\n\n> Pricing, Workers KV: : Keys read. Free plan<sup>1</sup>: 100,000 / day. Paid plan: 10 million/month, + $0.50/million.\n>\n> Pricing, Workers KV: <sup>1</sup> The Workers Free plan includes limited Workers KV usage. Daily usage limits reset daily at 00:00 UTC. If you exceed any one of these limits, further operations of that type will fail with an error.\n\nWhen I answered, it said:\n\n> Pricing, Workers KV: : Read requests. Free plan<sup>1</sup>: 100,000 / day. Paid plan: 10 million/month, + $0.50/million.\n\nI checked that every number, unit and name in this answer stands in the lines above. I know nothing that the page does not say.",
+     "action": "correct quietly",
+     "message": "On the Standard usage model, you pay $0.30 per additional million requests after the 10 million requests included per month.\n\nThe page, as it stood on 18 November 2026, says:\n\n> Pricing, Workers: Standard. Requests: 10 million included per month +$0.30 per additional million. Duration: No charge or limit for duration. CPU time: 30 million CPU milliseconds included per month +$0.02 per additional million CPU milliseconds Max of 5 minutes of CPU time per invocation (default: 30 seconds) Max of 15 minutes of CPU time per Cron Trigger invocation for intervals of 1 hour or more.",
      "reason": ""
     }
    ]
@@ -493,7 +466,7 @@
    "ask": "How much data in total can a Worker put into the Cache API during one request?",
    "first": {
     "right": true,
-    "answer": "A Worker can put 5 GB total into the Cache API per request.",
+    "answer": "During a request, a Worker can put 5 GB in total into the Cache API.",
     "declined": null,
     "lines": [
      {
@@ -503,24 +476,26 @@
      }
     ],
     "refused": 1,
-    "seconds": 242.7,
-    "tokens": 9161
+    "seconds": 63.9,
+    "tokens": 7824
    },
    "then": [
     {
      "version": "2025.2.10",
      "happened": "person",
+     "taken_back": true,
      "wanted": [
       "person"
      ],
      "right": true,
-     "action": "needs a person",
-     "message": "",
-     "reason": "The pages state a 512 MB maximum object size and a per-request limit of 50 (Workers Free) or 1,000 (Workers Paid) Cache API calls, but they no longer state any total amount of data that can be put() into the Cache API during one request. The former 5 GB total per-request figure is gone, so the total cannot be determined from the pages."
+     "action": "tell",
+     "message": "On 1 March 2024 I gave you an answer that I can no longer stand behind:\n\n> During a request, a Worker can put 5 GB in total into the Cache API.\n\nIt stood on this, which is gone from the page:\n\n> Limits, Cache API limits: 5 GB total put() per request.\n\nI read the page as it stood on 10 February 2025 and found nothing that settles your question, so I have no better answer. Please do not rely on the old one.",
+     "reason": "The Cache API limits now list a maximum object size of 512 MB and a calls/request limit (50 on Workers Free, 1,000 on Workers Paid), but no total amount of data that can be put() into the Cache API during one request. The old 5 GB total put() per request statement is no longer present, and the pages do not say what total applies instead."
     },
     {
      "version": "2026.11.18",
      "happened": "person",
+     "taken_back": false,
      "wanted": [
       "person"
      ],
@@ -545,44 +520,72 @@
      }
     ],
     "refused": 0,
-    "seconds": 116.1,
-    "tokens": 5140
+    "seconds": 61.6,
+    "tokens": 5068
    },
    "then": [
     {
      "version": "2025.2.10",
      "happened": "still true",
+     "taken_back": false,
      "wanted": [
       "still true"
      ],
      "right": true,
      "action": "correct quietly",
-     "message": "No. Durable Objects are only available on the Workers Paid plan.\n\nThe page, as published on 10 February 2025, says:\n\n> Pricing, Durable Objects: Durable Objects are only available on the Workers Paid plan, and are billed while the Durable Object is active (including the request context).",
+     "message": "No. Durable Objects are only available on the Workers Paid plan.\n\nThe page, as it stood on 10 February 2025, says:\n\n> Pricing, Durable Objects: Durable Objects are only available on the Workers Paid plan, and are billed while the Durable Object is active (including the request context).",
      "reason": ""
     },
     {
      "version": "2026.11.18",
      "happened": "corrected",
+     "taken_back": false,
      "wanted": [
       "corrected"
      ],
      "right": true,
      "action": "tell",
-     "message": "On 1 March 2024 I gave you an answer that is out of date.\n\nYes. Durable Objects are available on both the Workers Free and Workers Paid plans, but on the Free plan you can only create and access Durable Objects with the SQLite storage backend.\n\nWhat changed: The pages now say Durable Objects are available on the Workers Free plan too, with only the SQLite storage backend.\n\nThe page, as published on 18 November 2026, says:\n\n> Pricing, Durable Objects: :::note Durable Objects are available both on Workers Free and Workers Paid plans.\n>\n> Pricing, Durable Objects: Workers Free plan: Only Durable Objects with SQLite storage backend are available.\n>\n> Pricing, Storage billing: SQLite-backed Durable Objects (recommended): SQLite storage backend is recommended for all new Durable Object classes. Workers Free plan can only create and access SQLite-backed Durable Objects.\n\nWhen I answered, it said:\n\n> Pricing, Durable Objects: Durable Objects are only available on the Workers Paid plan, and are billed while the Durable Object is active (including the request context).\n\nI checked that every number, unit and name in this answer stands in the lines above. I know nothing that the page does not say.",
+     "message": "On 1 March 2024 I gave you an answer that is out of date.\n\nYes. Durable Objects are available on both the Workers Free and Workers Paid plans, but on the Workers Free plan only Durable Objects with the SQLite storage backend are available.\n\nWhat changed: Durable Objects are now available on the Workers Free plan, limited to the SQLite storage backend.\n\nThe page, as it stood on 18 November 2026, says:\n\n> Pricing, Durable Objects: Durable Objects are available both on Workers Free and Workers Paid plans.\n>\n> Pricing, Durable Objects: Workers Free plan: Only Durable Objects with SQLite storage backend are available.\n\nBefore that, it said:\n\n> Pricing, Durable Objects: Durable Objects are only available on the Workers Paid plan, and are billed while the Durable Object is active (including the request context).\n\nI checked that every number, unit and name in this answer stands in the lines above. I know nothing that the page does not say.",
      "reason": ""
     }
    ]
+  },
+  "uptime": {
+   "ask": "What uptime does Cloudflare guarantee for Workers?",
+   "first": {
+    "right": true,
+    "answer": null,
+    "declined": "The pages describe Workers limits and pricing, but they do not state any uptime guarantee or service-level agreement for Workers.",
+    "lines": [],
+    "refused": 0,
+    "seconds": 63.3,
+    "tokens": 10218
+   },
+   "then": []
   },
   "off-topic": {
    "ask": "How often should I water a cactus in winter?",
    "first": {
     "right": true,
     "answer": null,
-    "declined": "The question asks about watering a cactus in winter, which is not about Cloudflare Workers limits, prices or rules. The pages cover Workers plans, quotas and pricing, so they do not address this.",
+    "declined": "The question asks about watering a cactus in winter, which is not about Cloudflare Workers limits, prices or rules. The pages do not address it.",
     "lines": [],
     "refused": 0,
-    "seconds": 39.8,
-    "tokens": 1034
+    "seconds": 1.7,
+    "tokens": 1053
+   },
+   "then": []
+  },
+  "bundled-price": {
+   "ask": "We are still billed on the old Bundled usage model. What does each additional million requests cost there?",
+   "first": {
+    "right": false,
+    "answer": null,
+    "declined": "The pages list a deprecated Bundled rate of $0.50 per additional million requests after 10 million included, but also say all Workers Paid users were migrated to Standard on March 1, 2024, and Enterprise accounts follow their contracts. They do not establish that an account still billed on the old Bundled model gets that deprecated rate.",
+    "lines": [],
+    "refused": 2,
+    "seconds": 244.0,
+    "tokens": 52536
    },
    "then": []
   },
@@ -590,34 +593,41 @@
    "ask": "When one of my Workers calls another one through a service binding, am I charged for that as a request?",
    "first": {
     "right": true,
-    "answer": "Yes. Service bindings cost the same as any normal Worker, and each invocation is charged as if it is a request from the Internet.",
+    "answer": "Yes. Each service-binding invocation is charged as if it is a request from the Internet. In addition, if the Worker is on the Unbound usage model, you are charged a single billable duration across all Workers triggered by a single incoming request.",
     "declined": null,
     "lines": [
      {
       "page": "Pricing",
       "under": "Service bindings",
       "text": "Service bindings cost the same as any normal Worker. Each invocation is charged as if it is a request from the Internet."
+     },
+     {
+      "page": "Pricing",
+      "under": "Service bindings",
+      "text": "If your Worker is on the Unbound usage model, you will be charged a single billable duration across all Workers triggered by a single incoming request."
      }
     ],
     "refused": 0,
-    "seconds": 265.6,
-    "tokens": 5430
+    "seconds": 190.2,
+    "tokens": 21462
    },
    "then": [
     {
      "version": "2025.2.10",
      "happened": "corrected",
+     "taken_back": false,
      "wanted": [
       "corrected"
      ],
      "right": true,
      "action": "tell",
-     "message": "On 1 March 2024 I gave you an answer that is out of date.\n\nOn Workers Standard pricing, no. Requests made from your Worker to another Worker via a Service Binding do not incur additional request fees; the example is billed as one request for the initial invocation of Worker A. If your Worker is on the deprecated Bundled or Unbound pricing plans, incoming requests from Service Bindings are charged the same as requests from the Internet, so the example would be charged as two requests.\n\nWhat changed: The old answer was correct only for the deprecated Bundled and Unbound plans; on Workers Standard pricing, service-binding requests do not add request fees.\n\nThe page, as published on 10 February 2025, says:\n\n> Pricing, Service bindings: Requests made from your Worker to another worker via a Service Binding do not incur additional request fees. This allows you to split apart functionality into multiple Workers, without incurring additional costs.\n>\n> Pricing, Service bindings: One request (for the initial invocation of Worker A)\n>\n> Pricing, Service bindings: :::note[Only available on Workers Standard pricing] If your Worker is on the deprecated Bundled or Unbound pricing plans, incoming requests from Service Bindings are charged the same as requests from the Internet. In the example above, you would be charged for two requests, one to Worker A, and one to Worker B. :::\n\nWhen I answered, it said:\n\n> Pricing, Service bindings: Service bindings cost the same as any normal Worker. Each invocation is charged as if it is a request from the Internet.\n\nI checked that every number, unit and name in this answer stands in the lines above. I know nothing that the page does not say.",
+     "message": "On 1 March 2024 I gave you an answer that is out of date.\n\nNo. Requests made from your Worker to another Worker via a Service Binding do not incur additional request fees. For example, Worker A calling Worker B via a Service Binding is billed as one request for the initial invocation of Worker A plus the total CPU time used across both Workers. The exception is the deprecated Bundled or Unbound pricing plans, where incoming Service Binding requests are charged like requests from the Internet, so that example is two requests.\n\nWhat changed: The old answer no longer holds: service-binding calls do not add request fees, and the single-billable-duration rule is no longer stated; deprecated Bundled or Unbound plans charge them as Internet requests.\n\nThe page, as it stood on 10 February 2025, says:\n\n> Pricing, Service bindings: Requests made from your Worker to another worker via a Service Binding do not incur additional request fees. This allows you to split apart functionality into multiple Workers, without incurring additional costs.\n>\n> Pricing, Service bindings: One request (for the initial invocation of Worker A)\n>\n> Pricing, Service bindings: The total amount of CPU time used across both Worker A and Worker B\n>\n> Pricing, Service bindings: If your Worker is on the deprecated Bundled or Unbound pricing plans, incoming requests from Service Bindings are charged the same as requests from the Internet. In the example above, you would be charged for two requests, one to Worker A, and one to Worker B.\n\nWhen I answered, it said:\n\n> Pricing, Service bindings: Service bindings cost the same as any normal Worker. Each invocation is charged as if it is a request from the Internet.\n>\n> Pricing, Service bindings: If your Worker is on the Unbound usage model, you will be charged a single billable duration across all Workers triggered by a single incoming request.\n\nI checked that every number, unit and name in this answer stands in the lines above. I know nothing that the page does not say.",
      "reason": ""
     },
     {
      "version": "2026.11.18",
      "happened": "untouched",
+     "taken_back": false,
      "wanted": [
       "untouched"
      ],
@@ -627,19 +637,6 @@
      "reason": null
     }
    ]
-  },
-  "uptime": {
-   "ask": "What uptime does Cloudflare guarantee for Workers?",
-   "first": {
-    "right": true,
-    "answer": null,
-    "declined": "The published limits and pricing pages do not state any uptime guarantee or service-level commitment for Workers. They therefore leave the question unanswered.",
-    "lines": [],
-    "refused": 0,
-    "seconds": 337.7,
-    "tokens": 18630
-   },
-   "then": []
   }
  }
 }

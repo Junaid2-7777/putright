@@ -120,6 +120,7 @@ def look(folder: Path, today: date, get=fetch, again: bool = False, accept: tupl
         raise NoPage(f"There is a version of {day_of(newest)} already. A day has one version.")
     old_folder = next(d for d in (folder / newest, folder / day_of(newest)) if d.is_dir())
     new_folder, draft = folder / today.isoformat(), folder / f".{today.isoformat()}"
+    kept = new_folder if new_folder.is_dir() else old_folder  # what a look earlier today brought is not lost when a page is down now
     shutil.rmtree(draft, ignore_errors=True)
     shutil.copytree(old_folder, draft)
     failed, short = {}, []
@@ -141,8 +142,8 @@ def look(folder: Path, today: date, get=fetch, again: bool = False, accept: tupl
                     raise TooShort(f"The page came back {what}. That can be a fault, so a person has to say that it is right.")
             except (NoPage, TooShort) as problem:
                 failed[name] = str(problem)
-                if (old_folder / name).exists():
-                    shutil.copyfile(old_folder / name, draft / name)
+                if last := next((f for f in (kept / name, old_folder / name) if f.exists()), None):
+                    shutil.copyfile(last, draft / name)
                 else:
                     (draft / name).unlink(missing_ok=True)
         _read.cache_clear()

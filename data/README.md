@@ -8,7 +8,8 @@
 | `pandasai.jsonl`, `paperqa.jsonl`, `trulens.jsonl`, `scrapegraphai.jsonl` | Smaller histories, collected and not used yet | the repositories of those names |
 | `pages/` | Published pages of real services on several dates, each with its licence in `SOURCE.md` | see each folder |
 | `pages/*/questions.json`, `pages/*/past-answers.csv` | Test questions, answers, people and dates **made up** by an AI agent, with the expected outcomes written before the first run | our own |
-| `gate-attacks.json`, `fact-attacks.json` | Every attempt to get a bad answer past a gate, and good answers that should pass | our own |
-| `demo.db` | A recorded run on the made-up answers, for `putright demo` | our own |
+| `gate-attacks.json`, `fact-attacks.json`, `past-attacks.json` | Every attempt to get a bad answer past a gate, and good answers that should pass | our own |
+| `fact-attacks-fresh.json`, `past-attacks-fresh.json` | The same, written later by an agent that did not know the rules. `first` holds what the gate said the one time they were unseen | our own |
+| `demo/`, `demo.db`, `demo-traces.jsonl` | A recorded run on made-up answers and two real versions of Docker's pages, for `putright demo` | see `demo/SOURCE.md` |
 
 The files with public answers hold a link, a date, a number in place of the person's name, and the names the code imports. They hold no user names and no text. `scripts/import_history.py` fetches the text to your own machine, into a folder that Git ignores.

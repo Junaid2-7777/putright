@@ -39,6 +39,7 @@ class Pages:
     roots: tuple[str, ...] = ()
     family: tuple[str, ...] = ()
     added: tuple[str, ...] = ()
+    where: tuple[str, ...] = ()  # the addresses at which a person can read these pages
 
     def ready(self) -> Pages:
         if not self.statements():
@@ -75,7 +76,8 @@ def service(folder: Path) -> dict:
     versions = sorted(days, key=day_of)
     if not versions:
         raise ValueError(f"{folder} holds no folder named after a day, such as 2025-01-21")
-    return {"name": about["name"], "example": about.get("example", ""), "releases": {v: day_of(v) for v in versions}, "names": Names.of(about.get("words", {})), "live": bool(about.get("sources"))}
+    return {"name": about["name"], "example": about.get("example", ""), "releases": {v: day_of(v) for v in versions}, "names": Names.of(about.get("words", {})), "live": bool(about.get("sources")),
+            "where": tuple(re.sub(r"(?:/index)?\.md$", "/", url) for url in about.get("sources", {}).values())}  # fmt: skip
 
 
 # A sentence that ends in a colon and holds a day, a number or a condition belongs to every item of the list below it.

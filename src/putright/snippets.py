@@ -32,9 +32,3 @@ def imports(code: str, package: str | tuple[str, ...]) -> list[tuple[str, str]]:
 
 def answer_imports(text: str, package: str | tuple[str, ...]) -> list[tuple[str, str]]:
     return sorted({pair for block in code_blocks(text) for pair in imports(block, package)})
-
-
-def used_names(code: str) -> set[str]:
-    """Names the code actually uses after importing them. An import that is never used proves nothing."""
-    tree = ast.parse(code)
-    return {n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}

@@ -32,6 +32,7 @@
     <p id="said" role="status"></p>
     <p class="problem" id="problem" role="alert"></p>
   </section>
+  <p class="recorded" id="recorded" hidden><b>A recorded run.</b> The 24 people and their old answers are made up. Docker's pages of January 2025 and of 23 December 2026 are real, and so is everything the agent did. You can approve and decline. Sending back and reading the live pages need a model, so they are off. <span id="yours" hidden>This copy is yours alone.</span></p>
   <section class="ledger" aria-label="Every stored answer, oldest first">
     <div class="cells" id="cells"></div>
     <ul class="legend" id="legend"></ul>
@@ -122,6 +123,7 @@ const going = id => data.work.running || data.work.again.includes(id) || id in d
 const title = q => q.split('\n')[0].replace(/\[(question|bug|documentation|feature request)\]:?\s*/i, '').trim() || 'No title'
 function outcome(r) {
   if (r.approval === 'declined') return 'Declined. Nothing was sent or changed'
+  if (told(r) && r.source === 'file' && data.recorded) return r.seen ? 'Approved, and this person has seen it' : 'Approved. This person can read it now'
   if (told(r) && r.source === 'file') return 'Approved. It is in the file of corrections for your helpdesk'
   if (told(r)) return r.seen ? 'Sent, and the person has seen it' : 'Sent. The person has not opened the page yet'
   return r.action === 'tell' ? 'Corrected. Not sent: this person is from public history' : 'Corrected. Nobody was messaged'
@@ -137,7 +139,7 @@ function drawQueue() {
   $('bulk').hidden = !quick.length
   $('bulk').firstChild.textContent = `${count(quick.length, 'answer')} repaired by lookup, with no AI. Nobody is messaged.`
   $('bulk').lastChild.textContent = `Approve all ${quick.length}`
-  const tell = fixed.filter(told)
+  const tell = fixed.filter(told).sort((a, b) => (a.status === 'taken back') - (b.status === 'taken back'))
   const list = [
     ['tell', `${count(tell.length, 'person', 'people')} will be told`, tell],
     ['work', 'The agent is working on', work.filter(r => r.live)],
@@ -196,7 +198,10 @@ function draw(a, live) {
     more.onclick = pressed(more, problem, () => send('/api/carry-on'))
     top.append(el('p', 'note', 'No work is running on this answer now.'), more, problem)
   }
-  else if (r && !waits) top.append(...nextButton())
+  else if (r && !waits) {
+    if (data.recorded && sent && r.approval === 'approved') { const see = el('a', '', `See it as ${a.person}`); see.href = '/?as=' + encodeURIComponent(a.person); top.append(see) }
+    top.append(...nextButton())
+  }
   else if (r) top.append(el('p', 'note', r.action_reason.replace(/ The stored answer is (corrected|taken back), and nobody is messaged\./, '') + (fixed && r.action === 'tell' && !sent ? ' This person is from public history, and nothing is posted to GitHub.' : '')))
   top.append(el('h2', '', title(a.question)))
   const about = el('p', 'note', `${a.source === 'live' ? 'Live visitor' : a.person}, answered ${day(a.answered)}`)
@@ -217,6 +222,7 @@ function draw(a, live) {
   if (fixed && !taken && !again) {
     fact(facts, 'How it was tested', ranWith(p))
     if (r.method === 'agent') fact(facts, 'Second opinion', ...opinion(p))
+    if (p.evals) fact(facts, 'Future AGI evals', evals(p.evals))
     fact(facts, 'Repaired by', r.method === 'lookup' ? 'A lookup of where the import went. No AI was used.' : `An AI agent, in ${Math.round(p.seconds)} seconds.`)
   }
   if (active || pending) parts.push(timeline(live, active, active || 'stopped'))
@@ -255,11 +261,15 @@ function drawPage(a, r, {facts, parts, check, detail, p, fixed, taken, again, ac
     if (!always || p.lines.some(l => !gone.some(g => g.text === l.text))) fact(facts, 'What it says now', quote(p.lines))
     fact(facts, 'How it was tested', p.same_for_them ? 'Every number, unit and name in the new answer stands in the lines from the page, and none of them speaks against the old one.' : p.still_true ? 'The page was only reworded. The answer stays as it was, and it now stands on the new lines.' : 'Every number, unit and name in the answer stands in the lines from the page. No model decided that.')
     fact(facts, 'Second opinion', m ? (m.supported ? 'Another AI model finds the answer supported by the page.' : `Another AI model objects: ${m.problem}`) : 'None. The second model did not answer, so read this one closely.')
+    if (p.evals) fact(facts, 'Future AGI evals', evals(p.evals))
   }
   if (active || pending) parts.push(timeline(live, active, active || 'stopped'))
   else if (r && !fixed) parts.push(...stuck(r, a, facts))
   else if (r?.steps.length) parts.push(timeline(r.steps, false, r.steps.some(s => s.step === 'proof' && !s.ok)))
-  const box = el('div', 'pair'), said = el('div'); said.append(el('h3', '', 'What the bot said'), el('p', 'note', day(a.answered)), prose(was)); box.append(said); parts.push(box)
+  const box = el('div', 'pair'), said = el('div'); const first = a.original_body && a.original_body !== was
+  said.append(el('h3', '', first ? 'The last correction' : 'What the bot said'), el('p', 'note', first ? `First answered ${day(a.answered)}` : day(a.answered)), prose(was))
+  if (first) { const old = el('details'); old.append(el('summary', '', 'What the bot said at first'), prose(a.original_body)); said.append(old) }
+  box.append(said); parts.push(box)
   if (fixed && !again) {
     const reads = el('div'), text = slip(r.message, was, '-', waits ? 'Not approved yet' : r.approval === 'approved' ? 'Approved' : 'Declined')
     reads.append(el('h3', '', sent ? 'What this person reads' : 'What is stored instead'), el('p', 'note', taken ? 'Fixed text. No AI wrote it' : `From the page of ${named(p.release)}`), text); box.append(reads)
@@ -320,6 +330,16 @@ function careful(p) {
 }
 /* The agent looked and found nothing that could be proven. The person hears only that the old answer no longer holds */
 const nothingFound = r => { const box = el('span', '', `The agent looked ${count(r.steps.filter(s => ['search', 'list', 'read', 'add'].includes(s.step)).length, 'time')} and found nothing it could prove. `); box.append(el('span', 'note', `It says: ${r.reason}`)); return box }
+/* Scores of Future AGI's kit. They inform the operator and decide nothing. */
+function evals(list) {
+  const box = el('div', 'evals')
+  for (const e of list) {
+    const one = el('p', e.score >= .7 ? 'high' : 'low')
+    one.append(el('b', '', e.score.toFixed(e.score % 1 ? 2 : 1)), ` ${e.name.replaceAll('_', ' ')}`, ...(e.score < .7 ? [el('span', 'note', e.why.replace(/^./, c => c.toUpperCase()) + (e.why.endsWith('by comparing words') ? '. The page has this in a table, so few words match.' : ''))] : []))
+    box.append(one)
+  }
+  return box
+}
 /* No repair: what was tried, what failed, and what the person can do */
 function stuck(r, a, facts) {
   const refused = r.steps.filter(s => s.step === 'proof' && !s.ok), looked = r.steps.filter(s => ['search', 'list', 'read', 'add'].includes(s.step)).length
@@ -332,7 +352,7 @@ function stuck(r, a, facts) {
   }
   const can = el('div', 'can'), form = noteForm(r), list = el('ul')
   can.append(el('h3', '', 'What you can do'))
-  if (r.approval === 'waiting') can.append(el('p', '', 'Tell the agent what to do differently. It tries again, and the code is tested in the same way.'), form)
+  if (r.approval === 'waiting' && !data.recorded) can.append(el('p', '', 'Tell the agent what to do differently. It tries again, and the code is tested in the same way.'), form)
   if (a.url) { const li = el('li', '', 'Or answer it yourself in the '), link = el('a', '', 'public thread'); link.href = a.url; link.rel = 'noreferrer'; link.target = '_blank'; li.append(link, '. Putright never posts there.'); list.append(li) }
   list.append(el('li', '', 'Or leave it. The answer stays marked, and nobody is messaged.')); can.append(list)
   return [can, ...(r.steps.length ? [timeline(r.steps)] : [])]
@@ -351,7 +371,7 @@ function timeline(list, active, open) {
     if (passed) { add(null, 'bad', 'The second model objected, so the agent tried again.'); passed = false; before = '' }
     const about = s.about.replace(/^([\w.]+):(?=\w)/, '').replace(/ in new(?=:|$)/, '').replace(/ in old(?=:|$)/, ' (old release)').replace(/: (\d+) found$/, ' ($1 found)')
     if (kinds[s.step]) { if (before === s.step) ol.lastChild.lastChild.append(', ' + about); else add(s, '', kinds[s.step] + about) }
-    else if (s.step === 'proof') { add(s, s.ok ? 'good' : 'bad', s.ok ? `Passed: it ${s.about}.` : `Refused: ${refusal(s)}`); passed = s.ok }
+    else if (s.step === 'proof') { add(s, s.ok ? 'good' : 'bad', s.ok ? `Passed: ${s.about.startsWith('every ') ? '' : 'it '}${s.about}.` : `Refused: ${refusal(s)}`); passed = s.ok }
     else add(s, s.step === 'give up' ? 'bad' : '', s.step === 'give up' ? 'Wanted to give up. Refused: nothing had run yet.' : s.step === 'look up' ? `Looked it up: ${about}` : `${s.step}: ${about}`)
     before = s.step
   }
@@ -360,8 +380,9 @@ function timeline(list, active, open) {
   return box
 }
 /* Every model call, tool call and score of the runs behind this answer, fetched only when somebody opens it */
+const isEval = s => /^score /i.test(s.name)
 const KIND = {LLM: 'model', TOOL: 'tool', GUARDRAIL: 'gate', EVALUATOR: 'judge', AGENT: 'run', CHAIN: 'run'}
-const KINDS = {model: 'Model call', tool: 'Tool call', gate: 'Gate, no model', judge: 'Second model', run: 'The whole run'}
+const KINDS = {model: 'Model call', tool: 'Tool call', gate: 'Gate, no model', judge: 'Second model', evals: 'Future AGI evals', run: 'The whole run'}
 function trace(id) {
   const box = el('details', 'trace'), body = el('div')
   box.append(el('summary', '', "The recorded trace, with Future AGI's tracer"), body)
@@ -376,7 +397,7 @@ function oneRun(run) {
   const box = el('section', 'run'), ol = el('ol'), full = Math.max(run.seconds, .01), used = new Set()
   box.append(el('h3', '', run.steps[0].name.replace(/^./, c => c.toUpperCase())), el('p', 'note', `${new Date(run.began).toLocaleString('en-GB', {dateStyle: 'medium', timeStyle: 'short'})}. ${run.seconds} s, ${count(run.model_calls, 'model call')}, ${run.tokens.toLocaleString('en')} tokens. Trace ${run.id.slice(0, 8)}.`))
   for (const s of run.steps) {
-    const kind = KIND[s.kind] || 'run', li = el('li', s.ok ? '' : 'bad'), row = el('details'), top = el('summary'), track = el('span', 'track'), bar = el('i', kind)
+    const kind = isEval(s) ? 'evals' : KIND[s.kind] || 'run', li = el('li', s.ok ? '' : 'bad'), row = el('details'), top = el('summary'), track = el('span', 'track'), bar = el('i', kind)
     used.add(kind)
     bar.style.left = `${Math.min(99.2, s.at / full * 100)}%`; bar.style.width = `${Math.max(.8, Math.min(100 - s.at / full * 100, s.seconds / full * 100))}%`; track.append(bar)
     const name = el('span', 'step', s.name); name.style.paddingLeft = `${s.depth * 14}px`
@@ -400,14 +421,16 @@ function pressed(button, problem, work) {
 }
 function decide(r, sent) {
   const bar = el('div', 'decide'), row = el('div', 'actions'), problem = el('p', 'problem'), form = noteForm(r)
-  const yes = el('button', '', sent ? 'Approve and send' : 'Approve'), no = el('button', 'plain', 'Decline'), back = el('button', 'plain', 'Send back')
+  const file = sent && byAnswer.get(r.answer)?.source === 'file'
+  const yes = el('button', '', sent && !file ? 'Approve and send' : 'Approve'), no = el('button', 'plain', 'Decline'), back = el('button', 'plain', 'Send back')
   for (const b of [yes, no, back]) b.type = 'button'
   problem.setAttribute('role', 'alert'); form.hidden = true
-  yes.onclick = pressed(yes, problem, () => send('/api/approve/' + r.id, {message: $('message')?.value ?? r.message}))
+  yes.onclick = pressed(yes, problem, () => send('/api/approve/' + r.id, {message: $('message')?.value ?? null}))
   no.onclick = pressed(no, problem, () => send('/api/decline/' + r.id))
   back.onclick = () => { form.hidden = !form.hidden; back.setAttribute('aria-expanded', !form.hidden); if (!form.hidden) form.querySelector('textarea').focus() }
   back.setAttribute('aria-expanded', false)
-  row.append(yes, no, back); bar.append(row, form, problem)
+  row.append(yes, no, ...(data.recorded ? [] : [back])); bar.append(row, form, problem)
+  if (file) row.append(el('span', 'note', data.recorded ? 'It then appears on the question page of this person.' : 'It then goes into the file that your helpdesk sends.'))
   return bar
 }
 function noteForm(r) {
@@ -432,6 +455,7 @@ async function update() {
   data = await get('/api/desk')
   for (const r of data.repairs) r.again = data.work.again.includes(r.answer)
   byAnswer = new Map(data.repairs.map(r => [r.answer, r]))
+  $('recorded').hidden = !data.recorded; $('yours').hidden = !data.own_copy
   drawQueue(); drawTop()
   only($('log'), data.events[0]?.id, () => data.events.map(e => el('p', e.kind === 'error' ? 'problem' : '', `${new Date(e.at).toLocaleString('en-GB', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})}  ${e.text}`)))
   $('split').hidden = !data.repairs.length && !data.pending.length && !chosen

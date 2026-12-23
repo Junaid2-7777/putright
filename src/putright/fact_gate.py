@@ -100,16 +100,21 @@ class Names:
     @cached_property
     def same(self) -> list:
         plans, kind = "|".join(map(re.escape, self.plans)), r"(?:plan|subscription|account|tier|user)s?\b"
-        own = [(rf"\b{self.branded}(?:{plans})(?= {kind})" + (rf"|\b(?:{'|'.join(map(re.escape, self.brand))}) (?:{plans})\b" if self.brand else ""), lambda m: m[0].title())] if plans else []
+        own = [(rf"\b{self.branded}(?:{plans})(?= {kind})" + (rf"|\b(?:{'|'.join(map(re.escape, self.brand))}) (?:{plans})\b" if self.brand else ""), self.spelled)] if plans else []
         own += [(rf"\bfree (?={self.branded}{kind}|(?:and|or) (?:the |a )?paid {self.branded}{kind})", f"free {self.free} ")] if self.free else []
         return SAME[:2] + [(re.compile(pattern, re.I), put) for pattern, put in own] + SAME[2:]
+
+    def spelled(self, m: re.Match) -> str:
+        """The plan as its pages spell it: "docker pro" is Docker Pro, and "ai pro" is AI Pro."""
+        plan = max((x for x in self.plans if m[0].lower().endswith(x.lower())), key=len)
+        return m[0][: -len(plan)].title() + plan
 
     @cached_property
     def who(self) -> list:
         """Whom a text is about, by the names on the pages."""
         short = {plan: next((x for x in self.plans if x != plan and re.fullmatch(self.branded + re.escape(x), plan)), plan) for plan in (*self.plans, *self.paid)}  # "Workers Free" is Free
         every, paid = frozenset(short[x] for x in self.plans), frozenset(short[x] for x in self.paid)
-        found = [*((rf"\b{re.escape(plan)}\b", frozenset({plan})) for plan in sorted(every)), (r"(?i)\bunauthenticated\b", frozenset({"unauthenticated"}))]
+        found = [*((rf"(?<!\w){re.escape(plan)}(?!\w)", frozenset({plan})) for plan in sorted(every)), (r"(?i)\bunauthenticated\b", frozenset({"unauthenticated"}))]
         if every:
             found += [(rf"(?i)\bpaid {self.branded}(?:plan|subscription|account|tier|user)s?\b", paid), (r"(?i)\b(?:all|every|any|each) (?:plan|subscription|account)s?\b", every)]
             found += [(r"(?i)\b(?:all users|every user|everyone|everybody|anyone)\b(?! (?:with|on|who)\b)", every | {"unauthenticated"})]
@@ -139,6 +144,7 @@ BEGINS = re.compile(r"\b(?:start|begin|takes? effect|comes? into force|as of|eff
 ENDS = re.compile(r"\b(?:until|before|ends?|expires?|between)\b", re.I)
 FLOOR = re.compile(r"\b(?:at least|a minimum of|no less than|no fewer than|(?:(?:allow|give|get|include|offer|have|ha|cover|need)s?|(?:can|may)(?: \w+)?) (?:you )?(?:more than|over|fewer than|less than|under)) $", re.I)
 STARTING = re.compile(rf"(?:^|: )(?:Starting|As of|From) (?:{DATE.pattern})")
+OLDER = r"(?:legacy|old|older|former|previous|earlier|grandfathered|original|discontinued)"
 OLD, EXAMPLE = re.compile(r"\b(?:legacy|old)\b", re.I), re.compile(r"\b(?:previous|above|following|this) example\b|(?:^|: |^# )Example\b|\bestimated costs?\b", re.I)
 CLAUSE = re.compile(r"(?<=[.!?;:]) |,? (?:while|whereas|but)\b ")
 LINK = re.compile(r"https?://|www\.|\w\.(?:com|io|org|net|dev|sh|co|app)\b|\bdot (?:com|io|org|net|dev)\b", re.I)
@@ -157,6 +163,8 @@ def figures(text: str) -> str:
         return str(whole + part)
 
     def written(m: re.Match) -> str:
+        if len(m[1]) > 25:
+            return m[0]  # no price or limit is this long
         value = float(re.sub(r"[.,_'](?=\d{3}(?!\d))", "", m[1]) + (m[2] or "")) * SIZES.get((m[3] or "").lower(), 1)
         return f"{value:g}" if value < 1e5 else str(int(value))
 
@@ -217,6 +225,7 @@ def stems(text: str) -> set[str]:
 def who(text: str) -> list[tuple[int, int, frozenset[str]]]:
     """Every plan or kind of user the text names, in order, with its place."""
     found = sorted(((m.start(), m.end(), kinds) for pattern, kinds in NAMES.get().who for m in pattern.finditer(text)), key=lambda x: x[:2])
+    found = [x for x in found if not any(len(y[2]) == 1 and y[0] <= x[0] and x[1] <= y[1] and y[:2] != x[:2] for y in found)]  # in "Pro+" and "Team Plus" there is no Pro and no Team
     return [x for x in found if len(x[2]) == 1 or not any(len(y[2]) == 1 and y[0] < x[1] and x[0] < y[1] and x[0] >= y[0] for y in found)]
 
 
@@ -230,7 +239,7 @@ def groups(text: str) -> list[tuple[int, int, frozenset[str]]]:
     """The same, but "Pro, Team and Business" is one."""
     out: list = []
     for start, end, kinds in who(text):
-        if out and re.fullmatch(rf"(?:[\s,/&]|and|or|{'|'.join(map(re.escape, NAMES.get().brand)) or 'the'}|the|plans?|users?)*", text[out[-1][1] : start], re.I):
+        if out and re.fullmatch(rf"(?:[\s,/&]|and|or|{''.join(re.escape(b) + '|' for b in NAMES.get().brand)}the|plans?|users?)*", text[out[-1][1] : start], re.I):
             start, _, before = out.pop()
             kinds |= before
         out.append((start, end, kinds))
@@ -419,17 +428,24 @@ def unproven(claim: Claim, kinds: frozenset[str], statements: list[list[Cell]], 
     return ""
 
 
-def turned(clause: str, statements: list[list[Cell]]) -> bool:
-    """Does the clause say "not" where the words nearest to it on the page do not, or the other way round?"""
+def turned(clause: str, statements: list[list[Cell]]) -> str:
+    """The words on the page nearest to the clause, if one of the two says "not" and the other does not."""
     halves = lambda text: re.split(r",? and ", text)  # noqa: E731
     denies = lambda text: bool(re.search(r"\b(?:no|not(?! [^.]*\buntil\b)|never|none|nor|neither|without|unlimited)\b", text, re.I))  # noqa: E731  "not started until" is "waits until"
-    page = [(stems(half), None if re.search(r"\bonly\b", half, re.I) else denies(half)) for row in statements for c in row for half in halves(c.text)]
+    page = [(stems(half), None if re.search(r"\bonly\b", half, re.I) else denies(half), half) for row in statements for c in row for half in halves(c.text)]
     for half in halves(nameless(clause)):
         words = stems(half)
-        most = max((len(words & there) for there, _ in page), default=0)
-        if len(words) > 2 and most >= 0.6 * len(words) and all(no is not None and no != denies(half) for there, no in page if len(words & there) == most):
-            return True
-    return False
+        most = max((len(words & there) for there, *_ in page), default=0)
+        near = [(no, text) for there, no, text in page if len(words & there) == most]
+        if len(words) > 2 and most >= 0.6 * len(words) and all(no is not None and no != denies(half) for no, _ in near):
+            return near[0][1].strip()
+    return ""
+
+
+def another_kind(question: str, lines: list[str], names: Names) -> str:
+    """ "My old Docker Pro plan": what the page says of Docker Pro today need not hold for it, so a statement has to speak of old plans."""
+    asked = re.search(rf"\b{OLDER} (?:{names.branded})(?:{'|'.join(map(re.escape, (*names.plans, 'free', 'paid')))})\b(?: (?:plan|subscription|account|tier))?", question, re.I) if names.plans else None
+    return asked[0] if asked and not any(re.search(rf"\b{OLDER}\b", line, re.I) for line in lines) else ""
 
 
 def unsaid(answer: str, given: str, statements: list[list[Cell]], question: str) -> list[str]:
@@ -437,7 +453,7 @@ def unsaid(answer: str, given: str, statements: list[list[Cell]], question: str)
     out, before = [], [kinds for *_, kinds in who(question)] or [frozenset()]
     there = numbers(given) | {"unlimited"}
     for clause in CLAUSE.split(re.sub(r"\b(?:unlike|compared (?:to|with)) [^,.]+,?", "", answer, flags=re.I)):
-        clause = re.sub(r"^(?:yes|no)\b[,.]? ?", "", clause, flags=re.I)
+        clause = re.sub(r"^(?:yes|no)\b(?:[,.:;!] ?| (?=(?:you|it|the|there|they|this|that|we|I)\b)|$)", "", clause, flags=re.I)  # "No charges until March" keeps its "no"
         said = [c for c in claims(clause) if c.value in there]
         out += min(([why for c, kinds in zip(said, reading, strict=True) if (why := unproven(c, kinds, statements, clause, answer, question))] for reading in readings(clause, said, before)), key=len)
         for part in re.split(r"[,;] ", clause):
@@ -461,8 +477,8 @@ def unsaid(answer: str, given: str, statements: list[list[Cell]], question: str)
                     out.append(f'the statements say "{other} {m[1]}", not "{m[0]}"')
         if re.search(r"\b(?:is|are) (?:\w+ )?(?:available|supported|included|offered)\b", clause, re.I) and all(re.search(r"\bin the future|\bcoming soon|\bis planned|\bnot yet\b", c.whole, re.I) for row in statements for c in row):
             out.append("the statements say that this is still to come")
-        if turned(clause, statements):
-            out.append(f'"{clause.strip()}" turns a statement round: one says "not" and the other does not')
+        if near := turned(clause, statements):
+            out.append(f'"{clause.strip()}" turns a statement round: the page says "{near}", and only one of the two denies something')
         before = named
     return list(dict.fromkeys(out))
 
@@ -513,7 +529,7 @@ def too_early(answer: str, every: list[str], today: date, question: str = "", na
     token = NAMES.set(names or Names())
     try:
         out, before = [], [kinds for *_, kinds in who(wording(question))] or [frozenset()]
-        later = [(n, line, m) for n, line in enumerate(every) if (m := STARTING.search(line)) and (day := _day(dates(m[0])[0], today)) and day > today and not dated(f"{answer} {question}", m[0])]
+        later = [(n, line, m) for n, line in enumerate(every) if (m := STARTING.search(line)) and (day := written_day(dates(m[0])[0], today)) and day > today and not dated(f"{answer} {question}", m[0])]
         for clause in CLAUSE.split(wording(answer)) if later else ():
             named = [kinds for *_, kinds in groups(clause)] or before
             for claim in (c for c in claims(clause) if c.unit):
@@ -527,7 +543,7 @@ def too_early(answer: str, every: list[str], today: date, question: str = "", na
         NAMES.reset(token)
 
 
-def _day(written: tuple[str, str, str], today: date) -> date | None:
+def written_day(written: tuple[str, str, str], today: date) -> date | None:
     month, day, year = written
     try:
         return date(int(year or today.year), MONTHS.split("|").index(month) + 1, int(day or 1))
@@ -571,7 +587,7 @@ def gives(claim: Claim, clause: str, cell: Cell) -> bool | None:
 
 
 def _span(rate: str) -> float:
-    return float(rate.split()[0]) * SECONDS[rate.split()[1]]
+    return (float(rate.split()[0]) or 1) * SECONDS[rate.split()[1]]  # "per 0 days" is no rate, and nothing is divided by it
 
 
 def clash(answer: str, lines: list[str], question: str = "", names: Names | None = None, page: list[str] = ()) -> bool:

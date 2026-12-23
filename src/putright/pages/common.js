@@ -92,6 +92,7 @@ function slip(message, before, family, note) {
   const box = el('section', 'slip'), top = el('div', 'slip-top'), text = prose(message, before, 'fresh'), head = el('div', 'row')
   head.append(el('b', '', 'Correction'), el('span', 'note', note)); top.append(head)
   if (text.firstElementChild?.tagName === 'P') { const h = el('h3'); h.append(...text.firstElementChild.childNodes); text.firstElementChild.remove(); top.append(h) }
+  if (text.firstElementChild?.tagName === 'P' && message.includes('\n\nThe page, as it stood on ')) text.firstElementChild.className = 'lead'  // the right answer, before all the proof
   const {out, put} = swap(before, codeOf(message), family), list = el('dl', 'swap')
   // Code can also stop using a name that still works. If the message names what broke, only that is struck.
   const said = message.split('```')[0], named = out.filter(n => said.includes(n.replace('()', '')))

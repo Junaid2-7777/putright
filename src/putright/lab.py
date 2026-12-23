@@ -245,6 +245,15 @@ class Lab:
         """{module: package to install}, empty where the library brings the package itself."""
         return self._kept({"do": "installs", "package": self.package, "modules": sorted(set(modules))}) if modules else {}
 
+    def versions(self, packages: list[str]) -> dict[str, str]:
+        """{package: its version in this lab}. One that is not there is left out."""
+        kept = self._place({"do": "versions", "packages": sorted(set(packages))})
+        if not kept.exists():
+            code = f"import json\nfrom importlib import metadata\nhere = {{d.metadata['Name'].lower().replace('_', '-'): d.version for d in metadata.distributions()}}\nprint(json.dumps({{p: here[p] for p in {sorted(set(packages))!r} if p in here}}))"
+            kept.parent.mkdir(parents=True, exist_ok=True)
+            _write(kept, json.loads(self.run(code)["printed"]))
+        return json.loads(kept.read_text(encoding="utf-8"))
+
     def run(self, code: str, stub: bool = False, replies: dict[str, dict] | None = None, span: tuple[int, int] | None = None) -> dict:
         """Run a proof. With stub=True, calls to a model reach a pretend provider inside the container. replies holds recorded real ones.
         span is the first and last line of the code itself, between setup and check."""

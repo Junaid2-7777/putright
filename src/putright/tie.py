@@ -7,6 +7,8 @@ the same thing in a line the model names. One that no line settles stays unsure.
 from __future__ import annotations
 
 import csv
+import hashlib
+from collections import Counter
 from datetime import date
 from itertools import combinations
 from pathlib import Path
@@ -46,11 +48,14 @@ class Found(BaseModel):
 
 def read(file: Path) -> list[dict]:
     """A CSV with the columns question, answer and date (YYYY-MM-DD). person and open (yes or no) may be there too."""
-    with file.open(encoding="utf-8-sig", newline="") as f:
-        rows = [{(k or "").strip().lower(): (v or "").strip() for k, v in row.items() if isinstance(v, str)} for row in csv.DictReader(f)]
+    try:
+        with file.open(encoding="utf-8-sig", newline="") as f:
+            rows = [{(k or "").strip().lower(): (v or "").strip() for k, v in row.items() if k is not None} for row in csv.DictReader(f)]
+    except csv.Error as problem:
+        raise ValueError(f"{file.name} cannot be read as a CSV: {problem}") from None
     if not rows or (lacking := [c for c in COLUMNS if c not in rows[0]]):
         raise ValueError(f"{file.name} needs the columns {', '.join(COLUMNS)}" + (f"; missing: {', '.join(lacking)}" if rows else "; it is empty"))
-    out = []
+    out, seen = [], Counter()
     for n, row in enumerate(rows, 2):
         try:
             day = date.fromisoformat(row["date"][:10])
@@ -58,7 +63,11 @@ def read(file: Path) -> list[dict]:
             raise ValueError(f"{file.name}, line {n}: the date {row['date']!r} is not YYYY-MM-DD") from None
         if not row["question"] or not row["answer"]:
             raise ValueError(f"{file.name}, line {n}: the question or the answer is empty")
-        out.append({"question": row["question"], "answer": row["answer"], "date": day.isoformat(), "person": row.get("person") or f"person-{n - 1:03}", "open": row.get("open", "").lower() in ("yes", "true", "1", "open")})
+        # Someone without a name is called after what they asked and not after the line, so a file may grow at either end.
+        same = hashlib.sha256("\0".join((row["question"], row["answer"], day.isoformat())).encode()).hexdigest()[:6]
+        seen[same] += 1
+        nameless = f"person-{same}" + (f"-{seen[same]}" if seen[same] > 1 else "")
+        out.append({"question": row["question"], "answer": row["answer"], "date": day.isoformat(), "person": row.get("person") or nameless, "open": row.get("open", "").lower() in ("yes", "true", "1", "open")})
     return out
 
 

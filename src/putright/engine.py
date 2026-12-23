@@ -12,6 +12,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import date
 
+from . import evals
 from .decide import QUIET, TELL, Decision, decide
 from .facts import correct
 from .lab import Lab, LabDown, LabError
@@ -81,8 +82,9 @@ def _compared(pairs: list[tuple[str, str]], old: dict, new: dict) -> tuple[str, 
 
 
 def in_force(releases: dict[str, str], day: str) -> str:
-    """The version people used on that day. An answer from before the first one we know is held against the first."""
-    return next((v for v, since in reversed(releases.items()) if since <= day), next(iter(releases)))
+    """The version people used on that day. An answer from before the first one we know is held against the first, and one from the very day of a change
+    against the version before it: nobody knows the hour, and "it changed" is said more easily than "it was wrong"."""
+    return next((v for v, since in reversed(releases.items()) if since < day), next(iter(releases)))
 
 
 def reached(releases: dict[str, str], current: str) -> set[str]:
@@ -231,15 +233,18 @@ def in_words(day: date) -> str:
 async def _mend(store: Store, answer: dict, detail: dict, release: Release, known: dict | None, watch, use_agent: bool, note: str) -> dict:
     if answer["check_kind"] == "pages":
         on, published = in_words(date.fromisoformat(answer["answered"][:10])), in_words(date.fromisoformat(release.published))
-        row = await correct(answer, json.loads(answer["check_data"]), detail.get("lines") or [], release.after, on, published, watch, note, _corrected_before(store, answer, release))
+        row = await correct(answer, json.loads(answer["check_data"]), detail.get("lines") or [], release.after, on, published, watch, note, _last_told(store, answer, release))
     else:
         row = await _mend_code(store, answer, detail, release, known, watch, use_agent, note)
+    if scores := await asyncio.to_thread(evals.score, answer, row, release.after.names if answer["check_kind"] == "pages" else None):
+        row["proof"]["evals"] = scores
     return _keep(store, answer, release, row)
 
 
-def _corrected_before(store: Store, answer: dict, release: Release) -> bool:
-    """Did this person already get a correction of this answer, for an earlier release?"""
-    return bool(store.one("select 1 from repairs where answer=? and after_release<>? and approval='approved' and action=?", answer["id"], release.after.version, TELL))
+def _last_told(store: Store, answer: dict, release: Release) -> str:
+    """The last correction of this answer that reached the person, for another release. An approved one need not have: they may have asked to be left alone."""
+    row = store.one("select d.message from deliveries d join repairs r on r.id=d.repair where r.answer=? and r.after_release<>? order by d.id desc", answer["id"], release.after.version)
+    return row["message"] if row else ""
 
 
 async def _mend_code(store: Store, answer: dict, detail: dict, release: Release, known: dict | None, watch, use_agent: bool, note: str) -> dict:
@@ -247,7 +252,7 @@ async def _mend_code(store: Store, answer: dict, detail: dict, release: Release,
     gone = [tuple(p) for p in detail["gone"]]
     check = json.loads(answer["check_data"])
     package, version = release.after.package, release.after.version
-    on, again = in_words(date.fromisoformat(answer["answered"][:10])), _corrected_before(store, answer, release)
+    on, again = in_words(date.fromisoformat(answer["answered"][:10])), bool(_last_told(store, answer, release))
     try:
         after = release.after.plus(*check["added"]) if check.get("added") else release.after  # the same extra packages as when it was proven
     except LabError:
@@ -315,7 +320,7 @@ def _keep(store: Store, answer: dict, release: Release, row: dict) -> dict:
     told = store.one("select 1 from deliveries d join repairs r on r.id=d.repair where d.person=? and r.answer=? and r.after_release=?", answer["person"], answer["id"], version)
     facts = {"repaired": row["status"] == "repaired", "answered": str(day), "today": str(release.today), "thread_open": open_now, "taken_back": row["status"] == "taken back"}
     with span("decide who to tell", "CHAIN", facts) as s:
-        choice = decide(status="broken", repaired=row["status"] == "repaired", answered=day, today=release.today, thread_open=open_now, told_before=bool(told), stays_on_old=bool(answer["stays_on_old"]), still_true=bool(row["proof"].get("still_true")), same_for_them=row["proof"].get("same_for_them", ""), taken_back=row["status"] == "taken back")
+        choice = decide(status="broken", repaired=row["status"] == "repaired", answered=day, today=release.today, thread_open=open_now, told_before=bool(told), stays_on_old=bool(answer["stays_on_old"]), still_true=bool(row["proof"].get("still_true")), same_for_them=row["proof"].get("same_for_them", ""), taken_back=row["status"] == "taken back", only_a_past_day=bool(row["proof"].get("only_a_past_day")))
         if choice.action == TELL and answer["source"] == "history" and _later_in_thread(store, answer):
             choice = Decision(QUIET, "This person got a later answer in the same conversation that broke as well. They get one message, about that one.")
         s.output({"action": choice.action, "reason": choice.reason})

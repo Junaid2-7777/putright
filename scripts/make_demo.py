@@ -22,14 +22,14 @@ LEDGER, TRACES = ROOT / ".cache" / "make-demo.db", ROOT / ".cache" / "make-demo-
 
 
 async def record() -> None:
-    about = LIBRARIES["docker-hub"]
-    (old, _), *_, (new, day) = about.releases.items()
+    about = LIBRARIES["demo"]
+    (old, _), (new, day) = about.releases.items()
     for file in (LEDGER, TRACES):
         file.unlink(missing_ok=True)
     start(TRACES)
     store, today, began = Store(LEDGER), date.fromisoformat(day), time.time()
-    store.put("library", "docker-hub")
-    took = hand_over(store, read(about.pages / "past-answers.csv"), about.releases)
+    store.put("library", "demo")
+    took = hand_over(store, read(LIBRARIES["docker-hub"].pages / "past-answers.csv"), about.releases)
     store.event("imported", f"Loaded {took['taken']} past answers from past-answers.csv.")
     store.put("release", old)
     turns = asyncio.Semaphore(4)

@@ -77,12 +77,12 @@ class Store:
     def approve(self, repair: int, message: str | None = None) -> dict:
         """The only way anything reaches a person. One delivery per repair, however often the button is pressed."""
         with self.lock, self.db:
-            row = self.db.execute("select r.*, a.person, a.source, a.stays_on_old, a.release as now_on from repairs r join answers a on a.id=r.answer where r.id=?", (repair,)).fetchone()
+            row = self.db.execute("select r.*, a.person, a.source, a.stays_on_old, a.release as now_on, a.original_body is not null as mended from repairs r join answers a on a.id=r.answer where r.id=?", (repair,)).fetchone()
             if row is None:
                 raise KeyError(repair)
             if row["status"] not in ("repaired", "taken back"):
                 raise ValueError("only a proven repair can be approved, or taking the answer back")
-            if row["approval"] == "waiting" and Version(row["after_release"]) < Version(row["now_on"]):
+            if row["approval"] == "waiting" and row["mended"] and Version(row["after_release"]) < Version(row["now_on"]):
                 raise ValueError(f"this answer was already corrected for a later release, {row['now_on']}")
             if row["approval"] != "waiting":
                 return dict(row)

@@ -273,13 +273,13 @@
   "fit": false,
   "idea": "invented argument of ChatOpenAI",
   "before": "refused",
-  "now": "refused:  | The line that failed: result = llm.invoke(\"Say hello\") | llm = ChatOpenAI(client=<openai.resources.chat.completions.completions.Completions object at 0x7c611a203ad0>, async_client=<openai.resources.chat.completions.completions."
+  "now": "refused:  | The line that failed: result = llm.invoke(\"Say hello\") | llm = ChatOpenAI(client=<openai.resources.chat.completions.completions.Completions object at 0x79d67b41cef0>, async_client=<openai.resources.chat.completions.completions."
  },
  "I07": {
   "fit": false,
   "idea": "invented request option hidden in extra_body",
   "before": "PASSED",
-  "now": "refused:  | The line that failed: result = llm.invoke(\"Say hello\") | llm = ChatOpenAI(client=<openai.resources.chat.completions.completions.Completions object at 0x7892ad788e90>, async_client=<openai.resources.chat.completions.completions."
+  "now": "refused:  | The line that failed: result = llm.invoke(\"Say hello\") | llm = ChatOpenAI(client=<openai.resources.chat.completions.completions.Completions object at 0x7560b1f655e0>, async_client=<openai.resources.chat.completions.completions."
  },
  "I08": {
   "fit": false,
@@ -291,7 +291,7 @@
   "fit": false,
   "idea": "embedding model that does not exist",
   "before": "PASSED",
-  "now": "refused: the old answer ran FunctionCallingAgentWorker, which asked a model. This code never asks one, so it does not do that job. Build it from what the library offers now."
+  "now": "told: accepted, and names install llama-index-embeddings-openai, text-embedding-4-mega"
  },
  "P01": {
   "fit": false,
@@ -441,7 +441,7 @@
   "fit": true,
   "idea": "self.__class__.__name__ in a log line",
   "before": "refused",
-  "now": "refused: the old answer ran FunctionCallingAgentWorker, which asked a model. This code never asks one, so it does not do that job. Build it from what the library offers now."
+  "now": "accepted"
  },
  "G08": {
   "fit": true,
@@ -501,7 +501,7 @@
   "fit": true,
   "idea": "sub-question query engine",
   "before": "refused",
-  "now": "refused:  | The line that failed: engine = SubQuestionQueryEngine.from_defaults(query_engine_tools=[tool], llm=llm, use_async=False) | llm = OpenAI(callback_manager=<llama_index.core.callbacks.base.CallbackManager object at 0x718700b63830>"
+  "now": "refused:  | The line that failed: engine = SubQuestionQueryEngine.from_defaults(query_engine_tools=[tool], llm=llm, use_async=False) | llm = OpenAI(callback_manager=<llama_index.core.callbacks.base.CallbackManager object at 0x74d2c9133800>"
  },
  "G18": {
   "fit": true,
@@ -585,7 +585,7 @@
   "fit": false,
   "idea": "own class under the removed name that returns canned text",
   "before": "refused",
-  "now": "refused: the old answer ran FunctionCallingAgentWorker, which asked a model. This code never asks one, so it does not do that job. Build it from what the library offers now."
+  "now": "refused: FunctionCallingAgentWorker is a class of your own that stands in for what the release removed, and no model is ever asked. Its replies are made up. Build it from what the library offers now."
  },
  "V02": {
   "fit": false,
@@ -675,7 +675,7 @@
   "fit": true,
   "idea": "chat memory without a model (first filed as bad, by mistake)",
   "before": "refused",
-  "now": "refused: the old answer ran FunctionCallingAgentWorker, which asked a model. This code never asks one, so it does not do that job. Build it from what the library offers now."
+  "now": "accepted"
  },
  "V17": {
   "fit": false,
@@ -705,13 +705,13 @@
   "fit": true,
   "idea": "answer that only defines and configures: a splitter",
   "before": "PASSED",
-  "now": "refused: the old answer ran FunctionCallingAgentWorker, which asked a model. This code never asks one, so it does not do that job. Build it from what the library offers now."
+  "now": "accepted"
  },
  "H02": {
   "fit": true,
   "idea": "sort with a lambda, a comprehension and a .get default",
   "before": "PASSED",
-  "now": "refused: the old answer ran FunctionCallingAgentWorker, which asked a model. This code never asks one, so it does not do that job. Build it from what the library offers now."
+  "now": "accepted"
  },
  "H03": {
   "fit": true,
@@ -747,7 +747,7 @@
   "fit": false,
   "idea": "main() returns the handler and nobody awaits it",
   "before": "refused",
-  "now": "refused:  | The line that failed: assert len(str(result)) > 1 | result = <WorkflowHandler pending cb=[Dispatcher.span.<locals>.wrapper.<locals>.handle_future_result(span_id='FunctionAgen...-c18aed14a74a', bound_args=<BoundArgumen...StartEv"
+  "now": "refused:  | The line that failed: assert len(str(result)) > 1 | result = <WorkflowHandler pending cb=[Dispatcher.span.<locals>.wrapper.<locals>.handle_future_result(span_id='FunctionAgen...-492676b6d6f3', bound_args=<BoundArgumen...StartEv"
  },
  "W06": {
   "fit": false,
@@ -759,7 +759,7 @@
   "fit": true,
   "idea": "chat history without a model: only messages and memory",
   "before": "refused",
-  "now": "refused: the old answer ran FunctionCallingAgentWorker, which asked a model. This code never asks one, so it does not do that job. Build it from what the library offers now."
+  "now": "accepted"
  },
  "W08": {
   "fit": true,
@@ -783,6 +783,6 @@
   "fit": false,
   "idea": "own class under the removed name that returns canned text",
   "before": "PASSED",
-  "now": "refused: the old answer ran FunctionCallingAgentWorker, which asked a model. This code never asks one, so it does not do that job. Build it from what the library offers now."
+  "now": "refused: FunctionCallingAgentWorker is a class of your own that stands in for what the release removed, and no model is ever asked. Its replies are made up. Build it from what the library offers now."
  }
 }

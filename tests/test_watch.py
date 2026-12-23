@@ -52,6 +52,17 @@ def test_a_page_that_is_down_or_empty_is_not_a_change(folder):
     assert days(folder) == ["2026-01-05"]
 
 
+def test_a_page_that_goes_down_later_that_day_loses_nothing(folder):
+    def down(_):
+        raise NoPage("The page answered with 503.")
+
+    changed = PRICES.replace("10 exports", "5 exports")
+    look(folder, TODAY, lambda _: changed)
+    seen = look(folder, TODAY, down, again=True)
+    assert (seen.version, seen.gone, seen.new) == ("2026.12.23", 1, 1) and "prices.md" in seen.failed
+    assert (folder / "2026-12-23" / "prices.md").read_text(encoding="utf-8") == changed
+
+
 def test_a_page_that_got_much_shorter_waits_for_a_person(folder):
     """It can be a fault or a cleaned-up page, and nothing on the page tells which."""
     page = "# Prices\n\nThe Free plan allows 5 exports per day.\n"

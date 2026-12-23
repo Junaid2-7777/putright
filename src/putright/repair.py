@@ -21,7 +21,7 @@ from pydantic_ai.exceptions import (
 )
 from pydantic_ai.messages import ModelMessage, ToolReturnPart
 from pydantic_ai.tools import ToolDefinition
-from pydantic_ai.usage import UsageLimits
+from pydantic_ai.usage import RunUsage, UsageLimits
 
 from .lab import Lab, LabError
 from .message import around
@@ -34,7 +34,7 @@ from .settings import model
 from .snippets import code_blocks, imports
 from .tracing import span
 from .wheels import names_in
-from .wording import left_out, objections, packages
+from .wording import left_out, objections, only_filled, packages, pinned
 
 RULES = """You repair one answer that a support bot gave in the past. A new release of the library broke it.
 
@@ -61,7 +61,9 @@ HOW_IT_RUNS
 Keep what is theirs: the model provider and model name, server address, temperature, limits, data store and the parts of the job. Put it in `code`, or say
 in `lost` that it is gone and what to do instead. Never send code that is riskier than the old answer, such as running commands or
 model-written code without the limits it had. Return CannotRepair instead.
-`explanation` tells the person in one or two sentences what changed and what replaces it. Every name in it must exist.
+`explanation` tells the person in one or two sentences what changed and what replaces it. Every name in it must exist. Say only what you read in
+the source of these two releases. Do not guess at the cause of their problem, at what other versions, packages or services do, or at what is safe.
+Use their own model, prompt, tools and data store as plain names. Do not rebuild them from something simpler, and do not ask for a name they never used.
 Say plainly in `lost` what the person could do before and cannot do now. Leave it empty if nothing was lost."""
 
 HOW_IT_RUNS = """How your proof is run: setup + code + check, as one file, in a sealed container with the new release and no network. First a stand-in for
@@ -168,6 +170,7 @@ class Case:
     failed_tests: list[str] = field(default_factory=list)  # asserts that did not hold on the way
     dropped: list[str] = field(default_factory=list)  # those of them the accepted check no longer holds
     reminded: bool = False  # it was told once which of the person's settings are missing
+    tidied: bool = False  # it was told once which names in its code serve only the check
     left_out: list[str] = field(default_factory=list)  # settings that are still missing. The message lists them
     install: list[str] = field(default_factory=list)  # packages the person needs first
     need: Need | None = None  # what a good answer must do, written before the repair
@@ -402,9 +405,12 @@ def read_the_words(case: Case, output: Repaired | Answered) -> None:
     if case.left_out and not case.reminded:
         case.reminded = True
         wrong.append(f"the person's own code or the old answer had {', '.join(case.left_out)}. Keep them in `code`, or say in `lost` what happened to them")
+    if (idle := only_filled(output.code)) and not case.tidied:
+        case.tidied = True
+        wrong.append(f"`code` fills {', '.join(idle)} and never uses it, so it is there only for the check. Take it out, and test what the library gave back, such as the tool calls in the result")
     if wrong:
         raise Rejected("The code runs. The words around it need work, so send all of it again with these put right: " + "; ".join(wrong) + ".", tested=True)
-    case.install, _ = packages(output.code, known, case.after, case.released)
+    case.install = pinned(packages(output.code, known, case.after, case.released)[0], case.after)
 
 
 def briefing(case: Case) -> str:
@@ -509,7 +515,7 @@ async def _converse(case: Case, model_name: str) -> Outcome:
             f"You then sent a repair and it ran, but {case.objector} says it is not good enough.\n<your_repair>\n{case.sent_back}\n</your_repair>\n<objection>\n{case.objection}\n</objection>\n"
             "Use what you have already read. Submit a repair that puts this right and passes the gate. If this release cannot do it, return CannotRepair and say so."
         )  # fmt: skip
-    limits = UsageLimits(request_limit=16, tool_calls_limit=40, total_tokens_limit=600_000)
+    limits, spent = UsageLimits(request_limit=16, tool_calls_limit=40, total_tokens_limit=600_000), RunUsage()
     try:
         with span("repair agent", "AGENT", prompt or "(goes on where the connection dropped)") as s:
             if case.branch:
@@ -518,11 +524,11 @@ async def _converse(case: Case, model_name: str) -> Outcome:
                 case.log.append(entry)
                 if case.watch:
                     case.watch(entry)
-            run = await build(case.after, model_name).run(prompt, message_history=history, deps=case, usage_limits=limits)
+            run = await build(case.after, model_name).run(prompt, message_history=history, deps=case, usage_limits=limits, usage=spent)
             s.output(run.output.model_dump())
     except (UnexpectedModelBehavior, UsageLimitExceeded, Stuck) as stop:
         why = CannotRepair(reason=STOPPED.get(type(stop), STOPPED[None]))
-        return Outcome("needs a person", why, None, case.log, round(time.time() - began, 1), 0)
+        return Outcome("needs a person", why, None, case.log, round(time.time() - began, 1), spent.total_tokens)
     done = isinstance(run.output, Repaired) and case.proof is not None
     return Outcome("repaired" if done else "needs a person", run.output, case.proof if done else None, case.log, round(time.time() - began, 1), run.usage.total_tokens, case.install, case.left_out, case.dropped, list(case.after.added))
 
@@ -569,19 +575,19 @@ async def _answer(case: Case, question: str, lab: Lab, model_name: str) -> Outco
         prompt += "<proven_repairs>\n" + "\n\n".join(f"{p['removed']}:\n{p['code'][:2500]}" for p in case.proven_before) + "\n</proven_repairs>"
     if case.objection:
         prompt += f"\n\n<objection>\n{case.objection}\n</objection>\nAnswer so that this is put right."
-    limits = UsageLimits(request_limit=16, tool_calls_limit=40, total_tokens_limit=500_000)
+    limits, spent = UsageLimits(request_limit=16, tool_calls_limit=40, total_tokens_limit=500_000), RunUsage()
     try:
         with span("answer agent", "AGENT", question) as s:
             agent = build(lab, model_name, answering=True)
             try:
-                run = await agent.run(prompt, deps=case, usage_limits=limits)
+                run = await agent.run(prompt, deps=case, usage_limits=limits, usage=spent)
             except DROPPED:
                 stopped = await asyncio.to_thread(where_it_stopped)
-                run = await agent.run(None if stopped else prompt, message_history=as_history(stopped.messages) if stopped else None, deps=case, usage_limits=limits)
+                run = await agent.run(None if stopped else prompt, message_history=as_history(stopped.messages) if stopped else None, deps=case, usage_limits=limits, usage=spent)
             s.output(run.output.model_dump())
     except DROPPED:
-        return Outcome("not answered", CannotAnswer(off_topic=False, reason=STOPPED[ModelConnectionError]), None, case.log, round(time.time() - began, 1), 0)
+        return Outcome("not answered", CannotAnswer(off_topic=False, reason=STOPPED[ModelConnectionError]), None, case.log, round(time.time() - began, 1), spent.total_tokens)
     except (UnexpectedModelBehavior, UsageLimitExceeded, Stuck) as stop:
-        return Outcome("not answered", CannotAnswer(off_topic=False, reason=STOPPED.get(type(stop), STOPPED[None])), None, case.log, round(time.time() - began, 1), 0)
+        return Outcome("not answered", CannotAnswer(off_topic=False, reason=STOPPED.get(type(stop), STOPPED[None])), None, case.log, round(time.time() - began, 1), spent.total_tokens)
     done = isinstance(run.output, Answered) and case.proof is not None
     return Outcome("answered" if done else "not answered", run.output, case.proof if done else None, case.log, round(time.time() - began, 1), run.usage.total_tokens, case.install, case.left_out, case.dropped, list(case.after.added))

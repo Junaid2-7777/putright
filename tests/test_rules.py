@@ -18,7 +18,7 @@ from putright.proof import Rejected, prove
 from putright.rewrite import apply
 from putright.snippets import answer_imports, imports
 from putright.store import Store
-from putright.wording import left_out, objections
+from putright.wording import left_out, objections, pinned
 
 TODAY = date(2025, 7, 30)
 
@@ -38,6 +38,8 @@ def test_who_hears_about_it(change, action):
 
 def test_the_reason_says_when_in_plain_words():
     assert decide(status="broken", repaired=True, answered=date(2026, 12, 22), today=date(2026, 12, 22), thread_open=True, same_for_them="Still 400 ms.") == Decision(QUIET, "The page changed, but not for this person. Still 400 ms.")
+    over = lambda **more: decide(status="broken", repaired=False, taken_back=True, answered=date(2025, 1, 28), today=date(2026, 12, 23), thread_open=True, **more).action  # noqa: E731
+    assert over() == TELL and over(only_a_past_day=True) == QUIET
     said = lambda day: decide(status="broken", repaired=True, answered=date(2026, 12, day), today=date(2026, 12, 22), thread_open=True).reason  # noqa: E731
     assert "from today" in said(22) and "from 1 day ago" in said(21) and "from 5 days ago" in said(17)
     assert "from today" in said(23)  # a visitor whose clock is ahead
@@ -308,12 +310,37 @@ def test_the_message_says_what_to_bring_install_and_change():
 
     llm = SimpleNamespace(name="llm", how="from lib.llms.groq import Groq\nllm = Groq(model='x')")
     notes = SimpleNamespace(name="notes", how="your own list of texts")
-    proof = SimpleNamespace(expects=["llm", "notes"], files=["policy.txt"], not_run=["raise ValueError(x)"])
+    proof = SimpleNamespace(expects=["llm", "notes"], files=["policy.txt"], not_run=["raise ValueError(x)"], unverified=["claude-old"])
     out = SimpleNamespace(proof=proof, result=SimpleNamespace(supply=[llm, notes], code="asyncio.run(main())"), install=["lib-extra"], left_out=["api_base"])
     text = rewritten("lib", "2", "Moved.", "", "run(llm, notes)", "1 May 2025", around(out), 2)
     for part in ("from your own project: `llm`, `notes`.", "llm = Groq(model='x')", "- `notes`: your own list of texts", "pip install lib-extra", "Not carried over from your code: `api_base`", "In a notebook", "real replies", "The code reads `policy.txt`", "did not reach this line: `raise ValueError(x)`"):
         assert part in text
     assert "own project" not in rewritten("lib", "2", "Moved.", "", "run()", "1 May 2025")
+    assert "still offers `claude-old`" in text and "Careful" not in text
+    out.result.code = "tools = PythonREPLTool()"
+    assert "Careful: `PythonREPLTool` runs code that an AI model writes" in "\n".join(around(out))
+    assert "5 of the 9 replies came from a real AI model" in rewritten("lib", "2", "Moved.", "", "run()", "1 May 2025", (), 5, 9)
+
+
+def test_a_list_kept_only_for_the_check_is_noticed():
+    from putright.wording import only_filled
+
+    tool = "def look(x):\n    calls.append(x)\n    return x\n"
+    assert only_filled("calls = []\n" + tool) == ["calls"] and only_filled("seen = {}\nseen['a'] = 1") == ["seen"]
+    assert only_filled("calls = []\n" + tool + "print(calls)") == [] and only_filled("rows = []\nfor r in x:\n    rows.append(r)\nshow(rows)") == []
+
+
+def test_packages_are_installed_at_the_versions_that_were_tested():
+    lab = FakeLab()
+    lab.package, lab.versions = "lib-core", lambda names: {"lib-core": "2.0", "lib-openai": "0.5"}
+    assert pinned(["lib-openai", "lib-unknown"], lab) == ["lib-core==2.0", "lib-openai==0.5", "lib-unknown"]
+    assert pinned([], lab) == []
+
+
+def test_code_that_runs_a_models_code_is_not_called_safe():
+    ask = lambda words, code: objections(words, "", code, {}, [], "", FakeLab(), FakeLab(), "2025-01-01")  # noqa: E731
+    assert "'sandbox'" in ask("The agent now runs its code in a sandbox made by lib.core.", "tool = CodeInterpreterToolSpec()")[0]
+    assert ask("The agent now runs its code in a sandbox made by lib.core.", GOOD) == []
 
 
 def test_settings_that_vanish_are_noticed():

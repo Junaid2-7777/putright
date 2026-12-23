@@ -14,6 +14,8 @@ EMPTY_TALK = re.compile(r"\bplaceholder\b|\blorem\b|\bTODO\b|\btbd\b", re.I)
 # Settings that decide where the person's data goes, what it costs, or how hard their code works.
 WATCHED = {"api_base", "base_url", "openai_api_base", "azure_endpoint", "azure_deployment", "deployment_name", "deployment_id", "api_version", "engine", "temperature", "max_tokens",
            "num_workers", "max_workers", "workers", "max_concurrency", "similarity_top_k", "top_k", "top_n", "k", "persist_dir", "persist_directory", "collection_name", "token_limit"}  # fmt: skip
+RUNS_MODEL_CODE = re.compile(r"\b\w*(?:CodeInterpreter|PythonREPL|PythonAstREPL|CodeAct|PandasQueryEngine|PandasInstructionParser|create_pandas_dataframe_agent|CodeExecut)\w*")
+SAFE_TALK = re.compile(r"\b(?:sandbox\w*|securely|safely|secure|safe|isolated)\b", re.I)
 ANY_FENCE = re.compile(r"```[^\n]*\n(.*?)```", re.S)
 
 
@@ -59,6 +61,14 @@ def unknown_names(text: str, known: str, before: Lab, after: Lab) -> list[str]:
     return wrong
 
 
+def pinned(wanted: list[str], after: Lab) -> list[str]:
+    """The same packages at the versions the lab tested, with the library itself. Newer ones often ask for a newer library, and then the tested code can fail."""
+    if not wanted:
+        return []
+    here = after.versions([*wanted, after.package])
+    return [f"{p}=={here[p]}" if p in here else p for p in dict.fromkeys([after.package, *wanted])]
+
+
 def packages(code: str, before_text: str, after: Lab, released: str) -> tuple[list[str], list[str]]:
     """(packages to install first, imports that lead nowhere). A package the person's code already imported is not listed."""
     modules = sorted({n.module for n in ast.walk(ast.parse(code)) if isinstance(n, ast.ImportFrom) and n.module and not n.level} | {a.name for n in ast.walk(ast.parse(code)) if isinstance(n, ast.Import) for a in n.names})
@@ -76,6 +86,28 @@ def packages(code: str, before_text: str, after: Lab, released: str) -> tuple[li
     return list(found), nowhere
 
 
+def only_filled(code: str) -> list[str]:
+    """Lists and dicts the code fills and never looks at. They were put there for the check, and the person has no use for them."""
+    tree, filled, used = ast.parse(code), set(), set()
+    kept = {t.id for n in tree.body if isinstance(n, (ast.Assign, ast.AnnAssign)) and isinstance(n.value, (ast.List, ast.Dict)) and not (getattr(n.value, "elts", None) or getattr(n.value, "keys", None))
+            for t in (n.targets if isinstance(n, ast.Assign) else [n.target]) if isinstance(t, ast.Name)}  # fmt: skip
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Expr) and isinstance(n.value, ast.Call) and isinstance(f := n.value.func, ast.Attribute) and f.attr in ("append", "extend", "add", "update") and isinstance(f.value, ast.Name):
+            filled.add(id(f.value))
+        elif isinstance(n, ast.Assign):
+            filled |= {id(t.value) for t in n.targets if isinstance(t, ast.Subscript) and isinstance(t.value, ast.Name)}
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and id(n) not in filled:
+            used.add(n.id)
+    return sorted(kept - used)
+
+
+def runs_model_code(code: str) -> str:
+    """The part of this code that runs programs an AI model wrote. "" if there is none."""
+    found = RUNS_MODEL_CODE.search(code)
+    return found[0] if found else ""
+
+
 def objections(explanation: str, lost: str, code: str, supply: dict[str, str], expects: list[str], known: str, before: Lab, after: Lab, released: str) -> list[str]:
     """What is wrong with the words, as notes to the agent."""
     out, words = [], f"{explanation}\n{lost}"
@@ -86,6 +118,8 @@ def objections(explanation: str, lost: str, code: str, supply: dict[str, str], e
     if re.search(r"https?://|www\.|\bpip3? install\b", words):
         out.append("the text holds a link or an install command. Leave both out: the message adds the packages to install by itself, from published data")
     comments = "\n".join(re.findall(r"#.*", code))
+    if (part := runs_model_code(code)) and (claim := SAFE_TALK.search(f"{words}\n{comments}")):
+        out.append(f"the text says {claim[0]!r}, but {part} runs code that a model wrote. Unless you have read in its source that it is kept apart from the person's machine, do not call it safe")
     if wrong := unknown_names(f"{words}\n{comments}", known, before, after):
         out.append(f"the text names {', '.join(wrong)}, which exists in neither release")
     if bare := [n for n in expects if len(supply.get(n, "").strip()) < 8]:

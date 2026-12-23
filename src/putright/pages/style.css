@@ -68,6 +68,7 @@ pre .fresh{background:#1c2f63;box-shadow:inset 4px 0 #86a0ff;color:#e6ecff}
 .slip-top .row b{color:var(--pen);font-size:17px}
 .slip h3{font-size:clamp(21px,2.6vw,29px);letter-spacing:-.018em;font-weight:650;max-width:26em}
 .slip>.prose{padding:22px 24px 24px}
+.slip .lead{font-size:clamp(18px,2vw,21px);line-height:1.4;font-weight:600;max-width:40em}
 .swap{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:10px 20px;align-items:baseline;margin-top:4px}
 .swap dt{font-size:15px;color:var(--soft)}
 .swap .names{font-size:clamp(17px,2vw,22px)}
@@ -78,6 +79,10 @@ pre .fresh{background:#1c2f63;box-shadow:inset 4px 0 #86a0ff;color:#e6ecff}
 /* question page */
 .ask main{max-width:920px;margin:0 auto;padding:32px 20px 96px;display:grid;gap:32px;grid-template-columns:minmax(0,1fr)}
 .opening h1{font-size:clamp(26px,4.2vw,36px);line-height:1.15;letter-spacing:-.025em;font-weight:650}
+.shown{display:grid;gap:14px}
+.shown p{font-size:18px;color:var(--soft);max-width:44em}
+a.button{display:inline-block;padding:10px 20px;border-radius:4px;background:var(--pen);color:#fff;font-weight:600;font-size:16px;text-decoration:none}
+a.button:hover{background:#0c2aa8}
 .ask .opening{margin-top:clamp(0px,5vh,56px)}
 .ask form{display:grid;gap:10px}
 .ask form label{font-weight:600}
@@ -197,6 +202,9 @@ progress::-moz-progress-bar{background:var(--pen)}
 .panel .slip>.prose{padding:16px 18px 18px}
 .panel .slip .names{font-size:16px}
 .bring{font-weight:600}
+.recorded{background:var(--pen-wash);border:1px solid var(--pen);border-radius:6px;padding:12px 16px;font-size:15px;max-width:none}
+.recorded p+label{display:inline-block;margin-top:10px}
+.recorded select{max-width:100%}
 .warning{border:2px solid var(--red);background:var(--red-wash);border-radius:6px;padding:16px 18px;display:grid;gap:10px;min-width:0}
 .can{display:grid;gap:12px;background:var(--amber-wash);border-radius:6px;padding:18px 20px}
 .can ul{padding-left:20px;display:grid;gap:4px}
@@ -219,6 +227,12 @@ progress::-moz-progress-bar{background:var(--pen)}
 .run i.tool{background:#7f95a5}
 .run i.gate{background:var(--ink)}
 .run i.judge{background:#d58a1a}
+.run i.evals{background:#2f8f6b}
+.evals{display:grid;gap:6px}
+.evals p{display:grid;grid-template-columns:2.4em minmax(0,1fr);column-gap:10px;align-items:baseline}
+.evals b{font-variant-numeric:tabular-nums}
+.evals .low b{color:#8a5300}
+.evals .note{grid-column:2}
 .run i.run{background:var(--rest)}
 .run .bad .step{color:var(--red);font-weight:600}
 .run .took,.run .used{text-align:right;font-variant-numeric:tabular-nums;color:var(--soft)}

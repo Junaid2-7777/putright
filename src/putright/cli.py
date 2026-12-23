@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import json
 import os
 import shutil
@@ -23,6 +24,23 @@ def lab(package: str, version: str, also: tuple[str, ...] = ()) -> Lab:
     if package == "langchain":
         extras = ("langchain-community", "langchain-classic") if version.startswith("1.") else ("langchain-community",)
     return Lab(package, IMPORT_ROOTS.get(package, package.replace("-", "_")), version, (*extras, *also)).ready()
+
+
+def run(app, host: str, port: int, say: str) -> None:
+    """Serve, and give out the addresses only once they answer."""
+    import uvicorn
+
+    class Server(uvicorn.Server):
+        async def startup(self, sockets=None) -> None:
+            await super().startup(sockets=sockets)
+            if self.started:
+                print(say, flush=True)
+
+    server = Server(uvicorn.Config(app, host=host, port=port, log_level="warning"))
+    with contextlib.suppress(KeyboardInterrupt):
+        server.run()
+    if not server.started:
+        raise SystemExit(3)
 
 
 def main() -> None:
@@ -49,6 +67,8 @@ def main() -> None:
     page.add_argument("--no-history", action="store_true", help="start with an empty ledger")
     show = commands.add_parser("demo", help="open a recorded run on the desk. Needs no key and no Docker")
     show.add_argument("--port", type=int, default=8017)
+    show.add_argument("--host", default="127.0.0.1")
+    show.add_argument("--public", action="store_true", help="for a public address: every browser gets a copy of its own and may be the operator in it")
     new = commands.add_parser("new", help="set up a service of your own from the addresses of its live pages")
     new.add_argument("folder", type=Path)
     new.add_argument("--name", required=True, help="what the service is called on the desk")
@@ -86,20 +106,20 @@ def main() -> None:
         print(f"Change them in {args.folder / 'service.json'}. Then:\n  putright serve --pages {args.folder} --look-every 6")
 
     if args.command == "demo":
-        import uvicorn
+        what = "A recorded run: 24 made-up answers met Docker's real page of January 2025, then the one of 23 December 2026. No model is asked now."
+        if args.public:
+            from .showcase import Showcase
 
+            return run(Showcase(ROOT / "data" / "demo.db", ROOT / "data" / "demo-traces.jsonl"), args.host, args.port, f"{what}\nEvery browser gets its own copy: http://{args.host}:{args.port}/")
         from .web import create
 
         copy = ROOT / ".cache" / "demo.db"
         copy.parent.mkdir(exist_ok=True)
         shutil.copyfile(ROOT / "data" / "demo.db", copy)  # so that every start shows the same
-        app = create(copy, library="docker-hub", traces=ROOT / "data" / "demo-traces.jsonl")
-        print(f"A recorded run: 24 made-up answers against three real versions of Docker's pages. No model is asked.\nDesk  http://127.0.0.1:{args.port}/desk?key={app.state.desk_key}", flush=True)
-        uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
+        app = create(copy, library="demo", traces=ROOT / "data" / "demo-traces.jsonl", recorded=True)
+        run(app, args.host, args.port, f"{what}\nDesk  http://{args.host}:{args.port}/desk?key={app.state.desk_key}")
 
     if args.command == "serve":
-        import uvicorn
-
         if args.trajectdb:
             os.environ["TRAJECTDB_URL"] = args.trajectdb
 
@@ -115,8 +135,7 @@ def main() -> None:
             args.library = args.pages.resolve().name
             LIBRARIES[args.library] = from_pages(args.pages)
         app = create(args.db, history=not args.no_history, library=args.library, answers=args.answers, look_every=args.look_every, open_desk=args.open_desk)
-        print(f"Questions  http://{args.host}:{args.port}/\nDesk       http://{args.host}:{args.port}/desk?key={app.state.desk_key}\nThe desk link is for the operator only.\nYour bot   POST http://{args.host}:{args.port}/api/answers with the header x-bot-key: {app.state.bot_key}", flush=True)
-        uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
+        run(app, args.host, args.port, f"Questions  http://{args.host}:{args.port}/\nDesk       http://{args.host}:{args.port}/desk?key={app.state.desk_key}\nThe desk link is for the operator only.\nYour bot   POST http://{args.host}:{args.port}/api/answers with the header x-bot-key: {app.state.bot_key}")
 
     if args.command == "replay":
         answers = [a for path in args.answers for a in load(path)]

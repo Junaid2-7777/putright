@@ -25,7 +25,7 @@ from putright.tracing import start
 name = sys.argv[1]
 about = LIBRARIES.get(name) or from_pages(Path("data/pages") / name)
 questions = json.loads((about.pages / "questions.json").read_text(encoding="utf-8"))["questions"]
-versions = list(about.releases)[: 1 + max(len(q["then"]) for q in questions)]  # the ones for which an outcome was written down
+versions = list(about.releases)[: 1 + max(len(q.get("then", [])) for q in questions)]  # the ones for which an outcome was written down
 holds = lambda text, says: all(re.search(p, text, re.I) for p in says or [])  # noqa: E731
 
 

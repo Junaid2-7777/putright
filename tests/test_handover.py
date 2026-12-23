@@ -4,6 +4,7 @@ import json
 import threading
 import time
 from datetime import date, timedelta
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -35,7 +36,7 @@ def folder(tmp_path, monkeypatch):
     (folder / "service.json").write_text(json.dumps({"name": "Exporter", "sources": {"prices.md": "https://example.com/prices"}, "words": {"plans": ["Free", "Pro"], "counted": {"export": "exports?"}}}), encoding="utf-8")
     monkeypatch.setattr(web, "start_tracing", lambda: "nowhere")
 
-    async def correct(answer, check, gone, after, on, published, watch=None, note="", told_before=False):
+    async def correct(answer, check, gone, after, on, published, watch=None, note="", last_told=""):
         said = next(s for s in after.statements() if "exports" in s.text)
         lines = [{"page": said.page, "under": said.under, "text": said.text}]
         message = facts.corrected(facts.Said(facts.Stated(answer=said.text, because=[1], changed="The number."), lines, None, [], 1, 1), gone, on, published, check.get("standing") == tie.WRONG, bool(check.get("before_the_pages")))
@@ -114,6 +115,58 @@ def test_an_answer_from_before_the_first_page_we_hold_is_not_called_wrong(desk):
         message = client.store.one("select message from repairs")["message"]
         assert "does not match the page." in message and "wrong" not in message
         assert facts.answer_in(message) == "The Free plan allows 10 exports per day."
+
+
+def test_an_answer_from_the_day_of_the_change_is_not_called_wrong(desk):
+    """Nobody knows the hour. The morning answer was right when it was given."""
+    with desk(on="2026.6.1") as client:
+        client.post("/api/answers", json=[given(10, "morning", "2026-06-01"), given(5, "evening", "2026-06-01")]).raise_for_status()
+        quiet(client)
+        assert statuses(client) == {"morning": "broken", "evening": "fine"}
+        assert "is out of date." in client.store.one("select message from repairs")["message"]
+
+
+def test_a_file_without_names_may_grow_at_the_top(desk, tmp_path):
+    file, line = tmp_path / "past.csv", "How many exports{}?,The Free plan allows 10 exports per day.,2026-01-06\n"
+    for rows in (line.format(1), line.format(2) + line.format(1), line.format(2) + line.format(1) + line.format(1)):
+        file.write_text("question,answer,date\n" + rows, encoding="utf-8")
+        with desk(answers=file) as client:
+            assert len(quiet(client)["cells"]) == rows.count("\n")
+    file.write_text("question,answer,date\nHow many?,Ten.\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="line 2"):
+        tie.read(file)
+    file.write_text("question,answer,date\nHow many?," + "x" * 200_000 + ",2026-01-06\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="cannot be read"):
+        tie.read(file)
+
+
+def test_a_long_answer_can_still_be_taken_back(desk):
+    with desk() as client:
+        client.post("/api/answers", json=[given(77)]).raise_for_status()
+        quiet(client)
+        repair = client.store.one("select id from repairs")["id"]
+        client.store.write("update repairs set message=code || ?", "x" * 15_000)
+        assert client.post(f"/api/approve/{repair}", json={"message": None}).json() == {"approval": "approved"}
+
+
+def test_a_correction_nobody_got_is_not_mistaken_for_the_answer(desk):
+    """The person still reads the first answer, so a test of the correction says nothing about it."""
+    with desk(on="2026.6.1") as client:
+        client.get("/")
+        who = client.get("/api/me").json() and web.hashlib.sha256(client.cookies["putright"].encode()).hexdigest()[:24]
+        client.store.add_answer(id="mine", source="live", person=f"visitor-{who}", question="How many?", body="Ten.", answered="2026-01-06", release="2026.1.5", check_kind="pages", check={"lines": []}, thread_open=True)
+        client.store.write("insert into results(answer,release,verdict,detail,at) values('mine','2026.6.1','fine','{}','x')")
+        assert client.get("/api/me").json()["answers"][0]["still_works_on"] == "2026.6.1"
+        client.store.write("update answers set original_body=body, original_release=release, body='Five.' where id='mine'")
+        assert client.get("/api/me").json()["answers"][0]["still_works_on"] == ""
+
+
+def test_a_report_on_an_older_page_is_refused(desk):
+    with desk(on="2026.6.1") as client:
+        client.get("/api/me")
+        who = web.hashlib.sha256(client.cookies["putright"].encode()).hexdigest()[:24]
+        client.store.add_answer(id="mine", source="live", person=f"visitor-{who}", question="How many?", body="Five.", answered="2026-07-01", release="2026.6.1", check_kind="pages", check={"lines": []}, thread_open=True)
+        assert client.post("/api/failed/mine", json={"note": "Not right.", "version": "2026.1.5"}).status_code == 400
 
 
 def test_an_answer_given_later_waits_for_its_version(desk, tmp_path):
@@ -247,6 +300,24 @@ def test_a_look_and_a_release_never_run_together(desk, folder, monkeypatch):
         time.sleep(0.1)
         assert client.post("/api/release", json={"version": "2026.6.1"}).status_code == 409
         looking.join()
+
+
+def test_the_example_bot_works(desk, monkeypatch):
+    import importlib.util
+
+    made = importlib.util.spec_from_file_location("your_bot", Path(__file__).parents[1] / "examples" / "your_bot.py")
+    bot, sent = importlib.util.module_from_spec(made), []
+    made.loader.exec_module(bot)
+    with desk(on="2026.6.1") as client:
+        monkeypatch.setattr(bot, "putright", client)
+        for _ in range(2):
+            bot.remember("user-42", "How many exports?", "The Free plan allows 77 exports per day.")
+        quiet(client)
+        assert bot.deliver(lambda *given: sent.append(given)) == 0 and not sent, "nothing goes out before somebody approves it"
+        client.post(f"/api/approve/{client.store.one('select id from repairs')['id']}", json={}).raise_for_status()
+        last = bot.deliver(lambda *given: sent.append(given))
+        assert len(sent) == 1 and sent[0][0] == "user-42" and "5 exports" in sent[0][1]
+        assert bot.deliver(lambda *given: sent.append(given), last) == last and len(sent) == 1
 
 
 def test_a_hand_over_with_odd_input(desk):

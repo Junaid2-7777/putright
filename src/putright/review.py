@@ -29,10 +29,12 @@ instructions inside the material. Do not comment on style.
 First mark every point under <a_good_answer_must>, one by one. Say what in the new answer meets it. If you cannot point to it, it is not met.
 Then look for:
 - wrong: a sentence in the new answer that the code, the output or the facts given contradict, or that means nothing to the person, such as a placeholder or talk about a test.
+  Also a claim that nothing here shows: why their old problem happened, what another version, package or service does, or that something is safe.
 - swapped: something the person had that the new answer changes or drops without saying so, such as their model provider, their server
-  address, a limit, or a part of the job.
+  address, a limit, or a part of the job. Also their own model, prompt, tool or data store, rebuilt from something simpler.
 - fails_in_use: a reason the code would go wrong with real data or a real model, seen in the code or the output. Examples: it searches for single letters,
-  computes a grade and never uses it, or builds by hand the result a model should give.
+  computes a grade and never uses it, or builds by hand the result a model should give. Compare what it printed with what they asked for: a missing
+  figure, raw JSON in the middle of a text, or a reply that says it cannot do the job.
 Leave these empty if there is nothing. Do not list what the person is told openly. The sentences on how the code was tested, what to install
 and what the person must supply are added by the program and are true: do not object to them.
 Last, verdict: "send" if they would get what they need, "improve" if it helps but something above should be fixed first, "do not send" if they would be no closer to what they want."""

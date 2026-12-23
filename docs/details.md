@@ -1,6 +1,6 @@
 # Details
 
-What each part does, how we tested it, and what did not work. Every number names its file in [`evidence/`](../evidence/).
+What each part does, how we tested it, and what did not work. Numbers name their file in [`evidence/`](../evidence/). A few were only read off a run and have no file; those rows say so.
 
 ## The loop, step by step
 
@@ -31,6 +31,22 @@ It takes an answer apart, clause by clause. Each number needs a line about the s
 
 Pages are cut into statements first: a sentence group, a bullet with its heading, or a table row with its column names. A condition above a list belongs to every item of the list.
 
+**Then a second model reads the answer that passed,** next to the same lines. It may object, and the agent tries again with its objection. On attacks nobody had seen, the gate alone stopped 24 of 36 false answers, the second model alone 35, and both together all 36. So on that set the second model did more than the rules. We keep both, because each stops something the other lets through, and because a rule gives the same verdict every time.
+
+## When nothing can be proven
+
+The agent may say that the page no longer settles a question. Then the old answer is taken back, in words that no model wrote. The message quotes the old answer and the lines that are gone, says that nothing replaces them, asks the person not to rely on the old answer, and links the pages so they can look for themselves. An operator approves this too.
+
+A person decides instead if the agent ran out of tries, if two lines of the page disagree, or if the second model objected and the next try did not settle it. An answer with an open objection never leaves.
+
+The counts move by one or two when the same run is recorded again, because a model looks for the lines an old answer stands on. In the recording before this one 4 answers were not settled and 19 broke, now it is 5 and 18. The one that moved was left open. No answer was judged wrong in one recording and right in the other.
+
+Three smaller rules came out of reading our own recorded runs:
+
+- **An old plan needs a line about old plans.** "Is my old Pro plan still 5000 pulls a day?" cannot be answered from a line about today's Pro.
+- **A day that has passed is not worth a message.** If all the old answer said was "the limits start on 1 March 2025", it is taken back without telling anyone.
+- **Same day, benefit of the doubt.** An answer given on the day a page changed is compared with the page before the change, because nobody knows the hour.
+
 ## Reading the live pages
 
 `service.json` may say where the pages are. The desk has a button that reads them now, and `--look-every 6` does it every six hours and re-tests by itself. A page that is down, or comes back nearly empty, keeps its last copy: an outage never looks like a change. Nothing is sent without approval.
@@ -40,7 +56,7 @@ Pages are cut into statements first: a sentence group, a bullet with its heading
 A second model points at the lines an old answer stands on. It decides nothing:
 
 - **The page says it:** the gate finds every number, unit, name and day of the answer in those lines.
-- **Wrong from the start:** the gate finds another number, rate or day for the same thing in a line the model named.
+- **Wrong from the start:** the gate finds another number, rate or day for the same thing, or a line that says the opposite.
 - **Not settled:** everything else. A person should read it, and nobody is told anything.
 
 ## Who is told
@@ -62,9 +78,15 @@ This assumes that every repair is proven. Most corrections message nobody, and w
 | Does the agent beat its own model? | 13 held-back answers on LlamaIndex 0.13.0: 12 pass the gate, against 10 for the same model with one try, no tools and no gate. **Too few cases to call it a lead.** The difference that matters is that the model alone cannot say which 3 failed | `repairs-0.13.0-locked.json` |
 | Is a passed gate enough? | **No.** We read the first 17 repairs the agent made for LangChain, and 6 were not fit to send. They held test text or pretend parts. The gate now refuses those kinds | `live-run-langchain-1.0.0-first.json`, `live-run-langchain-1.0.0.json` |
 | Can the second model be trusted? | Shown 16 repairs next to somebody else's question, it refused 14. Shown 16 that match, it refused 2 | `second-model-check.json` |
-| Are finished repairs worth sending? | **Often not yet.** An AI reader judged 58: 15 fit, 29 weak, 14 unfit. That is why the second model now writes down what a good answer must do before a repair exists | in this table only, because the texts are from public threads |
+| Are finished repairs worth sending? | **Often not yet.** An AI reader judged 58: 15 fit, 29 weak, 14 unfit. That is why the second model now writes down what a good answer must do before a repair exists. On 12 repairs of the hardest cases, made after that, another reader found 3 fit, 6 weak and 3 unfit. **So rewriting code after a class is removed is the weak part of Putright, and moved imports and page answers are the strong part** | in this table only, because the texts are from public threads |
+| Can a false answer pass both the gate and the second model? | 60 answers written by an agent that did not know the rules, run once. 36 of 36 false ones stopped, 17 of 24 true ones passed. The needless refusals came from the gate; 6 of the 7 are gone since | `chain-attacks.json`, `fact-attacks-first.json` |
+| Does it work on a service we never tuned on? | Cloudflare Workers, two real versions of its pages, 16 questions and 20 old answers, run once. Questions: 14 of 16 right, and 26 of 28 outcomes as written down after the change. Both misses were messages nobody needed. Old answers: 13 of 20 as written down, 7 left open, none misjudged | `pages-cloudflare-workers-first.json`, `past-cloudflare-workers-first.json` |
+| Could a general "faithfulness" score do the gate's job? | **Not settled.** We ran `faithfulness` from Future AGI's `agent-learning-kit` on the same 60 answers without its optional language model. It then compares words: it let 15 of 36 false ones pass and refused 12 of 24 true ones. With the model it may do much better, and we have not tried that | `future-agi-scores.json` |
 | Is it better to go on from a recorded step than to start over? | 9 of 9 proven against 8 of 9. **No difference worth claiming.** We keep it because it also survives a dropped connection | `branching.json` |
 | Did anyone go back to these people? | By a generous count the bot corrected 1 of 620 threads, and a person 7 | `went-back.json`, `langchain-went-back.json` |
+| Do the traces show anything the desk does not? | Yes. On 3 of 3 code repairs the second model had given no opinion, because it used up its reply on thinking. The desk had shown nothing wrong. It now has a limit on thinking and one more try | read off the traces that day, no file |
+| Do evals on finished work find anything? | Yes. `contains_any` from the same kit showed that 2 of 14 messages of an earlier recording, and every first answer, did not say what was not checked. In the present recording 13 of 13 do | `future-agi-scores.json` |
+| What does a hostile tester find? | A second AI agent got the code and the job to break it. It proved 12 bugs with scripts. The worst: an answer the second model had objected to was still sent if the agent then stopped. All 12 are fixed and have a test | tests in `test_facts.py`, `test_handover.py`, `test_watch.py`, `test_onboard.py` |
 | Should an AI scanner sit in the gate? | We tried one on 84 real repairs. All of its findings were false alarms, for example `asyncio.run` as a shell command. **Not used** | in this table only |
 
 The held-back runs were made on earlier versions of the code, once each, after freezing it. Seven of the 13 answers share a thread with an answer we had used while building.

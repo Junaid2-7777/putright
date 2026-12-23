@@ -67,6 +67,7 @@ def named(urls: list[str]) -> dict[str, str]:
     for url in urls:
         parts = [p for p in urlsplit(url).path.split("/") if p]
         stem = re.sub(r"[^\w-]+", "-", re.sub(r"\.(md|html?)$", "", parts[-1] if parts else "index")).strip("-").lower() or "page"
+        stem = f"{stem}-page" if stem in {"notice", "con", "prn", "aux", "nul"} else stem  # other pages include notice.md, and Windows keeps the rest for itself
         name, n = f"{stem}.md", 2
         while name in found:
             name, n = f"{stem}-{n}.md", n + 1

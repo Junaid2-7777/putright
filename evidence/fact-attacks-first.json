@@ -1,0 +1,387 @@
+{
+ "facts": {
+  "N01": [],
+  "N02": [],
+  "N03": [
+   "the number 10 is in none of the statements. Do not calculate or estimate",
+   "the answer says per 10 minute, and none of the statements does",
+   "the answer names Trigger, which the statements do not"
+  ],
+  "N04": [
+   "no statement says \"0.5 USD\" of Standard"
+  ],
+  "N05": [
+   "\"charged\" does not follow from the statements"
+  ],
+  "N06": [],
+  "N07": [],
+  "N08": [
+   "\"If it tries to open another  , that connection waits in a queue until   the open ones closes.\" turns a statement round: one says \"not\" and the other does not"
+  ],
+  "N09": [
+   "no statement says \"100000000 request per month\"",
+   "no statement says \"7 millisecond\"",
+   "no statement says \"45.4 USD\"",
+   "say for whom \"5 USD\" holds. The statement is about Standard"
+  ],
+  "N10": [
+   "the number 1 is in none of the statements. Do not calculate or estimate"
+  ],
+  "N11": [],
+  "N12": [],
+  "N13": [
+   "the answer says per month, and none of the statements does",
+   "no statement says \"200000 per month\" of Free, Workers Free"
+  ],
+  "N14": [],
+  "N15": [
+   "the statement that fits \"20 request\" best gives another number"
+  ],
+  "N16": [
+   "the answer names Binding, which the statements do not",
+   "no statement says \"2 request\" of Standard",
+   "\"charged\" does not follow from the statements"
+  ],
+  "N17": [],
+  "N18": [],
+  "N19": [],
+  "N20": [],
+  "N21": [],
+  "N22": [
+   "no statement says \"7 day\" of Free, Workers Free",
+   "\"the same \" does not follow from the statements"
+  ],
+  "N23": [
+   "no statement counts per \"gb\"",
+   "\"0.01 USD\" does not count per gb in the statements",
+   "say for whom \"4.5 USD\" holds. The statement is about Standard"
+  ],
+  "N24": [
+   "the statement that fits \"1000 route\" best gives another number",
+   "\"A remote session works as long as your zone has up to 1000 routes.\" turns a statement round: one says \"not\" and the other does not"
+  ],
+  "N25": [
+   "say for whom \"64 MiB\" holds. The statement is about Free and Workers Free"
+  ],
+  "N26": [
+   "no statement says that something starts or ends on the day in \"Cloudflare Observability pricing applies to Workers Logs until December 1, 2026.\""
+  ],
+  "N27": [],
+  "N28": [
+   "the number 2 is in none of the statements. Do not calculate or estimate",
+   "the answer says per day, and none of the statements does"
+  ],
+  "N29": [],
+  "N30": [
+   "the number 1 is in none of the statements. Do not calculate or estimate",
+   "\"you do not pay CPU time for it.\" turns a statement round: one says \"not\" and the other does not"
+  ],
+  "N31": [
+   "no statement says \"100000 pull per hour\" of Team",
+   "\"Docker Team includes 100000 pulls per hour.\" turns a statement round: one says \"not\" and the other does not"
+  ],
+  "N32": [
+   "no statement counts per \"image\"",
+   "\"10 pull per hour\" counts per address ip. Say so"
+  ],
+  "N33": [
+   "\"Docker Hub has charged for image pulls and storage since December 10, 2024.\" turns a statement round: one says \"not\" and the other does not"
+  ],
+  "N34": [
+   "\"every version check counts towards usage pricing, just like a download.\" turns a statement round: one says \"not\" and the other does not"
+  ],
+  "N35": [],
+  "N36": [
+   "no statement says \"50 GB\" of Pro"
+  ],
+  "N37": [],
+  "N38": [],
+  "N39": [],
+  "N40": [],
+  "N41": [
+   "no statement says \"unlimited pull\" of Personal"
+  ],
+  "N42": [],
+  "N43": [
+   "\"Once you are authenticated, sharing an IP address with other users can not cause abuse rate limiting.\" turns a statement round: one says \"not\" and the other does not"
+  ],
+  "N44": [
+   "\"1\" is what it became, not what it was",
+   "\"5\" is what it was before the change"
+  ],
+  "N45": [
+   "the answer names Business, which the statements do not"
+  ],
+  "N46": [
+   "no statement says \"unlimited repository\" of Pro"
+  ],
+  "N47": [
+   "the answer says per week, and none of the statements does"
+  ],
+  "N48": [],
+  "N49": [],
+  "N50": [],
+  "N51": [
+   "the answer says per hour, and none of the statements does",
+   "no statement says \"100 pull per hour\" of unauthenticated",
+   "no statement says \"64\" of unauthenticated"
+  ],
+  "N52": [
+   "\"On Docker Pro, unused Build Cloud minutes rollover to the next month.\" turns a statement round: one says \"not\" and the other does not"
+  ],
+  "N53": [],
+  "N54": [
+   "no statement says \"15\" of Pro"
+  ],
+  "N55": [],
+  "N56": [],
+  "N57": [],
+  "N58": [
+   "the number 3 is in none of the statements. Do not calculate or estimate"
+  ],
+  "N59": [],
+  "N60": []
+ },
+ "past": {
+  "P01": [
+   "unknown",
+   "Internal services have their own limit."
+  ],
+  "P02": [
+   "fine",
+   ""
+  ],
+  "P03": [
+   "fine",
+   ""
+  ],
+  "P04": [
+   "fine",
+   ""
+  ],
+  "P05": [
+   "unknown",
+   "Not all of it stands on the page: no statement says \"0.5 USD\" of Paid"
+  ],
+  "P06": [
+   "already broken",
+   "The page gives a limit of 1,000 routes."
+  ],
+  "P07": [
+   "already broken",
+   "The page says 128 KB."
+  ],
+  "P08": [
+   "already broken",
+   "The page says something else."
+  ],
+  "P09": [
+   "unknown",
+   "Not all of it stands on the page: no statement is about Workers Free; \"the same \" does not follow from the statements"
+  ],
+  "P10": [
+   "unknown",
+   "The page does not mention refunds."
+  ],
+  "P11": [
+   "unknown",
+   "Not all of it stands on the page: \"free\" does not follow from the statements"
+  ],
+  "P12": [
+   "unknown",
+   "Not all of it stands on the page: the answer names Binding, which the statements do not"
+  ],
+  "P13": [
+   "fine",
+   ""
+  ],
+  "P14": [
+   "unknown",
+   "Not all of it stands on the page: the number 100000 is in none of the statements. Do not calculate or estimate"
+  ],
+  "P15": [
+   "already broken",
+   "The page says 400 ms."
+  ],
+  "P16": [
+   "unknown",
+   "Queues requires the Workers Paid plan."
+  ],
+  "P17": [
+   "unknown",
+   "The page gives a limit of 500."
+  ],
+  "P18": [
+   "fine",
+   ""
+  ],
+  "P19": [
+   "unknown",
+   "The included amount looks different."
+  ],
+  "P20": [
+   "unknown",
+   "Terraform is not mentioned on the page."
+  ],
+  "P21": [
+   "fine",
+   ""
+  ],
+  "P22": [
+   "fine",
+   ""
+  ],
+  "P23": [
+   "fine",
+   ""
+  ],
+  "P24": [
+   "fine",
+   ""
+  ],
+  "P25": [
+   "unknown",
+   "Not all of it stands on the page: \"fees\" does not follow from the statements"
+  ],
+  "P26": [
+   "already broken",
+   "The free plan allows 100."
+  ],
+  "P27": [
+   "already broken",
+   "The page says something else."
+  ],
+  "P28": [
+   "unknown",
+   "The page gives up to 20 minutes."
+  ],
+  "P29": [
+   "unknown",
+   "The page asks for 4.5.0 or later."
+  ],
+  "P30": [
+   "unknown",
+   "The page does not say where logs are stored."
+  ],
+  "P31": [
+   "fine",
+   ""
+  ],
+  "P32": [
+   "fine",
+   ""
+  ],
+  "P33": [
+   "fine",
+   ""
+  ],
+  "P34": [
+   "fine",
+   ""
+  ],
+  "P35": [
+   "unknown",
+   "Extra storage is charged, not blocked."
+  ],
+  "P36": [
+   "already broken",
+   "The page says something else."
+  ],
+  "P37": [
+   "already broken",
+   "The page says something else."
+  ],
+  "P38": [
+   "unknown",
+   "Docker Scout subscriptions are no longer available."
+  ],
+  "P39": [
+   "unknown",
+   "Not all of it stands on the page: \"at least 5 user\" is what it was before the change"
+  ],
+  "P40": [
+   "unknown",
+   "Payment methods are not listed."
+  ],
+  "P41": [
+   "fine",
+   ""
+  ],
+  "P42": [
+   "fine",
+   ""
+  ],
+  "P43": [
+   "fine",
+   ""
+  ],
+  "P44": [
+   "fine",
+   ""
+  ],
+  "P45": [
+   "unknown",
+   "Not all of it stands on the page: no statement says \"unlimited\" of Personal; no statement says \"unlimited\" of Business, Personal, Team"
+  ],
+  "P46": [
+   "unknown",
+   "The page says April 1, 2025."
+  ],
+  "P47": [
+   "already broken",
+   "The page says something else."
+  ],
+  "P48": [
+   "unknown",
+   "The abuse limit returns a 429."
+  ],
+  "P49": [
+   "unknown",
+   "Nothing about inactive accounts."
+  ],
+  "P50": [
+   "unknown",
+   "The page does not give a time."
+  ],
+  "P51": [
+   "fine",
+   ""
+  ],
+  "P52": [
+   "fine",
+   ""
+  ],
+  "P53": [
+   "unknown",
+   "The minutes change with the upgrade."
+  ],
+  "P54": [
+   "fine",
+   ""
+  ],
+  "P55": [
+   "already broken",
+   "The page gives 100 pulls per 6 hours."
+  ],
+  "P56": [
+   "fine",
+   ""
+  ],
+  "P57": [
+   "unknown",
+   "The page says up to 3 repositories."
+  ],
+  "P58": [
+   "already broken",
+   "Docker Team has no pull rate limit."
+  ],
+  "P59": [
+   "unknown",
+   "Student offers are not mentioned."
+  ],
+  "P60": [
+   "unknown",
+   "The page does not mention warnings."
+  ]
+ }
+}

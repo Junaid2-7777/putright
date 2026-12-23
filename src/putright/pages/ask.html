@@ -11,11 +11,20 @@
 <header>
   <a class="mark" href="/">Put<i>right</i></a>
   <span class="release" id="release"></span>
-  <nav><a href="/record">What releases break</a></nav>
+  <nav><a href="/desk" id="to-desk" hidden>Operator's desk</a><a href="/record">What releases break</a></nav>
 </header>
 <main>
   <section class="opening" id="opening">
     <h1>Ask about <span id="library">this library</span>.<br>If the answer stops being true, you will hear from us.</h1>
+  </section>
+  <section class="opening shown" id="shown" hidden>
+    <h1>A support bot gave <span id="gave"></span> answers.<br>Then Docker changed its page, and <span id="changed"></span> of them no longer held.</h1>
+    <p>The people are made up. The pages and the corrections are real. This copy is yours alone, so try it: approve a correction as the operator, then read it here as the person who asked.</p>
+    <p><a class="button" href="/desk">Open the operator's desk</a></p>
+  </section>
+  <section class="recorded" id="recorded" hidden>
+    <p><b>A recorded run.</b> No AI model is connected, so it takes no new questions. Choose one of the <span id="many"></span> made-up people to read what they read. A correction appears here once it is approved on <a href="/desk">the operator's desk</a>.</p>
+    <label for="who">You are looking as</label> <select id="who"></select>
   </section>
   <form id="form">
     <label for="q" id="ask">Your question</label>
@@ -55,8 +64,8 @@ function answerCard(a, isNew) {
   stay.type = 'checkbox'; stay.checked = !!a.stays_on_old
   stay.onchange = async () => { problem.textContent = ''; try { await send('/api/stay/' + a.id) } catch (e) { stay.checked = !stay.checked; problem.textContent = e.message } }
   label.append(stay, `I am staying on ${a.release}. Do not message me when a newer release breaks this.`)
-  foot.append(...(me.pages ? [] : [label]), problem, a.reported ? el('p', 'note', 'You said this did not work. We are testing it again, and a person will look at the result.') : reportForm(a))
-  box.append(text, foot); card.append(box)
+  foot.append(...(me.pages ? [] : [label]), problem, me.recorded ? '' : a.reported ? el('p', 'note', 'You said this did not work. We are testing it again, and a person will look at the result.') : reportForm(a))
+  box.append(text, ...(me.recorded ? [] : [foot])); card.append(box)
   return card
 }
 function reportForm(a) {
@@ -86,7 +95,13 @@ function waitingCard(j) {
   return card
 }
 async function refresh() {
-  me = await get('/api/me')
+  me = await get('/api/me' + location.search)
+  $('to-desk').hidden = !me.operator
+  if (me.recorded) {
+    $('shown').hidden = !me.own_copy; $('gave').textContent = $('many').textContent = me.people.length; $('changed').textContent = me.changed
+    $('recorded').hidden = false; $('form').hidden = true
+    if (!$('who').children.length) $('who').append(...me.people.map(p => { const o = el('option', '', `${p.person}: ${p.question}`); o.value = p.person; o.selected = p.person === me.who; return o }))
+  }
   $('release').textContent = me.package + ' ' + (me.pages ? dated(me.release) : me.release)
   if (!me.pages) $('now').textContent = me.release
   else {
@@ -123,6 +138,7 @@ $('form').onsubmit = async event => {
   try { await send('/api/ask', {question: $('q').value}); $('q').value = ''; await refresh() } catch (error) { $('problem').textContent = error.message }
   $('go').disabled = false
 }
+$('who').onchange = () => location.search = '?as=' + encodeURIComponent($('who').value)
 $('q').onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('form').requestSubmit() }
 loop(refresh, 1500)
 </script>

@@ -5,6 +5,7 @@ import ast
 from typing import TYPE_CHECKING
 
 from .moves import ADD_ON, Move
+from .wording import runs_model_code
 
 if TYPE_CHECKING:
     from .repair import Outcome
@@ -19,7 +20,7 @@ def moved(package: str, version: str, moves: list[Move], code: str, on: str, ran
     lines = [opening(package, version, on, again), "", "These imports moved:"]
     lines += [f"- `{m.old[1]}`: from `{m.old[0]}` to `{m.new[0]}`" for m in moves]
     only_read = any(m.found == ADD_ON for m in moves)
-    if packages := sorted({f"{m.package}" for m in moves if m.package}):
+    if packages := sorted({f"{m.package}=={m.package_version}" if m.package_version else m.package for m in moves if m.package}):
         lines += ["", f"Some now live in separate packages. Install them first: `pip install {' '.join(packages)}`"]
     checked = "I checked that the new imports exist" + (" (the ones in separate packages by reading the published package)" if only_read else "") + ". I did not run the rest of your code."
     if ran:
@@ -67,7 +68,11 @@ def around(out: Outcome) -> list[str]:
     if out.left_out:
         lines += ["", f"Not carried over from your code: {quoted(out.left_out)}. Add them back where you still need them."]
     if out.install:
-        lines += ["", f"Install first: `pip install {' '.join(out.install)}`"]
+        lines += ["", f"Install first, in the versions I tested: `pip install {' '.join(out.install)}`"]
+    if out.proof.unverified:
+        lines += ["", f"I could not check that a provider still offers {quoted(out.proof.unverified)}. If you already use a model that works, keep yours."]
+    if part := runs_model_code(out.result.code):
+        lines += ["", f"Careful: `{part}` runs code that an AI model writes. Use it only where that code can do no harm."]
     if out.proof.not_run:
         lines += ["", f"My test did not reach {'these lines' if len(out.proof.not_run) > 1 else 'this line'}: {quoted(out.proof.not_run[:4])}."]
     if "asyncio.run(main())" in out.result.code:
@@ -76,7 +81,9 @@ def around(out: Outcome) -> list[str]:
 
 
 def tested(version: str, real_replies: int, model_calls: int = 1) -> str:
-    model = " and real replies from an AI model, though not from yours" if real_replies else " and a stand-in for the AI model" if model_calls else ""
+    model = " and a stand-in for the AI model" if model_calls else ""
+    if real_replies:
+        model = " and real replies from an AI model, though not from yours" if real_replies >= model_calls else f". {real_replies} of the {model_calls} replies came from a real AI model, though not from yours, and the others were stand-ins"
     return f"I ran this on {version} with test data{model}. It has not been run with your data."
 
 

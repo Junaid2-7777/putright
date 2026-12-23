@@ -27,11 +27,15 @@ class Library:
     family: tuple[str, ...] = ()  # packages that belong to the library and are imported under their own name
     pages: Path | None = None  # set for a service whose published pages are the source, in place of a library
     names: Names = field(default_factory=Names)  # the words of that service
-    live: bool = False  # service.json says where its pages are on the web
+    where: tuple[str, ...] = ()  # the addresses of those pages, if service.json gives them
+
+    @property
+    def live(self) -> bool:
+        return bool(self.where)
 
     def lab(self, version: str) -> Lab | Pages:
         if self.pages:
-            return Pages(self.name, self.pages, version, self.names)
+            return Pages(self.name, self.pages, version, self.names, where=self.where)
         return Lab(self.package, self.root, version, (*self.add_ons, *self.add_ons_from.get(version, ())), self.family, self.model, self.embedder)
 
 
@@ -59,7 +63,8 @@ LIBRARIES = {
 def from_pages(folder: Path) -> Library:
     """Not code. The pages say what the limits are, and each version of the pages is a release."""
     about = service(folder)
-    return Library(about["name"], f"{about['name']}, pages of", "", (), about["releases"], about["example"], "", "", pages=folder, names=about["names"], live=about["live"])
+    return Library(about["name"], f"{about['name']}, pages of", "", (), about["releases"], about["example"], "", "", pages=folder, names=about["names"], where=about["where"])
 
 
 LIBRARIES["docker-hub"] = from_pages(ROOT / "data" / "pages" / "docker-hub")
+LIBRARIES["demo"] = from_pages(ROOT / "data" / "demo")  # the pages of the recorded run

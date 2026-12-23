@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic_ai.exceptions import ModelAPIError
 from pydantic_ai.messages import ModelResponse, ToolCallPart
 from pydantic_ai.models.function import FunctionModel
 
@@ -159,21 +160,60 @@ def test_a_second_correction_does_not_blame_the_first_answer():
     assert "later I corrected it" in facts.withdrawn("Old.", lines, "1 May 2025", "1 June 2025", earlier="told") and "It stood on this" not in facts.withdrawn("Old.", lines, "1 May 2025", "1 June 2025", earlier="quiet")
 
 
+def test_what_changed_may_name_the_old_rule():
+    say = lambda text: loose(facts.NOT_ANY_MORE.sub(" instead of ", text), [PERSONAL, "Docker Personal allows 200 pulls per day."])  # noqa: E731
+    assert not say("Docker Personal now allows 200 pulls per day, not 40 pulls per hour.")
+    assert say("Docker Personal now allows 200 pulls per day, not 50 pulls per hour.")
+
+
+def test_a_sentence_that_begins_with_no_is_not_turned_round():
+    line = "No charges on Docker Hub image pulls or storage will be incurred between December 10, 2024, and February 28, 2025."
+    assert not loose(line, [line]) and not loose("No. Docker Personal allows 40 pulls per hour.", [PERSONAL])
+    assert loose(line.replace("No charges", "Charges"), [line])
+
+
+def test_what_holds_for_a_plan_today_need_not_hold_for_an_old_one():
+    names = LIBRARIES["docker-hub"].names
+    ask = lambda question, *lines: facts.another_kind(question, lines, names)  # noqa: E731
+    assert ask("Is my old Docker Pro plan still 5000 pulls a day?", PRO) == "old Docker Pro plan"
+    assert not ask("Is my old Docker Pro plan still 5000 pulls a day?", PRO, "Legacy Docker Pro: 5000 image pulls per day.")
+    assert not ask("My old laptop uses Docker Pro. How often can I pull?", PRO) and not ask("How often can I pull with Docker Pro?", PRO)
+
+
+def test_a_day_that_has_passed_is_of_no_use_to_anyone():
+    on = facts.date(2026, 12, 23)
+    assert facts.names_only_past_days("The new Docker Hub plan limits take effect on March 1, 2025.", on)
+    assert not facts.names_only_past_days("The new limits take effect on March 1, 2027.", on) and not facts.names_only_past_days("Docker Pro includes 200 minutes.", on)
+    assert not facts.names_only_past_days("From March 1, 2025 you can pull 40 images per hour.", on)
+
+
+def test_a_note_on_what_changed_never_holds_up_a_good_answer(monkeypatch, pages):
+    """Refused once, then left out: the message shows the old lines and the new ones anyway."""
+    good = {"answer": "The Free plan allows 200 pulls per 6 hours.", "because": [1], "changed": "It was 70 pulls per hour."}
+    asked = script(monkeypatch, ("search", {"words": "free pulls"}), ("stated", good), marks=Marks(supported=True, answers_it=True))
+    gone = [{"page": "Limits", "under": "Pulls", "text": "The Free plan allows 40 pulls per hour."}]
+    row = asyncio.run(facts.correct({"question": "How many pulls are free?", "body": FREE["answer"]}, {"lines": gone}, gone, pages[1], "1 May 2025", "1 June 2025"))
+    assert row["status"] == "repaired" and len(asked) == 3 and "70" not in row["message"] and "What changed" not in row["message"]
+    assert answer_in(row["message"]) == good["answer"] and [s["step"] for s in row["steps"]] == ["search", "proof", "left out", "proof"]
+
+
 def test_a_line_from_a_page_without_a_name_starts_with_its_heading():
     assert facts.quoted([{"page": "", "under": "Pulls", "text": "Ten."}, {"page": "", "under": "", "text": "Two."}]) == "> Pulls: Ten.\n>\n> Two."
 
 
 def script(monkeypatch, *calls, marks=None):
-    """The page agent replies with these calls, in order, and the last one repeats. The second model gives these marks."""
+    """The page agent replies with these calls, in order, and the last one repeats. The second model gives these marks, or in order if it is a list."""
     asked = []
 
     def respond(messages, info):
         name, arguments = calls[min(len(asked), len(calls) - 1)]
         asked.append(name)
+        if name == "down":
+            raise ModelAPIError("model", "down")
         return ModelResponse(parts=[ToolCallPart(name, arguments)])
 
     async def second(*_):
-        return marks
+        return marks.pop(0) if isinstance(marks, list) else marks
 
     monkeypatch.setattr(facts, "model", lambda _="": FunctionModel(respond))
     monkeypatch.setattr(facts, "mark", second)
@@ -200,6 +240,43 @@ def test_pages_that_contradict_each_other_go_to_a_person(monkeypatch, pages):
     assert "disagree" in said.result.reason and said.lines == []
 
 
+@pytest.mark.parametrize("then", ["down", "refused", "silent"])
+@pytest.mark.parametrize("first", [Marks(supported=False, answers_it=True, problem="Per account."), Marks(supported=True, answers_it=True, contradiction="Another line says 50.")])
+def test_an_answer_the_second_model_objected_to_never_leaves(monkeypatch, pages, first, then):
+    after = {"down": ("down", {}), "refused": ("stated", FREE | {"answer": "The Free plan allows 50 pulls per hour."}), "silent": ("stated", FREE)}[then]
+    script(monkeypatch, ("search", {"words": "free pulls"}), ("stated", FREE), after, marks=[first.model_copy(), None])
+    said = asyncio.run(state("How many pulls are free?", pages[0]))
+    assert isinstance(said.result, facts.CannotSay) and said.lines == [] and not said.settled
+
+
+def test_a_longer_plan_name_is_another_plan():
+    for short, long in (("Pro", "Pro+"), ("Team", "Team Plus"), ("Pro", "AI Pro")):
+        names, line = Names(plans=(short, long)), f"The {long} plan allows 500 pulls per day."
+        assert facts.loose(line.replace(long, short), [line], "", names) and not facts.loose(line, [line], "", names), long
+
+
+def test_odd_numbers_and_long_texts_do_no_harm():
+    assert loose("It allows 5 pulls per day.", ["It allows " + "7" * 320 + " pulls per day."])
+    facts.clash("It allows 5 pulls per day.", ["It allows 5 pulls per 0 days."])
+    began = time.time()
+    facts.loose("Free " + "the " * 40 + "zebra Pro plan allows 10 pulls per hour.", [ROW], "", Names(plans=("Free", "Pro")))
+    assert time.time() - began < 2
+
+
+def test_a_message_only_speaks_of_what_the_person_received(monkeypatch, pages):
+    gone = [{"page": "Limits", "under": "Pulls", "text": "The Free plan allows 40 pulls per hour."}]
+    row = {"question": "How many pulls are free?", "body": "The Free plan allows 40 pulls per hour.", "original_body": "The Free plan allows 9 pulls per hour."}
+
+    def fix(told):
+        script(monkeypatch, ("search", {"words": "free pulls"}), ("cannot_say", {"off_topic": False, "reason": "Gone."}))
+        return asyncio.run(facts.correct(row, {"lines": gone}, gone, pages[1], "1 May 2025", "1 June 2025", last_told=told))["message"]
+
+    assert "later I corrected it" not in fix("") and "> The Free plan allows 9 pulls" in fix(""), "nothing had reached them, so they still hold the first answer"
+    assert "> The Free plan allows 20 pulls" in fix("On 1 May 2025 I gave you an answer that is out of date.\n\nThe Free plan allows 20 pulls per hour.\n\nThe page, as it stood on 1 May 2025, says:\n\n> x")
+    said = facts.Said(facts.Stated(answer="It is 40.", because=[1], changed=""), gone, None, [], 1, 1)
+    assert "out of date" not in facts.corrected(said, [], "1 May 2025", "1 June 2025"), "without a line that is gone, nobody may say that the page changed"
+
+
 def test_an_answer_the_page_no_longer_settles_is_taken_back(monkeypatch, pages):
     """Fixed words, the old answer and the line that is gone. What the agent says about it goes to the operator only."""
     gone = [{"page": "Limits", "under": "Pulls", "text": "The Free plan allows 40 pulls per hour."}]
@@ -209,6 +286,8 @@ def test_an_answer_the_page_no_longer_settles_is_taken_back(monkeypatch, pages):
     row = fix()
     assert row["status"] == "taken back" and len(asked) == 3, "it has to look before it gives up"
     assert "> The Free plan allows 40 pulls per hour." in row["message"] and "I have no better answer" in row["message"] and "unicorn" not in row["message"]
+    assert "You can look for yourself" not in row["message"], "service.json names no address here"
+    assert facts.withdrawn("Old.", gone, "1 May 2025", "1 June 2025", where=("https://a.example/b/",)).endswith("You can look for yourself: https://a.example/b/")
     assert row["reason"] == "Ask 12 unicorns." and row["proof"]["lines"] == []
     script(monkeypatch, ("search", {"words": "free pulls"}), ("stated", FREE), marks=Marks(supported=True, answers_it=True, contradiction="One line says 40, another says 50."))
     assert fix()["status"] == "needs a person", "two lines that disagree are for a person to settle"

@@ -21,8 +21,8 @@ from putright import settings
 from putright.engine import Release, import_threads, look_up_moves, mend
 from putright.libraries import LIBRARIES
 from putright.message import around, rewritten
-from putright.proof import Rejected, prove
-from putright.repair import HOW_IT_RUNS, Repaired
+from putright.proof import Proof, Rejected, prove
+from putright.repair import HOW_IT_RUNS, Outcome, Repaired
 from putright.store import Store
 from putright.tracing import start
 
@@ -59,7 +59,7 @@ async def alone(answer: dict, gone: list, release: Release, about) -> dict:
     except Rejected as no:
         why = str(no)
     day = date.fromisoformat(answer["answered"][:10])
-    message = rewritten(about.package, release.after.version, r.explanation, r.lost, r.code, f"{day.day} {day:%B %Y}", around([s.name for s in r.supply], r.supply, [], [], r.code))
+    message = rewritten(about.package, release.after.version, r.explanation, r.lost, r.code, f"{day.day} {day:%B %Y}", around(Outcome("", r, proof or Proof("not proven", release.after.version, 0, 0, [], "", [s.name for s in r.supply]), [], 0, 0)))
     return {"status": "ran" if not why else "failed", "method": "alone", "reason": why[-700:], "code": r.code, "message": message, "steps": [],
             "proof": (proof.dict() if proof else {}) | {"setup": r.setup, "check": r.check, "tokens": run.usage.total_tokens}}  # fmt: skip
 

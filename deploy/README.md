@@ -1,5 +1,14 @@
 # Putting Putright on the web
 
+## The recorded run: one container, no key
+
+```bash
+docker build -t putright -f deploy/Dockerfile .
+docker run -p 8080:8080 -e FORWARDED_ALLOW_IPS='*' putright uv run --no-sync putright demo --public --host 0.0.0.0 --port 8080
+```
+
+Every browser gets its own copy of the run and is the operator in it, so visitors can approve and decline without meeting each other. No model is connected, so visitors cost nothing. 200 copies took 130 MB on our own computer. At most 300 are kept, and at most 60 for one address. The oldest go first, and all of them go when the container stops.
+
 ## Answers from pages: one container
 
 This needs no Docker inside it, so any host that runs a container will do. It used 120 MB of memory when we ran it on our own computer. We have not tried it on a host.

@@ -25,6 +25,10 @@ def test_files_are_named_after_their_address():
         "limits.md": "https://a.com/docs/Limits.md", "limits-2.md": "https://a.com/v2/limits/", "index.md": "https://a.com"}  # fmt: skip
 
 
+def test_a_page_called_notice_is_read_like_any_other():
+    assert list(onboard.named(["https://x.example/legal/notice", "https://x.example/con"])) == ["notice-page.md", "con-page.md"]
+
+
 def test_what_the_pages_do_not_hold_is_thrown_away():
     words = Words(brand=["Exporter"], plans=["Free", "Pro", "Platinum"], paid=["Pro", "Platinum"], free="Starter", counted=[Counted(thing="export", also=["download"]), Counted(thing="robot")])
     assert checked(words, PAGE) == {"brand": [], "plans": ["Free", "Pro"], "paid": ["Pro"], "free": "", "counted": {"export": "exports?|downloads?"}}

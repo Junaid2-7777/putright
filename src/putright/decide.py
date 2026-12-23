@@ -16,7 +16,7 @@ class Decision:
 
 def decide(
     *, status: str, repaired: bool, answered: date, today: date, thread_open: bool, told_before: bool = False,
-    stays_on_old: bool = False, recent_days: int = RECENT_DAYS, still_true: bool = False, same_for_them: str = "", taken_back: bool = False,
+    stays_on_old: bool = False, recent_days: int = RECENT_DAYS, still_true: bool = False, same_for_them: str = "", taken_back: bool = False, only_a_past_day: bool = False,
 ) -> Decision:  # fmt: skip
     """status is the check result on the new release: fine, broken or unknown."""
     if status == "fine":
@@ -34,6 +34,8 @@ def decide(
         return Decision(QUIET, "The page was reworded, but what the person was told is still true.")
     if same_for_them:
         return Decision(QUIET, f"The page changed, but not for this person. {same_for_them}")
+    if taken_back and only_a_past_day:
+        return Decision(QUIET, "The answer only named a day that has passed, so it is of no use to anyone now. It is taken back, and nobody is messaged.")
     if stays_on_old:
         return Decision(QUIET, "This person said they stay on the old release, where the answer still works.")
     if thread_open:

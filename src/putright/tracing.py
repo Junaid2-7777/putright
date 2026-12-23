@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import logging
 import os
 import threading
 import time
@@ -46,6 +47,8 @@ def start(path: Path = TRACES) -> str:
         return where
     from fi_instrumentation import register
     from fi_instrumentation.fi_types import ProjectType
+
+    logging.getLogger("traceai_openai").setLevel(logging.ERROR)  # it asks for a package that was retired
     from traceai_openai import OpenAIInstrumentor
 
     own = {} if cloud else {"span_exporter": FileExporter(path)}
