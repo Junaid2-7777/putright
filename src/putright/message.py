@@ -5,6 +5,7 @@ import ast
 from typing import TYPE_CHECKING
 
 from .moves import ADD_ON, Move
+from .proof import less_safe
 from .wording import runs_model_code
 
 if TYPE_CHECKING:
@@ -14,6 +15,12 @@ if TYPE_CHECKING:
 def opening(package: str, version: str, on: str, again: bool) -> str:
     """again: this person already got a correction of that answer, so the code that broke is the corrected one."""
     return f"On {on} I gave you code, and later I corrected it. The corrected code no longer works on {package} {version}." if again else f"On {on} I gave you code that no longer works on {package} {version}."
+
+
+def careful(code: str, question: str) -> list[str]:
+    """A fresh answer goes out without a person reading it first. So whatever it does to files, programs or other addresses, and the question did not name, is said in plain words."""
+    risk = less_safe(code, question)
+    return ["", f"Before you run it: this code uses `{risk}`, which your question did not mention. Read that part first."] if risk else []
 
 
 def moved(package: str, version: str, moves: list[Move], code: str, on: str, ran: bool = False, expects: list[str] | None = None, model_calls: int = 0, left_out: int = 0, again: bool = False) -> str:

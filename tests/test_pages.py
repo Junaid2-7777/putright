@@ -1,10 +1,11 @@
 """How a page is cut into statements: what a person reads there, and what stands above it that it depends on."""
+import contextlib
 import random
 import time
 
 import pytest
 
-from putright.pages import _cut, markdown
+from putright.pages import Unreadable, _cut, markdown
 
 FREE, PRO = "Prices: The Free plan allows 10 pulls.", "Prices: The Pro plan allows 100 pulls."
 ROWS = ["Prices: Plan: Free. Pulls per hour: 10.", "Prices: Plan: Pro. Pulls per hour: 100."]
@@ -96,9 +97,12 @@ def test_a_web_page_is_read_as_people_read_it(page, said, tmp_path):
 @pytest.mark.parametrize("sign", ["[", "![", "[^", "<", "<a ", "{{<", "{/*", "|", "\n|-", "`", "*a_ ", "\n\n- a", "> ", " ", "<ul><li>", "<table><tr><td>", "<!--", "&"])
 def test_a_hostile_page_is_read_quickly(sign, tmp_path):
     page = sign * (80_000 // len(sign))
-    for text in (page, markdown("<main>" + page)):
+    with contextlib.suppress(Unreadable):
+        page = markdown("<main>" + page)
+    for text in (sign * (80_000 // len(sign)), page):
         began = time.perf_counter()
-        _cut(text, tmp_path)
+        with contextlib.suppress(Unreadable):  # lists 40 deep are refused
+            _cut(text, tmp_path)
         assert time.perf_counter() - began < 3  # it takes well under a second. Before, 80 KB of "[" took 22
 
 

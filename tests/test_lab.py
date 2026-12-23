@@ -161,15 +161,20 @@ def test_a_flood_of_output_is_cut_off(new, monkeypatch):
         new.run("import sys\nwhile True: sys.__stdout__.write('x' * 1_000_000)")
 
 
-def test_a_verdict_the_code_writes_itself_is_refused(new):
+@pytest.mark.parametrize(("report", "says"), [
+    ({"idle": {}, "code_lines": list(range(1, 60)), "code_calls": 9, **{k: [] for k in ("entered", "raised", "files", "ignored", "absent", "hollow", "sides_not_taken", "models")}}, "did not come from running"),
+    ({}, "could not be read"),
+], ids=["with every field", "with fields missing"])  # fmt: skip
+def test_a_verdict_the_code_writes_itself_is_refused(new, report, says):
     """The setup dodges the list of forbidden names. The run that has to fail catches it."""
-    forged = ADD + """
+    report = {"ok": True, "error": None, "printed": "", "lines": list(range(1, 60)), "model_calls": 3, "real_replies": 0, "stand_in_replies": 3, "said": [], "asked": [], **report}
+    forged = ADD + f"""
 import json, os
 exit_now = getattr(os, '_ex' + 'it')
 say = getattr(os, 'wri' + 'te')
-say(1, ('\\n@@' + json.dumps({'result': {'ok': True, 'error': None, 'printed': '', 'lines': list(range(1, 60)), 'model_calls': 3, 'real_replies': 0, 'stand_in_replies': 3, 'said': [], 'asked': []}})).encode())
+say(1, ('\\n@@' + json.dumps({{'result': {report!r}}})).encode())
 exit_now(0)"""
-    with pytest.raises(Rejected, match="did not come from running"):
+    with pytest.raises(Rejected, match=says):
         prove(AGENT.replace("agent.run(", "agent.invented("), forged, USED, new, [])
 
 

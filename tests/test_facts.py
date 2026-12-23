@@ -172,6 +172,18 @@ def test_a_sentence_that_begins_with_no_is_not_turned_round():
     assert loose(line.replace("No charges", "Charges"), [line])
 
 
+def test_a_line_with_two_halves_does_not_lend_its_no_to_the_other_half():
+    line = "There is no limit on the number of caches you can store, but the total size of all caches in a repository is limited."
+    assert not loose("The total size of all caches in a repository is limited.", [line])
+    assert loose("There is a limit on the number of caches you can store.", [line])
+
+
+def test_a_change_that_says_nothing_changed_is_noticed():
+    say = facts.SAME_AS_BEFORE.search
+    assert say("The page now calls it storage; the 14 GB figure is unchanged.") and say("The limit has not changed.") and say("The amount is still the same.")
+    assert not say("The limit is now 10 GB instead of 5 GB.") and not say("The page changed the limit to 10 GB.")
+
+
 def test_what_holds_for_a_plan_today_need_not_hold_for_an_old_one():
     names = LIBRARIES["docker-hub"].names
     ask = lambda question, *lines: facts.another_kind(question, lines, names)  # noqa: E731
@@ -307,7 +319,7 @@ def test_from_question_to_correction(monkeypatch, tmp_path, pages):
         client.headers["x-desk-key"] = client.app.state.desk_key
 
         def until(ready):
-            for _ in range(100):
+            for _ in range(600):  # the first use of Future AGI's kit takes a while to load on a busy computer
                 if found := ready():
                     return found
                 time.sleep(0.05)
@@ -356,6 +368,8 @@ def test_past_answers_from_a_file(monkeypatch, tmp_path, pages):
         if kind is Marks:
             return Marks(supported=True, answers_it=True)
         answer = prompt.split("<answer>\n")[1]
+        if kind is tie.Parts:
+            return tie.Parts(facts=[tie.Part(said="The Free plan allows 90 pulls per hour", against=[1])] if answer.startswith("The Free plan allows 90") else [])
         return tie.Found(because=[1]) if answer.startswith("The Free plan allows 40") else tie.Found(against=[1], problem="The page says 40.") if answer.startswith("The Free plan allows 90") else tie.Found(problem="The page names no price.")
 
     monkeypatch.setattr(tie, "_ask", reader)
@@ -579,3 +593,17 @@ def test_things_the_service_never_named_are_still_counted():
     line = "All paid Workers accounts are limited to a maximum of 500 Workers at any given time. Free Workers accounts are limited to a maximum of 100 Workers at any given time."
     assert clash("A paid Workers account can have up to 1,000 Workers at any given time.", [line], "", CLOUD, [line])
     assert not clash("A paid Workers account can have up to 500 Workers at any given time.", [line], "", CLOUD, [line])
+
+
+@pytest.mark.parametrize(("answer", "link"), [
+    ("On GitLab.com the token lasts 15 minutes.", False),
+    ("The token lasts 15 minutes on GitLab.com.", False),
+    ("The token lasts 15 minutes, see GitLab.com/login.", True),
+    ("The token lasts 15 minutes, see docs.GitLab.com.", True),
+    ("The token lasts 15 minutes, see https://GitLab.com", True),
+    ("The token lasts 15 minutes, see gitlab.company.com.", True),
+    ("The token lasts 15 minutes, write to help@GitLab.com.", True),
+])  # fmt: skip
+def test_a_service_named_like_an_address_may_be_named(answer, link):
+    said = gate(answer, ["GitLab CI/CD: On GitLab.com the token lasts 15 minutes."], "", Names(brand=("GitLab.com", "GitLab")))
+    assert any("holds a link" in x for x in said) is link

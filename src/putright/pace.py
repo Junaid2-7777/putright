@@ -79,7 +79,7 @@ class Pacer:
         self.base.execute("update blocked set until = max(until, ?)", (time.time() + seconds,))
 
 
-PACER = Pacer(int(os.getenv("PUTRIGHT_PER_MINUTE", "23")), int(os.getenv("PUTRIGHT_TOKENS_PER_MINUTE", "200000")), shared=ROOT / ".cache" / "pace.db")
+PACER = Pacer(int(os.getenv("PUTRIGHT_PER_MINUTE", "23")), int(os.getenv("PUTRIGHT_TOKENS_PER_MINUTE", "200000")), shared=Path(os.getenv("PUTRIGHT_PACE") or ROOT / ".cache" / "pace.db"))
 
 
 FIRST_TRY = 6500  # nine in ten replies fit in this, and the provider counts what is reserved, not what is used

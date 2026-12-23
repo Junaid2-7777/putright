@@ -18,6 +18,7 @@ from datetime import date as day_type
 from ipaddress import ip_network
 from pathlib import Path
 from typing import Annotated
+from urllib.parse import urlsplit
 
 from fastapi import Cookie, Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, RedirectResponse
@@ -27,6 +28,7 @@ from pydantic import BaseModel, BeforeValidator, Field
 from .decide import TELL
 from .engine import (
     Release,
+    doubted_by_hand,
     first_check,
     first_reading,
     hand_over,
@@ -34,6 +36,7 @@ from .engine import (
     in_words,
     look_up_moves,
     mend,
+    read_by_hand,
     remembered,
     reported,
     retest,
@@ -42,7 +45,7 @@ from .engine import (
 from .facts import CannotSay, state, told
 from .lab import LabDown
 from .libraries import LIBRARIES
-from .message import around
+from .message import around, careful
 from .pace import URGENT
 from .pages import service
 from .record import RECORDS, record
@@ -95,6 +98,11 @@ class SentBack(BaseModel):
     note: Text = Field(min_length=3, max_length=600)
 
 
+class ByHand(BaseModel):
+    right: bool
+    note: Text = Field(default="", max_length=600)
+
+
 class Shorter(BaseModel):
     accept: list[str] = Field(default_factory=list, max_length=50)  # pages that got much shorter, and a person says that is right
 
@@ -104,9 +112,21 @@ class Approval(BaseModel):
 
 
 def place(request: Request) -> str:
-    """Where a request comes from. One IPv6 customer has a whole /64."""
-    host = request.client.host if request.client else "unknown"
-    return str(ip_network(f"{host}/64", strict=False)) if ":" in host else host
+    """Where a request comes from. One IPv6 customer has a whole /64.
+    PUTRIGHT_PROXIES says how many proxies stand in front. Each adds the address it saw at the end, and what stands before those a visitor can invent."""
+    host, sent = request.client.host if request.client else "unknown", [a.strip() for a in ",".join(request.headers.getlist("x-forwarded-for")).split(",") if a.strip()]
+    if 0 < (hops := int(os.getenv("PUTRIGHT_PROXIES") or os.getenv("FORWARDED_ALLOW_IPS") == "*")) <= len(sent):
+        host = re.sub(r"^([\d.]+):\d+$", r"\1", sent[-hops])  # some proxies add the port
+    try:
+        return str(ip_network(f"{host}/64", strict=False)) if ":" in host else host[:60]
+    except ValueError:
+        return host[:60]
+
+
+def for_a_sheet(value: object) -> object:
+    """A spreadsheet would run a cell that starts like a formula. A phone number starts like one too, and is left as it is."""
+    text = str(value).replace("\0", "")
+    return f"'{text}" if text.lstrip()[:1] in tuple("=+-@\uff1d\uff0b\uff0d\uff20") and not re.fullmatch(r"[+\d][\d ()-]{4,30}", text) else value
 
 
 def create(db: Path | str, history: bool = True, library: str = "llama-index", answers: Path | None = None, traces: Path = TRACES, look_every: float = 0, open_desk: bool = False, recorded: bool = False) -> FastAPI:
@@ -257,6 +277,9 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
         most = LARGEST_HAND_OVER if request.url.path == "/api/answers" and is_bot(request) else LARGEST_REQUEST
         if not size.isdigit() or int(size) > most or request.headers.get("transfer-encoding"):
             return Response("Too large.", 413)
+        # Browsers share cookies between the ports of a computer, so another program on it could press buttons here.
+        if request.method != "GET" and (origin := request.headers.get("origin")) and urlsplit(origin).netloc not in (request.headers.get("host"), request.headers.get("x-forwarded-host")):
+            return Response("This request came from another site.", 403)
         response = await call_next(request)
         for name, value in HEADERS.items():
             response.headers.setdefault(name, value)
@@ -356,7 +379,7 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
             store.event("declined", "A question was not about this library." if off_topic else f"No answer could be proven for a question. The agent said: {out.result.reason[:200]}")
             return
         r = out.result
-        store.add_answer(id=job["id"], source="live", person=job["person"], question=job["question"], body="\n".join([r.explanation, "", "```python", r.code, "```", *around(out)]), answered=now()[:10], release=version,
+        store.add_answer(id=job["id"], source="live", person=job["person"], question=job["question"], body="\n".join([r.explanation, "", "```python", r.code, "```", *around(out), *careful(r.code, job["question"])]), answered=now()[:10], release=version,
                          check_kind="proof", check={"code": r.code, "setup": r.setup, "check": r.check, "evidence": r.evidence, "added": out.added, "seconds": out.seconds, "real_replies": out.proof.real_replies,
                                                      "need": out.need and out.need.model_dump(), "review": out.opinion and out.opinion.dict(), "started_from": [k["id"] for k in known]}, thread_open=True)  # fmt: skip
         store.event("answered", f"Answered a live question; the code ran on {version}." + (f" It started from {len(known)} earlier answers that still work." if known else ""), job["id"])
@@ -371,7 +394,8 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
         for a in mine:
             a["corrections"] = [d for d in store.inbox(who) if d["answer"] == a["id"]]
             for d in a["corrections"]:
-                store.seen(d["id"], who)
+                if not getattr(app.state, "shared", False):  # a ledger that many people read must not remember who has read what
+                    store.seen(d["id"], who)
         waiting = [{k: j[k] for k in ("id", "question", "state", "reason")} | {"steps": [s["step"] for s in j["steps"]], "seconds": round(time.time() - j["began"])} for j in jobs.values() if j["person"] == who and j["state"] != "answered"]
         for a in mine:
             kept, tested = json.loads(a.pop("check_data")), store.one("select release from results where answer=? and verdict='fine' order by id desc", a["id"])
@@ -423,11 +447,13 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
         doing = work | {"checked": dict(work["checked"]), "steps": {k: list(v) for k, v in dict(work["steps"]).items()}}  # read first, so the desk is never shown as idle beside answers that look untested
         repairs = store.rows("""select (select verdict from results t where t.answer=r.answer and t.release=r.after_release order by t.id desc limit 1) as verdict, json_extract(a.check_data, '$.standing') as standing, r.id,r.answer,r.method,r.status,r.action,r.action_reason,r.approval,r.reason,r.after_release,a.person,a.source,a.answered,substr(a.question,1,140) as question,
           (select seen from deliveries d where d.repair=r.id) as seen, (select sent from deliveries d where d.repair=r.id) as sent from repairs r join answers a on a.id=r.answer where r.after_release=? or (r.approval='waiting' and r.status in ('repaired','taken back')) or r.method='none' order by a.source desc, r.id""", store.get("release"))  # fmt: skip
-        if guest:
+        events = store.rows("select * from events order by id desc limit 12")
+        if guest:  # an error may quote what a provider or a file said
+            events = [e | {"text": e["text"].split(":")[0]} if e["kind"] == "error" else e for e in events]
             repairs = [r | {"person": "Somebody"} if r["source"] == "file" else r for r in repairs]
         return {"package": about.package, "pages": bool(about.pages), "live": about.live and not recorded, "recorded": recorded, "own_copy": getattr(app.state, "own_copy", False), "looking_only": guest, "unread": len(unreadable), "release": store.get("release"), "releases": list(releases), "work": doing, "repairs": repairs,
                 "pending": [{k: "Somebody" if k == "person" and guest and b["source"] == "file" else b[k] for k in ("id", "person", "source", "answered", "verdict")} | {"question": b["question"][:140]} for b in unfinished()],
-                "cells": store.rows("select id,status,source,answered from answers order by answered,rowid"), "events": store.rows("select * from events order by id desc limit 12")}  # fmt: skip
+                "cells": store.rows("select id,status,source,answered,json_extract(check_data,'$.by_hand') is null and coalesce(json_array_length(check_data,'$.unchecked'),0) as partly,json_extract(check_data,'$.by_hand') is not null as by_hand from answers order by answered,rowid"), "events": events}  # fmt: skip
 
     @app.get("/api/answer/{answer_id}", dependencies=[Depends(operator)])
     def detail(request: Request, answer_id: str) -> dict:
@@ -443,9 +469,11 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
 
     @app.get("/api/trace/{answer_id}", dependencies=[Depends(operator)])
     def trace(answer_id: str) -> list[dict]:
+        if not store.one("select 1 from answers where id=?", answer_id):  # the file is long, so it is read only for an answer that is there
+            raise HTTPException(404)
         return waterfall(answer_id, traces)
 
-    @app.post("/api/answers", dependencies=[Depends(bot)])
+    @app.post("/api/answers", dependencies=[Depends(bot), Depends(live_run)])
     async def take_over(given: list[Given]) -> dict:
         """For a bot that already exists: it reports each answer it gives, and Putright watches over it from then on."""
         if not 0 < len(given) <= 200:
@@ -468,8 +496,7 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
         text = io.StringIO(newline="")
         rows = csv.DictWriter(text, ["number", "person", "question", "message", "approved", "repair"])
         rows.writeheader()
-        # A spreadsheet would run a cell that starts like a formula.
-        rows.writerows({k: f"'{v}" if str(v).startswith(("=", "+", "-", "@", "\t", "\r")) else v for k, v in row.items()} for row in store.outbox())
+        rows.writerows({k: for_a_sheet(v) for k, v in row.items()} for row in store.outbox())
         return Response("\ufeff" + text.getvalue(), media_type="text/csv", headers={"content-disposition": 'attachment; filename="corrections.csv"'})
 
     async def look_now(accept: tuple[str, ...] = ()) -> dict:
@@ -582,7 +609,7 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
 
     def waiting_repair(repair_id: int) -> dict | None:
         found = store.one("select r.*, a.source from repairs r join answers a on a.id=r.answer where r.id=?", repair_id)
-        return found if found and found["approval"] == "waiting" and found["after_release"] in releases else None
+        return found if found and found["approval"] == "waiting" and found["after_release"] in releases and (not about.pages or found["after_release"] == store.get("release")) else None  # pages that are gone settle nothing
 
     def not_sent_back(repair_id: int) -> None:
         if (found := store.one("select answer from repairs where id=?", repair_id)) and found["answer"] in work["again"]:
@@ -641,6 +668,8 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
     @app.post("/api/approve/{repair_id}", dependencies=[Depends(operator)])
     def approve(repair_id: int, body: Approval) -> dict:
         not_sent_back(repair_id)
+        if recorded and len(body.message or "") > 6000:
+            raise HTTPException(400, "Please keep it under 6,000 letters.")
         try:
             return {"approval": store.approve(repair_id, body.message)["approval"]}
         except (KeyError, ValueError) as error:
@@ -666,6 +695,28 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
         store.put(f"again {repair_id}", body.note)  # so a restart does not lose it
         store.event("sent back", f"The operator sent a repair back: {body.note}", found["answer"])
         background(run_again(found, body.note))
+        return {"ok": True}
+
+    @app.post("/api/by-hand/{answer_id}", dependencies=[Depends(operator)])
+    async def by_hand(answer_id: str, body: ByHand) -> dict:
+        """The operator read an answer that no line of the pages settles, or only in part, and says whether it is right."""
+        row, version = store.one("select * from answers where id=? and check_kind='pages'", answer_id), store.get("release")
+        if not row or not (row["status"] == "unknown" or row["status"] == "fine" and (check := json.loads(row["check_data"])).get("unchecked") and check.get("by_hand") != version) or store.one("select 1 from repairs where answer=? and after_release=? and approval!='declined'", answer_id, version):
+            raise HTTPException(409, "This answer is not waiting for you to read it.")
+        if work["running"].startswith("Re-testing"):
+            raise HTTPException(409, "The answers are being tested on a newer version. Read it again when that is done.")
+        work["checked"].pop(answer_id, None)
+        if body.right:
+            read_by_hand(store, row, version)
+            return {"ok": True}
+        live_run()
+        if len(body.note) < 3:
+            raise HTTPException(422, "Write what is wrong with it, so the agent knows what to look for.")
+        work["again"].append(answer_id)
+        work["steps"][answer_id] = []
+        repair = doubted_by_hand(store, row, version, body.note)
+        store.put(f"again {repair}", body.note)  # so a restart does not lose it
+        background(run_again(waiting_repair(repair), body.note))
         return {"ok": True}
 
     async def run_again(found: dict, note: str) -> None:

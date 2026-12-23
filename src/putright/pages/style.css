@@ -133,6 +133,8 @@ a.button:hover{background:#0c2aa8}
 .cell.spent{background:linear-gradient(135deg,#dc8d85 50%,var(--red-wash) 50%);border-color:#dc8d85}
 .cell.person{background:#d58a1a;border-color:var(--amber)}
 .cell.unsure{background:var(--amber-wash);border-color:var(--amber)}
+.cell.partly{border-color:var(--amber)}
+.cell.read{background:var(--paper);border-color:var(--pen)}
 .cell.mended{background:var(--pen);border-color:var(--pen)}
 .cell.done{background:#bccafb;border-color:var(--pen)}
 .cell.live{width:calc(var(--cell)*3 + 6px)}

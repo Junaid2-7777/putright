@@ -61,7 +61,8 @@ def asked(monkeypatch):
             raise RuntimeError("database is locked")
         line = next(x for x in prompt.split("<lines>\n")[1].split("\n") if "exports" in x)
         number, exports = int(line[1 : line.index("]")]), line.split("allows ")[1].split()[0]
-        return tie.Found(because=[number]) if f"allows {exports} " in said else tie.Found(against=[number], problem=f"The page says {exports}.")
+        found = {"because": [number]} if f"allows {exports} " in said else {"against": [number]}
+        return tie.Parts(facts=[tie.Part(said=said, **found)]) if kind is tie.Parts else tie.Found(**found, problem="" if "because" in found else f"The page says {exports}.")
 
     monkeypatch.setattr(tie, "_ask", ask)
     return box
@@ -115,6 +116,70 @@ def test_an_answer_from_before_the_first_page_we_hold_is_not_called_wrong(desk):
         message = client.store.one("select message from repairs")["message"]
         assert "does not match the page." in message and "wrong" not in message
         assert facts.answer_in(message) == "The Free plan allows 10 exports per day."
+
+
+def test_what_the_page_of_that_day_left_open_is_held_against_the_page_of_today(desk, monkeypatch):
+    """The page of January says nothing about the matter, and today's does."""
+    whole = engine.reading
+
+    async def reading(question, answer, pages):
+        return {"standing": tie.UNSURE, "lines": [], "why": "No line settles it.", "parts": [], "rest": ""} if pages.version == "2026.1.5" else await whole(question, answer, pages)
+
+    monkeypatch.setattr(engine, "reading", reading)
+    with desk(on="2026.6.1") as client:
+        client.post("/api/answers", json=[given(5, "holds-today"), given(77, "does-not")]).raise_for_status()
+        quiet(client)
+        assert statuses(client) == {"holds-today": "fine", "does-not": "broken"}
+        assert [json.loads(r["check_data"])["own_day"] for r in client.store.rows("select check_data from answers")] == ["unknown", "unknown"]
+        message = client.store.one("select message from repairs")["message"]
+        assert "does not match the page." in message and "wrong" not in message
+        assert client.store.one("select count(*) as n from results where release='2026.1.5'")["n"] == 0  # nobody claims that it stood there
+
+
+@pytest.fixture
+def open_answer(desk, monkeypatch):
+    """A desk with one answer that no line settles."""
+
+    async def reading(question, answer, pages):
+        return {"standing": tie.UNSURE, "lines": [], "why": "No line settles it.", "parts": [], "rest": ""}
+
+    monkeypatch.setattr(engine, "reading", reading)
+    with desk(on="2026.1.5") as client:
+        client.post("/api/answers", json=[given(10)]).raise_for_status()
+        quiet(client)
+        assert statuses(client) == {"ann": "unknown"}
+        yield client
+
+
+def test_a_person_can_say_that_an_open_answer_is_right_until_the_pages_change(open_answer):
+    key = open_answer.store.one("select id from answers")["id"]
+    assert open_answer.post(f"/api/by-hand/{key}", json={"right": True}, headers={"x-desk-key": "no"}).status_code == 403
+    open_answer.post(f"/api/by-hand/{key}", json={"right": True}).raise_for_status()
+    assert statuses(open_answer) == {"ann": "fine"}
+    assert open_answer.get("/api/desk").json()["cells"][0]["by_hand"] == 1  # the desk must not say that the page says so
+    assert open_answer.post(f"/api/by-hand/{key}", json={"right": True}).status_code == 409  # already read
+    open_answer.post("/api/release", json={"version": "2026.6.1"}).raise_for_status()
+    quiet(open_answer)
+    assert statuses(open_answer) == {"ann": "unknown"} and not open_answer.store.rows("select 1 from repairs")
+    assert "2026-01-05" in json.loads(open_answer.store.one("select detail from results order by id desc")["detail"])["error"]
+
+
+def test_a_person_can_say_that_an_open_answer_is_wrong_and_the_agent_gets_the_note(open_answer):
+    key = open_answer.store.one("select id from answers")["id"]
+    assert open_answer.post(f"/api/by-hand/{key}", json={"right": False}).status_code == 422
+    open_answer.post(f"/api/by-hand/{key}", json={"right": False, "note": "It is per week."}).raise_for_status()
+    for _ in range(200):
+        if not open_answer.get("/api/desk").json()["work"]["again"]:
+            break
+        time.sleep(0.02)
+    row = open_answer.store.one("select * from repairs")
+    assert row["status"] == "repaired" and row["approval"] == "waiting" and not open_answer.store.rows("select 1 from deliveries")
+    assert "was not good enough." in row["message"]
+
+
+def test_an_answer_a_person_calls_wrong_can_be_taken_back(monkeypatch):
+    text = facts.withdrawn("The limit is 9.", [], "1 May 2025", "1 June 2026")
+    assert "A person has read it since" in text and "gone from the page" not in text and "> The limit is 9." in text
 
 
 def test_an_answer_from_the_day_of_the_change_is_not_called_wrong(desk):

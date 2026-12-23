@@ -26,7 +26,7 @@ def decide(
     if told_before:
         return Decision(NOTHING, "This person was already told about this release.")
     age = max(0, (today - answered).days)
-    ago = "today" if age == 0 else "1 day ago" if age == 1 else f"{age} days ago"
+    ago = "today" if age == 0 else "1 day ago" if age == 1 else f"{age} days ago" if age < 730 else f"{age // 365} years ago"
     live = thread_open or age <= recent_days
     if not repaired and not taken_back:
         return Decision(PERSON, "The answer is broken and no repair could be proven." if live else "Broken with no proven repair. The answer is old and closed, so this can wait.")

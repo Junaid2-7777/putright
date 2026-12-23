@@ -7,12 +7,14 @@ Without the extra agent-learning-kit[nli], a large language model for comparing 
 from __future__ import annotations
 
 import logging
+import os
 import warnings
 from functools import cache
 from itertools import count
 from typing import Any
 
 from .fact_gate import Names, loose
+from .facts import answer_in
 from .tracing import span
 
 LIMITS = ("I did not run", "It has not been run with your data", "It has not run with your data", "I know nothing that the page does not say")
@@ -26,6 +28,7 @@ def kit() -> Any:
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
+            os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")  # one of its packages would fetch a price list from the internet first
             from fi.evals import evaluate
             from fi.evals.local.registry import get_registry
             from fi.evals.metrics.base_metric import BaseMetric
@@ -81,8 +84,11 @@ def score(answer: dict, row: dict, names: Names | None = None) -> list[dict]:
     if row["status"] != "repaired" or not (evaluate := kit()):
         return []
     lines, key = [line["text"] for line in proof.get("lines", [])], f"case-{next(_number)}"
-    said = row["message"].split("\n\nThe page, as")[0].split("\n\n")
-    written = said[0] if proof.get("still_true") else said[1] if len(said) > 1 else said[0]
+    said = row["message"].split("\n\n")
+    if lines:  # the new answer without the old words it quotes, or the part of an old one that was checked
+        written = proof.get("part") if proof.get("still_true") and proof.get("part") else answer_in(row["message"])
+    else:
+        written = said[1] if len(said) > 1 else said[0]
     _cases[key] = {"question": answer["question"], "lines": lines, "names": names or Names(), "opinion": _opinion(proof)}
     asked = [("contains_all", "message_quotes_its_proof", {"output": row["message"], "config": {"keywords": lines or [row["code"].strip()]}}),
              ("contains_any", "message_names_its_limits", {"output": row["message"], "config": {"keywords": list(LIMITS)}})]  # fmt: skip

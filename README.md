@@ -2,7 +2,7 @@
 
 **A support bot gives an answer. Later the product changes, and the answer is wrong. Putright finds everyone who still holds it, and puts it right.**
 
-![The operator desk after Docker's page changed](docs/desk.png)
+![Seventeen seconds of the recorded run: the page changed, a person approves a correction, and the one who asked reads it](docs/loop.gif)
 
 In January 2025 Docker's page said 40 image pulls an hour for a free account. Today it says something else. We wrote 24 answers that a helpdesk bot could have given back then, and let Putright read [docs.docker.com](https://docs.docker.com/docker-hub/usage/pulls/) on 23 December 2026. The people are made up. The pages, and the correction it wrote, are real:
 
@@ -20,7 +20,14 @@ A person approves it before anyone receives it. Built for Future AGI Hacks, **Tr
 
 Better answers from today's documentation help the next person who asks. They do nothing for the people who already have the old one.
 
-The same thing happens to code: a release removes a name, and every old answer that uses it stops working. That can be measured on real answers. We took what one real support bot told people on GitHub and tested it against the releases that followed.
+**How often does that happen?** We collected 180 answers that people and bots had given in public about the limits and prices of three services. An agent looked up what each page said on the day of the answer, and what it says now.
+
+| | Cloudflare Workers | GitHub Actions | GitLab.com | Together |
+|---|---|---|---|---|
+| Public answers | 80 | 60 | 40 | 180 |
+| Today's page contradicts | 43 | 17 | 15 | **75** |
+
+The same thing happens to code: a release removes a name, and every old answer that uses it stops working. We took what one real support bot told people on GitHub and tested it against the releases that followed.
 
 | | LlamaIndex | LangChain |
 |---|---|---|

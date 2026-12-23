@@ -49,7 +49,7 @@ def waterfall(answer: str, traces: Path, most: int = 6) -> list[dict]:
 
 
 def _run(spans: list[dict]) -> dict:
-    spans.sort(key=lambda s: (s["start_time"], s["parent_id"] is not None))
+    spans.sort(key=lambda s: s["start_time"])
     by_id, began = {s["context"]["span_id"]: s for s in spans}, _seconds(spans[0]["start_time"])
 
     def depth(span: dict) -> int:
@@ -57,6 +57,8 @@ def _run(spans: list[dict]) -> dict:
         while (span := by_id.get(span.get("parent_id"))) and n < 9:
             n += 1
         return n
+
+    spans.sort(key=lambda s: (s["start_time"], depth(s)))  # a step may begin in the same instant as the one it belongs to
 
     steps = []
     for s in spans:

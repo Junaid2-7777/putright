@@ -7,6 +7,7 @@ import hashlib
 import json
 import math
 import re
+import secrets
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, replace
@@ -18,7 +19,7 @@ from .facts import correct
 from .lab import Lab, LabDown, LabError
 from .message import around, moved, rewritten, withdrawn
 from .moves import Move, find_move, look_ahead
-from .pages import Pages
+from .pages import Pages, day_of
 from .proof import Rejected, prove
 from .repair import STOPPED, Case, Outcome, Repaired, fresh_start, repair, worded
 from .review import review, set_exam
@@ -27,7 +28,7 @@ from .runs import before_the_repair
 from .snippets import answer_imports, code_blocks, imports
 from .store import Store, now
 from .tie import FINE as STANDS
-from .tie import WRONG, NoReply, tie
+from .tie import WRONG, NoReply, reading
 from .tracing import span
 
 BROKEN, FINE, UNKNOWN = "broken", "fine", "unknown"
@@ -49,6 +50,8 @@ def check_answer(answer: dict, lab: Lab | Pages, known: dict | None = None) -> t
     if answer["check_kind"] == "pages":
         if check.get("standing", STANDS) != STANDS:  # it never stood on the page, so a new version of the page did not break it
             return check["standing"], {"gone": [], "lines": check["lines"], "error": check["why"]}
+        if check.get("by_hand", lab.version) != lab.version and not lab.missing(check["lines"]):
+            return UNKNOWN, {"gone": [], "lines": [], "error": f"A person read it beside the pages of {day_of(check['by_hand'])} and said it is right. The pages have changed since, and no line shows whether it still holds."}
         gone = lab.missing(check["lines"])
         return (BROKEN if gone else FINE), {"gone": [], "lines": gone}
     if answer["check_kind"] == "imports":
@@ -116,9 +119,15 @@ def retest(store: Store, release: Release, watch: Callable[[dict, str], None] | 
         if answer["check_kind"] == "imports":
             verdict, detail = _compared([tuple(p) for p in json.loads(answer["check_data"])["imports"]], old, new)
         else:
-            verdict, detail = check_answer(answer, release.after)
-            if verdict == BROKEN and check_answer(answer, release.before)[0] == BROKEN:
-                verdict = "already broken"
+            try:
+                verdict, detail = check_answer(answer, release.after)
+                if verdict == BROKEN and check_answer(answer, release.before)[0] == BROKEN:
+                    verdict = "already broken"
+            except LabDown:
+                raise
+            except Exception as error:  # one answer nobody can test must not keep a release from everybody
+                verdict, detail = UNKNOWN, {"error": f"It could not be tested: {type(error).__name__}: {str(error)[:300]}", "gone": []}
+                store.event("error", f"One answer could not be tested on {release.after.version}: {type(error).__name__}", answer["id"])
         if verdict == "already broken" and waits:
             verdict = STILL
         _record(store, answer, release.after.version, verdict, detail)
@@ -158,8 +167,10 @@ def hand_over(store: Store, rows: list[dict], releases: dict[str, str], roots: t
     """Take past answers from a file, or from a bot that reports each answer it gives. The same answer sent twice is kept once.
     roots are the import paths of a library. Without them the answers are about pages."""
     counts, oldest = {"taken": 0, "known": 0, "without_code": 0}, next(iter(releases.values()))
+    if (salt := store.get("salt")) is None:  # without it, anyone who may look at the desk could try names until the number of an answer comes out
+        store.put("salt", salt := "" if store.one("select 1 from answers where source='file'") else secrets.token_hex(16))
     for row in rows:
-        key = "past-" + hashlib.sha256("\0".join(row[k] for k in ("person", "date", "question", "answer")).encode()).hexdigest()[:12]
+        key = "past-" + hashlib.sha256("\0".join([*(row[k] for k in ("person", "date", "question", "answer")), *([salt] if salt else [])]).encode()).hexdigest()[:12]
         found = answer_imports(row["answer"], roots) if roots else []
         if store.one("select 1 from answers where id=?", key):
             counts["known"] += 1
@@ -175,21 +186,27 @@ def hand_over(store: Store, rows: list[dict], releases: dict[str, str], roots: t
 
 async def first_reading(store: Store, lab: Callable[[str], Pages], releases: dict[str, str], current: str, watch: Callable[[dict, str], None] | None = None) -> tuple[dict[str, int], list[str]]:
     """Find the lines each past answer stands on, in the pages of the day it was given, and see whether today's pages still hold them.
-    An answer that contradicted its own page counts as wrong only if today's page contradicts it too. Returns what it found, and the answers it could not read."""
+    An answer that contradicted its own page counts as wrong only if today's page contradicts it too, and one that its own page did not settle is held against today's. Returns what it found, and the answers it could not read."""
     counts: dict[str, int] = {}
-    turns = asyncio.Semaphore(4)
+    turns = asyncio.Semaphore(8)
 
     async def one(answer: dict) -> None:
         async with turns:
             then = lab(answer["release"])
             with span("read a past answer", "AGENT", {"question": answer["question"], "answer": answer["body"], "pages": then.version}, session=answer["id"]) as s:
-                verdict, lines, why = await tie(answer["question"], answer["body"], then)
-                if verdict == WRONG and then.version != current:
-                    verdict, lines, why = await tie(answer["question"], answer["body"], lab(current))
-                s.output({"verdict": verdict, "lines": lines, "why": why})
-            check = json.loads(answer["check_data"]) | {"lines": lines, "standing": verdict, "why": why}
+                found = await reading(answer["question"], answer["body"], then)
+                own_day = found["standing"]
+                if own_day != STANDS and then.version != current:  # today's page may bear it out, contradict it, or say something where the page of that day said nothing
+                    today = await reading(answer["question"], answer["body"], lab(current))
+                    if own_day == WRONG or today["standing"] != UNKNOWN:
+                        found = today
+                    if own_day == UNKNOWN and today["standing"] == WRONG:
+                        found["before_the_pages"] = True  # nobody can say that it was wrong on that day
+                s.output(found)
+            verdict, lines, why = found["standing"], found["lines"], found["why"]
+            check = json.loads(answer["check_data"]) | {"unchecked": []} | found | {"own_day": own_day}
             detail = {"gone": [], "lines": lines if verdict == WRONG else [], "error": why}
-            if verdict == STANDS and then.version != current:
+            if verdict == STANDS and own_day == STANDS and then.version != current:
                 _record(store, answer, then.version, verdict, detail)
                 verdict, detail = check_answer(answer | {"check_data": json.dumps(check)}, lab(current))
             _record(store, answer, current, verdict, detail)  # before the status, so a crash in between only means reading it once more
@@ -334,6 +351,23 @@ def _keep(store: Store, answer: dict, release: Release, row: dict) -> dict:
     return row | {"action": choice.action, "action_reason": choice.reason}
 
 
+def read_by_hand(store: Store, answer: dict, version: str) -> None:
+    """A person read an answer that no line settles, and says it is right. That holds for these pages only: when they change, the person is asked again."""
+    check = json.loads(answer["check_data"])
+    check |= {"by_hand": version} | ({} if check["standing"] == STANDS else {"standing": STANDS, "lines": [], "why": ""})
+    _record(store, answer, version, FINE, {"gone": [], "lines": []})
+    store.write("update answers set status=?, check_data=? where id=?", FINE, json.dumps(check), answer["id"])
+    store.event("read", "The operator read an answer that the pages do not settle, and says it is right.", answer["id"])
+
+
+def doubted_by_hand(store: Store, answer: dict, version: str, note: str) -> int:
+    """The person says it is wrong. The agent gets the note, and what it writes passes the same gate and waits for approval like every other correction."""
+    store.write("insert into repairs(answer,before_release,after_release,method,status,reason,action,action_reason,at) values(?,?,?,'none','needs a person',?,'needs a person','You said that this answer is wrong.',?) "
+                "on conflict(answer,after_release) do update set reason=excluded.reason, approval='waiting', at=excluded.at where approval='declined'", answer["id"], answer["release"], version, f"You wrote: {note}", now())  # fmt: skip
+    store.event("read", f"The operator says an answer is wrong: {note}", answer["id"])
+    return store.one("select id from repairs where answer=? and after_release=?", answer["id"], version)["id"]
+
+
 async def reported(store: Store, answer: dict, note: str, release: Release, watch=None) -> str:
     """A person says an answer did not work. Repeat its check on the release they use, and believe the check, not the claim or the bot."""
     with span("a person reported a problem", "CHAIN", {"answer": answer["id"], "note": note, "release": release.after.version}, session=answer["id"]) as s:
@@ -355,12 +389,12 @@ async def reported(store: Store, answer: dict, note: str, release: Release, watc
 
 def proven_repairs(store: Store, version: str, gone: list[tuple[str, str]], but_not: str = "", most: int = 2) -> list[dict]:
     """What already worked on this release for the same removed names: repairs a person approved, or repairs of public history with which the
-    examiner found nothing wrong. A visitor's own case reaches nobody else before approval, and comments never travel, so text one person
+    examiner found nothing wrong. A visitor's or a helpdesk's own case reaches nobody else before approval, and comments never travel, so text one person
     planted cannot speak to the agent that works for the next."""
     names, found = {n for _, n in gone}, []
     for row in store.rows("select r.code, r.proof, r.approval, a.source from repairs r join answers a on a.id=r.answer where r.after_release=? and r.status='repaired' and r.method='agent' and r.answer!=? and r.approval!='declined'", version, but_not):
         proof = json.loads(row["proof"])
-        if row["approval"] != "approved" and (row["source"] == "live" or (proof.get("review") or {}).get("does_the_job") != "yes"):
+        if row["approval"] != "approved" and (row["source"] != "history" or (proof.get("review") or {}).get("does_the_job") != "yes"):
             continue
         removed = {n for _, n in proof.get("removed", [])}
         if shared := len(names & removed):

@@ -43,10 +43,27 @@ def test_nothing_that_asks_a_model_can_be_started(show):
         assert browser.post(path, json=body).status_code == 409, path
 
 
-def test_old_copies_make_room_first_at_the_same_address(show):
-    other = visit(show, "10.0.0.2")
-    other.get("/api/desk")
-    for _ in range(5):
+def decide(browser):
+    waiting = next(r for r in browser.get("/api/desk").json()["repairs"] if r["approval"] == "waiting")
+    browser.post(f"/api/approve/{waiting['id']}", json={}).raise_for_status()
+
+
+def test_reading_makes_no_copy_and_leaves_no_mark(show):
+    for _ in range(30):
         visit(show).get("/api/desk")
-    assert len(show.copies) == 4 and other.cookies[COOKIE] in show.copies
+    before = show.ledger.read_bytes()
+    for person in visit(show).get("/api/me").json()["people"]:
+        visit(show).get("/api/me", params={"as": person["person"]}).raise_for_status()
+    assert not show.copies and show.untouched.state.store.one("select count(*) as n from deliveries where seen is not null")["n"] == 0 and show.ledger.read_bytes() == before
+
+
+def test_who_fills_the_room_loses_only_their_own(show):
+    judge = visit(show, "10.0.0.2")
+    decide(judge)
+    for _ in range(6):
+        decide(visit(show))
+    decide(visit(show, "10.0.0.3"))
+    decide(visit(show, "10.0.0.4"))
+    assert len(show.copies) == 4 and judge.cookies[COOKIE] in show.copies
+    assert sum(r["approval"] == "approved" for r in judge.get("/api/desk").json()["repairs"]) > sum(r["approval"] == "approved" for r in visit(show).get("/api/desk").json()["repairs"])
     assert len(list(show.folder.glob("*.db"))) == 5, "the files of dropped copies are gone too"

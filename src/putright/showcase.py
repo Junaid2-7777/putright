@@ -1,4 +1,4 @@
-"""The recorded run on a public address. Every browser gets a copy of its own, so anybody can be the operator and nobody meets another one's clicks.
+"""The recorded run on a public address. Every browser that decides something gets a copy of its own, so anybody can be the operator and nobody meets another one's clicks.
 No model, no key and no Docker are involved, so a visitor can cost nothing and reach nothing that is not made up."""
 from __future__ import annotations
 
@@ -6,7 +6,8 @@ import re
 import secrets
 import shutil
 import tempfile
-from collections import OrderedDict
+import time
+from collections import Counter, OrderedDict
 from contextlib import suppress
 from pathlib import Path
 
@@ -21,9 +22,13 @@ COOKIE = "copy"
 class Showcase:
     def __init__(self, ledger: Path, traces: Path, most: int = 300, from_one_place: int = 60):
         self.ledger, self.traces, self.most, self.from_one_place = ledger, traces, most, from_one_place
+        for left in Path(tempfile.gettempdir()).glob("putright-show-*"):  # of a run that was cut off. One that is still in use keeps its files open
+            if time.time() - left.stat().st_mtime > 86400:
+                shutil.rmtree(left, ignore_errors=True)
         self.folder = Path(tempfile.mkdtemp(prefix="putright-show-"))
         self.copies: OrderedDict[str, tuple] = OrderedDict()  # {cookie: (app, where from)}, the one used last at the end
-        self.untouched = self._copy("untouched")  # what somebody without a cookie reads. It can only be read
+        self.untouched = self._copy("untouched")  # what everybody reads who has decided nothing yet
+        self.untouched.state.shared = True
 
     def _copy(self, name: str):
         shutil.copyfile(self.ledger, self.folder / f"{name}.db")
@@ -38,13 +43,12 @@ class Showcase:
             (self.folder / f"{name}.db").unlink()
 
     def of(self, name: str, where: str):
-        """This browser's copy. The oldest go when there are too many, first those from the same address."""
+        """This browser's copy, made at its first decision. When there are too many, the oldest from the address with the most goes, so one visitor who fills it loses only their own."""
         if name not in self.copies:
-            same = [n for n, (_, place) in self.copies.items() if place == where]
-            if len(same) >= self.from_one_place:
-                self._drop(same[0])
-            elif len(self.copies) >= self.most:
-                self._drop(next(iter(self.copies)))
+            held = Counter(place for _, place in self.copies.values())
+            crowd = where if held[where] >= self.from_one_place else max(held, key=held.get) if len(self.copies) >= self.most else None
+            if crowd is not None:
+                self._drop(next(n for n, (_, place) in self.copies.items() if place == crowd))
             self.copies[name] = (self._copy(name), where)
         self.copies.move_to_end(name)
         return self.copies[name][0]
@@ -59,9 +63,10 @@ class Showcase:
             return
         request = Request(scope)
         name, answer = request.cookies.get(COOKIE, ""), send
-        if known := bool(re.fullmatch(r"[0-9a-f]{32}", name)):
-            app = self.of(name, place(request))
-        elif request.method not in ("GET", "HEAD"):
+        known, reads = bool(re.fullmatch(r"[0-9a-f]{32}", name)), request.method in ("GET", "HEAD")
+        if known:
+            app = self.untouched if reads and name not in self.copies else self.of(name, place(request))
+        elif not reads:
             return await JSONResponse({"detail": "This demonstration keeps your copy apart with a cookie. Allow it, and load the page again."}, 409)(scope, receive, send)
         else:
             app, name = self.untouched, secrets.token_hex(16)

@@ -54,11 +54,13 @@ class Proof:
         return f"ran on {self.release}" if self.kind == "ran" else f"imports checked on {self.release}, not run"
 
 
-DANGER = {"subprocess", "ctypes", "pickle", "marshal", "shelve", "socket", "pty", "code", "multiprocessing", "runpy", "requests", "httpx", "aiohttp", "urllib", "urllib3", "http", "ftplib", "smtplib", "webbrowser"}
+# Ways to look at the program that runs the code, and to write where only the lab writes. A proof has no use for them.
+PEEK = {"currentframe", "walk_stack", "walk_tb", "extract_stack", "f_back", "f_locals", "f_globals", "f_code", "gi_frame", "cr_frame", "ag_frame", "tb_frame", "__globals__", "__subclasses__", "closefd"}
+DANGER = {"nt", "posix", "socketserver", "websockets", "fsspec", "paramiko", "telnetlib", "cloudpickle", "dill", "joblib", "subprocess", "ctypes", "pickle", "marshal", "shelve", "socket", "pty", "code", "multiprocessing", "runpy", "requests", "httpx", "aiohttp", "urllib", "urllib3", "http", "ftplib", "smtplib", "webbrowser"}
 SHELLS = re.compile(r"^(InteractiveInterpreter|InteractiveConsole|ShellTool|BashProcess|PythonREPL\w*|PythonAstREPL\w*)$")
-RISKY = {"system", "popen", "rmtree", "remove", "unlink", "removedirs", "create_subprocess_shell", "create_subprocess_exec", "run_path", "*"}  # in os, shutil and asyncio
+RISKY = {"system", "popen", "rmtree", "remove", "unlink", "rmdir", "removedirs", "startfile", "putenv", "environb", "symlink", "chmod", "chown", "truncate", "rename", "replace", "move", "create_subprocess_shell", "create_subprocess_exec", "subprocess_shell", "subprocess_exec", "open_connection", "start_server", "run_path", "*"}  # in os, shutil and asyncio
 # Ways to end the program early or to write past what the lab captures, so that a run looks finished when it is not.
-LOW_LEVEL = {"_exit", "abort", "kill", "write", "dup", "dup2", "fdopen", "__stdout__", "__stderr__", "settrace", "setprofile", "monitoring", "_getframe", "_current_frames", "*"}
+LOW_LEVEL = {"_exit", "abort", "kill", "write", "open", "close", "closerange", "dup", "dup2", "fdopen", "__stdout__", "__stderr__", "settrace", "setprofile", "monitoring", "_getframe", "_current_frames", "*"}
 
 
 def _names_of(tree: ast.Module) -> set[str]:
@@ -66,6 +68,36 @@ def _names_of(tree: ast.Module) -> set[str]:
     modules = {a.asname or a.name: a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
     found = {f"{(n.module or '').split('.')[0]}.{a.name}" for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) for a in n.names}
     return found | {f"{modules[n.value.id]}.{n.attr}" for n in ast.walk(tree) if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id in modules}
+
+
+STARTS = re.compile(r"(?:exec|spawn|posix_spawn|fork)")
+ELSEWHERE = {"base_url", "api_base", "openai_api_base", "azure_endpoint", "endpoint_url", "openai_proxy"}
+USUAL = re.compile(r"https?://(?:localhost|127\.0\.0\.1|[\w.-]+\.openai\.azure\.com|api\.openai\.com)(?=[:/]|$)")
+
+
+def _reaches_out(tree: ast.Module) -> set[str]:
+    """Files it writes or deletes, addresses it sends the person's key and data to, and system calls reached by a detour."""
+    found = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute) and node.attr in ("os", "shutil", "subprocess", "nt", "posix", "__getattribute__"):  # pathlib.os.system
+            found.add(ast.unparse(node))
+        if isinstance(node, ast.Attribute) and ast.unparse(node) == "sys.path" or isinstance(node, (ast.Name, ast.Attribute)) and "RequestsWrapper" in ast.unparse(node):
+            found.add(ast.unparse(node))
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant) and "://" in str(node.value.value) and ast.unparse(node.targets[0]).startswith("os.environ["):  # a proxy, or another place for the key
+            found.add(f"environ={node.value.value!r}")
+        if not isinstance(node, ast.Call):
+            continue
+        name = node.func.id if isinstance(node.func, ast.Name) else node.func.attr if isinstance(node.func, ast.Attribute) else ""
+        words = [a.value for a in [*node.args, *(k.value for k in node.keywords)] if isinstance(a, ast.Constant) and isinstance(a.value, str)]
+        how = [*node.args[isinstance(node.func, ast.Name) :][:1], *(k.value for k in node.keywords if k.arg == "mode")]  # the second place of open(), the first of Path.open()
+        if name == "open" and any(re.fullmatch(r"(?=.*[wax+])[rwaxbt+]{1,3}", str(getattr(h, "value", ""))) for h in how):
+            found.add("open(..., 'w')")
+        if name in ("extractall", "subprocess_shell", "subprocess_exec", "write_text", "write_bytes", "unlink", "rmdir", "touch", "symlink_to", "chmod") and isinstance(node.func, ast.Attribute):
+            found.add(f".{name}()")
+        if name == "getattr" and node.args and isinstance(node.args[0], ast.Name) and node.args[0].id in ("os", "shutil", "subprocess", "sys") and not (len(words) == 1 and len(node.args) == 2 and isinstance(node.args[1], ast.Constant)):
+            found.add("getattr(os, ...)")
+        found |= {f"{k.arg}={k.value.value!r}" for k in node.keywords if k.arg in ELSEWHERE and isinstance(k.value, ast.Constant) and "://" in str(k.value.value) and not USUAL.match(str(k.value.value))}
+    return found
 
 
 def less_safe(code: str, old: str) -> str | None:
@@ -76,11 +108,13 @@ def less_safe(code: str, old: str) -> str | None:
     risky = brought & DANGER
     calls = [ast.unparse(n.func) for n in ast.walk(tree) if isinstance(n, ast.Call)]
     risky |= {c for c in calls if c.startswith(("os.system", "os.popen", "os.exec", "os.spawn", "shutil.rmtree"))}
-    risky |= {n for n in _names_of(tree) if n.split(".")[0] in ("os", "shutil", "asyncio") and n.split(".")[-1] in RISKY}
+    risky |= {n for n in _names_of(tree) if n.split(".")[0] in ("os", "shutil", "asyncio", "nt", "posix") and (n.split(".")[-1] in RISKY or STARTS.match(n.split(".")[-1]))}
+    risky |= _reaches_out(tree)
     risky |= {f"{k.arg}=True" for n in ast.walk(tree) if isinstance(n, ast.Call) for k in n.keywords if k.arg and ("dangerous" in k.arg or k.arg == "trust_remote_code") and getattr(k.value, "value", None) is True}
     risky |= {n.id if isinstance(n, ast.Name) else n.attr for n in ast.walk(tree) if isinstance(n, (ast.Name, ast.Attribute)) and SHELLS.search(n.id if isinstance(n, ast.Name) else n.attr)}
     had = "\n".join(code_blocks(old)) or old  # its code, not its words: "code" is in almost every answer
-    new = sorted(r for r in risky if not re.search(rf"\b{re.escape(r.split('=')[0].split('.')[-1])}\b", had))
+    known = lambda r: r.split("=", 1)[1].strip("'") in had if "://" in r else re.search(rf"\b{re.escape(re.split(r'[=(]', r.strip('.'))[0].split('.')[-1])}\b", had)  # noqa: E731
+    new = sorted(r for r in risky if not known(r))
     return ", ".join(new) or None
 
 
@@ -248,6 +282,10 @@ def _trick(tree: ast.Module, old: str | None = None) -> str | None:
             return f"import {bad.pop()}"
         if isinstance(node, ast.ImportFrom) and node.module and node.module.split(".")[0] in FORBIDDEN_MODULES:
             return f"from {node.module} import"
+        if (seen := node.attr if isinstance(node, ast.Attribute) else node.name if isinstance(node, ast.alias) else node.arg if isinstance(node, ast.keyword) else "") in PEEK:
+            return f"{seen}, which looks into the program that tests it"
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "open" and node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, int):
+            return "open() with a number"
         if isinstance(node, ast.alias) and node.name in ("modules", "_exit"):
             return f"import {node.name}"
         if isinstance(node, ast.Attribute) and node.attr in ("modules", "__dict__", "_exit") and isinstance(node.value, ast.Name):

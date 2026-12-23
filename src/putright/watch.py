@@ -18,10 +18,11 @@ from threading import Thread
 
 import httpx
 
-from .pages import Pages, _cut, _read, day_of, markdown, service
+from .pages import Pages, Unreadable, _cut, _read, day_of, markdown, service
 
 LARGEST, SECONDS, HOPS = 5_000_000, 30, 5  # what one page may take: bytes, time in all, and addresses it may send us on to
 NAT64 = ipaddress.ip_network("64:ff9b::/96")
+INSIDE = [ipaddress.ip_network(n) for n in ("168.63.129.16/32", "fec0::/10", "::/96")]  # Azure's own service, and two old kinds of private address that count as public
 LEAST_SHARE, LEAST_KEPT = 0.5, 0.1  # a page with fewer statements than half, or that keeps fewer than a tenth of the old ones, waits for a person
 
 
@@ -45,7 +46,7 @@ class Look:
 def fetch(url: str) -> str:
     """The page at a public address, as Markdown. It never takes longer than SECONDS, however slowly the other side sends."""
     said: list[str | Exception] = []
-    with httpx.Client(timeout=20, trust_env=False, verify=httpx.create_ssl_context(), headers={"accept": "text/markdown, text/html;q=0.8, text/plain;q=0.5", "user-agent": "putright"}) as web:
+    with httpx.Client(timeout=20, trust_env=False, verify=httpx.create_ssl_context(), headers={"accept": "text/markdown, text/html;q=0.8, text/plain;q=0.5", "accept-encoding": "identity", "user-agent": "putright"}) as web:
 
         def read() -> None:
             try:
@@ -80,6 +81,8 @@ def _download(web: httpx.Client, address: str) -> str:
                 continue
             if reply.status_code != 200:
                 raise NoPage(f"The page answered with {reply.status_code}.")
+            if reply.headers.get("content-encoding", "identity").lower() != "identity":  # a few hundred bytes can unpack to gigabytes, and we asked for none of it
+                raise NoPage("The page came back packed, although we asked for it as it is.")
             body = bytearray()
             for part in reply.iter_bytes():
                 body += part
@@ -100,7 +103,7 @@ def _public(host: str, port: int) -> str:
         inside = [address]  # some IPv6 numbers carry an IPv4 number, and lead there
         if address.version == 6:
             inside += filter(None, (address.ipv4_mapped, address.sixtofour, ipaddress.ip_address(address.packed[-4:]) if address in NAT64 else None))
-        if any(not one.is_global or one.is_multicast for one in inside):
+        if any(not one.is_global or one.is_multicast or any(one in net for net in INSIDE if net.version == one.version) for one in inside):
             raise NoPage("The address leads to this computer or to a private network, so it was not read.")
     return min(numbers, key=lambda number: ":" in number)  # not every network carries IPv6
 
@@ -140,7 +143,7 @@ def look(folder: Path, today: date, get=fetch, again: bool = False, accept: tupl
                     short.append(name)
                     what = f"with {len(has)} statements where it had {len(had)}" if shorter else f"with {len(has & had)} of the {len(had)} statements it had"
                     raise TooShort(f"The page came back {what}. That can be a fault, so a person has to say that it is right.")
-            except (NoPage, TooShort) as problem:
+            except (NoPage, TooShort, Unreadable) as problem:
                 failed[name] = str(problem)
                 if last := next((f for f in (kept / name, old_folder / name) if f.exists()), None):
                     shutil.copyfile(last, draft / name)

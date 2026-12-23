@@ -1,0 +1,105 @@
+{
+ "commit": "d73a700",
+ "changed_code": false,
+ "loops": [
+  {
+   "loop": 1,
+   "began": "2026-12-23T11:10:59+05:30",
+   "ok": true,
+   "steps": {
+    "first question answered": 47.6,
+    "24 past answers read": 287.4,
+    "live pages read": 295.1,
+    "re-tested and repaired": 1145.2,
+    "approved and read by the person": 1145.3
+   },
+   "asked": "I have a free Docker account. How many images can I pull?",
+   "answer": "From March 1, 2025, an authenticated free Personal account is limited to 40 pulls per hour. A normal image pull counts as one pull, while a multi-arch image counts as one pull for each architecture.",
+   "correction": "On 23 December 2026 I gave you an answer that is out of date.\n\nAn authenticated free Personal account is limited to 200 pulls per 6 hours, subject to fair use. A normal image pull counts as one pull, while a multi-arch image counts as one pull for each different architecture.",
+   "question_the_pages_do_not_settle": "The pages of 21 January 2025 do not settle this, so I am not giving you an answer. The operator can see why.",
+   "pages_a_person_had_to_confirm": [
+    "subscription.md"
+   ],
+   "past_answers_before": {
+    "fine": 16,
+    "corrected": 3,
+    "unknown": 5,
+    "confirmed": 1
+   },
+   "wrong_from_the_start": 3,
+   "changed_by_the_new_pages": {
+    "repaired": 15,
+    "taken back": 4
+   },
+   "people_told": 7,
+   "for_a_person": [],
+   "errors": []
+  },
+  {
+   "loop": 2,
+   "began": "2026-12-23T11:30:04+05:30",
+   "ok": true,
+   "steps": {
+    "first question answered": 59.8,
+    "24 past answers read": 248.3,
+    "live pages read": 249.7,
+    "re-tested and repaired": 556.2,
+    "approved and read by the person": 556.4
+   },
+   "asked": "I have a free Docker account. How many images can I pull?",
+   "answer": "If you are authenticated with your Docker Personal account, you can make up to 40 pulls per hour. Unauthenticated Docker Personal users get 10 pulls per hour per IP address.",
+   "correction": "On 23 December 2026 I gave you an answer that is out of date.\n\nWith a free Docker Personal account, authenticated pulls are limited to 200 pulls per 6 hours. Unauthenticated users get 100 pulls per 6 hours per IPv4 address or IPv6 /64 subnet. These limits apply subject to fair use.\n\nWhat changed: The pull rate limits are now stated per 6 hours rather than per hour, and the allowed number of pulls is different.",
+   "question_the_pages_do_not_settle": "The pages of 21 January 2025 do not settle this, so I am not giving you an answer. The operator can see why.",
+   "pages_a_person_had_to_confirm": [
+    "subscription.md"
+   ],
+   "past_answers_before": {
+    "fine": 16,
+    "corrected": 3,
+    "unknown": 5,
+    "confirmed": 1
+   },
+   "wrong_from_the_start": 3,
+   "changed_by_the_new_pages": {
+    "repaired": 15,
+    "taken back": 4
+   },
+   "people_told": 7,
+   "for_a_person": [],
+   "errors": []
+  },
+  {
+   "loop": 3,
+   "began": "2026-12-23T11:39:20+05:30",
+   "ok": true,
+   "steps": {
+    "first question answered": 64.5,
+    "24 past answers read": 188.1,
+    "live pages read": 189.7,
+    "re-tested and repaired": 671.9,
+    "approved and read by the person": 672.1
+   },
+   "asked": "I have a free Docker account. How many images can I pull?",
+   "answer": "From March 1, 2025, a Docker Personal account has a Docker Hub image pull rate limit of 40 pulls per hour. A normal image pull counts as one pull for a single manifest, while a multi-arch image counts as one pull for each different architecture.",
+   "correction": "On 23 December 2026 I gave you an answer that is out of date.\n\nA Docker Personal account can make 200 Docker Hub image pulls per 6 hours. A normal image pull counts as one pull for a single manifest, while a multi-arch image counts as one pull for each different architecture.\n\nWhat changed: The old hourly figure is gone; the free Personal plan now has a six-hour pull limit.",
+   "question_the_pages_do_not_settle": "The pages of 21 January 2025 do not settle this, so I am not giving you an answer. The operator can see why.",
+   "pages_a_person_had_to_confirm": [
+    "subscription.md"
+   ],
+   "past_answers_before": {
+    "fine": 17,
+    "corrected": 3,
+    "unknown": 4,
+    "confirmed": 1
+   },
+   "wrong_from_the_start": 3,
+   "changed_by_the_new_pages": {
+    "repaired": 16,
+    "taken back": 4
+   },
+   "people_told": 7,
+   "for_a_person": [],
+   "errors": []
+  }
+ ]
+}

@@ -12,6 +12,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import date
 from functools import cached_property
+from itertools import combinations
 
 ONES = {w: n for n, w in enumerate("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(), 1)}
 TENS = {w: n * 10 for n, w in enumerate("twenty thirty forty fifty sixty seventy eighty ninety".split(), 2)}
@@ -63,6 +64,7 @@ SAME = [(re.compile(pattern, re.I), put) for pattern, put in [
     (r"\bmegabytes?\b", "MB"),
     (r"\bgigabytes?\b", "GB"),
     (r"\bterabytes?\b", "TB"),
+    (r"(?<=\d)[ -]?([kmgt])bytes?\b", lambda m: f" {m[1].upper()}B"),
     (r"\$ ?(\d+(?:\.\d+)?)(?: ?(?:USD|dollars?)\b)?", r"\1 USD"),
     (r"(?<=\d) ?dollars?\b", " USD"),
     (r"/mo\b", "/month"),
@@ -175,7 +177,7 @@ def figures(text: str) -> str:
 
 
 def wording(text: str) -> str:
-    text = figures(spelled_out(text))
+    text = figures(spelled_out(re.sub(r"(?<![\d.,])(\d{1,3})(?:[\u00a0\u202f](?=\d{3}\b)| (?=000\b))", r"\1,", text)))  # "10 000 MB" is not 0 MB
     for pattern, put in NAMES.get().same:
         text = pattern.sub(put, text)
     return text
@@ -430,7 +432,7 @@ def unproven(claim: Claim, kinds: frozenset[str], statements: list[list[Cell]], 
 
 def turned(clause: str, statements: list[list[Cell]]) -> str:
     """The words on the page nearest to the clause, if one of the two says "not" and the other does not."""
-    halves = lambda text: re.split(r",? and ", text)  # noqa: E731
+    halves = lambda text: re.split(r",? (?:and|but|while|although) ", text)  # noqa: E731
     denies = lambda text: bool(re.search(r"\b(?:no|not(?! [^.]*\buntil\b)|never|none|nor|neither|without|unlimited)\b", text, re.I))  # noqa: E731  "not started until" is "waits until"
     page = [(stems(half), None if re.search(r"\bonly\b", half, re.I) else denies(half), half) for row in statements for c in row for half in halves(c.text)]
     for half in halves(nameless(clause)):
@@ -515,13 +517,135 @@ def _loose(answer: str, lines: list[str], question: str) -> list[str]:
         out.append(f"the answer names {', '.join(sorted(named))}, which the statements do not")
     if not stems(re.sub(r"^(?:yes|no)\b", "", said, flags=re.I)) - {"they", "do", "yes"}:
         out.append('the answer says only yes or no. Say what the page says')
-    if LINK.search(answer):
+    own = "|".join(re.escape(b) for b in NAMES.get().brand if LINK.search(b))  # GitLab.com is a name, and GitLab.com/login is a link
+    if LINK.search(re.sub(rf"(?<![\w./@-])(?:{own})(?![\w/@:-]|\.\w)", "it", answer) if own else answer):
         out.append("the answer holds a link. The message shows the page by itself")
     if code := [w for w in re.split(r"[\s,;]+", answer) if re.search(r"[|$=<>{}\\~]|^-\w|^--", w.strip("`.:()\"'*")) and w.strip("`.:()\"'*") not in given and not re.fullmatch(r"\$\d+(?:[.,]\d+)*[.,]?", w)]:
         out.append(f"the answer holds {', '.join(code)}, which looks like a command and is in none of the statements")
     if len(answer.split()) > 110:
         out.append("the answer is longer than 110 words")
     return out + unsaid(said, given, [cells(line) for line in lines], wording(question))
+
+
+def loosely(text: str) -> str:
+    """People write MB for MiB."""
+    return re.sub(r"\b([KMG])iB\b", r"\1B", text)
+
+
+def same_amounts(text: str, lines: list[str], names: Names | None = None, most: int = 12) -> list[int]:
+    """The lines that give an amount of the text, in any unit: those first that share the most words with the sentence it stands in. A search for words alone loses
+    "Worker size: 10 MB" among a hundred lines that speak of Workers."""
+    token = NAMES.set(names or Names())
+    try:
+        found: dict[int, float] = {}
+        amounts = [(claim, clause) for clause in CLAUSE.split(wording(loosely(text))) for claim in claims(clause) if claim.unit]
+        rows = [[piece for c in cells(loosely(line)) for piece in c.by_plan()] for line in lines] if amounts else []
+        for claim, clause in amounts[:8]:
+            words = stems(nameless(clause))
+            for i, row in enumerate(rows):
+                if not EXAMPLE.search(lines[i]) and any(gives(claim, clause, c) for c in row):
+                    there = stems(nameless(lines[i]))
+                    found[i] = max(found.get(i, 0), (1 + len(words & there)) / (3 + len(there)) ** 0.5)
+        return sorted(found, key=lambda i: -found[i])[:most]
+    finally:
+        NAMES.reset(token)
+
+
+def bears(said: str, lines: list[str], question: str = "", names: Names | None = None) -> bool:
+    """Do the lines carry this part of an old answer? Every amount, rate and day in it has to stand in them, in any unit. It may be less exact than they are,
+    for example leave out the plan: it is only tied to the lines here, and nobody is sent it."""
+    token = NAMES.set(names or Names())
+    try:
+        lines = [loosely(line) for line in lines]
+        text, given = wording(re.sub(rf"\bone (?!{TIMES})", "a ", loosely(said))), "\n".join(map(wording, lines))  # "on behalf of one incoming request" counts nothing
+        here, asked = [piece for line in lines for c in cells(line) for piece in c.by_plan()], _asked(question)
+        amounts = [(claim, clause) for clause in CLAUSE.split(text) for claim in claims(clause)]
+        found = [{gives(claim, clause, cell) for cell in here} for claim, clause in amounts]
+        held = [(True in some or False not in some and claim.value in numbers(given), _theirs(claim, asked)) for (claim, _), some in zip(amounts, found, strict=True)]
+        if not all(there or theirs for there, theirs in held) or held and not any(there for there, _ in held):  # a number of the question needs no line, but one has to stand on the page
+            return False
+        if any(_apart(clause, [c for c, spoken in amounts if spoken == clause and c.unit and not _theirs(c, asked)], here, lines) for clause in dict.fromkeys(c for _, c in amounts)):
+            return False
+        alike = len(stems(nameless(text)) & stems(given))  # an amount with its unit says more than a word
+        return all(dated(" ".join(filter(None, day)), given) for day in dates(said)) and alike > (0 if any(claim.unit for claim, _ in amounts) else 1)
+    finally:
+        NAMES.reset(token)
+
+
+def _asked(question: str) -> list[Claim]:
+    return [claim for clause in CLAUSE.split(wording(loosely(question))) for claim in claims(clause)]
+
+
+def _theirs(claim: Claim, asked: list[Claim]) -> bool:
+    """Is it the person's own figure? "2 projects" in the question is not the 2 GB of the answer."""
+    return any(claim.value == x.value and ((x.unit, x.noun) == (claim.unit, claim.noun) or not x.unit and not x.noun) for x in asked)
+
+
+def _near(claim: Claim, part: str) -> bool:
+    return bool(stems(" ".join(claim.around)) & stems(wording(part))) or not stems(" ".join(claim.around))
+
+
+def has_amount(said: str, names: Names | None = None) -> bool:
+    token = NAMES.set(names or Names())
+    try:
+        return any(claim.unit for clause in CLAUSE.split(wording(said)) for claim in claims(clause) if claim.value != "unlimited")
+    finally:
+        NAMES.reset(token)
+
+
+def _apart(clause: str, spoken: list[Claim], cells_now: list[Cell], lines: list[str]) -> bool:
+    """"2 CPU, 7 GB" is not borne out by a row with 2 CPU and 8 GB and another row with 3 CPU and 7 GB. True if lines speak of both things and none gives both amounts."""
+    for one, other in combinations(spoken, 2):
+        if one.unit == other.unit and len(groups(clause)) > 1:
+            continue
+        found = []
+        for whole in dict.fromkeys(c.whole for c in cells_now if one.unit != other.unit or c.column):
+            there = [[gives(claim, clause, c) for c in cells_now if c.whole == whole] for claim in (one, other)]
+            if any(True in some for some in there) and any(set(some) == {None} for some in there):
+                break  # this line speaks of one of them alone, so the two need not stand together
+            if all(any(x is not None for x in some) for some in there):
+                found.append(all(True in some for some in there))
+        else:
+            if found and not any(found):
+                return True
+    return False
+
+
+def unchecked(answer: str, parts: list[str], lines: list[str], question: str = "", names: Names | None = None) -> list[str]:
+    """The amounts of a longer answer that none of its checked parts speaks of. Nobody looked at them, and the operator has to know which."""
+    token = NAMES.set(names or Names())
+    try:
+        asked = _asked(question)
+        amounts = lambda text: [(claim, clause) for clause in CLAUSE.split(wording(loosely(text))) for claim in claims(clause) if (claim.unit or claim.noun) and not _theirs(claim, asked)]  # noqa: E731
+        looked_at, here = {(c.value, c.unit) for part in parts for c, _ in amounts(part)}, [piece for line in lines for c in cells(loosely(line)) for piece in c.by_plan()]
+        out = []
+        for claim, clause in amounts(answer):
+            near = re.match(rf"[ -]?(?:[\w-]+ ){{0,2}}(?:{NAMES.get().units.get(claim.unit, f"{claim.noun}s?")})\b", clause[claim.at + len(claim.value) :], re.I)  # "3 systems x 3 versions, burning minutes" is no 3 minutes
+            about = stems(" ".join(claim.around)) or stems(clause)
+            if near and not any((claim.value, claim.unit) in looked_at and _near(claim, part) for part in parts) and not any(gives(claim, clause, cell) and about & stems(cell.whole) for cell in here):
+                out.append(f"{claim.value}{near[0]}")
+        return list(dict.fromkeys(out))
+    finally:
+        NAMES.reset(token)
+
+
+def narrower(said: str, before: list[str], now: list[str], question: str = "", names: Names | None = None) -> bool:
+    """Is an amount of the old answer now given for fewer plans than it was? "10 GB per repository" is no longer the whole truth once the page gives 10 GB for the free plan alone."""
+    token = NAMES.set(names or Names())
+    try:
+        spoken = frozenset().union(*(kinds for *_, kinds in who(wording(f"{said}\n{question}"))))
+        for clause in CLAUSE.split(wording(loosely(said))):
+            for claim in claims(clause):
+                named = stems(claim.around[0])  # "500 active projects": the page counts something this service does not list
+                says = lambda c, claim=claim, named=named, clause=clause: gives(claim, clause, c) if claim.unit or claim.noun else claim.value in numbers(c.text) and bool(named & stems(c.text))  # noqa: E731
+                then, today = ([c.whose(claim) for line in lines for cell in cells(loosely(line)) for c in cell.by_plan() if says(c)] for lines in (before, now))
+                if not today or not all(today) or spoken and spoken <= frozenset().union(*today):  # for everybody, or for the plan they spoke of
+                    continue
+                if not then or not all(then) or not frozenset().union(*then) <= frozenset().union(*today):
+                    return True
+        return False
+    finally:
+        NAMES.reset(token)
 
 
 def too_early(answer: str, every: list[str], today: date, question: str = "", names: Names | None = None) -> list[str]:

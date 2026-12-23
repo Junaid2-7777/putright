@@ -16,12 +16,17 @@ from .pace import PacedClient
 from .settings import BASE_URL, MODEL
 from .tracing import span
 
+LONGEST = 60_000  # letters of one request
 ROUNDS, MOST = 5, 20  # a proof is a short example, not a job. What it asks beyond this gets the fixed reply
 
 
 async def real_reply(request: dict, web: httpx.AsyncClient) -> dict | None:
     """One reply from a real model, in the shape the lab plays back. None if it could not be had."""
-    body = {"model": MODEL, "temperature": 0, "max_tokens": 3000, **{k: v for k, v in request.items() if k != "key"}}
+    # The code in the lab writes these requests, so it may choose what is asked. Which model answers, and how much is spent, it may not.
+    asked = {k: request[k] for k in ("messages", "tools", "tool_choice", "response_format") if k in request}
+    if not isinstance(asked.get("messages"), list) or len(json.dumps(asked)) > LONGEST:
+        return None
+    body = {"model": MODEL, "temperature": 0, "max_tokens": 3000, **asked}
     if schema := ((body.get("response_format") or {}).get("json_schema") or {}).get("schema"):  # not every provider keeps to a schema by itself
         body["response_format"] = {"type": "json_object"}
         body["messages"] = [*body["messages"], {"role": "user", "content": f"Reply with one JSON object that fits this schema, and nothing else:\n{json.dumps(schema)[:6000]}"}]

@@ -53,11 +53,20 @@ Three smaller rules came out of reading our own recorded runs:
 
 ## Past answers from a file
 
-A second model points at the lines an old answer stands on. It decides nothing:
+Real answers are not tidy. "Your Worker is too big for the 1 MB limit, so try to drop some packages" holds one fact and some advice. So an answer is read in two steps:
 
-- **The page says it:** the gate finds every number, unit, name and day of the answer in those lines.
-- **Wrong from the start:** the gate finds another number, rate or day for the same thing, or a line that says the opposite.
-- **Not settled:** everything else. A person should read it, and nobody is told anything.
+1. **As a whole.** A second model points at the lines it stands on. If the gate finds every number, unit, name and day of the answer in them, it stands.
+2. **In parts.** Otherwise the model copies out only the facts that the page speaks of, word for word, and points at the lines for each. Code checks that the words are really the answer's and that every number of the part is in those lines. What the page does not speak of is listed as "Not checked", and no message says it was checked. An amount that nobody could check, such as "2,000 minutes", is named: the desk marks the answer and asks a person to look.
+
+The outcome is one of three:
+
+- **The page says it.** The lines are stored, and they are what is tested when the page changes. Only a part that breaks is corrected: "one part of it is out of date. I said: ...".
+- **Wrong from the start.** Both readings must find a line that gives another number, rate or day for the same thing. One reading is not enough: "wait 15 seconds" beside a limit of 30 seconds is advice and no mistake.
+- **Not settled.** The answer is then held against the page of today, which may bear it out or contradict it. If that does not settle it either, a person reads it. "It is right" keeps the answer until the pages change, and then the question comes back. "It is wrong" gives it to the agent with a note, and what the agent writes passes the same gate. Nobody is told anything without approval.
+
+When lines of an answer are gone, the page may still say the same in other words. The old answer is confirmed only if the new lines carry every number of it, two amounts of one thing stand in one row ("2 CPU, 7 GB" is not two halves of two machines), the amount does not hold for fewer plans than before, and the second model has no objection. Otherwise the agent writes a correction.
+
+The lines that a model gets to see decide a lot. A search for words alone loses "Worker size: 10 MB" among a hundred lines about Workers. So lines that give the same amount as the answer come first, then the closest lines to each of its sentences.
 
 ## Who is told
 
@@ -81,6 +90,10 @@ This assumes that every repair is proven. Most corrections message nobody, and w
 | Are finished repairs worth sending? | **Often not yet.** An AI reader judged 58: 15 fit, 29 weak, 14 unfit. That is why the second model now writes down what a good answer must do before a repair exists. On 12 repairs of the hardest cases, made after that, another reader found 3 fit, 6 weak and 3 unfit. **So rewriting code after a class is removed is the weak part of Putright, and moved imports and page answers are the strong part** | in this table only, because the texts are from public threads |
 | Can a false answer pass both the gate and the second model? | 60 answers written by an agent that did not know the rules, run once. 36 of 36 false ones stopped, 17 of 24 true ones passed. The needless refusals came from the gate; 6 of the 7 are gone since | `chain-attacks.json`, `fact-attacks-first.json` |
 | Does it work on a service we never tuned on? | Cloudflare Workers, two real versions of its pages, 16 questions and 20 old answers, run once. Questions: 14 of 16 right, and 26 of 28 outcomes as written down after the change. Both misses were messages nobody needed. Old answers: 13 of 20 as written down, 7 left open, none misjudged | `pages-cloudflare-workers-first.json`, `past-cloudflare-workers-first.json` |
+| How often do real public answers go out of date? | 180 answers by staff, bots and users about Cloudflare Workers, GitHub Actions and GitLab.com, collected by rules written down before any was read. Today's page contradicts 75 of them. One AI reader looked up each, 21 of 60 and 16 of 40 verdicts are borderline | `real-answers.json`, `real-answers-github-actions.json`, `real-answers-gitlab.json` |
+| Can it read such answers? First try | **No.** Of 80 real answers it settled 10 and got 4 right. Real answers mix facts with advice, and in 43 of 55 cases the line with the right number was never shown to the model | `real-answers.json` |
+| And after that was rebuilt? | 100 other answers, two other services, run once: 55 right, 4 false alarms, 26 left to a person, **15 missed**: outdated, and Putright said nothing. The causes are known and each has a rule and a test since | `real-answers-github-actions.json`, `real-answers-gitlab.json` |
+| Does the loop run without help? | Three times in a row on frozen code, from the first question to the message: no error, 7 people told each time, 9 to 19 minutes | `loops.json` |
 | Could a general "faithfulness" score do the gate's job? | **Not settled.** We ran `faithfulness` from Future AGI's `agent-learning-kit` on the same 60 answers without its optional language model. It then compares words: it let 15 of 36 false ones pass and refused 12 of 24 true ones. With the model it may do much better, and we have not tried that | `future-agi-scores.json` |
 | Is it better to go on from a recorded step than to start over? | 9 of 9 proven against 8 of 9. **No difference worth claiming.** We keep it because it also survives a dropped connection | `branching.json` |
 | Did anyone go back to these people? | By a generous count the bot corrected 1 of 620 threads, and a person 7 | `went-back.json`, `langchain-went-back.json` |

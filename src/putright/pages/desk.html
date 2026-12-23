@@ -50,7 +50,7 @@
 <script>
 let data, byAnswer = new Map(), chosen = null, shown = '', order = []
 const cells = new Map(), groups = new Map()
-const states = {broken: 'Broken, not corrected', mended: 'Correction waits for you', person: 'Needs a person', done: 'Corrected', '': 'Passes its check', before: 'Already failing before', unsure: 'Could not be checked', waiting: 'Not tested yet'}
+const states = {broken: 'Broken, not corrected', mended: 'Correction waits for you', person: 'Needs a person', done: 'Corrected', '': 'Passes its check', read: 'You read it and said it is right', partly: 'Holds, but it names an amount that no line settles', before: 'Already failing before', unsure: 'Could not be checked', waiting: 'Not tested yet'}
 const ready = r => r?.status === 'repaired' || r?.status === 'taken back'
 const NOBODY = 'Nobody is messaged: the stored answer is corrected, and new questions use it.'
 
@@ -60,7 +60,7 @@ function kind(cell) {
   if (r) return r.approval === 'approved' ? 'done' : r.approval === 'declined' ? 'broken' : ready(r) ? 'mended' : 'person'
   if (data.work.running.startsWith('Re-testing') && !checked) return 'waiting'
   const state = checked === 'fine' && cell.status === 'corrected' ? 'corrected' : checked || cell.status
-  return {broken: 'broken', 'already broken': 'before', unknown: 'unsure', corrected: 'done', unchecked: 'waiting'}[state] || ''
+  return {broken: 'broken', 'already broken': 'before', unknown: 'unsure', corrected: 'done', unchecked: 'waiting'}[state] || (cell.by_hand ? 'read' : cell.partly ? 'partly' : '')
 }
 const named = version => data.pages && version ? dated(version) : version
 function drawTop() {
@@ -183,11 +183,12 @@ function why(text) {
 function draw(a, live) {
   const r = a.repairs.at(-1), fixed = ready(r), taken = r?.status === 'taken back', again = data.work.again.includes(a.id), family = data.package.split('-')[0], parts = [], facts = el('dl', 'facts')
   const there = a.results.filter(x => x.release === r?.after_release), check = (fixed && there.filter(x => x.verdict === 'broken').at(-1)) || there.at(-1) || a.results.at(-1), detail = JSON.parse(check?.detail || '{}'), gone = detail.gone || []
+  const unlike = a.check_data?.before_the_pages  // no page of that day speaks of it, so nobody can say that it was wrong then
   const waits = r?.approval === 'waiting' && !again, p = r?.proof || {}, sent = r && told({...r, source: a.source})
   const pending = data.pending.some(x => x.id === a.id), active = again || (pending && going(a.id))
-  const verdict = active ? (again ? 'The agent is trying again with your note.' : live.length ? 'The agent is repairing this answer now.' : check?.verdict === 'already broken' ? 'Wrong from the start. The agent will correct it soon.' : 'Broken. The agent will repair it soon.')
+  const verdict = active ? (again ? 'The agent is trying again with your note.' : live.length ? 'The agent is repairing this answer now.' : check?.verdict === 'already broken' ? (unlike ? 'It does not match the page. The agent will correct it soon.' : 'Wrong from the start. The agent will correct it soon.') : 'Broken. The agent will repair it soon.')
     : pending ? 'Nobody is messaged. The repair stopped before it was done.'
-    : !r ? {fine: data.pages ? `The page of ${named(check?.release)} still says this.` : `Still passes its check on ${check?.release}.`, broken: data.pages ? `No longer on the page of ${named(check?.release)}.` : `Stopped working on ${check?.release}.`, 'already broken': data.pages ? 'Wrong from the start, and not corrected yet.' : 'Already failing before this release, so it is not repaired here.', unknown: data.pages ? 'No line of the page settles this. A person should read it.' : 'Could not be checked.'}[check?.verdict] || 'Not tested yet.'
+    : !r ? {fine: a.check_data?.by_hand ? 'No line of the page settles this. You read it and said it is right.' : data.pages ? `The page of ${named(check?.release)} still says this.` : `Still passes its check on ${check?.release}.`, broken: data.pages ? `No longer on the page of ${named(check?.release)}.` : `Stopped working on ${check?.release}.`, 'already broken': data.pages ? (unlike ? 'It does not match the page, and is not corrected yet.' : 'Wrong from the start, and not corrected yet.') : 'Already failing before this release, so it is not repaired here.', unknown: data.pages ? 'No line of the page settles this. A person should read it.' : 'Could not be checked.'}[check?.verdict] || 'Not tested yet.'
     : !waits ? outcome({...r, source: a.source, seen: byAnswer.get(a.id)?.seen}) + '.'
     : !fixed ? 'Nobody is messaged. This one needs you.' : sent ? '1 person will be told, if you approve.' : NOBODY
   const top = el('div', 'case'), back = el('a', 'back', 'Back to the queue'); back.href = '#queue'
@@ -243,7 +244,7 @@ function draw(a, live) {
         text.replaceWith(area); edit.replaceWith(el('p', 'note', `Change any words you like.${taken ? '' : ' The code must stay exactly as it was tested.'}`)); area.focus()
       }
       reads.append(edit)
-      parts.push(...careful(p), decide(r, sent))
+      parts.push(...careful(p, r), decide(r, sent))
     }
   }
   parts.push(trace(a.id))
@@ -253,9 +254,17 @@ function draw(a, live) {
 function drawPage(a, r, {facts, parts, check, detail, p, fixed, taken, again, active, pending, waits, sent, live}) {
   const quote = lines => { const box = el('blockquote'); lines.filter((l, i) => lines.findIndex(o => o.text === l.text) === i).forEach(l => box.append(el('p', '', (l.under && l.under !== l.page ? l.under + ': ' : '') + l.text))); return box }
   const gone = detail.lines || [], m = p.marks, was = (r?.approval === 'approved' ? a.original_body : a.body) || a.body
-  const always = check?.verdict === 'already broken'
-  if (gone.length) fact(facts, always ? 'What the page said all along' : 'What the page no longer says', quote(gone))
-  if (detail.error) fact(facts, 'What is wrong with it', detail.error)
+  const always = check?.verdict === 'already broken', stood = a.check_data
+  // Real answers hold more than facts. Only what the page speaks of was tested, and the rest is named.
+  if (stood.parts?.length) {
+    const said = el('blockquote'); stood.parts.forEach(x => said.append(el('p', '', x.said)))
+    fact(facts, 'The part the page speaks of', said)
+    if (stood.unchecked?.length && !stood.by_hand) fact(facts, 'Look at this yourself', el('span', '', `The answer also says ${stood.unchecked.join(', ')}. I found no line about that.`))
+    if (stood.rest) fact(facts, 'Not checked', el('span', 'note', stood.rest.replace(/^./, c => c.toUpperCase()).replace(/\.?$/, '.')))
+  }
+  if (check?.verdict === 'fine' && !r && stood.lines?.length) fact(facts, 'What it stands on', quote(stood.lines))
+  if (gone.length) fact(facts, always ? (stood.before_the_pages ? 'What the page says' : 'What the page said all along') : 'What the page no longer says', quote(gone))
+  if (detail.error) fact(facts, check.verdict === 'unknown' ? 'Why it is open' : 'What is wrong with it', detail.error)
   if (taken && !again) fact(facts, 'What it says now', nothingFound(r))
   if (fixed && !taken && !again) {
     if (!always || p.lines.some(l => !gone.some(g => g.text === l.text))) fact(facts, 'What it says now', quote(p.lines))
@@ -279,11 +288,26 @@ function drawPage(a, r, {facts, parts, check, detail, p, fixed, taken, again, ac
         const area = el('textarea'); area.id = 'message'; area.defaultValue = r.message; area.rows = 18; area.setAttribute('aria-label', 'Message')
         text.replaceWith(area); edit.replaceWith(el('p', 'note', `Change any words you like. ${taken ? 'No' : 'The lines from the page must stay, and no'} new number may be added.`)); area.focus()
       }
-      reads.append(edit); parts.push(decide(r, sent))
+      reads.append(edit); parts.push(...careful(p, r), decide(r, sent))
     }
   }
+  if ((!r || r.approval === 'declined' || r.approval === 'approved' && r.after_release !== data.release) && !active && !pending && !data.looking_only && (check?.verdict === 'unknown' || check?.verdict === 'fine' && stood.unchecked?.length && !stood.by_hand)) parts.push(byHand(a))
   parts.push(trace(a.id))
   $('panel').replaceChildren(...parts.filter(x => x !== facts || x.children.length))
+}
+/* No line settles it, so a person says whether it is right. If not, the agent gets their note, and its answer waits here like every other. */
+function byHand(a) {
+  const box = el('div', 'can'), row = el('div', 'actions'), form = el('form', 'send-back'), note = el('textarea'), problem = el('p', 'problem')
+  const yes = el('button', '', 'It is right'), no = el('button', 'plain', 'It is wrong'), go = el('button', '', 'Give it to the agent')
+  for (const b of [yes, no]) b.type = 'button'
+  problem.setAttribute('role', 'alert'); form.hidden = true
+  note.rows = 2; note.required = true; note.minLength = 3; note.maxLength = 600; note.placeholder = 'What is wrong with it?'; note.setAttribute('aria-label', 'What is wrong with it'); form.append(note, go)
+  yes.onclick = pressed(yes, problem, () => send('/api/by-hand/' + a.id, {right: true}))
+  no.onclick = () => { form.hidden = !form.hidden; no.setAttribute('aria-expanded', !form.hidden); if (!form.hidden) note.focus() }
+  form.onsubmit = pressed(go, problem, () => send('/api/by-hand/' + a.id, {right: false, note: note.value}))
+  row.append(yes, ...(data.recorded ? [] : [no]))
+  box.append(el('h3', '', 'You decide this one'), el('p', '', data.recorded ? 'If it is right, it stays as it is until the pages change again.' : 'If it is right, it stays as it is until the pages change again. If it is wrong, the agent looks once more with your note. Nobody is told anything before you approve.'), row, form, problem)
+  return box
 }
 function ranWith(p) {
   if (p.kind !== 'ran') return `Imports checked on ${p.release}, not run.`
@@ -316,8 +340,11 @@ function tests(p) {
   return parts
 }
 /* What no test can settle, right above the buttons */
-function careful(p) {
-  const out = []
+function careful(p, r) {
+  const out = [], link = data.pages && r.message?.match(/https?:\/\/\S+|www\.\S+/)
+  if (link) {
+    const warn = el('div', 'warning'); warn.append(el('h3', '', 'Check this link'), el('p', '', `It stands in the words of the page, and the message repeats them: ${link[0]}`)); out.push(warn)
+  }
   if (p.dropped?.length) {
     const warn = el('div', 'warning')
     warn.append(el('h3', '', `The agent dropped ${p.dropped.length === 1 ? 'this test after it' : 'these tests after they'} failed:`), codeBox(p.dropped.join('\n'))); out.push(warn)
@@ -380,7 +407,7 @@ function timeline(list, active, open) {
   return box
 }
 /* Every model call, tool call and score of the runs behind this answer, fetched only when somebody opens it */
-const isEval = s => /^score /i.test(s.name)
+const isEval = s => /^(score |eval\.)/i.test(s.name)
 const KIND = {LLM: 'model', TOOL: 'tool', GUARDRAIL: 'gate', EVALUATOR: 'judge', AGENT: 'run', CHAIN: 'run'}
 const KINDS = {model: 'Model call', tool: 'Tool call', gate: 'Gate, no model', judge: 'Second model', evals: 'Future AGI evals', run: 'The whole run'}
 function trace(id) {

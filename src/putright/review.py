@@ -78,7 +78,7 @@ async def _ask(name: str, rules: str, prompt: str, kind: type[BaseModel], model_
     """None means no opinion could be had. That is shown as such and changes nothing."""
     agent = Agent(model(model_name or REVIEWER), instructions=rules, output_type=ToolOutput(kind, name="result"), retries=2, model_settings={"temperature": 0, "openai_reasoning_effort": "low"})  # left alone, this model can think past any limit and say nothing
     with span(name, "EVALUATOR", prompt) as s:
-        for room in (6000, 12000):  # a reply that ran out of room gets one more try with twice as much
+        for room in (2500, 12000):  # its replies are short, and what is reserved counts against the limit. One that ran out of room gets one more try with plenty
             try:
                 found = (await agent.run(prompt, model_settings={"max_tokens": room})).output
                 break

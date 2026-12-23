@@ -1,0 +1,252 @@
+"""Real answers mix a fact from the page with advice. Only the fact is tested, and only the fact is corrected."""
+import asyncio
+import json
+
+import pytest
+
+from putright import facts, tie
+from putright.fact_gate import Names, bears, narrower, unchecked
+from putright.pages import Pages
+
+ROW = "Limits: Feature: Worker size. Workers Free: 3 MB. Workers Paid: 10 MB."
+NAMES = Names(plans=("Workers Free", "Workers Paid"), paid=("Workers Paid",))
+QUESTION = "My deploy fails. What now?"
+ANSWER = "Your bundle is too big for the **3 MiB limit**, so try to drop some packages, see https://a.example/tips. I would also turn the source maps off."
+
+
+@pytest.mark.parametrize(("said", "line", "held"), [
+    ("Your bundle is too big for the 3 MiB limit", ROW, True),
+    ("the ~3000 KB size limit", ROW, True),
+    ("the 1MB size limit", ROW, False),
+    ("Workers have a memory limit of 128MB", "Limits: Feature: Memory. Workers Free: 128 MB. Workers Paid: 128 MB.", True),
+    ("the limit was raised in October 2025", ROW, False),
+    ("Queues are only available on the Workers Paid plan", "Pricing: Queues are only available on the Workers Paid plan.", True),
+    ("source maps are slow", ROW, False),
+    ("there is a limitation of 3mbyte worker script", ROW, True),
+    ("a size limit of 3MB on behalf of one incoming request", ROW, True),
+    ("each value can be up to 25MB", "KV: Values of up to 25 MiB", True),
+])  # fmt: skip
+def test_a_part_is_tied_to_a_line_only_if_the_line_has_its_figures(said, line, held):
+    assert bears(said, [line], "", NAMES) is held
+
+
+@pytest.fixture
+def two(tmp_path):
+    for day, size in (("2025-01-01", "3 MB"), ("2026-01-01", "64 MB"), ("2026-02-01", "3 MB, counted after compression")):
+        (tmp_path / day).mkdir()
+        (tmp_path / day / "limits.md").write_text(f"# Limits\n\nA Worker on the Workers Free plan can have a size of {size}.\n\nThere are six connections.\n", encoding="utf-8")
+    return [Pages("Workers", tmp_path, day) for day in ("2025-01-01", "2026-01-01", "2026-02-01")]
+
+
+def model(monkeypatch, *found, rest="advice about packages"):
+    asked = []
+
+    async def ask(name, rules, prompt, kind, model_name):
+        asked.append(prompt)
+        return tie.Parts(facts=[tie.Part(**f) for f in found], rest=rest) if kind is tie.Parts else tie.Found(problem="The lines say nothing about packages.", everything_is_said=False)
+
+    monkeypatch.setattr(tie, "_ask", ask)
+    return asked
+
+
+def second(monkeypatch, supported=True, problem=""):
+    """The second model's look at an answer that is about to be kept."""
+    asked = []
+
+    async def mark(question, answer, pages, because):
+        asked.append((question, answer, because))
+        return facts.Marks(supported=supported, problem=problem, answers_it=True)
+
+    monkeypatch.setattr(facts, "mark", mark)
+    return asked
+
+
+def test_advice_around_a_fact_does_not_hide_the_fact(monkeypatch, two):
+    model(monkeypatch, {"said": "too big for the 3 MiB limit", "because": [0]}, {"said": "words it never said", "because": [0]}, {"said": "turn the source maps off", "because": [1]})
+    found = asyncio.run(tie.reading(QUESTION, ANSWER, two[0]))
+    assert found["standing"] == tie.FINE and [p["said"] for p in found["parts"]] == ["too big for the 3 MiB limit"] and found["rest"] == "advice about packages"
+    assert [x["text"] for x in found["lines"]] == ["A Worker on the Workers Free plan can have a size of 3 MB."]
+
+
+def test_an_answer_with_no_fact_of_the_page_stays_open(monkeypatch, two):
+    model(monkeypatch)
+    assert asyncio.run(tie.reading(QUESTION, ANSWER, two[0]))["standing"] == tie.UNSURE
+
+
+def test_only_the_part_that_broke_is_corrected(monkeypatch, two):
+    seen = {}
+
+    async def state(question, pages, watch, old, gone, note, was_wrong, only_part):
+        seen.update(old=old, only_part=only_part)
+        lines = [{"page": s.page, "under": s.under, "text": s.text} for s in pages.statements()[:1]]
+        return facts.Said(facts.Stated(answer="A Worker on the Workers Free plan can now have 64 MB.", because=[0], changed="The size went up."), lines, None, [], 1, 1)
+
+    async def no(*_):
+        return ""
+
+    monkeypatch.setattr(facts, "state", state)
+    monkeypatch.setattr(facts, "nothing_changes", no)
+    old = [{"page": s.page, "under": s.under, "text": s.text} for s in two[0].statements()[:1]]
+    check = {"lines": old, "standing": tie.FINE, "why": "", "parts": [{"said": "too big for the **3 MiB limit**", "standing": tie.FINE, "lines": old}], "rest": "advice"}
+    answer = {"question": QUESTION, "body": ANSWER, "original_body": None}
+    model(monkeypatch, {"said": "too big for the 3 MiB limit", "against": [0]})
+    row = asyncio.run(facts.correct(answer, check, old, two[1], "1 May 2025", "1 January 2026"))
+    assert seen == {"old": "too big for the **3 MiB limit**", "only_part": True} and row["proof"]["part"] == "too big for the **3 MiB limit**"
+    assert "one part of it is out of date. I said:\n\n> too big for the **3 MiB limit**" in row["message"] and "source maps" not in row["message"] and "a.example" not in row["message"]
+    json.dumps(row)
+
+
+def test_a_page_written_anew_breaks_nothing(monkeypatch, two):
+    """The line has other words now and still says it. No agent is needed for that, and nobody hears of it."""
+    async def never(*_, **__):
+        raise AssertionError("the agent was called")
+
+    monkeypatch.setattr(facts, "state", never)
+    old = [{"page": s.page, "under": s.under, "text": s.text} for s in two[0].statements()[:1]]
+    check = {"lines": old, "standing": tie.FINE, "why": "", "parts": [{"said": "too big for the 3 MiB limit", "standing": tie.FINE, "lines": old}], "rest": ""}
+    model(monkeypatch, {"said": "too big for the 3 MiB limit", "because": [0]})
+    asked = second(monkeypatch)
+    row = asyncio.run(facts.correct({"question": QUESTION, "body": ANSWER, "original_body": None}, check, old, two[2], "1 May 2025", "1 February 2026"))
+    assert row["status"] == "repaired" and row["proof"]["still_true"] and "compression" in row["proof"]["lines"][0]["text"]
+    assert asked[0][2] == [0] and row["proof"]["marks"]["supported"]
+    assert "I checked one part of this answer." in row["message"] and "in this answer stands" not in row["message"]  # it holds advice that nobody checked
+    assert facts.answer_in(row["message"]) == ANSWER
+
+
+def test_an_answer_that_is_all_facts_is_kept_if_the_new_page_still_says_them(monkeypatch, two):
+    """The agent looks at the question, and gave up on "which hosts can do this?" although the price in the answer still stood."""
+    async def never(*_, **__):
+        raise AssertionError("the agent was called")
+
+    monkeypatch.setattr(facts, "state", never)
+    old = [{"page": s.page, "under": s.under, "text": s.text} for s in two[0].statements()[:1]]
+    check = {"lines": old, "standing": tie.FINE, "why": "", "parts": [{"said": "The limit is 3 MB.", "standing": tie.FINE, "lines": old}], "rest": ""}
+    model(monkeypatch, {"said": "The limit is 3 MB.", "because": [0]})
+    second(monkeypatch)
+    row = asyncio.run(facts.correct({"question": QUESTION, "body": "The limit is 3 MB.", "original_body": None}, check, old, two[2], "1 May 2025", "1 February 2026"))
+    assert row["proof"]["still_true"] and "part" not in row["proof"] and row["message"].startswith("The limit is 3 MB.")
+
+
+def test_nobody_is_told_that_it_was_wrong_if_no_page_of_that_day_says_so():
+    said = facts.Said(facts.Stated(answer="It is 3 MB.", because=[1], changed="The page gives 3 MB."), [{"page": "", "under": "Limits", "text": "3 MB."}], None, [], 1, 1)
+    message = facts.corrected(said, [], "1 May 2025", "1 January 2026", was_wrong=True, before_the_pages=True, part="the 2 MB limit")
+    assert "does not match the page" in message and "What differs: " in message and "wrong" not in message
+
+
+def test_a_part_may_be_the_words_of_a_link(monkeypatch, two):
+    linked = "We bumped the [size limit to 3 MB](https://a.example/log), which should help."
+    model(monkeypatch, {"said": "We bumped the [size limit to 3 MB]", "because": [0]})
+    assert asyncio.run(tie.reading(QUESTION, linked, two[0]))["standing"] == tie.FINE
+
+
+def test_a_refused_part_gets_one_more_try_with_the_reason(monkeypatch, two):
+    asked = model(monkeypatch, {"said": "too big for the 3 MiB limit", "because": [1]})
+    kept, _ = asyncio.run(tie.parts(QUESTION, ANSWER, two[0]))
+    assert not kept and len(asked) == 2 and "Your last attempt was refused" in asked[1] and "3 MiB" in asked[1].split("refused:")[1]
+
+
+def test_nothing_found_is_not_asked_twice(monkeypatch, two):
+    asked = model(monkeypatch)
+    asyncio.run(tie.parts(QUESTION, ANSWER, two[0]))
+    assert len(asked) == 1
+
+
+def test_the_search_reads_six_and_6_as_the_same(two):
+    assert facts.closest(two[0], "only 6 of them at once", 1) == [1]
+
+
+def test_a_number_of_the_question_alone_ties_a_part_to_nothing():
+    asked = "Why does my 7 MB Worker fail?"
+    assert not bears("Your Worker of 7 MB is over the limit", [ROW], asked, NAMES)
+    assert bears("Your Worker of 7 MB is over the limit of 3 MB", [ROW], asked, NAMES)
+
+
+GITLAB = Names(plans=("Free", "Premium", "Ultimate"), paid=("Premium", "Ultimate"), free="Free")
+ONCE, FREE, PAID = "Limits: Setting: Repository size including LFS. Default: 10 GB.", "Limits: Setting: Repository size including LFS - Free. Default: 10 GiB.", "Limits: Setting: Repository size including LFS - Premium and Ultimate. Default: 500 GiB."
+
+
+@pytest.mark.parametrize(("said", "before", "now", "narrow"), [
+    ("GitLab.com has a repository size limit of 10GB", ONCE, FREE, True),
+    ("On the Free plan the repository size limit is 10GB", ONCE, FREE, False),
+    ("GitLab.com has a repository size limit of 10GB", FREE, FREE, False),
+    ("GitLab.com has a repository size limit of 10GB", ONCE, ONCE.replace("GB", "GiB"), False),
+    ("GitLab.com has a repository size limit of 10GB", "Limits: Repositories on Free, Premium and Ultimate can have 10 GB.", FREE, True),
+    ("Push early and push often", ONCE, FREE, False),
+])  # fmt: skip
+def test_an_amount_that_holds_for_fewer_plans_now_is_not_the_same(said, before, now, narrow):
+    assert narrower(said, [before], [now], "", GITLAB) is narrow
+
+
+def test_an_answer_is_not_kept_if_the_second_model_objects(monkeypatch, two):
+    async def state(*_, **__):
+        return facts.Said(facts.CannotSay(off_topic=False, reason="It does not say."), [], None, [], 1, 1, True)
+
+    monkeypatch.setattr(facts, "state", state)
+    old = [{"page": s.page, "under": s.under, "text": s.text} for s in two[0].statements()[:1]]
+    check = {"lines": old, "standing": tie.FINE, "why": "", "parts": [{"said": "The limit is 3 MB.", "standing": tie.FINE, "lines": old}], "rest": ""}
+    model(monkeypatch, {"said": "The limit is 3 MB.", "because": [0]})
+    second(monkeypatch, supported=False, problem="It is counted after compression now.")
+    row = asyncio.run(facts.correct({"question": QUESTION, "body": "The limit is 3 MB.", "original_body": None}, check, old, two[2], "1 May 2025", "1 February 2026"))
+    assert row["status"] == "taken back" and not row["proof"].get("still_true")
+
+
+def test_a_correction_of_one_part_can_be_corrected_again():
+    line = [{"page": "", "under": "Limits", "text": "3 MB."}]
+    said = facts.Said(facts.Stated(answer="It is 3 MB.\n\nIt counts per file.", because=[1], changed="It was 2 MB."), line, None, [], 1, 1)
+    assert facts.answer_in(facts.corrected(said, line, "1 May 2025", "1 January 2026", part="the 2 MB limit")) == "It is 3 MB.\n\nIt counts per file."
+
+
+ACTIONS = Names(plans=("Free", "Pro"), paid=("Pro",), free="Free", counted=(("minute", "minutes?"), ("core", "cores?|v?CPUs?")))
+LINUX, MAC = "Runners: Virtual Machine: Linux. Processor (CPU): 2. Memory (RAM): 8 GB.", "Runners: Virtual Machine: macOS. Processor (CPU): 3. Memory (RAM): 7 GB."
+
+
+def test_amounts_from_two_rows_do_not_make_one_machine():
+    assert not bears("Standard runners have 2 CPU and 7 GB of memory", [LINUX, MAC], "", ACTIONS)
+    assert bears("Standard runners have 2 CPU and 8 GB of memory", [LINUX, MAC], "", ACTIONS)
+    assert bears("Standard runners have 2 CPU and 7 GB of memory", ["Hardware: 2-core CPU (x86_64)", "Hardware: 7 GB of RAM"], "", ACTIONS)
+
+
+def test_an_amount_that_no_checked_part_speaks_of_is_named():
+    answer = "On the Free plan you have 2,000 minutes a month and 500 MB of storage."
+    storage, both = "Plan: Free. Storage: 500 MB.", "Plan: Free. Storage: 500 MB. Minutes (per month): 2,000."
+    assert unchecked(answer, ["500 MB of storage"], [storage], "", ACTIONS) == ["2000 minutes"]
+    assert unchecked(answer, ["500 MB of storage"], [both], "", ACTIONS) == []  # the line carries it
+    assert unchecked(answer, ["2,000 minutes a month", "500 MB of storage"], [storage], "", ACTIONS) == []
+    assert unchecked(answer, ["500 MB of storage"], [storage], "Why did it stop after 2,000 minutes?", ACTIONS) == []  # their own figure
+
+
+def test_the_reader_is_asked_again_about_an_amount_it_left_out(monkeypatch, two):
+    answer = "The limit is 3 MB, and you may upload 10 MB in one go if you wish to do so today."
+    asked = []
+
+    async def _ask(name, rules, prompt, kind, model_name):
+        asked.append(prompt)
+        return kind(facts=[tie.Part(said="The limit is 3 MB", because=[0])]) if kind is tie.Parts else None
+
+    monkeypatch.setattr(tie, "_ask", _ask)
+    found, _ = asyncio.run(tie.parts(QUESTION, answer, two[0]))
+    assert [p["said"] for p in found] == ["The limit is 3 MB"] and len(asked) == 2 and "10 MB" in asked[1].split("The answer also says:")[1]
+
+
+def test_a_shorter_part_cannot_stand_in_for_the_one_with_the_number(monkeypatch, two):
+    """The new page still speaks of a limit, and no longer says 3 MB. A model that copies only "The limit" must not get the old answer confirmed."""
+    model(monkeypatch, {"said": "The limit", "because": [0]})
+    second(monkeypatch)
+    old = [{"page": s.page, "under": s.under, "text": s.text} for s in two[0].statements()[:1]]
+    lines, marks = asyncio.run(facts._still(QUESTION, "The limit is 77 MB.", 1, old, two[2]))
+    assert lines == [] and marks is None
+
+
+@pytest.mark.parametrize(("supported", "standing"), [(True, tie.FINE), (False, tie.UNSURE)])
+def test_a_claim_without_a_number_needs_the_second_model(monkeypatch, two, supported, standing):
+    """The gate sees shared words only: "The Worker size limit grows with your team" has them, and no line says it."""
+    model(monkeypatch, {"said": "The Worker size limit grows with your team", "because": [0]})
+    asked = []
+
+    async def mark(question, answer, pages, because):
+        asked.append(answer)
+        return facts.Marks(supported=supported, answers_it=True)
+
+    monkeypatch.setattr(tie, "mark", mark)
+    found = asyncio.run(tie.reading(QUESTION, "The Worker size limit grows with your team, so talk to them first.", two[0]))
+    assert found["standing"] == standing and asked == ["The Worker size limit grows with your team"]

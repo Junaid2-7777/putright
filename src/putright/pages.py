@@ -163,6 +163,9 @@ def _as_markdown(table: list[str]) -> str:
     return "\n".join(f"{indent}{line}".rstrip() for line in ["", *markdown("\n".join(line.lstrip(" \t>") for line in table), piece=True).splitlines(), ""])
 
 
+DEEPEST = 40  # lists inside lists
+
+
 class _Cutter:
     """Goes through a parsed page and writes down what each block says, together with everything above it that it depends on."""
 
@@ -322,6 +325,10 @@ def _plain(text: str) -> str:
     return re.sub(r" (?=[,.;:)](?: |$))|(?<=\() ", "", text).strip()
 
 
+class Unreadable(ValueError):
+    """A page no person would write. Nothing is said about what stands on it."""
+
+
 class _Html(HTMLParser):
     """Writes the main part of a web page as Markdown: headings, paragraphs, nested bullets, tables and code. Everything else on it is furniture."""
 
@@ -377,6 +384,8 @@ class _Html(HTMLParser):
             self.cell = max(1, size.get("colspan", 1)), size.get("rowspan", 1) or 999, tag == "th" or self.names
         elif tag in ("ul", "ol", "dl", "dd"):
             self.lists.append(tag)
+            if len(self.lists) > DEEPEST:  # each level costs more than the last, so a small page could keep us busy for a day
+                raise Unreadable(f"The page has lists inside lists, more than {DEEPEST} deep.")
         if tag in ("li", "dt", "dd"):
             self.start = "- "
         elif re.fullmatch(r"h[1-6]", tag):

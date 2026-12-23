@@ -1,5 +1,7 @@
 """No test may reach a model provider, whatever key this computer holds. Set before putright is imported, because a .env file never overrides what is set."""
 import os
+import tempfile
 
 os.environ["ADAPTION_API_KEY"] = "no-key-in-tests"
 os.environ["PUTRIGHT_BASE_URL"] = "http://127.0.0.1:9/v1"
+os.environ["PUTRIGHT_PACE"] = os.path.join(tempfile.mkdtemp(prefix="putright-tests-"), "pace.db")  # else the tests stand in line behind a run that is going on

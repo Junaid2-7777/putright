@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import threading
 import urllib.request
@@ -25,6 +26,7 @@ SEAL = [
 ]  # fmt: skip
 
 
+MOST_ADDED, LEAST_FREE = int(os.getenv("PUTRIGHT_ADDED_IMAGES", "12")), 5_000_000_000
 MOST_OUTPUT = 50_000_000  # bytes. The index of a large library is a few million
 SLOTS = threading.BoundedSemaphore(int(os.getenv("PUTRIGHT_LABS", "3")))  # containers this program runs at once
 PROBED: dict[tuple[str, tuple[str, str]], str] = {}  # {(image, import): verdict}. A release never changes
@@ -47,10 +49,28 @@ def _write(path: Path, value: object) -> None:
     os.replace(draft, path)
 
 
+# What a run reports. The code could write such a report itself, so nothing here is trusted, and every part has the type the gate reads.
+REPORT = {"ok": bool, "error": (str, type(None)), "printed": str, "lines": list, "model_calls": int, "code_lines": list, "entered": list, "raised": list, "code_calls": int, "files": list, "idle": dict, "ignored": list, "absent": list,
+          "hollow": list, "sides_not_taken": list, "models": list, "real_replies": int, "stand_in_replies": int}  # fmt: skip
+
+
+def _whole(report: object) -> bool:
+    return isinstance(report, dict) and all(k in report and isinstance(report[k], kind) for k, kind in REPORT.items())
+
+
 def _why(output: str) -> str:
     """The installer's own reason, without the recipe that Docker prints around it."""
     lines = [re.sub(r"^#?\d+ [\d.]+\s*", "", line).strip(" ×╰─▶") for line in output.splitlines()]
     return " ".join(line for line in lines if re.match(r"(And b|B)ecause |No solution|Failed to", line))[-600:] or output[-300:]
+
+
+def _make_room() -> None:
+    """Every set of added packages is an image of one or two gigabytes. The newest stay, and an older one is built again when it is needed."""
+    if shutil.disk_usage(ROOT).free < LEAST_FREE:
+        raise LabError("there is too little room on this computer to add packages")
+    names = subprocess.run(["docker", "image", "ls", "--format", "{{.Repository}}:{{.Tag}}", "--filter", "reference=putright-lab:*-with-*"], capture_output=True, text=True).stdout.split()  # the newest first
+    for old in names[MOST_ADDED:]:
+        subprocess.run(["docker", "image", "rm", old], capture_output=True)  # one that is in use stays
 
 
 @dataclass(frozen=True)
@@ -72,7 +92,10 @@ class Lab:
     @property
     def image(self) -> str:
         usual = f"putright-lab:{self.package}-{self.version}-{hashlib.sha256(RECIPE + repr(self.extras).encode()).hexdigest()[:8]}"
-        return f"{usual}-with-{'-'.join(self.added)}"[:128] if self.added else usual
+        beside = "_".join(self.added)  # a package name holds no underscore, so langchain and openai are not taken for langchain-openai
+        repository, tag = f"{usual}-with-{beside}".split(":")
+        tag = tag if len(tag) <= 128 else f"{tag[:115]}_{hashlib.sha256(beside.encode()).hexdigest()[:12]}"  # Docker takes no longer one
+        return f"{repository}:{tag}" if self.added else usual
 
     def plus(self, *packages: str) -> Lab:
         """The same release with more published packages beside it. Only ready-made wheels are taken, so nothing of theirs runs while installing."""
@@ -80,6 +103,7 @@ class Lab:
         with ADDING:  # two repairs often want the same package
             if not lab.added or not subprocess.run(["docker", "image", "inspect", lab.image], capture_output=True).returncode:
                 return lab
+            _make_room()
             usual = replace(self, added=()).ready()
             # Some add-ons need PyTorch only to be imported. Its plain build has no graphics card parts, which saves gigabytes, but its index gives no dates.
             # Chroma needs pypika, which had no ready-made wheel before 2026, so a newer one may be taken.
@@ -172,6 +196,8 @@ class Lab:
         try:
             reply = json.loads(tail)
             if "failed" not in reply:
+                if job["do"] == "run" and not _whole(reply["result"]):
+                    raise ValueError("not what the lab writes")
                 return reply["result"]
         except (ValueError, KeyError, TypeError, RecursionError) as error:
             raise LabError("the lab's result could not be read") from error

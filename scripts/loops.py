@@ -65,6 +65,15 @@ def loop(n: int) -> dict:
             declined = wait("The other answer", lambda: None if any(w["question"] == NOT_THERE and w["state"] != "failed" for w in mine()["waiting"]) else mine(), 600)
             wait("Reading the past answers", quiet, 900)
             done("24 past answers read")
+
+            def approve_all() -> list[dict]:
+                """The operator's part. A new version is not loaded while corrections wait for a decision."""
+                ready = [r for r in desk()["repairs"] if r["approval"] == "waiting" and r["status"] in ("repaired", "taken back")]
+                for r in ready:
+                    call(operator, f"/api/approve/{r['id']}", {})
+                return ready
+
+            wrong_from_the_start = len(approve_all())
             before = Counter(c["status"] for c in desk()["cells"])
 
             seen = call(operator, "/api/look", {})
@@ -78,16 +87,14 @@ def loop(n: int) -> dict:
             done("re-tested and repaired")
 
             fix = next((r for r in after["repairs"] if r["answer"] == answered["id"]), None)
-            ready = [r for r in after["repairs"] if r["approval"] == "waiting" and r["status"] in ("repaired", "taken back")]
-            for r in ready:
-                call(operator, f"/api/approve/{r['id']}", {})
+            ready = approve_all()
             read = next(a for a in mine()["answers"] if a["id"] == answered["id"])["corrections"]
             done("approved and read by the person")
             return {
                 "ok": bool(fix and fix["status"] in ("repaired", "taken back") and read and any(NOT_THERE == w["question"] for w in declined["waiting"])), "steps": steps,
                 "asked": ASKED, "answer": answered["body"].split("\n\n")[0], "correction": (read[-1]["message"].split("\n\nThe page, as")[0] if read else None),
                 "question_the_pages_do_not_settle": next((w["reason"] for w in declined["waiting"] if w["question"] == NOT_THERE), "It gave an answer."),
-                "pages_a_person_had_to_confirm": list(confirmed), "past_answers_before": before, "changed_by_the_new_pages": Counter(r["status"] for r in after["repairs"]),
+                "pages_a_person_had_to_confirm": list(confirmed), "past_answers_before": before, "wrong_from_the_start": wrong_from_the_start, "changed_by_the_new_pages": Counter(r["status"] for r in after["repairs"] if r["after_release"] == seen["version"]),
                 "people_told": sum(r["action"] == "tell" for r in ready), "for_a_person": [r["reason"][:200] for r in after["repairs"] if r["status"] == "needs a person"],
                 "errors": [e["text"] for e in after["events"] if e["kind"] == "error"],
             }  # fmt: skip

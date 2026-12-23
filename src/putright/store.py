@@ -98,7 +98,7 @@ class Store:
             if "check" in proof:
                 self.db.execute("update answers set check_kind='proof', check_data=? where id=?", (json.dumps({"code": row["code"], "setup": proof["setup"], "check": proof["check"], "added": proof.get("added") or []}), row["answer"]))
             elif "lines" in proof:
-                self.db.execute("update answers set check_kind='pages', check_data=? where id=?", (json.dumps({"lines": proof["lines"]} | ({"taken_back": True} if proof.get("taken_back") else {})), row["answer"]))
+                self.db.execute("update answers set check_kind='pages', check_data=? where id=?", (json.dumps({"lines": proof.get("watched", proof["lines"])} | {k: proof[k] for k in ("taken_back", "parts", "unchecked") if proof.get(k)}), row["answer"]))
             elif "imports" in proof:
                 self.db.execute("update answers set check_kind='imports', check_data=? where id=?", (json.dumps({"imports": proof["imports"]}), row["answer"]))
             if row["action"] == "tell" and row["source"] != "history" and not row["stays_on_old"]:
