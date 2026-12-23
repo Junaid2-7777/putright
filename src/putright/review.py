@@ -33,7 +33,8 @@ Then look for:
   address, a limit, or a part of the job.
 - fails_in_use: a reason the code would go wrong with real data or a real model, seen in the code or the output. Examples: it searches for single letters,
   computes a grade and never uses it, or builds by hand the result a model should give.
-Leave these empty if there is nothing. Do not list what the person is told openly.
+Leave these empty if there is nothing. Do not list what the person is told openly. The sentences on how the code was tested, what to install
+and what the person must supply are added by the program and are true: do not object to them.
 Last, verdict: "send" if they would get what they need, "improve" if it helps but something above should be fixed first, "do not send" if they would be no closer to what they want."""
 
 

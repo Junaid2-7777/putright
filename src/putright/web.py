@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import asyncio
+import csv
 import hashlib
+import io
 import json
 import os
 import secrets
@@ -11,6 +13,7 @@ import uuid
 from collections import deque
 from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime
+from datetime import date as day_type
 from ipaddress import ip_network
 from pathlib import Path
 
@@ -19,17 +22,35 @@ from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from .engine import Release, first_check, import_threads, look_up_moves, mend, remembered, reported, retest
+from .engine import (
+    Release,
+    first_check,
+    first_reading,
+    hand_over,
+    import_threads,
+    in_words,
+    look_up_moves,
+    mend,
+    remembered,
+    reported,
+    retest,
+)
+from .facts import CannotSay, state, told
 from .lab import LabDown
 from .libraries import LIBRARIES
 from .message import around
 from .pace import URGENT
+from .pages import service
 from .record import RECORDS, record
 from .repair import Answered, CannotAnswer, answer
 from .replay import load
 from .settings import ROOT
 from .store import Store, now
+from .tie import read
+from .tracing import TRACES, span
 from .tracing import start as start_tracing
+from .watch import NoPage, look
+from .waterfall import waterfall
 
 PAGES = Path(__file__).parent / "pages"
 QUESTIONS_PER_HOUR, QUESTIONS_PER_HOUR_FROM_ALL, LARGEST_REQUEST = 8, 60, 100_000
@@ -45,6 +66,14 @@ class Ask(BaseModel):
     question: str = Field(min_length=8, max_length=2000)
 
 
+class Given(BaseModel):
+    question: str = Field(min_length=3, max_length=4000)
+    answer: str = Field(min_length=3, max_length=20_000)
+    person: str = Field(min_length=1, max_length=200)  # what the bot knows this person by
+    date: day_type | None = None  # today, if left out
+    open: bool = True
+
+
 class Version(BaseModel):
     version: str
 
@@ -58,6 +87,10 @@ class SentBack(BaseModel):
     note: str = Field(min_length=3, max_length=600)
 
 
+class Shorter(BaseModel):
+    accept: list[str] = Field(default_factory=list, max_length=50)  # pages that got much shorter, and a person says that is right
+
+
 class Approval(BaseModel):
     message: str | None = Field(default=None, max_length=12000)
 
@@ -68,13 +101,17 @@ def place(request: Request) -> str:
     return str(ip_network(f"{host}/64", strict=False)) if ":" in host else host
 
 
-def create(db: Path | str, history: bool = True, library: str = "llama-index") -> FastAPI:
+def create(db: Path | str, history: bool = True, library: str = "llama-index", answers: Path | None = None, traces: Path = TRACES, look_every: float = 0, open_desk: bool = False) -> FastAPI:
+    """open_desk: anyone may look at the desk, for a public demonstration. Deciding still needs the key."""
     store = Store(db)
     if store.get("library", library) != library:
         raise SystemExit(f"This ledger holds {store.get('library')} answers. Use another file with --db for {library}.")
     store.put("library", library)
     about = LIBRARIES[library]
     lab, releases, start = about.lab, about.releases, next(iter(about.releases))
+    roots = () if about.pages else tuple(dict.fromkeys((about.root, *about.family)))
+    if store.get("release", start) not in releases:
+        raise SystemExit(f"This ledger stands on version {store.get('release')}, which is not among the versions of {about.name}. Put it back, or use another file with --db.")
 
     @asynccontextmanager
     async def life(_: FastAPI):
@@ -82,6 +119,8 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index") -
         if store.one("select 1 from answers where status='unchecked'"):
             background(run_first_check())
         carry_on()
+        if look_every and about.live:
+            background(keep_looking())
         yield
 
     app = FastAPI(title="Putright", docs_url=None, redoc_url=None, openapi_url=None, lifespan=life)
@@ -90,7 +129,11 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index") -
     desk_key = os.getenv("PUTRIGHT_DESK_KEY") or store.get("desk_key") or secrets.token_urlsafe(24)
     store.put("desk_key", desk_key)  # kept, so the link stays the same after a restart
     app.state.desk_key = desk_key
-    work = {"running": "", "checked": {}, "steps": {}, "again": []}  # again: answers whose repair a person sent back
+    bot_key = os.getenv("PUTRIGHT_BOT_KEY") or store.get("bot_key") or secrets.token_urlsafe(24)
+    store.put("bot_key", bot_key)  # it hands answers over and collects approved corrections. It cannot approve anything
+    app.state.bot_key = bot_key
+    desk_cookie = f"desk-{library}"  # a browser shares cookies between ports, and two desks may be open side by side
+    work = {"running": "", "checked": {}, "steps": {}, "again": [], "looking": False}  # again: answers whose repair a person sent back
     keep: set[asyncio.Task] = set()
     reporting: set[str] = set()  # answers a person reported and we are testing now
     # People who are waiting on the page never queue behind a long run of repairs.
@@ -104,6 +147,12 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index") -
             threads = [t for name in years for t in json.loads((ROOT / ".cache" / f"{name}.json").read_text(encoding="utf-8"))]
             count = import_threads(store, rows, threads, start, date.fromisoformat(releases[start]))
             store.event("imported", f"Loaded {count} past answers from the bot's public history.")
+        if answers:
+            try:
+                took = hand_over(store, read(answers), start, roots)
+                store.event("imported", f"Loaded {took['taken']} past answers from {answers.name}." + (f" {took['without_code']} hold no code that imports {about.name}, so no release can break them." if took["without_code"] else ""))
+            except ValueError as problem:
+                raise SystemExit(str(problem)) from problem
         store.put("release", start)  # last, so a first start that was cut short begins again
 
     def background(coroutine) -> None:
@@ -114,11 +163,26 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index") -
     async def run_first_check() -> None:
         work["running"] = f"Testing past answers on {store.get('release')}"
         try:
-            await asyncio.to_thread(lambda: first_check(store, lab(store.get("release")).ready()))
+            while store.one("select 1 from answers where status='unchecked'"):  # more may be handed over while these are read
+                version = store.get("release")
+                if about.pages:
+                    await first_reading(store, lab(version).ready(), releases[version], today_for(version), lambda a, v: work["checked"].__setitem__(a["id"], v))
+                else:
+                    await asyncio.to_thread(lambda on=version: first_check(store, lab(on).ready()))
         except Exception as error:
             store.event("error", f"The first check stopped: {type(error).__name__}: {str(error)[:200]}")
         finally:
             work["running"] = ""
+
+    def read_new_ones() -> None:
+        if not work["running"] and store.one("select 1 from answers where status='unchecked'"):
+            work["running"] = f"Testing past answers on {store.get('release')}"
+            background(run_first_check())
+
+    def today_for(version: str) -> date:
+        """Past answers are gone over on their own calendar: the day the next version came out, or this one if it is the newest."""
+        later = list(releases)[list(releases).index(version) + 1 :]
+        return date.fromisoformat(releases[later[0]]) if later else date.fromisoformat(releases[version])
 
     def person(request: Request, response: Response, putright: str | None = Cookie(default=None)) -> str:
         """The ledger holds a hash of the visitor's cookie, so nobody who reads the ledger can open that visitor's page."""
@@ -129,9 +193,16 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index") -
 
     def operator(request: Request) -> None:
         """The desk always needs its key. A rule such as "only this computer" fails behind some proxies and against other web sites."""
-        given = request.headers.get("x-desk-key") or request.query_params.get("key") or request.cookies.get("desk") or ""
-        if not secrets.compare_digest(given.encode(), desk_key.encode()):
+        if not holds_key(request) and not (open_desk and request.method == "GET" and request.url.path != "/api/outbox.csv"):
             raise HTTPException(403, "The desk is for the operator. Open it with the link this program printed when it started.")
+
+    def holds_key(request: Request) -> bool:
+        given = request.headers.get("x-desk-key") or request.query_params.get("key") or request.cookies.get(desk_cookie) or ""
+        return secrets.compare_digest(given.encode(), desk_key.encode())
+
+    def bot(request: Request) -> None:
+        if not secrets.compare_digest(request.headers.get("x-bot-key", "").encode(), bot_key.encode()):
+            raise HTTPException(403, "This address is for your bot. Send its key in the header x-bot-key.")
 
     def take_a_turn(request: Request) -> None:
         """Questions and reports cost model calls and lab time, so both count, by address. A visitor can throw a cookie away."""
@@ -163,7 +234,8 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index") -
 
     @app.get("/api/record")
     def the_record(library: str = "") -> dict:
-        library = library or store.get("library")
+        mine = (store.get("library") or "").removesuffix("-2024")
+        library = library or (mine if mine in RECORDS else "langchain")
         if library not in RECORDS:
             raise HTTPException(404, "There is no record for that library.")
         return record(library)
@@ -173,9 +245,9 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index") -
     @app.get("/desk", dependencies=[Depends(operator)])
     def desk_page(request: Request) -> Response:
         """A key in the address moves into a cookie, so it does not stay in the address bar or in a shared link."""
-        if key := request.query_params.get("key"):
+        if (key := request.query_params.get("key")) and holds_key(request):
             page = RedirectResponse("/desk", status_code=303)
-            page.set_cookie("desk", key, httponly=True, samesite="strict", secure=request.url.scheme == "https")
+            page.set_cookie(desk_cookie, key, httponly=True, samesite="strict", secure=request.url.scheme == "https")
             return page
         return FileResponse(PAGES / "desk.html")
 
@@ -193,13 +265,41 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index") -
         """The release in use, or the one being tested right now."""
         return store.get("retesting") or store.get("release")
 
+    async def run_page_question(job: dict) -> None:
+        """The same promise for an answer without code: it stands on lines of the published page, or it is not given."""
+        version = arriving()
+        URGENT.set(True)
+        async with visiting:
+            try:
+                with span("answer one question", "AGENT", job["question"], session=job["id"]) as s:
+                    said = await state(job["question"], lab(version).ready(), job["steps"].append)
+                    s.output(said.result.model_dump())
+            except Exception as error:
+                store.event("error", f"{type(error).__name__}: {str(error)[:200]}")
+                job.update(state="failed", reason="Something went wrong on our side. Your question was not answered.")
+                return
+        if arriving() != version:
+            return await run_page_question(job)
+        if isinstance(said.result, CannotSay):
+            job.update(state="failed", reason=f"I only answer questions about {about.name}." if said.result.off_topic else f"The pages of {in_words(date.fromisoformat(releases[version]))} do not settle this, so I am not giving you an answer. The operator can see why.")
+            store.event("declined", "A question was about something else." if said.result.off_topic else f"The pages do not settle a question. The agent said: {said.result.reason[:300]}")
+            return
+        store.add_answer(id=job["id"], source="live", person=job["person"], question=job["question"], body=told(said.result.answer.strip(), said.lines, in_words(date.fromisoformat(releases[version]))), answered=now()[:10], release=version,
+                         check_kind="pages", check={"lines": said.lines, "marks": said.marks and said.marks.model_dump(), "seconds": said.seconds}, thread_open=True)  # fmt: skip
+        store.event("answered", f"Answered a live question from {len(said.lines)} lines of the pages.", job["id"])
+        job["state"] = "answered"
+
     async def run_question(job: dict) -> None:
+        if about.pages:
+            return await run_page_question(job)
         version = arriving()
         URGENT.set(True)
         async with visiting:
             try:
                 known = remembered(store, job["question"], version)
-                out = await answer(job["question"], await asyncio.to_thread(lab(version).ready), watch=job["steps"].append, known=known, released=releases[version])
+                with span("answer one question", "AGENT", job["question"], session=job["id"]) as s:
+                    out = await answer(job["question"], await asyncio.to_thread(lab(version).ready), watch=job["steps"].append, known=known, released=releases[version])
+                    s.output("proven" if out.proof else out.result.reason)
             except LabDown:
                 job.update(state="failed", reason="The test lab is down, so I cannot check an answer. I would rather not guess.")
                 return
@@ -231,10 +331,10 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index") -
                 store.seen(d["id"], who)
         waiting = [{k: j[k] for k in ("id", "question", "state", "reason")} | {"steps": [s["step"] for s in j["steps"]], "seconds": round(time.time() - j["began"])} for j in jobs.values() if j["person"] == who and j["state"] != "answered"]
         for a in mine:
-            told, tested = json.loads(a.pop("check_data")), store.one("select release from results where answer=? and verdict='fine' order by id desc", a["id"])
-            a["real_replies"], a["still_works_on"] = told.get("real_replies", 0), tested["release"] if tested and tested["release"] != a["release"] else ""
+            kept, tested = json.loads(a.pop("check_data")), store.one("select release from results where answer=? and verdict='fine' order by id desc", a["id"])
+            a["real_replies"], a["still_works_on"] = kept.get("real_replies", 0), tested["release"] if tested and tested["release"] != a["release"] else ""
             a["reported"] = bool(store.one("select 1 from events where kind='reported' and answer=?", a["id"])) or a["id"] in reporting
-        return {"library": about.name, "package": about.package, "example": about.example, "answers": mine, "waiting": waiting, "release": store.get("release"), "releases": list(releases)}
+        return {"library": about.name, "pages": bool(about.pages), "package": about.package, "example": about.example, "answers": mine, "waiting": waiting, "public": open_desk, "release": store.get("release"), "releases": list(releases)}
 
     @app.post("/api/stay/{answer_id}")
     def stay(answer_id: str, who: str = Depends(person)) -> dict:
@@ -270,10 +370,10 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index") -
             reporting.discard(row["id"])
 
     @app.get("/api/desk", dependencies=[Depends(operator)])
-    def desk() -> dict:
+    def desk(request: Request) -> dict:
         repairs = store.rows("""select r.id,r.answer,r.method,r.status,r.action,r.action_reason,r.approval,r.reason,r.after_release,a.person,a.source,a.answered,substr(a.question,1,140) as question,
           (select seen from deliveries d where d.repair=r.id) as seen, (select sent from deliveries d where d.repair=r.id) as sent from repairs r join answers a on a.id=r.answer where r.after_release=? or (r.approval='waiting' and r.status='repaired') or r.method='none' order by a.source desc, r.id""", store.get("release"))  # fmt: skip
-        return {"package": about.package, "release": store.get("release"), "releases": list(releases), "work": work, "repairs": repairs,
+        return {"package": about.package, "pages": bool(about.pages), "live": about.live, "looking_only": not holds_key(request), "release": store.get("release"), "releases": list(releases), "work": work, "repairs": repairs,
                 "pending": [{k: b[k] for k in ("id", "person", "source", "answered")} | {"question": b["question"][:140]} for b in unfinished()],
                 "cells": store.rows("select id,status,source,answered from answers order by answered,rowid"), "events": store.rows("select * from events order by id desc limit 12")}  # fmt: skip
 
@@ -286,6 +386,78 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index") -
         found["results"] = store.rows("select release,verdict,detail,at from results where answer=? order by id", answer_id)
         found["repairs"] = [r | {"proof": json.loads(r["proof"]), "steps": json.loads(r["steps"])} for r in store.rows("select * from repairs where answer=? order by id", answer_id)]
         return found
+
+    @app.get("/api/trace/{answer_id}", dependencies=[Depends(operator)])
+    def trace(answer_id: str) -> list[dict]:
+        return waterfall(answer_id, traces)
+
+    @app.post("/api/answers", dependencies=[Depends(bot)])
+    async def take_over(given: list[Given]) -> dict:
+        """For a bot that already exists: it reports each answer it gives, and Putright watches over it from then on."""
+        if not 0 < len(given) <= 200:
+            raise HTTPException(400, "Send between 1 and 200 answers at a time.")
+        rows = [{"question": g.question, "answer": g.answer, "person": g.person, "date": (g.date or datetime.now().date()).isoformat(), "open": g.open} for g in given]
+        took = hand_over(store, rows, store.get("release"), roots)
+        read_new_ones()
+        return took
+
+    @app.get("/api/corrections", dependencies=[Depends(bot)])
+    def corrections(after: int = 0) -> list[dict]:
+        """Approved corrections for that bot to deliver, oldest first. Ask again with the last number it has seen."""
+        return [row for row in store.outbox() if row["number"] > after]
+
+    @app.get("/api/outbox.csv", dependencies=[Depends(operator)])
+    def outbox() -> Response:
+        """Approved corrections as a file, for the helpdesk that the past answers came from."""
+        text = io.StringIO(newline="")
+        rows = csv.DictWriter(text, ["number", "person", "question", "message", "approved", "repair"])
+        rows.writeheader()
+        # A spreadsheet would run a cell that starts like a formula.
+        rows.writerows({k: f"'{v}" if str(v).startswith(("=", "+", "-", "@", "\t", "\r")) else v for k, v in row.items()} for row in store.outbox())
+        return Response("\ufeff" + text.getvalue(), media_type="text/csv", headers={"content-disposition": 'attachment; filename="corrections.csv"'})
+
+    async def look_now(accept: tuple[str, ...] = ()) -> dict:
+        """Read the live pages. If they say something else now, that is a new version, and it is not loaded yet."""
+        if work["looking"]:
+            raise NoPage("The pages are being read already.")
+        work["looking"] = True
+        try:
+            unused = list(releases)[-1] not in (store.get("release"), store.get("retesting"))
+            seen = await asyncio.to_thread(look, about.pages, datetime.now().date(), again=unused, accept=accept)
+        finally:
+            work["looking"] = False
+        now_there = service(about.pages)["releases"]
+        releases.update(now_there)
+        for version in [v for v in releases if v not in now_there]:  # today's version was made anew, and nothing differs any more
+            del releases[version]
+        if seen.version:
+            store.event("looked", f"The live pages have changed: {seen.gone} statements are gone, {seen.new} are new.")
+        for name, why in seen.failed.items():
+            store.event("error", f"The last copy of {name} is kept. {why}")
+        return vars(seen)
+
+    async def keep_looking() -> None:
+        """On its own: look, and if something changed, re-test and repair. Approving stays with a person."""
+        while True:
+            try:
+                if (await look_now())["version"]:
+                    await new_release(Version(version=list(releases)[-1]))
+            except NoPage as why:
+                store.event("looked", f"Looked at the live pages. {why}")
+            except HTTPException as why:
+                store.event("looked", f"The live pages changed, but the re-test has to wait. {why.detail}")
+            except Exception as error:  # the next look must still happen
+                store.event("error", f"The look at the live pages failed: {type(error).__name__}: {str(error)[:200]}")
+            await asyncio.sleep(look_every * 3600)
+
+    @app.post("/api/look", dependencies=[Depends(operator)])
+    async def look_at_the_pages(body: Shorter | None = None) -> dict:
+        if not about.live:
+            raise HTTPException(400, "service.json does not say where the live pages are.")
+        try:
+            return await look_now(tuple(body.accept) if body else ())
+        except NoPage as why:
+            raise HTTPException(409, str(why)) from why
 
     @app.post("/api/release", dependencies=[Depends(operator)])
     async def new_release(body: Version) -> dict:
@@ -380,7 +552,7 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index") -
                     URGENT.set(row["source"] == "live")
                     steps = work["steps"].setdefault(row["id"], [])
                     # Live answers were given on the real calendar, history on the replay's calendar.
-                    when = release if row["source"] == "history" else Release(before, after, release.published, datetime.now(UTC).date())
+                    when = release if row["source"] != "live" else Release(before, after, release.published, datetime.now(UTC).date())
                     try:
                         await mend(store, row, details[row["id"]], when, known, watch=steps.append)
                     finally:
@@ -393,6 +565,7 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index") -
             store.event("error", f"The re-test stopped: {type(error).__name__}: {str(error)[:200]}")
         finally:
             work["running"] = ""
+            read_new_ones()
 
     @app.post("/api/approve/{repair_id}", dependencies=[Depends(operator)])
     def approve(repair_id: int, body: Approval) -> dict:
@@ -432,7 +605,7 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index") -
                 detail = json.loads(store.one("select detail from results where answer=? and release=? order by id desc", found["answer"], found["after_release"])["detail"])
                 before, after = lab(found["before_release"]), lab(found["after_release"])
                 await asyncio.gather(asyncio.to_thread(before.ready), asyncio.to_thread(after.ready))
-                today = date.fromisoformat(releases[found["after_release"]]) if found["source"] == "history" else datetime.now(UTC).date()
+                today = date.fromisoformat(releases[found["after_release"]]) if found["source"] != "live" else datetime.now(UTC).date()
                 await mend(store, row, detail, Release(before, after, releases[found["after_release"]], today), watch=work["steps"][found["answer"]].append, note=note)
                 store.put(f"again {found['id']}", "")
         except Exception as error:

@@ -82,13 +82,27 @@ class Pacer:
 PACER = Pacer(int(os.getenv("PUTRIGHT_PER_MINUTE", "23")), int(os.getenv("PUTRIGHT_TOKENS_PER_MINUTE", "200000")), shared=ROOT / ".cache" / "pace.db")
 
 
+FIRST_TRY = 6500  # nine in ten replies fit in this, and the provider counts what is reserved, not what is used
+ROOM = re.compile(rb'("max_(?:completion_)?tokens"\s*:\s*)(\d+)')
+
+
 def reserved(body: bytes) -> int:
-    found = re.search(rb'"max_(?:completion_)?tokens"\s*:\s*(\d+)', body)
-    return int(found.group(1)) if found else 4000
+    found = ROOM.search(body)
+    return int(found[2]) if found else 4000
 
 
 class PacedClient(httpx.AsyncClient):
     async def send(self, request: httpx.Request, **options) -> httpx.Response:
+        """Ask for a short reply first. Only one that was cut off is asked for again, with all the room the caller gave it."""
+        if reserved(request.content) > FIRST_TRY and not re.search(rb'"stream"\s*:\s*true', request.content):
+            small = ROOM.sub(lambda m: m[1] + str(FIRST_TRY).encode(), request.content, count=1)
+            headers = {k: v for k, v in request.headers.items() if k != "content-length"}
+            response = await self._paced(httpx.Request(request.method, request.url, headers=headers, content=small, extensions=request.extensions), **options)
+            if response.status_code != 200 or not re.search(rb'"finish_reason"\s*:\s*"length"', await response.aread()):
+                return response
+        return await self._paced(request, **options)
+
+    async def _paced(self, request: httpx.Request, **options) -> httpx.Response:
         for attempt in range(PACER.max_waits + 1):
             await PACER.turn(len(request.content) // 5 + reserved(request.content))
             response = await super().send(request, **options)

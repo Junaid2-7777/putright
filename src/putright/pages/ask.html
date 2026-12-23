@@ -21,6 +21,7 @@
     <label for="q" id="ask">Your question</label>
     <div class="field"><textarea id="q" rows="1" minlength="8" maxlength="2000" required aria-describedby="care"></textarea><button id="go">Ask</button></div>
     <p class="note" id="care">Do not paste private code or keys.</p>
+    <p class="note" id="public" hidden>This is a public demonstration: anyone can read your question on the desk, without your name.</p>
     <p class="problem" id="problem" role="alert"></p>
   </form>
   <ol class="promise" id="promise">
@@ -48,12 +49,13 @@ function answerCard(a, isNew) {
     return card
   }
   const box = el('section', 'answer'), text = prose(a.body), foot = el('div', 'after')
-  text.append(el('p', '', `Ran on ${me.package} ${a.release} with test data${a.real_replies ? ' and real replies from an AI model' : ' and a stand-in for the AI model'}.${a.still_works_on ? ` Tested again: it still works on ${a.still_works_on}.` : ''}`)); tested(text, text.lastElementChild)
+  if (!me.pages) text.append(el('p', '', `Ran on ${me.package} ${a.release} with test data${a.real_replies ? ' and real replies from an AI model' : ' and a stand-in for the AI model'}.${a.still_works_on ? ` Tested again: it still works on ${a.still_works_on}.` : ''}`)); else if (a.still_works_on) text.append(el('p', '', `I checked again: the page of ${dated(a.still_works_on)} still says this.`))
+  if (!me.pages) tested(text, text.lastElementChild)
   const label = el('label', 'stay'), stay = el('input'), problem = el('p', 'problem')
   stay.type = 'checkbox'; stay.checked = !!a.stays_on_old
   stay.onchange = async () => { problem.textContent = ''; try { await send('/api/stay/' + a.id) } catch (e) { stay.checked = !stay.checked; problem.textContent = e.message } }
   label.append(stay, `I am staying on ${a.release}. Do not message me when a newer release breaks this.`)
-  foot.append(label, problem, a.reported ? el('p', 'note', 'You said this did not work. We are testing it again, and a person will look at the result.') : reportForm(a))
+  foot.append(...(me.pages ? [] : [label]), problem, a.reported ? el('p', 'note', 'You said this did not work. We are testing it again, and a person will look at the result.') : reportForm(a))
   box.append(text, foot); card.append(box)
   return card
 }
@@ -65,7 +67,7 @@ function reportForm(a) {
   what.append(note); which.append(pick)
   const row = el('div', 'row'); row.append(which, go); form.append(what, row, problem); problem.setAttribute('role', 'alert')
   form.onsubmit = async event => { event.preventDefault(); go.disabled = true; problem.textContent = ''; try { await send('/api/failed/' + a.id, {note: note.value, version: pick.value}); await refresh() } catch (e) { problem.textContent = e.message } go.disabled = false }
-  box.append(el('summary', '', 'This did not work for me'), form)
+  box.append(el('summary', '', me.pages ? 'This is not right' : 'This did not work for me'), form)
   return box
 }
 function waitingCard(j) {
@@ -85,10 +87,16 @@ function waitingCard(j) {
 }
 async function refresh() {
   me = await get('/api/me')
-  $('release').textContent = me.package + ' ' + me.release
-  $('now').textContent = me.release
+  $('release').textContent = me.package + ' ' + (me.pages ? dated(me.release) : me.release)
+  if (!me.pages) $('now').textContent = me.release
+  else {
+    $('promise').children[0].replaceChildren(el('b', '', 'You ask.'), ' The answer shows the lines of the published page that it stands on.')
+    $('promise').children[1].replaceChildren(el('b', '', 'The page changes.'), ' We look for those lines again.')
+    $('promise').children[2].replaceChildren(el('b', '', 'If they are gone, you hear from us.'), ' A person approves the correction, and it appears on this page.')
+  }
   $('library').textContent = me.library
   $('q').placeholder = me.example
+  $('public').hidden = !me.public
   const some = me.answers.length + me.waiting.length > 0
   $('opening').hidden = $('promise').hidden = some; $('ask').textContent = some ? 'Ask another question' : 'Your question'
   const items = [...me.answers.map((a, n) => ({...a, n})), ...me.waiting.map((j, n) => ({...j, n: 1e6 + n}))]

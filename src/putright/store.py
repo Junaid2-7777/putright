@@ -9,6 +9,8 @@ from pathlib import Path
 
 from packaging.version import Version
 
+from .fact_gate import numbers
+
 SCHEMA = """
 create table if not exists answers(
   id text primary key, source text not null, person text not null, question text not null, body text not null, answered text not null,
@@ -82,22 +84,30 @@ class Store:
                 return dict(row)
             text = message if message is not None else row["message"]
             if row["code"] not in text.replace("\r\n", "\n"):
-                raise ValueError("The wording may be changed, but the code must stay exactly as it was proven.")
+                raise ValueError(f"The wording may be changed, but the {'lines from the page must stay exactly as they were published' if 'lines' in json.loads(row['proof']) else 'code must stay exactly as it was proven'}.")
+            if message is not None and message.replace("\r\n", "\n") != row["message"] and (extra := numbers(message) - numbers(row["message"])) and "lines" in json.loads(row["proof"]):
+                raise ValueError(f"{', '.join(sorted(extra))} stands neither in the checked answer nor in the lines from the page.")
             self.db.execute("update repairs set approval='approved', message=? where id=?", (text, repair))
             self.db.execute("update answers set status='corrected', original_body=coalesce(original_body, body), original_release=coalesce(original_release, release), body=?, release=? where id=?", (text, row["after_release"], row["answer"]))
             # The proof becomes the answer's new check, so the next release tests the correction and not the answer it replaced.
             proof = json.loads(row["proof"])
             if "check" in proof:
                 self.db.execute("update answers set check_kind='proof', check_data=? where id=?", (json.dumps({"code": row["code"], "setup": proof["setup"], "check": proof["check"], "added": proof.get("added") or []}), row["answer"]))
+            elif "lines" in proof:
+                self.db.execute("update answers set check_kind='pages', check_data=? where id=?", (json.dumps({"lines": proof["lines"]}), row["answer"]))
             elif "imports" in proof:
                 self.db.execute("update answers set check_kind='imports', check_data=? where id=?", (json.dumps({"imports": proof["imports"]}), row["answer"]))
-            if row["action"] == "tell" and row["source"] == "live" and not row["stays_on_old"]:
+            if row["action"] == "tell" and row["source"] != "history" and not row["stays_on_old"]:
                 self.db.execute("insert or ignore into deliveries(repair,person,message,sent) values(?,?,?,?)", (repair, row["person"], text, now()))
             self.db.execute("insert into events(at,kind,answer,text) values(?,?,?,?)", (now(), "approved", row["answer"], "A person approved the correction."))
             return dict(self.db.execute("select * from repairs where id=?", (repair,)).fetchone())
 
     def decline(self, repair: int) -> None:
         self.write("update repairs set approval='declined' where id=? and approval='waiting'", repair)
+
+    def outbox(self) -> list[dict]:
+        """Approved corrections for people this program has no page for. The desk hands them over as a file."""
+        return self.rows("select d.id as number, d.person, a.question, d.message, d.sent as approved, r.id as repair from deliveries d join repairs r on r.id=d.repair join answers a on a.id=r.answer where a.source='file' order by d.id")
 
     def inbox(self, person: str) -> list[dict]:
         return self.rows("select d.*, r.answer from deliveries d join repairs r on r.id=d.repair where d.person=? order by d.id", person)

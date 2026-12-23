@@ -1,0 +1,11 @@
+{
+ "name": "Cloudflare Workers limits and pricing",
+ "example": "How many subrequests can one request make on the free plan?",
+ "words": {
+  "brand": ["Cloudflare", "Workers"],
+  "plans": ["Workers Free", "Workers Paid", "Free", "Paid", "Standard", "Bundled", "Unbound", "Pro", "Business", "Enterprise"],
+  "paid": ["Workers Paid", "Paid", "Standard", "Bundled", "Unbound", "Pro", "Business", "Enterprise"],
+  "free": "Workers Free",
+  "counted": {"request": "requests?", "subrequest": "subrequests?", "environment variable": "environment variables?|variables?", "Cron Trigger": "cron triggers?", "connection": "connections?", "route": "routes?", "custom domain": "custom domains?", "operation": "operations?"}
+ }
+}

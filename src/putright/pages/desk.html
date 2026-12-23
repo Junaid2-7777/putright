@@ -18,13 +18,17 @@
     <div>
       <h1 id="headline">Opening the ledger</h1>
       <p id="under"></p>
+      <p id="file" hidden><a href="/api/outbox.csv">Download the approved corrections</a> for your helpdesk to send.</p>
     </div>
     <form id="load" hidden>
-      <label for="next">Next release</label>
+      <label for="next" id="which">Next release</label>
       <select id="next"></select>
       <button id="go">Load release and re-test</button>
+      <button id="look" class="plain" type="button" hidden>Read the live pages</button>
     </form>
     <progress id="bar" aria-label="Progress" hidden></progress>
+    <p id="guest" hidden>You can look at everything here. Loading a release, approving and sending back need the operator's key.</p>
+    <p id="said" role="status"></p>
     <p class="problem" id="problem" role="alert"></p>
   </section>
   <section class="ledger" aria-label="Every stored answer, oldest first">
@@ -55,21 +59,31 @@ function kind(cell) {
   const state = checked === 'fine' && cell.status === 'corrected' ? 'corrected' : checked || cell.status
   return {broken: 'broken', 'already broken': 'before', unknown: 'unsure', corrected: 'done', unchecked: 'waiting'}[state] || ''
 }
+const first = () => data.pages && data.release === data.releases[0]
+const named = version => data.pages && version ? dated(version) : version
 function drawTop() {
+  document.body.classList.toggle('guest', data.looking_only); $('guest').hidden = !data.looking_only
   const busy = data.work.running, later = data.releases.slice(data.releases.indexOf(data.release) + 1), all = data.cells.length
   const mine = data.repairs.filter(r => r.after_release === data.release && r.method !== 'none'), broke = mine.length + data.pending.length
   const wait = data.repairs.filter(r => r.approval === 'waiting'), tell = wait.filter(told).length, person = wait.filter(r => r.status !== 'repaired').length, quiet = wait.length - tell - person
   const tested = Object.values(data.work.checked), easy = mine.filter(r => r.method === 'lookup').length, bar = $('bar')
-  $('release').textContent = data.package + ' ' + data.release
-  $('headline').textContent = busy || (broke ? `${data.package} ${data.release} broke ${broke} of ${count(all, 'stored answer')}` : `${count(all, 'answer')} on record for ${data.release}`)
+  const now = named(data.release)
+  $('release').textContent = data.package + ' ' + now
+  $('headline').textContent = (data.pages ? busy.replace(/ on ([\d.]+)$/, (_, v) => ' against the pages of ' + dated(v)) : busy)
+    || (broke ? (first() ? `${broke} of ${count(all, 'stored answer')} ${broke === 1 ? 'was' : 'were'} wrong from the start` : data.pages ? `The pages of ${now} changed under ${broke} of ${count(all, 'stored answer')}` : `${data.package} ${now} broke ${broke} of ${count(all, 'stored answer')}`) : `${count(all, 'answer')} on record for ${now}`)
   $('under').textContent = busy.startsWith('Re-testing') ? `${tested.length.toLocaleString('en')} of ${all.toLocaleString('en')} tested. ${tested.filter(v => v === 'broken').length} broken so far.`
     : busy.startsWith('Repairing') ? `${mine.length} done, ${data.pending.length} to go.${easy ? ` ${easy} needed no AI.` : ''}`
     : busy ? '' : [tell && `${count(tell, 'person', 'people')} will be told if you approve.`, quiet && `${quiet}${tell ? ' more' : ''} ${quiet === 1 ? 'repair waits' : 'repairs wait'} for your decision, and nobody is messaged for ${quiet === 1 ? 'it' : 'them'}.`, person && `${person} ${person === 1 ? 'needs' : 'need'} a person.`].filter(Boolean).join(' ')
       || (broke ? 'You have decided on every repair.' : later.length ? 'Load the next release to see which ones stop working.' : 'This is the newest release.')
   const [did, of] = busy.startsWith('Re-testing') ? [tested.length, all] : [mine.length, broke]
   bar.hidden = !/^(Re-testing|Repairing)/.test(busy); bar.max = of || 1; bar.value = did
-  if ($('next').dataset.for !== data.release) { $('next').replaceChildren(...later.map(v => el('option', '', v))); $('next').dataset.for = data.release }
-  $('load').hidden = !later.length; $('go').disabled = !!busy; $('go').className = tell + quiet ? 'plain' : ''
+  if ($('next').dataset.for !== data.release + later.length) { $('next').replaceChildren(...later.map(v => { const o = el('option', '', named(v)); o.value = v; return o })); $('next').dataset.for = data.release + later.length }
+  if (data.pages) { states.before = 'Wrong from the start'; states.unsure = 'No line of the page settles it'; states[''] = 'The page still says it' }
+  $('file').hidden = !data.repairs.some(r => r.source === 'file' && r.approval === 'approved' && r.action === 'tell') || data.looking_only
+  if (data.pages) { $('which').textContent = 'Next version of the pages'; $('go').textContent = 'Load it and re-test' }
+  for (const id of ['which', 'next', 'go']) $(id).hidden = !later.length
+  $('look').hidden = !data.live; $('look').disabled = !!busy || data.work.looking; $('look').textContent = data.work.looking ? 'Reading the live pages' : 'Read the live pages'
+  $('load').hidden = !later.length && !data.live; $('go').disabled = !!busy; $('go').className = tell + quiet ? 'plain' : ''
 
   const totals = {}
   for (const cell of data.cells) {
@@ -98,12 +112,13 @@ function only(node, key, make) {
 const mark = (nodes, is) => { for (const n of nodes) if ((n.getAttribute('aria-current') === 'true') !== is(n)) n.setAttribute('aria-current', is(n)) }
 
 /* The queue */
-const told = r => r.source === 'live' && r.action === 'tell' && r.status === 'repaired'
+const told = r => r.source !== 'history' && r.action === 'tell' && r.status === 'repaired'
 const bulk = r => r.method === 'lookup' && r.action === 'correct quietly'
 const going = id => data.work.running || data.work.again.includes(id) || id in data.work.steps
 const title = q => q.split('\n')[0].replace(/\[(question|bug|documentation|feature request)\]:?\s*/i, '').trim() || 'No title'
 function outcome(r) {
   if (r.approval === 'declined') return 'Declined. Nothing was sent or changed'
+  if (told(r) && r.source === 'file') return 'Approved. It is in the file of corrections for your helpdesk'
   if (told(r)) return r.seen ? 'Sent, and the person has seen it' : 'Sent. The person has not opened the page yet'
   return r.action === 'tell' ? 'Corrected. Not sent: this person is from public history' : 'Corrected. Nobody was messaged'
 }
@@ -166,7 +181,7 @@ function draw(a, live) {
   const pending = data.pending.some(x => x.id === a.id), active = again || (pending && going(a.id))
   const verdict = active ? (again ? 'The agent is trying again with your note.' : live.length ? 'The agent is repairing this answer now.' : 'Broken. The agent will repair it soon.')
     : pending ? 'Nobody is messaged. The repair stopped before it was done.'
-    : !r ? {fine: `Still passes its check on ${check?.release}.`, broken: `Stopped working on ${check?.release}.`, 'already broken': 'Already failing before this release, so it is not repaired here.', unknown: 'Could not be checked.'}[check?.verdict] || 'Not tested yet.'
+    : !r ? {fine: data.pages ? `The page of ${named(check?.release)} still says this.` : `Still passes its check on ${check?.release}.`, broken: data.pages ? `No longer on the page of ${named(check?.release)}.` : `Stopped working on ${check?.release}.`, 'already broken': data.pages ? 'Wrong from the start, and not corrected yet.' : 'Already failing before this release, so it is not repaired here.', unknown: data.pages ? 'No line of the page settles this. A person should read it.' : 'Could not be checked.'}[check?.verdict] || 'Not tested yet.'
     : !waits ? outcome({...r, source: a.source, seen: byAnswer.get(a.id)?.seen}) + '.'
     : !fixed ? 'Nobody is messaged. This one needs you.' : sent ? '1 person will be told, if you approve.' : NOBODY
   const top = el('div', 'case'), back = el('a', 'back', 'Back to the queue'); back.href = '#queue'
@@ -187,6 +202,7 @@ function draw(a, live) {
   parts.push(top, facts)
 
   // The answer this repair replaces: what is stored now, or what was stored before it was approved.
+  if (a.check_kind === 'pages') return drawPage(a, r, {facts, parts, detail, p, fixed, again, active, pending, waits, sent, live})
   const earlier = a.repairs.slice(0, -1).filter(x => x.approval === 'approved').at(-1), was = codeOf(r?.approval === 'approved' ? earlier?.message || a.original_body || a.body : a.body)
   if (gone.length) fact(facts, 'What broke', el('span', '', `${check.release} removed`), names(gone.map(g => g[1] || g[0]), 'struck'), el('span', 'note', ` from ${[...new Set(gone.map(g => g[0]))].slice(0, 3).join(', ')}`))
   else if (check?.verdict === 'broken') fact(facts, 'What broke', `The code fails on ${check.release}. `, el('span', 'note', why(detail.error || '')))
@@ -219,7 +235,39 @@ function draw(a, live) {
       parts.push(...careful(p), decide(r, sent))
     }
   }
+  parts.push(trace(a.id))
   $('panel').replaceChildren(...parts.filter(p => p !== facts || p.children.length))
+}
+/* An answer without code: the lines of the page are what was tested */
+function drawPage(a, r, {facts, parts, detail, p, fixed, again, active, pending, waits, sent, live}) {
+  const quote = lines => { const box = el('blockquote'); lines.forEach(l => box.append(el('p', '', (l.under && l.under !== l.page ? l.under + ': ' : '') + l.text))); return box }
+  const gone = detail.lines || [], m = p.marks, was = (r?.approval === 'approved' ? a.original_body : a.body) || a.body
+  const always = r && r.before_release === r.after_release
+  if (gone.length) fact(facts, always ? 'What the page said all along' : 'What the page no longer says', quote(gone))
+  if (detail.error) fact(facts, 'What is wrong with it', detail.error)
+  if (fixed && !again) {
+    fact(facts, 'What it says now', quote(p.lines))
+    fact(facts, 'How it was tested', p.still_true ? 'The page was only reworded. The answer stays as it was, and it now stands on the new lines.' : 'Every number, unit and name in the answer stands in the lines from the page. No model decided that.')
+    fact(facts, 'Second opinion', m ? (m.supported ? 'Another AI model finds the answer supported by the page.' : `Another AI model objects: ${m.problem}`) : 'None. The second model did not answer, so read this one closely.')
+  }
+  if (active || pending) parts.push(timeline(live, active, active || 'stopped'))
+  else if (r && !fixed) parts.push(...stuck(r, a, facts))
+  else if (r?.steps.length) parts.push(timeline(r.steps, false, r.steps.some(s => s.step === 'proof' && !s.ok)))
+  const box = el('div', 'pair'), said = el('div'); said.append(el('h3', '', 'What the bot said'), el('p', 'note', day(a.answered)), prose(was)); box.append(said); parts.push(box)
+  if (fixed && !again) {
+    const reads = el('div'), text = slip(r.message, was, '-', waits ? 'Not approved yet' : r.approval === 'approved' ? 'Approved' : 'Declined')
+    reads.append(el('h3', '', sent ? 'What this person reads' : 'What is stored instead'), el('p', 'note', `From the page of ${named(p.release)}`), text); box.append(reads)
+    if (waits) {
+      const edit = el('button', 'plain small', 'Change the wording'); edit.type = 'button'
+      edit.onclick = () => {
+        const area = el('textarea'); area.id = 'message'; area.defaultValue = r.message; area.rows = 18; area.setAttribute('aria-label', 'Message')
+        text.replaceWith(area); edit.replaceWith(el('p', 'note', 'Change any words you like. The lines from the page must stay, and no new number may be added.')); area.focus()
+      }
+      reads.append(edit); parts.push(decide(r, sent))
+    }
+  }
+  parts.push(trace(a.id))
+  $('panel').replaceChildren(...parts.filter(x => x !== facts || x.children.length))
 }
 function ranWith(p) {
   if (p.kind !== 'ran') return `Imports checked on ${p.release}, not run.`
@@ -303,6 +351,37 @@ function timeline(list, active, open) {
   box.open = !!open; box.append(el('summary', '', active ? 'What the agent is doing' : `${open === 'stopped' ? 'What the agent did before it stopped' : 'How the agent got there'}: ${count(list.length, 'step')}${refused ? `, ${refused} refused` : ''}`), ol)
   return box
 }
+/* Every model call, tool call and score of the runs behind this answer, fetched only when somebody opens it */
+const KIND = {LLM: 'model', TOOL: 'tool', GUARDRAIL: 'gate', EVALUATOR: 'judge', AGENT: 'run', CHAIN: 'run'}
+const KINDS = {model: 'Model call', tool: 'Tool call', gate: 'Gate, no model', judge: 'Second model', run: 'The whole run'}
+function trace(id) {
+  const box = el('details', 'trace'), body = el('div')
+  box.append(el('summary', '', "The recorded trace, with Future AGI's tracer"), body)
+  box.ontoggle = async () => {
+    if (!box.open) return
+    body.replaceChildren(el('p', 'note', 'Reading the trace'))
+    try { const runs = await get('/api/trace/' + id); body.replaceChildren(...(runs.length ? runs.toReversed().map(oneRun) : [el('p', 'note', 'No trace is kept for this answer.')])) } catch (e) { body.replaceChildren(el('p', 'problem', e.message)) }
+  }
+  return box
+}
+function oneRun(run) {
+  const box = el('section', 'run'), ol = el('ol'), full = Math.max(run.seconds, .01), used = new Set()
+  box.append(el('h3', '', run.steps[0].name.replace(/^./, c => c.toUpperCase())), el('p', 'note', `${new Date(run.began).toLocaleString('en-GB', {dateStyle: 'medium', timeStyle: 'short'})}. ${run.seconds} s, ${count(run.model_calls, 'model call')}, ${run.tokens.toLocaleString('en')} tokens. Trace ${run.id.slice(0, 8)}.`))
+  for (const s of run.steps) {
+    const kind = KIND[s.kind] || 'run', li = el('li', s.ok ? '' : 'bad'), row = el('details'), top = el('summary'), track = el('span', 'track'), bar = el('i', kind)
+    used.add(kind)
+    bar.style.left = `${Math.min(99.2, s.at / full * 100)}%`; bar.style.width = `${Math.max(.8, Math.min(100 - s.at / full * 100, s.seconds / full * 100))}%`; track.append(bar)
+    const name = el('span', 'step', s.name); name.style.paddingLeft = `${s.depth * 14}px`
+    top.append(name, track, el('span', 'took', s.seconds < .05 ? '0 s' : `${s.seconds.toFixed(1)} s`), el('span', 'used', s.tokens ? s.tokens.toLocaleString('en') : ''))
+    row.append(top, el('p', 'about', `${s.model ? s.model + ': ' : ''}${s.about || 'Nothing was recorded.'}`)); li.append(row)
+    for (const e of s.scores) li.append(el('p', 'score ' + (e.passed ? 'pass' : 'fail'), `${e.passed ? 'Passed' : 'Failed'}: ${e.name.replaceAll('_', ' ')}. ${e.why}`))
+    ol.append(li)
+  }
+  const legend = el('ul', 'legend')
+  for (const k of Object.keys(KINDS)) if (used.has(k)) { const li = el('li'); li.append(el('i', k), KINDS[k]); legend.append(li) }
+  box.append(legend, ol)
+  return box
+}
 /* The decision */
 function pressed(button, problem, work) {
   return async event => {
@@ -359,8 +438,21 @@ async function show() {
 }
 $('load').onsubmit = async event => {
   event.preventDefault(); $('problem').textContent = ''; $('go').disabled = true
-  try { await send('/api/release', {version: $('next').value}); chosen = null; shown = ''; await refresh() } catch (e) { $('problem').textContent = e.message; $('go').disabled = false }
+  try { await send('/api/release', {version: $('next').value}); chosen = null; shown = ''; $('said').textContent = ''; await refresh() } catch (e) { $('problem').textContent = e.message; $('go').disabled = false }
 }
+const readLive = accept => async () => {
+  $('problem').textContent = ''; $('said').textContent = ''; $('look').disabled = true
+  try {
+    const seen = await send('/api/look', {accept}), kept = Object.keys(seen.failed).length - seen.short.length
+    $('said').textContent = (seen.version ? `The live pages say something else now: ${count(seen.gone, 'statement')} gone, ${seen.new} new. Load that version to see which answers it breaks.` : 'The live pages still say the same.') + (kept ? ` ${count(kept, 'page')} could not be read, so the last copy is kept.` : '')
+    if (seen.short.length) {
+      const use = el('button', 'plain small', 'Use what is there now'); use.type = 'button'; use.onclick = readLive(seen.short)
+      $('said').append(` ${seen.short.join(' and ')} got much shorter. That can be a fault, so the last copy is kept until you say otherwise. `, use)
+    }
+    await refresh(); if (seen.version) $('next').value = seen.version
+  } catch (e) { $('problem').textContent = e.message; await refresh() }
+}
+$('look').onclick = readLive([])
 $('bulk').lastChild.onclick = async event => {
   event.target.disabled = true; $('problem').textContent = ''
   try { await send('/api/approve-quiet'); shown = ''; await refresh() } catch (e) { $('problem').textContent = e.message }

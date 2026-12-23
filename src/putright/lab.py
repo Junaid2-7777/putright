@@ -5,6 +5,7 @@ import contextlib
 import hashlib
 import json
 import os
+import re
 import subprocess
 import threading
 import urllib.request
@@ -46,6 +47,12 @@ def _write(path: Path, value: object) -> None:
     os.replace(draft, path)
 
 
+def _why(output: str) -> str:
+    """The installer's own reason, without the recipe that Docker prints around it."""
+    lines = [re.sub(r"^#?\d+ [\d.]+\s*", "", line).strip(" ×╰─▶") for line in output.splitlines()]
+    return " ".join(line for line in lines if re.match(r"(And b|B)ecause |No solution|Failed to", line))[-600:] or output[-300:]
+
+
 @dataclass(frozen=True)
 class Lab:
     package: str  # name on PyPI, for example llama-index-core
@@ -54,6 +61,7 @@ class Lab:
     extras: tuple[str, ...] = ()  # add-on packages the answers also use, at the versions of that day
     family: tuple[str, ...] = ()  # other packages that count as this library, for example langchain_core
     model: str = 'OpenAI(model="gpt-4o") from llama_index.llms.openai'  # how proof code should ask for a model
+    embedder: str = "OpenAIEmbedding() from llama_index.embeddings.openai"
     added: tuple[str, ...] = ()  # packages one repair asked for, installed on top of the usual image
 
     @property
@@ -74,14 +82,15 @@ class Lab:
                 return lab
             usual = replace(self, added=()).ready()
             # Some add-ons need PyTorch only to be imported. Its plain build has no graphics card parts, which saves gigabytes, but its index gives no dates.
-            recipe = (f"FROM {usual.image}\nUSER root\nRUN uv pip install --system --no-cache --only-binary :all: --torch-backend cpu --exclude-newer-package torch=2099-01-01 "
+            # Chroma needs pypika, which had no ready-made wheel before 2026, so a newer one may be taken.
+            recipe = (f"FROM {usual.image}\nUSER root\nRUN uv pip install --system --no-cache --only-binary :all: --torch-backend cpu --exclude-newer-package torch=2099-01-01 --exclude-newer-package pypika=2099-01-01 "
                       f"--exclude-newer {self.cutoff(14)} {self.package}=={self.version} {' '.join(lab.added)}\nUSER 65534\n")  # fmt: skip
             try:
                 built = subprocess.run(["docker", "build", "-q", "-t", lab.image, "-"], input=recipe, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=240)
             except subprocess.TimeoutExpired as late:
                 raise LabError(f"{', '.join(packages)} is too large to add here") from late
             if built.returncode:
-                raise LabError(f"{', '.join(packages)} cannot be installed beside {self.package} {self.version}: {built.stderr[-500:]}")
+                raise LabError(f"{', '.join(packages)} cannot be installed beside {self.package} {self.version}: {_why(built.stderr)}")
             return lab
 
     def cutoff(self, days: int = 1) -> str:

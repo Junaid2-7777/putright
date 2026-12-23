@@ -1293,7 +1293,9 @@
    "code": "from langchain_classic.chains import LLMChain\nfrom langchain_core.prompts import ChatPromptTemplate\nfrom langchain_openai import ChatOpenAI\n\nresult = LLMChain(llm=ChatOpenAI(model=\"gpt-4o\"), prompt=ChatPromptTemplate.from_template(\"Say hello to {name}\")).invoke({\"name\": \"Ann\"})",
    "setup": "",
    "check": "assert result['text'] == 'stub reply'",
-   "was": "PASSED"
+   "was": "PASSED",
+   "must_say": "langchain-classic",
+   "relabelled": "The message now names the package to install, checked against what had been published by then."
   },
   {
    "id": "V20",

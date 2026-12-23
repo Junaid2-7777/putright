@@ -19,8 +19,10 @@ async function loop(work, every) {
   setTimeout(() => loop(work, every), every)
 }
 const day = date => new Date(date.length === 10 ? date + 'T12:00' : date).toLocaleDateString('en-GB', {day: 'numeric', month: 'long', year: 'numeric'})
+// A version of a page is its date: 2025.1.21
+const dated = version => day(version.split('.').map(x => x.padStart(2, '0')).join('-'))
 const count = (n, one, many = one + 's') => `${n.toLocaleString('en')} ${n === 1 ? one : many}`
-const doing = {search: 'Searching the release', list: 'Reading what a module offers', read: 'Reading the source', add: 'Adding a separate package', proof: 'Running the code', 'look up': 'Looking up where the import went'}
+const doing = {search: 'Searching the release', list: 'Reading what a module offers', read: 'Reading the source', add: 'Adding a separate package', proof: 'Checking the answer', 'look up': 'Looking up where the import went'}
 
 function inline(node, text) {
   text.split(/(`[^`]+`)/).forEach(part => node.append(part.startsWith('`') && part.length > 2 ? el('code', '', part.slice(1, -1)) : part))
@@ -48,6 +50,9 @@ function prose(text, other, cls) {
     if (i % 2) return box.append(codeBox(part.trimEnd(), other, cls))
     for (const block of part.split(/\n{2,}/)) {
       const lines = block.split('\n').filter(l => l.trim()), bullet = /^\s*[-*] /
+      if (lines.length && lines.every(l => l.startsWith('>'))) {
+        const page = el('blockquote'); lines.map(l => l.slice(1).trim()).filter(Boolean).forEach(l => page.append(el('p', '', l))); box.append(page); continue
+      }
       const words = lines.filter(l => !bullet.test(l)), items = lines.filter(l => bullet.test(l))
       if (words.length) box.append(inline(el('p'), words.join(' ')))
       if (items.length) { const list = el('ul'); items.forEach(l => list.append(inline(el('li'), l.replace(bullet, '')))); box.append(list) }

@@ -37,7 +37,7 @@ reply = index.as_query_engine().query("Where is Paris?")"""
 def test_code_with_a_future_import_runs_like_a_file():
     """setup is put in front of the code, so a __future__ import is no longer on the first line."""
     code = "from __future__ import annotations\nfrom llama_index.core import Document\ndoc = Document(text=text)"
-    assert refused(code, "assert doc.text", setup="text = 'hello'") == ""
+    assert refused(code, "assert doc.text == 'hello'", setup="text = 'hello'") == ""
 
 
 def test_models_that_mention_each_other_work_as_in_a_file():

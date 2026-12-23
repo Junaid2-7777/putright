@@ -1,5 +1,6 @@
 """The agent's rules with a scripted model and a fake lab: no network, no key, no Docker."""
 import asyncio
+import time
 
 import pytest
 from pydantic_ai.messages import ModelResponse, ToolCallPart
@@ -10,7 +11,7 @@ from putright.proof import Proof, Rejected
 
 
 class FakeLab:
-    package, root, roots, family, version, model, added = "lib", "lib.core", ("lib",), (), "1", 'Model("x")', ()
+    package, root, roots, family, version, model, embedder, added = "lib", "lib.core", ("lib",), (), "1", 'Model("x")', "Embedder()", ()
 
 
 GOOD = {"code": "from lib.core import A\na = A()", "check": "assert a", "explanation": "Use A.", "evidence": []}
@@ -22,9 +23,10 @@ def script(monkeypatch, *calls):
 
     def respond(messages, info):
         offered.append({t.name for t in info.output_tools})
-        name, arguments = calls[min(len(asked), len(calls) - 1)]
-        asked.append(name)
-        return ModelResponse(parts=[ToolCallPart(name, arguments)])
+        call = calls[min(len(asked), len(calls) - 1)]
+        together = call if isinstance(call, list) else [call]  # a list is several calls in one reply
+        asked.append(together[0][0])
+        return ModelResponse(parts=[ToolCallPart(name, arguments) for name, arguments in together])
 
     monkeypatch.setattr(repair, "model", lambda _="": FunctionModel(respond))
     async def nothing(*_):
@@ -114,3 +116,22 @@ def test_a_real_failure_is_not_repeated(monkeypatch):
     monkeypatch.setattr(repair, "briefing", lambda case: "")
     out = asyncio.run(repair.repair(repair.Case("q", "a", [("lib.core", "A")], FakeLab(), FakeLab())))
     assert out.status == "needs a person" and out.result.reason.startswith("B needs") and asked == ["repaired", "cannot_repair"]
+
+
+def test_two_packages_asked_for_at_once_are_both_there(monkeypatch):
+    """Both calls run at the same time. The slower one used to put back a lab without the other's package."""
+
+    class Growing(FakeLab):
+        def __init__(self, added=()):
+            self.added = added
+
+        def plus(self, package):
+            time.sleep(0.05)
+            return Growing((*self.added, package))
+
+    done = {**GOOD, "code": "from lib.core import B\nb = B()  # B replaces the class that was removed", "check": "assert b"}
+    script(monkeypatch, [("add_package", {"package": "lib-one"}), ("add_package", {"package": "lib-two"})], ("repaired", done))
+    monkeypatch.setattr(repair, "briefing", lambda case: "")
+    monkeypatch.setattr(repair, "names_in", lambda package, day: ("1.0", {package: ["Thing"]}))
+    case = repair.Case("q", "a", [("lib.core", "A")], FakeLab(), Growing())
+    assert asyncio.run(repair.repair(case)).status == "repaired" and set(case.after.added) == {"lib-one", "lib-two"}

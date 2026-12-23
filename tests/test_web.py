@@ -1,4 +1,6 @@
 """The web app with a pretend agent: no Docker, no network, no model."""
+import json
+import re
 import time
 
 import pytest
@@ -9,6 +11,7 @@ from putright.lab import Lab
 from putright.libraries import Library
 from putright.proof import Proof
 from putright.repair import Answered, CannotAnswer, Outcome
+from putright.waterfall import waterfall
 
 
 @pytest.fixture
@@ -149,3 +152,83 @@ def test_a_ledger_belongs_to_one_library(tmp_path):
     web.create(tmp_path / "ledger.db", history=False, library="langchain")
     with pytest.raises(SystemExit, match="holds langchain answers"):
         web.create(tmp_path / "ledger.db", history=False, library="llama-index")
+
+
+def test_every_operator_address_needs_the_key(app):
+    """Read from the program itself, so that a new address cannot be forgotten here."""
+    mine = {"/", "/desk", "/record", "/api/record", "/api/me", "/api/ask", "/api/job/{job_id}", "/api/stay/{answer_id}", "/api/failed/{answer_id}"}
+    app.headers.pop("x-desk-key")
+    others = [r for r in app.app.routes if hasattr(r, "methods") and r.path not in mine]
+    assert len(others) > 8
+    for route in others:
+        path = re.sub(r"\{\w+\}", "1", route.path)
+        for method in route.methods - {"HEAD"}:
+            assert app.request(method, path, json={}).status_code == 403, f"{method} {path}"
+
+
+def test_the_trace_of_an_answer(app, tmp_path):
+    def line(name, kind, span, parent, start, end, **more):
+        return json.dumps({"name": name, "context": {"trace_id": "0xa1", "span_id": span}, "parent_id": parent, "start_time": f"2026-12-23T01:00:0{start}Z", "end_time": f"2026-12-23T01:00:0{end}Z",
+                           "status": {"status_code": "OK"}, "attributes": {"gen_ai.span.kind": kind} | more.pop("attributes", {}), "events": more.pop("events", [])})  # fmt: skip
+
+    score = {"name": "gen_ai.evaluation.result", "attributes": {"gen_ai.evaluation.name": "repair_proven", "gen_ai.evaluation.score.label": "pass", "gen_ai.evaluation.explanation": "It ran."}}
+    file = tmp_path / "t.jsonl"
+    file.write_text("\n".join([
+        line("ChatCompletion", "LLM", "0x2", "0x1", "1", "3", attributes={"gen_ai.request.model": "m", "gen_ai.usage.input_tokens": 10, "gen_ai.usage.output_tokens": 5, "output.value": "hello"}),
+        line("put right one answer", "AGENT", "0x1", None, "0", "4", attributes={"session.id": "ans-1"}, events=[score]),
+        line("put right one answer", "AGENT", "0x3", None, "0", "4", attributes={"session.id": "ans-2"}).replace("0xa1", "0xb2"),
+    ]) + "\n", encoding="utf-8")  # fmt: skip
+    (run,) = waterfall("ans-1", file)
+    assert (run["seconds"], run["model_calls"], run["tokens"]) == (4.0, 1, 15)
+    assert [(s["name"], s["depth"], s["at"], s["seconds"]) for s in run["steps"]] == [("put right one answer", 0, 0.0, 4.0), ("Model call", 1, 1.0, 2.0)]
+    assert run["steps"][0]["scores"] == [{"name": "repair_proven", "passed": True, "why": "It ran."}]
+    assert waterfall('"', file) == waterfall("ans-9", file) == waterfall("ans-1", tmp_path / "none.jsonl") == []
+
+
+def test_a_bot_hands_over_its_answers(app, monkeypatch):
+    """A library: only answers whose code imports it can be broken by a release. The next release then tests them like any other."""
+    monkeypatch.setattr(Lab, "probe", lambda self, pairs: {p: "missing" if self.version == "1.0.0" and p[1] == "LLMChain" else "ok" for p in pairs})
+    monkeypatch.setattr(web, "look_up_moves", lambda *_: {})
+
+    async def no_repair(*_, **__):
+        return None
+
+    monkeypatch.setattr(web, "mend", no_repair)
+    code = "```python\nfrom langchain.chains import LLMChain\nLLMChain()\n```"
+    app.headers["x-bot-key"] = app.app.state.bot_key
+    given = [{"question": "How do I chain?", "answer": code, "person": "u-1"}, {"question": "Who made it?", "answer": "A company did.", "person": "u-2"}]
+    assert app.post("/api/answers", json=given).json() == {"taken": 1, "known": 0, "without_code": 1}
+    assert app.post("/api/answers", json=given[:1]).json() == {"taken": 0, "known": 1, "without_code": 0}
+    assert app.post("/api/answers", json=[]).status_code == 400
+
+    def cell():
+        for _ in range(60):
+            desk = app.get("/api/desk").json()
+            if not desk["work"]["running"]:
+                return desk["cells"][0]["status"]
+            time.sleep(0.05)
+
+    assert cell() == "fine"
+    app.post("/api/release", json={"version": "1.0.0"}).raise_for_status()
+    assert cell() == "broken" and app.get("/api/corrections").json() == []
+
+
+def test_the_bots_key_opens_nothing_else(app):
+    del app.headers["x-desk-key"]
+    app.headers["x-bot-key"] = app.app.state.bot_key
+    assert app.get("/api/corrections").status_code == 200
+    for method, path in (("GET", "/api/desk"), ("POST", "/api/approve/1"), ("GET", "/api/outbox.csv"), ("POST", "/api/release")):
+        assert app.request(method, path, json={}, headers={"x-desk-key": app.app.state.bot_key}).status_code == 403
+
+
+def test_an_open_desk_can_be_looked_at_and_nothing_else(monkeypatch, tmp_path):
+    """For a public demonstration. Reading needs no key; every address that changes something still does."""
+    monkeypatch.setattr(web, "start_tracing", lambda: "nowhere")
+    with TestClient(web.create(tmp_path / "ledger.db", history=False, library="langchain", open_desk=True), client=("127.0.0.1", 5000)) as client:
+        assert client.get("/desk").status_code == 200 and client.get("/api/desk").json()["looking_only"] is True
+        assert client.get("/desk?key=wrong", follow_redirects=False).status_code == 200, "a wrong key is not stored"
+        paths = [(m, r.path.replace("{repair_id}", "1")) for r in client.app.routes for m in getattr(r, "methods", None) or () if m == "POST" and r.path not in ("/api/ask", "/api/stay/{answer_id}", "/api/failed/{answer_id}")]
+        assert len(paths) >= 7
+        for method, path in [*paths, ("GET", "/api/outbox.csv"), ("GET", "/api/corrections")]:
+            assert client.request(method, path, json={}).status_code == 403, path
+        assert client.get("/api/desk", headers={"x-desk-key": client.app.state.desk_key}).json()["looking_only"] is False

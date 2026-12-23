@@ -1,0 +1,14 @@
+# Data, and where it comes from
+
+| File | What it is | Source |
+|---|---|---|
+| `before-0.10.jsonl`, `year-2024.jsonl`, `answers.jsonl` | 1,179 public answers of one support bot (`dosubot`) to LlamaIndex users, August 2023 to August 2026 | GitHub issues and discussions of `run-llama/llama_index` |
+| `langchain.jsonl` | 598 answers of the same bot to LangChain users, July 2023 to January 2025 | `langchain-ai/langchain` |
+| `ragas.jsonl` | 199 answers of the same bot to Ragas users | `explodinggradients/ragas` |
+| `pandasai.jsonl`, `paperqa.jsonl`, `trulens.jsonl`, `scrapegraphai.jsonl` | Smaller histories, collected and not used yet | the repositories of those names |
+| `pages/` | Published pages of real services on several dates, each with its licence in `SOURCE.md` | see each folder |
+| `pages/*/questions.json`, `pages/*/past-answers.csv` | Test questions, answers, people and dates **made up** by an AI agent, with the expected outcomes written before the first run | our own |
+| `gate-attacks.json`, `fact-attacks.json` | Every attempt to get a bad answer past a gate, and good answers that should pass | our own |
+| `demo.db` | A recorded run on the made-up answers, for `putright demo` | our own |
+
+The files with public answers hold a link, a date, a number in place of the person's name, and the names the code imports. They hold no user names and no text. `scripts/import_history.py` fetches the text to your own machine, into a folder that Git ignores.

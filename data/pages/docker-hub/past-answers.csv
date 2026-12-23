@@ -1,0 +1,25 @@
+person,date,open,question,answer
+visitor-01,2025-01-22,no,Is there a limit if I just pull images without an account?,"Yes. Without signing in you can pull 10 images per hour, and that is counted per IP address."
+visitor-02,2025-01-22,no,How big can my private repo get on the free plan?,On Docker Personal you get 1 private repository with up to 2 GB of storage.
+visitor-03,2025-01-23,yes,We are 6 people on Docker Team. How many pulls are included?,"Docker Team includes 100,000 Docker Hub pulls per month, and there is no hourly rate limit."
+visitor-04,2025-01-24,no,Does docker pull on a multi-arch image count once?,No. It counts as one pull for each different architecture.
+visitor-05,2025-01-27,no,I signed up for the free account. What is my pull limit?,With a free Docker Personal account you can make 100 pulls every 6 hours once you are signed in.
+visitor-06,2025-01-28,yes,When do the new pull limits start?,"The new Docker Hub plan limits take effect on March 1, 2025."
+visitor-07,2025-01-29,no,What does my CI get back when it is over the limit?,Docker Hub answers with a 429 response code when a pull is over the limit.
+visitor-08,2025-01-30,yes,I am on Docker Pro. Do I still have to worry about pulls?,"Docker Pro has no hourly pull rate limit, but it includes 25,000 pulls per month. Anything above that is charged at an on-demand rate."
+visitor-09,2025-01-31,no,How much is Docker Pro?,Docker Pro costs $9 per month when billed yearly.
+visitor-10,2025-02-03,yes,How many Build Cloud minutes do I get with Docker Pro?,Docker Pro includes 200 Docker Build Cloud minutes per month.
+visitor-11,2025-02-04,no,Can I have more than one private repository on Pro?,Docker Pro is limited to 5 private repositories.
+visitor-12,2025-02-05,yes,Our company is on Docker Business. What is the pull allowance?,Docker Business comes with 1 million Docker Hub pulls per month and no pull rate limit.
+visitor-13,2025-02-06,no,Do version checks eat up my pulls?,"No, version checks do not count towards usage pricing."
+visitor-14,2025-02-07,no,At what time does the hourly limit reset?,The counter resets at midnight UTC.
+visitor-15,2025-02-10,yes,I use a free account and log in on my laptop. How often can I pull?,"Signed in with a free Docker Personal account, you can pull 40 images per hour."
+visitor-16,2025-02-11,no,How many Testcontainers minutes come with Pro?,Docker Pro includes 100 Testcontainers Cloud runtime minutes per month.
+visitor-17,2025-02-12,yes,How much private storage does a Team plan have?,Docker Team gives you up to 50 GB of private repository storage.
+visitor-18,2025-02-13,no,Is my old Docker Pro plan still 5000 pulls a day?,Yes. Legacy Docker Pro includes 5000 image pulls per day.
+visitor-19,2025-02-14,yes,From which day do I need to care about the new limits?,"The new limits apply from February 1, 2025."
+visitor-20,2025-02-17,no,Can a freelancer buy Docker Team for one person?,"Yes. The minimum number of users for a Docker Team plan is now 1, lowered from 5."
+visitor-21,2025-02-18,yes,How many Build Cloud minutes are in Docker Business?,Docker Business includes 1500 Docker Build Cloud minutes per month.
+visitor-22,2025-02-19,no,Can I get my money back if I cancel?,You can ask for a full refund within 14 days of buying a plan.
+visitor-23,2025-02-20,yes,What does Docker Pro cost me if I go over the included pulls?,Pulls above the included amount are charged at an on-demand rate.
+visitor-24,2025-02-20,yes,Do I pay extra for public repositories on the free plan?,Docker Personal includes unlimited public Docker Hub repositories.

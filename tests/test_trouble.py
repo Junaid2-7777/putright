@@ -17,7 +17,7 @@ from putright.store import Store
 
 
 class FakeLab:
-    package, root, roots, family, model, added = "lib", "lib.core", ("lib",), (), "M()", ()
+    package, root, roots, family, model, embedder, added = "lib", "lib.core", ("lib",), (), "M()", "E()", ()
 
     def read(self, *_):
         raise LabDown("daemon")

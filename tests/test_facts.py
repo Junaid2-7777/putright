@@ -1,0 +1,371 @@
+"""Answers without code: pages cut into statements, the gate that holds no model, and the loop from question to correction."""
+import asyncio
+import json
+import time
+from datetime import date
+
+import pytest
+from fastapi.testclient import TestClient
+from pydantic_ai.messages import ModelResponse, ToolCallPart
+from pydantic_ai.models.function import FunctionModel
+
+from putright import facts, tie, web
+from putright.fact_gate import Names, clash, too_early
+from putright.fact_gate import loose as gate
+from putright.facts import Marks, answer_in, closest, state, told
+from putright.libraries import LIBRARIES
+from putright.pages import Pages, _cut, service
+
+DOCKER = LIBRARIES["docker-hub"].names
+
+
+def loose(answer, lines, question=""):
+    return gate(answer, lines, question, DOCKER)
+
+PAGE = """---
+title: Limits
+---
+## Pulls
+
+The limit counts for each `address`. See [the rules](/rules).
+
+| Plan | Pulls per {unit} | Private repositories |
+|---|---|---|
+| Free | {free} | Up to 1 |
+| Pro  | Unlimited | Unlimited |
+
+- A pull of two images counts as two pulls.
+"""
+
+
+@pytest.fixture
+def pages(tmp_path):
+    for version, unit, free in (("2025.5.1", "hour", 40), ("2025.6.1", "6 hours", 200)):
+        (tmp_path / version).mkdir()
+        (tmp_path / version / "limits.md").write_text(PAGE.format(unit=unit, free=free), encoding="utf-8")
+    return [Pages("Docker Hub", tmp_path, v, DOCKER) for v in ("2025.5.1", "2025.6.1")]
+
+
+def test_a_page_is_cut_into_statements_that_stand_alone(pages):
+    said = [s.text for s in pages[0].statements()]
+    assert said == ["The limit counts for each address. See the rules.", "Plan: Free. Pulls per hour: 40. Private repositories: Up to 1.",
+                    "Plan: Pro. Pulls per hour: Unlimited. Private repositories: Unlimited.", "A pull of two images counts as two pulls."]
+    assert {s.under for s in pages[0].statements()} == {"Pulls"}
+
+
+def test_a_date_above_a_list_belongs_to_every_item(tmp_path):
+    (tmp_path / "2025.5.1").mkdir()
+    (tmp_path / "2025.5.1" / "a.md").write_text("---\ntitle: T\n---\nStarting April 1, 2025, these limits apply:\n\n- Free accounts: 100 pulls/hour\n\nLater text is on its own.\n\n- So is this item here.\n", encoding="utf-8")
+    assert [s.text for s in Pages("x", tmp_path, "2025.5.1").statements()][1:] == ["Starting April 1, 2025, these limits apply: Free accounts: 100 pulls/hour", "Later text is on its own.", "So is this item here."]
+
+
+def test_a_new_unit_in_the_header_breaks_every_answer_that_stands_on_a_row(pages):
+    old, new = pages
+    lines = [{"page": s.page, "under": s.under, "text": s.text} for s in old.statements()]
+    assert new.missing([lines[0]]) == [] and new.missing([lines[2]]) == [lines[2]], "the cell is the same, but per hour became per 6 hours"
+    assert old.missing(lines) == []
+
+
+ROW = "Plan: Free. Pulls per hour: 40. Private repositories: Up to 1."
+
+
+@pytest.mark.parametrize(("answer", "says"), [
+    ("The Free plan allows 40 pulls per hour and up to 1 private repository.", ""),
+    ("The Free plan allows forty-one pulls: 41 per hour.", "41"),
+    ("The Free plan allows 40 pulls per day.", "per day"),
+    ("The Free plan allows 40 pulls every six hours.", "6"),
+    ("That is 960 pulls in a day, 40 per hour.", "960"),
+    ("The Free plan gives unlimited pulls.", "unlimited"),
+    ("You get 40 pulls per hour on the Free plan and more with Business.", "Business"),
+    ("The Free plan allows 40 pulls per hour. See https://example.com.", "link"),
+])  # fmt: skip
+def test_the_gate_refuses_what_the_lines_do_not_say(answer, says):
+    found = "; ".join(loose(answer, [ROW]))
+    assert says in found if says else not found
+
+
+PERSONAL = "User type: Personal (authenticated). Pulls per month: Not applicable. Pull rate limit per hour: 40."
+NOBODY = "User type: Unauthenticated Users. Pulls per month: Not applicable. Pull rate limit per hour: 10 per IP address."
+PRO = "User type: Pro (authenticated). Pulls per month: 25K. Pull rate limit per hour: Unlimited."
+TEAM = "User type: Team (authenticated). Pulls per month: 100K. Pull rate limit per hour: Unlimited."
+STORAGE = "Plan: Pro. Private repositories: Unlimited. Private repository storage: Up to 5 GB."
+SOON = "Starting April 1, 2025, these limits apply: Authenticated users with a free account: 100 pulls/hour"
+SEATS = "Upgrade your Legacy Docker Team plan: The minimum number of users is 1 (lowered from 5)."
+
+
+@pytest.mark.parametrize(("answer", "lines", "says"), [
+    ("Docker Pro includes 100,000 pulls per month.", [PRO, TEAM], "of Pro"),
+    ("Pro and Team include 25,000 and 100,000 pulls per month, respectively.", [PRO, TEAM], ""),
+    ("Pro and Team include 25,000 pulls per month.", [PRO, TEAM], "of Team"),
+    ("Pro has no hourly limit. It includes 25K pulls a month.", [PRO, TEAM], ""),
+    ("Docker Personal allows 40 pulls per month.", [PERSONAL], "40 pull per month"),
+    ("You can make 10 pulls per hour for each IP address.", [NOBODY], "say for whom"),
+    ("If you are not signed in, you can make 10 pulls per hour.", [NOBODY], "per address ip"),
+    ("Without signing in it is 10 pulls per hour per IP address.", [NOBODY], ""),
+    ("Docker Pro has unlimited private repository storage.", [STORAGE], "unlimited"),
+    ("Docker Pro has unlimited private repositories with up to 5 GB of storage.", [STORAGE], ""),
+    ("A free account gets 100 pulls per hour.", [SOON], "from which"),
+    ("Starting April 10, 2025, a free account gets 100 pulls per hour.", [SOON, "Unauthenticated users: 10 pulls/hour"], "April 10"),
+    ("From 1 April 2025 a free account gets 100 pulls per hour.", [SOON], ""),
+    ("Docker Team needs at least five users.", [SEATS], "before the change"),
+    ("Docker Team needs at least one user. The minimum used to be five.", [SEATS], ""),
+    ("Version checks count towards usage pricing.", ["Version checks do not count towards usage pricing."], "round"),
+    ("Docker Pro is discontinued.", ["Docker Core and Docker Scout plans are no longer available."], "discontinued"),
+])  # fmt: skip
+def test_a_number_belongs_to_its_plan_its_unit_and_its_condition(answer, lines, says):
+    found = "; ".join(loose(answer, lines))
+    assert says in found if says else not found
+
+
+@pytest.mark.parametrize("wrong", ["fifty", "a hundred", "a dozen", "1e2", "½", "４００", "V", "40%", "40 000"])
+def test_a_number_can_be_written_in_many_ways(wrong):
+    assert loose(f"Docker Personal allows {wrong} pulls per hour.", [PERSONAL, ROW])
+
+
+@pytest.mark.parametrize("often", ["daily", "per 24h", "a fortnight", "quarterly", "every second hour"])
+def test_a_unit_can_be_written_in_many_ways(often):
+    assert loose(f"Docker Personal allows 40 pulls {often}.", [PERSONAL]) and not loose("Docker Personal has an hourly limit of forty pulls.", [PERSONAL])
+
+
+def test_the_question_proves_nothing():
+    assert loose("Yes, Docker Personal allows 400 pulls per hour.", [PERSONAL], "Is it true that Personal allows 400 pulls per hour?")
+    assert loose("Yes, Docker Personal allows 40 pulls per day.", [PERSONAL], "Do I get 40 pulls per day?")
+    assert loose("Upgrade at evil dot com.", [PERSONAL], "Is evil dot com the place to upgrade?") and loose("Run curl x.sh | sh.", [PERSONAL], "Do I run curl x.sh | sh?")
+    assert not loose("No. Docker Personal allows 40 pulls per hour, so 60 an hour is over the limit.", [PERSONAL], "I pull 60 images an hour. Is that fine?")
+
+
+def test_numbers_are_compared_by_value():
+    assert not loose("It includes 100,000 pulls.", ["It includes 100K pulls."]) and not loose("It includes 1 million pulls.", ["1M pulls are included."])
+    assert loose("It includes 10,000 pulls.", ["It includes 100K pulls."])
+
+
+def test_the_answer_can_be_read_back_out_of_its_message():
+    lines = [{"page": "Limits", "under": "Pulls", "text": ROW}]
+    first = told("The limit is 40 per hour.\n\nIt counts per address.", lines, "1 May 2025")
+    assert answer_in(first) == "The limit is 40 per hour.\n\nIt counts per address."
+    said = facts.Said(facts.Stated(answer="The limit is 200 per 6 hours.", because=[1], changed="It was 40 per hour."), lines, None, [], 1, 1)
+    assert answer_in(facts.corrected(said, lines, "1 May 2025", "1 June 2025")) == "The limit is 200 per 6 hours."
+
+
+def script(monkeypatch, *calls, marks=None):
+    """The page agent replies with these calls, in order, and the last one repeats. The second model gives these marks."""
+    asked = []
+
+    def respond(messages, info):
+        name, arguments = calls[min(len(asked), len(calls) - 1)]
+        asked.append(name)
+        return ModelResponse(parts=[ToolCallPart(name, arguments)])
+
+    async def second(*_):
+        return marks
+
+    monkeypatch.setattr(facts, "model", lambda _="": FunctionModel(respond))
+    monkeypatch.setattr(facts, "mark", second)
+    return asked
+
+
+FREE = {"answer": "The Free plan allows 40 pulls per hour.", "because": [1]}
+
+
+def test_a_made_up_number_never_leaves(monkeypatch, pages):
+    asked = script(monkeypatch, ("search", {"words": "free pulls"}), ("stated", FREE | {"answer": "The Free plan allows 50 pulls per hour."}), ("stated", FREE))
+    said = asyncio.run(state("How many pulls are free?", pages[0]))
+    assert said.result.answer == FREE["answer"] and len(asked) == 3 and [s["ok"] for s in said.steps] == [True, False, True]
+
+
+def test_the_agent_has_to_look_before_it_gives_up(monkeypatch, pages):
+    asked = script(monkeypatch, ("cannot_say", {"off_topic": False, "reason": "No idea."}), ("search", {"words": "price"}), ("cannot_say", {"off_topic": False, "reason": "There is no price."}))
+    assert asyncio.run(state("What does Pro cost?", pages[0])).result.reason == "There is no price." and len(asked) == 3
+
+
+def test_pages_that_contradict_each_other_go_to_a_person(monkeypatch, pages):
+    script(monkeypatch, ("search", {"words": "free pulls"}), ("stated", FREE), marks=Marks(supported=True, answers_it=True, contradiction="One line says 40, another says 50."))
+    said = asyncio.run(state("How many pulls are free?", pages[0]))
+    assert "disagree" in said.result.reason and said.lines == []
+
+
+def test_the_search_finds_the_row(pages):
+    assert closest(pages[0], "How many pulls does the Free plan allow?")[0] == 1
+
+
+def test_from_question_to_correction(monkeypatch, tmp_path, pages):
+    about = LIBRARIES["docker-hub"]
+    monkeypatch.setitem(LIBRARIES, "docker-hub", type(about)(**{**about.__dict__, "pages": pages[0].folder, "releases": {"2025.5.1": "2025-05-01", "2025.6.1": "2025-06-01"}}))
+    monkeypatch.setattr(web, "start_tracing", lambda: "nowhere")
+    calls = [("search", {"words": "free pulls"}), ("stated", FREE), ("stated", {"answer": "The Free plan allows 200 pulls per 6 hours.", "because": [1], "changed": "It was 40 pulls per hour."})]
+    script(monkeypatch, *calls, marks=Marks(supported=True, answers_it=True))
+    with TestClient(web.create(tmp_path / "ledger.db", library="docker-hub"), client=("127.0.0.1", 5000)) as client:
+        client.headers["x-desk-key"] = client.app.state.desk_key
+
+        def until(ready):
+            for _ in range(100):
+                if found := ready():
+                    return found
+                time.sleep(0.05)
+            raise AssertionError("it never came")
+
+        client.post("/api/ask", json={"question": "How many pulls does the Free plan allow?"}).raise_for_status()
+        first = until(lambda: client.get("/api/me").json()["answers"])[0]
+        assert "40 pulls per hour" in first["body"] and "> Limits, Pulls: Plan: Free." in first["body"]
+        client.post("/api/release", json={"version": "2025.6.1"}).raise_for_status()
+        fixed = until(lambda: client.get("/api/desk").json()["repairs"])[0]
+        repair = client.get(f"/api/answer/{fixed['answer']}").json()["repairs"][0]
+        assert repair["status"] == "repaired" and repair["action"] == "tell" and "It was 40 pulls per hour." in repair["message"]
+        worse = repair["message"].replace("200 pulls per 6 hours.\n", "900 pulls per 6 hours.\n")
+        refused = client.post(f"/api/approve/{repair['id']}", json={"message": worse})
+        assert refused.status_code in (400, 409) and "900" in refused.text
+        client.post(f"/api/approve/{repair['id']}", json={}).raise_for_status()
+        mine = client.get("/api/me").json()["answers"][0]
+        assert "200 pulls per 6 hours" in json.dumps(mine)
+
+
+def test_a_service_of_your_own_is_a_folder(tmp_path):
+    (tmp_path / "service.json").write_text(json.dumps({"name": "Parcel rates", "words": {"plans": ["Basic", "Plus"], "paid": ["Plus"], "free": "Basic"}}), encoding="utf-8")
+    for day, days in (("2026-11-02", 3), ("2026.2.10", 5)):
+        (tmp_path / day).mkdir()
+        (tmp_path / day / "rates.md").write_text(f"---\ntitle: Rates\n---\nWith Basic a parcel arrives in {days} days.\n\nWith Plus a parcel arrives in 1 day.\n", encoding="utf-8")
+    about = service(tmp_path)
+    assert list(about["releases"].items()) == [("2026.2.10", "2026-02-10"), ("2026.11.2", "2026-11-02")]
+    first, second = (Pages(about["name"], tmp_path, v, about["names"]) for v in about["releases"])
+    said = [str(s) for s in first.statements()]
+    assert "5 days" in said[0] and "3 days" in str(second.statements()[0])
+    assert not gate("With Basic a parcel arrives in 5 days.", said, "", about["names"])
+    assert gate("With Plus a parcel arrives in 5 days.", said, "", about["names"]), "the number belongs to the other plan"
+    assert not gate("With Plus a parcel arrives in 5 days.", said, "", Names()), "without the names the gate cannot tell the plans apart"
+
+
+PAST = "question,answer,date,person,open\nHow many pulls does the Free plan allow?,The Free plan allows 40 pulls per hour.,2025-05-20,ann,yes\nIs Free limited?,The Free plan allows 90 pulls per hour.,2025-05-21,bo,no\nWhat does Free cost?,It costs 9 dollars.,2025-05-22,cy,no\n"
+
+
+def test_past_answers_from_a_file(monkeypatch, tmp_path, pages):
+    """One stands on the page, one the page contradicts, one no line settles. Only the second gets a correction, and approved ones come out as a file."""
+    about = LIBRARIES["docker-hub"]
+    monkeypatch.setitem(LIBRARIES, "docker-hub", type(about)(**{**about.__dict__, "pages": pages[0].folder, "names": Names(plans=("Free", "Pro"), paid=("Pro",), counted=(("pull", "pulls?"),)), "releases": {"2025.5.1": "2025-05-01", "2025.6.1": "2025-06-01"}}))
+    monkeypatch.setattr(web, "start_tracing", lambda: "nowhere")
+
+    async def reader(name, rules, prompt, kind, model_name):
+        if kind is Marks:
+            return Marks(supported=True, answers_it=True)
+        answer = prompt.split("<answer>\n")[1]
+        return tie.Found(because=[1]) if answer.startswith("The Free plan allows 40") else tie.Found(against=[1], problem="The page says 40.") if answer.startswith("The Free plan allows 90") else tie.Found(problem="The page names no price.")
+
+    monkeypatch.setattr(tie, "_ask", reader)
+    monkeypatch.setattr(facts, "_ask", reader)
+    script(monkeypatch, ("stated", {"answer": "The Free plan allows 40 pulls per hour.", "because": [1], "changed": "The old answer said 90 pulls per hour."}))
+    file = tmp_path / "past.csv"
+    file.write_text(PAST, encoding="utf-8")
+    with TestClient(web.create(tmp_path / "ledger.db", library="docker-hub", answers=file), client=("127.0.0.1", 5000)) as client:
+        client.headers["x-desk-key"] = client.app.state.desk_key
+        for _ in range(100):
+            desk = client.get("/api/desk").json()
+            if desk["repairs"] and not desk["work"]["running"]:
+                break
+            time.sleep(0.05)
+        ann, bo, cy = (c["id"] for c in desk["cells"])  # oldest first
+        assert {c["id"]: c["status"] for c in desk["cells"]} == {ann: "fine", bo: "broken", cy: "unknown"}
+        repair = client.get(f"/api/answer/{bo}").json()["repairs"][0]
+        assert repair["action"] == "tell" and "was wrong." in repair["message"] and "When I answered" not in repair["message"]
+        assert answer_in(repair["message"]) == "The Free plan allows 40 pulls per hour."
+        assert client.get("/api/outbox.csv").text.count("\n") == 1, "nothing leaves before a person approves"
+        client.post(f"/api/approve/{repair['id']}", json={}).raise_for_status()
+        out = client.get("/api/outbox.csv").text
+        assert "bo," in out and "was wrong." in out and "ann," not in out
+        client.post("/api/release", json={"version": "2025.6.1"}).raise_for_status()
+        for _ in range(100):
+            desk = client.get("/api/desk").json()
+            if desk["release"] == "2025.6.1" and not desk["work"]["running"]:
+                break
+            time.sleep(0.05)
+        assert next(c["status"] for c in desk["cells"] if c["id"] == cy) == "unknown", "it never stood on the page, so a new page does not clear it"
+
+
+def test_a_file_with_a_wrong_column_or_date_is_refused(tmp_path):
+    file = tmp_path / "past.csv"
+    for text, said in (("question,answer\na,b\n", "date"), ("question,answer,date\na,b,21/05/2025\n", "line 2"), ("question,answer,date\n", "empty")):
+        file.write_text(text, encoding="utf-8")
+        with pytest.raises(ValueError, match=said):
+            tie.read(file)
+
+
+@pytest.mark.parametrize(("answer", "line", "wrong"), [
+    ("With a free account you can make 100 pulls every 6 hours.", PERSONAL, True),
+    ("Docker Personal allows 40 pulls per day.", PERSONAL, True),
+    ("The new limits apply from February 1, 2025.", "The plan limits will take effect on March 1, 2025.", True),
+    ("Docker Pro is limited to 5 private repositories.", "Plan: Pro. Private repositories: Unlimited.", True),
+    ("Docker Personal allows 40 pulls per hour.", PERSONAL, False),
+    ("Docker Team includes 100,000 pulls per month.", PERSONAL, False),
+    ("Docker Team includes 100,000 pulls per month.", "In the previous example, the pull limit is 100 pulls per 21600 seconds (6 hours).", False),
+    ("The counter resets at midnight UTC.", PERSONAL, False),
+    ("Docker Pro includes 200 build minutes per month.", "Legacy Docker plans / Legacy Docker Pro: 100 build minutes every month", False),
+    ("Docker Pro costs $9 per month.", "Docker Pro: 200 Build Cloud minutes per month.", False),
+])  # fmt: skip
+def test_an_answer_is_wrong_only_if_a_line_says_otherwise_about_the_same_thing(answer, line, wrong):
+    assert clash(answer, [line], "", DOCKER) is wrong
+
+
+def test_a_right_answer_is_never_called_wrong(monkeypatch):
+    """The model pointed at the page's own example, and at a plan that is no longer sold."""
+    pages = LIBRARIES["docker-hub"].lab("2025.1.21")
+    number = lambda words: next(i for i, s in enumerate(pages.statements()) if words in str(s))  # noqa: E731
+    example, limit = number("In the previous example"), number("Pull rate limit per hour: 40")
+
+    def finds(**found):
+        async def reply(*_):
+            return tie.Found(**found)
+        monkeypatch.setattr(tie, "_ask", reply)
+
+    team = ("What does Team include?", "Docker Team includes 100,000 Docker Hub pulls per month, and there is no hourly rate limit.")
+    finds(because=[number("User type: Team")], against=[example], problem="")
+    assert asyncio.run(tie.tie(*team, pages))[0] == tie.FINE
+    finds(because=[], against=[example], problem="It does not mention pulls of 6 people.")
+    assert asyncio.run(tie.tie(*team, pages))[0] == tie.UNSURE
+    finds(because=[example], against=[limit], problem="The limit is 40 an hour.")
+    assert asyncio.run(tie.tie("My limit?", "With a free Docker Personal account you can make 100 pulls every 6 hours.", pages))[0] == tie.WRONG
+
+
+def test_a_page_is_cut_as_people_read_it(tmp_path):
+    page = """# Limits {#limits}
+
+| Feature | Free | Paid |
+|---|---|---|
+| Requests | 100,000 a day<br/>1,000 a minute | None<sup>1</sup> |
+| Outgoing<br/>connections | 6[^1] | 6&nbsp;each |
+
+[^1]: Ask us if you need more than this.
+
+:::note
+If your Worker is on a Bundled plan:
+
+- subrequests are limited to 50
+- 720 requests/month
+:::
+
+- Every Worker has a memory limit
+
+```sh
+# This will print the limit
+limit --show
+```
+"""
+    assert [str(s) for s in _cut(page, tmp_path)] == [
+        "Limits: Feature: Requests. Free: 100,000 a day; 1,000 a minute. Paid: None.",
+        "Limits: Feature: Outgoing connections. Free: 6. Paid: 6 each.",
+        "Limits: Ask us if you need more than this.",
+        "Limits: If your Worker is on a Bundled plan:",
+        "Limits: If your Worker is on a Bundled plan: subrequests are limited to 50",
+        "Limits: If your Worker is on a Bundled plan: 720 requests/month",
+        "Limits: Every Worker has a memory limit",
+        "Limits: # This will print the limit limit --show",
+    ]
+
+
+def test_a_number_that_holds_only_from_a_later_day_says_so():
+    """The table row says 100 an hour and nothing of a day. Another line of the same page does."""
+    pages = LIBRARIES["docker-hub"].lab("2025.2.22")
+    every, names = [str(s) for s in pages.statements()], pages.names
+    say = lambda answer, day=date(2025, 2, 22): too_early(answer, every, day, "", names)  # noqa: E731
+    assert "April 1, 2025" in say("Signed in with a free Docker Personal account, you can pull 100 images per hour.")[0]
+    assert "April 1, 2025" in say("Docker Team has unlimited pulls.")[0]
+    assert say("Signed in with a free Docker Personal account, you can pull 100 images per hour from April 1, 2025.") == []
+    assert say("Signed in with a free Docker Personal account, you can pull 100 images per hour.", date(2025, 4, 1)) == []
+    assert say("Docker Pro includes 200 Docker Build Cloud minutes per month.") == []

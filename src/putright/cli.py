@@ -1,13 +1,16 @@
-"""putright replay | serve"""
+"""putright demo | serve | new | replay | runs"""
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
 import os
+import shutil
+from datetime import date
 from pathlib import Path
 
 from .lab import Lab
-from .libraries import LIBRARIES
+from .libraries import LIBRARIES, from_pages
 from .replay import load, replay
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -40,7 +43,17 @@ def main() -> None:
     page.add_argument("--db", type=Path, default=ROOT / "putright.db")
     page.add_argument("--library", choices=list(LIBRARIES), default="llama-index")
     page.add_argument("--trajectdb", metavar="URL", help="keep every agent run in this TrajectDB, for example http://127.0.0.1:4318")
+    page.add_argument("--pages", type=Path, metavar="FOLDER", help="your own service: a folder with service.json and one folder of Markdown pages for each day they changed")
+    page.add_argument("--answers", type=Path, metavar="CSV", help="past answers to go over, from a helpdesk export: columns question, answer, date, and if you have them person and open")
+    page.add_argument("--look-every", type=float, default=0, metavar="HOURS", help="read the live pages this often, and re-test by itself when they change. Nothing is sent without approval")
+    page.add_argument("--open-desk", action="store_true", help="for a public demonstration: anyone may look at the desk, and only the key can decide")
     page.add_argument("--no-history", action="store_true", help="start with an empty ledger")
+    show = commands.add_parser("demo", help="open a recorded run on the desk. Needs no key and no Docker")
+    show.add_argument("--port", type=int, default=8017)
+    new = commands.add_parser("new", help="set up a service of your own from the addresses of its live pages")
+    new.add_argument("folder", type=Path)
+    new.add_argument("--name", required=True, help="what the service is called on the desk")
+    new.add_argument("url", nargs="+", help="its pages with limits, prices or rules, in Markdown or HTML")
     runs = commands.add_parser("runs", help="what the recorded agent runs in TrajectDB say together (needs TRAJECTDB_URL)")
     runs.add_argument("--load", type=Path, nargs="+", default=[], help="first add the runs from these trace files")
     args = parser.parse_args()
@@ -56,6 +69,34 @@ def main() -> None:
         except recorded.Down as why:
             raise SystemExit(f"TrajectDB: {why}") from why
 
+    if args.command == "new":
+        from .onboard import new_service
+        from .watch import NoPage
+
+        try:
+            about = asyncio.run(new_service(args.folder, args.name, args.url, date.today()))
+        except NoPage as why:
+            raise SystemExit(str(why)) from why
+        print(f"Read {about['lines']} statements from {len(about['sources'])} pages.")
+        if about["proposed"]:
+            print("A model proposed these words, and the ones that are not on the pages were removed. Read them once: the gate uses them to tell plans and limits apart.")
+            print(json.dumps(about["words"], indent=1, ensure_ascii=False))
+        else:
+            print("No model could be reached, so the gate cannot tell plans apart yet. Fill in \"words\", as in data/pages/docker-hub/service.json.")
+        print(f"Change them in {args.folder / 'service.json'}. Then:\n  putright serve --pages {args.folder} --look-every 6")
+
+    if args.command == "demo":
+        import uvicorn
+
+        from .web import create
+
+        copy = ROOT / ".cache" / "demo.db"
+        copy.parent.mkdir(exist_ok=True)
+        shutil.copyfile(ROOT / "data" / "demo.db", copy)  # so that every start shows the same
+        app = create(copy, library="docker-hub", traces=ROOT / "data" / "demo-traces.jsonl")
+        print(f"A recorded run: 24 made-up answers against three real versions of Docker's pages. No model is asked.\nDesk  http://127.0.0.1:{args.port}/desk?key={app.state.desk_key}", flush=True)
+        uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
+
     if args.command == "serve":
         import uvicorn
 
@@ -70,8 +111,11 @@ def main() -> None:
         except RuntimeError as missing:
             print(f"{missing} Without it, questions and agent repairs fail. The rest works.")
 
-        app = create(args.db, history=not args.no_history, library=args.library)
-        print(f"Questions  http://{args.host}:{args.port}/\nDesk       http://{args.host}:{args.port}/desk?key={app.state.desk_key}\nThe desk link is for the operator only.", flush=True)
+        if args.pages:
+            args.library = args.pages.resolve().name
+            LIBRARIES[args.library] = from_pages(args.pages)
+        app = create(args.db, history=not args.no_history, library=args.library, answers=args.answers, look_every=args.look_every, open_desk=args.open_desk)
+        print(f"Questions  http://{args.host}:{args.port}/\nDesk       http://{args.host}:{args.port}/desk?key={app.state.desk_key}\nThe desk link is for the operator only.\nYour bot   POST http://{args.host}:{args.port}/api/answers with the header x-bot-key: {app.state.bot_key}", flush=True)
         uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
 
     if args.command == "replay":

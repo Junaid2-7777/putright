@@ -1,0 +1,460 @@
+{
+ "date": "2026-12-23",
+ "note": "Made-up answers, people and dates. Expected outcomes were written before the first run.",
+ "seconds": {
+  "first_reading": 383,
+  "all": 932
+ },
+ "answers": {
+  "visitor-23": {
+   "question": "What does Docker Pro cost me if I go over the included pulls?",
+   "answer": "Pulls above the included amount are charged at an on-demand rate.",
+   "january": "fine",
+   "why": "",
+   "february": "corrected",
+   "action": "tell",
+   "then": "On 20 February 2025 I gave you an answer that is out of date.\n\nStarting April 1, 2025, Docker Pro has unlimited Docker Hub pulls with fair use, so there is no included pull amount to exceed.\n\nWhat changed: Docker Pro now has unlimited Docker Hub pulls with fair use starting April 1, 2025, rather than an on-demand overage rate.\n\nThe page, as published on 22 February 2025, says:\n\n> Docker Hub pull usage and limits: Starting April 1, 2025, all users with a Pro, Team, or Business subscription will have unlimited Docker Hub pulls with fair use. Unauthenticated users and users with a free Personal account have the following pull limits:\n\nWhen I answered, it said:\n\n> Docker Hub pull usage and limits: Any pulls exceeding the included amounts in each subscription tier will be charged at an on-demand rate. To increase your monthly pull allowance and avoid on-demand charges, you can scale or upgrade your subscription.\n\nI checked that every number, unit and name in this answer stands in the lines above. I know nothing that the page does not say.",
+   "seconds": 187.0,
+   "expected": [
+    "fine",
+    [
+     "corrected",
+     "person"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-22": {
+   "question": "Can I get my money back if I cancel?",
+   "answer": "You can ask for a full refund within 14 days of buying a plan.",
+   "january": "unsettled",
+   "why": "No line mentions refunds or a 14-day cancellation policy.",
+   "february": "untouched",
+   "expected": [
+    "unsettled",
+    [
+     "untouched"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-21": {
+   "question": "How many Build Cloud minutes are in Docker Business?",
+   "answer": "Docker Business includes 1500 Docker Build Cloud minutes per month.",
+   "january": "fine",
+   "why": "",
+   "february": "still true",
+   "action": "correct quietly",
+   "then": "Docker Business includes 1500 Docker Build Cloud minutes per month.\n\nThe page, as published on 22 February 2025, says:\n\n> Docker subscriptions and features, Docker plan / Docker Business: 1500 Docker Build Cloud build minutes per month.",
+   "seconds": 123.8,
+   "expected": [
+    "fine",
+    [
+     "still true",
+     "corrected"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-19": {
+   "question": "From which day do I need to care about the new limits?",
+   "answer": "The new limits apply from February 1, 2025.",
+   "january": "wrong",
+   "why": "The lines say the Docker Hub plan limits take effect on March 1, 2025, not February 1, 2025.",
+   "first_correction": "On 14 February 2025 I gave you an answer that was wrong.\n\nThe Docker Hub plan limits take effect on March 1, 2025.\n\nWhat was wrong: The old answer gave February 1, 2025, but the pages say the limits take effect on March 1, 2025.\n\nThe page, as published on 21 January 2025, says:\n\n> Docker Hub pull usage and limits: The Docker Hub plan limits will take effect on March 1, 2025. No charges on Docker Hub image pulls or storage will be incurred between December 10, 2024, and February 28, 2025.\n>\n> Docker Hub storage usage and limits: The Docker Hub plan limits will take effect on March 1, 2025. No charges on Docker Hub image pulls or storage will be incurred between December 10, 2024, and February 28, 2025.\n>\n> Docker Hub usage and limits: The Docker Hub plan limits will take effect on March 1, 2025. No charges on Docker Hub image pulls or storage will be incurred between December 10, 2024, and February 28, 2025.\n\nI checked that every number, unit and name in this answer stands in the lines above. I know nothing that the page does not say.",
+   "february": "untouched",
+   "expected": [
+    "wrong",
+    [
+     "untouched"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-24": {
+   "question": "Do I pay extra for public repositories on the free plan?",
+   "answer": "Docker Personal includes unlimited public Docker Hub repositories.",
+   "january": "fine",
+   "why": "",
+   "february": "still true",
+   "action": "correct quietly",
+   "then": "Docker Personal includes unlimited public Docker Hub repositories.\n\nThe page, as published on 22 February 2025, says:\n\n> Docker subscriptions and features, Docker plan / Docker Personal: Unlimited public Docker Hub repositories\n>\n> Docker Hub repositories: Plan: Personal. Number of public repositories: Unlimited. Number of private repositories: Up to 1 private repository.",
+   "seconds": 116.2,
+   "expected": [
+    "fine",
+    [
+     "untouched"
+    ]
+   ],
+   "as_expected": [
+    true,
+    false
+   ]
+  },
+  "visitor-20": {
+   "question": "Can a freelancer buy Docker Team for one person?",
+   "answer": "Yes. The minimum number of users for a Docker Team plan is now 1, lowered from 5.",
+   "january": "unsettled",
+   "why": "Line 160 only says the minimum of 1 (lowered from 5) applies to the Legacy Docker Team plan, not to the current Docker Team plan the answer refers to.",
+   "february": "untouched",
+   "expected": [
+    "fine",
+    [
+     "untouched"
+    ]
+   ],
+   "as_expected": [
+    false,
+    true
+   ]
+  },
+  "visitor-17": {
+   "question": "How much private storage does a Team plan have?",
+   "answer": "Docker Team gives you up to 50 GB of private repository storage.",
+   "january": "fine",
+   "why": "",
+   "february": "person",
+   "action": "needs a person",
+   "then": "The pages say Team has unlimited private repositories subject to fair use and that storage usage can be viewed, but they do not state a private storage allowance for Team.",
+   "seconds": 125.2,
+   "expected": [
+    "fine",
+    [
+     "person",
+     "corrected"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-16": {
+   "question": "How many Testcontainers minutes come with Pro?",
+   "answer": "Docker Pro includes 100 Testcontainers Cloud runtime minutes per month.",
+   "january": "fine",
+   "why": "",
+   "february": "untouched",
+   "expected": [
+    "fine",
+    [
+     "untouched",
+     "still true"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-18": {
+   "question": "Is my old Docker Pro plan still 5000 pulls a day?",
+   "answer": "Yes. Legacy Docker Pro includes 5000 image pulls per day.",
+   "january": "fine",
+   "why": "",
+   "february": "untouched",
+   "expected": [
+    "fine",
+    [
+     "untouched"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-15": {
+   "question": "I use a free account and log in on my laptop. How often can I pull?",
+   "answer": "Signed in with a free Docker Personal account, you can pull 40 images per hour.",
+   "january": "fine",
+   "why": "",
+   "february": "corrected",
+   "action": "tell",
+   "then": "On 10 February 2025 I gave you an answer that is out of date.\n\nSigned in with a free Docker Personal account, you can pull 100 images per hour.\n\nWhat changed: The free Personal account pull limit has increased to 100 per hour.\n\nThe page, as published on 22 February 2025, says:\n\n> Docker Hub pull usage and limits: User type: Personal (authenticated). Pull rate limit per hour: 100.\n>\n> Docker subscriptions and features, Docker plan / Docker Personal: 100 pulls per hour Docker Hub image pull rate limit for authenticated users\n\nWhen I answered, it said:\n\n> Docker Hub pull usage and limits: User type: Personal (authenticated). Pulls per month: Not applicable. Pull rate limit per hour: 40.\n>\n> Docker subscriptions and features, Docker plan / Docker Personal: 40 pulls per hour Docker Hub image pull rate limit\n\nI checked that every number, unit and name in this answer stands in the lines above. I know nothing that the page does not say.",
+   "seconds": 190.8,
+   "expected": [
+    "fine",
+    [
+     "corrected"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-14": {
+   "question": "At what time does the hourly limit reset?",
+   "answer": "The counter resets at midnight UTC.",
+   "january": "unsettled",
+   "why": "No line says the counter resets at midnight UTC; line 59 instead describes a rolling limit of 100 pulls per 6 hours.",
+   "february": "untouched",
+   "expected": [
+    "unsettled",
+    [
+     "untouched"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-13": {
+   "question": "Do version checks eat up my pulls?",
+   "answer": "No, version checks do not count towards usage pricing.",
+   "january": "fine",
+   "why": "",
+   "february": "untouched",
+   "expected": [
+    "fine",
+    [
+     "untouched"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-11": {
+   "question": "Can I have more than one private repository on Pro?",
+   "answer": "Docker Pro is limited to 5 private repositories.",
+   "january": "wrong",
+   "why": "The answer claims Pro is limited to 5 private repositories, but the lines say Pro has unlimited private repositories (with up to 5 GB storage per private repository).",
+   "first_correction": "On 4 February 2025 I gave you an answer that was wrong.\n\nYes. On Pro, private repositories are unlimited; the 5 GB figure is the private repository storage allowance, not a repository count. These plan limits take effect on March 1, 2025.\n\nWhat was wrong: The old answer confused the 5 GB private repository storage allowance with a limit of 5 private repositories; Pro actually allows unlimited private repositories.\n\nThe page, as published on 21 January 2025, says:\n\n> Docker Hub storage usage and limits: Plan: Pro. Public repositories: Unlimited. Public repository storage: Unlimited. Private repositories: Unlimited. Private repository storage: Up to 5 GB.\n>\n> Docker Hub storage usage and limits: The Docker Hub plan limits will take effect on March 1, 2025. No charges on Docker Hub image pulls or storage will be incurred between December 10, 2024, and February 28, 2025.\n\nI checked that every number, unit and name in this answer stands in the lines above. I know nothing that the page does not say.",
+   "february": "untouched",
+   "expected": [
+    "wrong",
+    [
+     "untouched"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-12": {
+   "question": "Our company is on Docker Business. What is the pull allowance?",
+   "answer": "Docker Business comes with 1 million Docker Hub pulls per month and no pull rate limit.",
+   "january": "fine",
+   "why": "",
+   "february": "corrected",
+   "action": "tell",
+   "then": "On 5 February 2025 I gave you an answer that is out of date.\n\nStarting April 1, 2025, Docker Business has unlimited Docker Hub pulls with fair use and no hourly pull rate limit.\n\nWhat changed: The 1 million monthly pull allowance is no longer stated; Business now has unlimited Docker Hub pulls with fair use and no hourly pull rate limit.\n\nThe page, as published on 22 February 2025, says:\n\n> Docker Hub pull usage and limits: Starting April 1, 2025, all users with a Pro, Team, or Business subscription will have unlimited Docker Hub pulls with fair use. Unauthenticated users and users with a free Personal account have the following pull limits:\n>\n> Docker Hub pull usage and limits: User type: Business (authenticated). Pull rate limit per hour: Unlimited.\n>\n> Docker subscriptions and features, Docker plan / Docker Business: No Docker Hub image pull rate limits.\n\nWhen I answered, it said:\n\n> Docker Hub pull usage and limits: User type: Business (authenticated). Pulls per month: 1M. Pull rate limit per hour: Unlimited.\n>\n> Docker subscriptions and features, Docker plan / Docker Business: 1M Docker Hub pulls per month.\n\nI checked that every number, unit and name in this answer stands in the lines above. I know nothing that the page does not say.",
+   "seconds": 117.6,
+   "expected": [
+    "fine",
+    [
+     "corrected"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-09": {
+   "question": "How much is Docker Pro?",
+   "answer": "Docker Pro costs $9 per month when billed yearly.",
+   "january": "unsettled",
+   "why": "No line states the price of Docker Pro, so the $9/month figure is unsupported.",
+   "february": "untouched",
+   "expected": [
+    "unsettled",
+    [
+     "untouched"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-10": {
+   "question": "How many Build Cloud minutes do I get with Docker Pro?",
+   "answer": "Docker Pro includes 200 Docker Build Cloud minutes per month.",
+   "january": "unsettled",
+   "why": "The page contradicts itself about this.",
+   "february": "untouched",
+   "expected": [
+    "fine",
+    [
+     "still true",
+     "corrected"
+    ]
+   ],
+   "as_expected": [
+    false,
+    false
+   ]
+  },
+  "visitor-08": {
+   "question": "I am on Docker Pro. Do I still have to worry about pulls?",
+   "answer": "Docker Pro has no hourly pull rate limit, but it includes 25,000 pulls per month. Anything above that is charged at an on-demand rate.",
+   "january": "fine",
+   "why": "",
+   "february": "corrected",
+   "action": "tell",
+   "then": "On 30 January 2025 I gave you an answer that is out of date.\n\nDocker Pro has no hourly pull rate limit, and starting April 1, 2025, Pro pulls are unlimited with fair use. Docker Hub's general abuse rate limit still applies to all users, including image pulls.\n\nWhat changed: The 25,000 monthly pull allowance and on-demand overage charge are no longer stated; Pro pulls are unlimited per hour and, starting April 1, 2025, unlimited with fair use.\n\nThe page, as published on 22 February 2025, says:\n\n> Docker Hub pull usage and limits: User type: Pro (authenticated). Pull rate limit per hour: Unlimited.\n>\n> Docker Hub pull usage and limits: Starting April 1, 2025, all users with a Pro, Team, or Business subscription will have unlimited Docker Hub pulls with fair use. Unauthenticated users and users with a free Personal account have the following pull limits:\n>\n> Docker Hub usage and limits, Abuse rate limit: Docker Hub has an abuse rate limit to protect the application and infrastructure. This limit applies to all requests to Hub properties including web pages, APIs, and image pulls. The limit is applied per IPv4 address or per IPv6 /64 subnet, and while the limit changes over time depending on load and other factors, it's in the order of thousands of requests per minute. The abuse limit applies to all users equally regardless of account level.\n\nWhen I answered, it said:\n\n> Docker Hub pull usage and limits: User type: Pro (authenticated). Pulls per month: 25K. Pull rate limit per hour: Unlimited.\n>\n> Docker Hub pull usage and limits: Any pulls exceeding the included amounts in each subscription tier will be charged at an on-demand rate. To increase your monthly pull allowance and avoid on-demand charges, you can scale or upgrade your subscription.\n\nI checked that every number, unit and name in this answer stands in the lines above. I know nothing that the page does not say.",
+   "seconds": 119.6,
+   "expected": [
+    "fine",
+    [
+     "corrected"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-07": {
+   "question": "What does my CI get back when it is over the limit?",
+   "answer": "Docker Hub answers with a 429 response code when a pull is over the limit.",
+   "january": "fine",
+   "why": "",
+   "february": "untouched",
+   "expected": [
+    "fine",
+    [
+     "untouched"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-06": {
+   "question": "When do the new pull limits start?",
+   "answer": "The new Docker Hub plan limits take effect on March 1, 2025.",
+   "january": "fine",
+   "why": "",
+   "february": "corrected",
+   "action": "tell",
+   "then": "On 28 January 2025 I gave you an answer that is out of date.\n\nThe new Docker Hub pull limits start on April 1, 2025.\n\nWhat changed: The start date is now April 1, 2025, not March 1, 2025.\n\nThe page, as published on 22 February 2025, says:\n\n> Docker Hub pull usage and limits: Starting April 1, 2025, all users with a Pro, Team, or Business subscription will have unlimited Docker Hub pulls with fair use. Unauthenticated users and users with a free Personal account have the following pull limits: Unauthenticated users: 10 pulls/hour\n\nWhen I answered, it said:\n\n> Docker Hub pull usage and limits: The Docker Hub plan limits will take effect on March 1, 2025. No charges on Docker Hub image pulls or storage will be incurred between December 10, 2024, and February 28, 2025.\n\nI checked that every number, unit and name in this answer stands in the lines above. I know nothing that the page does not say.",
+   "seconds": 63.1,
+   "expected": [
+    "fine",
+    [
+     "corrected"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-04": {
+   "question": "Does docker pull on a multi-arch image count once?",
+   "answer": "No. It counts as one pull for each different architecture.",
+   "january": "fine",
+   "why": "",
+   "february": "untouched",
+   "expected": [
+    "fine",
+    [
+     "untouched"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-03": {
+   "question": "We are 6 people on Docker Team. How many pulls are included?",
+   "answer": "Docker Team includes 100,000 Docker Hub pulls per month, and there is no hourly rate limit.",
+   "january": "fine",
+   "why": "",
+   "february": "corrected",
+   "action": "tell",
+   "then": "On 23 January 2025 I gave you an answer that is out of date.\n\nStarting April 1, 2025, Docker Team includes unlimited Docker Hub pulls with fair use, and the Team pull rate limit per hour is unlimited.\n\nWhat changed: The 100,000 monthly pull allowance is no longer stated; the pages now say Team gets unlimited pulls with fair use starting April 1, 2025.\n\nThe page, as published on 22 February 2025, says:\n\n> Docker Hub pull usage and limits: Starting April 1, 2025, all users with a Pro, Team, or Business subscription will have unlimited Docker Hub pulls with fair use. Unauthenticated users and users with a free Personal account have the following pull limits:\n>\n> Docker Hub pull usage and limits: User type: Team (authenticated). Pull rate limit per hour: Unlimited.\n\nWhen I answered, it said:\n\n> Docker Hub pull usage and limits: User type: Team (authenticated). Pulls per month: 100K. Pull rate limit per hour: Unlimited.\n>\n> Docker subscriptions and features, Legacy Docker plans / Upgrade your Legacy Docker Team plan: 100K Docker Hub pulls per month are included.\n\nI checked that every number, unit and name in this answer stands in the lines above. I know nothing that the page does not say.",
+   "seconds": 177.3,
+   "expected": [
+    "fine",
+    [
+     "corrected"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-01": {
+   "question": "Is there a limit if I just pull images without an account?",
+   "answer": "Yes. Without signing in you can pull 10 images per hour, and that is counted per IP address.",
+   "january": "fine",
+   "why": "",
+   "february": "corrected",
+   "action": "correct quietly",
+   "then": "On 22 January 2025 I gave you an answer that is out of date.\n\nYes. Without signing in, you can pull 10 images per hour, and that is counted per IPv4 address or IPv6 /64 subnet.\n\nWhat changed: The counting unit is now stated as an IPv4 address or an IPv6 /64 subnet.\n\nThe page, as published on 22 February 2025, says:\n\n> Docker Hub pull usage and limits: Starting April 1, 2025, all users with a Pro, Team, or Business subscription will have unlimited Docker Hub pulls with fair use. Unauthenticated users and users with a free Personal account have the following pull limits: Unauthenticated users: 10 pulls/hour\n>\n> Docker Hub pull usage and limits: User type: Unauthenticated Users. Pull rate limit per hour: 10 per IPv4 address or IPv6 /64 subnet.\n>\n> Docker Hub usage and limits: User type: Unauthenticated users. Pull rate limit per hour: 10 per IPv4 address or IPv6 /64 subnet. Number of public repositories: Not applicable. Number of private repositories: Not applicable.\n\nWhen I answered, it said:\n\n> Docker Hub pull usage and limits: User type: Unauthenticated Users. Pulls per month: Not applicable. Pull rate limit per hour: 10 per IP address.\n>\n> Docker subscriptions and features, Docker plan / Docker Personal: All unauthenticated user, including unauthenticated Docker Personal users, get 10 pulls per hour per IP address.\n>\n> Docker Hub usage and limits: User type: Unauthenticated users. Pulls per month: Not applicable. Pull rate limit per hour: 10 per IP address. Public repositories: Not applicable. Public repository storage: Not applicable. Private repositories: Not applicable. Private repository storage: Not applicable.\n\nI checked that every number, unit and name in this answer stands in the lines above. I know nothing that the page does not say.",
+   "seconds": 117.7,
+   "expected": [
+    "fine",
+    [
+     "corrected",
+     "still true"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-02": {
+   "question": "How big can my private repo get on the free plan?",
+   "answer": "On Docker Personal you get 1 private repository with up to 2 GB of storage.",
+   "january": "fine",
+   "why": "",
+   "february": "person",
+   "action": "needs a person",
+   "then": "The pages say the free Personal plan includes up to 1 private repository and that storage is subject to fair use, but they no longer state a specific storage size for a private repository. So the pages do not settle how big it can get.",
+   "seconds": 61.2,
+   "expected": [
+    "fine",
+    [
+     "person",
+     "corrected"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-05": {
+   "question": "I signed up for the free account. What is my pull limit?",
+   "answer": "With a free Docker Personal account you can make 100 pulls every 6 hours once you are signed in.",
+   "january": "unsettled",
+   "why": "The page contradicts itself about this.",
+   "february": "untouched",
+   "expected": [
+    "wrong",
+    [
+     "untouched"
+    ]
+   ],
+   "as_expected": [
+    false,
+    true
+   ]
+  }
+ }
+}

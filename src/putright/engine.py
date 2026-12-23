@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import ast
 import asyncio
+import hashlib
 import json
 import math
 import re
@@ -12,16 +13,20 @@ from dataclasses import dataclass, replace
 from datetime import date
 
 from .decide import QUIET, TELL, Decision, decide
+from .facts import correct
 from .lab import Lab, LabDown, LabError
 from .message import around, moved, rewritten
 from .moves import Move, find_move, look_ahead
+from .pages import Pages
 from .proof import Rejected, prove
 from .repair import Case, Outcome, Repaired, fresh_start, repair, worded
 from .review import review, set_exam
 from .rewrite import apply
 from .runs import before_the_repair
-from .snippets import code_blocks, imports
+from .snippets import answer_imports, code_blocks, imports
 from .store import Store, now
+from .tie import FINE as STANDS
+from .tie import WRONG, tie
 from .tracing import span
 
 BROKEN, FINE, UNKNOWN = "broken", "fine", "unknown"
@@ -29,15 +34,20 @@ BROKEN, FINE, UNKNOWN = "broken", "fine", "unknown"
 
 @dataclass
 class Release:
-    before: Lab
-    after: Lab
+    before: Lab | Pages
+    after: Lab | Pages
     published: str  # the day the new release came out
     today: date  # "today" for the contact rules; a replay uses the release date
 
 
-def check_answer(answer: dict, lab: Lab, known: dict | None = None) -> tuple[str, dict]:
+def check_answer(answer: dict, lab: Lab | Pages, known: dict | None = None) -> tuple[str, dict]:
     """Repeat the answer's own check on a release. known holds import verdicts already looked up in one batch."""
     check = json.loads(answer["check_data"])
+    if answer["check_kind"] == "pages":
+        if check.get("standing", STANDS) != STANDS:  # it never stood on the page, so a new version of the page did not break it
+            return check["standing"], {"gone": [], "lines": check["lines"], "error": check["why"]}
+        gone = lab.missing(check["lines"])
+        return (BROKEN if gone else FINE), {"gone": [], "lines": gone}
     if answer["check_kind"] == "imports":
         pairs = [tuple(p) for p in check["imports"]]
         verdicts = known if known is not None else lab.probe(pairs)
@@ -70,7 +80,7 @@ def _compared(pairs: list[tuple[str, str]], old: dict, new: dict) -> tuple[str, 
 
 def retest(store: Store, release: Release, watch: Callable[[dict, str], None] | None = None) -> dict[str, int]:
     """Run every stored check on the new release. Answers that were already wrong are kept apart from ones this release broke."""
-    answers = store.rows("select * from answers order by answered, id")
+    answers = store.rows("select * from answers where status!='unchecked' order by answered, id")  # the others are read after this
     pairs = sorted({tuple(p) for a in answers if a["check_kind"] == "imports" for p in json.loads(a["check_data"])["imports"]})
     old, new = release.before.probe(pairs), release.after.probe(pairs)
     counts: dict[str, int] = {}
@@ -82,7 +92,7 @@ def retest(store: Store, release: Release, watch: Callable[[dict, str], None] | 
             if verdict == BROKEN and check_answer(answer, release.before)[0] == BROKEN:
                 verdict = "already broken"
         store.write("insert into results(answer,release,verdict,detail,at) values(?,?,?,?,?)", answer["id"], release.after.version, verdict, json.dumps(detail), now())
-        if verdict != FINE or answer["status"] in (BROKEN, "already broken", UNKNOWN, "unchecked"):
+        if verdict != FINE or answer["status"] in (BROKEN, "already broken", UNKNOWN):
             store.write("update answers set status=? where id=?", verdict, answer["id"])
         counts[verdict] = counts.get(verdict, 0) + 1
         if watch:
@@ -93,7 +103,7 @@ def retest(store: Store, release: Release, watch: Callable[[dict, str], None] | 
 
 def first_check(store: Store, lab: Lab) -> dict[str, int]:
     """Test imported answers on the release in use before saying anything about them."""
-    answers = store.rows("select * from answers where status='unchecked'")
+    answers = store.rows("select * from answers where status='unchecked' and check_kind='imports'")
     verdicts = lab.probe(sorted({tuple(p) for a in answers for p in json.loads(a["check_data"])["imports"]}))
     counts: dict[str, int] = {}
     for answer in answers:
@@ -104,6 +114,47 @@ def first_check(store: Store, lab: Lab) -> dict[str, int]:
         counts[verdict] = counts.get(verdict, 0) + 1
     if answers:
         store.event("checked", f"First check on {lab.version}: " + ", ".join(f"{n} {v}" for v, n in counts.items()))
+    return counts
+
+
+def hand_over(store: Store, rows: list[dict], release: str, roots: tuple[str, ...] = ()) -> dict[str, int]:
+    """Take past answers from a file, or from a bot that reports each answer it gives. The same answer sent twice is kept once.
+    roots are the import paths of a library. Without them the answers are about pages."""
+    counts = {"taken": 0, "known": 0, "without_code": 0}
+    for row in rows:
+        key = "past-" + hashlib.sha256("\0".join(row[k] for k in ("person", "date", "question", "answer")).encode()).hexdigest()[:12]
+        found = answer_imports(row["answer"], roots) if roots else []
+        if store.one("select 1 from answers where id=?", key):
+            counts["known"] += 1
+        elif roots and not found:
+            counts["without_code"] += 1  # nothing in it that a release could break
+        else:
+            store.add_answer(id=key, source="file", person=row["person"], question=row["question"], body=row["answer"], answered=row["date"], release=release, thread_open=row["open"], status="unchecked",
+                             **({"check_kind": "imports", "check": {"imports": found}} if roots else {"check_kind": "pages", "check": {"lines": [], "standing": "unchecked", "why": ""}}))  # fmt: skip
+            counts["taken"] += 1
+    return counts
+
+
+async def first_reading(store: Store, pages: Pages, published: str, today: date, watch: Callable[[dict, str], None] | None = None) -> dict[str, int]:
+    """Find the lines each past answer stands on. One that the page contradicts gets a correction right away, through the same gate and the same person."""
+    counts: dict[str, int] = {}
+    turns = asyncio.Semaphore(3)
+
+    async def one(answer: dict) -> None:
+        async with turns:
+            verdict, lines, why = await tie(answer["question"], answer["body"], pages)
+            store.write("update answers set status=?, check_data=? where id=?", BROKEN if verdict == WRONG else verdict, json.dumps({"lines": lines, "standing": verdict, "why": why}), answer["id"])
+            detail = {"gone": [], "lines": lines if verdict == WRONG else [], "error": why}
+            store.write("insert into results(answer,release,verdict,detail,at) values(?,?,?,?,?)", answer["id"], pages.version, verdict, json.dumps(detail), now())
+            counts[verdict] = counts.get(verdict, 0) + 1
+            if watch:
+                watch(answer, verdict)
+            if verdict == WRONG:
+                await mend(store, store.one("select * from answers where id=?", answer["id"]), detail, Release(pages, pages, published, today))
+
+    await asyncio.gather(*(one(a) for a in store.rows("select * from answers where status='unchecked' and check_kind='pages' order by answered desc")))
+    if counts:
+        store.event("checked", f"Read {sum(counts.values())} past answers against the pages: " + ", ".join(f"{n} {v}" for v, n in counts.items()))
     return counts
 
 
@@ -126,12 +177,25 @@ async def mend(store: Store, answer: dict, detail: dict, release: Release, known
         return row
 
 
+def in_words(day: date) -> str:
+    return f"{day.day} {day:%B %Y}"
+
+
 async def _mend(store: Store, answer: dict, detail: dict, release: Release, known: dict | None, watch, use_agent: bool, note: str) -> dict:
+    if answer["check_kind"] == "pages":
+        on, published = in_words(date.fromisoformat(answer["answered"][:10])), in_words(date.fromisoformat(release.published))
+        row = await correct(answer, json.loads(answer["check_data"]), detail.get("lines") or [], release.after, on, published, watch, note)
+    else:
+        row = await _mend_code(store, answer, detail, release, known, watch, use_agent, note)
+    return _keep(store, answer, release, row)
+
+
+async def _mend_code(store: Store, answer: dict, detail: dict, release: Release, known: dict | None, watch, use_agent: bool, note: str) -> dict:
     """Try the lookup first. Call the agent only if a name has no certain new home, or if moving it does not make the code run."""
     gone = [tuple(p) for p in detail["gone"]]
     check = json.loads(answer["check_data"])
-    package, version, day = release.after.package, release.after.version, date.fromisoformat(answer["answered"][:10])
-    on = f"{day.day} {day:%B %Y}"
+    package, version = release.after.package, release.after.version
+    on = in_words(date.fromisoformat(answer["answered"][:10]))
     try:
         after = release.after.plus(*check["added"]) if check.get("added") else release.after  # the same extra packages as when it was proven
     except LabError:
@@ -186,12 +250,17 @@ async def _mend(store: Store, answer: dict, detail: dict, release: Release, know
     elif row["status"] != "repaired" and not row["reason"]:
         missing = [f"{m}:{n}" for (m, n), move in moves.items() if not move]
         row["reason"] = f"No certain new home was found for {', '.join(missing)}." if missing else "Moving the imports did not make the code run."
+    return row
 
-    open_now = bool(answer["thread_open"]) if answer["source"] == "live" else _still_open(answer.get("closed"), release.today)
+
+def _keep(store: Store, answer: dict, release: Release, row: dict) -> dict:
+    """Decide who hears about it, and write the result down for the operator."""
+    version, day = release.after.version, date.fromisoformat(answer["answered"][:10])
+    open_now = bool(answer["thread_open"]) if answer["source"] != "history" else _still_open(answer.get("closed"), release.today)
     told = store.one("select 1 from deliveries d join repairs r on r.id=d.repair where d.person=? and r.answer=? and r.after_release=?", answer["person"], answer["id"], version)
     facts = {"repaired": row["status"] == "repaired", "answered": str(day), "today": str(release.today), "thread_open": open_now}
     with span("decide who to tell", "CHAIN", facts) as s:
-        choice = decide(status="broken", repaired=row["status"] == "repaired", answered=day, today=release.today, thread_open=open_now, told_before=bool(told), stays_on_old=bool(answer["stays_on_old"]))
+        choice = decide(status="broken", repaired=row["status"] == "repaired", answered=day, today=release.today, thread_open=open_now, told_before=bool(told), stays_on_old=bool(answer["stays_on_old"]), still_true=bool(row["proof"].get("still_true")))
         if choice.action == TELL and answer["source"] == "history" and _later_in_thread(store, answer):
             choice = Decision(QUIET, "This person got a later answer in the same conversation that broke as well. They get one message, about that one.")
         s.output({"action": choice.action, "reason": choice.reason})

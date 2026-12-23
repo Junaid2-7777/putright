@@ -1,0 +1,21 @@
+person,date,open,question,answer
+visitor-01,2024-03-04,no,How many requests a day can I get for free?,"The Workers Free plan includes 100,000 requests per day. The count resets at midnight UTC."
+visitor-02,2024-03-07,yes,What is the maximum size of a Worker on a free account?,On the Workers Free plan a Worker can be up to 1 MB after compression.
+visitor-03,2024-03-12,no,How much memory does my Worker have?,Each Workers instance can use up to 128 MB of memory.
+visitor-04,2024-03-20,yes,We were moved from Bundled to Standard. How many subrequests per request do we have now?,"On the Standard usage model a Worker can make up to 1,000 subrequests per request."
+visitor-05,2024-03-28,yes,My Worker calls a second Worker with a service binding. Does that cost anything?,"Yes. Service bindings cost the same as any normal Worker, so each call is charged as if it were a request from the Internet."
+visitor-06,2024-04-03,yes,How much can I store with the Cache API in one request?,A Worker can put up to 5 GB in total into the Cache API per request.
+visitor-07,2024-04-16,no,Is D1 part of the free plan? How many rows can I read?,"Yes, D1 is available on Workers Free. You can read 5 million rows per day."
+visitor-08,2024-04-30,no,How many Workers can we have on a paid account?,"A paid Workers account can have up to 1,000 Workers at any given time."
+visitor-09,2024-05-14,no,Which ways to pay do you accept?,You can pay for the Workers Paid plan by credit card or PayPal.
+visitor-10,2024-05-29,yes,What is the CPU limit for a request on the Standard usage model?,Each request can use up to 30 seconds of CPU time on the Standard usage model.
+visitor-11,2024-06-11,no,Is there a size limit for environment variables?,Yes. Each environment variable can be up to 5 KB.
+visitor-12,2024-06-25,no,What do I pay for more KV reads on the paid plan?,"The paid plan includes 10 million read requests per month. Above that you pay $0.50 per million."
+visitor-13,2024-07-09,yes,How large may my script get without a paid plan?,On the Workers Free plan a Worker can be up to 3 MB after compression.
+visitor-14,2024-07-23,no,What happens if we go over the included requests on Standard?,"Standard includes 10 million requests per month. Each additional million costs $0.30."
+visitor-15,2024-08-13,yes,We still have the Unbound usage model. What do more requests cost?,"Unbound includes 1 million requests per month, and each additional million costs $0.15."
+visitor-16,2024-09-03,no,How fast does support answer?,Support answers tickets from paid accounts within 4 hours.
+visitor-17,2024-09-24,yes,What does Vectorize cost when I query more than what is included?,"On Workers Paid the first 50 million queried vector dimensions per month are included. After that it is $0.040 per million."
+visitor-18,2024-10-15,no,How many Cron Triggers can I create on Workers Paid?,You can create up to 250 Cron Triggers per account on Workers Paid.
+visitor-19,2024-11-05,yes,I am on the free plan. How many environment variables can one Worker have?,On the Workers Free plan a Worker can have up to 128 environment variables.
+visitor-20,2024-12-10,no,Can I deploy straight from GitLab?,Yes. Connect your GitLab repository in the dashboard and every push is deployed.

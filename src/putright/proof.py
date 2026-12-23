@@ -90,7 +90,8 @@ REROUTE = {"client", "async_client", "root_client", "root_async_client", "http_c
 
 def only_for_the_test(tree: ast.Module, code: str, old: str) -> str | None:
     """Something that is there to make the proof pass, not to help the person. Fine if their old answer already had it."""
-    if (word := TEST_WORDS.search(code)) and word[0].lower() not in old.lower():
+    if "stub reply" in code.lower() or (word := TEST_WORDS.search(code)) and word[0].lower() not in old.lower():
+        word = re.search("stub reply", code, re.I) or word
         return f"{word[0]!r}, which speaks of the test"
     names = {a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) for a in n.names}
     names |= {n.name for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and any(re.search(r"LLM|Chat|Embed|Retriever|Store|Loader|Reader|Tool", ast.unparse(b)) for b in n.bases)}  # FakeNewsDetector(Workflow) is somebody's real job
@@ -159,9 +160,11 @@ def tool_run_by_hand(tree: ast.Module, old: str) -> str | None:
 
 def _tree(code: str, what: str) -> ast.Module:
     try:
+        compile(code, what, "exec", dont_inherit=True)  # stricter than parsing: it also knows that `await` needs a function around it
         return ast.parse(code)
-    except SyntaxError as error:
-        raise Rejected(f"{what} is not valid Python: line {error.lineno}: {error.msg}") from error
+    except (SyntaxError, ValueError) as error:
+        wrap = " Put it in an async function and start that with asyncio.run()." if "outside" in str(error) and ("await" in str(error) or "async" in str(error)) else ""
+        raise Rejected(f"{what} is not valid Python: line {getattr(error, 'lineno', None) or '?'}: {error}.{wrap}") from error
 
 
 def fixed_text(body: ast.Module, asserts: list[ast.Assert]) -> str | None:
@@ -170,6 +173,40 @@ def fixed_text(body: ast.Module, asserts: list[ast.Assert]) -> str | None:
     said = {r.value.value for f in ast.walk(body) if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)) and not f.decorator_list and f.name not in tools
             for r in ast.walk(f) if isinstance(r, ast.Return) and isinstance(r.value, ast.Constant) and isinstance(r.value.value, str)}  # fmt: skip
     return next((x.value for a in asserts if isinstance(a.test, ast.Compare) and isinstance(a.test.ops[0], ast.Eq) for x in (a.test.left, *a.test.comparators) if isinstance(x, ast.Constant) and x.value in said), None)
+
+
+def _strings(value: object) -> list[str]:
+    if isinstance(value, dict):
+        value = list(value.values())
+    return [value] if isinstance(value, str) else [s for v in value for s in _strings(v)] if isinstance(value, list) else []
+
+
+SHORTENS = re.compile(r"trim|filter|remove|delete|limit|window|summar|buffer|token|\[-", re.I)
+
+
+def never_reached(tree: ast.Module, asked: list[dict]) -> str | None:
+    """What the code meant for the model and the model did not get: a variable that was never filled in, or a message that was left behind."""
+    sent = "\n".join(_strings(asked))
+    texts = [n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)]
+    for name in (x for t in texts for x in re.findall(r"(?<!\{)\{([A-Za-z_]\w*)\}(?!\})", t)):
+        if f"{{{name}}}" in sent:
+            return f"the model was sent the text {{{name}}} as it stands. Fill in that variable, under that name"
+    if len(asked) >= 12 or SHORTENS.search(ast.unparse(tree)):  # the lab lists twelve requests, and code that shortens a chat drops messages on purpose
+        return None
+    for n in ast.walk(tree):
+        if _called(n) in ("HumanMessage", "AIMessage", "SystemMessage", "ChatMessage"):
+            for text in (x.value for x in [*n.args, *(k.value for k in n.keywords if k.arg == "content")] if isinstance(x, ast.Constant) and isinstance(x.value, str)):
+                if len(text) > 3 and text.strip() not in sent:
+                    return f"the message {text[:80]!r} never reached the model. Give it a place, for example a MessagesPlaceholder in the prompt, or leave it out"
+    return None
+
+
+def plays_the_part(tree: ast.Module, gone: list[tuple[str, str]]) -> str | None:
+    """A class of the code's own that acts as the agent or engine that was removed. If no model is asked, its replies are made up."""
+    if not any(re.search(r"Agent|Engine|Chain$|Worker|Runner", name) for _, name in gone):
+        return None
+    does = lambda n: {b.name for b in n.body if isinstance(b, (ast.FunctionDef, ast.AsyncFunctionDef))} & {"chat", "achat", "query", "aquery", "run", "arun", "invoke", "ainvoke", "complete"}  # noqa: E731
+    return next((n.name for n in tree.body if isinstance(n, ast.ClassDef) and not n.bases and (does(n) or n.name in {name for _, name in gone})), None)
 
 
 def pretend_model(before: ast.Module, brought: set[str]) -> str | None:
@@ -406,7 +443,7 @@ def prove(code: str, setup: str, check: str, lab: Lab, gone: list[tuple[str, str
     if fresh and (hand := tool_run_by_hand(ast.parse(f"{code}\n{check}"), old or "")):
         raise Rejected(f"check calls {hand}() by hand, although the code gives that tool to an agent. That makes its lines run without the agent using it. Test what the agent returned.")
     if fresh and (fake := pretend_model(before, missing)):
-        raise Rejected(f"setup plays `{fake}` with a class of its own, so code could call things no real model has. Make it from the library, for example {lab.model}.")
+        raise Rejected(f"setup plays `{fake}` with a class of its own, so code could call things no real model has. Make it from the library, for example {lab.embedder if 'embed' in fake.lower() else lab.model}.")
     if fresh and (text := fixed_text(body, asserts)):
         raise Rejected(f"check compares {text!r} with a text that code returns as it stands. Return and test what the library gave back.")
     if fresh and all(_checks_nothing(a.test) for a in asserts):
@@ -430,6 +467,7 @@ def prove(code: str, setup: str, check: str, lab: Lab, gone: list[tuple[str, str
         raise Rejected(f"the lab could not check this: {error}", unchecked=True) from error
     if not result["ok"]:
         raise Rejected(f"it failed on {lab.version}:\n{result['error']}", True, _failed_test(result["error"]))
+    asked = result.get("asked", [])
     lines, in_code, met = set(result["lines"]), set(result.get("code_lines", result["lines"])), result.get("raised", [])
     real = rehearse(whole, result, span) if rehearse and result["model_calls"] else None
     if real and not real["ok"]:
@@ -472,6 +510,10 @@ def prove(code: str, setup: str, check: str, lab: Lab, gone: list[tuple[str, str
         raise Rejected(f"these lines of check never ran, so they prove nothing: {skipped}. The program ended early, or the assert sits where nothing reaches it.", tested=True)
     if fresh and not result.get("code_calls", result["model_calls"]) and (idle_model := makes_a_model(body, result.get("models"))) and not only_sets_up(body, old or ""):
         raise Rejected(f"code sets up {idle_model} but nothing ever calls it, so the main step is unproven. Run the agent, chain or engine that uses it, and return its reply.", tested=True)
+    if fresh and not result["model_calls"] and (actor := plays_the_part(body, gone)):
+        raise Rejected(f"{actor} is a class of your own that stands in for what the release removed, and no model is ever asked. Its replies are made up. Build it from what the library offers now.", tested=True)
+    if fresh and (missed_by_model := never_reached(body, asked)):
+        raise Rejected(missed_by_model, tested=True)
     if fresh:
         _must_fail(f"{setup_text}{program}", lab)
     return Proof("ran", lab.version, len(matters), result["model_calls"], [f"{m}:{n}" for m, n in pairs], result["printed"][-1800:], sorted(missing & _bound(before)),

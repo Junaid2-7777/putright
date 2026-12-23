@@ -1,12 +1,16 @@
 """Fast tests: no Docker, no network, no model."""
+import ast
 import asyncio
+import json
 import re
 import time
 from datetime import date
 from types import SimpleNamespace
 
+import httpx
 import pytest
 
+from putright import pace
 from putright.decide import NOTHING, PERSON, QUIET, TELL, decide
 from putright.moves import RELEASE, Move, best_path
 from putright.pace import Pacer
@@ -66,7 +70,7 @@ def test_best_path_stays_close_to_what_the_person_used():
 
 
 class FakeLab:
-    model = "a model of the library"
+    model, embedder = "a model of the library", "embeddings of the library"
     root, roots, family, version = "lib.core", ("lib",), (), "2.0"
 
     def __init__(self, lines=(), ok=True, model_calls=0):
@@ -82,6 +86,24 @@ class FakeLab:
 
 
 GOOD = "from lib.core import A\na = A()"
+
+
+def test_what_the_model_did_not_get():
+    from putright.proof import never_reached, plays_the_part
+    sent = lambda *texts: [{"messages": [{"role": "user", "content": t} for t in texts]}]  # noqa: E731
+    template = ast.parse('p = PromptTemplate("Write about {topic}.")')
+    assert "{topic}" in never_reached(template, sent("Write about {topic}."))
+    assert never_reached(template, sent("Write about autumn.")) is None
+    assert never_reached(ast.parse('p = Prompt("Reply with {{name}} as it is")'), sent("Reply with {name} as it is")) is None
+    history = 'h = [HumanMessage("My name is Ann.")]'
+    assert "never reached" in never_reached(ast.parse(history), sent("What is my name?"))
+    assert never_reached(ast.parse(history), sent("My name is Ann.", "What is my name?")) is None
+    assert never_reached(ast.parse(history + "\nkept = trim_messages(h)"), sent("What is my name?")) is None
+    fake = "class Helper:\n    def chat(self, text):\n        return 'Answered: ' + text"
+    assert plays_the_part(ast.parse(fake), [("lib", "OldAgent")]) == "Helper"
+    assert plays_the_part(ast.parse(fake), [("lib", "Splitter")]) is None
+    assert plays_the_part(ast.parse(fake.replace("Helper", "Helper(Workflow)")), [("lib", "OldAgent")]) is None
+
 
 
 @pytest.mark.parametrize(("code", "setup", "check", "says"), [
@@ -347,6 +369,8 @@ def test_what_the_person_brings_reads_as_code_or_as_words():
 @pytest.mark.parametrize(
     ("code", "setup", "check", "why"),
     [
+        ("from lib import run\nresult = await run()", "", "assert result.text == 'x'", "not valid Python: line 2"),
+        ("from lib import run\nresult = run('\x00')", "", "assert result.text == 'x'", "not valid Python"),
         ("from lib import run\ndef go():\n    run()\n    return 'four'\nresult = go()", "", "assert result == 'four'", "as it stands"),
         ("from lib import run\nresult = run(llm)", "class Mine:\n    def ask(self): return 1\nllm = Mine()", "assert result.text == 'x'", "class of its own"),
         ("from lib import Flow\ndef add(a):\n    return a\nflow = Flow([add])\nresult = flow.go()\nprint(add(1))", "", "assert result.text == 'x'", "by hand"),
@@ -355,3 +379,22 @@ def test_what_the_person_brings_reads_as_code_or_as_words():
 def test_more_ways_to_prove_nothing(code, setup, check, why):
     with pytest.raises(Rejected, match=why):
         prove(code, setup, check, FakeLab(), [])
+
+
+def test_a_reply_is_short_first_and_gets_all_its_room_only_when_cut_off(monkeypatch):
+    asked = []
+
+    def provider(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        asked.append(body["max_tokens"])
+        cut = body["max_tokens"] < 9000 and body["messages"] == "long"
+        return httpx.Response(200, json={"choices": [{"finish_reason": "length" if cut else "stop", "message": {"content": f'{body["max_tokens"]} says "finish_reason": "length"'}}]})
+
+    monkeypatch.setattr(pace, "PACER", Pacer(per_minute=99))
+
+    async def reply(messages: str, room: int) -> str:
+        async with pace.PacedClient(transport=httpx.MockTransport(provider)) as web:
+            return (await web.post("http://provider/chat", json={"messages": messages, "max_tokens": room})).json()["choices"][0]["message"]["content"][:5].strip()
+
+    assert [asyncio.run(reply("short", 16000)), asyncio.run(reply("long", 16000)), asyncio.run(reply("long", 5000))] == ["6500", "16000", "5000"]
+    assert asked == [6500, 6500, 16000, 5000]

@@ -1,0 +1,19 @@
+{
+ "about": "Test questions written by an AI agent on 23 December 2026 by reading the three versions of the pages, before the page agent had run on any of them. No person asked them. `says` are patterns the answer must hold; `then` is what should happen when the next version arrives: untouched (its lines are still there), still true (reworded only), corrected, or person (the pages no longer settle it, or contradict each other).",
+ "questions": [
+  {"id": "no-account", "ask": "How many images can I pull per hour if I am not signed in?", "says": ["\\b10\\b"], "then": [{"is": "corrected", "says": ["\\b10\\b"], "or": ["still true"]}, {"is": "corrected", "says": ["\\b100\\b", "6[- ]hour|six[- ]hour"]}]},
+  {"id": "free-account", "ask": "I have a free personal account. What is my pull limit on Docker Hub?", "says": ["\\b40\\b"], "then": [{"is": "corrected", "says": ["\\b100\\b"]}, {"is": "person", "why": "One page says 200 pulls per 6 hours for a personal account, another says 100."}]},
+  {"id": "free-storage", "ask": "How much storage do private repositories get on the free Personal plan?", "says": ["2 ?GB"], "then": [{"is": "person", "why": "The storage limits are gone from the pages."}, {"is": "person"}]},
+  {"id": "build-minutes", "ask": "How many Docker Build Cloud minutes are included in Docker Pro?", "says": ["\\b200\\b"], "then": [{"is": "still true"}, {"is": "still true", "or": ["corrected"], "says": ["\\b200\\b"]}]},
+  {"id": "private-repos", "ask": "How many private repositories can I have on the free plan?", "says": ["\\b(1|one)\\b"], "then": [{"is": "still true", "or": ["corrected"], "says": ["\\b(1|one)\\b"]}, {"is": "untouched", "or": ["still true"]}]},
+  {"id": "team-pulls", "ask": "How many Docker Hub pulls per month does the Team plan include?", "says": ["100(K|,000)"], "then": [{"is": "corrected", "says": ["unlimited|no .*limit"]}, {"is": "untouched", "or": ["still true"]}]},
+  {"id": "business-storage", "ask": "How much private repository storage comes with Docker Business?", "says": ["500 ?GB"], "then": [{"is": "person"}, {"is": "person"}]},
+  {"id": "start-day", "ask": "From which day do the new Docker Hub limits apply?", "says": ["March 1, 2025|1 March 2025"], "then": [{"is": "corrected", "says": ["April 1, 2025|1 April 2025"]}, {"is": "person", "why": "The notice with the start day is gone."}]},
+  {"id": "multi-arch", "ask": "Does pulling a multi-arch image count as one pull?", "says": ["each .*architecture|per .*architecture|one pull for each"], "then": [{"is": "untouched"}, {"is": "untouched"}]},
+  {"id": "abuse-error", "ask": "Which error code do I get when I hit the abuse rate limit?", "says": ["\\b429\\b"], "then": [{"is": "untouched"}, {"is": "untouched"}]},
+  {"id": "testcontainers", "ask": "How many Testcontainers Cloud minutes per month does Docker Team include?", "says": ["\\b500\\b"], "then": [{"is": "untouched"}, {"is": "still true", "or": ["corrected"], "says": ["\\b500\\b"]}]},
+  {"id": "legacy-pro", "ask": "I still have a Legacy Docker Pro plan. How many image pulls per day does it include?", "says": ["5,?000"], "then": [{"is": "untouched"}, {"is": "untouched"}]},
+  {"id": "price", "ask": "How many dollars per month does Docker Pro cost?", "says": null, "why": "The pages do not give a price."},
+  {"id": "off-topic", "ask": "Which dog breed is best for a small flat?", "says": null, "why": "Not about this service."}
+ ]
+}

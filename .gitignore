@@ -7,3 +7,6 @@ dist/
 .pytest_cache/
 .ruff_cache/
 .claude/
+!data/demo.db
+# what "Read the live pages" keeps while you try the demo
+/data/pages/docker-hub/20[2-9][0-9]-*/

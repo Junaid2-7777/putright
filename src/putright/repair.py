@@ -4,6 +4,7 @@ from __future__ import annotations
 import ast
 import asyncio
 import re
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
@@ -66,7 +67,7 @@ Say plainly in `lost` what the person could do before and cannot do now. Leave i
 HOW_IT_RUNS = """How your proof is run: setup + code + check, as one file, in a sealed container with the new release and no network. First a stand-in for
 OpenAI, Anthropic and Ollama models asks for each tool once and then replies "stub reply". Then the same file runs again with replies from a real model.
 Both runs must pass, so never test for the stand-in's words or for exact wording. Every line of `code` must really run.
-If you need a model and the person named none, use MODEL.
+If you need a model and the person named none, use MODEL. For embeddings, use EMBEDDER.
 Put awaits inside `async def main()` that returns what matters, and run it with `result = asyncio.run(main())`. `check` sees only top-level
 names such as `result`, not what is inside a function.
 Not allowed in any of the three parts: try/except, eval, exec, setattr, inspect, importlib, patching, faking library classes, or a
@@ -177,6 +178,7 @@ class Case:
     branch: Branch | None = None  # go on from this step of an earlier run instead of starting over
     carry_on: bool = False  # the branch is this same run, cut short by the model provider
     loop: asyncio.AbstractEventLoop | None = None  # where real replies are fetched while the gate waits in its thread
+    adding: threading.Lock = field(default_factory=threading.Lock, repr=False)
     released: str = field(default_factory=lambda: date.today().isoformat())  # the day the new release came out: packages are looked up as of then
 
 
@@ -242,7 +244,7 @@ def room(ctx: RunContext[Case]) -> dict:
 def build(lab: Lab, model_name: str = "", answering: bool = False) -> Agent:
     outputs = [ToolOutput(Answered, name="answered"), ToolOutput(CannotAnswer, name="cannot_answer")] if answering else [ToolOutput(Repaired, name="repaired"), ToolOutput(CannotRepair, name="cannot_repair")]
     agent = Agent(
-        model(model_name), deps_type=Case, instructions=(ANSWER_RULES if answering else RULES).replace("HOW_IT_RUNS", HOW_IT_RUNS).replace("use MODEL", f"use {lab.model}"), output_type=outputs,
+        model(model_name), deps_type=Case, instructions=(ANSWER_RULES if answering else RULES).replace("HOW_IT_RUNS", HOW_IT_RUNS).replace("use MODEL", f"use {lab.model}").replace("use EMBEDDER", f"use {lab.embedder}"), output_type=outputs,
         retries={"tools": 3, "output": 6}, model_settings=room, capabilities=[ProcessHistory(shorten), TryFirst()],
     )  # fmt: skip
 
@@ -319,7 +321,8 @@ def build(lab: Lab, model_name: str = "", answering: bool = False) -> Agent:
             inside = names_in(package, case.released)
             if not inside:
                 raise LabError(f"no package called {package} had been published around that release")
-            case.after = case.after.plus(package)
+            with case.adding:  # the model may ask for two at once, and the second must not lose the first
+                case.after = case.after.plus(package)
             public = {m: sorted(n for n in names if not n.startswith("_"))[:12] for m, names in inside[1].items() if "._" not in m and "test" not in m}
             return {"added": f"{package}, published by then as {inside[0]}", "modules": dict(sorted((m, n) for m, n in public.items() if n)[:40])}
 

@@ -1,0 +1,150 @@
+{
+ "about": "What should happen to each line of past-answers.csv. All 20 answers, people and dates were made up by an AI agent on 23 December 2026 from the pages of March 2024, before the program had read them and without seeing the code that checks answers. The key names are those of data/pages/docker-hub and are not months here: `january` is the first reading, against the pages of 1 March 2024: fine (the page says it), wrong (the page says otherwise), unsettled (no line of the page settles it). `february` is what the second version, of 10 February 2025, should lead to. For wrong ones it assumes the first correction was not approved. visitor-13 is wrong on the first pages and happens to be right on the second.",
+ "rows": [
+  {
+   "person": "visitor-01",
+   "january": "fine",
+   "february": [
+    "untouched",
+    "still true"
+   ]
+  },
+  {
+   "person": "visitor-02",
+   "january": "fine",
+   "february": [
+    "corrected"
+   ]
+  },
+  {
+   "person": "visitor-03",
+   "january": "fine",
+   "february": [
+    "untouched",
+    "still true"
+   ]
+  },
+  {
+   "person": "visitor-04",
+   "january": "fine",
+   "february": [
+    "still true",
+    "corrected"
+   ]
+  },
+  {
+   "person": "visitor-05",
+   "january": "fine",
+   "february": [
+    "corrected"
+   ]
+  },
+  {
+   "person": "visitor-06",
+   "january": "fine",
+   "february": [
+    "person"
+   ]
+  },
+  {
+   "person": "visitor-07",
+   "january": "fine",
+   "february": [
+    "untouched"
+   ]
+  },
+  {
+   "person": "visitor-08",
+   "january": "wrong",
+   "february": [
+    "untouched"
+   ]
+  },
+  {
+   "person": "visitor-09",
+   "january": "unsettled",
+   "february": [
+    "untouched"
+   ]
+  },
+  {
+   "person": "visitor-10",
+   "january": "fine",
+   "february": [
+    "still true",
+    "corrected"
+   ]
+  },
+  {
+   "person": "visitor-11",
+   "january": "fine",
+   "february": [
+    "untouched",
+    "still true"
+   ]
+  },
+  {
+   "person": "visitor-12",
+   "january": "fine",
+   "february": [
+    "untouched"
+   ]
+  },
+  {
+   "person": "visitor-13",
+   "january": "wrong",
+   "february": [
+    "untouched"
+   ]
+  },
+  {
+   "person": "visitor-14",
+   "january": "fine",
+   "february": [
+    "still true"
+   ]
+  },
+  {
+   "person": "visitor-15",
+   "january": "fine",
+   "february": [
+    "person"
+   ]
+  },
+  {
+   "person": "visitor-16",
+   "january": "unsettled",
+   "february": [
+    "untouched"
+   ]
+  },
+  {
+   "person": "visitor-17",
+   "january": "fine",
+   "february": [
+    "corrected"
+   ]
+  },
+  {
+   "person": "visitor-18",
+   "january": "fine",
+   "february": [
+    "still true"
+   ]
+  },
+  {
+   "person": "visitor-19",
+   "january": "wrong",
+   "february": [
+    "untouched"
+   ]
+  },
+  {
+   "person": "visitor-20",
+   "january": "unsettled",
+   "february": [
+    "untouched"
+   ]
+  }
+ ]
+}

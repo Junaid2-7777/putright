@@ -1,5 +1,6 @@
 """Tests against the real library in the sealed container. They need Docker, and skip themselves without it."""
 import subprocess
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -142,7 +143,11 @@ def test_code_that_never_ends_is_stopped_with_its_container(new, monkeypatch):
     monkeypatch.setattr(labs.uuid, "uuid4", lambda: SimpleNamespace(hex="0ending00000"))
     with pytest.raises(LabError, match="no answer within 20 seconds"):
         new._do({"do": "run", "code": "while True: pass"}, timeout=20)
-    assert not subprocess.run(["docker", "ps", "-q", "--filter", "name=putright-0ending00000"], capture_output=True, text=True).stdout
+    left = lambda: subprocess.run(["docker", "ps", "-q", "--filter", "name=putright-0ending00000"], capture_output=True, text=True).stdout  # noqa: E731
+    until = time.time() + 15  # a busy Docker lists a killed container a moment longer
+    while left() and time.time() < until:
+        time.sleep(0.5)
+    assert not left()
 
 
 def test_code_cannot_pretend_that_docker_is_down(new):

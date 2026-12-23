@@ -10,11 +10,11 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --frozen
       - run: uv run ruff check .
-      - run: uv run pytest -q tests/test_rules.py tests/test_loop.py tests/test_web.py tests/test_agent.py tests/test_runs.py
+      - run: uv run pytest -q --ignore-glob="*lab*"
   sealed-lab:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --frozen
-      - run: uv run pytest -q tests/test_lab.py tests/test_lab_langchain.py tests/test_lab_ragas.py
+      - run: uv run pytest -q tests/test_lab.py tests/test_lab_gate.py tests/test_lab_langchain.py tests/test_lab_ragas.py
