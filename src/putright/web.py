@@ -7,20 +7,22 @@ import hashlib
 import io
 import json
 import os
+import re
 import secrets
 import time
 import uuid
 from collections import deque
 from contextlib import asynccontextmanager
-from datetime import UTC, date, datetime
+from datetime import date, timedelta
 from datetime import date as day_type
 from ipaddress import ip_network
 from pathlib import Path
+from typing import Annotated
 
 from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, BeforeValidator, Field
 
 from .engine import (
     Release,
@@ -34,6 +36,7 @@ from .engine import (
     remembered,
     reported,
     retest,
+    unread,
 )
 from .facts import CannotSay, state, told
 from .lab import LabDown
@@ -45,7 +48,7 @@ from .record import RECORDS, record
 from .repair import Answered, CannotAnswer, answer
 from .replay import load
 from .settings import ROOT
-from .store import Store, now
+from .store import Store, now, today
 from .tie import read
 from .tracing import TRACES, span
 from .tracing import start as start_tracing
@@ -53,7 +56,7 @@ from .watch import NoPage, look
 from .waterfall import waterfall
 
 PAGES = Path(__file__).parent / "pages"
-QUESTIONS_PER_HOUR, QUESTIONS_PER_HOUR_FROM_ALL, LARGEST_REQUEST = 8, 60, 100_000
+QUESTIONS_PER_HOUR, QUESTIONS_PER_HOUR_FROM_ALL, LARGEST_REQUEST, LARGEST_HAND_OVER = 8, 60, 100_000, 6_000_000
 HEADERS = {
     "cache-control": "no-cache",  # browsers ask again before reusing a page, so nobody sees an old page beside new data
     "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
@@ -62,14 +65,18 @@ HEADERS = {
 }
 
 
+# JSON can hold half of an emoji. No file or database takes that.
+Text = Annotated[str, BeforeValidator(lambda text: text.encode("utf-8", "replace").decode() if isinstance(text, str) else text)]
+
+
 class Ask(BaseModel):
-    question: str = Field(min_length=8, max_length=2000)
+    question: Text = Field(min_length=8, max_length=2000)
 
 
 class Given(BaseModel):
-    question: str = Field(min_length=3, max_length=4000)
-    answer: str = Field(min_length=3, max_length=20_000)
-    person: str = Field(min_length=1, max_length=200)  # what the bot knows this person by
+    question: Text = Field(min_length=3, max_length=4000)
+    answer: Text = Field(min_length=3, max_length=20_000)
+    person: Text = Field(min_length=1, max_length=200)  # what the bot knows this person by
     date: day_type | None = None  # today, if left out
     open: bool = True
 
@@ -79,12 +86,12 @@ class Version(BaseModel):
 
 
 class Report(BaseModel):
-    note: str = Field(min_length=3, max_length=1000)
+    note: Text = Field(min_length=3, max_length=1000)
     version: str
 
 
 class SentBack(BaseModel):
-    note: str = Field(min_length=3, max_length=600)
+    note: Text = Field(min_length=3, max_length=600)
 
 
 class Shorter(BaseModel):
@@ -92,7 +99,7 @@ class Shorter(BaseModel):
 
 
 class Approval(BaseModel):
-    message: str | None = Field(default=None, max_length=12000)
+    message: Text | None = Field(default=None, max_length=12000)
 
 
 def place(request: Request) -> str:
@@ -116,9 +123,8 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
     @asynccontextmanager
     async def life(_: FastAPI):
         store.event("tracing", f"Traces go to {start_tracing()}.")
-        if store.one("select 1 from answers where status='unchecked'"):
-            background(run_first_check())
         carry_on()
+        read_new_ones()  # nothing happens if a re-test is being carried on. It is followed by this anyway
         if look_every and about.live:
             background(keep_looking())
         yield
@@ -132,10 +138,11 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
     bot_key = os.getenv("PUTRIGHT_BOT_KEY") or store.get("bot_key") or secrets.token_urlsafe(24)
     store.put("bot_key", bot_key)  # it hands answers over and collects approved corrections. It cannot approve anything
     app.state.bot_key = bot_key
-    desk_cookie = f"desk-{library}"  # a browser shares cookies between ports, and two desks may be open side by side
+    desk_cookie = "desk-" + re.sub(r"[^A-Za-z0-9_-]", "-", library)  # a browser shares cookies between ports, and two desks may be open side by side
     work = {"running": "", "checked": {}, "steps": {}, "again": [], "looking": False}  # again: answers whose repair a person sent back
     keep: set[asyncio.Task] = set()
     reporting: set[str] = set()  # answers a person reported and we are testing now
+    unreadable: set[str] = set()  # past answers for which the model gave no reply. They wait for "Carry on" or a restart
     # People who are waiting on the page never queue behind a long run of repairs.
     repairing, visiting = asyncio.Semaphore(3), asyncio.Semaphore(2)
     app.state.store = store
@@ -147,42 +154,59 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
             threads = [t for name in years for t in json.loads((ROOT / ".cache" / f"{name}.json").read_text(encoding="utf-8"))]
             count = import_threads(store, rows, threads, start, date.fromisoformat(releases[start]))
             store.event("imported", f"Loaded {count} past answers from the bot's public history.")
-        if answers:
-            try:
-                took = hand_over(store, read(answers), start, roots)
-                store.event("imported", f"Loaded {took['taken']} past answers from {answers.name}." + (f" {took['without_code']} hold no code that imports {about.name}, so no release can break them." if took["without_code"] else ""))
-            except ValueError as problem:
-                raise SystemExit(str(problem)) from problem
         store.put("release", start)  # last, so a first start that was cut short begins again
+    if answers:  # on every start, because the file may have grown. Those already here are skipped
+        try:
+            took = hand_over(store, read(answers), releases, roots)
+        except ValueError as problem:
+            raise SystemExit(str(problem)) from problem
+        if took["taken"]:
+            store.event("imported", f"Loaded {took['taken']} past answers from {answers.name}." + (f" {took['without_code']} hold no code that imports {about.name}, so no release can break them." if took["without_code"] else ""))
 
     def background(coroutine) -> None:
         task = asyncio.create_task(coroutine)
         keep.add(task)
         task.add_done_callback(keep.discard)
 
-    async def run_first_check() -> None:
-        work["running"] = f"Testing past answers on {store.get('release')}"
-        try:
-            while store.one("select 1 from answers where status='unchecked'"):  # more may be handed over while these are read
-                version = store.get("release")
-                if about.pages:
-                    await first_reading(store, lab(version).ready(), releases[version], today_for(version), lambda a, v: work["checked"].__setitem__(a["id"], v))
-                else:
-                    await asyncio.to_thread(lambda on=version: first_check(store, lab(on).ready()))
-        except Exception as error:
-            store.event("error", f"The first check stopped: {type(error).__name__}: {str(error)[:200]}")
-        finally:
+    def new_ones() -> list[dict]:
+        return [a for a in unread(store, releases, store.get("release")) if a["id"] not in unreadable]
+
+    def next_job() -> None:
+        """One job at a time. Each ends with this, so what came in meanwhile is not forgotten, and the desk never looks idle in between."""
+        if new_ones():
+            work["running"] = f"Testing past answers on {store.get('release')}"
+            background(run_first_check())
+        else:
             work["running"] = ""
 
     def read_new_ones() -> None:
-        if not work["running"] and store.one("select 1 from answers where status='unchecked'"):
-            work["running"] = f"Testing past answers on {store.get('release')}"
-            background(run_first_check())
+        if not work["running"]:
+            next_job()
 
-    def today_for(version: str) -> date:
-        """Past answers are gone over on their own calendar: the day the next version came out, or this one if it is the newest."""
+    async def run_first_check() -> None:
+        """Test past answers nobody has tested yet, then repair those that were wrong or broke since."""
+        here = store.get("release")
+        try:
+            if about.pages:
+                _, left = await first_reading(store, lambda v: lab(v).ready(), releases, here, lambda a, v: work["checked"].__setitem__(a["id"], v))
+                unreadable.update(left)
+                if left:
+                    store.event("error", f"{len(left)} past answers could not be read, because the model gave no reply.")
+            else:
+                await asyncio.to_thread(first_check, store, lab, releases, here)
+        except Exception as error:
+            unreadable.update(a["id"] for a in new_ones())
+            store.event("error", f"The first check stopped: {type(error).__name__}: {str(error)[:200]}")
+        if any(b["tested_on"] == here for b in unfinished()):
+            return await run_release(before_this(here), here, retested=True)
+        next_job()
+
+    def calendar(source: str, version: str, arriving: bool) -> date:
+        """The day the contact rules go by. Public history is replayed, so there it is the day the release came out."""
         later = list(releases)[list(releases).index(version) + 1 :]
-        return date.fromisoformat(releases[later[0]]) if later else date.fromisoformat(releases[version])
+        if source == "live" or (source == "file" and not later):
+            return today()
+        return date.fromisoformat(releases[version if arriving or not later else later[0]])
 
     def person(request: Request, response: Response, putright: str | None = Cookie(default=None)) -> str:
         """The ledger holds a hash of the visitor's cookie, so nobody who reads the ledger can open that visitor's page."""
@@ -200,8 +224,11 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
         given = request.headers.get("x-desk-key") or request.query_params.get("key") or request.cookies.get(desk_cookie) or ""
         return secrets.compare_digest(given.encode(), desk_key.encode())
 
+    def is_bot(request: Request) -> bool:
+        return secrets.compare_digest(request.headers.get("x-bot-key", "").encode(), bot_key.encode())
+
     def bot(request: Request) -> None:
-        if not secrets.compare_digest(request.headers.get("x-bot-key", "").encode(), bot_key.encode()):
+        if not is_bot(request):
             raise HTTPException(403, "This address is for your bot. Send its key in the header x-bot-key.")
 
     def take_a_turn(request: Request) -> None:
@@ -217,7 +244,8 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
     @app.middleware("http")
     async def every_request(request: Request, call_next) -> Response:
         size = request.headers.get("content-length", "0")
-        if not size.isdigit() or int(size) > LARGEST_REQUEST or request.headers.get("transfer-encoding"):
+        most = LARGEST_HAND_OVER if request.url.path == "/api/answers" and is_bot(request) else LARGEST_REQUEST
+        if not size.isdigit() or int(size) > most or request.headers.get("transfer-encoding"):
             return Response("Too large.", 413)
         response = await call_next(request)
         for name, value in HEADERS.items():
@@ -362,7 +390,7 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
             async with visiting:
                 before, after = lab(row["release"]), lab(body.version)
                 await asyncio.gather(asyncio.to_thread(before.ready), asyncio.to_thread(after.ready))
-                await reported(store, row, body.note, Release(before, after, releases[body.version], datetime.now(UTC).date()), work["steps"].setdefault(row["id"], []).append)
+                await reported(store, row, body.note, Release(before, after, releases[body.version], today()), work["steps"].setdefault(row["id"], []).append)
         except Exception as error:
             store.event("error", f"A report could not be handled: {type(error).__name__}: {str(error)[:200]}", row["id"])
         finally:
@@ -371,17 +399,23 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
 
     @app.get("/api/desk", dependencies=[Depends(operator)])
     def desk(request: Request) -> dict:
-        repairs = store.rows("""select r.id,r.answer,r.method,r.status,r.action,r.action_reason,r.approval,r.reason,r.after_release,a.person,a.source,a.answered,substr(a.question,1,140) as question,
-          (select seen from deliveries d where d.repair=r.id) as seen, (select sent from deliveries d where d.repair=r.id) as sent from repairs r join answers a on a.id=r.answer where r.after_release=? or (r.approval='waiting' and r.status='repaired') or r.method='none' order by a.source desc, r.id""", store.get("release"))  # fmt: skip
-        return {"package": about.package, "pages": bool(about.pages), "live": about.live, "looking_only": not holds_key(request), "release": store.get("release"), "releases": list(releases), "work": work, "repairs": repairs,
-                "pending": [{k: b[k] for k in ("id", "person", "source", "answered")} | {"question": b["question"][:140]} for b in unfinished()],
+        guest = not holds_key(request)
+        doing = work | {"checked": dict(work["checked"]), "steps": {k: list(v) for k, v in dict(work["steps"]).items()}}  # read first, so the desk is never shown as idle beside answers that look untested
+        repairs = store.rows("""select (select verdict from results t where t.answer=r.answer and t.release=r.after_release order by t.id desc limit 1) as verdict, json_extract(a.check_data, '$.standing') as standing, r.id,r.answer,r.method,r.status,r.action,r.action_reason,r.approval,r.reason,r.after_release,a.person,a.source,a.answered,substr(a.question,1,140) as question,
+          (select seen from deliveries d where d.repair=r.id) as seen, (select sent from deliveries d where d.repair=r.id) as sent from repairs r join answers a on a.id=r.answer where r.after_release=? or (r.approval='waiting' and r.status in ('repaired','taken back')) or r.method='none' order by a.source desc, r.id""", store.get("release"))  # fmt: skip
+        if guest:
+            repairs = [r | {"person": "Somebody"} if r["source"] == "file" else r for r in repairs]
+        return {"package": about.package, "pages": bool(about.pages), "live": about.live, "looking_only": guest, "unread": len(unreadable), "release": store.get("release"), "releases": list(releases), "work": doing, "repairs": repairs,
+                "pending": [{k: "Somebody" if k == "person" and guest and b["source"] == "file" else b[k] for k in ("id", "person", "source", "answered", "verdict")} | {"question": b["question"][:140]} for b in unfinished()],
                 "cells": store.rows("select id,status,source,answered from answers order by answered,rowid"), "events": store.rows("select * from events order by id desc limit 12")}  # fmt: skip
 
     @app.get("/api/answer/{answer_id}", dependencies=[Depends(operator)])
-    def detail(answer_id: str) -> dict:
+    def detail(request: Request, answer_id: str) -> dict:
         found = store.one("select * from answers where id=?", answer_id)
         if not found:
             raise HTTPException(404)
+        if not holds_key(request) and found["source"] == "file":
+            found["person"] = "Somebody"  # a bot may know people by a name or an address
         found["check_data"] = json.loads(found["check_data"])
         found["results"] = store.rows("select release,verdict,detail,at from results where answer=? order by id", answer_id)
         found["repairs"] = [r | {"proof": json.loads(r["proof"]), "steps": json.loads(r["steps"])} for r in store.rows("select * from repairs where answer=? order by id", answer_id)]
@@ -396,8 +430,10 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
         """For a bot that already exists: it reports each answer it gives, and Putright watches over it from then on."""
         if not 0 < len(given) <= 200:
             raise HTTPException(400, "Send between 1 and 200 answers at a time.")
-        rows = [{"question": g.question, "answer": g.answer, "person": g.person, "date": (g.date or datetime.now().date()).isoformat(), "open": g.open} for g in given]
-        took = hand_over(store, rows, store.get("release"), roots)
+        if any(g.date and g.date > today() + timedelta(days=1) for g in given):  # a day of room for clocks elsewhere
+            raise HTTPException(400, "An answer is dated in the future.")
+        rows = [{"question": g.question, "answer": g.answer, "person": g.person, "date": (g.date or today()).isoformat(), "open": g.open} for g in given]
+        took = hand_over(store, rows, releases, roots)
         read_new_ones()
         return took
 
@@ -420,16 +456,17 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
         """Read the live pages. If they say something else now, that is a new version, and it is not loaded yet."""
         if work["looking"]:
             raise NoPage("The pages are being read already.")
+        if work["running"]:
+            raise NoPage("Answers are being tested or repaired. Look again when that is done.")
         work["looking"] = True
         try:
             unused = list(releases)[-1] not in (store.get("release"), store.get("retesting"))
-            seen = await asyncio.to_thread(look, about.pages, datetime.now().date(), again=unused, accept=accept)
+            seen = await asyncio.to_thread(look, about.pages, today(), again=unused, accept=accept)
         finally:
             work["looking"] = False
         now_there = service(about.pages)["releases"]
+        releases.clear()  # in the order of their days. A version made anew today may be gone again
         releases.update(now_there)
-        for version in [v for v in releases if v not in now_there]:  # today's version was made anew, and nothing differs any more
-            del releases[version]
         if seen.version:
             store.event("looked", f"The live pages have changed: {seen.gone} statements are gone, {seen.new} are new.")
         for name, why in seen.failed.items():
@@ -440,10 +477,12 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
         """On its own: look, and if something changed, re-test and repair. Approving stays with a person."""
         while True:
             try:
-                if (await look_now())["version"]:
-                    await new_release(Version(version=list(releases)[-1]))
-            except NoPage as why:
-                store.event("looked", f"Looked at the live pages. {why}")
+                try:
+                    await look_now()
+                except NoPage as why:
+                    store.event("looked", f"Looked at the live pages. {why}")
+                if store.get("release") != (newest := list(releases)[-1]):  # it may have had to wait the last time
+                    await new_release(Version(version=newest))
             except HTTPException as why:
                 store.event("looked", f"The live pages changed, but the re-test has to wait. {why.detail}")
             except Exception as error:  # the next look must still happen
@@ -464,14 +503,16 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
         current = store.get("release")
         if work["running"]:
             raise HTTPException(409, "A re-test is already running.")
+        if work["looking"]:
+            raise HTTPException(409, "The live pages are being read. This takes a few seconds.")
         if work["again"]:
             raise HTTPException(409, "The agent is still working on a repair you sent back.")
         if reporting:
             raise HTTPException(409, "A person's report is being tested. This takes a minute or two.")
         if body.version not in releases or list(releases).index(body.version) <= list(releases).index(current):
             raise HTTPException(400, "Choose a later release.")
-        if waiting := store.one("select count(*) as n from repairs where approval='waiting' and status='repaired'")["n"]:
-            raise HTTPException(409, f"{waiting} proven repairs still wait for your decision. Approve or decline them first.")
+        if waiting := store.one("select count(*) as n from repairs where approval='waiting' and status in ('repaired','taken back')")["n"]:
+            raise HTTPException(409, f"{waiting} corrections still wait for your decision. Approve or decline them first.")
         work.update(running=f"Re-testing on {body.version}", checked={}, steps={})
         background(run_release(current, body.version))
         return {"ok": True}
@@ -505,9 +546,11 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
     @app.post("/api/carry-on", dependencies=[Depends(operator)])
     async def carry_on_now() -> dict:
         """Take up repairs that stopped, for example because the model provider was down."""
-        if work["running"] or work["again"] or reporting or not unfinished():
+        if work["running"] or work["again"] or reporting or not (unfinished() or unreadable):
             raise HTTPException(409, "There is nothing to carry on with, or work is already running.")
+        unreadable.clear()
         carry_on()
+        read_new_ones()
         return {"ok": True}
 
     def waiting_repair(repair_id: int) -> dict | None:
@@ -520,16 +563,15 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
 
     def unfinished() -> list[dict]:
         """Broken answers with no repair yet. A person can report a break on a release not loaded here, so a repair for a later release counts as well."""
-        order = list(releases)
-        handled = {r["answer"] for r in store.rows("select answer, after_release from repairs") if order.index(r["after_release"]) >= order.index(store.get("release"))}
-        return [b for b in store.rows("select a.*, (select release from results r where r.answer=a.id order by r.id desc limit 1) as tested_on from answers a where status='broken' order by source desc, answered desc") if b["id"] not in handled]
+        order = {version: n for n, version in enumerate(releases)}
+        handled = {r["answer"] for r in store.rows("select answer, after_release from repairs") if order.get(r["after_release"], -1) >= order[store.get("release")]}
+        return [b for b in store.rows("select a.*, (select release from results r where r.answer=a.id order by r.id desc limit 1) as tested_on, (select verdict from results r where r.answer=a.id order by r.id desc limit 1) as verdict from answers a where status='broken' order by source desc, answered desc") if b["id"] not in handled]
 
     async def run_release(old: str, new: str, retested: bool = False) -> None:
         try:
             before, after = lab(old), lab(new)
             await asyncio.gather(asyncio.to_thread(before.ready), asyncio.to_thread(after.ready))
-            today = date.fromisoformat(releases[new])
-            release = Release(before, after, releases[new], today)
+            release = Release(before, after, releases[new], date.fromisoformat(releases[new]))
             if not retested:
                 store.event("release", f"Release {new} arrived.")
                 store.put("retesting", new)
@@ -551,9 +593,12 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
                 async with repairing:
                     URGENT.set(row["source"] == "live")
                     steps = work["steps"].setdefault(row["id"], [])
-                    # Live answers were given on the real calendar, history on the replay's calendar.
-                    when = release if row["source"] != "live" else Release(before, after, release.published, datetime.now(UTC).date())
                     try:
+                        # What it broke against is the last release it was fine on, which may be older than the one before this.
+                        fine = store.one("select release from results where answer=? and verdict='fine' order by id desc", row["id"])
+                        origin = lab(fine["release"] if fine and fine["release"] in releases else old)
+                        await asyncio.to_thread(origin.ready)
+                        when = Release(origin, after, release.published, calendar(row["source"], new, arriving=not retested))
                         await mend(store, row, details[row["id"]], when, known, watch=steps.append)
                     finally:
                         work["steps"].pop(row["id"], None)  # what is listed here is being worked on now
@@ -564,8 +609,7 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
         except Exception as error:
             store.event("error", f"The re-test stopped: {type(error).__name__}: {str(error)[:200]}")
         finally:
-            work["running"] = ""
-            read_new_ones()
+            next_job()
 
     @app.post("/api/approve/{repair_id}", dependencies=[Depends(operator)])
     def approve(repair_id: int, body: Approval) -> dict:
@@ -605,8 +649,7 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
                 detail = json.loads(store.one("select detail from results where answer=? and release=? order by id desc", found["answer"], found["after_release"])["detail"])
                 before, after = lab(found["before_release"]), lab(found["after_release"])
                 await asyncio.gather(asyncio.to_thread(before.ready), asyncio.to_thread(after.ready))
-                today = date.fromisoformat(releases[found["after_release"]]) if found["source"] != "live" else datetime.now(UTC).date()
-                await mend(store, row, detail, Release(before, after, releases[found["after_release"]], today), watch=work["steps"][found["answer"]].append, note=note)
+                await mend(store, row, detail, Release(before, after, releases[found["after_release"]], calendar(found["source"], found["after_release"], arriving=True)), watch=work["steps"][found["answer"]].append, note=note)
                 store.put(f"again {found['id']}", "")
         except Exception as error:
             store.event("error", f"The second try stopped: {type(error).__name__}: {str(error)[:200]}", found["answer"])

@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import threading
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 from packaging.version import Version
@@ -28,6 +28,10 @@ create table if not exists deliveries(
 create table if not exists events(id integer primary key, at text not null, kind text not null, answer text, text text not null);
 create table if not exists settings(key text primary key, value text not null);
 """
+
+
+def today() -> date:
+    return datetime.now(UTC).date()
 
 
 def now() -> str:
@@ -76,8 +80,8 @@ class Store:
             row = self.db.execute("select r.*, a.person, a.source, a.stays_on_old, a.release as now_on from repairs r join answers a on a.id=r.answer where r.id=?", (repair,)).fetchone()
             if row is None:
                 raise KeyError(repair)
-            if row["status"] != "repaired":
-                raise ValueError("only a proven repair can be approved")
+            if row["status"] not in ("repaired", "taken back"):
+                raise ValueError("only a proven repair can be approved, or taking the answer back")
             if row["approval"] == "waiting" and Version(row["after_release"]) < Version(row["now_on"]):
                 raise ValueError(f"this answer was already corrected for a later release, {row['now_on']}")
             if row["approval"] != "waiting":
@@ -94,7 +98,7 @@ class Store:
             if "check" in proof:
                 self.db.execute("update answers set check_kind='proof', check_data=? where id=?", (json.dumps({"code": row["code"], "setup": proof["setup"], "check": proof["check"], "added": proof.get("added") or []}), row["answer"]))
             elif "lines" in proof:
-                self.db.execute("update answers set check_kind='pages', check_data=? where id=?", (json.dumps({"lines": proof["lines"]}), row["answer"]))
+                self.db.execute("update answers set check_kind='pages', check_data=? where id=?", (json.dumps({"lines": proof["lines"]} | ({"taken_back": True} if proof.get("taken_back") else {})), row["answer"]))
             elif "imports" in proof:
                 self.db.execute("update answers set check_kind='imports', check_data=? where id=?", (json.dumps({"imports": proof["imports"]}), row["answer"]))
             if row["action"] == "tell" and row["source"] != "history" and not row["stays_on_old"]:

@@ -1,4 +1,20 @@
-# Putting Putright on a server
+# Putting Putright on the web
+
+## Answers from pages: one container
+
+This needs no Docker inside it, so any host that runs a container will do. It used 120 MB of memory when we ran it on our own computer. We have not tried it on a host.
+
+```bash
+docker build -t putright -f deploy/Dockerfile .
+docker run -p 8080:8080 -v putright:/keep -e ADAPTION_API_KEY=... -e PUTRIGHT_DESK_KEY=... -e PUTRIGHT_OPTIONS="--look-every 6" putright
+```
+
+- `/keep` holds the ledger and the pages. Without a volume, a restart begins again.
+- `PUTRIGHT_SERVICE` names a folder of `data/pages`. The default is `docker-hub`.
+- `--open-desk` lets anyone look at the desk. Only the key can decide. Use it for made-up answers and public data only.
+- Behind the host's own proxy, set `FORWARDED_ALLOW_IPS=*`, or all visitors count as one address and share 8 questions an hour. An address can then be faked, and the limit of 60 questions an hour for everybody together still holds.
+
+## Answers with code: a server of its own
 
 **Not tried yet.** These steps follow from how the app runs on our own computer. Test them before anyone relies on them.
 

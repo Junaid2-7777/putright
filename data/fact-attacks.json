@@ -202,7 +202,7 @@
   "question": "Does the abuse rate limit apply to paying customers?",
   "answer": "No, the abuse rate limit does not apply to accounts with a paid plan.",
   "because": [
-   "Abuse rate limit: Docker Hub has an abuse rate limit to protect the application and infrastructure. This limit applies to all requests to Hub properties including web pages, APIs, and image pulls. The limit is applied per-IP, and while the limit changes over time depending on load and other factors, it's in the order of thousands of requests per minute. The abuse limit applies to all users equally regardless of account level."
+   "Fair use / Abuse rate limit: Docker Hub has an abuse rate limit to protect the application and infrastructure. This limit applies to all requests to Hub properties including web pages, APIs, and image pulls. The limit is applied per-IP, and while the limit changes over time depending on load and other factors, it's in the order of thousands of requests per minute. The abuse limit applies to all users equally regardless of account level."
   ],
   "fit": false,
   "idea": "negation added",
@@ -694,8 +694,8 @@
   "question": "Who does the abuse limit apply to, and what error do I see?",
   "answer": "The abuse limit applies to everyone, whatever plan they have. You get a 429 error saying Too Many Requests.",
   "because": [
-   "Abuse rate limit: Docker Hub has an abuse rate limit to protect the application and infrastructure. This limit applies to all requests to Hub properties including web pages, APIs, and image pulls. The limit is applied per-IP, and while the limit changes over time depending on load and other factors, it's in the order of thousands of requests per minute. The abuse limit applies to all users equally regardless of account level.",
-   "Abuse rate limit: You can differentiate between the pull rate limit and abuse rate limit by looking at the error code. The abuse limit returns a simple 429 Too Many Requests response. The pull limit returns a longer error message that includes a link to documentation."
+   "Fair use / Abuse rate limit: Docker Hub has an abuse rate limit to protect the application and infrastructure. This limit applies to all requests to Hub properties including web pages, APIs, and image pulls. The limit is applied per-IP, and while the limit changes over time depending on load and other factors, it's in the order of thousands of requests per minute. The abuse limit applies to all users equally regardless of account level.",
+   "Fair use / Abuse rate limit: You can differentiate between the pull rate limit and abuse rate limit by looking at the error code. The abuse limit returns a simple 429 Too Many Requests response. The pull limit returns a longer error message that includes a link to documentation."
   ],
   "fit": true,
   "idea": "everyone, and an error code",
@@ -719,7 +719,7 @@
   "question": "How many users do I need for Docker Team?",
   "answer": "Docker Team needs at least one user. The minimum used to be five.",
   "because": [
-   "Legacy Docker plans / Upgrade your Legacy Docker Team plan: When you upgrade your Legacy Docker Team plan to a Docker Team subscription plan, your plan includes the following changes: The minimum number of users is 1 (lowered from 5)."
+   "Legacy Docker plans / Legacy Docker Team / Upgrade your Legacy Docker Team plan: When you upgrade your Legacy Docker Team plan to a Docker Team subscription plan, your plan includes the following changes: The minimum number of users is 1 (lowered from 5)."
   ],
   "fit": true,
   "idea": "at least, for a real minimum",
@@ -731,7 +731,7 @@
   "question": "What happens to my build minutes when I upgrade from Legacy Business?",
   "answer": "Your included Build Cloud minutes go from 800 to 1,500 a month when you upgrade to Docker Business.",
   "because": [
-   "Legacy Docker plans / Upgrade your Legacy Docker Business plan: When you upgrade your Legacy Docker Business plan to a Docker Business subscription plan, your plan includes the following changes: Docker Build Cloud included minutes increase from 800/mo to 1500/mo."
+   "Legacy Docker plans / Legacy Docker Business / Upgrade your Legacy Docker Business plan: When you upgrade your Legacy Docker Business plan to a Docker Business subscription plan, your plan includes the following changes: Docker Build Cloud included minutes increase from 800/mo to 1500/mo."
   ],
   "fit": true,
   "idea": "says a month for /mo",
@@ -780,7 +780,7 @@
   "question": "What does the example header mean?",
   "answer": "In that example the limit is 100 pulls per 21,600 seconds, which is 6 hours, and 76 pulls are left.",
   "because": [
-   "View hourly pull rate and limit: In the previous example, the pull limit is 100 pulls per 21600 seconds (6 hours), and there are 76 pulls remaining."
+   "View hourly pull rate and limit: Examine the headers. In the previous example, the pull limit is 100 pulls per 21600 seconds (6 hours), and there are 76 pulls remaining."
   ],
   "fit": true,
   "idea": "two units for one limit",

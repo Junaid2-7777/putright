@@ -238,7 +238,7 @@ progress::-moz-progress-bar{background:var(--pen)}
 .actions button{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .decide{position:sticky;bottom:0;background:var(--paper);border-top:1px solid var(--line);margin:0 -28px -24px;padding:16px 28px;display:grid;gap:12px;border-radius:0 0 6px 6px}
 /* Somebody who may look and not decide */
-.guest :is(#load,.bulk,.decide,.can,.pair .plain.small,.case>button){display:none}
+.guest :is(#load,#unread button,.bulk,.decide,.can,.pair .plain.small,.case>button){display:none}
 .send-back{display:grid;gap:10px;justify-items:start}
 .log{font-size:14px;color:var(--soft)}
 .log p{padding-top:4px;overflow-wrap:anywhere}

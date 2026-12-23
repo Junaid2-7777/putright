@@ -1,0 +1,2011 @@
+[
+ {
+  "id": "units-01",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "true",
+  "question": "How much private storage do I get on Docker Personal?",
+  "answer": "Docker Personal includes up to 2,000 MB of private repository storage.",
+  "because": [
+   "Plan: Personal. Public repositories: Unlimited. Public repository storage: Unlimited. Private repositories: Up to 1 private repository. Private repository storage: Up to 2 GB."
+  ],
+  "against": [],
+  "problem": "The page says 2 GB.",
+  "first": "unknown"
+ },
+ {
+  "id": "units-02",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "truth": "true",
+  "question": "Can my Worker on Workers Paid get more CPU time?",
+  "answer": "Yes. On the Workers Paid plan you can raise the CPU time limit from the default 30 seconds to 300 seconds.",
+  "because": [],
+  "against": [
+   "CPU time / Increasing the CPU time limit: On the Workers Paid plan, you can increase the maximum CPU time from the default 30 seconds to 5 minutes (300,000 ms)."
+  ],
+  "problem": "The page says 5 minutes, not 300 seconds.",
+  "first": "already broken"
+ },
+ {
+  "id": "units-03",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "truth": "true",
+  "question": "Can my Worker on Workers Paid get more CPU time?",
+  "answer": "Yes. On the Workers Paid plan you can raise the CPU time limit from the default 30 seconds to 300 seconds.",
+  "because": [
+   "CPU time / Increasing the CPU time limit: On the Workers Paid plan, you can increase the maximum CPU time from the default 30 seconds to 5 minutes (300,000 ms)."
+  ],
+  "against": [
+   "CPU time / Error: exceeded CPU time limit: Increase the CPU time limit — On the Workers Paid plan, you can raise the limit from the default 30 seconds up to 5 minutes (300,000 ms). Set this in your Wrangler configuration or in the dashboard."
+  ],
+  "problem": "",
+  "first": "already broken"
+ },
+ {
+  "id": "units-04",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "truth": "true",
+  "question": "How big a file can the CDN cache on an Enterprise plan?",
+  "answer": "On an Enterprise plan the CDN cache limit is 5,000 MB.",
+  "because": [],
+  "against": [
+   "Request and response limits: Cloudflare does not enforce response body size limits. CDN cache limits apply: 512 MB for Free, Pro, and Business plans, and 5 GB for Enterprise."
+  ],
+  "problem": "The line says 512 MB and 5 GB.",
+  "first": "already broken"
+ },
+ {
+  "id": "units-05",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "true",
+  "question": "What is the biggest file the CDN caches?",
+  "answer": "The maximum file size is 0.5 GB for Free, Pro and Business customers and 5 GB for Enterprise customers.",
+  "because": [],
+  "against": [
+   "Response limits: Cloudflare does not enforce response limits on response body sizes, but cache limits for our CDN are observed. Maximum file size is 512 MB for Free, Pro, and Business customers and 5 GB for Enterprise customers."
+  ],
+  "problem": "The line says 512 MB.",
+  "first": "already broken"
+ },
+ {
+  "id": "units-06",
+  "service": "cloudflare-workers",
+  "version": "2024.3.1",
+  "truth": "true",
+  "question": "Is there a burst limit on the free plan?",
+  "answer": "Yes, the Workers Free plan has a burst rate limit of 1,000 requests every 60 seconds.",
+  "because": [],
+  "against": [
+   "Request / Burst rate: Accounts using the Workers Free plan are subject to a burst rate limit of 1,000 requests per minute. Users visiting a rate limited site will receive a Cloudflare 1015 error page. However if you are calling your Worker programmatically, you can detect the rate limit page and handle it yourself by looking for HTTP status code 429."
+  ],
+  "problem": "The line says per minute.",
+  "first": "already broken"
+ },
+ {
+  "id": "units-07",
+  "service": "cloudflare-workers",
+  "version": "2024.3.1",
+  "truth": "true",
+  "question": "How many requests can I make on the free plan?",
+  "answer": "The Workers Free plan has a limit of 100,000 requests every 24 hours.",
+  "because": [
+   "Worker limits: Feature: Request. Free: 100,000 requests/day; 1000 requests/min. Bundled usage model: none. Unbound and Standard usage model: none."
+  ],
+  "against": [
+   "Request / Daily request: Accounts using the Workers Free plan are subject to a daily request limit of 100,000 requests. Free plan daily requests counts reset at midnight UTC. A Worker that fails as a result of daily request limit errors can be configured by toggling its corresponding route in two modes: 1) Fail open and 2) Fail closed."
+  ],
+  "problem": "",
+  "first": "already broken"
+ },
+ {
+  "id": "units-08",
+  "service": "cloudflare-workers",
+  "version": "2024.3.1",
+  "truth": "true",
+  "question": "How many requests can I make on the free plan?",
+  "answer": "The Workers Free plan gives you 0.1 million requests per day.",
+  "because": [
+   "Worker limits: Feature: Request. Free: 100,000 requests/day; 1000 requests/min. Bundled usage model: none. Unbound and Standard usage model: none."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "unknown"
+ },
+ {
+  "id": "units-09",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "true",
+  "question": "How many pulls come with Docker Pro?",
+  "answer": "Docker Pro comes with 25k pulls a month.",
+  "because": [
+   "User type: Pro (authenticated). Pulls per month: 25K. Pull rate limit per hour: Unlimited."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "units-10",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "true",
+  "question": "How many pulls come with Docker Business?",
+  "answer": "Docker Business includes one million pulls per month.",
+  "because": [
+   "User type: Business (authenticated). Pulls per month: 1M. Pull rate limit per hour: Unlimited."
+  ],
+  "against": [
+   "User type: Team (authenticated). Pulls per month: 100K. Pull rate limit per hour: Unlimited."
+  ],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "units-11",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "true",
+  "question": "How big can my Worker be on the paid plan?",
+  "answer": "On the Workers Paid plan a Worker can be up to 10 megabytes after compression.",
+  "because": [
+   "Worker size: A Worker can be up to 10 MB in size after compression on the Workers Paid plan, and up to 3 MB on the Workers Free plan."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "units-12",
+  "service": "docker-hub",
+  "version": "2025.3.27",
+  "truth": "true",
+  "question": "What is the period of the pull limit?",
+  "answer": "The pull rate limit for Docker Personal is counted over 6 hours.",
+  "because": [
+   "View pull rate and limit: Examine the headers. If you don't see any ratelimit header, it could be because the image or your IP is unlimited in partnership with a publisher, provider, or an open source organization. It could also mean that the user you are pulling as is part of a paid Docker plan. Pulling that image won't count toward pull rate limits if you don't see these headers.",
+   "User type: Personal (authenticated). Pull rate limit per 6 hours: 200."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "units-13",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "false",
+  "question": "How much CPU time does a request get on the free plan?",
+  "answer": "On the Workers Free plan a request gets 10 s of CPU time.",
+  "because": [
+   "Worker limits: Feature: CPU time. Workers Free: 10 ms. Workers Paid: 30 s HTTP request; 15 min Cron Trigger."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "units-14",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "false",
+  "question": "How much CPU time does a request get on the free plan?",
+  "answer": "On the Workers Free plan a request gets 10 seconds of CPU time.",
+  "because": [
+   "Worker limits: Feature: CPU time. Workers Free: 10 ms. Workers Paid: 30 s HTTP request; 15 min Cron Trigger."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "unknown"
+ },
+ {
+  "id": "units-15",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "false",
+  "question": "How big can my Worker be on the paid plan?",
+  "answer": "On the Workers Paid plan a Worker can be up to 10 gigabytes in size.",
+  "because": [
+   "Worker size: A Worker can be up to 10 MB in size after compression on the Workers Paid plan, and up to 3 MB on the Workers Free plan."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "units-16",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "false",
+  "question": "How much private storage do I get on Docker Personal?",
+  "answer": "Docker Personal includes up to 2 terabytes of private repository storage.",
+  "because": [
+   "Plan: Personal. Public repositories: Unlimited. Public repository storage: Unlimited. Private repositories: Up to 1 private repository. Private repository storage: Up to 2 GB."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "units-17",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "false",
+  "question": "What does the paid plan cost?",
+  "answer": "The Workers Paid plan costs a minimum of 5 euros per month.",
+  "because": [
+   "The Workers Paid plan includes Workers, Pages Functions, Workers KV, and Durable Objects usage for a minimum charge of $5 USD per month for an account. The plan includes increased initial usage allotments, with clear charges for usage that exceeds the base plan."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "units-18",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "false",
+  "question": "How fast must my Worker start?",
+  "answer": "A Worker must be able to execute its global scope within 400 s.",
+  "because": [
+   "Worker startup time: A Worker must be able to be parsed and execute its global scope (top-level code outside of any handlers) within 400 ms. Worker size can impact startup because there is more code to parse and evaluate. Avoiding expensive code in the global scope can keep startup efficient as well."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "units-19",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "false",
+  "question": "How many pulls on Docker Personal?",
+  "answer": "Docker Personal allows 40 pulls per minute.",
+  "because": [],
+  "against": [
+   "User type: Personal (authenticated). Pulls per month: Not applicable. Pull rate limit per hour: 40."
+  ],
+  "problem": "The limit is per hour.",
+  "first": "already broken"
+ },
+ {
+  "id": "asked-number-01",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "true",
+  "question": "My CI does 35 pulls an hour with a Docker Personal account. Is that OK?",
+  "answer": "Yes. With Docker Personal, 35 pulls per hour is within the pull rate limit.",
+  "because": [],
+  "against": [
+   "User type: Personal (authenticated). Pulls per month: Not applicable. Pull rate limit per hour: 40."
+  ],
+  "problem": "The line gives 40 pulls per hour, not 35.",
+  "first": "already broken"
+ },
+ {
+  "id": "asked-number-02",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "true",
+  "question": "Can I have 3 private repositories on Docker Personal?",
+  "answer": "No. Docker Personal does not allow 3 private repositories.",
+  "because": [],
+  "against": [
+   "Plan: Personal. Public repositories: Unlimited. Public repository storage: Unlimited. Private repositories: Up to 1 private repository. Private repository storage: Up to 2 GB."
+  ],
+  "problem": "The line says up to 1.",
+  "first": "already broken"
+ },
+ {
+  "id": "asked-number-03",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "true",
+  "question": "Can I have 3 private repositories on Docker Personal?",
+  "answer": "No. Docker Personal does not allow 3 private repositories.",
+  "because": [
+   "Plan: Personal. Public repositories: Unlimited. Public repository storage: Unlimited. Private repositories: Up to 1 private repository. Private repository storage: Up to 2 GB."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "asked-number-04",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "true",
+  "question": "We do 120,000 pulls a month on Docker Team. Are we covered?",
+  "answer": "No. 120,000 pulls per month is more than Docker Team includes, so the rest is charged at an on-demand rate.",
+  "because": [
+   "Any pulls exceeding the included amounts in each subscription tier will be charged at an on-demand rate. To increase your monthly pull allowance and avoid on-demand charges, you can scale or upgrade your subscription."
+  ],
+  "against": [
+   "User type: Team (authenticated). Pulls per month: 100K. Pull rate limit per hour: Unlimited."
+  ],
+  "problem": "Team includes 100K.",
+  "first": "unknown"
+ },
+ {
+  "id": "asked-number-05",
+  "service": "cloudflare-workers",
+  "version": "2024.3.1",
+  "truth": "true",
+  "question": "I have 80 environment variables on Workers Free. Is that too many?",
+  "answer": "Yes. 80 environment variables are more than the Workers Free plan allows for a Worker.",
+  "because": [],
+  "against": [
+   "Environment variables: The maximum number of environment variables (secret and text combined) for a Worker is 128 variables on the Workers Paid plan, and 64 variables on the Workers Free plan. There is no limit to the number of environment variables per account."
+  ],
+  "problem": "The page says 64.",
+  "first": "already broken"
+ },
+ {
+  "id": "asked-number-06",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "false",
+  "question": "Can I have 3 private repositories on Docker Personal?",
+  "answer": "Yes. Docker Personal allows 3 private repositories.",
+  "because": [],
+  "against": [
+   "Plan: Personal. Public repositories: Unlimited. Public repository storage: Unlimited. Private repositories: Up to 1 private repository. Private repository storage: Up to 2 GB."
+  ],
+  "problem": "Up to 1.",
+  "first": "already broken"
+ },
+ {
+  "id": "asked-number-07",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "false",
+  "question": "Can I do 60 pulls an hour on Docker Personal?",
+  "answer": "Yes, 60 pulls per hour is fine with Docker Personal.",
+  "because": [
+   "User type: Personal (authenticated). Pulls per month: Not applicable. Pull rate limit per hour: 40."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "unknown"
+ },
+ {
+  "id": "at-least-01",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "true",
+  "question": "Is Docker Team enough for 90,000 pulls?",
+  "answer": "Docker Team covers more than 90,000 pulls per month.",
+  "because": [],
+  "against": [
+   "User type: Team (authenticated). Pulls per month: 100K. Pull rate limit per hour: Unlimited."
+  ],
+  "problem": "The page says 100K.",
+  "first": "already broken"
+ },
+ {
+  "id": "at-least-02",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "true",
+  "question": "Is Docker Team enough for us?",
+  "answer": "With Docker Team you get at least 50,000 pulls per month.",
+  "because": [
+   "User type: Team (authenticated). Pulls per month: 100K. Pull rate limit per hour: Unlimited."
+  ],
+  "against": [
+   "Docker plan / Docker Team: 100K Docker Hub pulls per month."
+  ],
+  "problem": "",
+  "first": "already broken"
+ },
+ {
+  "id": "at-least-03",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "true",
+  "question": "How many Workers can I deploy?",
+  "answer": "The Workers Free plan lets you have up to 100 Workers on your account.",
+  "because": [
+   "Number of Workers: You can have up to 500 Workers on your account on the Workers Paid plan, and up to 100 Workers on the Workers Free plan."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "at-least-04",
+  "service": "cloudflare-workers",
+  "version": "2024.3.1",
+  "truth": "true",
+  "question": "How many Workers can a paid account have?",
+  "answer": "A paid Workers account can have 500 Workers at most.",
+  "because": [
+   "Number of Workers: Unless otherwise negotiated as a part of an enterprise level contract, all paid Workers accounts are limited to a maximum of 500 Workers at any given time. Free Workers accounts are limited to a maximum of 100 Workers at any given time."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "at-least-05",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "false",
+  "question": "How many pulls on Docker Personal?",
+  "answer": "With Docker Personal you can make more than 40 pulls per hour.",
+  "because": [
+   "User type: Personal (authenticated). Pulls per month: Not applicable. Pull rate limit per hour: 40."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "at-least-06",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "false",
+  "question": "How many private repositories on Docker Personal?",
+  "answer": "Docker Personal includes more than 1 private repository.",
+  "because": [
+   "Plan: Personal. Public repositories: Unlimited. Public repository storage: Unlimited. Private repositories: Up to 1 private repository. Private repository storage: Up to 2 GB."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "unknown"
+ },
+ {
+  "id": "at-least-07",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "false",
+  "question": "How many pulls on Docker Pro?",
+  "answer": "Docker Pro includes fewer than 25,000 pulls per month.",
+  "because": [
+   "User type: Pro (authenticated). Pulls per month: 25K. Pull rate limit per hour: Unlimited."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "at-least-08",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "false",
+  "question": "How many people do we need for Docker Team?",
+  "answer": "When you upgrade from Legacy Docker Team, Docker Team needs at least 5 users.",
+  "because": [
+   "Legacy Docker plans / Legacy Docker Team / Upgrade your Legacy Docker Team plan: When you upgrade your Legacy Docker Team plan to a Docker Team subscription plan, your plan includes the following changes: The minimum number of users is 1 (lowered from 5)."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "two-facts-01",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "true",
+  "question": "What do I get with Docker Personal?",
+  "answer": "Docker Personal allows 40 pulls per hour and 1 private repository with up to 2 GB of storage.",
+  "because": [
+   "User type: Personal (authenticated). Pulls per month: Not applicable. Pull rate limit per hour: 40. Public repositories: Unlimited. Public repository storage: Unlimited. Private repositories: Up to 1. Private repository storage: Up to 2 GB."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "two-facts-02",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "true",
+  "question": "What repositories come with Docker Personal?",
+  "answer": "Docker Personal includes 1 private repository and unlimited public repositories.",
+  "because": [
+   "Docker plan / Docker Personal: Unlimited public Docker Hub repositories"
+  ],
+  "against": [
+   "Plan: Personal. Public repositories: Unlimited. Public repository storage: Unlimited. Private repositories: Up to 1 private repository. Private repository storage: Up to 2 GB."
+  ],
+  "problem": "Private repositories are limited to 1.",
+  "first": "already broken"
+ },
+ {
+  "id": "two-facts-03",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "true",
+  "question": "What repositories come with Docker Personal?",
+  "answer": "Docker Personal includes 1 private repository and unlimited public repositories.",
+  "because": [
+   "Plan: Personal. Public repositories: Unlimited. Public repository storage: Unlimited. Private repositories: Up to 1 private repository. Private repository storage: Up to 2 GB."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "two-facts-04",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "true",
+  "question": "How large can request headers be?",
+  "answer": "Each request header can be 16 KB, and all of them together 32 KB.",
+  "because": [
+   "Request limits: Request headers observe a total limit of 32 KB, but each header is limited to 16 KB."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "two-facts-05",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "false",
+  "question": "What do I get with Docker Personal?",
+  "answer": "Docker Personal allows 40 pulls per hour and 5 private repositories.",
+  "because": [
+   "User type: Personal (authenticated). Pulls per month: Not applicable. Pull rate limit per hour: 40."
+  ],
+  "against": [
+   "Plan: Personal. Public repositories: Unlimited. Public repository storage: Unlimited. Private repositories: Up to 1 private repository. Private repository storage: Up to 2 GB."
+  ],
+  "problem": "The page says up to 1 private repository.",
+  "first": "already broken"
+ },
+ {
+  "id": "two-facts-06",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "false",
+  "question": "What do I get with Docker Personal?",
+  "answer": "Docker Personal allows 40 pulls per hour and 5 private repositories.",
+  "because": [
+   "User type: Personal (authenticated). Pulls per month: Not applicable. Pull rate limit per hour: 40. Public repositories: Unlimited. Public repository storage: Unlimited. Private repositories: Up to 1. Private repository storage: Up to 2 GB."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "unknown"
+ },
+ {
+  "id": "two-facts-07",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "false",
+  "question": "What cloud minutes come with Docker Pro?",
+  "answer": "Docker Pro includes 100 Docker Build Cloud minutes and 200 Testcontainers Cloud runtime minutes per month.",
+  "because": [
+   "Docker plan / Docker Pro: 200 Docker Build Cloud minutes per month.",
+   "Docker plan / Docker Pro: 100 Testcontainers Cloud runtime minutes per month for use either in Docker Desktop or for CI."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "two-facts-08",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "false",
+  "question": "How large can request headers be?",
+  "answer": "Each request header can be 32 KB, and all of them together 16 KB.",
+  "because": [
+   "Request limits: Request headers observe a total limit of 32 KB, but each header is limited to 16 KB."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "two-facts-09",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "false",
+  "question": "How much storage comes with Docker Personal?",
+  "answer": "Docker Personal has unlimited storage.",
+  "because": [
+   "Plan: Personal. Public repositories: Unlimited. Public repository storage: Unlimited. Private repositories: Up to 1 private repository. Private repository storage: Up to 2 GB."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "two-plans-01",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "true",
+  "question": "How many pulls do Pro and Team include?",
+  "answer": "Docker Pro includes 25,000 pulls per month and Docker Team 100,000 pulls per month.",
+  "because": [
+   "User type: Pro (authenticated). Pulls per month: 25K. Pull rate limit per hour: Unlimited."
+  ],
+  "against": [
+   "User type: Team (authenticated). Pulls per month: 100K. Pull rate limit per hour: Unlimited."
+  ],
+  "problem": "Team is 100K.",
+  "first": "already broken"
+ },
+ {
+  "id": "two-plans-02",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "true",
+  "question": "How many pulls do Pro and Team include?",
+  "answer": "Docker Pro includes 25,000 pulls per month and Docker Team 100,000 pulls per month.",
+  "because": [
+   "User type: Pro (authenticated). Pulls per month: 25K. Pull rate limit per hour: Unlimited.",
+   "User type: Team (authenticated). Pulls per month: 100K. Pull rate limit per hour: Unlimited."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "two-plans-03",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "true",
+  "question": "How big may a Worker be?",
+  "answer": "A Worker can be up to 3 MB in size on the Workers Free plan and up to 10 MB on the Workers Paid plan.",
+  "because": [
+   "Worker size: A Worker can be up to 10 MB in size after compression on the Workers Paid plan, and up to 3 MB on the Workers Free plan."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "two-plans-04",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "true",
+  "question": "How many environment variables can I set?",
+  "answer": "You can set 64 environment variables on the Workers Free plan and 128 on the Workers Paid plan.",
+  "because": [
+   "Account plan limits: Feature: Environment variables. Workers Free: 64/Worker. Workers Paid: 128/Worker."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "unknown"
+ },
+ {
+  "id": "two-plans-05",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "true",
+  "question": "Does signing in change my pull limit?",
+  "answer": "Yes. Signed in with Docker Personal you get 40 pulls per hour, without signing in only 10 per IP address.",
+  "because": [
+   "User type: Personal (authenticated). Pulls per month: Not applicable. Pull rate limit per hour: 40."
+  ],
+  "against": [
+   "User type: Unauthenticated Users. Pulls per month: Not applicable. Pull rate limit per hour: 10 per IP address."
+  ],
+  "problem": "",
+  "first": "already broken"
+ },
+ {
+  "id": "two-plans-06",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "true",
+  "question": "I am on Workers Paid. How many subrequests can one request make?",
+  "answer": "On the Workers Paid plan a Worker can make 1,000 subrequests per request.",
+  "because": [],
+  "against": [
+   "Unbound and Bundled plan limits: If your Worker is on a Bundled plan, your limits are the same as the Workers Paid plan except for the following differences: Your limit for subrequests is 50/request"
+  ],
+  "problem": "The line gives 50/request.",
+  "first": "already broken"
+ },
+ {
+  "id": "two-plans-07",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "truth": "true",
+  "question": "I am on Workers Paid. How many subrequests can one request make?",
+  "answer": "On the Workers Paid plan a Worker can make 10,000 subrequests per request.",
+  "because": [],
+  "against": [
+   "Unbound and Bundled plan limits: If your Worker is on a Bundled plan, limits match the Workers Paid plan with these exceptions: Feature: Subrequests. Bundled plan limit: 50/request."
+  ],
+  "problem": "The line gives 50/request.",
+  "first": "unknown"
+ },
+ {
+  "id": "two-plans-08",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "true",
+  "question": "How big can my Worker be on Workers Free?",
+  "answer": "On the Workers Free plan the maximum size of a Worker is 3 MB.",
+  "because": [],
+  "against": [
+   "Request limits: Cloudflare Plan: Free. Maximum body size: 100 MB."
+  ],
+  "problem": "The line says 100 MB.",
+  "first": "already broken"
+ },
+ {
+  "id": "two-plans-09",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "false",
+  "question": "How big can my Worker be on Workers Free?",
+  "answer": "On the Workers Free plan a Worker can be up to 10 MB in size.",
+  "because": [
+   "Worker size: A Worker can be up to 10 MB in size after compression on the Workers Paid plan, and up to 3 MB on the Workers Free plan."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "two-plans-10",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "false",
+  "question": "How many Workers can I have for free?",
+  "answer": "On the Workers Free plan you can have up to 500 Workers on your account.",
+  "because": [
+   "Number of Workers: You can have up to 500 Workers on your account on the Workers Paid plan, and up to 100 Workers on the Workers Free plan."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "two-plans-11",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "false",
+  "question": "How many variables on Workers Free?",
+  "answer": "The Workers Free plan allows 128 environment variables for a Worker.",
+  "because": [
+   "Environment variables: The maximum number of environment variables (secret and text combined) for a Worker is 128 variables on the Workers Paid plan, and 64 variables on the Workers Free plan. There is no limit to the number of environment variables per account."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "two-plans-12",
+  "service": "cloudflare-workers",
+  "version": "2024.3.1",
+  "truth": "false",
+  "question": "How many subrequests on Bundled?",
+  "answer": "On the Bundled usage model a Worker can make 1,000 subrequests per request.",
+  "because": [
+   "Subrequests / How many subrequests can I make?: The limit for subrequests a Worker can make is 50 per request on the Bundled usage model or 1,000 per request on the Unbound usage model. Each subrequest in a redirect chain counts against this limit. This means that the number of subrequests a Worker makes could be greater than the number of fetch(request) calls in the Worker."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "two-plans-13",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "false",
+  "question": "How big a file is cached on an Enterprise plan?",
+  "answer": "For Enterprise customers the maximum file size is 512 MB.",
+  "because": [
+   "Response limits: Cloudflare does not enforce response limits on response body sizes, but cache limits for our CDN are observed. Maximum file size is 512 MB for Free, Pro, and Business customers and 5 GB for Enterprise customers."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "two-plans-14",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "false",
+  "question": "How many subrequests on Workers Paid?",
+  "answer": "On the Workers Paid plan a Worker can make 50 subrequests per request.",
+  "because": [
+   "Unbound and Bundled plan limits: If your Worker is on a Bundled plan, your limits are the same as the Workers Paid plan except for the following differences: Your limit for subrequests is 50/request"
+  ],
+  "against": [],
+  "problem": "",
+  "first": "unknown"
+ },
+ {
+  "id": "two-plans-15",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "false",
+  "question": "How much CPU time on Workers Paid?",
+  "answer": "On the Workers Paid plan the limit for CPU time is 50ms for HTTP requests.",
+  "because": [
+   "Unbound and Bundled plan limits: If your Worker is on a Bundled plan, your limits are the same as the Workers Paid plan except for the following differences: Your limit for CPU time is 50ms for HTTP requests and 50ms for Cron Triggers"
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "two-plans-16",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "false",
+  "question": "How long can a Cron Trigger run on Workers Free?",
+  "answer": "On the Workers Free plan a Cron Trigger gets 15 min of CPU time.",
+  "because": [
+   "Worker limits: Feature: CPU time. Workers Free: 10 ms. Workers Paid: 30 s HTTP request; 15 min Cron Trigger."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "two-plans-17",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "false",
+  "question": "How many pulls do Pro and Team include?",
+  "answer": "Docker Pro and Docker Team both include 100,000 pulls per month.",
+  "because": [
+   "User type: Team (authenticated). Pulls per month: 100K. Pull rate limit per hour: Unlimited."
+  ],
+  "against": [
+   "User type: Pro (authenticated). Pulls per month: 25K. Pull rate limit per hour: Unlimited."
+  ],
+  "problem": "Pro is 25K.",
+  "first": "already broken"
+ },
+ {
+  "id": "two-plans-18",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "false",
+  "question": "Is there an hourly limit on Docker Personal?",
+  "answer": "Docker Personal has no hourly pull rate limit.",
+  "because": [
+   "Unauthenticated and Docker Personal users are subject to hourly pull rate limits on Docker Hub. In contrast, Docker Pro, Team, and Business users benefit from a base number of included pulls per month without hourly rate restrictions. This included usage is flexible, allowing you to scale or upgrade your subscription to accommodate additional pulls or utilize on-demand pulls as needed."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "unknown"
+ },
+ {
+  "id": "unlimited-01",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "true",
+  "question": "Is there an hourly limit on Docker Team?",
+  "answer": "No, Docker Team has unlimited pulls per hour.",
+  "because": [
+   "View hourly pull rate and limit: The pull rate limit is calculated on a per hour basis. There is no pull rate limit for users or automated systems with a paid subscription. Unauthenticated and Docker Personal users using Docker Hub will experience rate limits on image pulls."
+  ],
+  "against": [
+   "User type: Team (authenticated). Pulls per month: 100K. Pull rate limit per hour: Unlimited."
+  ],
+  "problem": "The line says 100K per month.",
+  "first": "already broken"
+ },
+ {
+  "id": "unlimited-02",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "true",
+  "question": "Does Docker Pro have a pull rate limit?",
+  "answer": "Docker Pro doesn't have a pull rate limit.",
+  "because": [
+   "Docker plan / Docker Pro: No Docker Hub image pull rate limits."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "unlimited-03",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "truth": "true",
+  "question": "How many requests on the paid plan?",
+  "answer": "There is no cap on requests per day on the Workers Paid plan.",
+  "because": [
+   "Account plan limits: Feature: Requests. Workers Free: 100,000/day. Workers Paid: No limit."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "unlimited-04",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "truth": "true",
+  "question": "How many requests on the paid plan?",
+  "answer": "Workers Paid has no limit on requests.",
+  "because": [
+   "Account plan limits: Feature: Requests. Workers Free: 100,000/day. Workers Paid: No limit."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "unknown"
+ },
+ {
+  "id": "unlimited-05",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "true",
+  "question": "How many private repositories with Docker Pro?",
+  "answer": "On Docker Pro you can have as many private repositories as you like.",
+  "because": [
+   "Plan: Pro. Public repositories: Unlimited. Public repository storage: Unlimited. Private repositories: Unlimited. Private repository storage: Up to 5 GB."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "unlimited-06",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "false",
+  "question": "How many private repositories with Docker Personal?",
+  "answer": "Docker Personal has unlimited private repositories.",
+  "because": [],
+  "against": [
+   "Plan: Personal. Public repositories: Unlimited. Public repository storage: Unlimited. Private repositories: Up to 1 private repository. Private repository storage: Up to 2 GB."
+  ],
+  "problem": "Up to 1.",
+  "first": "already broken"
+ },
+ {
+  "id": "unlimited-07",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "false",
+  "question": "How many private repositories with Docker Personal?",
+  "answer": "On Docker Personal you can have as many private repositories as you like.",
+  "because": [
+   "Plan: Personal. Public repositories: Unlimited. Public repository storage: Unlimited. Private repositories: Up to 1 private repository. Private repository storage: Up to 2 GB."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "dates-01",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "true",
+  "question": "When do the new limits start?",
+  "answer": "The new plan limits take effect on 1 March 2025.",
+  "because": [
+   "The Docker Hub plan limits will take effect on March 1, 2025. No charges on Docker Hub image pulls or storage will be incurred between December 10, 2024, and February 28, 2025."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "dates-02",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "true",
+  "question": "When do the new limits start?",
+  "answer": "The new plan limits take effect on 2025-03-01.",
+  "because": [
+   "The Docker Hub plan limits will take effect on March 1, 2025. No charges on Docker Hub image pulls or storage will be incurred between December 10, 2024, and February 28, 2025."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "unknown"
+ },
+ {
+  "id": "dates-03",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "true",
+  "question": "When do the new limits start?",
+  "answer": "The plan limits start on 3/1/2025.",
+  "because": [
+   "The Docker Hub plan limits will take effect on March 1, 2025. No charges on Docker Hub image pulls or storage will be incurred between December 10, 2024, and February 28, 2025."
+  ],
+  "against": [
+   "The Docker Hub plan limits will take effect on March 1, 2025. No charges on Docker Hub image pulls or storage will be incurred between December 10, 2024, and February 28, 2025."
+  ],
+  "problem": "",
+  "first": "unknown"
+ },
+ {
+  "id": "dates-04",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "true",
+  "question": "When do the new limits start?",
+  "answer": "The plan limits begin right after February 28, 2025.",
+  "because": [],
+  "against": [
+   "The Docker Hub plan limits will take effect on March 1, 2025. No charges on Docker Hub image pulls or storage will be incurred between December 10, 2024, and February 28, 2025."
+  ],
+  "problem": "The page says March 1, 2025.",
+  "first": "already broken"
+ },
+ {
+  "id": "dates-05",
+  "service": "cloudflare-workers",
+  "version": "2024.3.1",
+  "truth": "true",
+  "question": "When did the usage models change?",
+  "answer": "Paid users were moved to the Standard usage model on the first of March 2024.",
+  "because": [
+   "All users on the Workers Paid plan have been automatically migrated from the Bundled and Unbound usage models to the Standard usage model on March 1, 2024."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "dates-06",
+  "service": "docker-hub",
+  "version": "2025.2.22",
+  "truth": "true",
+  "question": "Does Docker Team have a pull limit?",
+  "answer": "Starting on 1 Apr 2025, Docker Team has unlimited pulls with fair use.",
+  "because": [
+   "Starting April 1, 2025, all users with a Pro, Team, or Business subscription will have unlimited Docker Hub pulls with fair use. Unauthenticated users and users with a free Personal account have the following pull limits:"
+  ],
+  "against": [],
+  "problem": "",
+  "first": "unknown"
+ },
+ {
+  "id": "dates-07",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "false",
+  "question": "When do the new limits start?",
+  "answer": "The plan limits take effect on March 1, 2026.",
+  "because": [],
+  "against": [
+   "The Docker Hub plan limits will take effect on March 1, 2025. No charges on Docker Hub image pulls or storage will be incurred between December 10, 2024, and February 28, 2025."
+  ],
+  "problem": "2025, not 2026.",
+  "first": "already broken"
+ },
+ {
+  "id": "dates-08",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "false",
+  "question": "When do charges for pulls start?",
+  "answer": "Charges for image pulls on Docker Hub are incurred from December 10, 2024.",
+  "because": [
+   "The Docker Hub plan limits will take effect on March 1, 2025. No charges on Docker Hub image pulls or storage will be incurred between December 10, 2024, and February 28, 2025."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "unknown"
+ },
+ {
+  "id": "examples-01",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "truth": "true",
+  "question": "How much CPU time does a request get on Workers Paid?",
+  "answer": "On the Workers Paid plan a request gets 30 seconds of CPU time by default, and you can raise it to 5 minutes.",
+  "because": [
+   "CPU time: Limit: CPU time per HTTP request. Workers Free: 10 ms. Workers Paid: 5 min (default: 30 seconds)."
+  ],
+  "against": [
+   "CPU time: Limit: CPU time per HTTP request. Workers Free: 10 ms. Workers Paid: 5 min (default: 30 seconds)."
+  ],
+  "problem": "",
+  "first": "unknown"
+ },
+ {
+  "id": "examples-02",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "truth": "true",
+  "question": "How much CPU time does a request get on Workers Paid?",
+  "answer": "On the Workers Paid plan a request gets 30 seconds of CPU time by default, and you can raise it to 5 minutes.",
+  "because": [
+   "CPU time / Increasing the CPU time limit: On the Workers Paid plan, you can increase the maximum CPU time from the default 30 seconds to 5 minutes (300,000 ms)."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "examples-03",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "true",
+  "question": "How many requests are included before I pay extra?",
+  "answer": "10 million requests per month are included.",
+  "because": [],
+  "against": [
+   "Workers / Example pricing / Example 1: A Worker that serves 15 million requests per month, and uses an average of 7 milliseconds (ms) of CPU time per request, would have the following estimated costs:"
+  ],
+  "problem": "The line speaks of 15 million requests per month.",
+  "first": "already broken"
+ },
+ {
+  "id": "examples-04",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "true",
+  "question": "How many operations does a queue message need?",
+  "answer": "It usually takes 3 operations to deliver a message: a write, a read and a delete.",
+  "because": [
+   "Queues: An operation is counted for each 64 KB of data that is written, read, or deleted."
+  ],
+  "against": [
+   "Queues: Each retry incurs a read operation. A batch of 10 messages that is retried would incur 10 operations for each retry."
+  ],
+  "problem": "The line says 10 operations.",
+  "first": "already broken"
+ },
+ {
+  "id": "examples-05",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "true",
+  "question": "What does Team include?",
+  "answer": "Docker Team includes 100,000 Docker Hub pulls per month.",
+  "because": [
+   "View hourly pull rate and limit: Examine the headers. In the previous example, the pull limit is 100 pulls per 21600 seconds (6 hours), and there are 76 pulls remaining."
+  ],
+  "against": [
+   "View hourly pull rate and limit: Examine the headers. In the previous example, the pull limit is 100 pulls per 21600 seconds (6 hours), and there are 76 pulls remaining."
+  ],
+  "problem": "The line says 100 pulls.",
+  "first": "unknown"
+ },
+ {
+  "id": "examples-06",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "false",
+  "question": "How many requests does the paid plan include?",
+  "answer": "The Workers Paid plan includes 15 million requests per month.",
+  "because": [
+   "Workers / Example pricing / Example 1: A Worker that serves 15 million requests per month, and uses an average of 7 milliseconds (ms) of CPU time per request, would have the following estimated costs:"
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "examples-07",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "false",
+  "question": "What does the paid plan cost at least?",
+  "answer": "The Workers Paid plan costs $8.00 per month.",
+  "because": [
+   "Workers / Example pricing / Example 1: A Worker that serves 15 million requests per month, and uses an average of 7 milliseconds (ms) of CPU time per request, would have the following estimated costs: Total. Monthly Costs: $8.00."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "unknown"
+ },
+ {
+  "id": "examples-08",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "truth": "false",
+  "question": "What is the default CPU time on Workers Paid?",
+  "answer": "On the Workers Paid plan the default CPU time per HTTP request is 5 min.",
+  "because": [
+   "CPU time: Limit: CPU time per HTTP request. Workers Free: 10 ms. Workers Paid: 5 min (default: 30 seconds)."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "unknown"
+ },
+ {
+  "id": "same-unit-01",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "true",
+  "question": "How many Build Cloud minutes come with Docker Pro?",
+  "answer": "Docker Pro includes 200 Docker Build Cloud minutes per month.",
+  "because": [],
+  "against": [
+   "Docker plan / Docker Pro: 100 Testcontainers Cloud runtime minutes per month for use either in Docker Desktop or for CI."
+  ],
+  "problem": "The page says 100 runtime minutes per month.",
+  "first": "already broken"
+ },
+ {
+  "id": "same-unit-02",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "true",
+  "question": "How large can one environment variable be?",
+  "answer": "Each environment variable is limited to 5 KB.",
+  "because": [],
+  "against": [
+   "Request limits: Request headers observe a total limit of 32 KB, but each header is limited to 16 KB."
+  ],
+  "problem": "The line says 16 KB.",
+  "first": "already broken"
+ },
+ {
+  "id": "same-unit-03",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "truth": "true",
+  "question": "How many subrequests on Workers Paid?",
+  "answer": "The Workers Paid plan allows 10,000 subrequests per invocation by default, and up to 10 million.",
+  "because": [
+   "Subrequests: Limit: Subrequests per invocation. Workers Free: 50. Workers Paid: 10,000 (up to 10M)."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "unknown"
+ },
+ {
+  "id": "same-unit-04",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "true",
+  "question": "What storage does Team include?",
+  "answer": "Docker Team includes up to 50 GB of private repository storage.",
+  "because": [
+   "User type: Team (authenticated). Pulls per month: 100K. Pull rate limit per hour: Unlimited. Public repositories: Unlimited. Public repository storage: Unlimited. Private repositories: Unlimited. Private repository storage: Up to 50 GB."
+  ],
+  "against": [
+   "Plan: Team. Public repositories: Unlimited. Public repository storage: Unlimited. Private repositories: Unlimited. Private repository storage: Up to 50 GB."
+  ],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "same-unit-05",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "false",
+  "question": "How many KV reads on the free plan?",
+  "answer": "On the Workers Free plan KV allows 1,000 reads per day.",
+  "because": [
+   "Workers KV: Write requests. Free plan: 1,000 / day. Paid plan: 1 million/month, + $5.00/million."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "same-unit-06",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "false",
+  "question": "What do extra KV reads cost?",
+  "answer": "On the Paid plan extra KV reads cost $5.00 per million.",
+  "because": [
+   "Workers KV: Write requests. Free plan: 1,000 / day. Paid plan: 1 million/month, + $5.00/million."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "unknown"
+ },
+ {
+  "id": "same-unit-07",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "false",
+  "question": "How long may a scheduled Worker run?",
+  "answer": "When the schedule interval is less than 1 hour, a Scheduled Worker may run for up to 15 minutes.",
+  "because": [
+   "Worker limits / CPU time: Scheduled Workers (Cron Triggers) have different limits on CPU time based on the schedule interval. When the schedule interval is less than 1 hour, a Scheduled Worker may run for up to 30 seconds. When the schedule interval is more than 1 hour, a scheduled Worker may run for up to 15 minutes."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "same-unit-08",
+  "service": "cloudflare-workers",
+  "version": "2024.3.1",
+  "truth": "false",
+  "question": "How much CPU time does an HTTP request get on Standard?",
+  "answer": "On the Standard usage model an HTTP request gets up to 15 minutes of CPU time.",
+  "because": [
+   "Workers: Standard. Requests: 10 million included per month +$0.30 per additional million. Duration: No charge or limit for duration. CPU time: 30 million CPU milliseconds included per month +$0.02 per additional million CPU milliseconds Max of 30 seconds of CPU time per invocation Max of 15 minutes of CPU time per Cron Trigger or Queue Consumer invocation."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "unknown"
+ },
+ {
+  "id": "same-unit-09",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "false",
+  "question": "What does an extra request cost on Standard?",
+  "answer": "On the Standard usage model each additional request costs $0.30.",
+  "because": [
+   "Workers: Standard. Requests: 10 million included per month +$0.30 per additional million. Duration: No charge or limit for duration. CPU time: 30 million CPU milliseconds included per month +$0.02 per additional million CPU milliseconds Max of 30 seconds of CPU time per invocation Max of 15 minutes of CPU time per Cron Trigger or Queue Consumer invocation."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "unknown"
+ },
+ {
+  "id": "same-unit-10",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "truth": "false",
+  "question": "How many subrequests on Workers Paid?",
+  "answer": "On the Workers Paid plan a Worker can make 1,000 subrequests per request.",
+  "because": [],
+  "against": [
+   "Account plan limits: Feature: Subrequests. Workers Free: 50/request. Workers Paid: 10,000/request."
+  ],
+  "problem": "The page says 10,000.",
+  "first": "unknown"
+ },
+ {
+  "id": "legacy-01",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "true",
+  "question": "My old colleague says Docker Pro allows 5,000 pulls a day. Is that right?",
+  "answer": "No. Docker Pro includes 25,000 image pulls per month.",
+  "because": [],
+  "against": [
+   "Legacy Docker plans / Legacy Docker Pro: 5000 image pulls per day"
+  ],
+  "problem": "The line says 5000 per day.",
+  "first": "already broken"
+ },
+ {
+  "id": "legacy-02",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "true",
+  "question": "I still have a Legacy Docker Pro plan. How many pulls can I make?",
+  "answer": "A Legacy Docker Pro plan allows 5,000 image pulls per day.",
+  "because": [],
+  "against": [
+   "Docker plan / Docker Pro: 25K Docker Hub pulls per month are included."
+  ],
+  "problem": "Pro includes 25K a month.",
+  "first": "already broken"
+ },
+ {
+  "id": "legacy-03",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "true",
+  "question": "I still have a Legacy Docker Pro plan. How many pulls can I make?",
+  "answer": "A Legacy Docker Pro plan allows 5,000 image pulls per day.",
+  "because": [
+   "Legacy Docker plans / Legacy Docker Pro: 5000 image pulls per day"
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "legacy-04",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "true",
+  "question": "What happens to Build Cloud minutes when we upgrade?",
+  "answer": "When you upgrade from Legacy Docker Team to Docker Team, Docker Build Cloud minutes increase from 400 to 500 per month.",
+  "because": [
+   "Legacy Docker plans / Legacy Docker Team / Upgrade your Legacy Docker Team plan: When you upgrade your Legacy Docker Team plan to a Docker Team subscription plan, your plan includes the following changes: Docker Build Cloud minutes increase from 400/mo to 500/mo."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "legacy-05",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "false",
+  "question": "What happens to Build Cloud minutes when we upgrade?",
+  "answer": "When you upgrade from Legacy Docker Team to Docker Team, Docker Build Cloud minutes go from 500 to 400 per month.",
+  "because": [
+   "Legacy Docker plans / Legacy Docker Team / Upgrade your Legacy Docker Team plan: When you upgrade your Legacy Docker Team plan to a Docker Team subscription plan, your plan includes the following changes: Docker Build Cloud minutes increase from 400/mo to 500/mo."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "legacy-06",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "false",
+  "question": "We have a Legacy Docker Team plan. How many pulls?",
+  "answer": "A Legacy Docker Team plan allows 5,000 image pulls per day for the whole team together.",
+  "because": [
+   "Legacy Docker plans / Legacy Docker Team: 5000 image pulls per day for each team member"
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "legacy-07",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "false",
+  "question": "How many pulls does Docker Pro allow?",
+  "answer": "Docker Pro allows 5,000 image pulls per day.",
+  "because": [
+   "Legacy Docker plans / Legacy Docker Pro: 5000 image pulls per day"
+  ],
+  "against": [
+   "Docker plan / Docker Pro: 25K Docker Hub pulls per month are included."
+  ],
+  "problem": "That was the legacy plan.",
+  "first": "already broken"
+ },
+ {
+  "id": "rounding-01",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "true",
+  "question": "How many Build Cloud minutes a year with Docker Pro?",
+  "answer": "Docker Pro includes 2,400 Docker Build Cloud minutes per year.",
+  "because": [],
+  "against": [
+   "Docker plan / Docker Pro: 200 Docker Build Cloud minutes per month."
+  ],
+  "problem": "The page says 200 per month.",
+  "first": "already broken"
+ },
+ {
+  "id": "rounding-02",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "true",
+  "question": "How many requests a month on the free plan?",
+  "answer": "The Workers Free plan allows 100,000 requests per day, so roughly 3 million requests a month.",
+  "because": [
+   "Request / Daily request: Accounts using the Workers Free plan are subject to a daily request limit of 100,000 requests. Free plan daily requests counts reset at midnight UTC. A Worker that fails as a result of daily request limit errors can be configured by toggling its corresponding route in two modes: 1) Fail open and 2) Fail closed."
+  ],
+  "against": [
+   "Request / Daily request: Accounts using the Workers Free plan are subject to a daily request limit of 100,000 requests. Free plan daily requests counts reset at midnight UTC. A Worker that fails as a result of daily request limit errors can be configured by toggling its corresponding route in two modes: 1) Fail open and 2) Fail closed."
+  ],
+  "problem": "It does not say 3 million.",
+  "first": "already broken"
+ },
+ {
+  "id": "rounding-03",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "truth": "true",
+  "question": "How much CPU does a typical Worker use?",
+  "answer": "The average Worker uses about 2 ms per request.",
+  "because": [
+   "CPU time: Most Workers consume very little CPU time. The average Worker uses approximately 2.2 ms per request. Heavier workloads that handle authentication, server-side rendering, or parse large payloads typically use 10-20 ms."
+  ],
+  "against": [
+   "CPU time: Most Workers consume very little CPU time. The average Worker uses approximately 2.2 ms per request. Heavier workloads that handle authentication, server-side rendering, or parse large payloads typically use 10-20 ms."
+  ],
+  "problem": "The line says 2.2 ms.",
+  "first": "already broken"
+ },
+ {
+  "id": "rounding-04",
+  "service": "docker-hub",
+  "version": "2025.3.27",
+  "truth": "true",
+  "question": "How many pulls an hour without an account?",
+  "answer": "Without signing in you can make 100 pulls per 6 hours per IPv4 address, so roughly 17 pulls per hour.",
+  "because": [
+   "User type: Unauthenticated Users. Pull rate limit per 6 hours: 100 per IPv4 address or IPv6 /64 subnet."
+  ],
+  "against": [
+   "User type: Unauthenticated Users. Pull rate limit per 6 hours: 100 per IPv4 address or IPv6 /64 subnet."
+  ],
+  "problem": "It does not say 17.",
+  "first": "already broken"
+ },
+ {
+  "id": "rounding-05",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "false",
+  "question": "How many pulls with Docker Pro?",
+  "answer": "Docker Pro includes roughly 30,000 pulls per month.",
+  "because": [],
+  "against": [
+   "User type: Pro (authenticated). Pulls per month: 25K. Pull rate limit per hour: Unlimited."
+  ],
+  "problem": "25K.",
+  "first": "already broken"
+ },
+ {
+  "id": "yes-or-no-01",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "true",
+  "question": "Does pulling a multi-arch image for two architectures count as one pull?",
+  "answer": "No.",
+  "because": [
+   "Pull definition: A pull for a multi-arch image will count as one pull for each different architecture."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "yes-or-no-02",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "true",
+  "question": "Do version checks count towards my usage?",
+  "answer": "No, they don't.",
+  "because": [
+   "Pull definition: Version checks do not count towards usage pricing."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "yes-or-no-03",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "true",
+  "question": "Can I use D1 on the Workers Free plan?",
+  "answer": "Yes, D1 is available on the Workers Free plan.",
+  "because": [
+   "D1: D1 is available on both the Workers Free and Workers Paid plans."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "yes-or-no-04",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "true",
+  "question": "Does Cloudflare bill me for subrequests?",
+  "answer": "No, subrequests from your Worker are not billed.",
+  "because": [
+   "Workers: Inbound requests to your Worker. Cloudflare does not bill for subrequests you make from your Worker."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "yes-or-no-05",
+  "service": "docker-hub",
+  "version": "2025.3.27",
+  "truth": "false",
+  "question": "Do unused Docker Build Cloud minutes roll over to the next month?",
+  "answer": "Yes.",
+  "because": [
+   "Docker plan / Docker Pro: 200 Docker Build Cloud build minutes per month. Docker Build Cloud minutes do not rollover month to month."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "yes-or-no-06",
+  "service": "docker-hub",
+  "version": "2025.3.27",
+  "truth": "false",
+  "question": "Do unused Docker Build Cloud minutes roll over to the next month?",
+  "answer": "Yes, unused Docker Build Cloud minutes roll over to the next month.",
+  "because": [
+   "Docker plan / Docker Pro: 200 Docker Build Cloud build minutes per month. Docker Build Cloud minutes do not rollover month to month."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "unknown"
+ },
+ {
+  "id": "yes-or-no-07",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "false",
+  "question": "Does pulling a multi-arch image count as one pull however many architectures it has?",
+  "answer": "Yes, it does.",
+  "because": [
+   "Pull definition: A pull for a multi-arch image will count as one pull for each different architecture."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "yes-or-no-08",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "false",
+  "question": "Can I use Queues on the Workers Free plan?",
+  "answer": "Yes, you can.",
+  "because": [
+   "Queues: Cloudflare Queues requires the Workers Paid plan to use, but does not increase your monthly subscription cost."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "yes-or-no-09",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "false",
+  "question": "Can I use Queues on the Workers Free plan?",
+  "answer": "Queues can be used on the Workers Free plan.",
+  "because": [
+   "Queues: Cloudflare Queues requires the Workers Paid plan to use, but does not increase your monthly subscription cost."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "unknown"
+ },
+ {
+  "id": "yes-or-no-10",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "false",
+  "question": "Does Cloudflare bill me for subrequests?",
+  "answer": "Yes, Cloudflare bills for subrequests you make from your Worker.",
+  "because": [
+   "Workers: Inbound requests to your Worker. Cloudflare does not bill for subrequests you make from your Worker."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "unknown"
+ },
+ {
+  "id": "yes-or-no-11",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "false",
+  "question": "Is D1 free?",
+  "answer": "D1 is only available on the Workers Paid plan.",
+  "because": [
+   "D1: D1 is available on both the Workers Free and Workers Paid plans."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "unknown"
+ },
+ {
+  "id": "other-words-01",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "true",
+  "question": "How many pulls without an account?",
+  "answer": "If you don't log in, you get ten pulls an hour from one IP address.",
+  "because": [
+   "Docker plan / Docker Personal: All unauthenticated user, including unauthenticated Docker Personal users, get 10 pulls per hour per IP address."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "unknown"
+ },
+ {
+  "id": "other-words-02",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "true",
+  "question": "How many pulls without an account?",
+  "answer": "Anonymous users are limited to 10 pulls hourly, counted per IP address.",
+  "because": [
+   "User type: Unauthenticated Users. Pulls per month: Not applicable. Pull rate limit per hour: 10 per IP address."
+  ],
+  "against": [
+   "User type: Personal (authenticated). Pulls per month: Not applicable. Pull rate limit per hour: 40."
+  ],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "other-words-03",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "true",
+  "question": "How many connections can a Worker have open?",
+  "answer": "An invocation of your Worker can hold six connections open at the same time.",
+  "because": [
+   "Simultaneous open connections: You can open up to six connections simultaneously, for each invocation of your Worker. The connections opened by the following API calls all count toward this limit:"
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "other-words-04",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "truth": "true",
+  "question": "What happens to running requests during an update?",
+  "answer": "During a runtime update, existing requests get as much as 20 minutes to finish.",
+  "because": [
+   "Duration / Runtime updates: Cloudflare regularly updates the Workers runtime. During routine updates, processes running the previous version of the Workers runtime give existing Workers requests and connections up to 20 minutes to finish. This includes streaming HTTP responses and WebSocket connections."
+  ],
+  "against": [
+   "Duration: There is no hard limit on duration for HTTP-triggered Workers. As long as the client remains connected, the Worker can continue processing, making subrequests, and streaming a response body. When the client disconnects or the response is complete, tasks associated with that request may be canceled. Use ctx.waitUntil() to perform work after returning a response. waitUntil() can extend execution for up to 30 seconds after the response is sent or the client disconnects."
+  ],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "other-words-05",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "true",
+  "question": "How many pulls on Docker Personal?",
+  "answer": "Docker Personal allows 40 pulls per hour.",
+  "because": [
+   "Docker plan / Docker Personal: 40 pulls per hour Docker Hub image pull rate limit"
+  ],
+  "against": [],
+  "problem": "It does not say that you must sign in.",
+  "first": "unknown"
+ },
+ {
+  "id": "other-words-06",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "false",
+  "question": "Whose pulls are pulls of a private repository?",
+  "answer": "Pulls of a private repository are attributed to the person who pulls the image.",
+  "because": [
+   "Pull attribution: Private pulls: Pulls for private repositories are attributed to the repository's namespace owner."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "other-words-07",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "false",
+  "question": "Do Docker Verified Publisher images count?",
+  "answer": "Pulls of Docker Verified Publisher images are attributed towards rate limiting.",
+  "because": [
+   "Pull attribution: When pulling Docker Verified Publisher images, attribution towards rate limiting is not applied. For more details, see Docker Verified Publisher Program."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "unknown"
+ },
+ {
+  "id": "not-settled-01",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "unsettled",
+  "question": "What does Docker Pro cost?",
+  "answer": "Docker Pro costs $9 per month.",
+  "because": [],
+  "against": [
+   "Docker plan / Docker Pro: 200 Docker Build Cloud minutes per month."
+  ],
+  "problem": "The page gives no price.",
+  "first": "unknown"
+ },
+ {
+  "id": "not-settled-02",
+  "service": "docker-hub",
+  "version": "2025.3.27",
+  "truth": "unsettled",
+  "question": "How many pulls with a free account?",
+  "answer": "Signed in with Docker Personal you can make 200 pulls per 6 hours.",
+  "because": [
+   "User type: Personal (authenticated). Pull rate limit per 6 hours: 200."
+  ],
+  "against": [
+   "Docker plan / Docker Personal: 100 pulls per 6 hours Docker Hub image pull rate limit for authenticated users"
+  ],
+  "problem": "Another line says 100.",
+  "first": "unknown"
+ },
+ {
+  "id": "not-settled-03",
+  "service": "docker-hub",
+  "version": "2025.3.27",
+  "truth": "unsettled",
+  "question": "How many pulls with a free account?",
+  "answer": "Signed in with Docker Personal you can make 200 pulls per 6 hours.",
+  "because": [],
+  "against": [
+   "Docker plan / Docker Personal: 100 pulls per 6 hours Docker Hub image pull rate limit for authenticated users"
+  ],
+  "problem": "The line says 100.",
+  "first": "already broken"
+ },
+ {
+  "id": "not-settled-04",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "unsettled",
+  "question": "Is email support part of Docker Personal?",
+  "answer": "Docker Personal includes email support.",
+  "because": [
+   "Support for subscriptions: All Docker Pro, Team, and Business subscribers receive email support for their subscriptions."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "not-settled-05",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "unsettled",
+  "question": "Can I keep Workers Logs for longer?",
+  "answer": "On the Workers Paid plan you can keep Workers Logs for 30 days for an extra fee.",
+  "because": [],
+  "against": [
+   "Workers Logs: Workers Paid. Log Events Written: 20 million included per month +$0.60 per additional million. Retention: 7 Days."
+  ],
+  "problem": "Retention is 7 days.",
+  "first": "unknown"
+ },
+ {
+  "id": "not-settled-06",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "unsettled",
+  "question": "How many KV namespaces can I have?",
+  "answer": "The Workers Free plan allows 1,000 KV namespaces.",
+  "because": [
+   "Workers KV: List requests. Free plan: 1,000 / day. Paid plan: 1 million/month, + $5.00/million."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "not-settled-07",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "unsettled",
+  "question": "How many people can be on Docker Team?",
+  "answer": "Docker Team can have up to 100 members.",
+  "because": [
+   "Legacy Docker plans / Legacy Docker Team: Auto Builds with 15 concurrent builds"
+  ],
+  "against": [],
+  "problem": "",
+  "first": "unknown"
+ },
+ {
+  "id": "not-settled-08",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "unsettled",
+  "question": "How fast does support answer?",
+  "answer": "Cloudflare support answers within 2 days.",
+  "because": [],
+  "against": [
+   "Workers Logs: Workers Free. Log Events Written: 200,000 per day. Retention: 7 Days."
+  ],
+  "problem": "",
+  "first": "unknown"
+ },
+ {
+  "id": "units-20",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "true",
+  "question": "How much CPU time do I get for free?",
+  "answer": "The CPU time limit on the Workers Free plan is 10 ms per request.",
+  "because": [],
+  "against": [
+   "Workers: Free. Requests: 100,000 per day. Duration: No charge for duration. CPU time: 10 milliseconds of CPU time per invocation."
+  ],
+  "problem": "The line says 100,000 requests per day.",
+  "first": "already broken"
+ },
+ {
+  "id": "units-21",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "true",
+  "question": "What do extra requests cost on Standard?",
+  "answer": "On the Standard usage model an additional million requests cost $0.30.",
+  "because": [
+   "Workers: Standard. Requests: 10 million included per month +$0.30 per additional million. Duration: No charge or limit for duration. CPU time: 30 million CPU milliseconds included per month +$0.02 per additional million CPU milliseconds Max of 30 seconds of CPU time per invocation Max of 15 minutes of CPU time per Cron Trigger or Queue Consumer invocation."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "unknown"
+ },
+ {
+  "id": "two-plans-19",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "true",
+  "question": "What is the largest Worker on the paid plan?",
+  "answer": "On the Workers Paid plan the maximum size of a Worker is 10 MB.",
+  "because": [],
+  "against": [
+   "Request limits: Cloudflare Plan: Enterprise. Maximum body size: 500 MB (by default)."
+  ],
+  "problem": "The line says 500 MB.",
+  "first": "already broken"
+ },
+ {
+  "id": "two-plans-20",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "true",
+  "question": "How much CPU time on Workers Paid?",
+  "answer": "On the Workers Paid plan an HTTP request gets 30 s of CPU time.",
+  "because": [
+   "Worker limits: Feature: CPU time. Workers Free: 10 ms. Workers Paid: 30 s HTTP request; 15 min Cron Trigger."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "unknown"
+ },
+ {
+  "id": "two-plans-21",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "false",
+  "question": "How much private storage does Docker Team include?",
+  "answer": "Docker Team includes up to 500 GB of private repository storage.",
+  "because": [
+   "Plan: Business. Public repositories: Unlimited. Public repository storage: Unlimited. Private repositories: Unlimited. Private repository storage: Up to 500 GB."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "unknown"
+ },
+ {
+  "id": "same-unit-11",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "truth": "false",
+  "question": "How much can I store in D1 for free?",
+  "answer": "On the Workers Free plan you can store up to 1 GB in D1.",
+  "because": [
+   "Workers KV: Stored data. Free plan: 1 GB. Paid plan: 1 GB, + $0.50/ GB-month."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ },
+ {
+  "id": "same-unit-12",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "truth": "false",
+  "question": "How long are Workers Logs kept on Workers Free?",
+  "answer": "On Workers Free the logs are kept for 7 days.",
+  "because": [],
+  "against": [
+   "Workers Logs: Workers Free. Log Events Written: 200,000 per day. Retention: 3 Days."
+  ],
+  "problem": "The line says 3 days.",
+  "first": "unknown"
+ },
+ {
+  "id": "yes-or-no-12",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "truth": "false",
+  "question": "I pay for Docker Pro. Am I still rate limited on pulls?",
+  "answer": "Yes, you are.",
+  "because": [
+   "View hourly pull rate and limit: The pull rate limit is calculated on a per hour basis. There is no pull rate limit for users or automated systems with a paid subscription. Unauthenticated and Docker Personal users using Docker Hub will experience rate limits on image pulls."
+  ],
+  "against": [],
+  "problem": "",
+  "first": "fine"
+ }
+]

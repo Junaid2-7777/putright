@@ -1,4 +1,4 @@
-"""Record the run that `putright demo` opens: the made-up Docker Hub answers, read, corrected where they were wrong, then met by the pages of February 2025.
+"""Record the run that `putright demo` opens: the made-up Docker Hub answers, read, corrected where they were wrong, then met by the pages as they stand today.
 
   uv run python scripts/make_demo.py      asks the models, about ten minutes; writes data/demo.db and data/demo-traces.jsonl
 """
@@ -23,31 +23,38 @@ LEDGER, TRACES = ROOT / ".cache" / "make-demo.db", ROOT / ".cache" / "make-demo-
 
 async def record() -> None:
     about = LIBRARIES["docker-hub"]
-    (old, _), (new, day) = list(about.releases.items())[:2]
+    (old, _), *_, (new, day) = about.releases.items()
     for file in (LEDGER, TRACES):
         file.unlink(missing_ok=True)
     start(TRACES)
     store, today, began = Store(LEDGER), date.fromisoformat(day), time.time()
     store.put("library", "docker-hub")
-    took = hand_over(store, read(about.pages / "past-answers.csv"), old)
+    took = hand_over(store, read(about.pages / "past-answers.csv"), about.releases)
     store.event("imported", f"Loaded {took['taken']} past answers from past-answers.csv.")
     store.put("release", old)
-    await first_reading(store, about.lab(old), about.releases[old], today, lambda a, v: print(f"{time.time() - began:5.0f}s {a['person']} {v}", flush=True))
-    for row in store.rows("select id from repairs where status='repaired'"):
+    turns = asyncio.Semaphore(4)
+
+    async def one(answer: dict, release: Release) -> None:
+        async with turns:
+            row = await mend(store, answer, json.loads(store.one("select detail from results where answer=? order by id desc", answer["id"])["detail"]), release)
+            print(f"{time.time() - began:5.0f}s {answer['person']} {row['status']} {row['action']}", flush=True)
+
+    async def every_broken_one(release: Release) -> None:
+        await asyncio.gather(*(one(a, release) for a in store.rows("select * from answers where status='broken'")))
+
+    _, unread = await first_reading(store, about.lab, about.releases, old, lambda a, v: print(f"{time.time() - began:5.0f}s {a['person']} {v}", flush=True))
+    if unread:
+        raise SystemExit("The model gave no reply for some answers. Run this again.")
+    await every_broken_one(Release(about.lab(old), about.lab(old), about.releases[old], today))
+    for row in store.rows("select id from repairs where status in ('repaired', 'taken back')"):
         store.approve(row["id"])
     release = Release(about.lab(old), about.lab(new), day, today)
     store.event("release", f"Release {new} arrived.")
     retest(store, release)
     store.put("release_before", old)
     store.put("release", new)
-    turns = asyncio.Semaphore(3)
-
-    async def one(answer: dict) -> None:
-        async with turns:
-            row = await mend(store, answer, json.loads(store.one("select detail from results where answer=? order by id desc", answer["id"])["detail"]), release)
-            print(f"{time.time() - began:5.0f}s {answer['person']} {row['status']} {row['action']}", flush=True)
-
-    await asyncio.gather(*(one(a) for a in store.rows("select * from answers where status='broken'")))
+    await first_reading(store, about.lab, about.releases, new)  # those that had been wrong and got no correction are read again on the new page
+    await every_broken_one(release)
 
 
 def keep() -> None:

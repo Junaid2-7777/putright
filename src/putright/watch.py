@@ -5,23 +5,28 @@ Only the pages that came back are replaced, so a page that is down for an hour n
 """
 from __future__ import annotations
 
+import ipaddress
 import json
 import re
 import shutil
+import socket
+import time
 from dataclasses import dataclass
 from datetime import date
-from html.parser import HTMLParser
 from pathlib import Path
+from threading import Thread
 
-from .pages import Pages, _read, day_of, service
+import httpx
 
-LARGEST, LEAST_SHARE = 5_000_000, 0.5
-SKIP = {"script", "style", "nav", "header", "footer", "aside", "noscript", "svg", "button", "form", "template", "iframe", "select"}
-BLOCKS = {"p", "div", "section", "ul", "ol", "table", "blockquote", "dl", "dt", "dd", "figure", "main", "article", "details", "summary"}
+from .pages import Pages, _cut, _read, day_of, markdown, service
+
+LARGEST, SECONDS, HOPS = 5_000_000, 30, 5  # what one page may take: bytes, time in all, and addresses it may send us on to
+NAT64 = ipaddress.ip_network("64:ff9b::/96")
+LEAST_SHARE, LEAST_KEPT = 0.5, 0.1  # a page with fewer statements than half, or that keeps fewer than a tenth of the old ones, waits for a person
 
 
 class TooShort(Exception):
-    """The page came back with far less on it. It may be a fault, or a page that was cleaned up."""
+    """The page came back with far less on it, or with other things. It may be a fault, or a page that was written anew."""
 
 
 class NoPage(Exception):
@@ -34,95 +39,75 @@ class Look:
     gone: int
     new: int
     failed: dict[str, str]  # {file: why its page could not be read}
-    short: tuple[str, ...] = ()  # those that came back much shorter. A person may say that this is right
-
-
-class _Markdown(HTMLParser):
-    """Headings, paragraphs, bullets and tables of the main part of a page. Everything else on it is furniture."""
-
-    def __init__(self, inside: str):
-        super().__init__(convert_charrefs=True)
-        self.inside, self.depth, self.skipped, self.out, self.row, self.cell, self.columns = inside, 0, 0, [], None, None, 0
-
-    def handle_starttag(self, tag: str, attrs: list) -> None:
-        if tag == self.inside:
-            self.depth += 1
-        if tag in SKIP:
-            self.skipped += 1
-        if not self.depth or self.skipped:
-            return
-        if re.fullmatch(r"h[1-6]", tag):
-            self.out.append(f"\n\n{'#' * int(tag[1])} ")
-        elif tag == "li":
-            self.out.append("\n\n- ")
-        elif tag == "tr":
-            self.row = []
-        elif tag in ("td", "th"):
-            self.cell = []
-        elif tag == "table":
-            self.columns = 0
-        if tag in BLOCKS and self.cell is None and not (tag in ("p", "div") and self.out and self.out[-1].endswith("- ")):
-            self.out.append("\n\n")
-        elif tag == "br":
-            self.write(" ")
-
-    def handle_endtag(self, tag: str) -> None:
-        if tag == self.inside:
-            self.depth -= 1
-        if tag in SKIP:
-            self.skipped = max(0, self.skipped - 1)
-        elif not self.depth or self.skipped:
-            return
-        elif tag in ("td", "th") and self.cell is not None and self.row is not None:
-            self.row.append(re.sub(r"\s+", " ", "".join(self.cell)).strip().replace("|", "/"))
-            self.cell = None
-        elif tag == "tr" and self.row:
-            self.out.append(f"{'' if self.columns else chr(10)}\n| {' | '.join(self.row)} |" + ("" if self.columns else "\n|" + "---|" * len(self.row)))
-            self.columns, self.row = len(self.row), None
-        elif re.fullmatch(r"h[1-6]|li|table|p", tag) and self.cell is None:
-            self.out.append("\n\n")
-
-    def handle_data(self, data: str) -> None:
-        if self.depth and not self.skipped:
-            self.write(data)
-
-    def write(self, text: str) -> None:
-        if self.cell is not None:
-            self.cell.append(text)
-        elif text.strip() or (self.out and not self.out[-1].endswith(("\n", " "))):
-            self.out.append(re.sub(r"\s+", " ", text))
-
-
-def markdown(html: str) -> str:
-    inside = next((t for t in ("main", "article", "body") if re.search(rf"<{t}[\s>]", html, re.I)), "html")
-    parser = _Markdown(inside)
-    parser.feed(html)
-    return re.sub(r"\n{3,}", "\n\n", "".join(parser.out)).strip() + "\n"
+    short: tuple[str, ...] = ()  # those that came back much shorter, or with almost nothing they said before. A person may say that this is right
 
 
 def fetch(url: str) -> str:
-    import httpx
+    """The page at a public address, as Markdown. It never takes longer than SECONDS, however slowly the other side sends."""
+    said: list[str | Exception] = []
+    with httpx.Client(timeout=20, trust_env=False, verify=httpx.create_ssl_context(), headers={"accept": "text/markdown, text/html;q=0.8, text/plain;q=0.5", "user-agent": "putright"}) as web:
 
-    if not url.startswith(("https://", "http://")):
-        raise NoPage("The address must start with https://")
-    try:
-        with httpx.stream("GET", url, follow_redirects=True, timeout=20, headers={"accept": "text/markdown, text/html;q=0.8, text/plain;q=0.5", "user-agent": "putright"}) as reply:
+        def read() -> None:
+            try:
+                said.append(_download(web, url))
+            except Exception as error:
+                said.append(error)
+
+        reader = Thread(target=read, daemon=True)
+        reader.start()
+        reader.join(SECONDS)
+        late = not said  # leaving this block closes the connection, and the reader then ends with an error
+    if late:
+        raise NoPage(f"The page took longer than {SECONDS} seconds.")
+    if isinstance(said[0], (httpx.HTTPError, httpx.InvalidURL, OSError, UnicodeError)):
+        raise NoPage(f"The page could not be reached: {type(said[0]).__name__}.") from said[0]
+    if isinstance(said[0], Exception):
+        raise said[0]
+    return said[0]
+
+
+def _download(web: httpx.Client, address: str) -> str:
+    until = time.monotonic() + SECONDS
+    for _ in range(HOPS + 1):
+        url = httpx.URL(address)
+        if url.scheme not in ("https", "http") or not url.host:
+            raise NoPage("The address must start with https://")
+        # We connect to the very number that was checked, so the name cannot mean another machine a moment later.
+        there = url.copy_with(host=_public(url.host, url.port or (443 if url.scheme == "https" else 80)))
+        with web.stream("GET", there, headers={"host": url.netloc.decode()}, extensions={"sni_hostname": url.host}) as reply:
+            if reply.has_redirect_location:
+                address = str(url.join(reply.headers["location"]))
+                continue
             if reply.status_code != 200:
                 raise NoPage(f"The page answered with {reply.status_code}.")
-            body = b""
+            body = bytearray()
             for part in reply.iter_bytes():
                 body += part
                 if len(body) > LARGEST:
                     raise NoPage("The page is larger than 5 MB.")
-            text, kind = body.decode(reply.encoding or "utf-8", errors="replace"), reply.headers.get("content-type", "")
-    except httpx.HTTPError as error:
-        raise NoPage(f"The page could not be reached: {type(error).__name__}.") from error
-    return markdown(text) if "html" in kind or re.match(r"\s*<(?:!doctype|html)", text, re.I) else text
+                if time.monotonic() > until:
+                    raise NoPage(f"The page took longer than {SECONDS} seconds.")
+            text = body.decode(reply.encoding or "utf-8", errors="replace")
+            return markdown(text) if "html" in reply.headers.get("content-type", "") or re.match(r"\s*<(?:!doctype|html)", text, re.I) else text
+    raise NoPage(f"The page sent us on more than {HOPS} times.")
+
+
+def _public(host: str, port: int) -> str:
+    """The number behind a name. Pages of a service are public, so an address inside this computer or this network is refused."""
+    numbers = [found[4][0].split("%")[0] for found in socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)]
+    for number in numbers:
+        address = ipaddress.ip_address(number)
+        inside = [address]  # some IPv6 numbers carry an IPv4 number, and lead there
+        if address.version == 6:
+            inside += filter(None, (address.ipv4_mapped, address.sixtofour, ipaddress.ip_address(address.packed[-4:]) if address in NAT64 else None))
+        if any(not one.is_global or one.is_multicast for one in inside):
+            raise NoPage("The address leads to this computer or to a private network, so it was not read.")
+    return min(numbers, key=lambda number: ":" in number)  # not every network carries IPv6
 
 
 def look(folder: Path, today: date, get=fetch, again: bool = False, accept: tuple[str, ...] = ()) -> Look:
     """Read every source once. Keeps a folder named after today only if a statement went or came.
-    again: today's version is not in use yet, so it may be made anew. accept: files that a person says are right although they got much shorter."""
+    again: today's version is not in use yet, so it may be made anew. accept: files that a person says are right although they got much shorter or say other things."""
     sources = json.loads((folder / "service.json").read_text(encoding="utf-8")).get("sources", {})
     if not sources:
         raise NoPage("service.json names no sources.")
@@ -144,14 +129,16 @@ def look(folder: Path, today: date, get=fetch, again: bool = False, accept: tupl
                 raise NoPage(f"{name!r} is not a plain file name that ends in .md.")
             try:
                 text = get(url)
-                had = _count(draft / name)
+                had = _said(draft / name)
                 (draft / name).write_text(text, encoding="utf-8", newline="\n")
                 _read.cache_clear()
-                if (has := _count(draft / name)) < 1:
+                if not (has := _said(draft / name)):
                     raise NoPage("The page came back with nothing on it.")
-                if has < had * LEAST_SHARE and name not in accept:
+                shorter, other = len(has) < len(had) * LEAST_SHARE, len(had) >= 3 and len(has & had) < len(had) * LEAST_KEPT
+                if (shorter or other) and name not in accept:
                     short.append(name)
-                    raise TooShort(f"The page came back with {has} statements where it had {had}. That can be a fault, so a person has to say that it is right.")
+                    what = f"with {len(has)} statements where it had {len(had)}" if shorter else f"with {len(has & had)} of the {len(had)} statements it had"
+                    raise TooShort(f"The page came back {what}. That can be a fault, so a person has to say that it is right.")
             except (NoPage, TooShort) as problem:
                 failed[name] = str(problem)
                 if (old_folder / name).exists():
@@ -170,7 +157,6 @@ def look(folder: Path, today: date, get=fetch, again: bool = False, accept: tupl
         _read.cache_clear()
 
 
-def _count(file: Path) -> int:
-    from .pages import _cut
-
-    return len(_cut(file.read_text(encoding="utf-8"), file.parent)) if file.exists() else 0
+def _said(file: Path) -> set[str]:
+    """What a page says, whatever its headings are called."""
+    return {s.text for s in _cut(file.read_text(encoding="utf-8"), file.parent)} if file.exists() else set()

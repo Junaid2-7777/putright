@@ -1,8 +1,10 @@
 """Answers without code: pages cut into statements, the gate that holds no model, and the loop from question to correction."""
 import asyncio
 import json
+import sys
 import time
 from datetime import date
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -13,7 +15,7 @@ from putright import facts, tie, web
 from putright.fact_gate import Names, clash, too_early
 from putright.fact_gate import loose as gate
 from putright.facts import Marks, answer_in, closest, state, told
-from putright.libraries import LIBRARIES
+from putright.libraries import LIBRARIES, from_pages
 from putright.pages import Pages, _cut, service
 
 DOCKER = LIBRARIES["docker-hub"].names
@@ -145,6 +147,20 @@ def test_the_answer_can_be_read_back_out_of_its_message():
     assert answer_in(first) == "The limit is 40 per hour.\n\nIt counts per address."
     said = facts.Said(facts.Stated(answer="The limit is 200 per 6 hours.", because=[1], changed="It was 40 per hour."), lines, None, [], 1, 1)
     assert answer_in(facts.corrected(said, lines, "1 May 2025", "1 June 2025")) == "The limit is 200 per 6 hours."
+    assert answer_in(facts.corrected(said, lines, "1 May 2025", "1 June 2025", earlier="told")) == "The limit is 200 per 6 hours."
+
+
+def test_a_second_correction_does_not_blame_the_first_answer():
+    lines = [{"page": "Limits", "under": "Limits", "text": ROW}]
+    said = facts.Said(facts.Stated(answer="The limit is 200 per 6 hours.", because=[1], changed="It was 40 per hour."), lines, None, [], 1, 1)
+    told_before = facts.corrected(said, lines, "1 May 2025", "1 June 2025", earlier="told")
+    assert told_before.startswith("On 1 May 2025 I gave you an answer, and later I corrected it. That correction is out of date.") and "When I corrected it, it said:" in told_before
+    assert "When I answered" not in facts.corrected(said, lines, "1 May 2025", "1 June 2025", earlier="quiet")
+    assert "later I corrected it" in facts.withdrawn("Old.", lines, "1 May 2025", "1 June 2025", earlier="told") and "It stood on this" not in facts.withdrawn("Old.", lines, "1 May 2025", "1 June 2025", earlier="quiet")
+
+
+def test_a_line_from_a_page_without_a_name_starts_with_its_heading():
+    assert facts.quoted([{"page": "", "under": "Pulls", "text": "Ten."}, {"page": "", "under": "", "text": "Two."}]) == "> Pulls: Ten.\n>\n> Two."
 
 
 def script(monkeypatch, *calls, marks=None):
@@ -182,6 +198,20 @@ def test_pages_that_contradict_each_other_go_to_a_person(monkeypatch, pages):
     script(monkeypatch, ("search", {"words": "free pulls"}), ("stated", FREE), marks=Marks(supported=True, answers_it=True, contradiction="One line says 40, another says 50."))
     said = asyncio.run(state("How many pulls are free?", pages[0]))
     assert "disagree" in said.result.reason and said.lines == []
+
+
+def test_an_answer_the_page_no_longer_settles_is_taken_back(monkeypatch, pages):
+    """Fixed words, the old answer and the line that is gone. What the agent says about it goes to the operator only."""
+    gone = [{"page": "Limits", "under": "Pulls", "text": "The Free plan allows 40 pulls per hour."}]
+    answer, check = {"question": "How many pulls are free?", "body": FREE["answer"]}, {"lines": gone}
+    fix = lambda: asyncio.run(facts.correct(answer, check, gone, pages[1], "1 May 2025", "1 June 2025"))  # noqa: E731
+    asked = script(monkeypatch, ("cannot_say", {"off_topic": False, "reason": "No idea."}), ("search", {"words": "free pulls"}), ("cannot_say", {"off_topic": False, "reason": "Ask 12 unicorns."}))
+    row = fix()
+    assert row["status"] == "taken back" and len(asked) == 3, "it has to look before it gives up"
+    assert "> The Free plan allows 40 pulls per hour." in row["message"] and "I have no better answer" in row["message"] and "unicorn" not in row["message"]
+    assert row["reason"] == "Ask 12 unicorns." and row["proof"]["lines"] == []
+    script(monkeypatch, ("search", {"words": "free pulls"}), ("stated", FREE), marks=Marks(supported=True, answers_it=True, contradiction="One line says 40, another says 50."))
+    assert fix()["status"] == "needs a person", "two lines that disagree are for a person to settle"
 
 
 def test_the_search_finds_the_row(pages):
@@ -323,6 +353,30 @@ def test_a_right_answer_is_never_called_wrong(monkeypatch):
     assert asyncio.run(tie.tie("My limit?", "With a free Docker Personal account you can make 100 pulls every 6 hours.", pages))[0] == tie.WRONG
 
 
+def test_nobody_is_told_about_a_change_that_is_not_theirs(monkeypatch):
+    """The page dropped the names of old plans. The limit this person asked about stayed 400 ms, and an apology would only confuse them."""
+    asked = []
+
+    def says(matters):
+        async def reply(*_):
+            asked.append(1)
+            return None if matters is None else facts.Compared(matters=matters, why="The limit is still 400 ms.")
+        monkeypatch.setattr(facts, "_ask", reply)
+
+    pages, line = LIBRARIES["docker-hub"].lab("2025.1.21"), lambda text: [{"page": "limits.md", "under": "Limits", "text": text}]  # noqa: E731
+    same = lambda old, new, text: asyncio.run(facts.nothing_changes("How many pulls do I get on Docker Personal?", old, new, line(text), pages))  # noqa: E731
+    old, now = "Docker Personal allows 40 pulls per hour, on old and new plans.", "Docker Personal allows 40 pulls per hour."
+    says(False)
+    assert same(old, now, PERSONAL) == "The limit is still 400 ms."
+    says(True)
+    assert same(old, now, PERSONAL) == ""
+    says(None)
+    assert same(old, now, PERSONAL) == "", "without an opinion the person is told"
+    asked.clear()
+    says(False)
+    assert same("Docker Personal allows 100 pulls per hour.", now, PERSONAL) == "" and not asked, "another number always matters, whatever a model says"
+
+
 def test_a_page_is_cut_as_people_read_it(tmp_path):
     page = """# Limits {#limits}
 
@@ -369,3 +423,80 @@ def test_a_number_that_holds_only_from_a_later_day_says_so():
     assert say("Signed in with a free Docker Personal account, you can pull 100 images per hour from April 1, 2025.") == []
     assert say("Signed in with a free Docker Personal account, you can pull 100 images per hour.", date(2025, 4, 1)) == []
     assert say("Docker Pro includes 200 Docker Build Cloud minutes per month.") == []
+
+
+def test_no_known_true_answer_is_called_wrong_from_the_start():
+    """The mistake that would hurt most: an apology for something that was right. These attempts were written to provoke it."""
+    path = Path(__file__).parents[1]
+    sys.path.insert(0, str(path / "scripts"))
+    from attack_past import verdicts
+
+    attempts = json.loads((path / "data" / "past-attacks.json").read_text(encoding="utf-8"))
+    found = verdicts(attempts)
+    assert [a["id"] for a in attempts if a["truth"] != "false" and found[a["id"]][0] == tie.WRONG] == []
+    assert sum(a["truth"] == "false" and found[a["id"]][0] == tie.FINE for a in attempts) <= 3
+    fresh = json.loads((path / "data" / "past-attacks-fresh.json").read_text(encoding="utf-8"))
+    found = verdicts(fresh)
+    assert [a["id"] for a in fresh if (a["truth"], found[a["id"]][0]) in (("true", tie.WRONG), ("unsettled", tie.WRONG), ("unsettled", tie.FINE))] == []
+
+
+def test_true_answers_in_other_words_pass_the_gate():
+    data = Path(__file__).parents[1] / "data"
+    names = {"docker-hub": DOCKER, "cloudflare-workers": from_pages(data / "pages" / "cloudflare-workers").names}
+    fresh = json.loads((data / "fact-attacks-fresh.json").read_text(encoding="utf-8"))
+    refused = {a["id"] for a in fresh if gate(a["answer"], a["because"], a["question"], names[a["service"]])}
+    assert refused & {a["id"] for a in fresh if a["fit"]} == {"N09"}, "N09 quotes a worked example, which is no limit"
+    assert len(refused - {"N09"}) >= 27
+
+
+def test_a_date_in_another_form_is_the_same_day():
+    line = "Starting April 1, 2025: Docker Personal accounts get 100 pulls per hour."
+    for said in ("1 Apr 2025", "2025-04-01", "April 1st, 2025"):
+        assert not too_early(f"From {said}, Docker Personal accounts get 100 pulls per hour.", [line], date(2025, 2, 22), "", DOCKER)
+    assert too_early("Docker Personal accounts get 100 pulls per hour.", [line], date(2025, 2, 22), "", DOCKER)
+
+
+def test_a_price_for_a_million_is_not_the_price_of_one():
+    line = "Standard: $0.30 per additional million requests"
+    assert gate("Each additional request costs $0.30.", [line], "", Names(counted=(("request", "requests?"),)))
+    assert not gate("Each additional million requests costs $0.30.", [line], "", Names(counted=(("request", "requests?"),)))
+
+
+CLOUD = Names(brand=("Cloudflare", "Workers"), plans=("Workers Free", "Workers Paid", "Free", "Paid", "Bundled", "Unbound"), paid=("Workers Paid", "Paid", "Bundled", "Unbound"), free="Workers Free", counted=(("request", "requests?"), ("subrequest", "subrequests?"), ("environment variable", "environment variables?|variables?"), ("Cron Trigger", "cron triggers?")))
+SUBREQUESTS = "Limits: Feature: Subrequests. Workers Free: 50/request. Workers Paid (Bundled, Unbound): 50/request (Bundled), 1000/request (Unbound)."
+TRIGGERS = "Limits: Feature: Number of Cron Triggers per account. Workers Free: 5. Workers Paid (Bundled, Unbound): 250."
+
+
+@pytest.mark.parametrize("answer, line", [
+    ("You can create up to 250 Cron Triggers per account on Workers Paid.", TRIGGERS),
+    ("On Unbound a Worker can make 1,000 subrequests per request.", SUBREQUESTS),
+    ("The paid plan includes 10 million read requests per month. Above that you pay $0.50 per million.", "KV: Read requests. Free plan: 100,000 / day. Paid plan: 10 million/month, + $0.50/million."),
+    ("On Workers Paid the first 50 million queried vector dimensions per month are included. After that it is $0.040 per million.", "Vectorize: Total queried vector dimensions. Workers Paid: First 50 million queried vector dimensions / month included + $0.040 per million."),
+])  # fmt: skip
+def test_a_bare_number_in_a_table_has_the_unit_of_its_row(answer, line):
+    assert gate(answer, [line], "", CLOUD) == []
+
+
+@pytest.mark.parametrize("answer, line", [
+    ("You can create up to 250 Cron Triggers per account on Workers Free.", TRIGGERS),
+    ("On the Workers Paid plan a Worker can make 50 subrequests per request.", SUBREQUESTS),
+    ("On Unbound the price is $0.40 per million.", "Unbound: $0.040 per million."),
+])  # fmt: skip
+def test_the_row_does_not_lend_its_unit_to_another_plan(answer, line):
+    assert gate(answer, [line], "", CLOUD)
+
+
+@pytest.mark.parametrize("answer, wrong", [
+    ("On the Workers Free plan a Worker can have up to 128 environment variables.", True),
+    ("On the Workers Free plan a Worker can have up to 64 environment variables.", False),
+    ("On the Workers Paid plan a Worker can have up to 128 environment variables.", False),
+])  # fmt: skip
+def test_two_plans_in_one_sentence_are_two_facts(answer, wrong):
+    line = "The maximum number of environment variables for a Worker is 128 variables on the Workers Paid plan, and 64 variables on the Workers Free plan."
+    assert clash(answer, [line], "", CLOUD, [line]) is wrong
+
+
+def test_things_the_service_never_named_are_still_counted():
+    line = "All paid Workers accounts are limited to a maximum of 500 Workers at any given time. Free Workers accounts are limited to a maximum of 100 Workers at any given time."
+    assert clash("A paid Workers account can have up to 1,000 Workers at any given time.", [line], "", CLOUD, [line])
+    assert not clash("A paid Workers account can have up to 500 Workers at any given time.", [line], "", CLOUD, [line])

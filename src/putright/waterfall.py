@@ -1,6 +1,7 @@
 """The recorded trace of one answer, for the desk: every model call, tool call, gate decision and score, as Future AGI's tracer wrote it down."""
 from __future__ import annotations
 
+import contextlib
 import json
 import re
 from collections.abc import Iterator
@@ -10,10 +11,13 @@ from pathlib import Path
 NAMES = {"ChatCompletion": "Model call", "AsyncChatCompletion": "Model call"}
 
 
-def _lines(files: list[Path], words: list[str]) -> Iterator[str]:
+def _spans(files: list[Path], words: list[str]) -> Iterator[dict]:
     for path in files:
         with path.open(encoding="utf-8", errors="replace") as file:
-            yield from (line for line in file if any(w in line for w in words))
+            for line in file:
+                if any(w in line for w in words):
+                    with contextlib.suppress(ValueError):  # a line may be half written, because the power went or because it is being written now
+                        yield json.loads(line)
 
 
 def _seconds(moment: str) -> float:
@@ -34,13 +38,11 @@ def waterfall(answer: str, traces: Path, most: int = 6) -> list[dict]:
         return []
     files = [f for f in [*sorted(traces.parent.glob(f"{traces.stem}-[0-9]*{traces.suffix}"))[-2:], traces] if f.exists()]
     runs: dict[str, list[dict]] = {}
-    for line in _lines(files, [f'"session.id": "{answer}"']):
-        span = json.loads(line)
+    for span in _spans(files, [f'"session.id": "{answer}"']):
         if span["attributes"].get("session.id") == answer:
             runs.setdefault(span["context"]["trace_id"], [])
     runs = dict(list(runs.items())[-most:])
-    for line in _lines(files, list(runs)) if runs else ():
-        span = json.loads(line)
+    for span in _spans(files, list(runs)) if runs else ():
         if span["context"]["trace_id"] in runs:
             runs[span["context"]["trace_id"]].append(span)
     return [_run(spans) for spans in sorted(runs.values(), key=lambda spans: min(s["start_time"] for s in spans))]

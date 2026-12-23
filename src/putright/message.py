@@ -10,8 +10,13 @@ if TYPE_CHECKING:
     from .repair import Outcome
 
 
-def moved(package: str, version: str, moves: list[Move], code: str, on: str, ran: bool = False, expects: list[str] | None = None, model_calls: int = 0, left_out: int = 0) -> str:
-    lines = [f"On {on} I gave you code that no longer works on {package} {version}.", "", "These imports moved:"]
+def opening(package: str, version: str, on: str, again: bool) -> str:
+    """again: this person already got a correction of that answer, so the code that broke is the corrected one."""
+    return f"On {on} I gave you code, and later I corrected it. The corrected code no longer works on {package} {version}." if again else f"On {on} I gave you code that no longer works on {package} {version}."
+
+
+def moved(package: str, version: str, moves: list[Move], code: str, on: str, ran: bool = False, expects: list[str] | None = None, model_calls: int = 0, left_out: int = 0, again: bool = False) -> str:
+    lines = [opening(package, version, on, again), "", "These imports moved:"]
     lines += [f"- `{m.old[1]}`: from `{m.old[0]}` to `{m.new[0]}`" for m in moves]
     only_read = any(m.found == ADD_ON for m in moves)
     if packages := sorted({f"{m.package}" for m in moves if m.package}):
@@ -22,6 +27,12 @@ def moved(package: str, version: str, moves: list[Move], code: str, on: str, ran
     if left_out:
         checked += f" {left_out} piece{'s' if left_out > 1 else ''} of code in my old answer {'are' if left_out > 1 else 'is'} not complete Python and {'are' if left_out > 1 else 'is'} not repeated here."
     return "\n".join([*lines, "", "Corrected code:", "", "```python", code, "```", *supplied(expects or []), "", checked, "", staying(version)])
+
+
+def withdrawn(package: str, version: str, gone: list[str], on: str, again: bool = False) -> str:
+    """For an answer that broke and could not be repaired. No model wrote a word of it."""
+    removed = f"{package} {version} removed {', '.join(f'`{name}`' for name in gone[:8])}, which that code needs." if gone else "It fails there in my test."
+    return "\n\n".join([f"{opening(package, version, on, again)} {removed}", f"I looked for something to put in its place and could not prove anything, so I have no new code for you. Please do not use the old code on {version}.", staying(version)])
 
 
 def _is_code(text: str) -> bool:
@@ -73,8 +84,8 @@ def staying(version: str) -> str:
     return f"This break comes with {version}. If you stay on your current version, you do not need to change anything for it."
 
 
-def rewritten(package: str, version: str, explanation: str, lost: str, code: str, on: str, extra: list[str] = (), real_replies: int = 0, model_calls: int = 1) -> str:
-    lines = [f"On {on} I gave you code that no longer works on {package} {version}.", "", explanation.strip()]
+def rewritten(package: str, version: str, explanation: str, lost: str, code: str, on: str, extra: list[str] = (), real_replies: int = 0, model_calls: int = 1, again: bool = False) -> str:
+    lines = [opening(package, version, on, again), "", explanation.strip()]
     if lost.strip():
         lines += ["", f"What you lose: {lost.strip()}"]
     return "\n".join([*lines, "", "Corrected code:", "", "```python", code, "```", *extra, "", tested(version, real_replies, model_calls), "", staying(version)])

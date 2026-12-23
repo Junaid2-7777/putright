@@ -15,7 +15,7 @@ from datetime import date
 from pathlib import Path
 
 from putright.decide import NOTHING
-from putright.engine import Release, in_words, mend, retest
+from putright.engine import READY, STILL, Release, in_words, mend, retest
 from putright.facts import CannotSay, state, told
 from putright.libraries import LIBRARIES, from_pages
 from putright.settings import MODEL, REVIEWER
@@ -24,8 +24,8 @@ from putright.tracing import start
 
 name = sys.argv[1]
 about = LIBRARIES.get(name) or from_pages(Path("data/pages") / name)
-versions = list(about.releases)
 questions = json.loads((about.pages / "questions.json").read_text(encoding="utf-8"))["questions"]
+versions = list(about.releases)[: 1 + max(len(q["then"]) for q in questions)]  # the ones for which an outcome was written down
 holds = lambda text, says: all(re.search(p, text, re.I) for p in says or [])  # noqa: E731
 
 
@@ -60,17 +60,18 @@ async def main() -> None:
         async def follow(q: dict, n: int = n, version: str = version, release: Release = release, verdicts: dict = verdicts) -> None:
             if q["id"] not in verdicts or n >= len(q.get("then", [])):
                 return
-            want, row, waits = q["then"][n], None, verdicts[q["id"]] == "already broken"  # the version before broke it, and it is still with a person
-            if verdicts[q["id"]] == "broken":
+            want, row = q["then"][n], None
+            waits = verdicts[q["id"]] == "already broken" or json.loads(store.one("select check_data from answers where id=?", q["id"])["check_data"]).get("taken_back")  # taken back when the version before arrived
+            if verdicts[q["id"]] in ("broken", STILL):
                 detail = json.loads(store.one("select detail from results where answer=? order by id desc", q["id"])["detail"])
                 async with slots:
                     row = await mend(store, store.one("select * from answers where id=?", q["id"]), detail, release)
-            happened = "person" if waits else "untouched" if row is None else "person" if row["status"] != "repaired" else "still true" if row["proof"]["still_true"] else "corrected"
+            happened = "person" if waits else "untouched" if row is None else "person" if row["status"] != "repaired" else "still true" if row["proof"]["still_true"] or row["proof"].get("same_for_them") else "corrected"
             text = "" if row is None or row["status"] != "repaired" else re.split(r"\n\nThe page, as (?:it stood|published) on ", row["message"])[0]
             right = happened in (want["is"], *want.get("or", [])) and (happened in ("untouched", "person", "still true") or holds(text, want.get("says")))
-            out[q["id"]]["then"].append({"version": version, "happened": happened, "wanted": [want["is"], *want.get("or", [])], "right": right, "action": row["action"] if row else NOTHING, "message": row and row["message"], "reason": row and row["reason"]})
+            out[q["id"]]["then"].append({"version": version, "happened": happened, "taken_back": bool(row and row["status"] == "taken back"), "wanted": [want["is"], *want.get("or", [])], "right": right, "action": row["action"] if row else NOTHING, "message": row and row["message"], "reason": row and row["reason"]})
             print(f"{time.time() - began:4.0f}s {version} {'ok   ' if right else 'WRONG'} {q['id']:16} {happened:11} {(text or (row and row['reason']) or '')[:400]!r}")
-            if row and row["status"] == "repaired":
+            if row and row["status"] in READY:
                 store.approve(store.one("select id from repairs where answer=? and after_release=?", q["id"], version)["id"])
 
         store.put("release", version)

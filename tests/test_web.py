@@ -1,7 +1,10 @@
 """The web app with a pretend agent: no Docker, no network, no model."""
 import json
 import re
+import shutil
+import subprocess
 import time
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -196,7 +199,7 @@ def test_a_bot_hands_over_its_answers(app, monkeypatch):
     monkeypatch.setattr(web, "mend", no_repair)
     code = "```python\nfrom langchain.chains import LLMChain\nLLMChain()\n```"
     app.headers["x-bot-key"] = app.app.state.bot_key
-    given = [{"question": "How do I chain?", "answer": code, "person": "u-1"}, {"question": "Who made it?", "answer": "A company did.", "person": "u-2"}]
+    given = [{"question": "How do I chain?", "answer": code, "person": "u-1", "date": "2025-08-01"}, {"question": "Who made it?", "answer": "A company did.", "person": "u-2"}]
     assert app.post("/api/answers", json=given).json() == {"taken": 1, "known": 0, "without_code": 1}
     assert app.post("/api/answers", json=given[:1]).json() == {"taken": 0, "known": 1, "without_code": 0}
     assert app.post("/api/answers", json=[]).status_code == 400
@@ -211,6 +214,10 @@ def test_a_bot_hands_over_its_answers(app, monkeypatch):
     assert cell() == "fine"
     app.post("/api/release", json={"version": "1.0.0"}).raise_for_status()
     assert cell() == "broken" and app.get("/api/corrections").json() == []
+    app.post("/api/answers", json=[given[0] | {"person": "u-3"}, given[0] | {"person": "u-4", "date": "2026-01-01"}]).raise_for_status()
+    cell()
+    said = {a["person"]: a["status"] for a in app.app.state.store.rows("select person, status from answers")}
+    assert said == {"u-1": "broken", "u-3": "broken", "u-4": "already broken"}, "one worked on the release of its day, the other never did"
 
 
 def test_the_bots_key_opens_nothing_else(app):
@@ -232,3 +239,13 @@ def test_an_open_desk_can_be_looked_at_and_nothing_else(monkeypatch, tmp_path):
         for method, path in [*paths, ("GET", "/api/outbox.csv"), ("GET", "/api/corrections")]:
             assert client.request(method, path, json={}).status_code == 403, path
         assert client.get("/api/desk", headers={"x-desk-key": client.app.state.desk_key}).json()["looking_only"] is False
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js")
+@pytest.mark.parametrize("page", ["desk.html", "ask.html", "record.html", "common.js"])
+def test_the_scripts_of_the_pages_can_be_read(page, tmp_path):
+    text = (Path(web.__file__).parent / "pages" / page).read_text(encoding="utf-8")
+    file = tmp_path / "page.js"
+    file.write_text(text if page.endswith(".js") else "\n".join(re.findall(r"(?s)<script>(.*?)</script>", text)), encoding="utf-8")
+    found = subprocess.run(["node", "--check", str(file)], capture_output=True, text=True)
+    assert found.returncode == 0, found.stderr[-600:]

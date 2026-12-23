@@ -2,6 +2,8 @@
 import json
 import time
 from datetime import date
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
 
 import pytest
 from fastapi.testclient import TestClient
@@ -61,6 +63,15 @@ def test_a_page_that_got_much_shorter_waits_for_a_person(folder):
     assert seen.version == "" and days(folder) == ["2026-01-05"]
 
 
+def test_a_page_that_says_other_things_waits_for_a_person(folder):
+    """A maintenance page can be as long as the page it stands in for."""
+    page = "# Sorry\n\nWe are doing maintenance right now.\n\nPlease come back in an hour.\n\nThe status page has the details.\n"
+    seen = look(folder, TODAY, lambda _: page)
+    assert seen.version == "" and seen.short == ("prices.md",) and "0 of the 3 statements" in seen.failed["prices.md"] and days(folder) == ["2026-01-05"]
+    assert look(folder, TODAY, lambda _: PRICES.replace("# Prices", "# Plans and prices")).version, "a page with a new name still says what it said"
+    assert look(folder, TODAY, lambda _: page, again=True, accept=("prices.md",)).version
+
+
 def test_a_source_cannot_write_outside_the_folder(folder):
     about = json.loads((folder / "service.json").read_text(encoding="utf-8")) | {"sources": {"../prices.md": "https://example.com/prices"}}
     (folder / "service.json").write_text(json.dumps(about), encoding="utf-8")
@@ -75,14 +86,68 @@ def test_only_web_addresses_are_read(url):
         watch.fetch(url)
 
 
+@pytest.mark.parametrize("host", ["127.0.0.1", "localhost", "[::1]", "10.0.0.8", "192.168.1.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "[fd00::1]", "[::ffff:127.0.0.1]", "[64:ff9b::7f00:1]"])
+def test_no_address_inside_this_computer_or_network_is_read(host):
+    with pytest.raises(NoPage, match="private network"):
+        watch.fetch(f"http://{host}/prices")
+
+
+class Site(BaseHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+    def do_GET(self):
+        away = {"/moved": "/prices.md", "/inside": f"http://localhost:{self.server.server_port}/prices.md", "/file": "file:///C:/secret.txt", "/circle": "/circle"}.get(self.path)
+        self.send_response(302 if away else 404 if self.path == "/none" else 200)
+        self.send_header("location" if away else "content-type", away or "text/markdown")
+        self.end_headers()
+        if self.path == "/prices.md":
+            self.wfile.write(f"{PRICES}\nAsked for at {self.headers['host']}.\n".encode())
+        try:
+            for _ in range(100 if self.path == "/slow" else 0):  # each byte comes in time, the page never does
+                self.wfile.write(b"a")
+                self.wfile.flush()
+                time.sleep(0.1)
+        except OSError:
+            pass
+
+
+@pytest.fixture
+def site(monkeypatch):
+    """A site on this computer that counts as public, unless it is called localhost."""
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Site)
+    Thread(target=server.serve_forever, daemon=True).start()
+    real = watch._public
+    monkeypatch.setattr(watch, "_public", lambda host, port: "127.0.0.1" if host == "shop.example" else real(host, port))
+    yield f"http://shop.example:{server.server_port}"
+    server.shutdown()
+    server.server_close()
+
+
+def test_every_address_a_page_sends_us_to_is_checked(site):
+    assert watch.fetch(site + "/prices.md") == watch.fetch(site + "/moved") == f"{PRICES}\nAsked for at {site[7:]}.\n"
+    for path, why in (("/inside", "private network"), ("/file", "https"), ("/circle", "sent us on"), ("/none", "404")):
+        with pytest.raises(NoPage, match=why):
+            watch.fetch(site + path)
+
+
+def test_a_page_that_never_ends_is_given_up(site, monkeypatch):
+    monkeypatch.setattr(watch, "SECONDS", 0.5)
+    began = time.monotonic()
+    with pytest.raises(NoPage, match="longer than"):
+        watch.fetch(site + "/slow")
+    assert time.monotonic() - began < 5
+
+
 def test_a_web_page_becomes_statements(tmp_path):
     page = """<!doctype html><html><head><title>x</title><style>.a{}</style></head><body><nav><li>Pricing of everything we sell</li></nav>
       <main><h1>Limits</h1><p>These limits apply to <b>every</b> account&nbsp;today.</p><script>var a = 1</script>
       <h2>Requests</h2><table><thead><tr><th>Plan</th><th>Requests per day</th></tr></thead><tbody><tr><td><p>Free</p></td><td>100,000</td></tr><tr><td>Paid</td><td>No limit</td></tr></tbody></table>
       <ul><li><p>The count resets at midnight UTC.</p></li><li>Errors do count as requests</li></ul></main><footer><p>All rights reserved by us</p></footer></body></html>"""
     said = [str(s) for s in _cut(markdown(page), tmp_path)]
-    assert said == ["Limits: These limits apply to every account today.", "Requests: Plan: Free. Requests per day: 100,000.", "Requests: Plan: Paid. Requests per day: No limit.",
+    assert said == ["These limits apply to every account today.", "Requests: Plan: Free. Requests per day: 100,000.", "Requests: Plan: Paid. Requests per day: No limit.",
                     "Requests: The count resets at midnight UTC.", "Requests: Errors do count as requests"]  # fmt: skip
+    assert {s.page for s in _cut(markdown(page), tmp_path)} == {"Limits"}  # its only heading of the first level is its name
 
 
 def test_the_desk_reads_the_live_pages(folder, tmp_path, monkeypatch):

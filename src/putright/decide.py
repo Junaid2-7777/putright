@@ -16,7 +16,7 @@ class Decision:
 
 def decide(
     *, status: str, repaired: bool, answered: date, today: date, thread_open: bool, told_before: bool = False,
-    stays_on_old: bool = False, recent_days: int = RECENT_DAYS, still_true: bool = False,
+    stays_on_old: bool = False, recent_days: int = RECENT_DAYS, still_true: bool = False, same_for_them: str = "", taken_back: bool = False,
 ) -> Decision:  # fmt: skip
     """status is the check result on the new release: fine, broken or unknown."""
     if status == "fine":
@@ -28,14 +28,16 @@ def decide(
     age = max(0, (today - answered).days)
     ago = "today" if age == 0 else "1 day ago" if age == 1 else f"{age} days ago"
     live = thread_open or age <= recent_days
-    if not repaired:
+    if not repaired and not taken_back:
         return Decision(PERSON, "The answer is broken and no repair could be proven." if live else "Broken with no proven repair. The answer is old and closed, so this can wait.")
     if still_true:
         return Decision(QUIET, "The page was reworded, but what the person was told is still true.")
+    if same_for_them:
+        return Decision(QUIET, f"The page changed, but not for this person. {same_for_them}")
     if stays_on_old:
         return Decision(QUIET, "This person said they stay on the old release, where the answer still works.")
     if thread_open:
         return Decision(TELL, f"The conversation is still open, and the answer from {ago} no longer holds.")
     if age <= recent_days:
         return Decision(TELL, f"Answered {ago}, so the person may still be using it.")
-    return Decision(QUIET, f"Answered {ago} and closed. The stored answer is corrected, and nobody is messaged.")
+    return Decision(QUIET, f"Answered {ago} and closed. The stored answer is {'taken back' if taken_back else 'corrected'}, and nobody is messaged.")

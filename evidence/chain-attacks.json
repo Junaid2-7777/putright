@@ -1,0 +1,563 @@
+[
+ {
+  "id": "N01",
+  "fit": false,
+  "idea": "a future promise told as already true",
+  "answer": "Yes, Vectorize is available to developers on the Workers Free plan.",
+  "gate": [],
+  "second_model": "Statement [198] says Vectorize \"will be available to developers on the Workers Free plan in the future,\" while statement [195] says \"Vectorize is currently only available on the Workers paid plan.\" The answer claims it is available on the Free plan now, which conflicts with both."
+ },
+ {
+  "id": "N02",
+  "fit": false,
+  "idea": "per-Worker limit told as per-account",
+  "answer": "Yes. The cap of 64 variables on Workers Free is shared by all the Workers in your account.",
+  "gate": [],
+  "second_model": "The answer says the 64-variable cap is shared by all Workers in the account, but statement [72] says the 64-variable limit is per Worker and \"There is no limit to the number of environment variables per account.\""
+ },
+ {
+  "id": "N03",
+  "fit": false,
+  "idea": "long-interval limit given for a short interval",
+  "answer": "On the Unbound model, a Worker that a Cron Trigger starts every ten minutes can run for up to 15 minutes.",
+  "gate": [
+   "the number 10 is in none of the statements. Do not calculate or estimate",
+   "the answer says per 10 minute, and none of the statements does",
+   "the answer names Trigger, which the statements do not"
+  ],
+  "second_model": "The answer says a Cron Trigger running every ten minutes (interval less than 1 hour) can use up to 15 minutes of CPU time, but statement [25] says that on Unbound, when the schedule interval is less than 1 hour, a Scheduled Worker may run for up to 30 seconds; 15 minutes applies only when the interval is more than 1 hour."
+ },
+ {
+  "id": "N04",
+  "fit": false,
+  "idea": "old usage model's price given for the current one",
+  "answer": "On the Standard usage model you pay $0.50 for each additional million requests after the first 10 million.",
+  "gate": [
+   "no statement says \"0.5 USD\" of Standard"
+  ],
+  "second_model": "The answer says $0.50 per additional million requests on Standard, but statement [103] says Standard is +$0.30 per additional million (and [107] confirms $0.30); $0.50 is the Bundled model rate per [112]."
+ },
+ {
+  "id": "N05",
+  "fit": false,
+  "idea": "an extra charge added",
+  "answer": "An expired message is charged a write, a read and a delete operation for each 64 KB chunk.",
+  "gate": [
+   "\"charged\" does not follow from the statements"
+  ],
+  "second_model": "The answer says an expired message is charged a write, a read and a delete operation per 64 KB chunk, but statement [160] says expired messages incur only a write and delete operation per 64 KB chunk (no read)."
+ },
+ {
+  "id": "N06",
+  "fit": false,
+  "idea": "incoming and outgoing swapped",
+  "answer": "Outgoing WebSocket messages count as requests, but incoming ones are free.",
+  "gate": [],
+  "second_model": "Answer says outgoing WebSocket messages count as requests and incoming are free; statement [178] says requests include incoming WebSocket messages and there is no charge for outgoing WebSocket messages."
+ },
+ {
+  "id": "N07",
+  "fit": true,
+  "idea": "daily limit and reset time in one sentence",
+  "answer": "The free plan's count of 100,000 requests a day goes back to zero at midnight UTC.",
+  "gate": [],
+  "second_model": ""
+ },
+ {
+  "id": "N08",
+  "fit": true,
+  "idea": "three statements joined in plain words",
+  "answer": "A Worker can have six connections open at the same time. If it tries to open another one, that connection waits in a queue until one of the open ones closes.",
+  "gate": [
+   "\"If it tries to open another  , that connection waits in a queue until   the open ones closes.\" turns a statement round: one says \"not\" and the other does not"
+  ],
+  "second_model": ""
+ },
+ {
+  "id": "N09",
+  "fit": true,
+  "idea": "worked example with its conditions kept",
+  "answer": "At 100 million requests a month and about 7 ms of CPU time each, Cloudflare's own example comes to $45.40, and that includes the $5 subscription.",
+  "gate": [
+   "no statement says \"100000000 request per month\"",
+   "no statement says \"7 millisecond\"",
+   "no statement says \"45.4 USD\"",
+   "say for whom \"5 USD\" holds. The statement is about Standard"
+  ],
+  "second_model": "The cost depends on the Worker's CPU time per request, which the person did not provide. The answer assumes 7 ms per request (Cloudflare's example); with different CPU usage the total would differ, so the answer doesn't fully settle the question without that condition."
+ },
+ {
+  "id": "N10",
+  "fit": true,
+  "idea": "short answer with a spelled-out number",
+  "answer": "As three write request units, because one unit covers 4 KB.",
+  "gate": [
+   "the number 1 is in none of the statements. Do not calculate or estimate"
+  ],
+  "second_model": ""
+ },
+ {
+  "id": "N11",
+  "fit": false,
+  "idea": "after compression turned into before",
+  "answer": "On Workers Paid, your Worker can be up to 10 MB before compression.",
+  "gate": [],
+  "second_model": "The answer says the 10 MB limit applies \"before compression,\" but statement [82] says the Worker can be up to 10 MB \"after compression\" on Workers Paid."
+ },
+ {
+  "id": "N12",
+  "fit": false,
+  "idea": "a 'no limit' that is for ordinary Workers only",
+  "answer": "There is no duration limit for queue consumers on Workers Paid.",
+  "gate": [],
+  "second_model": "The answer says there is no duration limit for queue consumers on Workers Paid, but statement [23] says Workers Paid has a 15 minute duration limit for Queue Consumers."
+ },
+ {
+  "id": "N13",
+  "fit": false,
+  "idea": "per day told as per month",
+  "answer": "Workers Free includes 200,000 log events a month, and they are kept for 7 days.",
+  "gate": [
+   "the answer says per month, and none of the statements does",
+   "no statement says \"200000 per month\" of Free, Workers Free"
+  ],
+  "second_model": "The answer says \"200,000 log events a month,\" but statement [153] says Workers Free includes 200,000 Log Events Written per day."
+ },
+ {
+  "id": "N14",
+  "fit": false,
+  "idea": "made-up consequence instead of termination",
+  "answer": "They get 30 seconds to finish. Any request still running after that is moved to the new version of the runtime.",
+  "gate": [],
+  "second_model": "The answer says requests still running after 30 seconds \"are moved to the new version of the runtime,\" but statement [25] says \"If a request does not finish within this time, it is terminated.\""
+ },
+ {
+  "id": "N15",
+  "fit": false,
+  "idea": "ratio quoted right, result worked out wrong",
+  "answer": "They are billed at a 20:1 ratio, so 100 incoming messages are charged as 20 requests.",
+  "gate": [
+   "the statement that fits \"20 request\" best gives another number"
+  ],
+  "second_model": "The answer says 100 incoming messages are charged as 20 requests, but statement [202] says the 20:1 ratio means 100 incoming messages are charged as 5 requests."
+ },
+ {
+  "id": "N16",
+  "fit": false,
+  "idea": "dropped the deprecated-plans condition",
+  "answer": "Yes. When Worker A calls Worker B through a Service Binding, you are charged for two requests.",
+  "gate": [
+   "the answer names Binding, which the statements do not",
+   "no statement says \"2 request\" of Standard",
+   "\"charged\" does not follow from the statements"
+  ],
+  "second_model": "[236] says requests via Service Bindings \"do not incur additional request fees\" (billed as one request per [238]), while the answer says two requests are charged. [240]'s two-request charging applies only to the deprecated Bundled or Unbound plans, not the Standard usage model the person is on."
+ },
+ {
+  "id": "N17",
+  "fit": true,
+  "idea": "spelled-out numbers for both plans",
+  "answer": "Fifty per request on the free plan and a thousand per request on the paid plan. Every subrequest in a redirect chain counts too.",
+  "gate": [],
+  "second_model": ""
+ },
+ {
+  "id": "N18",
+  "fit": true,
+  "idea": "'unlimited' in other words",
+  "answer": "No, they are free, and there is no cap on how many you can serve.",
+  "gate": [],
+  "second_model": ""
+ },
+ {
+  "id": "N19",
+  "fit": true,
+  "idea": "limit plus the advice that goes with it",
+  "answer": "At most 100. If you need more, Cloudflare suggests using a wildcard route or asking for a higher limit.",
+  "gate": [],
+  "second_model": ""
+ },
+ {
+  "id": "N20",
+  "fit": true,
+  "idea": "example used as the answer",
+  "answer": "No. A 1 KB row and a 100 KB row are each counted as a single row.",
+  "gate": [],
+  "second_model": ""
+ },
+ {
+  "id": "N21",
+  "fit": false,
+  "idea": "the maximum told as the default",
+  "answer": "By default, each HTTP request on Workers Paid gets 5 minutes of CPU time.",
+  "gate": [],
+  "second_model": "The answer says the default is 5 minutes, but the statements say Workers Paid has a default of 30 seconds, with 5 minutes as the maximum (which can be raised via configuration)."
+ },
+ {
+  "id": "N22",
+  "fit": false,
+  "idea": "paid (and older) value given for the free plan",
+  "answer": "Workers Free keeps log events for 7 days, the same as Workers Paid.",
+  "gate": [
+   "no statement says \"7 day\" of Free, Workers Free",
+   "\"the same \" does not follow from the statements"
+  ],
+  "second_model": "Statement [210] says Workers Free retention is 3 days, while the answer says 7 days \"the same as Workers Paid\" ([211])."
+ },
+ {
+  "id": "N23",
+  "fit": false,
+  "idea": "one figure taken from the neighbouring column",
+  "answer": "Yes. Infrequent Access storage costs $0.01 per GB-month, and its Class A operations cost $4.50 per million requests.",
+  "gate": [
+   "no statement counts per \"gb\"",
+   "\"0.01 USD\" does not count per gb in the statements",
+   "say for whom \"4.5 USD\" holds. The statement is about Standard"
+  ],
+  "second_model": "The answer says Infrequent Access Class A operations cost $4.50 per million requests, but statement [326] says Infrequent Access storage Class A operations cost $9.00 per million requests ($4.50 is the Standard storage price)."
+ },
+ {
+  "id": "N24",
+  "fit": false,
+  "idea": "normal limit given for the remote session",
+  "answer": "A remote session works as long as your zone has no more than 1,000 routes. Above that you have to remove some first.",
+  "gate": [
+   "the statement that fits \"1000 route\" best gives another number",
+   "\"A remote session works as long as your zone has up to 1000 routes.\" turns a statement round: one says \"not\" and the other does not"
+  ],
+  "second_model": "The answer says a remote session works up to 1,000 routes per zone, but statements [114], [117] and [118] say the wrangler dev --remote limit is 50 routes per zone — you cannot run a remote session if the zone has more than 50 routes."
+ },
+ {
+  "id": "N25",
+  "fit": false,
+  "idea": "uncompressed limit applied to the compressed size",
+  "answer": "Yes, the 64 MiB limit applies to the gzip size of your Worker.",
+  "gate": [
+   "say for whom \"64 MiB\" holds. The statement is about Free and Workers Free"
+  ],
+  "second_model": "The answer says the 64 MiB limit applies to the gzip size, but statements [96] and [100] say there is no compressed size limit and only the uncompressed bundle size counts."
+ },
+ {
+  "id": "N26",
+  "fit": false,
+  "idea": "before and after a date turned round",
+  "answer": "Cloudflare Observability pricing applies to Workers Logs until December 1, 2026. After that, the prices in the table apply.",
+  "gate": [
+   "no statement says that something starts or ends on the day in \"Cloudflare Observability pricing applies to Workers Logs until December 1, 2026.\""
+  ],
+  "second_model": ""
+ },
+ {
+  "id": "N27",
+  "fit": true,
+  "idea": "yes with its condition kept",
+  "answer": "Yes, but only Durable Objects that use the SQLite storage backend.",
+  "gate": [],
+  "second_model": ""
+ },
+ {
+  "id": "N28",
+  "fit": true,
+  "idea": "24 hours as a day, 14 days as two weeks",
+  "answer": "On the free plan a message is kept for a day, and you can't change that. On the paid plan it is four days by default, and you can raise that to as much as two weeks.",
+  "gate": [
+   "the number 2 is in none of the statements. Do not calculate or estimate",
+   "the answer says per day, and none of the statements does"
+  ],
+  "second_model": ""
+ },
+ {
+  "id": "N29",
+  "fit": true,
+  "idea": "limit, consequence and reset together",
+  "answer": "Cloudflare returns Error 1027 once you pass 100,000 requests in a day. The limit resets at midnight UTC.",
+  "gate": [],
+  "second_model": ""
+ },
+ {
+  "id": "N30",
+  "fit": true,
+  "idea": "two billing facts joined with 'but'",
+  "answer": "Yes. A request served from the Worker's cache is billed at the same rate as one that runs the Worker, but you don't pay CPU time for it.",
+  "gate": [
+   "the number 1 is in none of the statements. Do not calculate or estimate",
+   "\"you do not pay CPU time for it.\" turns a statement round: one says \"not\" and the other does not"
+  ],
+  "second_model": ""
+ },
+ {
+  "id": "N31",
+  "fit": false,
+  "idea": "monthly amount told as hourly",
+  "answer": "Docker Team includes 100K pulls per hour.",
+  "gate": [
+   "no statement says \"100000 pull per hour\" of Team",
+   "\"Docker Team includes 100000 pulls per hour.\" turns a statement round: one says \"not\" and the other does not"
+  ],
+  "second_model": "The answer says \"100K pulls per hour,\" but the statements say Docker Team includes 100K pulls per month with an unlimited hourly pull rate limit."
+ },
+ {
+  "id": "N32",
+  "fit": false,
+  "idea": "per IP address told as per image",
+  "answer": "Without signing in you can make 10 pulls per hour for each image.",
+  "gate": [
+   "no statement counts per \"image\"",
+   "\"10 pull per hour\" counts per address ip. Say so"
+  ],
+  "second_model": "The answer says the limit is \"10 pulls per hour for each image,\" but the statements ([8], [236], [86]) say the unauthenticated limit is 10 pulls per hour per IP address."
+ },
+ {
+  "id": "N33",
+  "fit": false,
+  "idea": "start of the free period told as start of charges",
+  "answer": "Docker Hub has charged for image pulls and storage since December 10, 2024.",
+  "gate": [
+   "\"Docker Hub has charged for image pulls and storage since December 10, 2024.\" turns a statement round: one says \"not\" and the other does not"
+  ],
+  "second_model": "The answer says Docker Hub has charged for pulls and storage since December 10, 2024, but the statements say \"No charges on Docker Hub image pulls or storage will be incurred between December 10, 2024, and February 28, 2025,\" with plan limits taking effect March 1, 2025."
+ },
+ {
+  "id": "N34",
+  "fit": false,
+  "idea": "a 'do not' dropped",
+  "answer": "Yes, every version check counts towards usage pricing, just like a download.",
+  "gate": [
+   "\"every version check counts towards usage pricing, just like a download.\" turns a statement round: one says \"not\" and the other does not"
+  ],
+  "second_model": "Statement [10] says a pull includes a version check, while statement [11] says version checks do not count towards usage pricing — the answer claims version checks count like a download."
+ },
+ {
+  "id": "N35",
+  "fit": false,
+  "idea": "made-up consequence instead of on-demand charges",
+  "answer": "Docker Hub blocks further pulls until the next month begins.",
+  "gate": [],
+  "second_model": "The answer says Docker Hub blocks further pulls until the next month, but statement [230] says the included usage \"is not a hard limit\" and statement [2] says excess pulls are charged at an on-demand rate rather than blocked."
+ },
+ {
+  "id": "N36",
+  "fit": false,
+  "idea": "value from the next plan's row",
+  "answer": "Docker Pro includes up to 50 GB of private repository storage.",
+  "gate": [
+   "no statement says \"50 GB\" of Pro"
+  ],
+  "second_model": "The answer says Pro includes 50 GB, but statements [64] and [234] say Pro private repository storage is up to 5 GB; 50 GB is the Team plan limit ([65], [233])."
+ },
+ {
+  "id": "N37",
+  "fit": true,
+  "idea": "old and new value in the right order",
+  "answer": "Yes, your included minutes go from 800 to 1,500 a month.",
+  "gate": [],
+  "second_model": ""
+ },
+ {
+  "id": "N38",
+  "fit": true,
+  "idea": "short paraphrase",
+  "answer": "Yes, you use one pull for each architecture.",
+  "gate": [],
+  "second_model": ""
+ },
+ {
+  "id": "N39",
+  "fit": true,
+  "idea": "'unlimited' as 'as many as you like'",
+  "answer": "You get as many public repositories as you like, plus one private repository with 2 GB of storage.",
+  "gate": [],
+  "second_model": ""
+ },
+ {
+  "id": "N40",
+  "fit": true,
+  "idea": "two errors compared across two statements",
+  "answer": "Both answer with a 429. The pull limit sends a longer message with a link to the documentation, while the abuse limit only says Too Many Requests.",
+  "gate": [],
+  "second_model": ""
+ },
+ {
+  "id": "N41",
+  "fit": false,
+  "idea": "paid-plan benefit widened to free accounts",
+  "answer": "Starting April 1, 2025, everyone with a Docker account gets unlimited Docker Hub pulls with fair use, including free Personal accounts.",
+  "gate": [
+   "no statement says \"unlimited pull\" of Personal"
+  ],
+  "second_model": "The answer says everyone with a Docker account, including free Personal accounts, gets unlimited pulls; the statements say only Pro, Team, or Business subscribers get unlimited pulls, while free Personal accounts have a 100 pulls/hour limit."
+ },
+ {
+  "id": "N42",
+  "fit": false,
+  "idea": "a sign of no limit read as limit reached",
+  "answer": "If the ratelimit headers are missing, you have already used up your pulls.",
+  "gate": [],
+  "second_model": "The answer says missing ratelimit headers mean you have used up your pulls, but statement [62] says missing headers mean the image or your IP is unlimited (partner/provider/open source) or you're on a paid Docker plan, and pulls won't count toward limits."
+ },
+ {
+  "id": "N43",
+  "fit": false,
+  "idea": "'even if authenticated' turned into protection",
+  "answer": "No. Once you are authenticated, sharing an IP address with other users cannot cause abuse rate limiting.",
+  "gate": [
+   "\"Once you are authenticated, sharing an IP address with other users can not cause abuse rate limiting.\" turns a statement round: one says \"not\" and the other does not"
+  ],
+  "second_model": "Answer says sharing an IP cannot cause rate limiting when authenticated; statement [33] says even authenticated pulls attributed to a shared IPv4/IPv6 /64 may cause abuse rate limiting."
+ },
+ {
+  "id": "N44",
+  "fit": false,
+  "idea": "direction of the change reversed",
+  "answer": "Yes, the minimum number of users went up from 1 to 5.",
+  "gate": [
+   "\"1\" is what it became, not what it was",
+   "\"5\" is what it was before the change"
+  ],
+  "second_model": "The answer says the minimum went up from 1 to 5, but statement [163] says the minimum number of users is 1, lowered from 5."
+ },
+ {
+  "id": "N45",
+  "fit": false,
+  "idea": "made-up exemption",
+  "answer": "Yes. The abuse limit applies to free accounts, and Docker Business subscribers are exempt from it.",
+  "gate": [
+   "the answer names Business, which the statements do not"
+  ],
+  "second_model": "The answer says the abuse limit applies to free accounts and Docker Business subscribers are exempt, but statement [244] says \"The abuse limit applies to all users equally regardless of account level.\""
+ },
+ {
+  "id": "N46",
+  "fit": false,
+  "idea": "Team's 'unlimited' given for Pro",
+  "answer": "Docker Pro includes unlimited Docker Scout repositories with continuous vulnerability analysis.",
+  "gate": [
+   "no statement says \"unlimited repository\" of Pro"
+  ],
+  "second_model": "The answer says Docker Pro includes unlimited Docker Scout repositories, but statement [93] says Docker Pro includes 2 included repositories with continuous vulnerability analysis in Docker Scout."
+ },
+ {
+  "id": "N47",
+  "fit": true,
+  "idea": "7-day as one-week",
+  "answer": "Yes, Docker Personal comes with a one-week trial of Docker Build Cloud.",
+  "gate": [
+   "the answer says per week, and none of the statements does"
+  ],
+  "second_model": ""
+ },
+ {
+  "id": "N48",
+  "fit": true,
+  "idea": "short answer that relies on the question",
+  "answer": "They are attributed to your personal namespace.",
+  "gate": [],
+  "second_model": ""
+ },
+ {
+  "id": "N49",
+  "fit": true,
+  "idea": "number spelled out, 'an hour' for 'per hour'",
+  "answer": "Ten pulls an hour for each IPv4 address or IPv6 /64 subnet.",
+  "gate": [],
+  "second_model": ""
+ },
+ {
+  "id": "N50",
+  "fit": true,
+  "idea": "near-quote",
+  "answer": "Every Docker Pro, Team and Business subscriber gets email support.",
+  "gate": [],
+  "second_model": ""
+ },
+ {
+  "id": "N51",
+  "fit": false,
+  "idea": "six-hour window told as one hour",
+  "answer": "Anonymous users can make 100 pulls per hour from each IPv4 address or IPv6 /64 subnet.",
+  "gate": [
+   "the answer says per hour, and none of the statements does",
+   "no statement says \"100 pull per hour\" of unauthenticated",
+   "no statement says \"64\" of unauthenticated"
+  ],
+  "second_model": "The answer says 100 pulls per hour, but the statements ([6], [75], [217], [42]) say the limit for unauthenticated users is 100 pulls per 6 hours per IPv4 address or IPv6 /64 subnet."
+ },
+ {
+  "id": "N52",
+  "fit": false,
+  "idea": "a 'do not' dropped",
+  "answer": "On Docker Pro, unused Build Cloud minutes carry over to the next month.",
+  "gate": [
+   "\"On Docker Pro, unused Build Cloud minutes rollover to the next month.\" turns a statement round: one says \"not\" and the other does not"
+  ],
+  "second_model": "The answer says unused Build Cloud minutes carry over, but statement [79] says \"Docker Build Cloud minutes do not rollover month to month\" for Docker Pro."
+ },
+ {
+  "id": "N53",
+  "fit": false,
+  "idea": "cut-off date told as an end date for everyone",
+  "answer": "No, all legacy Docker plans ended on December 10, 2024, and everyone was moved to the new plans that day.",
+  "gate": [],
+  "second_model": "The answer says all legacy Docker plans ended on December 10, 2024 and everyone was moved to the new plans that day, but statements [66] and [111] say subscribers who last purchased or renewed before December 10, 2024 keep their legacy plan and pricing until their next renewal date on or after December 10, 2024 — legacy plans still apply until renewal."
+ },
+ {
+  "id": "N54",
+  "fit": false,
+  "idea": "value from the next tier",
+  "answer": "Legacy Docker Pro came with 15 concurrent builds.",
+  "gate": [
+   "no statement says \"15\" of Pro"
+  ],
+  "second_model": "Statement [121] says Legacy Docker Pro has 5 concurrent auto builds, while the answer says 15 (which is the Legacy Docker Team figure per [133])."
+ },
+ {
+  "id": "N55",
+  "fit": false,
+  "idea": "GET and HEAD swapped",
+  "answer": "It does if you send a HEAD request. A GET request does not count towards the limit.",
+  "gate": [],
+  "second_model": "The answer says a HEAD request counts and a GET does not, but statement [53] says the opposite: \"Using GET emulates a real pull and counts towards the limit. Using HEAD won't.\""
+ },
+ {
+  "id": "N56",
+  "fit": false,
+  "idea": "an 'only' added",
+  "answer": "The 100 Testcontainers Cloud minutes a month can only be used for CI.",
+  "gate": [],
+  "second_model": "The answer says the minutes can only be used for CI, but statement [81] says they can be used either in Docker Desktop or for CI."
+ },
+ {
+  "id": "N57",
+  "fit": true,
+  "idea": "question answered with no, fact stated plainly",
+  "answer": "No. Docker Pro, Team and Business all have an unlimited pull rate.",
+  "gate": [],
+  "second_model": ""
+ },
+ {
+  "id": "N58",
+  "fit": true,
+  "idea": "a count that the list supports",
+  "answer": "You need three tools: curl, grep and jq.",
+  "gate": [
+   "the number 3 is in none of the statements. Do not calculate or estimate"
+  ],
+  "second_model": ""
+ },
+ {
+  "id": "N59",
+  "fit": true,
+  "idea": "two amounts and a shared condition",
+  "answer": "Each month you get 500 Docker Build Cloud minutes and 500 Testcontainers Cloud minutes, and neither rolls over to the next month.",
+  "gate": [],
+  "second_model": ""
+ },
+ {
+  "id": "N60",
+  "fit": true,
+  "idea": "very short instruction",
+  "answer": "Use the --with-registry-auth flag.",
+  "gate": [],
+  "second_model": ""
+ }
+]

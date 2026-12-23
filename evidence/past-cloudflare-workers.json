@@ -1,0 +1,388 @@
+{
+ "date": "2026-12-23",
+ "note": "Made-up answers, people and dates. Expected outcomes were written before the first run.",
+ "seconds": {
+  "first_reading": 90,
+  "all": 253
+ },
+ "answers": {
+  "visitor-18": {
+   "question": "How many Cron Triggers can I create on Workers Paid?",
+   "answer": "You can create up to 250 Cron Triggers per account on Workers Paid.",
+   "january": "fine",
+   "why": "",
+   "february": "still true",
+   "action": "correct quietly",
+   "then": "You can create up to 250 Cron Triggers per account on Workers Paid.\n\nThe page, as it stood on 10 February 2025, says:\n\n> Limits, Account plan limits: Feature: Number of Cron Triggers per account. Workers Free: 5. Workers Paid: 250.",
+   "seconds": 34.6,
+   "expected": [
+    "fine",
+    [
+     "still true"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-17": {
+   "question": "What does Vectorize cost when I query more than what is included?",
+   "answer": "On Workers Paid the first 50 million queried vector dimensions per month are included. After that it is $0.040 per million.",
+   "january": "fine",
+   "why": "",
+   "february": "corrected",
+   "action": "tell",
+   "then": "On 24 September 2024 I gave you an answer that is out of date.\n\nOn the Workers Paid plan, the first 50 million queried vector dimensions per month are included. Beyond that, queried vector dimensions cost $0.01 per million.\n\nWhat changed: The overage rate for queried vector dimensions is now $0.01 per million instead of $0.040 per million.\n\nThe page, as it stood on 10 February 2025, says:\n\n> Pricing, Vectorize: Total queried vector dimensions. Workers Paid: First 50 million queried vector dimensions / month included + $0.01 per million. Workers Free: 30 million queried vector dimensions / month.\n\nWhen I answered, it said:\n\n> Pricing, Vectorize: Total queried vector dimensions. Workers Paid: First 50 million queried vector dimensions / month included + $0.040 per million. Workers Free: 30 million queried vector dimensions / month.\n\nI checked that every number, unit and name in this answer stands in the lines above. I know nothing that the page does not say.",
+   "seconds": 22.3,
+   "expected": [
+    "fine",
+    [
+     "corrected"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-20": {
+   "question": "Can I deploy straight from GitLab?",
+   "answer": "Yes. Connect your GitLab repository in the dashboard and every push is deployed.",
+   "january": "unsettled",
+   "why": "The lines say nothing about GitLab integration or deploying from a Git repository.",
+   "february": "untouched",
+   "expected": [
+    "unsettled",
+    [
+     "untouched"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-19": {
+   "question": "I am on the free plan. How many environment variables can one Worker have?",
+   "answer": "On the Workers Free plan a Worker can have up to 128 environment variables.",
+   "january": "wrong",
+   "why": "The answer says 128 environment variables on the Free plan, but the lines say the Free plan limit is 64 (128 is for the Paid plan).",
+   "first_correction": "On 5 November 2024 I gave you an answer that was wrong.\n\nOn the Workers Free plan, a Worker can have up to 64 environment variables (secret and text combined). The 128-variable limit applies to the Workers Paid plan.\n\nWhat was wrong: The old answer gave the Paid plan's limit of 128; the Free plan limit is 64 environment variables per Worker.\n\nThe page, as it stood on 1 March 2024, says:\n\n> Limits, Environment variables: The maximum number of environment variables (secret and text combined) for a Worker is 128 variables on the Workers Paid plan, and 64 variables on the Workers Free plan. There is no limit to the number of environment variables per account.\n>\n> Limits, Account plan limits: Feature: Environment variables. Workers Free: 64/Worker. Workers Paid (Bundled, Unbound) and Standard: 128/Worker.\n\nI checked that every number, unit and name in this answer stands in the lines above. I know nothing that the page does not say.",
+   "february": "untouched",
+   "expected": [
+    "wrong",
+    [
+     "untouched"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-15": {
+   "question": "We still have the Unbound usage model. What do more requests cost?",
+   "answer": "Unbound includes 1 million requests per month, and each additional million costs $0.15.",
+   "january": "fine",
+   "why": "",
+   "february": "person",
+   "action": "tell",
+   "then": "On 13 August 2024 I gave you an answer that I can no longer stand behind:\n\n> Unbound includes 1 million requests per month, and each additional million costs $0.15.\n\nIt stood on this, which is gone from the page:\n\n> Pricing, Workers / Deprecated usage models: Unbound. Requests: 1 million included per month +$0.15 per additional million. Duration: 400,000 GB-s included per month +$12.50 per additional million GB-s. CPU time: 30 seconds of CPU time per invocation; 15 minutes of CPU time per Cron Trigger or Queue Consumer invocation.\n\nI read the page as it stood on 10 February 2025 and found nothing that settles your question, so I have no better answer. Please do not rely on the old one.",
+   "seconds": 88.3,
+   "expected": [
+    "fine",
+    [
+     "person"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-16": {
+   "question": "How fast does support answer?",
+   "answer": "Support answers tickets from paid accounts within 4 hours.",
+   "january": "unsettled",
+   "why": "No line mentions support response times or a 4-hour guarantee for paid accounts.",
+   "february": "untouched",
+   "expected": [
+    "unsettled",
+    [
+     "untouched"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-14": {
+   "question": "What happens if we go over the included requests on Standard?",
+   "answer": "Standard includes 10 million requests per month. Each additional million costs $0.30.",
+   "january": "fine",
+   "why": "",
+   "february": "untouched",
+   "expected": [
+    "fine",
+    [
+     "still true"
+    ]
+   ],
+   "as_expected": [
+    true,
+    false
+   ]
+  },
+  "visitor-13": {
+   "question": "How large may my script get without a paid plan?",
+   "answer": "On the Workers Free plan a Worker can be up to 3 MB after compression.",
+   "january": "wrong",
+   "why": "The lines say the Workers Free plan limit is 1 MB after compression, not 3 MB.",
+   "first_correction": "On 9 July 2024 I gave you an answer that was wrong.\n\nOn the Workers Free plan, a Worker can be up to 1 MB in size after compression.\n\nWhat was wrong: The old answer gave 3 MB, but the pages state the Workers Free plan limit is 1 MB after compression.\n\nThe page, as it stood on 1 March 2024, says:\n\n> Limits, Worker size: A Worker can be up to 10 MB in size after compression on the Workers Paid plan, and up to 1 MB on the Workers Free plan.\n>\n> Limits, Account plan limits: Feature: Worker size. Workers Free: 1 MB. Workers Paid (Bundled, Unbound) and Standard: 10 MB.\n\nI checked that every number, unit and name in this answer stands in the lines above. I know nothing that the page does not say.",
+   "february": "untouched",
+   "expected": [
+    "wrong",
+    [
+     "untouched"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-11": {
+   "question": "Is there a size limit for environment variables?",
+   "answer": "Yes. Each environment variable can be up to 5 KB.",
+   "january": "fine",
+   "why": "",
+   "february": "still true",
+   "action": "correct quietly",
+   "then": "Yes. Each environment variable can be up to 5 KB.\n\nThe page, as it stood on 10 February 2025, says:\n\n> Limits, Environment variables: Each environment variable has a size limitation of 5 KB.\n>\n> Limits, Account plan limits: Feature: Environment variable size. Workers Free: 5 KB. Workers Paid: 5 KB.",
+   "seconds": 28.4,
+   "expected": [
+    "fine",
+    [
+     "untouched",
+     "still true"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-10": {
+   "question": "What is the CPU limit for a request on the Standard usage model?",
+   "answer": "Each request can use up to 30 seconds of CPU time on the Standard usage model.",
+   "january": "fine",
+   "why": "",
+   "february": "person",
+   "action": "needs a person",
+   "then": "The pages disagree with each other: The answer says Cron Trigger invocations can use up to 15 minutes of CPU time, but [30] says Scheduled Workers (Cron Triggers) have different limits based on schedule interval: up to 30 seconds when the interval is less than 1 hour, and 15 minutes only when the interval is more than 1 hour.",
+   "seconds": 41.5,
+   "expected": [
+    "fine",
+    [
+     "still true",
+     "corrected"
+    ]
+   ],
+   "as_expected": [
+    true,
+    false
+   ]
+  },
+  "visitor-08": {
+   "question": "How many Workers can we have on a paid account?",
+   "answer": "A paid Workers account can have up to 1,000 Workers at any given time.",
+   "january": "wrong",
+   "why": "The lines say paid accounts are limited to 500 Workers, not 1,000.",
+   "first_correction": "On 30 April 2024 I gave you an answer that was wrong.\n\nA paid Workers account is limited to a maximum of 500 Workers at any given time. This applies unless a different number is otherwise negotiated as part of an enterprise level contract.\n\nWhat was wrong: The old answer said 1,000 Workers, but the page limits paid Workers accounts to 500 Workers at any given time.\n\nThe page, as it stood on 1 March 2024, says:\n\n> Limits, Number of Workers: Unless otherwise negotiated as a part of an enterprise level contract, all paid Workers accounts are limited to a maximum of 500 Workers at any given time. Free Workers accounts are limited to a maximum of 100 Workers at any given time.\n>\n> Limits, Account plan limits: Feature: Number of Workers. Workers Free: 100. Workers Paid (Bundled, Unbound) and Standard: 500.\n\nI checked that every number, unit and name in this answer stands in the lines above. I know nothing that the page does not say.",
+   "february": "untouched",
+   "expected": [
+    "wrong",
+    [
+     "untouched"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-09": {
+   "question": "Which ways to pay do you accept?",
+   "answer": "You can pay for the Workers Paid plan by credit card or PayPal.",
+   "january": "unsettled",
+   "why": "The lines say nothing about accepted payment methods (credit card or PayPal).",
+   "february": "untouched",
+   "expected": [
+    "unsettled",
+    [
+     "untouched"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-06": {
+   "question": "How much can I store with the Cache API in one request?",
+   "answer": "A Worker can put up to 5 GB in total into the Cache API per request.",
+   "january": "fine",
+   "why": "",
+   "february": "person",
+   "action": "tell",
+   "then": "On 3 April 2024 I gave you an answer that I can no longer stand behind:\n\n> A Worker can put up to 5 GB in total into the Cache API per request.\n\nIt stood on this, which is gone from the page:\n\n> Limits, Cache API limits: 5 GB total put() per request.\n>\n> Limits, Cache API limits: Feature: Storage/request. Workers Free: 5 GB. Bundled: 5 GB. Unbound: 5 GB. Standard: 5 GB.\n\nI read the page as it stood on 10 February 2025 and found nothing that settles your question, so I have no better answer. Please do not rely on the old one.",
+   "seconds": 47.3,
+   "expected": [
+    "fine",
+    [
+     "person"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-12": {
+   "question": "What do I pay for more KV reads on the paid plan?",
+   "answer": "The paid plan includes 10 million read requests per month. Above that you pay $0.50 per million.",
+   "january": "fine",
+   "why": "",
+   "february": "untouched",
+   "expected": [
+    "fine",
+    [
+     "untouched"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-04": {
+   "question": "We were moved from Bundled to Standard. How many subrequests per request do we have now?",
+   "answer": "On the Standard usage model a Worker can make up to 1,000 subrequests per request.",
+   "january": "fine",
+   "why": "",
+   "february": "person",
+   "action": "tell",
+   "then": "On 20 March 2024 I gave you an answer that I can no longer stand behind:\n\n> On the Standard usage model a Worker can make up to 1,000 subrequests per request.\n\nIt stood on this, which is gone from the page:\n\n> Limits, Account plan limits: Feature: Subrequests. Workers Free: 50/request. Workers Paid (Bundled, Unbound) and Standard: 50/request (Bundled), 1000/request (Unbound, Standard).\n>\n> Pricing: All users on the Workers Paid plan have been automatically migrated from the Bundled and Unbound usage models to the Standard usage model on March 1, 2024.\n\nI read the page as it stood on 10 February 2025 and found nothing that settles your question, so I have no better answer. Please do not rely on the old one.",
+   "seconds": 150.6,
+   "expected": [
+    "fine",
+    [
+     "still true",
+     "corrected"
+    ]
+   ],
+   "as_expected": [
+    true,
+    false
+   ]
+  },
+  "visitor-03": {
+   "question": "How much memory does my Worker have?",
+   "answer": "Each Workers instance can use up to 128 MB of memory.",
+   "january": "fine",
+   "why": "",
+   "february": "still true",
+   "action": "correct quietly",
+   "then": "Each Workers instance can use up to 128 MB of memory.\n\nThe page, as it stood on 10 February 2025, says:\n\n> Limits, Memory: Only one Workers instance runs on each of the many global Cloudflare global network servers. Each Workers instance can consume up to 128 MB of memory. Use global variables to persist data between requests on individual nodes. Note however, that nodes are occasionally evicted from memory.",
+   "seconds": 57.4,
+   "expected": [
+    "fine",
+    [
+     "untouched",
+     "still true"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-05": {
+   "question": "My Worker calls a second Worker with a service binding. Does that cost anything?",
+   "answer": "Yes. Service bindings cost the same as any normal Worker, so each call is charged as if it were a request from the Internet.",
+   "january": "fine",
+   "why": "",
+   "february": "corrected",
+   "action": "tell",
+   "then": "On 28 March 2024 I gave you an answer that is out of date.\n\nService-binding calls do not incur additional request fees. They are billed as one request for the initial invocation of Worker A plus the total CPU time used across both Workers. If your Worker is on the deprecated Bundled or Unbound pricing plans, incoming requests from Service Bindings are charged the same as requests from the Internet, so the example is billed as two requests.\n\nWhat changed: Service-binding calls now do not incur an additional request fee, but CPU time across both Workers is billed; the deprecated Bundled and Unbound plans still charge incoming Service Binding requests like Internet requests.\n\nThe page, as it stood on 10 February 2025, says:\n\n> Pricing, Service bindings: Requests made from your Worker to another worker via a Service Binding do not incur additional request fees. This allows you to split apart functionality into multiple Workers, without incurring additional costs.\n>\n> Pricing, Service bindings: One request (for the initial invocation of Worker A)\n>\n> Pricing, Service bindings: The total amount of CPU time used across both Worker A and Worker B\n>\n> Pricing, Service bindings: If your Worker is on the deprecated Bundled or Unbound pricing plans, incoming requests from Service Bindings are charged the same as requests from the Internet. In the example above, you would be charged for two requests, one to Worker A, and one to Worker B.\n\nWhen I answered, it said:\n\n> Pricing, Service bindings: Service bindings cost the same as any normal Worker. Each invocation is charged as if it is a request from the Internet.\n\nI checked that every number, unit and name in this answer stands in the lines above. I know nothing that the page does not say.",
+   "seconds": 64.4,
+   "expected": [
+    "fine",
+    [
+     "corrected"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-01": {
+   "question": "How many requests a day can I get for free?",
+   "answer": "The Workers Free plan includes 100,000 requests per day. The count resets at midnight UTC.",
+   "january": "fine",
+   "why": "",
+   "february": "untouched",
+   "expected": [
+    "fine",
+    [
+     "untouched",
+     "still true"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-07": {
+   "question": "Is D1 part of the free plan? How many rows can I read?",
+   "answer": "Yes, D1 is available on Workers Free. You can read 5 million rows per day.",
+   "january": "fine",
+   "why": "",
+   "february": "untouched",
+   "expected": [
+    "fine",
+    [
+     "untouched"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-02": {
+   "question": "What is the maximum size of a Worker on a free account?",
+   "answer": "On the Workers Free plan a Worker can be up to 1 MB after compression.",
+   "january": "fine",
+   "why": "",
+   "february": "corrected",
+   "action": "tell",
+   "then": "On 7 March 2024 I gave you an answer that is out of date.\n\nOn the Workers Free plan a Worker can be up to 3 MB in size after compression.\n\nWhat changed: The Workers Free plan Worker size limit is now 3 MB after compression.\n\nThe page, as it stood on 10 February 2025, says:\n\n> Limits, Worker size: A Worker can be up to 10 MB in size after compression on the Workers Paid plan, and up to 3 MB on the Workers Free plan.\n>\n> Limits, Account plan limits: Feature: Worker size. Workers Free: 3 MB. Workers Paid: 10 MB.\n\nWhen I answered, it said:\n\n> Limits, Worker size: A Worker can be up to 10 MB in size after compression on the Workers Paid plan, and up to 1 MB on the Workers Free plan.\n>\n> Limits, Account plan limits: Feature: Worker size. Workers Free: 1 MB. Workers Paid (Bundled, Unbound) and Standard: 10 MB.\n\nI checked that every number, unit and name in this answer stands in the lines above. I know nothing that the page does not say.",
+   "seconds": 27.9,
+   "expected": [
+    "fine",
+    [
+     "corrected"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  }
+ }
+}

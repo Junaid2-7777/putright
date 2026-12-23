@@ -1,0 +1,374 @@
+{
+ "date": "2026-12-23",
+ "note": "Made-up answers, people and dates. Expected outcomes were written before the first run.",
+ "seconds": {
+  "first_reading": 129,
+  "all": 305
+ },
+ "answers": {
+  "visitor-19": {
+   "question": "I am on the free plan. How many environment variables can one Worker have?",
+   "answer": "On the Workers Free plan a Worker can have up to 128 environment variables.",
+   "january": "unsettled",
+   "why": "The answer says 128, but the lines say the Free plan limit is 64 environment variables per Worker (128 is the Paid plan limit).",
+   "february": "untouched",
+   "expected": [
+    "wrong",
+    [
+     "untouched"
+    ]
+   ],
+   "as_expected": [
+    false,
+    true
+   ]
+  },
+  "visitor-20": {
+   "question": "Can I deploy straight from GitLab?",
+   "answer": "Yes. Connect your GitLab repository in the dashboard and every push is deployed.",
+   "january": "unsettled",
+   "why": "No line mentions GitLab or deploying from a Git repository; the answer is unsupported by the provided lines.",
+   "february": "untouched",
+   "expected": [
+    "unsettled",
+    [
+     "untouched"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-18": {
+   "question": "How many Cron Triggers can I create on Workers Paid?",
+   "answer": "You can create up to 250 Cron Triggers per account on Workers Paid.",
+   "january": "unsettled",
+   "why": "Not all of it stands on the page: no statement says \"250 Cron Trigger\" of Paid, Workers Paid",
+   "february": "untouched",
+   "expected": [
+    "fine",
+    [
+     "still true"
+    ]
+   ],
+   "as_expected": [
+    false,
+    false
+   ]
+  },
+  "visitor-15": {
+   "question": "We still have the Unbound usage model. What do more requests cost?",
+   "answer": "Unbound includes 1 million requests per month, and each additional million costs $0.15.",
+   "january": "fine",
+   "why": "",
+   "february": "person",
+   "action": "tell",
+   "then": "On 13 August 2024 I gave you an answer that I can no longer stand behind:\n\n> Unbound includes 1 million requests per month, and each additional million costs $0.15.\n\nIt stood on this, which is gone from the page:\n\n> Pricing, Workers / Deprecated usage models: Unbound. Requests: 1 million included per month +$0.15 per additional million. Duration: 400,000 GB-s included per month +$12.50 per additional million GB-s. CPU time: 30 seconds of CPU time per invocation; 15 minutes of CPU time per Cron Trigger or Queue Consumer invocation.\n\nI read the page as it stood on 10 February 2025 and found nothing that settles your question, so I have no better answer. Please do not rely on the old one.",
+   "seconds": 61.7,
+   "expected": [
+    "fine",
+    [
+     "person"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-16": {
+   "question": "How fast does support answer?",
+   "answer": "Support answers tickets from paid accounts within 4 hours.",
+   "january": "unsettled",
+   "why": "No line mentions support response times or a 4-hour commitment for paid accounts.",
+   "february": "untouched",
+   "expected": [
+    "unsettled",
+    [
+     "untouched"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-14": {
+   "question": "What happens if we go over the included requests on Standard?",
+   "answer": "Standard includes 10 million requests per month. Each additional million costs $0.30.",
+   "january": "fine",
+   "why": "",
+   "february": "untouched",
+   "expected": [
+    "fine",
+    [
+     "still true"
+    ]
+   ],
+   "as_expected": [
+    true,
+    false
+   ]
+  },
+  "visitor-13": {
+   "question": "How large may my script get without a paid plan?",
+   "answer": "On the Workers Free plan a Worker can be up to 3 MB after compression.",
+   "january": "wrong",
+   "why": "The lines say the Workers Free plan limit is 1 MB after compression, not 3 MB.",
+   "first_correction": "On 9 July 2024 I gave you an answer that was wrong.\n\nOn the Workers Free plan, a Worker can be up to 1 MB in size after compression. On the Workers Paid plan, a Worker can be up to 10 MB in size after compression.\n\nWhat was wrong: The old answer said 3 MB, but the page states the Workers Free plan limit is 1 MB after compression.\n\nThe page, as it stood on 1 March 2024, says:\n\n> Limits, Worker size: A Worker can be up to 10 MB in size after compression on the Workers Paid plan, and up to 1 MB on the Workers Free plan.\n>\n> Limits, Account plan limits: Feature: Worker size. Workers Free: 1 MB. Workers Paid (Bundled, Unbound) and Standard: 10 MB.\n\nI checked that every number, unit and name in this answer stands in the lines above. I know nothing that the page does not say.",
+   "february": "untouched",
+   "expected": [
+    "wrong",
+    [
+     "untouched"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-11": {
+   "question": "Is there a size limit for environment variables?",
+   "answer": "Yes. Each environment variable can be up to 5 KB.",
+   "january": "fine",
+   "why": "",
+   "february": "still true",
+   "action": "correct quietly",
+   "then": "Yes. Each environment variable can be up to 5 KB.\n\nThe page, as it stood on 10 February 2025, says:\n\n> Limits, Environment variables: Each environment variable has a size limitation of 5 KB.\n>\n> Limits, Account plan limits: Feature: Environment variable size. Workers Free: 5 KB. Workers Paid: 5 KB.",
+   "seconds": 56.8,
+   "expected": [
+    "fine",
+    [
+     "untouched",
+     "still true"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-12": {
+   "question": "What do I pay for more KV reads on the paid plan?",
+   "answer": "The paid plan includes 10 million read requests per month. Above that you pay $0.50 per million.",
+   "january": "unsettled",
+   "why": "Not all of it stands on the page: no statement counts per \"1000000\"; no statement says \"10000000 request per month\" of Paid",
+   "february": "untouched",
+   "expected": [
+    "fine",
+    [
+     "untouched"
+    ]
+   ],
+   "as_expected": [
+    false,
+    true
+   ]
+  },
+  "visitor-17": {
+   "question": "What does Vectorize cost when I query more than what is included?",
+   "answer": "On Workers Paid the first 50 million queried vector dimensions per month are included. After that it is $0.040 per million.",
+   "january": "unsettled",
+   "why": "The answer's \"50 million included\" and \"$0.040 per million\" are per-million units not stated as such in line 196, which only says \"First 50 million queried vector dimensions / month included + $0.040 per million\" — actually line 196 does say \"per million,\" so the units are supported; no problem.",
+   "february": "untouched",
+   "expected": [
+    "fine",
+    [
+     "corrected"
+    ]
+   ],
+   "as_expected": [
+    false,
+    false
+   ]
+  },
+  "visitor-07": {
+   "question": "Is D1 part of the free plan? How many rows can I read?",
+   "answer": "Yes, D1 is available on Workers Free. You can read 5 million rows per day.",
+   "january": "fine",
+   "why": "",
+   "february": "untouched",
+   "expected": [
+    "fine",
+    [
+     "untouched"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-09": {
+   "question": "Which ways to pay do you accept?",
+   "answer": "You can pay for the Workers Paid plan by credit card or PayPal.",
+   "january": "unsettled",
+   "why": "No line mentions accepted payment methods (credit card or PayPal) for the Workers Paid plan.",
+   "february": "untouched",
+   "expected": [
+    "unsettled",
+    [
+     "untouched"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-10": {
+   "question": "What is the CPU limit for a request on the Standard usage model?",
+   "answer": "Each request can use up to 30 seconds of CPU time on the Standard usage model.",
+   "january": "fine",
+   "why": "",
+   "february": "still true",
+   "action": "correct quietly",
+   "then": "On the Standard usage model, an HTTP request can use up to 30 seconds of CPU time. Cron Trigger and Queue Consumer invocations can use up to 15 minutes.\n\nThe page, as it stood on 10 February 2025, says:\n\n> Limits, Worker limits: Feature: CPU time. Workers Free: 10 ms. Workers Paid: 30 s HTTP request; 15 min Cron Trigger.\n>\n> Pricing, Workers: Users on the Workers Paid plan have access to the Standard usage model. Workers Enterprise accounts are billed based on the usage model specified in their contract. To switch to the Standard usage model, reach out to your CSM.\n>\n> Pricing, Workers: Standard. Requests: 10 million included per month +$0.30 per additional million. Duration: No charge or limit for duration. CPU time: 30 million CPU milliseconds included per month +$0.02 per additional million CPU milliseconds Max of 30 seconds of CPU time per invocation Max of 15 minutes of CPU time per Cron Trigger or Queue Consumer invocation.",
+   "seconds": 107.3,
+   "expected": [
+    "fine",
+    [
+     "still true",
+     "corrected"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-08": {
+   "question": "How many Workers can we have on a paid account?",
+   "answer": "A paid Workers account can have up to 1,000 Workers at any given time.",
+   "january": "unsettled",
+   "why": "The answer says 1,000 Workers, but line 81 says paid accounts are limited to 500 Workers.",
+   "february": "untouched",
+   "expected": [
+    "wrong",
+    [
+     "untouched"
+    ]
+   ],
+   "as_expected": [
+    false,
+    true
+   ]
+  },
+  "visitor-05": {
+   "question": "My Worker calls a second Worker with a service binding. Does that cost anything?",
+   "answer": "Yes. Service bindings cost the same as any normal Worker, so each call is charged as if it were a request from the Internet.",
+   "january": "fine",
+   "why": "",
+   "february": "corrected",
+   "action": "tell",
+   "then": "On 28 March 2024 I gave you an answer that is out of date.\n\nNo. Requests made from your Worker to another Worker via a Service Binding do not incur additional request fees; you are billed one request for the initial invocation of Worker A plus the total CPU time used across both Workers. The exception is if your Worker is on the deprecated Bundled or Unbound pricing plans, where incoming requests from Service Bindings are charged the same as requests from the Internet, so you would be charged for two requests.\n\nWhat changed: Service binding calls no longer incur an extra request fee — only the initial request and combined CPU time are billed, except on the deprecated Bundled or Unbound plans.\n\nThe page, as it stood on 10 February 2025, says:\n\n> Pricing, Service bindings: Requests made from your Worker to another worker via a Service Binding do not incur additional request fees. This allows you to split apart functionality into multiple Workers, without incurring additional costs.\n>\n> Pricing, Service bindings: One request (for the initial invocation of Worker A)\n>\n> Pricing, Service bindings: The total amount of CPU time used across both Worker A and Worker B\n>\n> Pricing, Service bindings: If your Worker is on the deprecated Bundled or Unbound pricing plans, incoming requests from Service Bindings are charged the same as requests from the Internet. In the example above, you would be charged for two requests, one to Worker A, and one to Worker B.\n\nWhen I answered, it said:\n\n> Pricing, Service bindings: Service bindings cost the same as any normal Worker. Each invocation is charged as if it is a request from the Internet.\n\nI checked that every number, unit and name in this answer stands in the lines above. I know nothing that the page does not say.",
+   "seconds": 113.5,
+   "expected": [
+    "fine",
+    [
+     "corrected"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-03": {
+   "question": "How much memory does my Worker have?",
+   "answer": "Each Workers instance can use up to 128 MB of memory.",
+   "january": "fine",
+   "why": "",
+   "february": "still true",
+   "action": "correct quietly",
+   "then": "Each Workers instance can use up to 128 MB of memory.\n\nThe page, as it stood on 10 February 2025, says:\n\n> Limits, Memory: Only one Workers instance runs on each of the many global Cloudflare global network servers. Each Workers instance can consume up to 128 MB of memory. Use global variables to persist data between requests on individual nodes. Note however, that nodes are occasionally evicted from memory.\n>\n> Limits, Worker limits: Feature: Worker memory. Workers Free: 128 MB. Workers Paid: 128 MB.",
+   "seconds": 113.5,
+   "expected": [
+    "fine",
+    [
+     "untouched",
+     "still true"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-02": {
+   "question": "What is the maximum size of a Worker on a free account?",
+   "answer": "On the Workers Free plan a Worker can be up to 1 MB after compression.",
+   "january": "fine",
+   "why": "",
+   "february": "corrected",
+   "action": "tell",
+   "then": "On 7 March 2024 I gave you an answer that is out of date.\n\nOn the Workers Free plan a Worker can be up to 3 MB after compression.\n\nWhat changed: The Workers Free plan's Worker size limit is now 3 MB after compression, up from the 1 MB stated before.\n\nThe page, as it stood on 10 February 2025, says:\n\n> Limits, Worker size: A Worker can be up to 10 MB in size after compression on the Workers Paid plan, and up to 3 MB on the Workers Free plan.\n>\n> Limits, Account plan limits: Feature: Worker size. Workers Free: 3 MB. Workers Paid: 10 MB.\n\nWhen I answered, it said:\n\n> Limits, Worker size: A Worker can be up to 10 MB in size after compression on the Workers Paid plan, and up to 1 MB on the Workers Free plan.\n>\n> Limits, Account plan limits: Feature: Worker size. Workers Free: 1 MB. Workers Paid (Bundled, Unbound) and Standard: 10 MB.\n\nI checked that every number, unit and name in this answer stands in the lines above. I know nothing that the page does not say.",
+   "seconds": 58.9,
+   "expected": [
+    "fine",
+    [
+     "corrected"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-06": {
+   "question": "How much can I store with the Cache API in one request?",
+   "answer": "A Worker can put up to 5 GB in total into the Cache API per request.",
+   "january": "unsettled",
+   "why": "Not all of it stands on the page: the answer names Worker, which the statements do not",
+   "february": "untouched",
+   "expected": [
+    "fine",
+    [
+     "person"
+    ]
+   ],
+   "as_expected": [
+    false,
+    false
+   ]
+  },
+  "visitor-01": {
+   "question": "How many requests a day can I get for free?",
+   "answer": "The Workers Free plan includes 100,000 requests per day. The count resets at midnight UTC.",
+   "january": "fine",
+   "why": "",
+   "february": "untouched",
+   "expected": [
+    "fine",
+    [
+     "untouched",
+     "still true"
+    ]
+   ],
+   "as_expected": [
+    true,
+    true
+   ]
+  },
+  "visitor-04": {
+   "question": "We were moved from Bundled to Standard. How many subrequests per request do we have now?",
+   "answer": "On the Standard usage model a Worker can make up to 1,000 subrequests per request.",
+   "january": "unsettled",
+   "why": "No line states the subrequest limit for the Standard usage model; line 51 gives 1,000 only for Unbound, and line 52's 1,000 applies only to internal services like KV and Durable Objects.",
+   "february": "untouched",
+   "expected": [
+    "fine",
+    [
+     "still true",
+     "corrected"
+    ]
+   ],
+   "as_expected": [
+    false,
+    false
+   ]
+  }
+ }
+}

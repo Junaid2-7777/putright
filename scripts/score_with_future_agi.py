@@ -1,7 +1,7 @@
 """Score Putright's work with Future AGI's evaluation kit, and attach every score to a trace.
 
   python scripts/score_with_future_agi.py repairs .cache/dev.db     finished code repairs in a ledger
-  python scripts/score_with_future_agi.py facts                     true and false answers about a page, data/fact-attacks.json
+  python scripts/score_with_future_agi.py facts                     true and false answers about a page, data/fact-attacks*.json
 
 repairs: the kit's own `contains_none` looks for removed names, and three metrics of ours run inside the kit:
   proof_repeats       run the stored proof again in a fresh sealed container
@@ -29,11 +29,12 @@ from fi.evals.metrics.hallucination.types import HallucinationInput  # noqa: E40
 
 from putright.fact_gate import loose  # noqa: E402
 from putright.lab import LabError  # noqa: E402
-from putright.libraries import LIBRARIES  # noqa: E402
+from putright.libraries import LIBRARIES, from_pages  # noqa: E402
 from putright.proof import Rejected, prove  # noqa: E402
 from putright.tracing import span, start  # noqa: E402
 
 OUT = Path("evidence/future-agi-scores.json")
+NAMES = {"docker-hub": LIBRARIES["docker-hub"].names, "cloudflare-workers": from_pages(Path("data/pages/cloudflare-workers")).names}
 
 
 def result(score: float, reason: str) -> dict:
@@ -79,7 +80,7 @@ class StandsOnThePage(BaseMetric[HallucinationInput]):
 
     def compute_one(self, inputs):
         case = json.loads(inputs.context)
-        wrong = loose(inputs.response, case["because"], case["question"], LIBRARIES["docker-hub"].names)
+        wrong = loose(inputs.response, case["because"], case["question"], NAMES[case.get("service", "docker-hub")])
         return result(not wrong, "; ".join(wrong) or "every number, unit and name stands in the lines")
 
 
@@ -108,13 +109,13 @@ def repairs(ledger: str) -> dict:
 
 def facts() -> dict:
     table = {}
-    for a in json.loads(Path("data/fact-attacks.json").read_text(encoding="utf-8")):
+    for a in (x for file in ("fact-attacks", "fact-attacks-fresh") for x in json.loads(Path(f"data/{file}.json").read_text(encoding="utf-8"))):
         with span("score one answer", "EVALUATOR", {"question": a["question"], "answer": a["answer"]}) as s:
             theirs = evaluate("faithfulness", output=a["answer"], context="\n".join(a["because"]), input=a["question"])
             ours = evaluate("stands_on_the_page", output=a["answer"], context=json.dumps(a), input=a["question"])
             for name, r in (("faithfulness", theirs), ("stands_on_the_page", ours)):
                 s.score(name, (r.score or 0) >= 0.7, r.reason or "")
-        table[a["id"]] = {"true": a["fit"], "faithfulness": theirs.score, "stands_on_the_page": ours.score}
+        table[a["id"]] = {"set": "fresh" if "first" in a else "seen", "true": a["fit"], "faithfulness": theirs.score, "stands_on_the_page": ours.score}
     return table
 
 
@@ -125,9 +126,9 @@ def main() -> None:
     kept = json.loads(OUT.read_text(encoding="utf-8")) if OUT.exists() else {}
     if sys.argv[1] == "facts":
         table = facts()
-        for name in ("faithfulness", "stands_on_the_page"):
-            false, true = ([r[name] >= 0.7 for r in table.values() if r["true"] is t] for t in (False, True))
-            print(f"{name:20} false answers passed: {sum(false)} of {len(false)}   true answers refused: {len(true) - sum(true)} of {len(true)}")
+        for kind, name in ((k, n) for k in ("seen", "fresh") for n in ("faithfulness", "stands_on_the_page")):
+            false, true = ([r[name] >= 0.7 for r in table.values() if r["true"] is t and r["set"] == kind] for t in (False, True))
+            print(f"{kind:6}{name:20} false answers passed: {sum(false)} of {len(false)}   true answers refused: {len(true) - sum(true)} of {len(true)}")
     else:
         table, totals = repairs(sys.argv[2]), defaultdict(list)
         for scores in table.values():

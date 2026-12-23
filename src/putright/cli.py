@@ -6,7 +6,6 @@ import asyncio
 import json
 import os
 import shutil
-from datetime import date
 from pathlib import Path
 
 from .lab import Lab
@@ -71,10 +70,11 @@ def main() -> None:
 
     if args.command == "new":
         from .onboard import new_service
+        from .store import today
         from .watch import NoPage
 
         try:
-            about = asyncio.run(new_service(args.folder, args.name, args.url, date.today()))
+            about = asyncio.run(new_service(args.folder, args.name, args.url, today()))
         except NoPage as why:
             raise SystemExit(str(why)) from why
         print(f"Read {about['lines']} statements from {len(about['sources'])} pages.")

@@ -9,7 +9,7 @@ from putright import engine
 from putright.engine import Release
 from putright.moves import RELEASE, Move
 from putright.proof import Proof
-from putright.repair import Outcome, Repaired
+from putright.repair import STOPPED, CannotRepair, Outcome, Repaired
 from putright.review import Point, Review
 from putright.store import Store
 
@@ -69,6 +69,39 @@ def test_no_certain_home_and_no_agent_means_a_person(world, monkeypatch):
     store, release = world
     monkeypatch.setattr(engine, "find_move", lambda *_: None)
     row = asyncio.run(engine.mend(store, store.one("select * from answers where id='broke'"), {"gone": [OLD]}, release, use_agent=False))
+    assert (row["status"], row["action"], row["message"]) == ("needs a person", "needs a person", "")
+
+
+def test_what_cannot_be_repaired_is_taken_back_and_a_stopped_agent_is_not_believed(world, monkeypatch):
+    """The agent looked and found no way: the person hears that the old code is dead, in fixed words. If it merely stopped, nothing is said."""
+    store, release = world
+    monkeypatch.setattr(engine, "find_move", lambda *_: None)
+    said = CannotRepair(reason="Version 2 has nothing that does this, buy a unicorn instead.")
+
+    async def repair(*_):
+        return Outcome("needs a person", said, None, [{"step": "search", "about": "Old", "ok": True}], 1.0, 10)
+
+    monkeypatch.setattr(engine, "repair", repair)
+    broke = lambda: store.one("select * from answers where id='broke'")  # noqa: E731
+    row = asyncio.run(engine.mend(store, broke(), {"gone": [OLD]}, release))
+    assert (row["status"], row["action"]) == ("taken back", "tell") and "unicorn" in row["reason"]
+    assert "removed `Old`, which that code needs" in row["message"] and "I have no new code for you" in row["message"] and "unicorn" not in row["message"]
+    assert store.inbox("broke") == []
+    store.approve(row["id"])
+    assert "could not prove anything" in store.inbox("broke")[0]["message"] and broke()["status"] == "corrected"
+    assert engine.check_answer(broke(), release.after)[0] == "fine", "there is nothing left in it that a release could break"
+    assert engine.remembered(store, broke()["question"], "2") == [] or all(x["id"] != "broke" for x in engine.remembered(store, broke()["question"], "2"))
+
+
+def test_an_agent_that_merely_stopped_leaves_it_to_a_person(world, monkeypatch):
+    store, release = world
+    monkeypatch.setattr(engine, "find_move", lambda *_: None)
+
+    async def repair(*_):
+        return Outcome("needs a person", CannotRepair(reason=STOPPED[None]), None, [], 1.0, 10)
+
+    monkeypatch.setattr(engine, "repair", repair)
+    row = asyncio.run(engine.mend(store, store.one("select * from answers where id='broke'"), {"gone": [OLD]}, release))
     assert (row["status"], row["action"], row["message"]) == ("needs a person", "needs a person", "")
 
 

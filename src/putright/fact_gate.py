@@ -22,7 +22,22 @@ TIMES = "second|minute|hour|day|week|month|year"
 RATE = re.compile(rf"(?:\b(?:per|every|each|in|within|over)\b|/|\ban?\b(?! *\d))[ -]*(\d+)?[ -]*({TIMES})s?\b", re.I)
 MONTHS = "January|February|March|April|May|June|July|August|September|October|November|December|january|february|april|june|july|august|september|october|november|december"
 DATE = re.compile(rf"\b(?:(\d+)(?:st|nd|rd|th)? (?:of )?)?({MONTHS})\b(?: (\d{{1,2}})(?:st|nd|rd|th)?\b)?(?:,? (\d{{4}}))?")
-UNITS = {"user": "users?|members?|seats?|people", **{x: x for x in ("KB", "MB", "GB", "TB")}, **{x: f"{x}s?" for x in TIMES.split("|")}}
+SECONDS = {"millisecond": 0.001, "second": 1, "minute": 60, "hour": 3600, "day": 86400, "week": 604800, "month": 2592000, "year": 31536000}
+KILOBYTES = {"KB": 1, "KiB": 1.024, "MB": 1e3, "MiB": 1048.576, "GB": 1e6, "GiB": 1073741.824, "TB": 1e9}
+UNITS = {"millisecond": "milliseconds?", "USD": "USD", "EUR": "euros?|EUR", "GBP": "pounds?|GBP", "MiB": "MiB", "KiB": "KiB", "GiB": "GiB", "user": "users?|members?|seats?|people", **{x: x for x in ("KB", "MB", "GB", "TB")}, **{x: f"{x}s?" for x in TIMES.split("|")}}
+
+STEPS = {"millisecond": (1000, "second"), "second": (60, "minute"), "minute": (60, "hour"), "hour": (24, "day"), "month": (12, "year")}
+
+
+def _length(m: re.Match) -> str:
+    """300 seconds is 5 minutes, 24 hours are 1 day, and 2 weeks are 14 days."""
+    n, unit = int(m[1]), m[2].lower()
+    if unit == "week":
+        return f"{n * 7} days"
+    while unit in STEPS and n and n % STEPS[unit][0] == 0:
+        n, unit = n // STEPS[unit][0], STEPS[unit][1]
+    return f"{n} {unit}s"
+
 
 # Different words for one thing. Texts are compared after these replacements, made in this order.
 SAME = [(re.compile(pattern, re.I), put) for pattern, put in [
@@ -32,12 +47,28 @@ SAME = [(re.compile(pattern, re.I), put) for pattern, put in [
     (r"\b(?:no|without|not have)(?: an?| any)? ((?:[\w-]+ ){0,6}?)(?:limits?|restrictions?)\b", r"unlimited \1"),
     (r"\blimits? (?:are|is) removed\b|\bnot limited\b", "unlimited"),
     (r"\b(hour|week|month|year)ly\b", r"per \1"),
+    (r"\bas (?:many|much) ((?:[\w-]+ ){0,3}?)as (?:you|they|we|I) (?:like|want|need|wish)\b", r"unlimited \1"),
     (r"\bdaily\b", "per day"),
     (r"\bquarterly\b|\b(?:per|a|every|each) quarter\b", "per 3 months"),
     (r"\bfortnight\b", "2 weeks"),
     (r"(?<=\d)\s?h(?:rs?)?\b", " hours"),
     (r"/hr?\b", "/hour"),
+    (r"(?<=\d)\s?(?:ms|msecs?)\b", " milliseconds"),
+    (r"(?<=\d)\s?s(?:ecs?)?\b", " seconds"),
+    (r"(?<=\d)\s?mins?\b", " minutes"),
+    (rf"\bfor an? (?={TIMES})", "for 1 "),
+    (rf"\b(?:an? )?1[ -]({TIMES})(?=[ -]\w)", r"1 \1"),
+    (r"(?<![\w.])(\d+)[ -]?(millisecond|second|minute|hour|week|month)s?\b", _length),
+    (r"\bkilobytes?\b", "KB"),
+    (r"\bmegabytes?\b", "MB"),
+    (r"\bgigabytes?\b", "GB"),
+    (r"\bterabytes?\b", "TB"),
+    (r"\$ ?(\d+(?:\.\d+)?)(?: ?(?:USD|dollars?)\b)?", r"\1 USD"),
+    (r"(?<=\d) ?dollars?\b", " USD"),
     (r"/mo\b", "/month"),
+    (r"/mins?\b", "/minute"),
+    (r"/secs?\b", "/second"),
+    (r" ?/ ?(?=1000(?:000)?\b)", " per "),
     (r"\s?(?:%|\bper ?cent\b)", "%"),
     (r"\bIPs?\b(?! address)", "IP address"),
     (r"\b(?:roll|carry|carried)[ -]?over\b", "rollover"),
@@ -70,13 +101,14 @@ class Names:
     def same(self) -> list:
         plans, kind = "|".join(map(re.escape, self.plans)), r"(?:plan|subscription|account|tier|user)s?\b"
         own = [(rf"\b{self.branded}(?:{plans})(?= {kind})" + (rf"|\b(?:{'|'.join(map(re.escape, self.brand))}) (?:{plans})\b" if self.brand else ""), lambda m: m[0].title())] if plans else []
-        own += [(rf"\bfree (?={kind})", f"free {self.free} ")] if self.free else []
+        own += [(rf"\bfree (?={self.branded}{kind}|(?:and|or) (?:the |a )?paid {self.branded}{kind})", f"free {self.free} ")] if self.free else []
         return SAME[:2] + [(re.compile(pattern, re.I), put) for pattern, put in own] + SAME[2:]
 
     @cached_property
     def who(self) -> list:
         """Whom a text is about, by the names on the pages."""
-        every, paid = frozenset(self.plans), frozenset(self.paid)
+        short = {plan: next((x for x in self.plans if x != plan and re.fullmatch(self.branded + re.escape(x), plan)), plan) for plan in (*self.plans, *self.paid)}  # "Workers Free" is Free
+        every, paid = frozenset(short[x] for x in self.plans), frozenset(short[x] for x in self.paid)
         found = [*((rf"\b{re.escape(plan)}\b", frozenset({plan})) for plan in sorted(every)), (r"(?i)\bunauthenticated\b", frozenset({"unauthenticated"}))]
         if every:
             found += [(rf"(?i)\bpaid {self.branded}(?:plan|subscription|account|tier|user)s?\b", paid), (r"(?i)\b(?:all|every|any|each) (?:plan|subscription|account)s?\b", every)]
@@ -94,17 +126,20 @@ NAMES: ContextVar[Names] = ContextVar("the words of the service whose answer is 
 
 # Claims without a number. A sentence about the same plan has to say it in the second words, or in the same ones where those are empty.
 CLAIMS = [
-    (r"\b(?:costs?|charge[ds]?|bill(?:ed|s)?|fees?|pays?)\b", r"\b(?:cost|charge|bill|fee|pay)"),
+    (r"\b(?:costs?|charge[ds]?|bill(?:ed|s)?|fees?|pays?)\b", r"\b(?:cost|charge|bill|fee|pay)|\bUSD\b"),
     (r"\b(?:discontinued|retired|cancell?ed|no longer (?:available|offered|sold))\b", r"discontinued|retired|cancell?ed|no longer"),
     (r"\b(?:refund|reimburse|compensat|guarantee|promise)\w*", ""),
     (r"\b(?:twice|thrice|half|double|triple|quadruple)\w*|\btimes (?:as|more)\b|\w+fold\b|\bthe same (?=(?:as|for|on|with|amount|number|limit)\b)|\bthe same(?=[.,;]|$)", ""),
 ]  # fmt: skip
+TURNED = [("before", "after"), ("incoming", "outgoing"), ("inbound", "outbound"), ("minimum", "maximum"), ("private", "public"), ("read", "write"), ("upload", "download"), ("first", "last"), ("monthly", "yearly")]
+NEEDS = re.compile(r"\b(?:only available|available only|requires?|exclusive to)\b", re.I)
+DENIES = re.compile(r"\b(?:no|not|never|cannot|without|only|requires?|needs?)\b", re.I)
 WEIGHED = re.compile(r"\b(?:not|no|if|when|over|above|beyond|exceed\w*|under|below|within|more|less|instead|before|until|yet)\b", re.I)  # a number from the question may stand beside these
 BEGINS = re.compile(r"\b(?:start|begin|takes? effect|comes? into force|as of|effective|(?:apply|applies|valid|in force) from)", re.I)
 ENDS = re.compile(r"\b(?:until|before|ends?|expires?|between)\b", re.I)
-FLOOR = re.compile(r"\b(?:at least|a minimum of|no less than|no fewer than|(?:allow|give|get|include|offer)s? (?:you )?(?:more than|over)) $", re.I)
+FLOOR = re.compile(r"\b(?:at least|a minimum of|no less than|no fewer than|(?:(?:allow|give|get|include|offer|have|ha|cover|need)s?|(?:can|may)(?: \w+)?) (?:you )?(?:more than|over|fewer than|less than|under)) $", re.I)
 STARTING = re.compile(rf"(?:^|: )(?:Starting|As of|From) (?:{DATE.pattern})")
-OLD, EXAMPLE = re.compile(r"\b(?:legacy|old)\b", re.I), re.compile(r"\b(?:previous|above|following|this) example\b", re.I)
+OLD, EXAMPLE = re.compile(r"\b(?:legacy|old)\b", re.I), re.compile(r"\b(?:previous|above|following|this) example\b|(?:^|: |^# )Example\b|\bestimated costs?\b", re.I)
 CLAUSE = re.compile(r"(?<=[.!?;:]) |,? (?:while|whereas|but)\b ")
 LINK = re.compile(r"https?://|www\.|\w\.(?:com|io|org|net|dev|sh|co|app)\b|\bdot (?:com|io|org|net|dev)\b", re.I)
 
@@ -126,13 +161,13 @@ def figures(text: str) -> str:
         return f"{value:g}" if value < 1e5 else str(int(value))
 
     text = "".join(c if c.isascii() or not c.isnumeric() else f"{unicodedata.numeric(c):g}" if c.isdecimal() else f" {unicodedata.numeric(c):g}" for c in text)
-    text = re.sub(r"(?<![\w.])(\d+(?:[.,_']\d{3}(?!\d))*)(\.\d+|e\+?\d\b)?(?:[ -]?(k|m|thousand|million|hundred|dozen)\b)?", written, text, flags=re.I)
-    text = re.sub(r"\b(?:no|any|each|every|this|that|the|more than) one\b|\bone\b(?: (?:of|more|thing)\b|(?! \w))", " ", text, flags=re.I)  # nothing is counted here
+    text = re.sub(r"(?<![\w.])(0(?=\.)|\d+(?:[.,_']\d{3}(?!\d))*)(\.\d+|e\+?\d\b)?(?:[ -]?(k|m|thousand|million|hundred|dozen)\b)?", written, text, flags=re.I)
+    text = re.sub(r"\b(?:no|any|each|every|this|that|the|more than) one\b|\bone\b(?: (?:of|more|thing|that|which|who|is|runs)\b|(?![ -]\w))", " ", text, flags=re.I)  # nothing is counted here
     return re.sub(rf"\b(?:{SPELLED})(?:(?:[ -]|(?<=hundred) and |(?<=thousand) and )(?:{SPELLED}))*\b", spelled, text, flags=re.I)
 
 
 def wording(text: str) -> str:
-    text = figures(text)
+    text = figures(spelled_out(text))
     for pattern, put in NAMES.get().same:
         text = pattern.sub(put, text)
     return text
@@ -152,7 +187,15 @@ def times(text: str) -> set[str]:
     return rates(text) | {f"{m[1]} {m[2].lower()}" for m in re.finditer(rf"\b(\d+)[ -]?({TIMES})s?\b", wording(text), re.I)}
 
 
+def spelled_out(text: str) -> str:
+    """2025-04-01 and "1 Apr 2025" as people read them aloud. 04/01/2025 stays: it is April in one country and January in another."""
+    months = MONTHS.split("|")[:12]
+    text = re.sub(r"\b(\d{4})-(0[1-9]|1[0-2])-([0-2]\d|3[01])\b", lambda m: f"{months[int(m[2]) - 1]} {int(m[3])}, {m[1]}", text)
+    return re.sub(r"\b(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)\b\.?(?= \d)", lambda m: next(x for x in months if x.startswith(m[1][:3])), text)
+
+
 def dates(text: str) -> list[tuple[str, str, str]]:
+    text = spelled_out(text)
     return [(m[2].title(), m[1] or m[3] or "", m[4] or "") for m in DATE.finditer(text)]
 
 
@@ -163,17 +206,18 @@ def dated(answer: str, text: str) -> bool:
 
 def shares(text: str) -> list[set[str]]:
     """What a limit counts for: the words after "per" or "for each", unless that is a time."""
-    return [set(re.findall(r"\w+", m[1].lower())) for m in re.finditer(r"\b(?:per|for each|for every)[ -]((?:\w+ ?){1,3})", RATE.sub(" ", wording(text)), re.I)]
+    return [set(re.findall(r"\w+", m[1].lower())) for m in re.finditer(r"(?:\b(?:per|for each|for every)[ -]|(?:(?<=\d)|(?<=USD))/ ?)(?!\d)((?:\w+ ?){1,3})", RATE.sub(" ", wording(text)), re.I)]
 
 
 def stems(text: str) -> set[str]:
     words = {re.sub(r"(?:es|ed|ing|e|s)$", "", re.sub(r"ies$", "y", w)) for w in re.findall(r"[a-z]{3,}", text.lower())}
-    return words - set("the and for you your with are has have hav not that thi from can any".split()) - {w.lower() for w in NAMES.get().brand}
+    return words - set("the and for you your with are has have hav ar not that thi from can any".split()) - {w.lower().rstrip("s") for w in NAMES.get().brand}
 
 
 def who(text: str) -> list[tuple[int, int, frozenset[str]]]:
     """Every plan or kind of user the text names, in order, with its place."""
-    return sorted(((m.start(), m.end(), kinds) for pattern, kinds in NAMES.get().who for m in pattern.finditer(text)), key=lambda x: x[:2])
+    found = sorted(((m.start(), m.end(), kinds) for pattern, kinds in NAMES.get().who for m in pattern.finditer(text)), key=lambda x: x[:2])
+    return [x for x in found if len(x[2]) == 1 or not any(len(y[2]) == 1 and y[0] < x[1] and x[0] < y[1] and x[0] >= y[0] for y in found)]
 
 
 def nameless(text: str) -> str:
@@ -204,6 +248,7 @@ class Claim:
     around: tuple[str, str]  # the words after it and before it, up to the next number or comma
     floor: bool  # "at least"
     at: int
+    noun: str = ""  # the word right after it, where that is no unit we know: "500 Workers"
 
 
 @dataclass(frozen=True)
@@ -214,6 +259,18 @@ class Cell:
     about: frozenset[str]
     whole: str  # the statement
     column: str = ""
+    label: str = ""  # what the row is about: "Number of Cron Triggers per account"
+
+    def whose(self, claim: Claim) -> frozenset[str]:
+        """Of two plans in one sentence, the one this number is given for: the plan before it, or the one after it if the number comes first."""
+        part = next((x for x in reversed(self.text.split(": ")) if who(x)), "")
+        named, spots = groups(part), list(VALUE.finditer(part))
+        mine = [m for m in spots if m[0].lower() == claim.value]
+        if len(named) < 2 or not mine or len({m[0] for m in spots}) < 2:
+            return self.about
+        if named[0][0] > spots[0].start():
+            return frozenset().union(*(next((k for s, _, k in named if s > m.start()), named[-1][2]) for m in mine))
+        return frozenset().union(*(next((k for s, _, k in reversed(named) if s < m.start()), named[0][2]) for m in mine))
 
     def says(self, claim: Claim) -> bool:
         often, bare = rates(self.text), RATE.sub(" ", self.text)
@@ -222,15 +279,45 @@ class Cell:
             claim.value in {m[0].lower() for m in VALUE.finditer(self.text)}
             and (claim.direct in times(self.text) if claim.direct else not often or not claim.near or bool(claim.near & times(self.text)))
             and (not claim.floor or bool(re.search("minimum|at least", self.text, re.I)))
-            and bool(re.search(rf"\b(?:{unit})\b", bare, re.I) or re.search(rf"\b{claim.value}[ -]?(?:{unit})\b", self.text, re.I))
+            and bool(re.search(rf"\b(?:{unit})\b", bare, re.I) or re.search(rf"\b{claim.value}[ -]?(?:{unit})\b", self.text, re.I) or claim.unit and claim.value in self.bare(unit))
         )
+
+    def bare(self, words: str) -> list[str]:
+        """The numbers of a cell that have no unit of their own, if its row counts these things: "Number of Cron Triggers per account. Paid: 250"."""
+        if not self.label or not re.search(rf"\b(?:{words})$", re.split(r" *(?:\bper\b|\bfor each\b|\bfor every\b|\()", self.label)[0], re.I):
+            return []
+        return unitless(self.text)
+
+    def by_plan(self) -> list[Cell]:
+        """ "128 on the Paid plan, and 64 on the Free plan" is two cells."""
+        named, spots = groups(self.text), list(VALUE.finditer(self.text))
+        if self.column or len(named) < 2 or len(spots) != len(named):
+            return [self]
+        first = named[0][0] > spots[0].start()  # the number stands before its plan
+        if any((n[0] > s.start()) != first for n, s in zip(named, spots, strict=True)):
+            return [self]
+        cuts = [0, *((n[1] for n in named[:-1]) if first else (n[0] for n in named[1:])), len(self.text)]
+        return [Cell(self.text[a:b], n[2], self.whole, "", self.label) for a, b, n in zip(cuts, cuts[1:], named, strict=False)]
+
+
+def unitless(text: str) -> list[str]:
+    text = RATE.sub(" ", text)
+    return [m[0] for m in VALUE.finditer(text) if not any(re.match(rf"[ -]?(?:{unit})\b", text[m.end() :], re.I) for unit in NAMES.get().units.values())]
 
 
 def cells(line: str) -> list[Cell]:
     parts = re.split(r"(?<=[.;]) ", wording(line))
-    about = [next((frozenset().union(*(kinds for *_, kinds in who(x))) for x in reversed(part.split(": ")) if who(x)), frozenset()) for part in parts]
+    bare = [x if who(x := re.sub(r"\b(?:the same as|unlike|other than) [^,.:]*", " ", part)) else part for part in parts]  # "If you are on Bundled, your limits are the same as on Paid except" is about Bundled
+    about = [next((frozenset().union(*(kinds for *_, kinds in who(x))) for x in reversed(part.split(": ")) if who(x)), frozenset()) for part in bare]
     is_row = len(parts) > 1 and all(re.fullmatch(r"[^:]+: [^:]+\.", part) for part in parts[1:])
-    return [Cell(part, about[i] or about[0], line, part.split(": ")[0] if is_row and i else "") for i, part in enumerate(parts)]
+    for i in range(1, len(parts)):
+        about[i] = about[i] or (about[i - 1] if parts[i - 1].endswith(";") else frozenset())
+    return [Cell(part, about[i] or about[0], line, part.split(": ")[0] if is_row and i else "", parts[0].rstrip(".").split(": ")[-1] if is_row and i else "") for i, part in enumerate(parts)]
+
+
+def noun_after(text: str) -> str:
+    m = re.match(r" ([A-Za-z]{4,}s)\b", text)
+    return m[1].lower().rstrip("s") if m and m[1].lower() not in ("times", "less", "dollars", "others", "plus", "always") else ""
 
 
 def claims(clause: str) -> list[Claim]:
@@ -244,23 +331,30 @@ def claims(clause: str) -> list[Claim]:
         after, before = re.split(r"[,;(]", clause[spot.end() : end])[0], re.split(r"[,;(]", clause[start : spot.start()])[-1]
         stop = spot.end() + len(after)
         direct = [rate for at, rate in often if spot.end() <= at < stop][:1]
-        near = direct or [r for at, r in often if at < spot.start()][-1:] + [r for at, r in often if at >= stop][:1]
+        near = direct or [] if spot[0].lower() == "unlimited" else direct or [r for at, r in often if at < spot.start()][-1:] + [r for at, r in often if at >= stop][:1]
         units = [(m.start(), name) for name, words in NAMES.get().units.items() if (m := re.search(rf"(?<![a-z])(?:{words})\b", bare[spot.end() : stop], re.I))]
-        out.append(Claim(spot[0].lower(), min(units)[1] if units else "", "".join(direct), frozenset(near), (after, before), bool(FLOOR.search(clause[: spot.start()])), spot.start()))
+        out.append(Claim(spot[0].lower(), min(units)[1] if units else "", "".join(direct), frozenset(near), (after, before), bool(FLOOR.search(clause[: spot.start()])), spot.start(), noun_after(bare[spot.end() :]) if not units else ""))
     taken = frozenset().union(*(c.near for c in out))
     lengths = [Claim(m[1], m[2].lower(), "", frozenset(), ("", ""), False, m.start(1)) for m in RATE.finditer(clause) if m[1] and f"{m[1]} {m[2].lower()}" not in taken]
     return sorted([*out, *lengths], key=lambda c: c.at)  # "arrives within 5 days" is a claim of its own, "100 pulls within 5 days" is one with its rate
 
 
-def carriers(claim: Claim, statements: list[list[Cell]]) -> list[Cell]:
-    """The cells that say it. Of a table row only those count whose column has the words around the number."""
+def carriers(claim: Claim, statements: list[list[Cell]], said: str = "") -> list[Cell]:
+    """The cells that say it. Of a table row only those count whose column has the words around the number, and only if the row is about something the answer or the question names."""
     out = []
     for row in statements:
         columns = [c for c in row if c.column and "Not applicable" not in c.text]
+        label = row[0].text.rstrip(".").split(": ")[-1]
+        if said and columns and not who(label) and stems(label) and not {x[:4] for x in stems(label)} & {x[:4] for x in stems(said)}:
+            continue
         for words in map(stems, claim.around):
             fit = {c: (len(stems(c.column) & words), -len(stems(c.column) - words)) for c in columns}
             if any(n for n, _ in fit.values()):
                 row = [c for c in columns if fit[c] == max(fit.values())]
+                both = {c: len(stems(c.column) & stems(" ".join(claim.around))) for c in row}
+                row = [c for c in row if both[c] == max(both.values())]
+                if len({frozenset(m[0].lower() for m in VALUE.finditer(c.text)) for c in row}) > 1 and len(row) < len(columns):
+                    row = []  # two columns fit equally well and differ: the answer has to say which
                 break
         out += [c for c in row if c.says(claim)]
     return out
@@ -279,42 +373,61 @@ def readings(clause: str, said: list[Claim], before: list[frozenset[str]]) -> li
 
 def unproven(claim: Claim, kinds: frozenset[str], statements: list[list[Cell]], clause: str, answer: str, question: str) -> str:
     """Why the statements do not say this number of these people, or nothing."""
-    found = carriers(claim, statements)
+    found = carriers(claim, statements, f"{answer} {question}")
     what = " ".join(x for x in ("at least" if claim.floor else "", claim.value, claim.unit, claim.direct and f"per {claim.direct.removeprefix('1 ')}") if x)
-    if missing := sorted(k for k in kinds if not any(not c.about or k in c.about for c in found)):
+    if missing := sorted(k for k in kinds if not any(not c.about or k in c.whose(claim) for c in found)):
         return f'no statement says "{what}" of {", ".join(missing)}'
     if not found:
         return f'no statement says "{what}"'
     if not kinds and all(c.about for c in found):
         return f'say for whom "{what}" holds. The statement is about {" and ".join(sorted(found[0].about))}'
     found = [c for c in found if not kinds or not c.about or c.about & kinds]
+    words = stems(" ".join(claim.around))
+    fits = lambda c: len(words & stems(c.whole if c.column else c.text))  # noqa: E731
+    others = [c for row in statements for c in row if not c.column and c not in found and any(_amounts(c.text, claim)) and (not kinds or not c.about or c.about & kinds)] if claim.unit else []
+    if others and max(map(fits, others)) > max(map(fits, found)):
+        return f'the statement that fits "{what}" best gives another number'
     everything = f"{answer} {question}"
     if all("unauthenticated" in c.about for c in found) and "unauthenticated" not in everything.lower():
         return f'"{what}" holds for people who are not signed in. Say so'
     if all("legacy" in c.whole.lower() and "upgrade" not in c.whole.lower() for c in found) and not OLD.search(everything):
         return f'"{what}" holds for a Legacy plan. Say so'
-    counted = [set().union(*shares(re.split(rf"(?<![\w.]){re.escape(claim.value)}\b", c.text, maxsplit=1)[-1])) for c in found]
-    if all(counted) and not any(stems(" ".join(x)) & stems(answer) for x in counted):
+    counted = [set().union(*shares(claim.value + re.split(rf"(?<![\w.]){re.escape(claim.value)}\b", c.text, maxsplit=1)[-1])) for c in found]
+    plans = stems(" ".join(NAMES.get().plans))
+    if all(stems(" ".join(x)) for x in counted) and not any((stems(" ".join(x)) - plans or stems(" ".join(x))) & stems(answer) for x in counted):
         return f'"{what}" counts per {" ".join(sorted(counted[0]))}. Say so'
-    if any(not any(x & y for y in counted) for x in shares(claim.around[0])):
+    if any(not any(x & (y | set().union(*shares(c.label))) for y, c in zip(counted, found, strict=True)) for x in shares(claim.around[0])):
         return f'"{what}" does not count per {" ".join(sorted(set().union(*shares(claim.around[0]))))} in the statements'
+    only = [frozenset().union(*(k for *_, k in who(m[1]))) if (m := re.search(rf"(?<![\w.]){re.escape(claim.value)}\b[^,;()]*\(([^)]*)\)", c.text)) else frozenset() for c in found]
+    if all(only) and not any(x & (kinds | frozenset().union(*(k for *_, k in who(everything)))) for x in only):
+        return f'"{what}" holds for {" and ".join(sorted(only[0]))}. Say so'
+    sizes = [re.search(rf"(?<![\w.]){re.escape(claim.value)}\b\D{{0,8}}(?:/|\b(?:per|for every|for each|every|each)\b) ?(?:additional )?(\d{{3,}})\b", c.text, re.I) for c in found]
+    if all(sizes) and not any(m[1] in numbers(answer) for m in sizes):
+        return f'"{what}" is for every {int(sizes[0][1]):,}. Say so'
+    usual = [re.search(r"\bdefault(?:s to|:| is| of)? *(\d+(?:\.\d+)?)", c.text, re.I) for c in found]
+    if all(usual) and re.search(r"\bdefault", clause, re.I) and not any(m[1] in numbers(clause) for m in usual):
+        return f'"{what}" is not the default, {usual[0][1]} is'
+    if all(usual) and not re.search(r"\bdefault", answer, re.I) and all(m[1] == claim.value for m in usual):
+        return f'"{what}" is only the default. Say so'
     starts = [STARTING.search(c.whole) for c in found]
     if all(starts) and not any(dated(answer, s[0]) for s in starts):
         return f'"{what}" holds from a day on. Say from which: {starts[0][0].removeprefix(": ")}'
-    if all(re.search(rf"\bfrom {claim.value}\b", c.text) for c in found) and not re.search(r"\b(?:from|was|were|used to|before|instead)\b", clause, re.I):
+    if all(re.search(rf"\bfrom {claim.value}\b", c.text) for c in found) and not re.search(rf"\bfrom {claim.value}\b|\b(?:was|were|used to|before|instead)\b", clause, re.I):
         return f'"{what}" is what it was before the change'
+    if re.search(rf"\bfrom {claim.value}\b", clause, re.I) and all(re.search(r"\bfrom \d", c.text) and not re.search(rf"\bfrom {claim.value}\b", c.text) for c in found):
+        return f'"{what}" is what it became, not what it was'
     return ""
 
 
 def turned(clause: str, statements: list[list[Cell]]) -> bool:
     """Does the clause say "not" where the words nearest to it on the page do not, or the other way round?"""
     halves = lambda text: re.split(r",? and ", text)  # noqa: E731
-    denies = lambda text: bool(re.search(r"\b(?:no|not|never|none|nor|neither|without|unlimited)\b", text, re.I))  # noqa: E731
-    page = [(stems(half), denies(half)) for row in statements for c in row for half in halves(c.text)]
+    denies = lambda text: bool(re.search(r"\b(?:no|not(?! [^.]*\buntil\b)|never|none|nor|neither|without|unlimited)\b", text, re.I))  # noqa: E731  "not started until" is "waits until"
+    page = [(stems(half), None if re.search(r"\bonly\b", half, re.I) else denies(half)) for row in statements for c in row for half in halves(c.text)]
     for half in halves(nameless(clause)):
         words = stems(half)
         most = max((len(words & there) for there, _ in page), default=0)
-        if len(words) > 2 and most >= 0.6 * len(words) and all(no != denies(half) for there, no in page if len(words & there) == most):
+        if len(words) > 2 and most >= 0.6 * len(words) and all(no is not None and no != denies(half) for there, no in page if len(words & there) == most):
             return True
     return False
 
@@ -331,14 +444,23 @@ def unsaid(answer: str, given: str, statements: list[list[Cell]], question: str)
             if (numbers(part) & numbers(question) - there or rates(part) & rates(question) - times(given)) and any(c.unit not in ("", "user") for c in claims(part)) and not WEIGHED.search(part):
                 out.append(f'"{part.strip()}" repeats a number or a unit from the question that is in none of the statements')
         named = [kinds for *_, kinds in groups(clause)] or before
+        about = [c.about for row in statements for c in row]
+        if not said and all(about) and (absent := sorted(k for *_, kinds in groups(clause) for k in kinds if not any(k in x for x in about))):
+            out.append(f'no statement is about {", ".join(absent)}')
         for pattern, needs in NAMES.get().claims:
             if m := pattern.search(clause):
                 found = [c for row in statements for c in row if re.search(needs or re.escape(m[0]), c.text, re.I)]
-                if not found or any(named) and not any(c.about & kinds for c in found for kinds in named):
+                if not found or any(named) and not any(c.about & kinds or not c.about and "retired" not in needs for c in found for kinds in named):
                     out.append(f'"{m[0]}" does not follow from the statements')
         for turn in (BEGINS, ENDS):
             if turn.search(clause) and dates(clause) and not any(turn.search(c.text) and dated(clause, c.text) for row in statements for c in row):
                 out.append(f'no statement says that something starts or ends on the day in "{clause.strip()}"')
+        for one, other in (*TURNED, *(pair[::-1] for pair in TURNED)):
+            for m in re.finditer(rf"\b{one} ([a-z]{{4,}})\b", clause, re.I):
+                if re.search(rf"\b{other} {m[1]}\b", given, re.I) and not re.search(rf"\b{one} {m[1]}\b", f"{given} {question}", re.I):
+                    out.append(f'the statements say "{other} {m[1]}", not "{m[0]}"')
+        if re.search(r"\b(?:is|are) (?:\w+ )?(?:available|supported|included|offered)\b", clause, re.I) and all(re.search(r"\bin the future|\bcoming soon|\bis planned|\bnot yet\b", c.whole, re.I) for row in statements for c in row):
+            out.append("the statements say that this is still to come")
         if turned(clause, statements):
             out.append(f'"{clause.strip()}" turns a statement round: one says "not" and the other does not')
         before = named
@@ -356,7 +478,12 @@ def loose(answer: str, lines: list[str], question: str = "", names: Names | None
 
 def _loose(answer: str, lines: list[str], question: str) -> list[str]:
     given, out, said = "\n".join(map(wording, lines)), [], wording(answer)
-    if extra := sorted(numbers(answer) - numbers(given) - numbers(question)):
+    for m in re.finditer(r"\b(\d+) (?:\w+ ){0,2}\w+: ([^.:;]+)", said):  # "three tools: curl, grep and jq" counts its own list
+        if len([x for x in re.split(r",(?: and| or)?| and | or ", m[2]) if x.strip()]) == int(m[1]):
+            said = said.replace(m[0], m[0].removeprefix(m[1]))
+    if not re.search(r"(?<![\w.])1(?![\w.])", answer) and not any(c.value == "1" and c.unit for c in claims(said)):
+        said = re.sub(r"(?<![\w.])1(?![\w.])", " ", said)  # "one unit covers 4 KB" counts nothing
+    if extra := sorted(numbers(said) - numbers(given) - numbers(question)):
         out.append(f"the number {', '.join(extra)} is in none of the statements. Do not calculate or estimate")
     if extra := sorted(rates(answer) - times(given) - rates(question)):
         out.append(f"the answer says per {', per '.join(x.removeprefix('1 ') for x in extra)}, and none of the statements does")
@@ -366,13 +493,15 @@ def _loose(answer: str, lines: list[str], question: str) -> list[str]:
         out.append(f'no statement counts per "{", ".join(extra)}"')
     if re.search(r"\bnever\b", said, re.I) and not re.search(r"\b(?:never|not?|unlimited)\b", given, re.I):
         out.append('"never" does not follow from the statements')
-    known = {w.lower() for w in re.findall(r"[A-Za-z][\w-]*", f"{' '.join(lines)} {question}")} | {"i", "a", "you", "ip"} | {w.lower() for w in NAMES.get().brand}
-    named = {w for w in re.findall(r"(?<![.!?:] )(?<!^)(?<!\n)\b([A-Z][\w-]*)", answer) if w.lower() not in known and w.lower().rstrip("s") not in known}
+    known = {w.lower().rstrip("s") for w in re.findall(r"[A-Za-z][\w-]*", ' '.join(lines))} | {"i", "a", "you", "ip"} | {w.lower().rstrip("s") for w in NAMES.get().brand}
+    named = {w for w in re.findall(r"(?<![.!?:] )(?<!^)(?<!\n)\b([A-Z][\w-]*)", spelled_out(answer)) if w.lower().rstrip("s") not in known}
     if named:
         out.append(f"the answer names {', '.join(sorted(named))}, which the statements do not")
+    if not stems(re.sub(r"^(?:yes|no)\b", "", said, flags=re.I)) - {"they", "do", "yes"}:
+        out.append('the answer says only yes or no. Say what the page says')
     if LINK.search(answer):
         out.append("the answer holds a link. The message shows the page by itself")
-    if code := [w for w in re.split(r"[\s,;]+", answer) if re.search(r"[|$=<>{}\\~]|^-\w|^--", w.strip("`.:()\"'*")) and w.strip("`.:()\"'*") not in given]:
+    if code := [w for w in re.split(r"[\s,;]+", answer) if re.search(r"[|$=<>{}\\~]|^-\w|^--", w.strip("`.:()\"'*")) and w.strip("`.:()\"'*") not in given and not re.fullmatch(r"\$\d+(?:[.,]\d+)*[.,]?", w)]:
         out.append(f"the answer holds {', '.join(code)}, which looks like a command and is in none of the statements")
     if len(answer.split()) > 110:
         out.append("the answer is longer than 110 words")
@@ -384,12 +513,12 @@ def too_early(answer: str, every: list[str], today: date, question: str = "", na
     token = NAMES.set(names or Names())
     try:
         out, before = [], [kinds for *_, kinds in who(wording(question))] or [frozenset()]
-        later = [(n, line, m) for n, line in enumerate(every) if (m := STARTING.search(line)) and (day := _day(dates(m[0])[0], today)) and day > today and not dated(answer, m[0])]
+        later = [(n, line, m) for n, line in enumerate(every) if (m := STARTING.search(line)) and (day := _day(dates(m[0])[0], today)) and day > today and not dated(f"{answer} {question}", m[0])]
         for clause in CLAUSE.split(wording(answer)) if later else ():
             named = [kinds for *_, kinds in groups(clause)] or before
             for claim in (c for c in claims(clause) if c.unit):
                 for n, line, m in later:
-                    if any(not c.about or any(c.about & kinds for kinds in named) for c in carriers(claim, [cells(line)])):
+                    if any((claim.near or not rates(c.text)) and (not c.about or any(c.about & kinds for kinds in named)) for c in carriers(claim, [cells(line)])):
                         out.append(f'"{claim.value} {claim.unit}" does not hold yet: statement {n} says "{m[0].removeprefix(": ")}". Say so, and name that statement too')
                         break
             before = named
@@ -406,25 +535,78 @@ def _day(written: tuple[str, str, str], today: date) -> date | None:
         return None
 
 
-def clash(answer: str, lines: list[str], question: str = "", names: Names | None = None) -> bool:
+def _amounts(text: str, claim: Claim) -> tuple[list[float], bool]:
+    """The amounts in a cell of the same kind as the claim's, in one base unit, and whether the cell says "unlimited" of them."""
+    units, table = NAMES.get().units, next((t for t in (SECONDS, KILOBYTES) if claim.unit in t), {claim.unit: 1})
+    bare, there = RATE.sub(" ", text), []
+    for unit in table:
+        there += [float(m[0]) * table[unit] for m in re.finditer(rf"(?<![\w.])\d+(?:\.\d+)?(?=[ -]?(?:{units[unit]})\b)", bare, re.I)]
+    named = [unit for unit in table if re.search(rf"\b(?:{units[unit]})\b", bare, re.I)]
+    if not there and named:  # "CPU time in seconds: 30"
+        there = [float(x.strip("%")) * table[named[0]] for x in unitless(bare) if x[0].isdigit()]
+    return there, bool(named and re.search(r"\bunlimited\b", bare, re.I))
+
+
+def gives(claim: Claim, clause: str, cell: Cell) -> bool | None:
+    """Does the cell give this amount? 300 seconds is 5 minutes, and 2,400 a year is 200 a month. None if it gives no amount of this kind."""
+    if not claim.unit:
+        there = ([m[1] for m in re.finditer(rf"(?<![\w.])(\d+(?:\.\d+)?) {claim.noun}s?\b", RATE.sub(" ", cell.text), re.I)] or cell.bare(f"{claim.noun}s?")) if claim.noun else []
+        return claim.value in there if there else None
+    there, endless = _amounts(cell.text, claim)
+    if not there and not endless:
+        there = [float(x.strip("%")) for x in cell.bare(NAMES.get().units[claim.unit]) if x[0].isdigit()][:1]
+    slack = 0.1 if re.search(r"\b(?:about|around|roughly|approximately|nearly|almost)\b", clause, re.I) else 0.03  # 0.5 GB for 512 MB is not wrong
+    near = lambda x, y: abs(x - y) <= slack * max(x, y)  # noqa: E731
+    mine, often = claim.direct and _span(claim.direct), [_span(rate) for rate in rates(cell.text)]
+    if claim.value == "unlimited" or endless and not there:
+        if not there and not endless or mine and often and not any(near(mine, x) for x in often):
+            return None
+        return (claim.value == "unlimited") == endless
+    if not there:
+        return None
+    value = float(claim.value.strip("%")) * next((t[claim.unit] for t in (SECONDS, KILOBYTES) if claim.unit in t), 1)
+    if more := re.search(r"\b(?:(more than|over|above|at least|exceed\w*)|fewer than|less than|under|below) $", clause[: claim.at], re.I):
+        return any(x >= value for x in there) if more[1] else any(x <= value for x in there)
+    return any(near(value / mine, x / y) for x in there for y in often) if mine and often else any(near(value, x) for x in there)
+
+
+def _span(rate: str) -> float:
+    return float(rate.split()[0]) * SECONDS[rate.split()[1]]
+
+
+def clash(answer: str, lines: list[str], question: str = "", names: Names | None = None, page: list[str] = ()) -> bool:
     """Does a line give another number, rate or day for the same thing and the same people? Only then was the answer wrong.
-    A line that merely lacks what the answer says proves nothing."""
+    A line that merely lacks what the answer says proves nothing, and neither does one that another line of the page, closer to the answer, speaks against."""
     token = NAMES.set(names or Names())
     try:
         said, asked = wording(answer), wording(question)
+        legacy = lambda text: bool(re.search(r"\blegacy\b", text, re.I))  # noqa: E731
+        skip = lambda line: EXAMPLE.search(line) or (legacy(line) and "upgrade" not in line.lower()) != legacy(f"{question} {answer}")  # noqa: E731  a plan that is no longer sold, or a sample of what a command prints
+        meets = lambda kinds, about: bool(about & kinds) if kinds or about else True  # noqa: E731
+        rows, others = [cells(line) for line in lines if not skip(line)], [piece for line in page if not skip(line) for c in cells(line) for piece in c.by_plan()]
         before = [kinds for *_, kinds in who(asked)] or [frozenset()]
         for clause in CLAUSE.split(said):
-            named = [kinds for *_, kinds in groups(clause)] or before
-            for cell in (c for line in lines for c in cells(line)):
-                if not any(cell.about & kinds if kinds or cell.about else True for kinds in named) or len(stems(nameless(clause)) & stems(cell.text)) < 2:
-                    continue  # other people, or something else
-                if "legacy" in cell.whole.lower() and not OLD.search(f"{question} {answer}") or EXAMPLE.search(cell.whole):
-                    continue  # a plan that is no longer sold, or a sample of what a command prints
-                if BEGINS.search(clause) and BEGINS.search(cell.text) and dates(clause) and dates(cell.text) and not dated(clause, cell.text):
-                    return True
-                for claim in claims(clause):
-                    unit, there = NAMES.get().units.get(claim.unit), {m[0].lower() for m in VALUE.finditer(RATE.sub(" ", cell.text))}
-                    if unit and there and re.search(rf"\b(?:{unit})\b", RATE.sub(" ", cell.text), re.I) and (claim.value not in there or claim.direct and rates(cell.text) and claim.direct not in times(cell.text)):
+            mine, words, named = claims(clause), stems(nameless(clause)), [kinds for *_, kinds in groups(clause)] or before
+            ways = readings(clause, mine, before)
+            if len(words) < 4 or re.match(r"(?:they|it|that|this|these|those)\b", clause, re.I):
+                words |= stems(nameless(asked))  # "That starts on March 1" speaks of what the person asked
+            for row in rows:
+                for cell in (c for c in row if groups(clause) and NEEDS.search(c.text) and not DENIES.search(clause) and words & stems(nameless(re.split(r"\b(?:do|does|but)\b", c.text)[0]))):
+                    if cell.about and any(not kinds <= cell.about for *_, kinds in who(clause)):
+                        return True  # "included in the Free plan", where the page says that it requires the Paid one
+                for cell in (piece for c in row if len(words & stems(c.text)) > 1 or c.label and len(words & stems(c.whole)) > 1 for piece in c.by_plan()):  # else it speaks of something else
+                    if any(meets(kinds, cell.about) for kinds in named) and all(BEGINS.search(x) and dates(x) for x in (clause, cell.text)) and not dated(clause, cell.text) and not re.search(r"\bafter\b", clause, re.I):
+                        return True
+                    for i, claim in enumerate(mine):
+                        if gives(claim, clause, cell) is not False or not all(meets(way[i], cell.about) for way in ways) or claim.value in numbers(asked) and WEIGHED.search(clause):
+                            continue  # "35 an hour is within the limit" speaks of what the person does
+                        if len(words & stems(cell.text)) < 2 and not cell.bare(NAMES.get().units.get(claim.unit, f"{claim.noun}s?")) and len((words - stems(claim.unit)) & stems(cell.whole)) < 2:
+                            continue  # "7 days" in a row that shares one word with the answer
+                        if any(gives(claim, clause, c) and any(meets(way[i], c.about) for way in ways) for other in row for c in other.by_plan()):
+                            continue  # another column of the same row says it
+                        near = words - {claim.value}
+                        if any(gives(claim, clause, c) and any(not way[i] or not c.about or way[i] & c.about for way in ways) and len(near & stems(c.whole)) >= len(near & stems(cell.text)) for c in others):
+                            continue  # another line says it, in as many of the answer's own words
                         return True
             before = named
         return False

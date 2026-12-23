@@ -11,7 +11,7 @@ import httpx
 import pytest
 
 from putright import pace
-from putright.decide import NOTHING, PERSON, QUIET, TELL, decide
+from putright.decide import NOTHING, PERSON, QUIET, TELL, Decision, decide
 from putright.moves import RELEASE, Move, best_path
 from putright.pace import Pacer
 from putright.proof import Rejected, prove
@@ -37,6 +37,7 @@ def test_who_hears_about_it(change, action):
 
 
 def test_the_reason_says_when_in_plain_words():
+    assert decide(status="broken", repaired=True, answered=date(2026, 12, 22), today=date(2026, 12, 22), thread_open=True, same_for_them="Still 400 ms.") == Decision(QUIET, "The page changed, but not for this person. Still 400 ms.")
     said = lambda day: decide(status="broken", repaired=True, answered=date(2026, 12, day), today=date(2026, 12, 22), thread_open=True).reason  # noqa: E731
     assert "from today" in said(22) and "from 1 day ago" in said(21) and "from 5 days ago" in said(17)
     assert "from today" in said(23)  # a visitor whose clock is ahead

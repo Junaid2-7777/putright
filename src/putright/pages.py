@@ -9,8 +9,11 @@ import re
 from dataclasses import dataclass, field
 from datetime import date
 from functools import lru_cache
-from html import unescape
+from html.parser import HTMLParser
 from pathlib import Path
+
+from markdown_it import MarkdownIt
+from markdown_it.token import Token
 
 from .fact_gate import Names
 
@@ -77,14 +80,11 @@ def service(folder: Path) -> dict:
 
 # A sentence that ends in a colon and holds a day, a number or a condition belongs to every item of the list below it.
 CONDITION = re.compile(r"\d|^(?:if|when|while|on|with|without|starting|from|until|before|after|only|unless)\b|^for (?!(?:more|further|details|help|example|information)\b)", re.I)
-
-
-def _plain(text: str) -> str:
-    text = re.sub(r"\{\{.*?\}\}|\[\^[\w-]+\]:?|<sup>\s*[\d*†]+\s*</sup>", "", unescape(unescape(text)))  # a footnote mark is not a number
-    text = re.sub(r"\s*<br ?/?>\s*(?=\d)", "; ", text)
-    text = re.sub(r"</?[a-zA-Z][\w-]*(?:\s[^<>]*)?/?>", " ", text)
-    text = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", text)  # a link becomes its words
-    return re.sub(r"\s+(?=[,.;:)]( |$))|(?<=\()\s+", "", re.sub(r"\s+", " ", text.replace("**", "").replace("`", ""))).strip()
+PARSER = MarkdownIt("commonmark").enable(["table", "strikethrough"])
+MARK, BREAK, BLOCK = "\ue000", "\ue001", "\ue002"  # signs of our own, from a range that no page uses: a shortcode, a <br>, a block inside a line of text
+SKIP = {"script", "style", "nav", "header", "footer", "aside", "noscript", "svg", "button", "form", "template", "iframe", "select"}
+BLOCKS = {"p", "div", "section", "ul", "ol", "li", "table", "tr", "td", "th", "blockquote", "figure", "main", "article", "details", "summary"}
+STRUCK = {"del", "s", "strike"}  # what a page has crossed out, it no longer says
 
 
 @lru_cache(maxsize=64)
@@ -96,61 +96,388 @@ def _read(folder: Path) -> tuple[Statement, ...]:
 
 
 def _cut(text: str, folder: Path) -> list[Statement]:
+    text = re.sub(rf"\r\n?|[{MARK}{BREAK}{BLOCK}]", lambda m: "\n" if m[0][0] == "\r" else "", text)
     head = re.match(r"---\n(.*?)\n?---\n", text, re.S)
     title = re.search(r"(?m)^title: *(.+)$", head[1]) if head else None
-    title, tab, heading, lead, item, code = title[1].strip().strip('"') if title else "", "", "", "", False, False
-    out, rows, block = [], [], []
-    where = lambda: " / ".join(x for x in (tab, heading) if x) or title  # noqa: E731
     body = re.sub(r"\{\{[<%] *include \"([\w.-]+)\" *[>%]\}\}", lambda m: "\n\nNotice.\n\n" + _notice(folder, m[1]) + "\n\n", text[head.end() if head else 0 :])
-
-    def close() -> None:
-        nonlocal lead, item
-        said = _plain(" ".join(block))
-        block.clear()
-        if len(said.split()) > 2 or item and re.search(r"\d", said):
-            out.append(Statement(title, where(), f"{lead} {said}" if item and lead else said))
-        if said and not item:  # "Starting April 1, you have these limits:" is a condition of every item below it
-            lead = said if said.endswith(":") and CONDITION.search(said) else ""
-        item = False
-
-    for line in [*body.splitlines(), ""]:
-        bare = re.sub(r"^> ?", "", line).strip()
-        if bare.startswith(("```", "~~~", ":::")):
-            close()
-            code = not code and not bare.startswith(":::")
-            lead = "" if bare.startswith(":::") else lead
-            continue
-        if code:  # a comment in a sample is not a heading
-            block.append(bare)
-            continue
-        if bare.startswith("|"):
-            close()
-            cells = [_plain(c) for c in bare.strip("|").split("|")]
-            if set("".join(cells)) <= set("-: "):
-                continue
-            rows.append(cells)
-            if len(rows) > 1:  # the column names belong to every row: a new unit in the header changes what the row says
-                row = ". ".join(f"{k}: {v}" for k, v in zip(rows[0], cells, strict=False)) + "."
-                out.append(Statement(title, where(), f"{lead} {row}" if lead else row))
-            continue
-        rows = []
-        if named := re.search(r"\{\{< *tab name=\"([^\"]+)\"", bare):
-            close()
-            tab, heading, lead = named[1], "", ""
-        elif bare.startswith("#"):
-            close()
-            heading, lead = _plain(re.sub(r"\{#[\w-]+\}\s*$", "", bare.lstrip("# "))), ""
-        elif not bare or bare.startswith(("[!", "{{")):
-            close()
-        elif re.match(r"([-*]|\d+\.) ", bare):
-            close()
-            item = True
-            block.append(re.sub(r"^([-*]|\d+\.) +", "", bare))
-        else:
-            block.append(bare)
-    return out
+    tokens = PARSER.parse(_prepared(body))
+    first = [_words(tokens[n + 1].children) for n, t in enumerate(tokens) if t.type == "heading_open" and t.tag == "h1"]
+    cutter = _Cutter(title[1].strip().strip('"') if title else first[0] if len(first) == 1 else "", len(first) == 1)
+    cutter.walk(tokens)
+    return cutter.out
 
 
 def _notice(folder: Path, name: str) -> str:
     file = folder / "notice.md"
     return file.read_text(encoding="utf-8").split("---")[-1] if name == "hub-limits.md" and file.exists() else ""
+
+
+def _prepared(text: str) -> str:
+    """What is not plain Markdown: shortcodes of Hugo, ::: boxes, footnotes and HTML tables. Samples of code are left as they are."""
+    text = re.sub(r"\{/\*.{0,400}?\*/\}", "", text)
+    text = re.sub(r"(?:!?\[\^?){20,}", "[", text)  # nobody reads that, and the parser is slow at it
+    out, fence, table = [], "", None
+    for line in text.split("\n"):
+        bare = line.lstrip(" \t>")
+        if table is not None:
+            table.append(line)
+        elif fence:
+            out.append(line)
+            fence = "" if bare.startswith(fence) and not bare.strip(fence[0] + " \t") else fence
+            continue
+        elif opened := re.match(r"(?:(?:[-*+]|\d{1,9}[.)])\s+)?(`{3,}|~{3,})([^`]*)$", bare):
+            fence = opened[1]
+            out.append(line)
+            continue
+        elif re.match(r"(?:<[^<>]{0,300}>\s*)*<table\b", bare, re.I):
+            table = [line]
+        else:
+            before = line[: len(line) - len(bare)]
+            if re.fullmatch(r"\{\{[<%][^\n]{0,300}[>%]\}\}\s*", bare) or bare.startswith(":::"):
+                tab = re.search(r"\{\{< *tab name=\"([^\"]+)\"", bare)
+                sign = f"tab {tab[1]}" if tab else "tabs" if re.match(r"\{\{< */ *tabs", bare) else "end" if bare.startswith(":::") else ""
+                out += [before.rstrip(), f"{before}{MARK}{sign}" if sign else before.rstrip(), before.rstrip()]
+                continue
+            line = re.sub(r"\{\{[<%][^{}]{0,300}[>%]\}\}", "", line)
+            if "|" in bare and "-" in bare and not bare.strip("|-: \t") and out and "|" in out[-1] and _columns(bare) != (names := _columns(out[-1])):
+                line = before + "|" + "---|" * names  # a slip in the line of dashes: people still mean a table
+            if note := re.match(r"\[\^[\w-]{1,40}\]:\s*", bare):
+                line = f"{before.rstrip()}\n{before}{bare[note.end() :]}"
+            out.append(re.sub(r"\[\^[\w-]{1,40}\]", "", line))  # a footnote mark is not a number
+            continue
+        if re.search(r"</table\s*>", line, re.I):
+            out.append(_as_markdown(table))
+            table = None
+    return "\n".join([*out, _as_markdown(table)] if table else out)
+
+
+def _columns(row: str) -> int:
+    row = row.replace("\\|", "").strip(" \t>")
+    return row.count("|") + 1 - row.startswith("|") - (len(row) > 1 and row.endswith("|"))
+
+
+def _as_markdown(table: list[str]) -> str:
+    indent = re.match(r"[ \t>]*", table[0])[0]
+    return "\n".join(f"{indent}{line}".rstrip() for line in ["", *markdown("\n".join(line.lstrip(" \t>") for line in table), piece=True).splitlines(), ""])
+
+
+class _Cutter:
+    """Goes through a parsed page and writes down what each block says, together with everything above it that it depends on."""
+
+    def __init__(self, title: str, one_h1: bool):
+        self.title, self.one_h1, self.out = title, one_h1, []
+        self.tab, self.path, self.above = "", [], []  # path: (level, words) of the headings we are under. above: the path outside the tabs
+        self.lead = ""  # the sentence above a list that holds for all of it
+        self.items: list[list[str | None]] = []  # for each bullet we are inside: its own words, and the last lead-in sentence within it
+
+    def under(self) -> str:
+        path = [words for level, words in self.path if words]
+        if self.one_h1 and len(path) > 1 and self.path[0][0] == 1:  # the only heading of the first level is the name of the page
+            path = path[1:]
+        return " / ".join(dict.fromkeys([self.tab, *path] if self.tab else path)) or self.title
+
+    def walk(self, tokens: list[Token]) -> None:
+        """tokens is a flat list: each block opens, may hold others, and closes."""
+        table: dict = {}
+        for i, t in enumerate(tokens):
+            if t.type == "inline" and table:
+                table["row"].append(_words(t.children))
+            elif t.type == "inline" and tokens[i - 1].type == "heading_open" and not self.items:
+                level = int(tokens[i - 1].tag[1])
+                self.path = [h for h in self.path if h[0] < level] + [(level, re.sub(r"\s*\{#[\w-]+\}$", "", _words(t.children)))]
+                self.lead = ""
+            elif t.type == "inline":
+                self.sign(t.content[1:]) if t.content.startswith(MARK) else self.say(re.sub(r"^\[!\w+\]\s*", "", _words(t.children)))
+            elif t.type in ("fence", "code_block"):
+                self.say(" ".join(re.sub(f"{MARK}.*", "", t.content).split()))
+            elif t.type == "html_block":
+                self.walk(PARSER.parse(markdown(re.sub(f"{MARK}.*", "", t.content), piece=True)))
+            elif t.type == "list_item_open":
+                self.items.append([None, ""])
+            elif t.type == "list_item_close":
+                self.items.pop()
+            elif t.type in ("blockquote_close", "hr"):
+                self.lead = ""
+            elif t.type == "table_open":
+                table = {"names": None, "group": "", "first": "", "row": []}
+            elif t.type == "tr_open":
+                table["row"] = []
+            elif t.type == "tr_close":
+                self.row(table)
+            elif t.type == "table_close":
+                table = {}
+
+    def sign(self, sign: str) -> None:
+        self.lead = ""
+        if sign.startswith("tab "):
+            self.above = self.above if self.tab else self.path
+            self.tab, self.path = sign[4:], []
+        elif sign == "tabs" and self.tab:
+            self.tab, self.path, self.above = "", self.above, []
+
+    def around(self) -> str:
+        """What stands above a block and holds for it: the sentence before the list, then the bullets we are inside."""
+        said = self.lead
+        for words, lead in self.items:
+            for more in (words, lead):
+                if more:
+                    said = f"{said} {_ended(more)}".strip()
+        return said
+
+    def say(self, said: str) -> None:
+        if not said:
+            return
+        above, bullet = self.around(), bool(self.items) and self.items[-1][0] is None
+        inside = any(words for words, _ in self.items)  # under another bullet two words can say a lot: "Free: Unlimited"
+        if len(said.split()) > 2 or inside or self.items and re.search(r"\d", said):
+            self.out.append(Statement(self.title, self.under(), f"{above} {said}".strip() if self.items else said))
+        lead = said if said.endswith(":") and CONDITION.search(said) else ""
+        if bullet:
+            self.items[-1][0] = _short(said)
+        elif self.items:
+            self.items[-1][1] = lead
+        else:
+            self.lead = lead
+
+    def row(self, table: dict) -> None:
+        """The column names belong to every row: a new unit in the header changes what the row says."""
+        cells = table["row"]
+        if table["names"] is None:
+            table["names"] = cells
+            return
+        if not any(cells):
+            return
+        if table["names"][:1] != [""] and not cells[0]:  # an empty first cell stands for the one above it
+            cells[0] = table["first"]
+        table["first"] = cells[0]
+        if len(cells) > 1 and cells[0] and len(set(cells)) == 1:  # one cell across the whole table is a heading for the rows below it
+            table["group"] = _ended(cells[0])
+            return
+        said = [f"{name}: {cell}" if name else cell for name, cell in zip(table["names"], (c.rstrip(".") for c in cells), strict=False) if cell]
+        if said and not any(table["names"]):  # no column names: the first cell names the row
+            said = [": ".join(said[:2]), *said[2:]]
+        if said:
+            self.out.append(Statement(self.title, self.under(), " ".join(x for x in (self.around(), table["group"], ". ".join(said) + ".") if x)))
+
+
+def _ended(words: str) -> str:
+    return words if words.endswith((".", ":", ";", "!", "?")) else words + ":"
+
+
+def _short(said: str) -> str:
+    """What a bullet passes on to what stands inside it: its last sentence if that leads in, its label, or a first sentence short enough to be a name."""
+    sentences = re.split(r"(?<=[.!?]) (?=[A-Z])", said)
+    if said.endswith(":"):
+        return sentences[-1]
+    label = said.split(": ", 1)[0] if ": " in said else sentences[0]
+    return label if len(label.split()) <= 10 else ""
+
+
+def _words(tokens: list[Token] | None) -> str:
+    """One line of text as a reader sees it, without its marks."""
+    out: list[str] = []
+    struck, raised = 0, None
+    for t in tokens or ():
+        tag = re.match(r"<(/?)([a-zA-Z][\w.-]*)", t.content) if t.type == "html_inline" else None
+        if t.type in ("s_open", "s_close") or tag and tag[2].lower() in STRUCK:
+            struck = max(0, struck + (-1 if t.type == "s_close" or tag and tag[1] else 1))
+        elif struck:
+            continue
+        elif tag and tag[2].lower() == "sup":
+            if tag[1] and raised is not None:
+                mark, out = "".join(out[raised:]), out[:raised]
+                out.append(_raised(mark, "".join(out[-3:])))
+            raised = None if tag[1] else len(out)
+        elif tag:
+            out.append(BREAK if tag[2].lower() == "br" else BLOCK if tag[2].lower() in BLOCKS else "")
+        elif t.type in ("text", "code_inline"):
+            out.append(t.content)
+        elif t.type == "image":
+            out.append(_words(t.children))
+        elif t.type in ("softbreak", "hardbreak"):
+            out.append(" " if t.type == "softbreak" else BREAK)
+    return _plain("".join(out))
+
+
+def _raised(mark: str, before: str) -> str:
+    """A footnote mark is not a number and goes away. Other raised text stays: 1st, 10^6."""
+    mark = mark.strip()
+    if re.search(r"(?<![\d.,])10$", before) and mark in ("6", "9", "12"):
+        return "^" + mark
+    if mark.startswith(("-", "\u2212")):
+        return "^" + mark
+    return "" if re.fullmatch(r"[\s\d,*†‡§¶()\[\]®™]*|\(?[a-z]\)?", mark) else mark
+
+
+def _plain(text: str) -> str:
+    """A break becomes a semicolon where two numbers or two points would otherwise run together."""
+
+    def between(m: re.Match) -> str:
+        before, after = m.string[max(0, m.start() - 1) : m.start()], m.string[m.end() : m.end() + 1]
+        return "" if not before or not after else "; " if before not in ".,;:!?" and (BLOCK in m[0] or after.isdigit()) else " "
+
+    text = re.sub(rf" ?(?:[{BREAK}{BLOCK}] ?)+", between, re.sub(r"\s+", " ", text))
+    return re.sub(r" (?=[,.;:)](?: |$))|(?<=\() ", "", text).strip()
+
+
+class _Html(HTMLParser):
+    """Writes the main part of a web page as Markdown: headings, paragraphs, nested bullets, tables and code. Everything else on it is furniture."""
+
+    def __init__(self, inside: str):
+        super().__init__(convert_charrefs=True)
+        self.inside, self.depth = inside, int(not inside)  # without a tag to wait for, it is a piece of HTML in a Markdown page, and may hold Markdown
+        self.skip = SKIP - ({"header"} if inside in ("main", "article") else set())  # there it holds the title of the page
+        self.skipped, self.code = 0, False
+        self.out: list[str] = []
+        self.text: list[str] = []  # what the block or the cell being read has said so far
+        self.start = ""  # how that block begins: "## ", "- "
+        self.lists: list[str] = []  # the lists we are inside, outermost first. A <dd> counts as a list inside its <dl>
+        self.rows: list[list[tuple[str, int, int, bool]]] | None = None  # of the table being read: words, columns and rows covered, is it a name
+        self.cell: tuple[int, int, bool] | None = None
+        self.nested, self.names = 0, False  # tables inside a cell; inside <thead>
+
+    def flush(self) -> None:
+        said, self.text = "".join(self.text), []
+        indent = "  " * len(self.lists)
+        if self.code and said.strip():
+            self.out.append("\n".join(f"{indent}{line}" for line in ["~~~~~", *said.strip("\n").split("\n"), "~~~~~"]))
+        elif re.sub(r"</?\w+>|\s", "", said := re.sub(r"\s+", " ", said).strip()):  # a tag alone on its line would be read as HTML again, for ever
+            said = re.sub(r"^(\d{1,9})([.)])(?= |$)", r"\1\\\2", re.sub(r"^(?=[-+=:#])", r"\\", said))  # it only looks like Markdown
+            self.out.append((indent[2:] if self.start.startswith("- ") else indent) + self.start + said)
+        else:
+            return  # nothing was said yet, so the next block still begins the bullet
+        self.start = ""
+
+    def handle_starttag(self, tag: str, attrs: list) -> None:
+        self.depth += tag == self.inside
+        self.skipped += tag in self.skip or tag in STRUCK
+        if not self.depth or self.skipped:
+            return
+        if self.cell and tag in ("td", "th", "tr") and not self.nested:
+            self.end_cell()
+        if self.cell:
+            self.nested += tag == "table"
+            self.text.append({"br": "<br>", "sup": "<sup>"}.get(tag, "<p>" if tag in BLOCKS else ""))
+            return
+        if tag in BLOCKS or tag in ("pre", "dl", "dt", "dd", "caption") or re.fullmatch(r"h[1-6]", tag):
+            self.flush()
+        if tag in ("dt", "dd") and self.lists and self.lists[-1] == "dd":  # it was not closed
+            self.lists.pop()
+        if tag == "table":
+            self.rows = []
+        elif tag == "thead":
+            self.names = True
+        elif tag == "tr" and self.rows is not None:
+            self.rows.append([])
+        elif tag in ("td", "th") and self.rows is not None:
+            size = {k: int(v) for k, v in attrs if re.fullmatch(r"\d{1,3}", v or "")}
+            self.rows = self.rows or [[]]
+            self.cell = max(1, size.get("colspan", 1)), size.get("rowspan", 1) or 999, tag == "th" or self.names
+        elif tag in ("ul", "ol", "dl", "dd"):
+            self.lists.append(tag)
+        if tag in ("li", "dt", "dd"):
+            self.start = "- "
+        elif re.fullmatch(r"h[1-6]", tag):
+            self.start += "#" * int(tag[1]) + " "
+        elif tag == "pre":
+            self.code = True
+        elif tag in ("br", "sup"):
+            self.text.append("\n" if self.code else f"<{tag}>")
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == self.inside:
+            self.finish()
+            self.depth -= 1
+        if tag in self.skip or tag in STRUCK:
+            self.skipped = max(0, self.skipped - 1)
+        elif not self.depth or self.skipped:
+            return
+        elif self.cell and self.nested:
+            self.nested -= tag == "table"
+            self.text.append("</sup>" if tag == "sup" else "<p>" if tag in BLOCKS else "")
+        elif self.cell and tag in ("td", "th", "tr", "thead", "tbody", "table"):
+            self.end_cell()
+            self.end_table(tag)
+        elif tag == "sup":
+            self.text.append("</sup>")
+        elif self.cell:
+            self.text.append("<p>" if tag in BLOCKS else "")
+        elif tag in BLOCKS or tag in ("pre", "dl", "dt", "dd", "thead") or re.fullmatch(r"h[1-6]", tag):
+            self.end_table(tag)
+            self.flush()
+            self.code = self.code and tag != "pre"
+            if tag in ("li", "dt", "dd") or tag[0] == "h":
+                self.start = ""
+            if tag in self.lists:
+                del self.lists[len(self.lists) - 1 - self.lists[::-1].index(tag) :]
+
+    def handle_data(self, data: str) -> None:
+        if self.depth and not self.skipped:
+            if not self.code:
+                special = r"[\\`*\[\]<>|~]|(?<![a-zA-Z0-9])_|_(?![a-zA-Z0-9])|&(?=#?\w+;)" if self.inside else r"[<>]|&(?=#?\w+;)" + (r"|(?<!\\)\|" if self.cell else "")
+                data = re.sub(special, r"\\\g<0>", data)
+            self.text.append(data)
+
+    def end_cell(self) -> None:
+        said, self.text = re.sub(r"\s+", " ", "".join(self.text)), []
+        self.rows[-1].append((re.sub(r"^(?: |<p>|<br>)+|(?<![ >])(?: ?<(?:p|br)>)+ ?$", "", said).strip(), *self.cell))
+        self.cell = None
+
+    def end_table(self, tag: str) -> None:
+        self.names = self.names and tag not in ("thead", "table")
+        if tag == "table" and self.rows is not None:
+            self.flush()
+            indent = "  " * len(self.lists)
+            if rows := _grid(self.rows):
+                self.out.append("\n".join(f"{indent}| {' | '.join(row)} |" for row in rows))
+            self.rows = None
+
+    def finish(self) -> None:
+        if self.cell:
+            self.end_cell()
+        self.end_table("table")
+        self.flush()
+
+
+def _grid(rows: list[list[tuple[str, int, int, bool]]]) -> list[list[str]]:
+    """A table with one cell for each place, its column names, and the line of dashes below them. A cell that covers several places stands in each."""
+    grid, below = [], {}
+    for row in rows:
+        line: list[tuple[str, bool]] = []
+        cells = iter(row)
+        while len(line) < 60:  # wider tables are not for reading
+            if (at := len(line)) in below:
+                left, words, name = below.pop(at)
+                line.append((words, name))
+                below |= {at: (left - 1, words, name)} if left > 1 else {}
+            elif cell := next(cells, None):
+                words, wide, high, name = cell
+                for place in range(at, min(60, at + wide)):
+                    line.append((words, name))
+                    below |= {place: (high - 1, words, name)} if high > 1 else {}
+            else:
+                break
+        if any(words for words, _ in line):
+            grid.append(line)
+    if not grid:
+        return []
+    width = max(map(len, grid))
+    grid = [line + [("", False)] * (width - len(line)) for line in grid]
+    named = 0
+    while named < len(grid) - 1 and any(name for _, name in grid[named]) and all(name or not words for words, name in grid[named]):
+        named += 1
+    if not named and not any(name for line in grid for _, name in line):
+        named = 1  # nothing says which cells are names, so it is the first row
+    across = [line for line in grid[:named] if width > 1 and len(set(line)) == 1]  # one cell over all columns is a heading, not a name
+    top = [line for line in grid[:named] if line not in across] or [[("", False)] * width]
+    names = [" / ".join(dict.fromkeys(line[place][0] for line in top if line[place][0])) for place in range(width)]
+    return [names, ["---"] * width, *([words for words, _ in line] for line in [*across, *grid[named:]])]
+
+
+def markdown(html: str, piece: bool = False) -> str:
+    inside = "" if piece else next((t for t in ("main", "article", "body") if re.search(rf"<{t}[\s>]", html, re.I)), "html")
+    parser = _Html(inside)
+    parser.feed(html)
+    parser.close()
+    parser.finish()
+    return "\n\n".join(parser.out) + "\n"

@@ -11,6 +11,7 @@ dependencies = [
   "fastapi>=0.115",
   "uvicorn>=0.30",
   "httpx>=0.28",
+  "markdown-it-py>=4",
   "fi-instrumentation-otel==1.5.2",
   "traceai-openai==0.1.16",
 ]

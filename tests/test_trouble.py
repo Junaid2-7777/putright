@@ -159,7 +159,8 @@ def test_a_live_answer_already_broken_is_not_blamed_on_the_next_release():
     live(store)
     broken = FakeLab("2", [OLD], run="ImportError")
     assert engine.retest(store, Release(FakeLab("1"), broken, "2026-01-01", NEXT)) == {"broken": 1}
-    assert engine.retest(store, Release(broken, FakeLab("3", [OLD], run="ImportError"), "2026-11-13", NEXT)) == {"already broken": 1}
+    assert engine.retest(store, Release(broken, FakeLab("3", [OLD], run="ImportError"), "2026-11-13", NEXT)) == {"still broken": 1}
+    assert store.one("select status from answers")["status"] == "broken", "it never got a repair, so the new release gets a try"
 
 
 def test_the_corrected_code_keeps_every_block_of_the_answer(monkeypatch):

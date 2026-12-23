@@ -27,10 +27,20 @@ async def main() -> None:
     path.unlink(missing_ok=True)
     store, began = Store(path), time.time()
     store.put("library", NAME)
-    hand_over(store, read(HERE / "past-answers.csv"), first)
+    hand_over(store, read(HERE / "past-answers.csv"), about.releases)
     store.put("release", first)
     today = date.fromisoformat(day)
-    await first_reading(store, about.lab(first), about.releases[first], today, lambda a, v: print(f"{time.time() - began:5.0f}s {a['person']:11} {v}", flush=True))
+    _, unread = await first_reading(store, about.lab, about.releases, first, lambda a, v: print(f"{time.time() - began:5.0f}s {a['person']:11} {v}", flush=True))
+    if unread:
+        raise SystemExit(f"{len(unread)} answers could not be read, because the model gave no reply.")
+    turns, at_once = asyncio.Semaphore(4), Release(about.lab(first), about.lab(first), about.releases[first], today)
+    detail_of = lambda answer: json.loads(store.one("select detail from results where answer=? order by id desc", answer["id"])["detail"])  # noqa: E731
+
+    async def right_away(answer: dict) -> None:
+        async with turns:
+            await mend(store, answer, detail_of(answer), at_once)
+
+    await asyncio.gather(*(right_away(a) for a in store.rows("select * from answers where status='broken'")))
     first_took = time.time() - began
     with sqlite3.connect(f".cache/past-{NAME}-read.db") as copy, sqlite3.connect(path) as now:
         now.backup(copy)  # the state in which an operator would find the desk after the first reading
@@ -42,13 +52,12 @@ async def main() -> None:
     release = Release(about.lab(first), about.lab(second), day, today)
     retest(store, release)
     store.put("release", second)
-    turns, broken = asyncio.Semaphore(3), store.rows("select * from answers where status='broken'")
+    broken = [a for a in store.rows("select * from answers where status='broken'") if not store.one("select 1 from repairs where answer=?", a["id"])]
 
     async def one(answer: dict) -> None:
         async with turns:
-            detail = json.loads(store.one("select detail from results where answer=? order by id desc", answer["id"])["detail"])
-            row = await mend(store, answer, detail, release)
-            now = "person" if row["status"] != "repaired" else "still true" if row["proof"].get("still_true") else "corrected"
+            row = await mend(store, answer, detail_of(answer), release)
+            now = "person" if row["status"] != "repaired" else "still true" if row["proof"].get("still_true") or row["proof"].get("same_for_them") else "corrected"
             table[answer["person"]] |= {"february": now, "action": row["action"], "then": row["message"] or row["reason"], "seconds": row["proof"].get("seconds")}
             print(f"{time.time() - began:5.0f}s {answer['person']:11} {now:10} {row['action']:15} {(row['message'] or row['reason'])[:260]!r}", flush=True)
 
