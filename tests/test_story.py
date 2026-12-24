@@ -89,6 +89,16 @@ def test_confirmed_after_a_correction_is_a_corrected_answer(told):
     assert sum(told["ends"].values()) == 9 and told["ends"] == {"corrected": 5, "taken back": 0, "confirmed": 2, "left to a person": 2}
 
 
+def test_each_end_has_an_example_that_the_page_does_not_show_anyway(told, ledger):
+    last = {r["answer"]: r for r in ledger.rows("select * from repairs where approval in ('approved', 'waiting') and method!='none' order by id")}
+    was = {a["id"]: a["original_body"] or a["body"] for a in ledger.rows("select * from answers")}
+    for end, one in told["examples"].items():
+        assert (one is None) == (told["ends"][end] == 0), end
+        if one:
+            assert one["answer"] not in (told["show"], told["question"]["answer"]) and one["before"] == was[one["answer"]]
+            assert (one["after"] != "" and one["after"] in last[one["answer"]]["message"]) == (end == "corrected") and (one["why"] != "") == (end == "left to a person")
+
+
 def test_the_run_that_is_shown_follows_a_rule():
     run = lambda answer, refused, person="visitor-01", day="2025-04-02": {"answer": answer, "refused": refused, "person": person, "day": day}  # noqa: E731
     mine = lambda refused: run("mine", refused, story.SHOWN)  # noqa: E731

@@ -303,6 +303,20 @@ def _in_the_end(answer: dict, repairs: list[dict]) -> str:
     return "left to a person" if held or answer["status"] in ("unknown", "broken") or json.loads(answer["check_data"]).get("unchecked") else "confirmed"
 
 
+def _example(end: str, ended: dict[str, str], answers: dict[str, dict], repairs: list[dict], but_not: set[str]) -> dict | None:
+    """One answer that ended this way, for the home page: the one that broke first among those that can be read at a glance, or else among all. Never one that the page shows anyway."""
+    found = []
+    for name in (a for a in answers if ended[a] == end and a not in but_not):
+        held = [r for r in repairs if r["answer"] == name and r["approval"] in ("approved", "waiting")]
+        last, check = held[-1] if held else {}, json.loads(answers[name]["check_data"])
+        after = answer_in(last["message"]) if end == "corrected" else ""
+        why = last.get("reason") or check.get("why") or (f"No line of the page settles this: {', '.join(check['unchecked'])}." if check.get("unchecked") else "")
+        lines = " ".join(line["text"] for line in json.loads(last["proof"]).get("lines") or []) if last else ""
+        found.append({"answer": name, "question": answers[name]["question"], "before": answers[name]["was"], "after": after, "lines": lines, "why": why if end == "left to a person" else "", "repair": held[0]["id"] if held else None})
+    found.sort(key=lambda x: (len(x["before"]) > 220 or len(x["after"]) > 260, x["repair"] is None, x["repair"] or 0))
+    return found[0] if found else None
+
+
 def shown_run(runs: list[dict], last: str) -> str:
     """The run that the home page and /watch open with. The one of the home page's customer if a check sent the agent back to work in it, else the last day's run with the most refusals.
     Without any refusal on that day it is the customer's again, and if there is none, the first one."""
@@ -358,10 +372,12 @@ def tell(store: Store, runs: dict[str, Run], about: Library, prepared: dict | No
             one = scores.setdefault(e["name"], {"by": e.get("by", ""), "of": 0, "passed": 0})
             one["of"] += 1
             one["passed"] += e["score"] >= PASS
+    ended = {i: _in_the_end(a, [r for r in repairs if r["answer"] == i]) for i, a in answers.items()}
+    show = shown_run(told, day_of(order[-1]))
     return {
         "recorded": recording.get("recorded", ""), "models": recording.get("models", {}),
         "question": {"answer": mine["id"], "person": mine["person"], "question": mine["question"], "asked": mine["answered"][:10], "texts": _texts(mine, [r for r in repairs if r["answer"] == mine["id"]], sent, releases)},
-        "days": days, "runs": told, "show": shown_run(told, day_of(order[-1])),
-        "ends": {end: sum(_in_the_end(a, [r for r in repairs if r["answer"] == i]) == end for i, a in answers.items()) for end in ENDS},
+        "days": days, "runs": told, "show": show,
+        "ends": {end: sum(e == end for e in ended.values()) for end in ENDS}, "examples": {end: _example(end, ended, answers, repairs, {show, mine["id"]}) for end in ENDS},
         "prepared": prepared or {"notes": {}, "wrong": {}, "questions": []}, "code": code or [], "scores": scores,
     }  # fmt: skip
