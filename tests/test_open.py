@@ -1,9 +1,12 @@
 """Is the conversation still going on? A bot may say so, say so later, or not at all. No model and no network."""
+import asyncio
+import threading
 from datetime import date, timedelta
 
 import pytest
 from test_handover import asked, desk, folder, given, quiet, rows  # noqa: F401
 
+from putright import engine
 from putright.decide import QUIET, TELL, decide
 from putright.store import Store, today
 from putright.tie import read
@@ -43,6 +46,25 @@ def test_a_second_report_changes_who_will_hear(desk, first, then, expected):  # 
         for r in client.store.rows("select id from repairs"):
             client.post(f"/api/approve/{r['id']}", json={}).raise_for_status()
         assert [r["send"] for r in rows(client)] == [expected == TELL]
+
+
+def test_a_report_that_comes_while_the_agent_works_counts_too(desk, monkeypatch):  # noqa: F811
+    go, begun, write = threading.Event(), threading.Event(), engine.correct
+
+    async def correct(*args):
+        begun.set()
+        await asyncio.to_thread(go.wait, 10)
+        return await write(*args)
+
+    monkeypatch.setattr(engine, "correct", correct)
+    body = given(77, "ann", LONG_AGO)
+    with desk(on="2026.6.1") as client:
+        client.post("/api/answers", json=[body]).raise_for_status()
+        assert begun.wait(10)
+        client.post("/api/answers", json=[body | {"open": False}]).raise_for_status()
+        go.set()
+        quiet(client)
+        assert cards(client)["ann"][0] == QUIET
 
 
 def test_the_same_report_twice_updates_nothing(desk):  # noqa: F811

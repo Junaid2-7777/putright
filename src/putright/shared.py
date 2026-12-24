@@ -205,15 +205,14 @@ class Shared:
         return [b for b in self.store.rows("select a.*, (select release from results r where r.answer=a.id order by r.id desc limit 1) as tested_on, (select verdict from results r where r.answer=a.id order by r.id desc limit 1) as verdict from answers a where status='broken' order by source desc, answered desc") if b["id"] not in handled and (b["id"], b["tested_on"]) not in handled]
 
     def mind_who_stays(self, answer_id: str) -> None:
-        """The desk says before the decision who will be told. Asked again after each repair, because somebody may tick the box while the agent works, or a bot may report that a conversation is over."""
-        if (row := self.store.one("select stays_on_old, source from answers where id=?", answer_id)) is None or row["source"] == "history":
+        """The desk says before the decision who will be told. Asked again after each repair, because somebody may tick the box while the agent works."""
+        if (row := self.store.one("select stays_on_old from answers where id=? and source='live'", answer_id)) is None:
             return
-        if row["source"] == "file":
-            return self.who_hears_now(answer_id)
         action, why, was = (QUIET, STAYS, TELL) if row["stays_on_old"] else (TELL, "The conversation is still open.", QUIET)
         self.store.write("update repairs set action=?, action_reason=? where answer=? and approval='waiting' and action=? and (action='tell' or action_reason=?)", action, why, answer_id, was, STAYS)
 
     def who_hears_now(self, answer_id: str) -> None:
+        """A bot or a file says that a conversation was closed, or is open again."""
         decide_again(self.store, answer_id, self.releases, lambda version: self.calendar("file", version, arriving=False))
 
     def last_detail(self, answer_id: str, release: str = "") -> dict:

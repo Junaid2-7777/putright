@@ -399,8 +399,8 @@ def who_hears(store: Store, answer: dict, row: dict, version: str, published: st
         broke = {"broke": "a person at this desk says that the answer from {ago} is wrong"}
     elif answer["check_kind"] == "pages":  # a page that falls silent does not say that the answer was wrong
         broke = {"broke": "the answer from {ago} does not match the page" if json.loads(answer["check_data"]).get("standing") == WRONG else f"a line under the answer from {{ago}} is not on the pages of {in_words(date.fromisoformat(published))}" if lines_gone else "a person at this desk says that the answer from {ago} is wrong"}
-    day = date.fromisoformat(answer["answered"][:10])
-    open_now = _still_open(answer.get("closed"), today) if answer["source"] == "history" else bool(answer["thread_open"]) if answer["open_known"] else None
+    day, now_known = date.fromisoformat(answer["answered"][:10]), store.one("select thread_open, open_known from answers where id=?", answer["id"])  # it may have changed while the agent worked
+    open_now = _still_open(answer.get("closed"), today) if answer["source"] == "history" else bool(now_known["thread_open"]) if now_known["open_known"] else None
     told = store.one("select 1 from deliveries d join repairs r on r.id=d.repair where d.send=1 and d.person=? and r.answer=? and r.after_release=?", answer["person"], answer["id"], version)
     facts = {"repaired": row["status"] == "repaired", "answered": str(day), "today": str(today), "thread_open": open_now, "taken_back": row["status"] == "taken back"}
     with span("decide who to tell", "CHAIN", facts) as s:
@@ -416,8 +416,8 @@ def decide_again(store: Store, answer: str, releases: dict[str, str], day: Calla
     row = store.one("select * from answers where id=?", answer)
     for r in store.rows("select * from repairs where answer=? and approval='waiting' and status in ('repaired', 'taken back')", answer):
         if (version := r["after_release"]) in releases:
-            found = store.one("select detail from results where answer=? and release=? order by id desc", answer, version)
-            choice = who_hears(store, row, r | {"proof": json.loads(r["proof"])}, version, releases[version], day(version), bool(found and json.loads(found["detail"]).get("lines")), r["round"])
+            proof = json.loads(r["proof"])
+            choice = who_hears(store, row, r | {"proof": proof}, version, releases[version], day(version), bool(proof.get("lines_gone")), r["round"])
             store.write("update repairs set action=?, action_reason=? where id=? and approval='waiting'", choice.action, choice.reason, r["id"])
 
 
@@ -425,6 +425,8 @@ def _keep(store: Store, answer: dict, release: Release, row: dict, lines_gone: b
     """Write the result down for the operator, with who will hear about it."""
     version = release.after.version
     choice = who_hears(store, answer, row, version, release.published, release.today, lines_gone, round)
+    if lines_gone:
+        row["proof"]["lines_gone"] = True  # the rules may be asked again, and they name what happened
     row["id"] = store.write(
         "insert into repairs(answer,before_release,after_release,method,status,code,message,reason,proof,steps,action,action_reason,at,round) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
         "on conflict(answer,after_release,round) do update set method=excluded.method,status=excluded.status,code=excluded.code,message=excluded.message,reason=excluded.reason,proof=excluded.proof,steps=excluded.steps,action=excluded.action,action_reason=excluded.action_reason,at=excluded.at where approval='waiting'",
