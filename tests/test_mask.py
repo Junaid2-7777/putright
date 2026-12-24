@@ -14,7 +14,7 @@ from pydantic_ai import Agent
 from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import FunctionModel
 
-from putright import cloud, evals, mask, settings, tracing
+from putright import cloud, evals, mask, rehearse, settings, tracing
 from putright.libraries import from_pages
 
 PRIVATE = [
@@ -192,3 +192,21 @@ def test_an_evaluation_in_the_cloud_gets_words_too(monkeypatch):
     monkeypatch.setitem(cloud._rest, "until", 0.0)
     evals.grounded("I am ann@example.com and bob@example.com", "Write to bob@example.com.", "The page")
     assert sent == [{"input": "I am [email] and [email b]", "output": "Write to [email b].", "context": "The page"}]
+
+
+def test_code_that_runs_with_real_replies_sends_words_too():
+    """The code in the lab writes these requests itself, and an address from the question may stand in it. The reply gets the value back, because the code goes on with it."""
+    sent = []
+
+    def answer(request):
+        sent.append(json.loads(request.content)["messages"])
+        said = {"content": "I wrote to [email].", "tool_calls": [{"id": "c1", "function": {"name": "send", "arguments": '{"to": "[email]"}'}}]}
+        return httpx.Response(200, json={"choices": [{"message": said}]})
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(answer)) as there:
+            return await rehearse.real_reply({"messages": [{"role": "user", "content": [{"type": "text", "text": "Write to ann@example.com, 5 pulls per hour."}]}]}, there)
+
+    reply = asyncio.run(run())
+    assert sent == [[{"role": "user", "content": [{"type": "text", "text": "Write to [email], 5 pulls per hour."}]}]]
+    assert reply["content"] == "I wrote to ann@example.com." and json.loads(reply["tool_calls"][0]["function"]["arguments"]) == {"to": "ann@example.com"}

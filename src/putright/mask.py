@@ -207,6 +207,14 @@ def _in_parts(message: Any, change: Callable[[str], str]) -> Any:
     return dataclasses.replace(message, parts=parts, **rest)
 
 
+def for_a_request(asked: dict) -> tuple[dict, Mask]:
+    """A request to a chat API as plain JSON, without the private values, and the mask that puts them back into the reply."""
+    texts: list[str] = []
+    _deep(asked, lambda text: texts.append(text) or text)
+    mask = Mask(texts)
+    return _deep(asked, mask.hide), mask
+
+
 class MaskedModel(WrapperModel):
     """Any chat model, which never sees a private value. The gate, the ledger and the person at the desk see what was really written."""
 

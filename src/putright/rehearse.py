@@ -12,6 +12,7 @@ import os
 import httpx
 
 from .lab import Lab, LabError
+from .mask import for_a_request
 from .pace import PacedClient
 from .settings import BASE_URL, MODEL
 from .tracing import span
@@ -26,6 +27,7 @@ async def real_reply(request: dict, web: httpx.AsyncClient) -> dict | None:
     asked = {k: request[k] for k in ("messages", "tools", "tool_choice", "response_format") if k in request}
     if not isinstance(asked.get("messages"), list) or len(json.dumps(asked)) > LONGEST:
         return None
+    asked, mask = for_a_request(asked)  # an address from the question may stand in the code, and so in what the code asks
     body = {"model": MODEL, "temperature": 0, "max_tokens": 3000, **asked}
     if schema := ((body.get("response_format") or {}).get("json_schema") or {}).get("schema"):  # not every provider keeps to a schema by itself
         body["response_format"] = {"type": "json_object"}
@@ -35,10 +37,11 @@ async def real_reply(request: dict, web: httpx.AsyncClient) -> dict | None:
         said = found.raise_for_status().json()["choices"][0]["message"]
     except (httpx.HTTPError, KeyError, IndexError, ValueError):
         return None
-    calls = [{"id": c.get("id") or f"real_{i}", "type": "function", "function": {"name": c["function"]["name"], "arguments": c["function"]["arguments"]}} for i, c in enumerate(said.get("tool_calls") or [])]
-    if not calls and not said.get("content"):
+    calls = [{"id": c.get("id") or f"real_{i}", "type": "function", "function": {"name": c["function"]["name"], "arguments": mask.show(c["function"]["arguments"], in_json=True)}} for i, c in enumerate(said.get("tool_calls") or [])]
+    content = mask.show(said["content"]) if isinstance(said.get("content"), str) else said.get("content")
+    if not calls and not content:
         return None
-    return {"role": "assistant", "content": said.get("content")} | ({"tool_calls": calls} if calls else {})
+    return {"role": "assistant", "content": content} | ({"tool_calls": calls} if calls else {})
 
 
 class Rehearsal:
