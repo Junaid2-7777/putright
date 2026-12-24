@@ -232,6 +232,12 @@ KINDS = {  # {path: (what the server says it is, the page)}
     "/plain": ("", b"# Prices\n\nThe Pro plan costs $12.\n"),
     "/raw": ("application/octet-stream", b"# Prices\n\nThe Pro plan costs $12.\n"),
     "/small": ("text/html; charset=utf-8", SHELL.format("Prices", BANNER + "<main><h1>Prices</h1><p>The Pro plan costs $12.</p></main><script>a()</script>").encode()),
+    "/wall": ("text/html", SHELL.format("", "<main><h1>Sign in</h1><p>Sign in to your account to continue reading this article.</p><p>Forgot your password? Reset it here at any time.</p></main>").encode()),
+    "/partners": ("text/html", SHELL.format("Kite", "<div class='sp'><h2>We value your privacy</h2><p>We and our 842 partners keep cookies on your device to show you ads. You can refuse these cookies.</p><button>Accept</button></div><script src='/a.js'></script>").encode()),
+    "/shop": ("text/html", SHELL.format("Prices", "<main><h1>Prices</h1><p>The Pro plan costs $12.</p></main><div class='modal'><h2>Welcome back</h2><form><input type='email'><input type='password'><button>Sign in</button></form></div>").encode()),
+    "/sso-help": ("text/html", SHELL.format("Single sign-on | Kite", "<noscript>Some pictures need JavaScript.</noscript><main><h1>Single sign-on</h1><p>The Pro plan costs $12. Ask the person who runs your workspace to turn it on for everybody.</p></main>").encode()),
+    "/passkey": ("text/html", SHELL.format("Sign in with a passkey", "<main><h1>Sign in with a passkey</h1><p>People answer your questions if a passkey is lost. Everybody can have more than one of them, on a phone and on a computer. Ask the person who runs your workspace first.</p></main><footer><input type='email'></footer>").encode()),
+    "/euro": ("text/html", SHELL.format("Prices", "<main><h1>Prices</h1><p>The Pro plan costs 12 € for everybody in the café.</p></main>").replace("<head>", '<head><meta charset="windows-1252">').encode("cp1252")),
     "/open": ("text/html", SHELL.format("Help", BANNER + "<main><h1>Help</h1><p>People answer your questions on every working day, in English, French and German.</p></main><script>a()</script>").encode()),
 }
 
@@ -289,20 +295,24 @@ def test_only_we_say_what_was_seen_on_a_page(site):
     assert str(counted(watch.fetch(site + "/sly"))) == "amounts seen: 2, kept: 2"
 
 
-@pytest.mark.parametrize(("path", "why"), [("/list.pdf", "This is a PDF"), ("/hidden.pdf", "This is a PDF"), ("/data", "application/json"), ("/photo", "image/png"), ("/zip", "a file"), ("/login", "to sign in"), ("/sso", "to sign in"), ("/cookies", "about cookies"), ("/scripts", "by scripts"), ("/needs", "by scripts")])
+@pytest.mark.parametrize(("path", "why"), [("/list.pdf", "This is a PDF"), ("/hidden.pdf", "This is a PDF"), ("/data", "application/json"), ("/photo", "image/png"), ("/zip", "a file"), ("/login", "to sign in"), ("/sso", "to sign in"), ("/cookies", "about cookies"), ("/scripts", "by scripts"), ("/needs", "by scripts"), ("/wall", "to sign in"), ("/partners", "about cookies")])
 def test_what_is_no_source_is_refused_with_a_reason(site, path, why):
     with pytest.raises(NoPage, match=why):
         watch.fetch(site + path)
 
 
-@pytest.mark.parametrize("path", ["/plain", "/raw", "/small"])
+@pytest.mark.parametrize("path", ["/plain", "/raw", "/small", "/shop", "/sso-help"])
 def test_a_short_page_with_a_price_is_a_source(site, path):
-    """Even beside a cookie banner and a script, and if the server does not say what it sends."""
+    """Even beside a cookie banner, a script or a box to sign in, and if the server does not say what it sends."""
     assert "The Pro plan costs $12." in watch.fetch(site + path) and "cookies" not in watch.fetch(site + path)
 
 
 def test_a_short_page_without_a_price_is_a_source_too(site):
-    assert "People answer your questions" in watch.fetch(site + "/open")
+    assert all("People answer your questions" in watch.fetch(site + path) for path in ("/open", "/passkey"))
+
+
+def test_a_page_in_older_letters_keeps_its_prices(site):
+    assert "12 € for everybody in the café" in watch.fetch(site + "/euro")
 
 
 def test_a_page_that_never_ends_is_given_up(site, monkeypatch):

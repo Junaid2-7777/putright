@@ -120,13 +120,24 @@ def _download(web: httpx.Client, address: str) -> str:
                     raise NoPage(f"The page took longer than {SECONDS} seconds.")
             kind = reply.headers.get("content-type", "").split(";")[0].strip().lower()
             _refuse(kind, bytes(body[:1000]))
-            text = body.decode(reply.encoding or "utf-8", errors="replace")
+            text = _decoded(bytes(body), reply.charset_encoding)
             if "html" in kind or re.match(r"\s*(?:<!--.{0,500}?-->\s*)?<(?:!doctype|html)", text, re.I | re.S):
                 if why := (page := webpage.read(text)).no_source():
                     raise NoPage(why)
                 return written(page)
             return re.sub(rf"<!-- (?:{SEEN}|{CROSSED_OUT})", "<!-- ", text)  # only we may say what we saw
     raise NoPage(f"The page sent us on more than {HOPS} times.")
+
+
+def _decoded(body: bytes, said: str | None) -> str:
+    """The letters of a page. Older pages say only in their own first lines how they are written, and read in the wrong way a price in euros loses its sign."""
+    named = re.search(rb"""<meta[^>]{0,200}?charset=["']?([\w-]{1,40})""", body[:2048], re.I)
+    for letters in (said, named and named[1].decode("ascii"), "utf-8", "cp1252"):
+        try:
+            return body.decode(letters) if letters else body.decode("utf-8")
+        except (UnicodeError, LookupError):
+            continue
+    return body.decode("utf-8", errors="replace")
 
 
 def _refuse(kind: str, start: bytes) -> None:

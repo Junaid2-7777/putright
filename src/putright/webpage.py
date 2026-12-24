@@ -50,7 +50,10 @@ DRAWN_AS_NO = "a dash or a cross"
 SMALL, LINE, CARD = 300, 12, 600  # letters of a box whose text is kept, words of a box that may be one line, and words of a card
 FEW_WORDS, NOTHING = 80, 12  # a page with fewer may be nothing but a form or a notice, and one with less than 12 says nothing
 ELSEWHERE = "Look for the same text in the documentation of the service, or for a version of the page in Markdown."
-SIGN_IN = re.compile(r"(?i)(?:sign|log)[ -]?in\b|login\b|single sign-on\b|authenticat")
+SIGN_IN = re.compile(r"(?i)(?:sign|log)[ -]?(?:in|up)\b|login\b|welcome back\b|(?:create|open) (?:an|your) account\b|register\b")
+FORGOTTEN = re.compile(r"(?i)\bforgot(?:ten)? (?:your |my )?password|\b(?:sign|log) in (?:to your account )?to continue\b")
+AGREES = re.compile(r"(?i)\s*(?:accept|agree|i agree|allow|ok|okay|got it|reject|refuse|decline|manage|customi[sz]e)\b")
+NEEDS_SCRIPTS = re.compile(r"(?i)\b(?:enable|turn on|activate|need|needs|requires?|allow)\b.{0,30}\bjavascript|javascript.{0,30}\b(?:required|disabled|turned off|not enabled)\b")
 DEEP = 40  # how far up a closing tag looks for its opening one
 
 
@@ -196,18 +199,21 @@ class Read:
     scripts: bool  # it runs some
     asks_for_scripts: bool  # it says that nothing works without them
     banner: bool  # it asked about cookies
+    only_cookies: bool  # most of what can be seen is about them, and there is a button to agree
     password: bool  # it has a field for one
-    title: str
+    asks_who: bool  # it has a field for that, for an e-mail address or for a name, or it speaks of a password that was forgotten
+    heads: list[str]  # the title and the largest headings
 
     def no_source(self) -> str:
-        """Why this is not the page somebody meant, and what to do, or nothing. A page that holds an amount is always read."""
-        if self.seen and not (self.password and self.words < FEW_WORDS):
+        """Why this is not the page somebody meant, and what to do, or nothing. A page that holds a price is always read, and so is one that has something to say beside its form."""
+        if any(" " in amount for amount in self.seen):  # "$ 12"
             return ""
-        if self.password and self.words < 2 * FEW_WORDS or SIGN_IN.match(self.title) and self.words < FEW_WORDS:
+        signs_in = any(SIGN_IN.match(head) for head in self.heads)
+        if signs_in and (self.asks_who and self.words < 2 * FEW_WORDS or self.words < 2 * NOTHING) or self.password and not self.seen and self.words < NOTHING:
             return "This is a page to sign in on. Putright reads public pages only, so give the address of a page that everybody can open."
-        if self.banner and self.words < NOTHING or COOKIES.search(self.title) and self.words < FEW_WORDS:
+        if self.banner and self.words < NOTHING or self.only_cookies and self.words < 2 * FEW_WORDS:
             return f"Only the question about cookies came back, and not the page. {ELSEWHERE}"
-        if self.scripts and self.words < NOTHING or self.asks_for_scripts and self.words < FEW_WORDS:
+        if self.scripts and self.words < NOTHING and not self.seen or self.asks_for_scripts and self.words < 2 * NOTHING:
             return f"The page is put together by scripts in the browser, so there was nothing to read. {ELSEWHERE}"
         return ""
 
@@ -220,11 +226,17 @@ def read(html: str) -> Read:
     seen = shape.visible()
     old = [*shape.old, *(p for text in seen for p in old_prices(text))]
     scripts = any(b.tag == "script" for b in page.boxes)
-    asks_for_scripts = any(b.tag == "noscript" and re.search(r"(?i)javascript", shape.told(b)) for b in page.boxes)
+    visible = " ".join(seen)
+    asks_for_scripts = bool(NEEDS_SCRIPTS.search(" ".join([visible, *(shape.told(b) for b in page.boxes if b.tag == "noscript")])))
     title = next((shape.told(b) for b in page.boxes if b.tag == "title" and not b.within("svg")), "")
-    password = any(b.tag == "input" and b.has.get("type", "").lower() == "password" for b in page.boxes)
+    heads = [x.strip() for x in re.split(r"\s[|\u2013\u2014\u00b7:-]\s", title)] + [shape.told(b) for b in page.boxes if b.tag == "h1"]
+    fields = [(b.has.get("type", "text").lower(), " ".join(b.has.get(k, "") for k in ("name", "id", "class", "placeholder", "aria-label"))) for b in page.boxes if b.tag == "input" and not b.within("header", "footer", "nav")]  # a field there is for a search or for news by e-mail
+    password = any(kind == "password" for kind, _ in fields)
+    asks_who = password or bool(FORGOTTEN.search(visible)) or any(kind == "email" or kind == "text" and re.search(r"(?i)e-?mail|user|login|account", names) for kind, names in fields)
     words = sum(len(text.split()) for text in seen)
-    return Read(shape.result(), shape.inside, amounts(seen), list(dict.fromkeys(old)), words, scripts, asks_for_scripts, shape.banner, password, title)
+    about_cookies = sum(len(text.split()) for text in seen if COOKIES.search(text))
+    agrees = any(b.tag in ("button", "a", "input") and AGREES.match(shape.told(b) or b.has.get("value", "")) for b in page.boxes)
+    return Read(shape.result(), shape.inside, amounts(seen), list(dict.fromkeys(old)), words, scripts, asks_for_scripts, shape.banner, agrees and about_cookies * 2 > words, password, asks_who, heads)
 
 
 class _Shape:
