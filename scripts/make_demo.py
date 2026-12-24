@@ -13,7 +13,7 @@ from pathlib import Path
 
 from putright.engine import Release, first_reading, hand_over, mend, retest
 from putright.libraries import LIBRARIES
-from putright.store import Store
+from putright.store import SCRIPT, Store
 from putright.tie import read
 from putright.tracing import start
 
@@ -47,7 +47,7 @@ async def record() -> None:
         raise SystemExit("The model gave no reply for some answers. Run this again.")
     await every_broken_one(Release(about.lab(old), about.lab(old), about.releases[old], today))
     for row in store.rows("select id from repairs where status in ('repaired', 'taken back')"):
-        store.approve(row["id"])
+        store.approve(row["id"], by=SCRIPT)
     store.hand_out()  # the helpdesk of this made-up service collects them, as it would with the CSV from the desk
     release = Release(about.lab(old), about.lab(new), day, today)
     store.event("release", f"Release {new} arrived.")

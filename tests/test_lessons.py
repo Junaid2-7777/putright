@@ -64,7 +64,7 @@ def test_a_decline_without_a_reason_teaches_nothing(desk, advised):  # noqa: F81
     with desk() as client:
         (card,) = one_broken(client, given(10, "ann"))
         client.post(f"/api/decline/{card['id']}").raise_for_status()
-        assert client.store.rows("select 1 from lessons") == [] and not client.store.rows("select 1 from events where kind='decided'")
+        assert client.store.rows("select 1 from lessons") == [] and client.store.one("select text from events where kind='decided'")["text"] == "A person declined a repair."
 
 
 def test_changed_words_are_a_lesson_until_the_approval_is_undone(desk, advised):  # noqa: F811

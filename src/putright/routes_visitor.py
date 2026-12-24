@@ -12,7 +12,7 @@ from .by_person import signed
 from .decide import QUIET, TELL
 from .questions import start_question
 from .shared import Shared, Text
-from .store import now
+from .store import SCRIPT, now
 from .work import Report, start_report
 
 OBJECTED = "A person at the desk will read your note. The correction stays as it is until then."
@@ -49,7 +49,7 @@ def routes(here: Shared) -> APIRouter:
             if recorded:  # what a person approved without telling them, and which approvals were the recording script's
                 a["quiet"] = store.one("select id, status, json_extract(proof, '$.still_true') as still_true, message, action_reason as why from repairs where answer=? and approval='approved' and action=? order by id desc", a["id"], QUIET)
                 for d in a["corrections"]:
-                    d["by_script"] = bool(store.one("select 1 from repairs where id=? and before_release=after_release", d["repair"]))
+                    d["by_script"] = bool(store.one("select 1 from repairs where id=? and (decided_by=? or before_release=after_release)", d["repair"], SCRIPT))
             for d in a["corrections"]:
                 d["objection"] = store.one("select reason as note, asked, state, said, reply, replied from questions where kind='objection' and repair=? order by rowid desc", d["repair"])
                 if not getattr(flags, "shared", False):  # a ledger that many people read must not remember who has read what

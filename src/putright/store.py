@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 import threading
 import uuid
@@ -18,6 +19,7 @@ from .edited import moved, signed
 CLOSED_ITSELF = "Putright confirmed an answer by itself. What was checked in it still stands, so nothing changed and nobody was messaged."
 STAYS = "This person said they stay on the old release."  # the same words as in decide.py
 PROGRAM = "Putright"  # stands where the name of a person would, for what the program decided itself
+SCRIPT = "the recording script"  # approved the first corrections of a recorded run, so that there was something for the next version to meet
 OVERTAKEN = "overtaken"  # a repair that nobody had decided on when a newer version came. It stays in the history
 CHANGES = ("body", "release", "status", "check_kind", "check_data", "original_body", "original_release")  # what an approval changes in an answer
 
@@ -40,7 +42,7 @@ create table if not exists results(
 create table if not exists repairs({REPAIRS});
 create table if not exists deliveries(
   id integer primary key, repair integer not null unique references repairs(id), person text not null, message text not null, sent text not null, seen text, reply text, collected text, send integer not null default 1);
-create table if not exists events(id integer primary key, at text not null, kind text not null, answer text, text text not null);
+create table if not exists events(id integer primary key, at text not null, kind text not null, answer text, text text not null, by text not null default '');
 create table if not exists settings(key text primary key, value text not null);
 create table if not exists questions(
   id text primary key, kind text not null default 'question', person text not null, question text not null, asked text not null, version text not null, why text not null default '', reason text not null default '',
@@ -86,6 +88,13 @@ def overtaken(repair: dict | sqlite3.Row) -> str:
     return ""
 
 
+def told(event: dict) -> dict:
+    """An event for somebody who may read who did it."""
+    by = event["by"]
+    text = re.sub(r"^(?:A person|The operator)\b", lambda _: by[0].upper() + by[1:], event["text"]) if by and by != PROGRAM else event["text"]
+    return {k: v for k, v in event.items() if k != "by"} | {"text": text}
+
+
 class Store:
     def __init__(self, path: Path | str = ":memory:"):
         self.lock = threading.RLock()
@@ -107,6 +116,8 @@ class Store:
             with self.db:
                 self.db.execute("alter table repairs add column same_as integer")
                 self.db.execute("alter table repairs add column alike text not null default ''")
+        if "by" not in {c["name"] for c in self.db.execute("pragma table_info(events)")}:
+            self.db.execute("alter table events add column by text not null default ''")
         if "decided_by" not in {c["name"] for c in self.db.execute("pragma table_info(repairs)")}:
             self.db.execute("alter table repairs add column decided_by text not null default ''")
         self.db.executescript(INDEXES)  # after the columns of an old ledger are there
@@ -138,8 +149,9 @@ class Store:
     def one(self, sql: str, *args) -> dict | None:
         return next(iter(self.rows(sql, *args)), None)
 
-    def event(self, kind: str, text: str, answer: str | None = None) -> None:
-        self.write("insert into events(at,kind,answer,text) values(?,?,?,?)", now(), kind, answer, text)
+    def event(self, kind: str, text: str, answer: str | None = None, by: str = "") -> None:
+        """by: the name of the person, if they gave one. The text says "A person", and whoever may see names reads the name instead: see told()."""
+        self.write("insert into events(at,kind,answer,text,by) values(?,?,?,?,?)", now(), kind, answer, text, by)
 
     def get(self, key: str, default: str = "") -> str:
         row = self.one("select value from settings where key=?", key)
@@ -153,8 +165,8 @@ class Store:
         self.write("insert or replace into answers(id,source,person,question,body,answered,release,check_kind,check_data,thread_open,url,status,closed,open_known) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                    id, source, person, question, body, answered, release, check_kind, json.dumps(check), int(bool(thread_open)), url, status, closed, int(thread_open is not None))  # fmt: skip
 
-    def approve(self, repair: int, message: str | None = None) -> dict:
-        return self.approve_all([(repair, message)])[0]
+    def approve(self, repair: int, message: str | None = None, by: str = "") -> dict:
+        return self.approve_all([(repair, message)], by)[0]
 
     def approve_all(self, letters: list[tuple[int, str | None]], by: str = "", told: bool = True) -> list[dict]:
         """One decision about a repair and its twins, each with the words of its own letter, or None if nobody changed them. All of it happens, or nothing. by: who decided. told: whether the log names it."""
@@ -163,7 +175,7 @@ class Store:
             if told and (said := [(r["answer"], text) for r, text in done if text]):
                 many = f" It holds for {len(said)} answers with the same words." if len(said) > 1 else ""
                 kind, text = ("confirmed", CLOSED_ITSELF) if by == PROGRAM else ("approved", said[0][1])
-                self.db.execute("insert into events(at,kind,answer,text) values(?,?,?,?)", (now(), kind, said[0][0], text + many))
+                self.db.execute("insert into events(at,kind,answer,text,by) values(?,?,?,?,?)", (now(), kind, said[0][0], text + many, by))
             return [r for r, _ in done]
 
     def _approve(self, repair: int, message: str | None, by: str) -> tuple[dict, str]:
@@ -207,9 +219,9 @@ class Store:
         said = "A person approved taking an answer back." if row["status"] == "taken back" else "A person confirmed an answer." if proof.get("still_true") else "A person approved the correction."
         return dict(self.db.execute("select * from repairs where id=?", (repair,)).fetchone()), said
 
-    def decline(self, *repairs: int) -> None:
+    def decline(self, *repairs: int, by: str = "") -> None:
         with self.lock, self.db:
-            self.db.executemany("update repairs set approval='declined' where id=? and approval='waiting'", [(r,) for r in repairs])
+            self.db.executemany("update repairs set approval='declined', decided_by=? where id=? and approval='waiting'", [(by, r) for r in repairs])
 
     def twins(self, repair: int) -> list[dict]:
         """A repair and its copies for other people, as long as they are in the same state. One decision is about all of them. The one asked for comes first."""
@@ -218,13 +230,13 @@ class Store:
         return self.rows("""select r.*, a.person, a.source, a.answered, a.release as now_on, a.original_body is not null as mended from repairs r join answers a on a.id=r.answer
           where (r.id=? or r.same_as=?) and r.approval=? and r.after_release=? order by r.id!=?, r.id""", this["first"], this["first"], this["approval"], this["after_release"], repair)  # fmt: skip
 
-    def take_back(self, *repairs: int) -> int:
+    def take_back(self, *repairs: int, by: str = "") -> int:
         """After an approval by mistake, as long as neither the bot nor the file has taken the message along. A visitor of our own page may have read it, so theirs stays, unless it only confirmed
         what they had read before. Returns how many could be undone."""
         with self.lock, self.db:
             done = [answer for repair in repairs if (answer := self._take_back(repair))]
             if done:
-                self.db.execute("insert into events(at,kind,answer,text) values(?,?,?,?)", (now(), "undone", done[0], "A person took an approval back. No bot and no file had collected it." + (f" It was about {len(done)} answers with the same words." if len(done) > 1 else "")))
+                self.db.execute("insert into events(at,kind,answer,text,by) values(?,?,?,?,?)", (now(), "undone", done[0], "A person took an approval back. No bot and no file had collected it." + (f" It was about {len(done)} answers with the same words." if len(done) > 1 else ""), by))
             return len(done)
 
     def _take_back(self, repair: int) -> str:
@@ -294,7 +306,7 @@ class Store:
             self.db.executemany("update deliveries set collected=? where id=? and coalesce(collected, '')=''", [(now(), row["number"]) for row in rows])
         return [{k: row[k] for k in taken.COLUMNS} for row in rows]
 
-    def reply(self, question: str, text: str, kind: str, check: dict, version: str) -> bool:
+    def reply(self, question: str, text: str, kind: str, check: dict, version: str, by: str = "") -> bool:
         """A person answers a question that the program left open. From then on it is an answer like any other, and it is watched."""
         with self.lock, self.db:
             row = self.db.execute("select * from questions where id=? and kind='question' and state='open'", (question,)).fetchone()
@@ -302,7 +314,7 @@ class Store:
                 return False
             self.db.execute("update questions set state='replied', reply=?, replied=? where id=?", (text, now(), question))
             self.db.execute("insert into answers(id,source,person,question,body,answered,release,check_kind,check_data,thread_open) values(?,'live',?,?,?,?,?,?,?,1)", (question, row["person"], row["question"], text, now()[:10], version, kind, json.dumps(check)))
-            self.db.execute("insert into events(at,kind,answer,text) values(?,'replied',?,'A person answered a question that had been left open.')", (now(), question))
+            self.db.execute("insert into events(at,kind,answer,text,by) values(?,'replied',?,'A person answered a question that had been left open.',?)", (now(), question, by))
             return True
 
     def object_to(self, delivery: dict, note: str, said: str) -> str:

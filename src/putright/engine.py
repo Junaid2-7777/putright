@@ -523,7 +523,7 @@ def _confirm(store: Store, repair: int, answer: str, told: bool) -> None:
         store.event("repair", f"This confirmation waits for a person. {why}", answer)
 
 
-def read_by_hand(store: Store, same: list[dict], version: str) -> None:
+def read_by_hand(store: Store, same: list[dict], version: str, by: str = "") -> None:
     """A person read an answer that no line settles, and says it is right. It is read again as soon as the pages say something new about it. same: it, and the same answer to others."""
     for answer in same:
         check = json.loads(answer["check_data"])
@@ -531,10 +531,10 @@ def read_by_hand(store: Store, same: list[dict], version: str) -> None:
         check |= {"by_hand": version} | ({} if check["standing"] == STANDS else {"standing": STANDS, "lines": [], "why": ""})
         _record(store, answer, version, FINE, {"gone": [], "lines": []})
         store.write("update answers set status=?, check_data=? where id=?", FINE, json.dumps(check), answer["id"])
-    store.event("read", "The operator read an answer that the pages do not settle, and says it is right.", same[0]["id"])
+    store.event("read", "The operator read an answer that the pages do not settle, and says it is right.", same[0]["id"], by)
 
 
-def doubted_by_hand(store: Store, same: list[dict], version: str, note: str) -> int:
+def doubted_by_hand(store: Store, same: list[dict], version: str, note: str, by: str = "") -> int:
     """The person says it is wrong. The agent gets the note, and what it writes passes the same gate and waits for approval like every other correction. Returns the repair that the agent works on."""
     first = None
     for answer in same:
@@ -542,7 +542,7 @@ def doubted_by_hand(store: Store, same: list[dict], version: str, note: str) -> 
                     "on conflict(answer,after_release,round) do update set reason=excluded.reason, approval='waiting', at=excluded.at, same_as=excluded.same_as where approval='declined'", answer["id"], answer["release"], version, f"You wrote: {note}", now(), first)  # fmt: skip
         store.write("update answers set check_data=json_set(check_data, '$.doubted', ?) where id=?", note, answer["id"])
         first = first or store.one("select id from repairs where answer=? and after_release=?", answer["id"], version)["id"]
-    store.event("read", f"The operator says an answer is wrong: {note}", same[0]["id"])
+    store.event("read", f"The operator says an answer is wrong: {note}", same[0]["id"], by)
     return first
 
 
