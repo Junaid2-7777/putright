@@ -112,4 +112,4 @@ def test_code_that_could_not_be_repaired_during_an_outage_is_held_up_and_not_giv
     store = Store()
     asyncio.run(engine.mend(store, past(store, "a", [OLD]), {"gone": [OLD]}, Release(FakeLab("1"), FakeLab("2", [OLD]), "2026-11-13", NEXT)))
     left = store.one("select reason, json_extract(proof, '$.why') as why from repairs")
-    assert (left["why"] == "lab" and "daemon" in left["reason"]) or (left["why"] == "no model" and "no key is set" in left["reason"])
+    assert (left["why"] == "lab" and left["reason"].endswith("could be tested: daemon.")) or (left["why"] == "no model" and "no key is set" in left["reason"])

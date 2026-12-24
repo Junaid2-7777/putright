@@ -484,7 +484,7 @@ async def _mend_code(store: Store, answer: dict, detail: dict, release: Release,
         try:
             out = await _repair_and_review(case, answer)
         except LabDown as down:
-            row |= {"reason": f"The test lab was down, so nothing could be tested: {str(down)[:200]}", "proof": {"why": "lab"}}
+            row |= {"reason": f"The test lab was down, so nothing could be tested: {str(down).strip()[:200].rstrip('.')}.", "proof": {"why": "lab"}}
         except NoKey as missing:
             row |= {"reason": f"The AI model could not be reached: {failure(missing)}.", "proof": {"why": "no model"}}
         else:
