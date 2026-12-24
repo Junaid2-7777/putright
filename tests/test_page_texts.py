@@ -21,19 +21,34 @@ pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js"
 
 
 def read(name, replies, then="", search="", more=()):
-    """{id: what can be read there}, and what `then` gave."""
-    html = (PAGES / name).read_text(encoding="utf-8")
-    scripts = [(PAGES / script).read_text(encoding="utf-8") for script in ("common.js", *more)] + [*re.findall(r"(?s)<script>(.*?)</script>", html)]
+    """{id: what can be read there}, and what `then` gave. The scripts run in the order of the page, and `more` stands behind common.js as in the recording."""
+    html, scripts = (PAGES / name).read_text(encoding="utf-8"), []
+    for file, text in re.findall(r'(?s)<script(?: src="/pages/([\w.]+)")?>(.*?)</script>', html):
+        scripts += [(PAGES / script).read_text(encoding="utf-8") for script in ((file, *more) if file == "common.js" else (file,))] if file else [text]
     found = subprocess.run(["node", str(HERE / "browser.js")], input=json.dumps({"html": html, "scripts": scripts, "replies": replies, "then": then, "search": search}), capture_output=True, text=True, encoding="utf-8")
     assert found.returncode == 0 and not found.stderr, found.stderr[-1500:]
     out = json.loads(found.stdout)
-    return out["text"] | {"value": out["value"]}
+    return out["text"] | {"value": out["value"], "sent": [[url, json.loads(body or "{}")] for url, body in out["sent"]]}
 
 
-def on_the_desk(client, open_answer=""):
+def all_replies(client):
+    """Whatever the desk may ask for in the state it is in."""
     seen = client.get("/api/desk").json()
-    replies = {"/api/desk": seen} | {f"/api/answer/{c['id']}": client.get(f"/api/answer/{c['id']}").json() for c in seen["cells"]}
-    return read("desk.html", replies, f"pick({json.dumps(open_answer)})" if open_answer else "")
+    asks = ["/api/lessons", *(f"/api/answer/{c['id']}" for c in seen["cells"]), *(f"/api/question/{q['id']}" for q in seen["questions"]), *(f"/api/twins/{r['id']}" for r in seen["repairs"] if r["answers"] > 1)]
+    return {"/api/desk": seen} | {ask: found.json() for ask in asks if (found := client.get(ask)).status_code == 200}
+
+
+def on_the_desk(client, open_answer="", then="", **changed):
+    """The desk as it opens, or with this card open, or after `then` ran in it."""
+    replies = all_replies(client)
+    replies["/api/desk"] |= changed
+    return read("desk.html", replies, then or (f"pick({json.dumps(open_answer)})" if open_answer else ""))
+
+
+def states(client):
+    """What became of every answer, on the day view of the version in use."""
+    seen = on_the_desk(client, then=f"openDay({json.dumps(client.get('/api/desk').json()['release'])})")
+    return re.sub(r"\s+", " ", seen["legend"])
 
 
 def for_the_person(client, who=""):
@@ -51,6 +66,11 @@ def demo(monkeypatch, tmp_path):
         client.headers["x-desk-key"] = client.app.state.desk_key
         client.app.state.own_copy = True
         yield client
+
+
+def every_word(client, answer):
+    """The card with everything on it unfolded."""
+    return re.sub(r"\s+", " ", on_the_desk(client, then=f"(async () => {{ await pick({json.dumps(answer)}); for (const d of $('panel').querySelectorAll('details')) d.open = true }})()")["panel"])
 
 
 def of(client, person):
@@ -115,14 +135,19 @@ def test_the_page_changed_under_the_three_corrections_as_well(demo):
     gone = {r["answer"] for r in store.rows("select answer from results where release=? and verdict='broken'", store.get("release"))}
     wrong = {a for a, verdict in first.items() if verdict == "already broken"}
     assert len(gone) == 19 and len(wrong) == 3 and wrong < gone and {first[a] for a in gone - wrong} == {"fine"}
-    assert "Three answers had been corrected once before, and then the page changed under those corrections as well." in words((PAGES / "desk.html").read_text(encoding="utf-8")).split("More about it")[1]
+    twice = store.one("select answer, person from repairs join answers on answers.id=answer where approval='approved'")
+    said = on_the_desk(demo, twice["answer"])["panel"]
+    assert "What is stored now, corrected on " in said and "First answered on " in said, "a card shows what was said before its last correction"
 
 
 def test_the_desk_counts_decisions_and_not_corrections(demo):
     seen = on_the_desk(demo)
-    assert seen["headline"] == "19 of 24 stored answers need your decision"
-    assert seen["under"] == "The lines under 19 answers are gone from the pages of 23 December 2026 or have moved. 8 people will get a message. 11 more change only the stored answer. 4 answers are for you to read."
-    assert all(f"{n}{what}" in seen["legend"].replace("\n", "") for n, what in ((11, "To correct"), (5, "To take back"), (3, "To confirm"), (4, "For you to read")))
+    assert seen["headline"] == "23 cards wait for your decision"
+    assert seen["under"] == "8 people will get a message. 11 more change only the stored answer. 4 answers are for you to read."
+    assert re.sub(r"\s+", " ", seen["piles"]) == "To send 8 To read 4 Questions 0 Quiet 11 Done 0"
+    assert states(demo) == "19 waiting for your decision 4 for you to read 1 still on the page"
+    today = on_the_desk(demo, then="openDay('2026.12.23')")["day"]
+    assert "The lines under 19 answers are gone from these pages or have moved." in today
     unsettled = on_the_desk(demo, demo.get("/api/desk").json()["to_read"][0]["answer"])["panel"]
     assert "Why it is open. No line states the price of Docker Pro" in unsettled and "[object" not in unsettled
 
@@ -130,17 +155,17 @@ def test_the_desk_counts_decisions_and_not_corrections(demo):
 def test_open_answers_are_in_the_queue(demo):
     approve(demo, *(r for r in demo.get("/api/desk").json()["repairs"] if r["approval"] == "waiting"))
     seen = on_the_desk(demo)
-    assert seen["under"] == "You have decided on every repair. 4 answers are for you to read."
-    assert "Nothing waits for you." not in seen["queue"] and seen["queue"].count("Putright could not settle it") == 4
-    assert re.sub(r"\s", "", seen["legend"]) == "11Corrected3Confirmed5Takenback1Stillonthepage4Foryoutoread"
+    assert seen["headline"] == "4 cards wait for your decision" and seen["under"] == "4 answers are for you to read."
+    assert seen["list"].count("Putright could not settle it") == 4
+    assert states(demo) == "4 for you to read 11 corrected 3 confirmed 5 taken back 1 still on the page"
     for a in demo.get("/api/desk").json()["to_read"]:
         demo.post(f"/api/by-hand/{a['answer']}", json={"right": True}).raise_for_status()
     seen = on_the_desk(demo)
-    assert seen["under"] == "You have decided on every repair." and "Nothing waits for you." in seen["queue"]
+    assert seen["headline"] == "Nothing waits for you" and seen["under"] == "You have decided on every repair."
 
 
 @pytest.mark.parametrize(("person", "before", "after"), [
-    ("visitor-18", "If you approve, the old answer is taken back.", "Taken back. Nobody was messaged."),
+    ("visitor-18", "If you approve, the old answer is taken back, and the bot has none then.", "Taken back. Nobody was messaged."),
     ("visitor-07", "The page still says it, in other lines.", "Confirmed. Nobody was messaged."),
     ("visitor-01", "If you approve, the stored answer is corrected.", "Corrected. Nobody was messaged."),
 ])  # fmt: skip
@@ -154,32 +179,33 @@ def test_the_desk_says_what_really_happened(demo, person, before, after):
 
 
 def test_a_low_score_gets_no_excuse(demo):
-    said = on_the_desk(demo, of(demo, "visitor-01")["answer"])["panel"]
-    assert "Future AGI's kit: 0 of 1 passed. Faithfulness gave 0.0:" in said and "This score only compares words." in said and "table" not in said.split("Scores.")[1].split("What the page no longer says")[0]
+    said = every_word(demo, of(demo, "visitor-01")["answer"])
+    assert "Future AGI's kit: 0 of 1 passed" in said and "Faithfulness 0.0." in said and "This score only compares words." in said
 
 
 def test_scores_of_different_judges_are_never_added_up(demo):
     r = of(demo, "visitor-15")
-    said = on_the_desk(demo, r["answer"])["panel"]
-    assert "Future AGI's kit: 1 of 1 passed. This score only compares words. Putright's own checks: 2 of 2 passed." in said
-    assert "of 5 passed" not in said and "message quotes" not in said and "Future AGI evals" not in said
+    said = every_word(demo, r["answer"])
+    assert "Future AGI's kit: 1 of 1 passed" in said and "Putright's own checks: 2 of 2 passed" in said
+    assert "of 5 passed" not in said and "Message quotes" not in said and "Future AGI evals" not in said
     scores = [{"name": "groundedness", "by": "Future AGI", "score": 0, "why": "The page says 200."}, {"name": "second_opinion", "by": "Putright", "score": 0.5, "why": "A condition is missing."}]
     demo.app.state.store.write("update repairs set proof=json_set(proof, '$.evals', json(?)) where id=?", json.dumps(scores), r["id"])
-    said = on_the_desk(demo, r["answer"])["panel"]
-    assert "Future AGI: 0 of 1 passed. Groundedness gave 0.0: The page says 200. Putright's own checks: 0 of 1 passed. Second opinion gave 0.5: A condition is missing." in said
+    said = every_word(demo, r["answer"])
+    assert "Future AGI: 0 of 1 passed Groundedness 0.0. The page says 200. Putright's own checks: 0 of 1 passed Second opinion 0.5. A condition is missing." in said
+    assert "Future AGI did not find it grounded, 0.0. The page says 200." in re.sub(r"\s+", " ", on_the_desk(demo, r["answer"])["panel"]), "a low score of Future AGI is in sight without a click"
 
 
 def test_a_doubt_about_taking_an_answer_back_is_shown_before_the_decision(demo):
     r = of(demo, "visitor-17")
-    assert "Scores." not in on_the_desk(demo, r["answer"])["panel"]
+    assert "Future AGI" not in on_the_desk(demo, r["answer"])["panel"].split("The trace")[0]
     scores = [{"name": "rightly_taken_back", "by": "Future AGI", "score": 0, "why": "Future AGI finds the old answer on the page of today, so look before you send this."}]
     demo.app.state.store.write("update repairs set proof=json_set(proof, '$.evals', json(?)) where id=?", json.dumps(scores), r["id"])
-    assert "Future AGI: 0 of 1 passed. Rightly taken back gave 0.0: Future AGI finds the old answer on the page of today, so look before you send this." in on_the_desk(demo, r["answer"])["panel"]
+    assert "Future AGI does not agree that it had to be taken back, 0.0. Future AGI finds the old answer on the page of today, so look before you send this." in on_the_desk(demo, r["answer"])["panel"]
 
 
 def test_only_a_link_that_is_not_ours_gets_a_warning(demo):
     r = of(demo, "visitor-17")
-    said = on_the_desk(demo, r["answer"])["panel"]
+    said = every_word(demo, r["answer"])
     assert "You can look for yourself: https://docs.docker.com" in said and "Check this link" not in said
     demo.app.state.store.write("update repairs set message=replace(message, 'Please do not', 'See https://evil.example. Please do not') where id=?", r["id"])
     assert "Open it before you approve: https://evil.example" in on_the_desk(demo, r["answer"])["panel"]
@@ -235,7 +261,7 @@ def test_a_doubt_on_the_first_version_does_not_blame_the_pages(desk, monkeypatch
                 break
             time.sleep(0.02)
         seen = on_the_desk(client)
-        assert seen["headline"] == "3 answers on record for 5 January 2026" and seen["under"] == "1 person will get a message. 2 answers are for you to read."
+        assert seen["headline"] == "3 cards wait for your decision" and "gone from" not in on_the_desk(client, then="openDay('2026.1.5')")["day"] and seen["under"] == "1 person will get a message. 2 answers are for you to read."
 
 
 def test_a_person_with_two_answers_is_one_person(desk):  # noqa: F811
@@ -253,8 +279,9 @@ def test_the_desk_counts_everybody_behind_one_card(desk):  # noqa: F811
         client.post("/api/answers", json=[*same, given(77, "dan", question="How many a day?")]).raise_for_status()
         assert len(quiet(client)["repairs"]) == 2
         seen = on_the_desk(client)
-        assert seen["headline"] == "5 of 5 stored answers were wrong from the start" and seen["under"] == "4 people will get a message."
+        assert seen["headline"] == "2 cards wait for your decision" and seen["under"] == "4 people will get a message."
         assert "and 3 more with the same answer" in seen["queue"]
+        assert "5 of 5 stored answers were wrong from the start." in on_the_desk(client, then="openDay('2026.6.1')")["day"]
 
 
 def test_the_public_page_warns_before_a_report(desk):  # noqa: F811
@@ -277,11 +304,11 @@ def test_a_stuck_ledger_can_be_freed_on_the_desk(desk):  # noqa: F811
         key = client.store.one("select id from answers")["id"]
         client.store.write("insert into repairs(answer,before_release,after_release,method,status,reason,action,action_reason,at) values(?,'2026.1.5','2026.1.5','none','needs a person','They wrote: no.','needs a person','','2026')", key)
         seen = on_the_desk(client, key)
-        assert "1 person will be told, if you approve." in seen["panel"] and "1 person will get a message." in seen["under"] and "Approve" in seen["panel"]
+        assert "Approve and tell 1 person" in seen["panel"] and "1 person will get a message." in seen["under"]
         first = client.store.one("select id from repairs where status='repaired'")["id"]
         client.post(f"/api/approve/{first}", json={}).raise_for_status()
         seen = on_the_desk(client, key)
-        assert "Close it" in seen["panel"] and "the agent cannot try again here" in seen["panel"]
+        assert "Close it, nothing has to change" in seen["panel"] and "Send back" not in seen["panel"], "the agent has nothing to try again here"
 
 
 @pytest.fixture
@@ -307,10 +334,10 @@ def test_a_report_comes_back_into_the_queue_after_a_later_decision(desk, reworde
         report(client, "It stops after 3 on my account.")
         load(client, "2026.6.1")
         seen = on_the_desk(client, "mine")
-        assert "It stops after 3" in seen["panel"].split("Also waiting")[1].split("What the bot said")[0], "whoever decides has to see it"
+        assert "It stops after 3" in seen["panel"].split("Also waiting")[1], "whoever decides has to see it"
         client.post("/api/approve/2", json={}).raise_for_status()
         seen = on_the_desk(client, "mine")
-        assert seen["under"].endswith("1 needs a person.") and "Nothing waits for you." not in seen["queue"] and "It stops after 3" in seen["panel"] and "Close it" in seen["panel"]
+        assert seen["under"].endswith("1 needs a person.") and seen["headline"] == "1 card waits for your decision" and "It stops after 3" in seen["panel"] and "Close it" in seen["panel"]
         assert "Your report went to the operator." in for_the_person(client)["thread"]
         client.post("/api/decline/1").raise_for_status()
         assert on_the_desk(client)["under"] == "You have decided on every repair."
@@ -334,7 +361,7 @@ def test_a_confirmed_answer_is_not_called_a_correction_later(desk, reworded):  #
         client.post("/api/approve/1", json={}).raise_for_status()
         load(client, "2026.9.1")
         said = on_the_desk(client, "mine")["panel"]
-        assert "What is stored now" in said and "First answered 6 January 2026" in said and "last correction" not in said
+        assert "What the bot said on 6 January 2026" in said and "corrected on" not in said
 
 
 def can_only_be_declined(c, answer, repair, why):
@@ -355,7 +382,7 @@ def test_a_repair_about_other_pages_offers_no_approval(desk):  # noqa: F811
         c.store.put("release", "2026.1.5")
         can_only_be_declined(c, key, 1, "This is about the pages of 1 June 2026, and the desk works with the pages of 5 January 2026.")
         seen = on_the_desk(c, key)
-        assert "Declined. Nothing was sent or changed." in seen["panel"] and "Still on the page" in seen["legend"]
+        assert "Declined. Nothing was sent or changed." in seen["panel"] and "still on the page" in states(c)
 
 
 def test_a_repair_for_an_older_release_than_the_approved_one_offers_no_approval(monkeypatch, tmp_path):
@@ -386,32 +413,32 @@ def test_what_was_read_by_hand_stays_read_until_the_pages_say_something_new(desk
     with desk(on="2026.6.1") as client:
         client.post("/api/answers", json=[given(5, day="2026-07-01")]).raise_for_status()
         key = quiet(client)["cells"][0]["id"]
-        assert "it stays as it is until the pages say something new about it" in on_the_desk(client, key)["panel"]
+        assert "until the pages say something new about it" in on_the_desk(client, key)["panel"]
         client.post(f"/api/by-hand/{key}", json={"right": True}).raise_for_status()
         load(client, "2026.9.1")
         seen = on_the_desk(client, key)
-        assert "Nothing waits for you." in seen["queue"] and "You read it and said it is right" in seen["legend"] and "You decide this one" not in seen["panel"]
+        assert seen["headline"] == "Nothing waits for you" and "read by you, and right" in states(client) and "It is wrong" not in seen["panel"]
         load(client, "2026.12.1")
         seen = on_the_desk(client, key)
-        assert "1 answer is for you to read." in seen["under"] and "You decide this one" in seen["panel"] and "You read it" not in seen["legend"]
+        assert "1 answer is for you to read." in seen["under"] and "It is wrong" in seen["panel"] and "read by you" not in states(client)
 
 
 def test_a_declined_answer_is_called_broken_and_nothing_else(desk, folder, monkeypatch):  # noqa: F811
     """Not "wrong from the start": one is older than the first page, and the other was right in January. And not "the page still says it"."""
     (folder / "2026-09-01").mkdir()
     (folder / "2026-09-01" / "prices.md").write_text(page(4), encoding="utf-8")
-    legend = lambda c: re.sub(r"\s+", " ", on_the_desk(c)["legend"])  # noqa: E731
+
     with desk() as client:
         client.post("/api/answers", json=[given(77, day="2025-11-01"), given(10, "bob")]).raise_for_status()
         quiet(client)
         client.post("/api/decline/1").raise_for_status()
-        assert legend(client) == "1Broken, not corrected 1Still on the page"
+        assert states(client) == "1 still on the page 1 broken, not corrected"
         load(client, "2026.6.1")
         for r in client.store.rows("select id from repairs where approval='waiting'"):
             client.post(f"/api/decline/{r['id']}").raise_for_status()
-        assert legend(client) == "2Broken, not corrected"
+        assert states(client) == "2 broken, not corrected"
         load(client, "2026.9.1")
-        assert legend(client) == "2Broken, not corrected"
+        assert states(client) == "2 broken, not corrected"
 
 
 def test_an_answer_that_is_still_broken_is_not_shown_as_passing(desk, folder, monkeypatch):  # noqa: F811
@@ -431,7 +458,7 @@ def test_an_answer_that_is_still_broken_is_not_shown_as_passing(desk, folder, mo
         load(client, "2026.6.1")
         load(client, "2026.9.1")
         client.post("/api/decline/2").raise_for_status()
-        assert "Broken, not corrected" in on_the_desk(client)["legend"]
+        assert "broken, not corrected" in states(client)
 
 
 def test_the_release_in_use_is_not_blamed_for_a_break_on_another_one(monkeypatch, tmp_path):
@@ -444,7 +471,7 @@ def test_the_release_in_use_is_not_blamed_for_a_break_on_another_one(monkeypatch
         store.put("release", "0.13.0")
         broken_on(store, "mine", "0.14.26")
         seen = on_the_desk(c)
-        assert seen["headline"] == "1 answer on record for 0.13.0" and "1 has no repair yet." in seen["under"]
+        assert "1 has no repair yet." in seen["under"] and "broke" not in on_the_desk(c, then="openDay('0.13.0')")["day"].split("broken, not corrected")[0]
 
 
 def test_a_guest_reads_the_same_number_of_people(desk):  # noqa: F811
@@ -458,13 +485,13 @@ def test_a_guest_reads_the_same_number_of_people(desk):  # noqa: F811
 
 
 def test_a_declined_proposal_is_not_called_stored_or_read(demo):
-    for person, before in (("visitor-18", "What is stored if you approve"), ("visitor-17", "The message for this person")):
+    for person, before in (("visitor-18", "What is stored if you approve"), ("visitor-17", "The letter to visitor-17")):
         r = of(demo, person)
         assert before in on_the_desk(demo, r["answer"])["panel"]
         demo.post(f"/api/decline/{r['id']}").raise_for_status()
         said = on_the_desk(demo, r["answer"])
         assert "What was proposed" in said["panel"] and "Declined. Nothing was sent or changed." in said["panel"] and before not in said["panel"]
-        assert "Broken, not corrected" in said["legend"]
+        assert "broken, not corrected" in states(demo)
 
 
 def test_every_decision_has_a_look_of_its_own():
