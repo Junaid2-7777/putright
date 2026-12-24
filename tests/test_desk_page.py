@@ -1,0 +1,457 @@
+"""The desk, read and pressed as an operator does it: its own scripts run in Node.js over what the program answers, and what it sends is sent to the program. No model and no network."""
+import json
+import re
+import shutil
+
+import pytest
+from test_handover import asked, desk, folder, given, quiet, stands_on  # noqa: F401
+from test_objections import letters, told  # noqa: F401
+from test_page_texts import PAGES, all_replies, demo, on_the_desk, read  # noqa: F401
+from test_questions import ask, nobody_knows  # noqa: F401
+from test_races import Ready, a_repair, broken_on, client, stored
+
+from putright import engine, tie, web
+from putright.libraries import Library
+
+pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js")
+PRESS = """const every = what => ['panel', 'bulk', 'said', 'notices', 'piles', 'days', 'day', 'lessons'].flatMap(id => [...$(id).querySelectorAll(what)])
+const press = async text => { const b = every('button').find(b => b.textContent.startsWith(text)); if (!b) throw new Error('no button ' + text); await b.onclick({target: b, preventDefault() {}}) }
+const type = text => { const t = every('textarea')[0] || every('input')[0]; t.value = text; t.oninput?.() }
+const submit = async () => every('form')[0].onsubmit({preventDefault() {}})
+const rest = async () => { for (let i = 0; i < 40; i++) await null }
+const refuse = (status, reply) => { const real = fetch; fetch = async (url, options) => { const got = await real(url, options); return options && !JSON.parse(options.body || '{}').anyway ? {ok: false, status, json: async () => reply} : got } }
+"""
+
+
+def do(script):
+    """What an operator does on the page, one step after the other."""
+    return f"(async () => {{ {PRESS} {script} }})()"
+
+
+def line(text):
+    return re.sub(r"\s+", " ", text)
+
+
+def send(client, seen):
+    """The program gets exactly what the page sent."""
+    return [client.post(url, json=body) for url, body in seen["sent"]]
+
+
+@pytest.fixture
+def card(desk):  # noqa: F811
+    """The page went from 10 to 5, and the agent's correction waits."""
+    with desk(on="2026.6.1") as c:
+        c.post("/api/answers", json=[given(10)]).raise_for_status()
+        quiet(c)
+        yield c
+
+
+def key(client, person="ann"):
+    return client.store.one("select id from answers where person=?", person)["id"]
+
+
+def proof(client, **more):
+    for name, value in more.items():
+        client.store.write(f"update repairs set proof=json_set(proof, '$.{name}', json(?))", json.dumps(value))
+
+
+# ---- The piles
+
+
+def unsettled(monkeypatch, **found):
+    async def reading(*_):
+        return {"standing": tie.UNSURE, "lines": [], "why": "No line settles it.", "parts": [], "rest": "", **found}
+
+    monkeypatch.setattr(engine, "reading", reading)
+
+
+def test_the_list_tells_which_open_answer_does_harm(desk, monkeypatch):  # noqa: F811
+    """The page could only say it after every single answer had been fetched."""
+    unsettled(monkeypatch)
+    with desk() as c:
+        c.post("/api/answers", json=[given(10, name, question=f"How many, asks {name}?") for name in ("ann", "bob", "cy")]).raise_for_status()
+        quiet(c)
+        lines = [{"page": "prices.md", "under": "", "text": "The Free plan allows 10 exports per day."}]
+        c.store.write("update answers set check_data=json_set(check_data, '$.against', json(?)) where person in ('bob','cy')", json.dumps(lines))
+        c.store.write("update answers set check_data=json_set(check_data, '$.harm', json('true')) where person='cy'")
+        rows = {r["person"]: (r["against"], r["harm"]) for r in c.get("/api/desk").json()["to_read"]}
+        assert rows == {"ann": (False, False), "bob": (True, False), "cy": (True, True)}
+        seen = on_the_desk(c)
+        assert [seen["list"].index(f"asks {name}") for name in ("cy", "bob", "ann")] == sorted(seen["list"].index(f"asks {name}") for name in ("ann", "bob", "cy")), "what does harm comes first"
+        said = line(on_the_desk(c, key(c, "cy"))["panel"])
+        assert "The page points the other way: The Free plan allows 10 exports per day." in said and said.count("allows 10 exports per day") == 2, "the answer and the line, each of them once"
+        assert said.index("It is wrong") < said.index("It is right"), "the likely one stands first"
+
+
+def test_an_empty_pile_says_why_it_is_empty(card):
+    says = lambda pile, **changed: line(on_the_desk(card, then=do(f"await press('{pile}')"), **changed)["list"])  # noqa: E731
+    assert says("To read") == "The pages settle every answer that is still in use."
+    assert says("Questions").startswith("No question is open.") and says("Quiet") == "No stored answer waits for a correction that nobody is told about."
+    assert says("Done") == "You have not decided anything yet."
+    card.post("/api/approve/1", json={}).raise_for_status()
+    assert says("To send") == "Every letter is decided."
+    working = card.get("/api/desk").json()["work"] | {"running": "Repairing 1 answer"}
+    assert says("To send", work=working) == "Nothing is ready yet. The agent is still at work."
+
+
+def test_a_desk_without_answers_says_so(desk):  # noqa: F811
+    with desk() as c:
+        seen = on_the_desk(c)
+        assert seen["headline"] == "No answer is on record yet" and "split" in seen and seen["split"] == ""
+
+
+def test_quiet_ones_are_approved_together_and_the_others_are_named(desk):  # noqa: F811
+    with desk(on="2026.6.1") as c:
+        c.post("/api/answers", json=[given(10, name, question=f"How many, asks {name}?", open=False) for name in ("ann", "bob", "cy")]).raise_for_status()
+        quiet(c)
+        c.store.write("update repairs set proof=json_set(proof, '$.jump', json('{\"from\": \"10 exports\", \"to\": \"5 exports\"}')) where answer=?", key(c, "cy"))
+        seen = read("desk.html", all_replies(c) | {"/api/approve-quiet": {"approved": 2}}, do("await press('Quiet'); await press('Approve these 2 together')"))
+        assert "1 has to be decided alone" in line(seen["bulk"]) and "2 answers approved together. Nobody was messaged. You can undo each one under Done." in line(seen["said"])
+        (url, body), = seen["sent"]  # fmt: skip
+        assert url == "/api/approve-quiet" and len(body["repairs"]) == 2
+        assert send(c, seen)[0].json() == {"approved": 2}
+
+
+def test_a_list_of_ten_thousand_shows_the_first_two_hundred(card):
+    row = {"partly": False, "against": False, "harm": False, "person": "ann", "source": "file", "answered": "2026-01-06", "answers": 1, "people": 1, "question": "How many exports?"}
+    seen = on_the_desk(card, then=do("await press('To read')"), to_read=[row | {"answer": f"past-{i}"} for i in range(10_000)])
+    assert seen["list"].count("How many exports?") == 200 and "These are the first 200. 9,800 more come up as you decide." in seen["list"]
+
+
+# ---- One card
+
+
+def test_a_card_has_its_parts_in_the_order_of_deciding(card):
+    said = line(on_the_desk(card, key(card))["panel"])
+    parts = ["How many exports?", "ann asked, and was answered on 6 January 2026", "What the bot said on 6 January 2026", "The Free plan allows 10 exports per day.", "The letter to ann", "The Free plan allows 5 exports per day.", "Our code compared", "The line that decides it: The Free plan allows 5 exports per day.", "Open the page", "Approve and tell 1 person", "Decline"]
+    at = [said.find(p) for p in parts]
+    assert -1 not in at and at == sorted(at), dict(zip(parts, at, strict=True))
+
+
+def test_what_stands_out_is_said_before_the_answer(card):
+    proof(card, jump={"from": "10 exports per day", "to": "5 exports per day"})
+    said = line(on_the_desk(card, key(card))["panel"])
+    assert said.index("Look at this first") < said.index("What the bot said") and "10 exports per day to 5 exports per day" in said.split("A figure that jumped")[1]
+
+
+def test_a_refusal_is_in_sight_and_the_other_steps_are_one_click_away(card):
+    steps = [{"step": "search", "about": "exports", "ok": True, "at": 0.4}, {"step": "proof", "about": 'refused: the number 7 is in none of the statements; "per week" is on no line', "ok": False, "at": 2.0}, {"step": "proof", "about": "every number, unit and name was compared", "ok": True, "at": 4.0}]
+    card.store.write("update repairs set steps=?", json.dumps(steps))
+    said = line(on_the_desk(card, key(card))["panel"])
+    assert "How the agent got there: refused once, then it passed" in said and "Plain code says no The number 7 is in none of the lines. And 1 more reason." in said
+    assert "Everything it did: 3 steps" in said and "searched for" not in said
+    card.store.write("update repairs set steps='[]'")
+    said = line(on_the_desk(card, key(card))["panel"])
+    assert "nothing was refused" in said and "Plain code says no" not in said
+
+
+def test_starting_over_is_not_a_refusal_and_the_name_of_an_error_stays_in_the_log(card):
+    steps = [{"step": "again", "about": "The model's reply could not be used (OutputRetriesExceeded). It tries once more.", "ok": False, "at": 1.0}, {"step": "proof", "about": "every number, unit and name was compared with the page", "ok": True, "at": 3.0}]
+    card.store.write("update repairs set steps=?", json.dumps(steps))
+    said = line(on_the_desk(card, key(card))["panel"])
+    assert "refused" not in said.replace("nothing was refused", "") and "Plain code says no" not in said and "Everything it did: 2 steps" in said
+    said = line(on_the_desk(card, then=do(f"await pick('{key(card)}'); for (const d of every('details')) {{ d.open = true; await d.ontoggle?.() }}"))["panel"])
+    assert "started over. The model's reply could not be used. It tries once more." in said and "OutputRetriesExceeded" not in said
+
+
+def test_everybody_with_the_same_answer_is_listed_on_a_click(desk):  # noqa: F811
+    with desk(on="2026.6.1") as c:
+        c.post("/api/answers", json=[given(10, name) for name in ("ann", "bob", "cy", "dan")]).raise_for_status()
+        quiet(c)
+        card = c.get("/api/desk").json()["repairs"][0]["answer"]
+        shut, opened = (line(on_the_desk(c, then=do(f"await pick('{card}'); {more}"))["panel"]) for more in ("", "const box = every('details').find(d => d.className === 'twins'); box.open = true; await box.ontoggle()"))
+        assert "The letter goes to 4 people" in shut and "bob, 6 January 2026" not in shut and "Approve and tell 4 people" in shut
+        assert all(f"{name}, 6 January 2026" in opened for name in ("ann", "bob", "cy", "dan"))
+
+
+def test_an_answer_that_needs_a_person_can_be_written_or_left(card):
+    card.store.write("update repairs set status='needs a person', code='', message='', action='needs a person', reason='Two lines do not agree.'")
+    proof(card, why="disputed")
+    step = {"step": "by rule", "about": 'the page "Prices" says "It is 5." and the page "Plans" says "It is 6."', "ok": False}
+    card.store.write("update repairs set steps=?", json.dumps([step]))
+    seen = on_the_desk(card, key(card))
+    said = line(seen["panel"])
+    assert "The pages disagree, so the agent did not choose" in said and "Two lines do not agree." in said and "“It is 5.”" in said and "“It is 6.”" in said
+    assert "Answer it myself" in said and "Leave it without a correction" in said and "Approve" not in said and "No repair could be proven" not in said
+    assert seen["under"] == "1 needs a person." and "Needs a person" in seen["queue"]
+
+
+def test_an_answer_that_is_taken_back_is_struck_as_a_whole(card):
+    text = "On 6 January 2026 I told you something. I can no longer stand behind that, and I am sorry. Please do not rely on it."
+    card.store.write("update repairs set status='taken back', code='', message=?, reason='No page says it.'", text)
+    struck = do(f"await pick('{key(card)}'); return every('del').map(d => d.textContent)")
+    seen = on_the_desk(card, then=struck)
+    said = line(seen["panel"])
+    assert "The Free plan allows 10 exports per day." in seen["value"] and "Struck out as a whole" in said and "No AI wrote this letter." in said
+    assert "This line is gone: The Free plan allows 10 exports per day." in said and "A second model" not in said
+
+
+def test_a_live_card_without_scores_and_an_old_ledger_without_names(card):
+    """Every check that was not made is left out. Nobody is named who is not on record."""
+    said = line(on_the_desk(card, key(card))["panel"])
+    assert "Future AGI" not in said.split("The trace")[0] and "All scores" not in said and "undefined" not in said and "null" not in said
+    assert "A second model gave no reply, so read this one closely." in said
+    card.post("/api/approve/1", json={}).raise_for_status()
+    card.store.write("update repairs set decided_by=''")
+    said = line(on_the_desk(card, key(card))["panel"])
+    assert "Approved for sending." in said or "Approved. " in said
+    assert " by ." not in said and "undefined" not in said
+
+
+def test_a_code_repair_claims_what_the_program_claims(monkeypatch, tmp_path):
+    monkeypatch.setattr(web, "start_tracing", lambda: "nowhere")
+    monkeypatch.setattr(Library, "lab", lambda self, version: Ready(version))
+    with client(tmp_path / "x.db") as c:
+        store = c.app.state.store
+        stored(store, status="broken")
+        store.put("release", "0.13.0")
+        broken_on(store, "mine", "0.13.0")
+        a_repair(store, "mine")
+        says = "The imports exist in 0.13.0. The code was not run, and 1 call was not compared."
+        store.write("update repairs set proof=?", json.dumps({"kind": "imports", "level": "imports", "level_says": says, "release": "0.13.0"}))
+        said = line(on_the_desk(c, "mine")["panel"])
+        assert f"Our code. {says}" in said and "Tested on" not in said
+
+
+def test_earlier_decisions_that_the_agent_was_given_stand_on_the_card(card):
+    proof(card, lessons=[{"id": 1, "kind": "declined", "said": "Name the plan.", "by": "Kim", "at": "2026-06-02T08:00:00+00:00"}])
+    said = line(on_the_desk(card, key(card))["panel"])
+    assert "The agent was given 1 earlier decision of this desk" in said and "Kim declined an answer on 2 June 2026: “Name the plan.”" in said
+
+
+def test_an_answer_still_right_says_what_was_checked(card):
+    card.store.write("delete from repairs")
+    card.store.write("update answers set status='fine'")
+    card.store.write("update results set verdict='fine', detail=json_object('checked', 'The line under it stands word for word.')")
+    assert "The line under it stands word for word." in on_the_desk(card, key(card))["panel"]
+
+
+def test_an_answer_whose_work_stopped_says_why_and_can_be_carried_on(card):
+    card.store.write("update repairs set approval='overtaken', reason='The model gave no reply.', status='needs a person'")
+    pending = [{"id": key(card), "person": "ann", "source": "file", "answered": "2026-01-06", "verdict": "broken", "tested_on": "2026.6.1", "answers": 1, "people": 1, "question": "How many exports?"}]
+    seen = on_the_desk(card, key(card), pending=pending, can_carry_on=True)
+    assert "1 answer has no correction yet, because the work stopped. Carry on" in line(seen["notices"])
+    assert "The work on this answer stopped The model gave no reply." in line(seen["panel"]) and "Carry on" in seen["panel"]
+    seen = on_the_desk(card, key(card), pending=pending, can_carry_on=False)
+    assert "Carry on" not in seen["notices"] + seen["panel"]
+
+
+# ---- Deciding
+
+
+def test_a_decision_carries_the_name_and_the_reason(card):
+    seen = on_the_desk(card, then=do(f"$('by').value = ' Kim '; await pick('{key(card)}'); await press('Decline'); type('Name the plan.'); await submit()"))
+    assert seen["sent"] == [["/api/decline/1", {"reason": "Name the plan.", "by": "Kim"}]]
+    assert "Declined. ann keeps the old answer. The agent is given your reason next time." in line(seen["said"]) and "Undo" in seen["said"]
+    send(card, seen)[0].raise_for_status()
+    said = line(on_the_desk(card, key(card))["panel"])
+    assert "Declined by Kim. Nothing was sent or changed." in said and "The reason that was given: “Name the plan.”" in said
+
+
+def test_after_a_decision_the_next_card_opens_and_undo_is_at_hand(desk):  # noqa: F811
+    with desk(on="2026.6.1") as c:
+        c.post("/api/answers", json=[given(10, name, question=f"How many, asks {name}?") for name in ("ann", "bob")]).raise_for_status()
+        quiet(c)
+        before = all_replies(c)
+        mine = next(r for r in before["/api/desk"]["repairs"] if r["person"] == "ann")
+        c.post(f"/api/approve/{mine['id']}", json={}).raise_for_status()
+        after = all_replies(c)
+        script = f"await pick('{mine['answer']}'); const real = fetch, after = {json.dumps(after)}; fetch = async (url, o) => {{ if (o) {{ await real(url, o); fetch = async url => ({{ok: true, json: async () => after[url]}}); return {{ok: true, json: async () => ({{}})}} }} return real(url) }}; await press('Approve and tell')"
+        seen = read("desk.html", before, do(script))
+        assert seen["sent"] == [[f"/api/approve/{mine['id']}", {"message": None, "by": ""}]]
+        assert "Approved. ann gets this letter as soon as your helpdesk or your bot sends it." in line(seen["said"]) and "Undo" in seen["said"]
+        assert "bob asked" in seen["panel"] and "ann asked" not in seen["panel"]
+        seen = read("desk.html", before, do(script + "; $('list').querySelectorAll('.item')[0].onclick(); await rest()"))
+        assert "bob asked" in seen["panel"] and seen["said"] == "", "the line about the last decision is gone when another card is opened"
+
+
+def test_the_words_can_be_changed_and_the_page_says_what_may_not(card):
+    text = card.store.one("select message from repairs")["message"].replace("I am sorry", "we are very sorry")
+    seen = on_the_desk(card, then=do(f"await pick('{key(card)}'); await press('Change the words'); await press('Change the words')"))
+    assert "The numbers and the quoted lines" not in seen["panel"], "the same button closes it"
+    write = f"await pick('{key(card)}'); await press('Change the words'); $('message').value = {json.dumps(text)}; "
+    seen = on_the_desk(card, then=do(write))
+    assert "The numbers and the quoted lines have to stay as they are." in seen["panel"] and "Approve my words and tell 1 person" in seen["panel"]
+    seen = on_the_desk(card, then=do(write + "await press('Approve my words')"))
+    send(card, seen)[0].raise_for_status()
+    assert "we are very sorry" in card.store.one("select message from repairs where approval='approved'")["message"]
+
+
+def test_my_own_answer_is_sent_after_a_warning(card):
+    """The program compares it with the pages. Whoever knows better may still send it."""
+    text = "The Free plan allows 9,999 exports per day."
+    warned = card.post(f"/api/write/{key(card)}", json={"text": text})
+    assert warned.status_code == 409
+    write = f"await pick('{key(card)}'); await press('Answer it myself'); type('{text}'); refuse(409, {json.dumps(warned.json())}); await submit(); "
+    seen = on_the_desk(card, then=do(write))
+    assert "Look at this once more" in seen["panel"] and "9999" in seen["panel"].replace(",", "") and "Send it anyway" in seen["panel"] and "Your answer is approved." not in seen["said"]
+    seen = on_the_desk(card, then=do(write + "await press('Send it anyway')"))
+    assert [body["anyway"] for _, body in seen["sent"]] == [False, True] and "Your answer is approved." in seen["said"]
+    assert [r.status_code for r in send(card, seen)] == [409, 200]
+
+
+def test_a_note_goes_back_to_the_agent(card):
+    seen = on_the_desk(card, then=do(f"await pick('{key(card)}'); await press('Send back'); type('Say it is per account.'); await submit()"))
+    assert seen["sent"] == [["/api/again/1", {"note": "Say it is per account.", "by": ""}]] and "The agent" in seen["said"]
+    send(card, seen)[0].raise_for_status()
+
+
+def test_a_guest_can_read_every_card_and_decide_nothing(desk):  # noqa: F811
+    with desk(on="2026.6.1", open_desk=True) as c:
+        c.post("/api/answers", json=[given(10)]).raise_for_status()
+        quiet(c)
+        del c.headers["x-desk-key"]
+        seen = on_the_desk(c, key(c))
+        assert "need the key of the operator" in seen["notices"] and "The line that decides it" in seen["panel"]
+        assert not any(word in seen["panel"] for word in ("Approve and tell", "Decline", "Change the words", "Send back", "Answer it myself"))
+
+
+def test_the_key_and_the_name_are_explained_honestly():
+    page = line((PAGES / "desk.html").read_text(encoding="utf-8"))
+    assert "Everybody opens this desk with the same key. So a name is a note, and no proof." in page
+
+
+# ---- Questions and lessons
+
+
+def test_a_question_that_no_page_answers_can_be_answered_or_closed(desk, nobody_knows):  # noqa: F811
+    with desk(on="2026.6.1") as c:
+        ask(c)
+        (q,) = c.get("/api/desk").json()["questions"]
+        seen = on_the_desk(c)
+        assert seen["headline"] == "1 card waits for your decision" and "No line speaks of it" in seen["queue"]
+        assert "No line speaks of stickers." in seen["panel"] and "What the agent read: 1 step" in seen["panel"] and "Close it without an answer" in seen["panel"]
+        seen = on_the_desk(c, then=do(f"await pick('q-{q['id']}'); type('Two of them.'); await submit()"))
+        assert seen["sent"][0][0] == f"/api/reply/{q['id']}" and seen["sent"][0][1]["text"] == "Two of them."
+
+
+def test_an_objection_shows_the_words_of_the_customer_beside_the_correction(told):  # noqa: F811
+    told.post(f"/api/object/{letters(told)[0]['repair']}", json={"note": "I still get 10."}).raise_for_status()
+    seen = on_the_desk(told)
+    said = line(seen["panel"])
+    assert "These customers say that a correction is not right." in seen["queue"] and "What the customer wrote I still get 10." in said
+    assert "The correction it is about The Free plan allows 5 exports per day." in said and "The correction stays, close it" in said and "Write a new answer" in said
+
+
+def test_a_lesson_can_be_forgotten(card):
+    card.post("/api/decline/1", json={"reason": "Name the plan.", "by": "Kim"}).raise_for_status()
+    (lesson,) = card.get("/api/lessons").json()
+    look = "$('lessons').open = true; $('lessons').ontoggle(); await rest(); "
+    seen = on_the_desk(card, then=do(look))
+    assert "Kim declined an answer" in seen["lessons"] and "“Name the plan.”" in seen["lessons"]
+    seen = on_the_desk(card, then=do(look + "await press('Forget it')"))
+    send(card, seen)[0].raise_for_status()
+    assert seen["sent"][0][0] == f"/api/lessons/{lesson['id']}/forget" and card.get("/api/lessons").json() == []
+
+
+def test_what_is_held_back_is_said_beside_the_download(card):
+    card.post("/api/approve/1", json={}).raise_for_status()
+    done = do("await press('Done')")
+    assert "Download the approved correction" in on_the_desk(card, then=done)["bulk"] and "held back" not in on_the_desk(card, then=done)["bulk"]
+    assert "2 approved corrections are held back, because the newest pages say something else." in on_the_desk(card, then=done, held_back=2)["bulk"]
+    some = line(on_the_desk(card, then=done, file=4, file_new=1)["bulk"])
+    assert "Download the 4 approved corrections. 3 of them were collected before, and the column “collected” says so." in some
+    assert "correction. It was collected before," in line(on_the_desk(card, then=done, file=1, file_new=0)["bulk"])
+
+
+# ---- The recording, with its days
+
+
+def recorded(c, **more):
+    """The same ledger as a recording: three days, two lines that disagree, and a look at the live pages."""
+    replies, one = all_replies(c), key(c)
+    repair = replies["/api/desk"]["repairs"][0]["id"]
+    replies["/api/desk"] |= {"recorded": True, "live": False, "day": "2026-06-01", "still": {one: True}}
+    base = {"note": "The page changed.", "source": "https://example.com/change", "lines": {"gone": 3, "new": 4}, "seconds": 130.0, "disputed": [], "ends": {}}
+    replies["/api/story"] = {
+        "show": "", "prepared": {"notes": {}, "wrong": {}}, "runs": [{"answer": one, "repair": repair, "day": "2026-06-01", "question": "How many exports?", "refused": 0, "steps": [], "seconds": 3.0, "status": "repaired"}],
+        "days": [
+            base | {"day": "2026-01-05", "answers": {"stood": 7, "broke": 2, "open": 1}},
+            base | {"day": "2026-03-01", "answers": {"stood": 3, "broke": 6, "open": 1}, "ends": {"corrected": 5, "left to a person": 1}, "disputed": [{"question": "How many exports?", "lines": [{"page": "Prices", "text": "It is 5."}, {"page": "Plans", "text": "It is 6."}]}]},
+            base | {"day": "2026-06-01", "answers": {"stood": 9, "broke": 1, "open": 0}, "ends": {"corrected": 1}},
+            {"day": "2026-12-23", "check": True, "still": 8, "of": 9, "answers": {one: False}, "note": "Read again.", "source": "https://example.com/live"},
+        ],
+    } | more  # fmt: skip
+    return replies
+
+
+def test_the_days_of_the_recording_stand_on_top(card):
+    replies = recorded(card)
+    seen = line(read("desk.html", replies)["days"])
+    assert seen == "5 January 2026 10 answers checked, 2 did not hold 1 March Two pages disagree: 1 left to a person 1 June 1 card waits for you 23 December 8 of 9 still stand on the same words"
+    past = line(read("desk.html", replies, "openDay('2026-03-01')")["day"])
+    assert "These two lines disagree, so the agent did not choose “It is 5.” Prices “It is 6.” Plans" in past and "3 answers stood 6 did not hold 1 stays open" in past and "What the agent proposed for the 6: 5 to correct 1 to leave to a person" in past and "The work took 2 minutes." in past
+    last = line(read("desk.html", replies, "openDay('2026-12-23')")["day"])
+    assert "8 still stand on the same words 1 do not" in last and "still true" not in last and "The 1 answer whose words are gone" in last
+    assert "On 23 December 2026 the live page still has this line." in line(read("desk.html", replies, f"pick('{key(card)}')")["panel"])
+
+
+def test_a_recording_without_a_story_still_opens(demo):  # noqa: F811
+    seen = on_the_desk(demo)
+    assert "This is a recording" in seen["recorded"] and "cards wait for you" in seen["days"] and "Approve" in seen["panel"]
+
+
+def test_the_desk_opens_on_the_card_that_shows_most(desk):  # noqa: F811
+    with desk(on="2026.6.1") as c:
+        c.post("/api/answers", json=[given(10, name, question=f"How many, asks {name}?") for name in ("ann", "bob", "cy")]).raise_for_status()
+        quiet(c)
+        repairs = {r["person"]: r for r in c.get("/api/desk").json()["repairs"]}
+        run = lambda name, refused: {"answer": repairs[name]["answer"], "repair": repairs[name]["id"], "day": "2026-06-01", "question": "", "refused": refused, "steps": [], "seconds": 1.0, "status": "repaired"}  # noqa: E731
+        opens = lambda **more: re.search(r"(\w+) asked, and", read("desk.html", recorded(c, **more))["panel"])[1]  # noqa: E731
+        first = opens()
+        other = next(name for name in repairs if name != first)
+        assert opens(runs=[run(first, 0), run(other, 2)]) == other, "the first one with a refusal"
+        assert opens(runs=[run(first, 2)], show=repairs[other]["answer"]) == other, "the one that the recording names"
+
+
+def test_a_prepared_note_is_played_back_with_its_real_time(card):
+    note = {"note": "Say it is per account.", "seconds": 21.4, "steps": [{"at": 1.0, "who": "agent", "what": "search", "text": "account", "ok": True}, {"at": 20.0, "who": "code", "what": "refused", "text": "refused: the number 7 is in none of the statements", "ok": False}]}
+    replies = recorded(card, prepared={"notes": {key(card): [note]}, "wrong": {}})
+    open_box = f"matchMedia = () => ({{matches: true}}); await pick('{key(card)}'); await press('Send back'); "
+    assert "“Say it is per account.”" in read("desk.html", replies, do(open_box))["panel"]
+    seen = read("desk.html", replies, do(open_box + "await press('“Say it')"))
+    assert seen["sent"] == [["/api/again/1", {"note": "Say it is per account.", "by": ""}]] and "took 21.4 seconds" in seen["said"]
+    without = read("desk.html", recorded(card), do(open_box))["panel"]
+    assert "No second try was recorded for this card." in without and "textarea" not in without
+
+
+# ---- When something is slow, broken or empty
+
+
+@pytest.fixture
+def clock(tmp_path):
+    """The page looks again by itself after a while. Here a test says when: later() is the next look."""
+    (tmp_path / "clock.js").write_text("setTimeout = next => { globalThis.later = next }", encoding="utf-8")
+    return lambda client, script: read("desk.html", all_replies(client), do(script), more=[tmp_path / "clock.js"])
+
+
+def test_a_card_that_could_not_be_read_comes_back_with_the_connection(card, clock):
+    """It stayed an error for ever, because the page took it for drawn."""
+    seen = clock(card, f"const real = fetch; fetch = async url => {{ if (url.startsWith('/api/answer/')) throw new TypeError('gone'); return real(url) }}; await pick('{key(card)}'); const then = $('panel').textContent; fetch = real; await later(); return then")
+    assert "This card could not be opened." in seen["value"] and "what you typed" not in seen["value"] and "Approve and tell 1 person" in seen["panel"]
+
+
+def test_the_line_about_a_second_try_does_not_outlive_it(card, clock):
+    """It went on saying that the agent works on it now, long after the new answer had come."""
+    back = f"await pick('{key(card)}'); await press('Send back'); type('Shorter.'); await submit(); const then = $('said').textContent; "
+    busy = f"const real = fetch; let still = true; fetch = async (url, o) => {{ const r = await real(url, o); if (url !== '/api/desk') return r; const d = await r.json(); if (still) d.work.again = ['{key(card)}']; return {{ok: true, json: async () => d}} }}; "
+    seen = clock(card, busy + back + "await later(); const during = $('said').textContent; still = false; await later(); return [then, during]")
+    assert all("The agent works on it now" in said for said in seen["value"]) and seen["said"].startswith("The agent is done with your note.")
+
+
+def test_a_guest_reads_why_a_card_is_open_and_is_not_asked_for_a_name():
+    """The shared style hides .can from a guest, and the reason stood in such a box."""
+    css, script = (PAGES / "desk.css").read_text(encoding="utf-8"), (PAGES / "desk.js").read_text(encoding="utf-8")
+    assert re.search(r"\.guest :is\([^)]*\.hints[^)]*\)\{display:none\}", css) and "'can'" not in script and "el('section', 'why')" in script
+
+
+def test_an_empty_desk_says_where_answers_come_from(desk):  # noqa: F811
+    with desk() as c:
+        assert "Past answers come from your bot, from a file, or from visitors who ask on this site. How to give them to Putright" in line(on_the_desk(c)["notices"])
+
+
+def test_big_numbers_are_easy_to_read(card):
+    row = {"person": "ann", "source": "file", "answered": "2026-01-06", "verdict": "broken", "tested_on": "2026.6.1", "answers": 1, "people": 1, "question": "How many exports?"}
+    seen = on_the_desk(card, pending=[row | {"id": f"past-{i}"} for i in range(10_000)])
+    assert "10,000 have no repair yet." in seen["under"] and seen["headline"] == "10,001 cards wait for your decision"
+    assert "The work on these stopped before a correction was done." in on_the_desk(card, then=do("await press('To read')"), pending=[row | {"id": "past-1"}])["list"]

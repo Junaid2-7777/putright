@@ -271,7 +271,7 @@ def test_the_recorded_run_opens_without_a_key(monkeypatch, tmp_path):
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js")
-@pytest.mark.parametrize("page", ["home.html", "desk.html", "ask.html", "record.html", "common.js"])
+@pytest.mark.parametrize("page", ["home.html", "desk.js", "ask.html", "record.html", "common.js"])
 def test_the_scripts_of_the_pages_can_be_read(page, tmp_path):
     text = (Path(web.__file__).parent / "pages" / page).read_text(encoding="utf-8")
     file = tmp_path / "page.js"

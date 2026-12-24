@@ -1,0 +1,182 @@
+/* What only the desk needs. The colours, the types and the marks are those of style.css. */
+.desk main{padding-bottom:64px}
+.state{display:flex;flex-wrap:wrap;gap:2px 22px;align-items:baseline;padding:12px 0 11px}
+.state h1{font-size:20px;letter-spacing:0;line-height:1.35}
+.state p{font-size:15.5px;color:var(--soft)}
+.desk #under{margin:0}
+.state #recorded{flex-basis:100%;display:block}
+.state:has(#again:not([hidden])) #recorded{flex:1 1 60%}
+.state #again .link{margin-block:-12px}  /* its room to press reaches over the lines around it, so nothing below moves when it appears */
+.state .link{min-height:0;padding:4px 0;font-size:15.5px}
+.notice{padding:9px 0;border-top:1px solid var(--line);font-size:16px}
+.notice .link{min-height:0;padding:4px 0;font-weight:700}
+.desk #problem:not(:empty){padding:8px 0}
+.desk progress{margin:0 0 12px}
+
+/* The line of days */
+.days{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);list-style:none;margin:0;padding:0;border-bottom:1px solid var(--ink)}
+.days:empty{display:none}
+.days button{display:flex;flex-direction:column;justify-content:flex-start;width:100%;height:100%;min-height:44px;padding:11px 14px 12px 0;border:0;background:none;color:var(--ink);font-weight:400;font-size:15px;line-height:1.35;box-shadow:inset 0 3px var(--line)}
+.days li+li button{padding-left:14px}
+.days button:hover{background:none}
+.days button:hover b{text-decoration:underline;text-underline-offset:.2em;text-decoration-thickness:1px}
+.days b{font-size:16px}
+.days span{color:var(--soft)}
+.days .here button{box-shadow:inset 0 3px var(--ink)}
+.days button[aria-pressed=true]{box-shadow:inset 0 6px var(--ink)}
+.days button:focus-visible{outline-offset:-3px}
+.day{display:grid;gap:14px;justify-items:start;padding:22px 0 30px}
+.day h2{font-size:24px}
+.day>p{max-width:46em}
+.day details{width:100%;max-width:60em;border-top:1px solid var(--line)}
+.day details .item:first-child{border-top:0}
+.numbers{display:flex;flex-wrap:wrap;gap:4px 30px;list-style:none;padding:0}
+.numbers b{font-size:20px;font-variant-numeric:tabular-nums}
+.disputed{display:grid;gap:12px;width:100%;padding:16px 0 4px;border-top:1px solid var(--ink)}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px 0}
+.pair blockquote{align-content:start;padding-right:26px}
+.pair blockquote+blockquote{padding-left:26px;border-left:1px solid var(--ink)}
+.pair p:first-child{font-size:18px}
+.load{display:flex;flex-wrap:wrap;gap:10px 14px}
+.load select{width:auto}
+
+/* The list */
+.desk .split{border-top:0;grid-template-columns:minmax(250px,364px) minmax(0,1fr)}
+.desk .queue{padding:8px 16px 20px 0}
+.desk .piles{gap:0 11px;margin-bottom:4px}
+.desk .pile{font-size:14.5px}
+.desk .list>.note{padding:12px 0 8px}
+.desk .item{padding-block:10px 11px;font-size:15.5px;overflow-wrap:anywhere}
+.desk .item span{font-size:14px}
+.desk .bulk{font-size:15.5px;justify-items:start}
+.desk .bulk>:not(button){color:inherit}
+.hints{display:grid;gap:10px;margin-top:18px;padding-top:12px;border-top:1px solid var(--ink);font-size:14px;line-height:1.45;color:var(--soft)}
+.name{display:grid;gap:4px;color:var(--ink)}
+.desk input{width:100%;min-height:40px;padding:7px 10px;border:1.5px solid var(--ink);border-radius:0;font:inherit;color:inherit;background:var(--paper)}
+kbd{font:inherit;font-weight:700;color:var(--ink)}
+
+/* The card */
+.side{min-width:0;border-left:1px solid var(--ink);padding-left:clamp(20px,2.4vw,36px)}
+.desk .panel{border:0;padding:14px 0 0}
+.desk .panel:focus-visible{outline-offset:5px}
+.desk #said{margin:0;padding:12px 0 11px;border-bottom:1px solid var(--ink);font-weight:700}
+.desk #said .link{min-height:0;padding:0;font-weight:700}
+.desk .case{padding-bottom:11px}
+.desk .case h2{font-size:clamp(21px,1.75vw,25px)}
+.desk .case>.note{margin-top:3px;font-size:15.5px}
+.desk .case summary{padding:5px 0}
+.desk .case .verdict{margin-top:8px;font-size:17px}
+.desk .case .actions{margin-top:8px}
+.desk .case .actions .link{margin-left:0}
+.twins ul{columns:2 260px;margin:0;padding:0 0 8px;list-style:none;font-size:15px}
+.flags,.against{padding:12px 0 14px;border-top:1px solid var(--ink)}
+.flags{border-top-width:5px}
+.flags h3,.against h3{margin-bottom:5px}
+.flags ul{padding-left:20px}
+.desk .panel .galley{--margin:min(288px,20vw)}
+.desk .panel .galley>*{padding-block:11px 13px}
+.desk .panel h3{margin-bottom:6px;font-size:15.5px}
+.desk .panel .galley>div>.print{font-size:clamp(18px,1.45vw,21px);line-height:1.5}
+.desk .panel .galley>div>.print.long{font-size:16.5px}
+.desk .panel .galley>:nth-child(even){gap:7px;font-size:14.5px;line-height:1.4}
+.desk .galley details>summary{padding:0;color:var(--ink)}
+.desk .panel .alone{grid-template-columns:minmax(0,1fr)}
+.desk .panel .alone>:first-child{border:0}
+.alone>:last-child{display:none!important}
+.then .print{padding:4px 0 6px;font-size:15px}
+.desk .slip{padding:12px 20px 14px}
+.desk .slip-top{padding-bottom:6px;margin-bottom:9px;font-size:14.5px}
+.desk .slip .prose{gap:7px;font-size:15px;line-height:1.45}
+.desk .slip .lead{font-size:clamp(18px,1.45vw,21px);line-height:1.45}
+.desk .slip .lead.long{font-size:16.5px}
+.rest>:not(summary){margin-top:9px}
+.desk .checks{gap:5px}
+.desk .checks summary,.desk .checks .link{padding:0;min-height:0}
+.desk .checks .link{font-size:inherit}
+.how{padding:11px 0 6px;border-top:1px solid var(--ink)}
+.how>p{max-width:66em;font-size:15.5px;margin-bottom:6px}
+.how summary{padding:8px 0}
+.steps-of{list-style:none;margin:0;padding:0}
+.steps-of li{display:grid;grid-template-columns:54px 172px minmax(0,1fr);gap:2px 14px;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.45;overflow-wrap:anywhere}
+.steps-of .time{color:var(--soft);font-variant-numeric:tabular-nums;white-space:nowrap}
+.steps-of .who{font-weight:700}
+.steps-of .print{font-size:15.5px;line-height:1.5}
+.steps-of .no{border-top:1px solid var(--ink);border-bottom-color:var(--ink);margin-top:-1px}
+.playing{display:grid;gap:10px;justify-items:start}
+.playing .steps-of{width:100%}
+.why h3{margin-bottom:0}
+.why{display:grid;gap:8px;min-width:0;padding:12px 0 14px;border-top:1px solid var(--ink)}
+.why p{max-width:66em}
+.desk .why .print{font-size:19px;white-space:pre-line;overflow-wrap:anywhere}
+
+/* The line that decides it, and the buttons. They stay in sight while the card is read. */
+.settle{position:sticky;bottom:0;display:grid;gap:9px;padding:10px 0 12px;background:var(--paper);border-top:1px solid var(--ink)}
+.settle .line{padding:7px 12px;background:var(--wash);font-size:15.5px;overflow-wrap:anywhere}
+.settle .actions{gap:8px 18px}
+.settle .actions .link{margin-left:0}
+.guest .settle,.writing .settle{position:static}
+.guest :is(.acts,.hints){display:none}
+.room:empty{display:none}
+.own,.one-line{display:grid;gap:9px;justify-items:start;padding:4px 0}
+.one-line{grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.one-line :is(label,.note){grid-column:1/-1}
+.one-line input{min-height:46px}
+.choice{font-weight:400}
+.doubt{width:100%;padding:11px 14px 14px;border:3px solid var(--ink)}
+.doubt ul{margin:4px 0 6px;padding-left:20px}
+.doubt button{margin-top:8px}
+#message{margin-top:2px;min-height:220px}
+.panel>.facts{margin-top:14px}
+.panel>details{border-bottom:1px solid var(--line)}
+.panel>details>ul{padding:0 0 12px 20px;font-size:15.5px}
+.below{margin-top:36px;border-top:1px solid var(--ink)}
+.below details{border-bottom:1px solid var(--line);font-size:15.5px}
+.below summary{font-weight:700}
+.below p{padding-bottom:6px;overflow-wrap:anywhere;max-width:80em}
+.lesson .link{min-height:0;padding:2px 0}
+
+@media(min-width:901px){
+  .settle .room:not(:empty){max-height:46vh;overflow:auto;padding-right:2px}
+}
+@media(max-width:1100px){
+  .desk .panel .galley>*{padding-block:11px 10px}
+  .desk .panel .galley>:nth-child(even){padding:0 0 13px;font-size:15px}
+  .steps-of li{grid-template-columns:50px minmax(0,1fr)}
+  .steps-of li>:nth-child(3){grid-column:2}
+  .steps-of li>:only-child{grid-column:1/-1}
+}
+@media(max-width:900px){
+  .desk .split{grid-template-columns:minmax(0,1fr)}
+  .side{order:-1;border:0;padding:0}
+  .desk .queue{padding-right:0;padding-bottom:0}
+  .desk .panel{display:none}
+  .reading .panel{display:block}
+  .reading :is(.state,.days,.day,.queue,.below,#notices){display:none}
+  .keys{display:none}
+  .desk .back{padding:0;min-height:44px}
+}
+@media(max-width:700px){
+  /* Five narrow columns, and the sentence of the pressed one below them */
+  .days{position:relative;padding-bottom:52px}
+  .days button,.days li+li button{padding:10px 6px 6px 0}
+  .days li+li button{padding-left:6px}
+  .days b{font-size:0}
+  .days b::after{content:attr(data-short);font-size:14.5px;line-height:1.25}
+  .days button:hover b{text-decoration:none}
+  .state #recorded,.state:has(#again:not([hidden])) #recorded{flex:1 1 100%}
+  .state #again .link{margin-block:0}
+  .days span{display:none}
+  .days button[aria-pressed=true] span{display:block;position:absolute;left:0;right:0;bottom:8px;font-size:15px}
+  .pair blockquote+blockquote{padding:12px 0 0;border-left:0;border-top:1px solid var(--line)}
+  .pair blockquote{padding-right:0}
+}
+@media(max-width:600px){
+  .desk .slip{padding:14px var(--edge) 16px}
+  .desk .slip.stays{padding-inline:16px}
+  .settle{position:static;padding-bottom:18px}
+  .settle .actions .link{flex:0 0 auto}
+  .one-line{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-height:600px){  /* a page at twice its size has no room for a bar that stays */
+  .settle{position:static}
+}

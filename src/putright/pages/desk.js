@@ -1,0 +1,1023 @@
+// The operator's desk. It stands in a function of its own, so that no name in it can clash with common.js or recording.js.
+;(() => {
+let data, story = null, every = [], byAnswer = new Map(), piles = {}  // piles: what waits, sorted by what it needs
+let chosen = '', held = '', shown = '', pile = '', dayOpen = '', first = null, moved = 0, playing = false, look = null
+const titles = new Map(), twins = new Map(), MOST = 200  // MOST: a longer list helps nobody, and a browser gets slow
+const QUESTION = 'q-'  // a card is an answer, or a question that nobody answered yet
+
+/* Words */
+const num = n => n.toLocaleString('en')
+const be = (n, one, many) => n === 1 ? one : many
+const total = rows => rows.reduce((n, r) => n + (r.answers || 1), 0)  // one card may stand for the same answer to many people
+const people = rows => new Set(rows.map(r => r.who)).size + rows.reduce((n, r) => n + Math.max(0, (r.letters || 1) - 1), 0)  // one person may have several answers
+const upper = text => text.replace(/^[a-z]/, c => c.toUpperCase())
+const full = text => /[.!?…]["”)]?$/.test(text.trim()) ? text.trim() : text.trim() + '.'
+const curly = text => text.replace(/(^|[\s([])"/g, '$1“').replace(/"/g, '”')
+const plain = text => full(upper(curly(text.replace(/ \([A-Z][A-Za-z]+(?:Exceeded|Error|Exception|Timeout)\)/g, '').replace(/`([^`]*)`/g, '“$1”').trim())))  // the name of an error is for the log
+const cut = (text, most) => text.length <= most ? text : text.slice(0, most).replace(/[\s,;:]+\S*$/, '') + ' …'
+const title = q => q.split('\n')[0].replace(/\[(question|bug|documentation|feature request)\]:?\s*/i, '').trim() || 'No title'
+const named = version => data.pages && version ? dated(version) : version
+const dateOf = version => version.split('.').slice(0, 3).map(x => x.padStart(2, '0')).join('-')
+const soon = (date, before) => before && before.slice(0, 4) === date.slice(0, 4) ? day(date).replace(/ \d{4}$/, '') : day(date)  // the year stands there only where it changes
+const button = (text, cls, press) => { const b = el('button', cls, text); b.type = 'button'; if (press) b.onclick = press; return b }
+const alarm = () => { const p = el('p', 'problem'); p.setAttribute('role', 'alert'); return p }
+const link = (text, url) => { const a = el('a', '', text); a.href = url; a.rel = 'noreferrer'; a.target = '_blank'; return a }
+const fold = (cls, text, ...inside) => { const box = el('details', cls); box.append(el('summary', '', text), ...inside); return box }
+const small = () => innerWidth <= 900
+const me = () => { try { return $('by').value.trim() } catch { return '' } }
+
+/* What a repair is */
+const ready = r => r?.status === 'repaired' || r?.status === 'taken back'
+const undecided = r => r?.approval === 'waiting' && ready(r)
+const did = r => r.status === 'taken back' ? 'Taken back' : (r.proof || r).still_true ? 'Confirmed' : 'Corrected'
+const told = r => r.source !== 'history' && r.action === 'tell' && ready(r) && !r.blocked
+const going = id => !!data.work.running || data.work.again.includes(id) || id in data.work.steps
+const quietly = r => ({'Taken back': 'Nobody is messaged. If you approve, the old answer is taken back, and the bot has none then.', Confirmed: 'Nobody is messaged. The page still says it, in other lines.'})[did(r)]
+  || `Nobody is messaged. If you approve, the stored answer is corrected${data.pages ? '' : ', and new questions about the same thing can use it'}.`
+function outcome(r) {
+  const by = r.decided_by === 'Putright' ? ' by Putright itself' : r.decided_by ? ` by ${r.decided_by}` : ''  // an older ledger does not say who decided
+  if (r.approval === 'declined') return `${r.method === 'none' ? 'Closed' : 'Declined'}${by}. Nothing was sent or changed`
+  if (!r.sent) return `${did(r)}${by}. ${r.action === 'tell' && r.source === 'history' ? 'Not sent: this person is from public history' : 'Nobody was messaged'}`
+  if (r.source === 'file' && data.recorded) return r.seen ? `Approved${by}. You have read it as this person` : `Approved${by}. Your helpdesk or your bot can send it now`
+  if (r.source === 'file') return `Approved${by}${r.collected ? ', and collected for sending' : r.collected === '' ? ' for sending' : '. Neither your bot nor a download has collected it yet'}`
+  return r.seen ? `Sent${by}, and the person has seen it` : `Sent${by}. The person has not opened the page yet`
+}
+/* What shows best what this program does comes first: a figure that became another figure. What only takes an answer back comes last. */
+const telling = r => { if (r.status === 'taken back') return -1; const n = figures(r.changed || '').length; return n > 1 && /now|instead|rather/.test(r.changed) ? 2 : n ? 1 : 0 }
+
+/* Draws again only when something changed, so focus and scrolling stay where they are */
+function only(node, key, make) {
+  const now = JSON.stringify(key)
+  if (node.dataset.key === now) return
+  const focused = node.contains(document.activeElement) && document.activeElement.dataset.id
+  node.dataset.key = now; node.replaceChildren(...make())
+  if (focused) node.querySelector(`[data-id="${CSS.escape(focused)}"]`)?.focus()
+}
+
+/* ---- The top: what waits, and what is wrong with this copy ---- */
+function drawTop() {
+  const busy = data.work.running, all = data.cells.length, tell = piles.tell.rows.filter(x => told(x.r)), quiet = piles.quiet.rows, read = piles.read.rows
+  const n = ['tell', 'read', 'questions', 'quiet'].reduce((sum, id) => sum + piles[id].rows.length, 0), person = total(read.filter(x => x.r).map(x => x.r)), unsettled = total(data.to_read), left = total(data.pending)
+  const tested = Object.values(data.work.checked).length, mine = total(every.filter(r => r.after_release === data.release && r.method !== 'none')), testing = busy.startsWith('Re-testing'), repairing = busy.startsWith('Repairing')
+  document.body.classList.toggle('guest', data.looking_only)
+  $('headline').textContent = busy ? data.pages ? busy.replace(/ on ([\d.]+)$/, (_, v) => ' against the pages of ' + dated(v)) : busy
+    : n ? `${count(n, 'card')} ${be(n, 'waits', 'wait')} for your decision` : all ? 'Nothing waits for you' : 'No answer is on record yet'
+  const lines = testing ? [`${tested.toLocaleString('en')} of ${all.toLocaleString('en')} tested. ${Object.values(data.work.checked).filter(v => v === 'broken').length} broken so far.`] : [
+    repairing && `${num(mine)} done, ${num(left)} to go.`,
+    tell.length && `${count(people(tell.map(x => x.r)), 'person', 'people')} will get a message.`,
+    quiet.length && `${num(total(quiet.map(x => x.r)))}${tell.length ? ' more' : ''} ${be(total(quiet.map(x => x.r)), 'changes', 'change')} only the stored answer.`,
+    person && `${num(person)} ${be(person, 'needs', 'need')} a person.`, left && !repairing && `${num(left)} ${be(left, 'has', 'have')} no repair yet.`,
+    unsettled && `${count(unsettled, 'answer')} ${be(unsettled, 'is', 'are')} for you to read.`, data.questions.length && `${count(data.questions.length, 'question')} ${be(data.questions.length, 'is', 'are')} open.`]
+  $('under').textContent = lines.filter(Boolean).join(' ') || (busy ? '' : every.some(r => r.approval !== 'waiting') ? 'You have decided on every repair.' : all ? `All ${all.toLocaleString('en')} answers were tested on ${data.pages ? 'the pages of ' : ''}${named(data.release)}.` : '')
+  $('recorded').hidden = !data.recorded; $('again').hidden = !data.own_copy || !(every.some(r => r.approval !== 'waiting' && r.decided_by !== 'Putright') || data.cells.some(c => c.by_hand))
+  const bar = $('bar'); bar.hidden = !testing && !repairing; bar.max = (testing ? all : mine + left) || 1; bar.value = testing ? tested : mine
+  drawNotices(busy)
+}
+/* Each notice says what is the matter and what to do about it */
+function drawNotices(busy) {
+  const key = data.no_key ? 'no key for an AI model is set. Copy .env.example to .env, put the key there and start again.' : 'the AI model gave no reply.'
+  const list = [
+    data.looking_only && ['You can look at everything here. Deciding, sending back and loading a new version need the key of the operator.'],
+    data.forgets && ['This browser keeps no data for this site, so your decisions last only until you leave this page.'],
+    data.why_empty && !busy && [data.why_empty],
+    !data.why_empty && !busy && !data.cells.length && ['Past answers come from your bot, from a file, or from visitors who ask on this site.', '', 'How to give them to Putright', '/connect'],
+    data.unread && !busy && [`${count(data.unread, 'past answer')} could not be read, because ${key}`, 'Read them now'],
+    data.can_carry_on && !data.unread && [data.pending.length ? `${count(total(data.pending), 'answer')} ${be(total(data.pending), 'has', 'have')} no correction yet, because the work stopped.` : 'Some work stopped before it was done.', 'Carry on'],
+    data.no_key && !data.unread && !data.why_empty && !data.looking_only && ['No key for an AI model is set, so the agent cannot work here. You can still decide and write.'],
+  ].filter(Boolean)
+  only($('notices'), list, () => list.map(([text, act, words, to]) => {
+    const p = el('p', 'notice', text + ' ')
+    if (to) { const a = el('a', '', words); a.href = to; p.append(a) }
+    if (act && !data.looking_only) p.append(button(act, 'link', event => carryOn(event.target)))
+    return p
+  }))
+}
+async function carryOn(pressed) {
+  pressed.disabled = true; $('problem').textContent = ''
+  try { await send('/api/carry-on'); shown = ''; await refresh() } catch (e) { $('problem').textContent = e.message }
+  pressed.disabled = false
+}
+
+/* ---- The line of days ---- */
+const STATES = {wait: 'waiting for your decision', person: 'left to a person', unsure: 'for you to read', done: 'corrected', kept: 'confirmed', taken: 'taken back', '': 'still on the page', read: 'read by you, and right', broken: 'broken, not corrected', waiting: 'not tested yet'}
+function state(cell) {
+  const r = byAnswer.get(cell.same_as || cell.id)
+  if (r && r.approval !== 'declined') return r.approval === 'approved' ? cell.decided || 'done' : ready(r) ? 'wait' : 'person'
+  if (data.work.running.startsWith('Re-testing') && !data.work.checked[cell.id]) return 'waiting'
+  return {broken: 'broken', 'already broken': 'broken', unknown: 'unsure', corrected: cell.decided || 'done', unchecked: 'waiting'}[cell.status] ?? (cell.by_hand ? 'read' : cell.partly ? 'unsure' : '')
+}
+const LIVE = 'live'
+/* Each stop: {id, date or name, text, here}. The recording knows what happened on every day, a live copy knows the version it stands on */
+function stops() {
+  const n = ['tell', 'read', 'questions', 'quiet'].reduce((sum, id) => sum + piles[id].rows.length, 0), waits = n ? `${count(n, 'card')} ${be(n, 'waits', 'wait')} for you` : 'Nothing waits for you'
+  if (story?.days?.length) return story.days.map((d, i) => {
+    const of = d.check ? 0 : d.answers.stood + d.answers.broke + d.answers.open, here = d.day === data.day, person = d.ends?.['left to a person']
+    const text = d.check ? `${d.still} of ${d.of} still stand on the same words` : here ? waits : d.disputed?.length ? `Two pages disagree: ${person || d.disputed.length} left to a person`
+      : i ? `${d.answers.broke} of ${of} did not hold any more` : `${count(of, 'answer')} checked, ${d.answers.broke} did not hold`
+    return {id: d.day, name: soon(d.day, story.days[i - 1]?.day), text, here, d}
+  })
+  const at = data.releases.indexOf(data.release), from = Math.max(0, at - 2), near = data.releases.slice(from, at + 2), later = data.releases.length - at - 1
+  return [...near.map((v, i) => ({id: v, name: data.pages && v.split('.').length === 3 ? soon(dateOf(v), i && dateOf(near[i - 1])) : named(v), here: v === data.release,
+    text: v === data.release ? waits : from + i < at ? 'Tested before' : later > 1 ? `Not tested yet, and ${later - 1} after it` : 'Not tested yet'})),
+    ...(data.live ? [{id: LIVE, name: 'The live pages', text: data.work.looking ? 'Reading them now' : 'Look whether they have changed'}] : [])]
+}
+function drawDays() {
+  const list = stops()
+  if (!list.some(s => s.id === dayOpen)) dayOpen = ''
+  only($('days'), [dayOpen, list.map(s => [s.id, s.text, s.here])], () => list.map(s => {
+    const li = el('li', s.here ? 'here' : ''), b = button('', '', () => openDay(s.id))
+    const name = el('b', '', s.name); name.dataset.short = s.name.replace(/([A-Z][a-z]{2})[a-z]+(?= \d{4}$|$)/, (whole, month) => /^\d/.test(s.name) ? month : whole)  // five days side by side on a phone
+    b.dataset.id = s.id; b.setAttribute('aria-pressed', dayOpen ? dayOpen === s.id : !!s.here); b.setAttribute('aria-label', `${s.name}. ${s.text}`); b.append(name, el('span', '', s.text)); li.append(b); return li
+  }))
+  $('split').hidden = !!dayOpen || !data.cells.length; $('day').hidden = !dayOpen
+  const s = list.find(s => s.id === dayOpen)
+  if (s) only($('day'), [s.id, s.text, data.work.looking, !!data.work.running, look, data.cells.length, totals()], () => [...(s.d ? toldDay(s) : liveDay(s)), button(!data.cells.length ? 'Back' : `Back to the cards${s.here ? '' : ` of ${list.find(x => x.here)?.name || 'today'}`}`, 'plain', () => openDay(''))])
+}
+const totals = () => { const n = {}; for (const c of data.cells) { const k = state(c); n[k] = (n[k] || 0) + 1 } return n }
+/* The day it stands on is the one with the cards. Pressed once more, it tells what happened that day. */
+function openDay(id) {
+  const here = stops().find(s => s.here)?.id
+  dayOpen = id === dayOpen ? '' : id === here && dayOpen ? '' : id
+  look = null; $('problem').textContent = ''
+  drawDays()
+  if (dayOpen) $('day').focus({preventScroll: true})
+}
+const numbers = (list, about) => { const dl = el('ul', 'numbers'); if (about) dl.append(el('li', '', about)); for (const [n, text] of list) if (n) { const li = el('li'); li.append(el('b', '', n.toLocaleString('en')), ' ' + text); dl.append(li) } return dl }
+function quoted(lines) {
+  const box = el('div', 'pair')
+  for (const l of lines) { const q = el('blockquote'); q.append(el('p', '', `“${l.text}”`), el('p', 'where', l.page)); box.append(q) }
+  return box
+}
+function toldDay({d, here}) {
+  const out = [el('h2', '', day(d.day))]
+  if (d.check) {
+    const gone = Object.keys(d.answers || {}).filter(id => !d.answers[id]).map(id => ({answer: id, question: (story.runs.findLast(r => r.answer === id) || byAnswer.get(id))?.question || titles.get(id) || `An answer of ${day(data.cells.find(c => c.id === id)?.answered || d.day)}`}))
+    out.push(el('p', '', d.note || 'The live pages, read again without a model.'), numbers([[d.still, 'still stand on the same words'], [d.of - d.still, 'do not']]))
+    out.push(el('p', 'note', 'No model was asked. A line that only got new words since then counts as gone, so an answer can be true and still be missing here.'), source(d, 'Open the live page'))
+    if (gone.length) out.push(fold('', `The ${count(gone.length, 'answer')} whose words are gone`, cards(gone.map(r => [r.answer, r.question, '']))))
+    return out
+  }
+  const e = d.ends || {}, what = source(d, 'See the change')
+  if (d.lines.gone || d.lines.new) what.append(` ${count(d.lines.gone, 'line')} went, and ${d.lines.new.toLocaleString('en')} came.`)
+  out.push(el('p', '', d.note), what)
+  const pairs = new Map()  // the same two lines may leave several answers open
+  for (const x of d.disputed || []) { const k = x.lines.map(l => l.text).join('|'); pairs.set(k, [...(pairs.get(k) || []), x]) }
+  for (const group of pairs.values()) {
+    const box = el('div', 'disputed')
+    box.append(el('h3', '', 'These two lines disagree, so the agent did not choose'), quoted(group[0].lines), el('p', '', `Left to a person: ${group.map(x => `“${x.question}”`).join(', ')}`)); out.push(box)
+  }
+  out.push(numbers([[d.answers.stood, `${be(d.answers.stood, 'answer', 'answers')} stood`], [d.answers.broke, 'did not hold'], [d.answers.open, `${be(d.answers.open, 'stays', 'stay')} open, because no line settles ${be(d.answers.open, 'it', 'them')}`]], 'Tested again:'))
+  if (d.answers.broke) out.push(numbers([[e.corrected, 'to correct'], [e.confirmed, 'to confirm on other lines'], [e['taken back'], 'to take back'], [e['left to a person'], 'to leave to a person']], `What the agent proposed for the ${d.answers.broke}:`))
+  if (d.seconds) out.push(el('p', 'note', `The work took ${d.seconds < 100 ? count(Math.round(d.seconds), 'second') : count(Math.round(d.seconds / 60), 'minute')}.${!here && d.decided?.by_script ? ' The recording script approved the letters of that day. No person read them first.' : ''}`))
+  if (!here && d.decided?.waiting) out.push(el('p', '', `${count(d.decided.waiting, 'card')} still waited for a decision when the pages changed again. ${be(d.decided.waiting, 'That answer was', 'Those answers were')} tested once more.`))
+  const runs = story.runs.filter(r => r.day === d.day)
+  if (runs.length) out.push(fold('', `What the agent worked on: ${count(runs.length, 'answer')}`, cards(runs.map(r => [r.answer, r.question, `${upper(r.ended || r.status)}${r.refused ? `, refused ${times(r.refused)} on the way` : ''}`]))))
+  return out
+}
+const times = n => n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`
+const source = (d, text) => { const p = el('p'); if (d.source) p.append(link(text, d.source)); return p }
+const cards = list => { const box = el('div', 'cards'); for (const [id, q, text] of list.slice(0, MOST)) { const b = button('', 'item', () => { dayOpen = ''; drawDays(); pick(id) }); b.append(el('b', '', title(q))); if (text) b.append(el('span', '', text)); box.append(b) } return box }
+/* A live copy: what it knows about the version in use, and how to get to the next one */
+function liveDay(s) {
+  const out = [el('h2', '', s.id === LIVE ? s.name : named(s.id))], at = data.releases.indexOf(s.id), now = data.releases.indexOf(data.release), busy = !!data.work.running
+  if (s.id === LIVE) {
+    out.push(el('p', '', 'Putright reads the pages at their addresses. If they say something else than its newest copy, they become a new version, and you can test every answer on it.'))
+    const go = button('Read the live pages', '', event => readLive([])(event)); go.disabled = busy || data.work.looking; if (!data.looking_only) out.push(go)
+    if (data.work.looking) out.push(el('p', 'note', 'Reading them now.'))
+    if (look) { const p = el('p', '', look.text); if (look.short?.length) p.append(' ', button('Use what is there now', 'link', readLive(look.short))); out.push(p) }
+    if (look?.version) out.push(loader([look.version], busy))
+    return out
+  }
+  if (s.here) {
+    const found = every.filter(r => r.after_release === data.release && r.method !== 'none'), broke = total([...found, ...data.pending.filter(p => p.tested_on === data.release)].filter(r => r.verdict === 'broken')), wrong = total(found.filter(r => r.verdict === 'already broken')), all = data.cells.length
+    out.push(el('p', '', broke ? data.pages ? `The lines under ${count(broke, 'answer')} are gone from these pages or have moved.` : `${data.package} ${data.release} broke ${broke} of ${count(all, 'stored answer')}.` : `${count(all, 'answer')} on record.`))
+    if (wrong) out.push(el('p', '', `${wrong} of ${count(all, 'stored answer')} ${be(wrong, 'was', 'were')} wrong from the start.`))
+    const n = totals(), said = data.pages ? STATES : {...STATES, '': 'still pass their check', unsure: 'could not be checked'}, box = numbers(Object.keys(STATES).map(k => [n[k], said[k]])); box.id = 'legend'; out.push(box)
+  } else if (at < now) {
+    const then = every.filter(r => r.after_release === s.id)
+    out.push(el('p', '', 'The answers were tested on this version before. Each card shows what became of it then.'), ...(then.length ? [cards(then.map(r => [r.answer, r.question, outcome(r) + '.']))] : []))
+  } else out.push(el('p', '', 'Your answers were not tested on this version yet.'), loader(data.releases.slice(now + 1), busy))
+  return out
+}
+function loader(versions, busy) {
+  const form = el('form', 'load'), go = el('button', '', 'Load it and test every answer again'), which = el('select')
+  which.setAttribute('aria-label', 'Which version'); which.append(...versions.map(v => { const o = el('option', '', named(v)); o.value = v; return o })); which.value = versions[0]
+  go.disabled = busy
+  form.append(...(versions.length > 1 ? [which] : []), go)
+  form.onsubmit = async event => {
+    event.preventDefault(); go.disabled = true; $('problem').textContent = ''
+    try { await send('/api/release', {version: versions.length > 1 ? which.value : versions[0]}); chosen = ''; pile = ''; shown = ''; dayOpen = ''; tell(); await refresh() } catch (e) { $('problem').textContent = e.message; go.disabled = false }
+  }
+  return data.looking_only ? el('p', 'note', 'Loading it needs the key of the operator.') : form
+}
+const readLive = accept => async event => {
+  event.target.disabled = true; $('problem').textContent = ''
+  try {
+    const seen = await send('/api/look', {accept}), kept = Object.keys(seen.kept).filter(f => !seen.short.includes(f)).length
+    look = {version: seen.version, short: seen.short, text: [...seen.notes, kept && `${count(kept, 'page')} could not be read, so the last copy is kept.`,
+      seen.short.length && `${seen.short.join(' and ')} came back very different. That can be a fault, so the last copy is kept until you say otherwise.`].filter(Boolean).join(' ')}
+  } catch (e) { $('problem').textContent = e.message }
+  await refresh()
+}
+
+/* ---- The piles ---- */
+const whoAsked = r => `${r.source === 'live' ? 'Live visitor' : r.person}${r.answers > 1 ? ` and ${r.answers - 1} more with the same answer` : ''}${r.answered ? `, ${day(r.answered)}` : ''}`
+function progress(id) {
+  const steps = data.work.steps[id]
+  return !going(id) ? 'Stopped with no correction' : steps?.length ? `Step ${steps.length}: ${(doing[steps.at(-1).step] || 'Working').toLowerCase()}` : steps ? 'Starting' : 'Waiting for the agent'
+}
+const WHY = {silent: 'No line speaks of it', disputed: 'The lines can be read in more than one way', unchecked: 'An answer could not be checked', 'no model': 'The AI model could not be reached', language: 'Not in English', lab: 'The test lab was down', error: 'Something went wrong', '': 'No answer passed the checks'}
+const askedFor = q => q.kind === 'objection' ? 'Objects to a correction' : WHY[q.why] || WHY['']
+function sort() {
+  const wait = data.repairs.filter(r => r.approval === 'waiting' && !r.again), fixed = wait.filter(ready), of = (r, text, more) => ({id: r.answer, q: r.question, who: whoAsked(r), text, r, ...more})
+  const kindOf = r => r.blocked ? 'Can only be declined' : r.flags?.length ? 'Look first: ' + cut(r.flags[0].split(/(?<=\.) (?=[A-Z])/)[0], 100) : {'Taken back': 'Takes the old answer back', Confirmed: 'Still true, on other lines'}[did(r)]
+  const show = story?.show, up = r => r.answer === show ? 9 : telling(r), work = [...data.repairs.filter(r => r.again), ...data.pending.map(p => ({...p, answer: p.id}))]
+  const wrote = r => ({id: r.answer, q: r.question, who: whoAsked(r)}), reads = data.to_read
+  const groups = {
+    work: [['', work.filter(r => going(r.answer)).sort((a, b) => !!data.work.steps[b.answer] - !!data.work.steps[a.answer]).map(r => ({...of(r, progress(r.answer)), live: true}))]],
+    tell: [['', fixed.filter(told).sort((a, b) => up(b) - up(a)).map(r => of(r, kindOf(r)))]],
+    read: [
+      ['The page points the other way about these.', [...reads.filter(r => r.harm), ...reads.filter(r => r.against && !r.harm)].map(r => ({...wrote(r), text: r.harm ? 'About money, a refund, data or security' : ''}))],
+      ['No correction passed the test for these.', [...wait.filter(r => !ready(r)).map(r => of(r, r.method === 'none' ? 'The customer says that it is wrong' : 'Needs a person'))]],
+      ['The work on these stopped before a correction was done.', work.filter(r => !going(r.answer)).map(r => ({...wrote(r), text: ''}))],
+      ['No line of the page settles these.', reads.filter(r => !r.harm && !r.against && !r.partly).map(r => ({...wrote(r), text: 'Putright could not settle it'}))],
+      ['The page settles only a part of these.', reads.filter(r => !r.harm && !r.against && r.partly).map(r => ({...wrote(r), text: 'Names an amount that no line settles'}))]],
+    questions: [
+      ['These customers say that a correction is not right.', data.questions.filter(q => q.kind === 'objection')], ['The program had no answer to these.', data.questions.filter(q => q.kind !== 'objection')],
+    ].map(([about, list]) => [about, list.map(q => ({id: QUESTION + q.id, q: q.question, who: `${q.person.startsWith('visitor-') && q.person.length > 20 ? 'Live visitor' : q.person}, ${day(q.asked)}`, text: askedFor(q), ask: q}))]),
+    quiet: [
+      ['Nobody is messaged about these, and nothing stands out.', fixed.filter(r => r.together).map(r => of(r, kindOf(r)))],
+      ['These need a look of their own.', fixed.filter(r => !told(r) && !r.together).map(r => of(r, r.status === 'taken back' && !r.blocked && !r.flags?.length ? 'Takes the old answer back, and the bot has none then' : kindOf(r)))]],
+    done: [['', data.repairs.filter(r => r.approval !== 'waiting').sort((a, b) => (a.decided_by === 'Putright') - (b.decided_by === 'Putright')).map(r => of(r, outcome(r)))],
+      ['You read these and said they are right.', data.cells.filter(c => c.by_hand && !c.decided && !c.same_as && !byAnswer.has(c.id)).map(c => ({id: c.id, q: titles.get(c.id) || 'An answer that you read yourself', who: day(c.answered), text: 'Right, you said', hand: true}))]],
+  }
+  for (const r of [...reads, ...data.repairs]) titles.set(r.answer, r.question)
+  piles = Object.fromEntries(Object.entries(groups).map(([id, list]) => [id, {groups: list.filter(g => g[1].length), rows: list.flatMap(g => g[1])}]))
+}
+const NAMES = {tell: 'To send', read: 'To read', questions: 'Questions', quiet: 'Quiet', done: 'Done', work: 'In work'}, WAITS = ['tell', 'read', 'questions', 'quiet']
+const notYet = () => data.work.running ? 'Nothing is ready yet. The agent is still at work.' : ''
+const EMPTY = {
+  tell: () => notYet() || (every.some(r => r.approval === 'approved' && r.sent) ? 'Every letter is decided.' : 'No customer has to hear anything.'),
+  read: () => 'The pages settle every answer that is still in use.',
+  questions: () => data.recorded ? 'No question is open. One that no page answers would stand here.' : 'No question is open. One that no page answers comes here, and so does a customer who objects to a correction.',
+  quiet: () => notYet() || 'No stored answer waits for a correction that nobody is told about.',
+  done: () => 'You have not decided anything yet.',
+  work: () => 'The agent has nothing to do.',
+}
+const where = id => Object.keys(NAMES).find(p => piles[p].rows.some(x => x.id === id))
+const queue = () => WAITS.flatMap(p => piles[p].rows)
+/* What it opens on: the address, else the card that the recording wants to show, else the first with a refusal, else the first */
+function opensOn() {
+  const there = asked(), list = queue(), known = there.startsWith(QUESTION) ? list.some(x => x.id === there) : data.cells.some(c => c.id === there)
+  if (known) return there
+  const show = list.find(x => x.id === story?.show) || list.find(x => story?.runs.some(r => r.repair === x.r?.id && r.refused)) || list[0]
+  return show?.id || piles.work.rows[0]?.id || piles.done.rows[0]?.id || ''
+}
+function drawQueue() {
+  if (!chosen && !data.work.running.startsWith('Re-testing')) { chosen = first = opensOn(); if (small() && asked() === chosen && chosen) document.body.classList.add('reading') }
+  // The pile of the chosen card is open. The card moves to another pile once it is decided, and then its old pile stays open while anything is left in it.
+  if (!pile || pile === 'work' && !piles.work.rows.length) pile = where(chosen) || WAITS.find(p => piles[p].rows.length) || 'done'
+  only($('piles'), [pile, Object.keys(NAMES).map(p => piles[p].rows.length)], () => Object.keys(NAMES).filter(p => p !== 'work' || piles.work.rows.length).map(p => {
+    const b = button(NAMES[p] + ' ', 'pile', () => { hush(); pile = p; const next = piles[p].rows[0]; next && !small() ? pick(next.id, true) : drawQueue() })
+    b.dataset.id = p; b.setAttribute('aria-pressed', p === pile); b.append(el('b', '', piles[p].rows.length.toLocaleString('en'))); return b
+  }))
+  const {groups, rows} = piles[pile]
+  if (pile === 'done') for (const x of rows.filter(x => x.hand && !titles.has(x.id)).slice(0, 20)) { titles.set(x.id, ''); get('/api/answer/' + x.id).then(a => { titles.set(x.id, a.question); sort(); drawQueue() }).catch(() => {}) }
+  drawBulk()
+  only($('list'), [pile, groups.map(([about, list]) => [about, list.length, list.slice(0, MOST).map(x => [x.id, x.q, x.text, x.live])])], () => {
+    if (!rows.length) return [el('p', 'empty', EMPTY[pile]())]
+    const out = []; let left = MOST
+    for (const [about, list] of groups) {
+      if (about && left) out.push(el('p', 'note', about))
+      for (const x of list.slice(0, left)) out.push(item(x))
+      left -= Math.min(left, list.length)
+    }
+    if (rows.length > MOST) out.push(el('p', 'note', `These are the first ${MOST}. ${(rows.length - MOST).toLocaleString('en')} more ${pile === 'done' ? 'are decided too' : 'come up as you decide'}.`))
+    return out
+  })
+  for (const n of $('list').querySelectorAll('.item')) if ((n.getAttribute('aria-current') === 'true') !== (n.dataset.id === chosen)) n.setAttribute('aria-current', n.dataset.id === chosen)
+}
+function item(x) {
+  const b = button('', 'item', () => { hush(); pick(x.id) }); b.dataset.id = x.id
+  b.append(el('b', '', title(x.q)), el('span', '', x.who)); if (x.text) b.append(el('span', x.live ? 'going' : '', x.text))
+  return b
+}
+/* Above the list: what can be done with the pile as a whole */
+function drawBulk() {
+  const quick = pile === 'quiet' ? piles.quiet.rows.filter(x => x.r.together) : [], alone = pile === 'quiet' ? piles.quiet.rows.length - quick.length : 0, file = pile === 'done' && data.file && !data.looking_only
+  $('bulk').hidden = !quick.length && !file && !(pile === 'done' && data.held_back)
+  only($('bulk'), [pile, quick.map(x => x.r.id), alone, data.file, data.file_new, data.held_back], () => {
+    const out = [], problem = alarm()
+    if (quick.length) {
+      const go = button(quick.length > 1 ? `Approve these ${quick.length} together` : 'Approve this one', 'plain')
+      go.onclick = work(go, problem, () => send('/api/approve-quiet', {repairs: quick.map(x => x.r.id), by: me()}), reply => ({text: `${count(reply.approved, 'answer')} approved together. Nobody was messaged. You can undo ${be(reply.approved, 'it', 'each one')} under Done.`}))
+      out.push(go, problem)
+    }
+    if (alone) out.push(el('p', 'note', `${alone} ${be(alone, 'has', 'have')} to be decided alone: something about ${be(alone, 'it needs', 'them needs')} your eyes, or the bot has no answer afterwards.`))
+    if (file) {
+      const p = el('p', '', ''), a = el('a', '', data.file === 1 ? 'Download the approved correction' : `Download the ${data.file.toLocaleString('en')} approved corrections`); a.href = '/api/outbox.csv'; p.append(a)
+      const before = data.file - data.file_new; if (before) p.append(`. ${before === data.file ? be(before, 'It was', 'All of them were') : `${num(before)} of them ${be(before, 'was', 'were')}`} collected before, and the column “collected” says so.`); out.push(p)
+    }
+    if (pile === 'done' && data.held_back) out.push(el('p', 'note', `${count(data.held_back, 'approved correction')} ${be(data.held_back, 'is', 'are')} held back, because the newest pages say something else.`))
+    return out
+  })
+}
+
+/* ---- Choosing a card ---- */
+const asked = () => { try { return decodeURIComponent(location.hash.slice(1)) } catch { return '' } }  // a card has an address of its own: /desk#its-number
+const reading = () => document.body.classList.contains('reading')
+async function pick(id, stay) {
+  // Whoever runs through the list with the arrow keys leaves one step for the Back button, not twenty.
+  // On a phone the list and the card are two screens, and the Back button leads to the list.
+  const to = '#' + encodeURIComponent(id)
+  if (small()) { history[reading() ? 'replaceState' : 'pushState']({list: true}, '', to); document.body.classList.add('reading') }
+  else if (id !== chosen) { history[Date.now() - moved > 800 ? 'pushState' : 'replaceState']({}, '', to); moved = Date.now() }
+  await turnTo(id, stay)
+}
+async function turnTo(id, stay) {
+  chosen = id; shown = ''; if (!stay && where(id)) pile = where(id)
+  if (dayOpen) { dayOpen = ''; drawDays() }
+  // What stands there still belongs to another card, so nothing on it can be pressed until this one has arrived.
+  if (id !== held) { $('panel').inert = true; $('panel').classList.add('stale') }
+  drawQueue(); await show(); toTop()
+  if (small()) $('panel').focus({preventScroll: true})  // the list with the pressed row is out of sight now
+}
+const leave = () => { document.body.classList.remove('reading'); $('queue').scrollIntoView(); ($('list').querySelector(`[data-id="${CSS.escape(chosen)}"]`) || $('piles').querySelector('button'))?.focus() }
+const toTop = () => { if (small() || $('panel').getBoundingClientRect().top < 0) $(!small() ? 'split' : $('said').textContent ? 'said' : 'panel').scrollIntoView() }  // on a phone the line about the last decision would be out of sight
+const reason = e => e.message.replace(' Please check what you typed and try again.', '')  // nobody typed anything here
+async function show() {
+  const id = chosen, steps = data.work.steps[id] || [], ask = id.startsWith(QUESTION)
+  if (!id || playing) return
+  const key = JSON.stringify(ask ? [id, piles.questions.rows.some(x => x.id === id)] : [id, byAnswer.get(id), steps.length, going(id) && !byAnswer.has(id), data.pending.some(x => x.id === id), data.to_read.some(x => x.answer === id)])
+  // A redraw would throw away what the operator is typing.
+  if (key === shown || (shown && [...$('panel').querySelectorAll('textarea'), ...$('panel').querySelectorAll('input')].some(t => t.value !== t.defaultValue || t === document.activeElement))) return
+  try {
+    const found = await get(ask ? '/api/question/' + id.slice(QUESTION.length) : '/api/answer/' + id), of = found.kind === 'objection' && found.answer ? await get('/api/answer/' + found.answer).catch(() => null) : null
+    if (id !== chosen || key === shown) return
+    $('panel').replaceChildren(...(ask ? drawQuestion(found, of) : draw(found, steps)))
+  } catch (e) {
+    if (id !== chosen) return
+    $('panel').replaceChildren(back(), el('p', 'problem', `This card could not be opened. ${reason(e)}`)); $('panel').inert = false; $('panel').classList.remove('stale')
+    held = id; return  // shown stays as it is, so the next look at the desk tries again
+  }
+  shown = key; held = id; $('panel').inert = false; $('panel').classList.remove('stale', 'writing')
+}
+function back() {
+  const b = button('Back to the list', 'link back')
+  b.onclick = () => { if (history.state?.list) return history.back(); history.replaceState({}, '', location.pathname); leave() }
+  return b
+}
+
+/* ---- One answer ---- */
+const galley = (text, margin) => { const row = el('div', margin.length ? 'galley' : 'galley alone'), a = el('div'), b = el('div'); a.append(...text); b.append(...margin); row.append(a, b); return row }
+const stage = (r, waits) => waits ? r.blocked ? 'Not approved' : 'Not approved yet' : r.approval === 'approved' ? 'Approved' : 'Declined'
+const label = r => ({'Taken back': 'Take-back', Confirmed: 'Confirmation'})[did(r)] || 'Correction'
+const CLOSING = /^(?:A program compared every |Only this part of the answer was checked: |A person approved this message\.|A person wrote this answer|Before a person changed the wording of this message, )/
+/* The letter as the person gets it. The answer stands in sight. What this program wrote around it is one click away, unless there is something in it that this program did not write. */
+function letter(r, was, family, waits, sent) {
+  const box = slip(r.message, was, family, stage(r, waits), label(r), !sent), text = box.querySelector('.prose'), parts = text ? [...text.children] : [], at = parts.findIndex(p => /^(?:The page, as it stood on |You can look for yourself: )/.test(p.textContent))
+  if (at < 1) return box
+  const rest = parts.slice(at), own = p => p.tagName === 'BLOCKQUOTE' || p.tagName === 'DETAILS' || /^(?:The page, as it stood on |The page of .* said|Before that, it said|You can look for yourself: )/.test(p.textContent) || CLOSING.test(p.textContent)
+  const fine = rest.every((p, i) => own(p) || i === rest.length - 1 && CLOSING.test(rest[i - 1].textContent)), end = fold('rest', 'The letter goes on: the lines of the page, where to look, who read it')
+  end.open = !fine; end.append(...rest); text.append(end)
+  return box
+}
+/* The repair that this card is about. One from an earlier version that never got a decision is history. */
+const about = a => a.repairs.find(x => x.id === byAnswer.get(a.id)?.id) || a.repairs.findLast(x => x.approval !== 'waiting' && x.approval !== 'overtaken')
+function draw(a, live) {
+  const r = about(a), fixed = ready(r), again = data.work.again.includes(a.id), waits = r?.approval === 'waiting' && !again, p = r?.proof || {}, there = a.results.filter(x => x.release === r?.after_release)
+  const check = (fixed && there.filter(x => x.verdict === 'broken').at(-1)) || there.at(-1) || a.results.at(-1), detail = JSON.parse(check?.detail || '{}'), pending = data.pending.some(x => x.id === a.id), active = again || (pending && going(a.id))
+  const card = byAnswer.get(a.id), letters = card?.letters || 1, sent = r && (r.approval === 'approved' ? !!r.sent : told({...r, source: a.source})), byHand = data.to_read.find(x => x.answer === a.id)
+  titles.set(a.id, a.question)
+  const c = {a, r, p, fixed, taken: r?.status === 'taken back', again, waits, check, detail, pending, active, letters, sent, card, byHand, run: story?.runs.find(x => x.repair === r?.id && x.answer === a.id), family: data.package.split('-')[0], pages: a.check_kind === 'pages'}
+  const out = [top(c)]
+  if (active) return [...out, nowDoing(live), traceOf(a.id)]
+  if (waits && r.flags?.length) out.push(first3(r.flags))
+  out.push(...(c.pages ? oldText(c) : oldCode(c)))
+  if (fixed && !again) out.push(newText(c), ...(waits && !r.blocked ? careful(c) : []))
+  if (r && !fixed && !pending) out.push(stuck(c))
+  if (r && !pending) out.push(...howItGotThere(c), ...given(p))
+  if (pending) out.push(stopped(c))
+  const bar = settle(c); if (bar) out.push(bar)
+  out.push(...facts(c), traceOf(a.id))
+  return out.filter(Boolean)
+}
+const first3 = flags => { const box = el('div', 'flags'), list = el('ul'); list.append(...flags.map(f => el('li', '', f))); box.append(el('h3', '', 'Look at this first'), list); return box }
+
+/* Who asked, how many get it, and where the card stands */
+function top({a, r, fixed, again, waits, check, pending, active, letters, sent, card, byHand, run}) {
+  const box = el('div', 'case'), line = el('p', 'note'), unlike = a.check_data?.before_the_pages, version = named(check?.release)  // unlike: no page of that day speaks of it, so nobody can say that it was wrong then
+  box.append(back(), el('h2', '', title(a.question)))
+  line.append(`${a.source === 'live' ? 'A live visitor' : a.person} asked, and was answered on ${day(a.answered)}. `); if (a.url) line.append(link('Open the public thread', a.url), ' ')
+  box.append(line)
+  const n = (card || byHand || data.pending.find(x => x.id === a.id))?.answers || 1
+  if (n > 1) box.append(everybody(r, n, letters, sent && waits))
+  if (a.question.trim().includes('\n')) box.append(fold('', 'Read the whole question', el('p', 'whole', a.question)))
+  const say = active ? again ? 'The agent is trying again with your note. Nobody hears anything until you approve.' : check?.verdict === 'already broken' ? unlike ? 'It does not match the page. The agent will correct it soon.' : 'Wrong from the start. The agent will correct it soon.' : 'The agent is correcting this answer now. Nobody hears anything until you approve.'
+    : pending ? '' : !r ? byHand ? '' : {fine: a.check_data?.by_hand ? 'Putright could not settle this. You read it and said it is right.' : data.pages ? `The page of ${version} still says this.` : `Still passes its check on ${check?.release}.`, broken: data.pages ? `No longer on the page of ${version}.` : `Stopped working on ${check?.release}.`,
+      'already broken': data.pages ? unlike ? 'It does not match the page, and is not corrected yet.' : 'Wrong from the start, and not corrected yet.' : 'Already failing before this release, so it is not repaired here.', unknown: data.pages ? 'Putright could not settle this. A person should read it.' : 'Could not be checked.'}[check?.verdict] || 'Not tested yet.'
+    : !waits ? outcome({...r, source: a.source}) + '.' : r.blocked ? `${r.blocked} This one can only be declined.` : ''
+  if (say) box.append(el('p', 'verdict', say))
+  const last = data.events.find(e => e.answer === a.id)  // the newest first
+  if (waits && last?.kind === 'error') box.append(el('p', 'verdict', last.text))
+  if (r && !waits && !active) {
+    const row = el('div', 'actions'), problem = alarm()
+    if (r.approval === 'declined' && r.method !== 'none') box.append(el('p', 'note', `${a.source === 'live' ? 'The visitor' : a.person} still has the old answer${/broken/.test(a.status) ? ', and it stays marked as broken' : ''}.${r.proof?.declined_because ? ` The reason that was given: “${r.proof.declined_because}”` : ''}`))
+    const can = r.approval === 'declined' ? r.method !== 'none' && a.repairs.at(-1).id === r.id && !r.blocked && a.check_data?.by_hand !== data.release : r.undo && !r.collected
+    if (can && !data.work.running.startsWith('Re-testing')) row.append(undo(r.id, a.id, problem))
+    if (data.recorded && !data.forgets && sent && r.approval === 'approved') { const see = el('a', '', `Read it as ${a.person}`); see.href = '/read?as=' + encodeURIComponent(a.person); row.append(see) }
+    if (row.children.length) { row.className += ' acts'; box.append(row, problem) }
+  }
+  return box
+}
+/* The same answer went to several people. Who they are is asked for only when somebody wants to know. */
+function everybody(r, n, letters, tells) {
+  const box = fold('twins', tells ? `The letter goes to ${letters === 1 ? '1 person' : letters + ' people'}${n > letters ? `, and corrects ${n} stored answers` : ''}` : `${n} people or conversations got the same answer`), list = el('ul')
+  box.append(list)
+  if (!r) return el('p', 'note', `${n} answers with the same words. What you decide holds for all of them.`)
+  box.ontoggle = async () => {
+    if (!box.open || list.children.length) return
+    list.replaceChildren(el('li', '', 'Reading the names'))
+    try {
+      if (!twins.has(r.id)) twins.set(r.id, await get('/api/twins/' + r.id))
+      const all = twins.get(r.id)
+      list.replaceChildren(...all.slice(0, MOST).map(t => el('li', '', `${t.person}, ${day(t.answered)}${t.action === 'tell' ? '' : '. Not messaged: ' + t.action_reason.replace(/ (The stored answer|It) is (corrected|taken back), and nobody is messaged\./, '')}`)), ...(all.length > MOST ? [el('li', '', `and ${all.length - MOST} more`)] : []))
+    } catch (e) { list.replaceChildren(el('li', '', `The names could not be read. ${reason(e)}`)) }
+  }
+  return box
+}
+/* What was said before, oldest first: the first answer, and every correction that was approved since */
+function earlier(a, r) {
+  const before = a.repairs.filter(x => x.approval === 'approved' && x.id !== r?.id && (!r || x.id < r.id)), texts = [{at: a.answered, text: a.original_body && a.original_body !== a.body || before.length ? a.original_body || a.body : a.body, first: true}]
+  for (const x of before) if (!x.proof.still_true) texts.push({at: data.pages ? dateOf(x.after_release) : x.at.slice(0, 10), version: x.after_release, text: x.message, taken: x.status === 'taken back'})
+  return texts
+}
+const bare = text => said(text).answer || text
+const datedBy = t => data.pages ? `with the pages of ${day(t.at)}` : `on ${day(t.at)}`  // the day of the pages, because an answer may be younger than the version it was tested on
+/* Shut, each one says what tells most: a figure at its rate, else another figure, else how it begins. A date alone tells nothing. */
+function before(texts) {
+  return texts.map(t => {
+    const words = bare(t.text), n = figures(words).filter(f => f.rate || !isNaN(f.number) || /unlimited/i.test(f.words)), most = n.find(f => f.rate) || n[0]
+    const box = fold('then', `${t.first ? `First answered on ${day(t.at)}` : `${t.taken ? 'Taken back' : 'Corrected'} ${datedBy(t)}`}: ${most ? most.words : `“${cut(words, 50)}”`}`)
+    box.append(el('p', 'print', words)); return box
+  })
+}
+function oldText(c) {
+  const {a, r, p, fixed, taken, again, check, detail} = c, texts = earlier(a, r), last = texts.pop(), old = bare(last.text), shows = fixed && !again, stood = a.check_data || {}, now = shows && r.message ? bare(r.message) : ''
+  const whole = shows && taken && !stood.parts?.length, kept = shows && !taken && p.still_true, lines = (p.lines || []).map(l => l.text).join(' ')
+  const text = whole ? all(old, 'del') : kept ? all(old, 'span', 'stet') : shows && !taken ? struck(old, now, lines) : all(old), any = text.querySelectorAll('del').length, margin = []
+  if (whole) margin.push(el('p', '', 'Struck out as a whole: the page does not say it any more, and nothing took its place.'))
+  else if (kept) margin.push(el('p', '', 'Dotted underneath: let it stand. The page has changed and still says this.'))
+  else if (any) margin.push(el('p', '', check?.verdict === 'already broken' ? 'Struck out: what the page does not say.' : 'Struck out: what the page does not say any more.'))
+  margin.push(...before(texts))
+  if (!shows && check?.verdict === 'unknown' && detail.error && !stood.against?.length) { const why = el('p'); why.append(el('b', '', 'Why it is open. '), plain(detail.error)); margin.push(why) }
+  if (check?.verdict === 'fine' && detail.checked) margin.push(el('p', '', detail.checked))
+  const head = last.first ? texts.length || r ? `What the bot said on ${day(last.at)}` : 'What the bot said' : r?.approval === 'approved' ? 'What was stored before' : `What is stored now, corrected ${datedBy(last)}`
+  const out = [galley([el('h3', '', head), text], margin)]
+  if (!r && stood.against?.length > 1) { const box = el('div', 'against'); box.append(el('h3', '', 'More lines that point the other way'), quoted(stood.against.slice(1))); out.push(box) }  // the first one stands above the buttons
+  return out
+}
+function oldCode({a, r, p, fixed, taken, again, check, detail, family}) {
+  const texts = earlier(a, r), last = texts.pop(), was = codeOf(last.text), gone = detail.gone || [], margin = [el('p', '', `Last tested on ${r?.before_release || a.results.filter(x => x.verdict === 'fine').at(-1)?.release || a.release}.`)]
+  if (gone.length) { const why = el('p'); why.append(el('b', '', `Does not work in ${check.release}: `), names(gone.map(g => g[1] || g[0]), 'struck'), el('span', '', ` from ${[...new Set(gone.map(g => g[0]))].slice(0, 3).join(', ')}`)); margin.push(why) }
+  else if (check?.verdict === 'broken') { const why = el('p'); why.append(el('b', '', `Fails on ${check.release}. `), failed(detail.error || '')); margin.push(why) }
+  margin.push(...before(texts).map(x => x))
+  return [galley([el('h3', '', last.first ? `What the bot said on ${day(last.at)}` : r?.approval === 'approved' ? 'What was stored before' : 'What is stored now'), codeBox(was, fixed && !taken && !again ? r.code : undefined, 'gone')], margin)]
+}
+function failed(text) {
+  const lines = text.split('\n').map(l => l.trim()).filter(Boolean), at = lines.findIndex(l => l.startsWith('The line that failed'))
+  return at > 0 && /\w/.test(lines[at - 1]) ? `${lines[at - 1]} ${lines[at]}` : lines[at] || lines.at(-1) || ''
+}
+function newText(c) {
+  const {a, r, waits, sent, letters, family, pages, taken} = c, last = earlier(a, r).pop().text
+  const head = r.approval === 'declined' || r.blocked ? 'What was proposed' : sent ? waits ? letters > 1 ? `The letter to ${letters} people` : `The letter to ${a.source === 'live' ? 'the visitor' : a.person}` : 'The letter that was approved' : r.approval === 'approved' ? 'What is stored now' : 'What is stored if you approve'
+  const box = letter(r, pages ? last : codeOf(last), pages ? '-' : family, waits, sent); box.id = 'letter'
+  return galley([el('h3', '', head), box], [checks(c), ...since(c)])
+}
+/* Every check under the name of who made it. They are never added up. */
+const JUDGES = {'Future AGI': 'Future AGI', 'Future AGI kit': "Future AGI's kit", Putright: "Putright's own checks"}
+const judge = e => e.by || (e.name === 'groundedness' ? 'Future AGI' : e.name === 'faithfulness' ? 'Future AGI kit' : 'Putright')  // an older ledger does not say who judged
+const points = e => e.score.toFixed(e.score * 10 % 1 ? 2 : 1), spoken = e => upper(e.name.replaceAll('_', ' '))
+function checks(c) {
+  const {a, r, p, taken, pages, waits, sent} = c, list = el('ul', 'checks'), m = p.marks, add = (name, ...text) => { const li = el('li'); li.append(el('b', '', name + ' '), ...text); list.append(li); return li }
+  if (p.edited) add('A person', `changed the words. The numbers and the quoted lines are as they were. ${taken ? 'Nobody checked the other words.' : 'The checks below read the words before that.'}`)
+  if (p.by_person) add('A person', 'wrote this. No program has checked it.')
+  else if (taken) p.edited || add('Fixed words.', 'No AI wrote this letter.')
+  else if (!pages) {
+    add('Our code.', p.level_says || (p.kind === 'ran' ? `Tested on ${p.release} with test data.` : `Checked, not run: the imports exist on ${p.release || r.after_release}.`))
+    if (r.method === 'agent') add('A second model', ...opinion(p))
+  } else {
+    add('Our code', p.same_for_them ? 'compared every number, unit and name with the page and the question.' : p.still_true ? 'compared every amount in it with the page. The words stay as they were, on new lines.' : 'compared every number, unit and name with the page and the question.')
+    if (p.same_for_them) add('A second model', 'says that the change does not matter to this person.')
+    else if (m) add('A second model', m.supported && m.answers_it !== false ? 'had no objection.' : `objects: ${plain(m.problem || m.contradiction || 'it did not say why')}`)
+    else if (!p.still_true) add('A second model', 'gave no reply, so read this one closely.')
+  }
+  const FOUND = {groundedness: ['found it grounded', 'did not find it grounded'], rightly_taken_back: ['agrees that it had to be taken back', 'does not agree that it had to be taken back']}
+  for (const e of (p.evals || []).filter(e => judge(e) === 'Future AGI')) add('Future AGI', `${FOUND[e.name]?.[e.score >= .7 ? 0 : 1] || spoken(e).toLowerCase()}, ${points(e)}.`, ...(e.score < .7 ? [' ' + e.why] : []))
+  if (p.trace) { const li = add('Trace', ''); li.append(button(p.trace.slice(0, 8) + '…', 'link inline', () => { const box = $('panel').querySelector('.trace'); if (box) { box.open = true; box.scrollIntoView() } })) }
+  if (r.approval === 'approved' && r.decided_by && r.decided_by !== 'Putright') add(r.decided_by, 'approved it.')
+  if (waits && !sent && !r.blocked) add(quietly(r).split('. ')[0] + '.', quietly(r).split('. ').slice(1).join('. '))
+  if (waits && sent && a.source !== 'live') add('Who sends it.', data.recorded ? 'Your helpdesk or your bot, once you approve.' : 'Your helpdesk or your bot collects it, once you approve.')
+  if (waits && sent && a.source === 'live') add('It is final.', 'The visitor reads it on their page at once, so it cannot be undone.')
+  return list
+}
+const allScores = p => { const list = (p.evals || []).filter(e => !e.name.startsWith('message_')); if (!list.length) return null  // the program itself writes what those two look for
+  const box = fold('', 'All scores, each under the name of who gave it')
+  for (const [by, name] of Object.entries(JUDGES)) { const its = list.filter(e => judge(e) === by); if (its.length) { const ul = el('ul'); ul.append(...its.map(e => el('li', '', `${spoken(e)} ${points(e)}. ${e.why ? upper(e.why).replace(/, by comparing words$/, '. This score only compares words') : ''}`.trim().replace(/\.?$/, '.')))); box.append(el('h3', '', `${name}: ${its.filter(e => e.score >= .7).length} of ${its.length} passed`), ul) } }
+  return box }
+/* Does the last text still stand today? Only a recording knows. */
+function since({a, taken, r}) {
+  const last = story?.days?.at(-1)
+  if (!last?.check || taken || !r || !(a.id in (data.still || {}))) return []
+  const p = el('p'); p.append(el('b', '', `On ${day(last.day)} `), data.still[a.id] ? 'the live page still has this line.' : 'the live page did not have this line in the same words any more.'); return [p]
+}
+/* The other model wrote what a good answer must do before any repair existed, and marked each point afterwards */
+function opinion(p) {
+  const v = p.review
+  if (!v) return ['gave no reply, so read this one closely.']
+  const words = {yes: 'thinks this helps the person.', partly: 'thinks this helps, with something still missing.', no: 'thinks this does not help the person.'}[v.does_the_job]
+  if (!v.points?.length) return [`${words} ${v.missing || ''}`]
+  const list = el('ul', 'marks')
+  for (const m of v.points) { const li = el('li', m.met ? 'met' : 'open'); li.append(el('b', '', m.met ? 'Met. ' : 'Not met. '), m.point.replace(/\.?$/, '. '), el('span', '', m.met ? '' : m.seen)); list.append(li) }
+  for (const x of [v.wrong, v.swapped, v.fails_in_use]) if (x && v.missing.includes(x)) { const li = el('li', 'open'); li.append(el('b', '', 'Problem. '), x); list.append(li) }
+  return [words + (p.need ? ' It wrote this list before the repair began.' : ''), fold('', `${v.points.filter(m => m.met).length} of ${v.points.length} points met`, list)]
+}
+/* What no test can settle, right above the buttons */
+function careful({r, p, pages}) {
+  // The last three sentences of a letter are always this program's own: where to look, who has read it, and how to reach a person. The addresses in them are from service.json.
+  const parts = (r.message || '').split('\n\n'), end = parts.findLastIndex(x => CLOSING.test(x)), at = parts.findIndex((x, i) => x.startsWith('You can look for yourself: ') && (i === end - 1 || i === parts.length - 1))
+  const own = parts.filter((_, i) => i !== at && !(end > 0 && end === parts.length - 2 && i > end)).join('\n\n'), found = pages && own.match(/https?:\/\/\S+|www\.\S+/), out = []
+  const warn = (head, ...inside) => { const box = el('div', 'warning'); box.append(el('h3', '', head), ...inside); out.push(box) }
+  if (found) warn('Check this link', el('p', '', `The letter holds this address. Open it before you approve: ${found[0]}`))
+  if (p.dropped?.length) warn(`The agent dropped ${p.dropped.length === 1 ? 'this test after it' : 'these tests after they'} failed:`, codeBox(p.dropped.join('\n')))
+  if (p.unverified?.length) { const text = el('p', '', 'No test can tell whether a provider offers this, and the old answer did not name it: '); text.append(names(p.unverified, 'bring', 20)); warn('Check the name of the AI model', text) }
+  return out
+}
+
+/* ---- How the agent got there ---- */
+const LOOKS = ['search', 'read', 'look up', 'list', 'add']
+/* The steps of the ledger in the form of a recorded run: {at, who, what, text, ok} */
+function stepsOf(r) {
+  return r.steps.map(s => {
+    const at = s.at, ok = s.ok, text = s.about || ''
+    if (s.step === 'proof') return {at, who: 'code', what: ok ? 'passed' : 'refused', text, ok}
+    if (s.step === 'by rule') return {at, who: 'code', what: ok ? 'taken back' : text.startsWith('the page gives another figure') ? 'look again' : 'disputed', text, ok}
+    if (s.step === 'second model') return {at, who: 'second model', what: 'no reply', text, ok}
+    if (s.step === 'cloud check') return {at, who: 'Future AGI', what: ok ? 'grounded' : 'not grounded', text, ok}
+    if (s.step === 'give up') return {at, who: 'agent', what: 'gives up', text, ok}
+    return {at, who: LOOKS.includes(s.step) ? 'agent' : 'code', what: {'go on': 'goes on', again: 'starts over'}[s.step] || s.step, text, ok}
+  })
+}
+/* What plain code said, for a reader who does not know its words. The ledger keeps the first 300 letters of it. */
+function refusal(text) {
+  if (/^refused: an empty/.test(text)) return 'The agent sent no real code.'
+  const whole = text.replace(/^refused: /, '').replace(/in `changed`, /g, 'in its note on what changed, ').replace(/`changed`/g, 'its note on what changed'), words = data.pages ? whole.replace(/\bstatement(s?)\b/g, 'line$1') : whole
+  return text.length > 290 && !/[.!?")]$/.test(text) ? words.replace(/[\s,;:]+\S*$/, '') + ' …' : words
+}
+const reasons = text => text.split(/; (?=[a-z"“])/)
+const WHO = {page: 'The page', agent: 'The agent', code: 'Plain code', 'second model': 'A second model', 'Future AGI': 'Future AGI', person: 'A person'}
+const SAYS = {
+  'line gone': t => t ? `lost the line under this answer: “${t}”` : 'lost the line under this answer.', 'says something else': t => `says something else: “${t}”`, draft: t => `“${t}”`, 'gives up': () => 'wanted to give up, before anything had passed.',
+  search: t => `searched for “${t}”`, read: t => `read “${t}”`, 'look up': t => `looked up ${t}`, list: t => `read what is in ${t}`, add: t => `added the package ${t}`,
+  passed: t => t && !t.startsWith('every ') ? `let it pass: ${full(t)}` : 'compared every number, unit and name with the page, and let it pass.', 'look again': t => `sent it back to look again. ${plain(t)}`, 'taken back': t => `took the old answer back. ${plain(t)}`, disputed: t => `found two lines that disagree. ${plain(t)}`,
+  'left out': t => `left something out. ${plain(t)}`, 'starts over': t => `started over. ${plain(t)}`, calls: t => `compared the calls: ${full(t)}`, 'goes on': t => `went on. ${plain(t)}`,
+  'no objection': () => 'had no objection.', 'no reply': t => `gave no reply. ${t ? plain(t) : ''}`, 'still says it': () => 'found the same thing on the page in new words.', 'no longer says it': t => `found that the page no longer says it. ${t ? plain(t) : ''}`, 'it matters': t => `found that this person has to know. ${t ? plain(t) : ''}`, 'it does not matter': t => `found that nothing changes for this person. ${t ? plain(t) : ''}`,
+  grounded: () => 'found the answer in the lines of the page.', 'not grounded': t => plain(t || 'did not find the answer in the lines of the page'), 'not asked': () => 'was not asked.', 'rightly taken back': () => 'agrees that the old answer had to go.', 'still on the page': t => plain(t || 'found the old answer on the page'),
+  waiting: () => 'has to decide now.', approved: () => 'approved it.', declined: () => 'declined it.', needed: () => 'has to answer this one.', note: t => `wrote: “${t}”`, question: t => `asked: “${t}”`,
+}
+const saysNo = s => s.ok === false && ['code', 'second model', 'Future AGI'].includes(s.who) && !['no reply', 'no longer says it', 'not asked', 'starts over', 'goes on'].includes(s.what)
+function walkRow(s, long) {
+  const no = saysNo(s), li = el('li', no ? 'no' : ''), all = s.what === 'refused' ? reasons(refusal(s.text || '')) : [s.text || ''], text = long || all.length < 2 ? all.join('; ') : `${full(all[0])} And ${count(all.length - 1, 'more reason')}.`
+  const words = SAYS[s.what]?.(curly(cut(text, long ? 600 : 230))) ?? plain(text || s.what)
+  li.append(el('span', 'time', s.at === undefined || s.at === null ? '' : `${s.at.toFixed(1)} s`), el('span', 'who', WHO[s.who] + (no ? ' says no' : '')), el(s.what === 'draft' ? 'p' : 'span', s.what === 'draft' ? 'print' : '', no && s.what === 'refused' ? plain(words) : words)); return li
+}
+const walkOf = (steps, long) => { const ol = el('ol', 'steps-of'); ol.append(...steps.map(s => walkRow(s, long))); return ol }
+/* A draft was written before it was checked, though both may have the same time */
+const inOrder = steps => { const out = [...steps]; out.forEach((s, i) => { if (s.what === 'draft' && i && out[i - 1].who === 'code' && ['passed', 'refused'].includes(out[i - 1].what)) [out[i - 1], out[i]] = [s, out[i - 1]] }); return out }
+/* Every refusal is in sight. What it searched and read is one click away. */
+function howItGotThere({r, p, run, fixed, taken}) {
+  if (r.method === 'none' || r.method === 'person' || p.by_person) return []
+  const steps = inOrder(run?.steps?.length ? run.steps.filter(s => s.who !== 'person') : stepsOf(r)), no = steps.filter(saysNo), n = no.length, box = el('section', 'how'), seconds = run?.seconds || p.seconds
+  const by = r.method === 'lookup' ? 'A lookup of where the import went. No AI was used' : !steps.some(s => s.who === 'agent') && p.still_true ? 'Without the agent: the page says the same in other lines' : 'How the agent got there'
+  const end = n ? `: refused ${times(n)}, ${fixed ? taken ? 'then the old answer was taken back' : 'then it passed' : 'and nothing passed'}` : by.startsWith('How') ? fixed ? ': nothing was refused' : '' : ''
+  box.append(el('h3', '', by + end))
+  const sight = []
+  for (const s of no.slice(-2)) { const at = steps.indexOf(s), draft = steps.slice(0, at).findLast(x => x.what === 'draft'); if (draft && !sight.includes(draft)) sight.push(draft); sight.push(s) }
+  if (sight.length) box.append(walkOf(sight))
+  if (steps.length > sight.length) box.append(fold('', `Everything it did: ${count(steps.length, 'step')}${seconds ? ` in ${count(Math.max(1, Math.round(seconds)), 'second')}` : ''}`, walkOf(steps, true)))
+  return [box]
+}
+/* Earlier decisions of people that the agent was given for this answer */
+const LEARNT = {declined: 'declined an answer', reworded: 'changed the words of an answer', 'sent back': 'sent an answer back', 'called wrong': 'called an answer wrong', written: 'wrote the answer to a question like this'}
+const lesson = x => { const p = el('p'); p.append(el('b', '', `${x.by || 'A person'} ${LEARNT[x.kind] || x.kind}${x.at ? ` on ${day(x.at.slice(0, 10))}` : ''}: `), `“${x.said || x.given}”`); return p }
+const given = p => { if (!p.lessons?.length) return []; const box = el('section', 'how'); box.append(el('h3', '', `The agent was given ${count(p.lessons.length, 'earlier decision')} of this desk`), ...p.lessons.map(lesson)); return [box] }
+function nowDoing(live) {
+  const box = el('section', 'how'); box.append(el('h3', '', live.length ? 'What the agent is doing' : 'The agent has not started yet'), walkOf(stepsOf({steps: live})))
+  const li = el('li', 'going'); li.append(el('span', 'time', ''), el('span', 'who', 'The agent'), el('span', '', live.length ? 'is working on the next step.' : 'waits for its turn.')); box.querySelector('ol').append(li); return box
+}
+/* No correction: why, and what a person can do now */
+function stuck({r, a}) {
+  const box = el('section', 'why'), two = r.proof?.why === 'disputed' ? disagree(r) : []
+  box.append(el('h3', '', r.method === 'none' ? 'The customer says that this answer is wrong' : r.proof?.why === 'disputed' ? 'The pages disagree, so the agent did not choose' : 'No correction passed the test'), el('p', '', plain(r.reason || 'No reason was kept.')))
+  if (a.url) { const p = el('p', 'note', 'You can also answer in the '); p.append(link('public thread', a.url), '. Putright never posts there.'); box.append(p) }
+  if (two.length) box.append(quoted(two))
+  return box
+}
+/* The two lines that do not agree, as the step of plain code names them */
+const disagree = r => r.steps.filter(s => s.step === 'by rule' && !s.ok).flatMap(s => [...s.about.matchAll(/the page "([^"]+)" says "([^"]+)"/g)].map(([, page, text]) => ({page, text}))).slice(0, 2)
+function stopped({a}) {
+  const last = a.repairs.findLast(x => x.reason)?.reason, box = el('section', 'why')
+  box.append(el('h3', '', 'The work on this answer stopped'), el('p', '', last ? plain(last) : 'It stopped before a correction was done. Nobody was messaged.'))
+  return box
+}
+
+/* ---- Deciding ---- */
+/* The line that decides it. The program chose the lines that the letter quotes; of several, the one that shares most figures with the new answer. Of the lines that are gone, the shortest is easiest to read. */
+function deciding({r, p, taken, detail, a, byHand}) {
+  if (!r || r.method === 'none' || !ready(r) && r.proof?.why === 'disputed') return byHand && a.check_data?.against?.length ? {about: 'The page points the other way:', ...a.check_data.against[0]} : null
+  const lost = taken || !ready(r), lines = lost ? detail.lines?.length ? detail.lines : p.was || [] : p.lines || [], letter = r.message || '', from = letter.indexOf('The page, as it stood on ')
+  if (!lines.length) return null
+  const has = new Set(figures(bare(lost ? a.body : letter)).map(f => f.number)), score = l => figures(l.text).filter(f => has.has(f.number)).length
+  const quotes = lost || from < 0 ? [] : letter.slice(from).split('\n').filter(l => l.startsWith('> ')).map(l => l.slice(2)).map(text => ({text, page: (lines.find(l => text.includes(l.text) || text.split('…').some(x => x.trim().length > 20 && l.text.includes(x.trim()))) || lines.find(l => text.startsWith(l.page)) || lines[0]).page}))
+  const best = (quotes.length ? quotes : lines).reduce((x, y) => score(y) > score(x) || lost && score(y) === score(x) && y.text.length < x.text.length ? y : x)
+  return {about: lost ? 'This line is gone:' : 'The line that decides it:', page: best.page, text: cut(best.text, 260)}
+}
+function settle(c) {
+  const {a, r, waits, pending, byHand, active} = c, line = deciding(c), bar = el('div', 'settle')
+  if (active || !waits && !pending && !byHand) return null
+  if (line) {
+    const p = el('p', 'line'), url = data.addresses[line.page]
+    p.append(line.about + ' ', el('b', '', line.text)); if (url) p.append(' ', link('Open the page', url)); bar.append(p)
+  }
+  if (data.looking_only) return line ? bar : null
+  const row = el('div', 'actions acts'), room = el('div', 'room'), problem = alarm(), put = (...b) => row.append(...b)
+  const boxes = {problem, room, row, open: null}
+  if (pending && !waits) put(...(data.can_carry_on ? [button('Carry on', '', e => carryOn(e.target))] : []), mine(c, boxes))
+  else if (byHand && !waits) put(...judged(c, boxes))
+  else if (ready(r)) {
+    if (!r.blocked) put(approve(c, boxes))
+    put(decline(c, boxes))
+    if (!r.blocked) put(reword(c, boxes), ...(r.method === 'person' || r.proof?.by_person ? [] : [sendBack(c, boxes)]), mine(c, boxes))
+  } else {
+    put(mine(c, boxes, 'first'))
+    if (!r.blocked && r.method !== 'none') put(sendBack(c, boxes))
+    put(plainDecline(c, boxes))
+  }
+  bar.append(row, room, problem)
+  if (byHand && !waits) bar.append(el('p', 'note', 'If you say that it is right, it stays as it is until the pages say something new about it.'))
+  return bar
+}
+/* One box at a time is open under the buttons. The button that opened it closes it, and so does Escape. */
+function opener(text, boxes, make, cls = 'link') {
+  const b = button(text, cls); b.setAttribute('aria-expanded', false)
+  const shut = () => { boxes.open = null; b.setAttribute('aria-expanded', false); boxes.room.replaceChildren(); boxes.problem.textContent = ''; b.undo?.() }
+  b.onclick = () => {
+    const mine = boxes.open?.button === b
+    boxes.open?.shut(); if (mine) return b.focus()
+    boxes.open = {button: b, shut}; b.setAttribute('aria-expanded', true)
+    const [box, focus] = make(shut); boxes.room.replaceChildren(box); focus?.focus()
+  }
+  return b
+}
+/* What every decision has in common: it is sent once, the next card opens, and one line says what happened */
+function work(pressed, problem, ask, say) {
+  return async event => {
+    event?.preventDefault?.(); if (pressed.disabled) return
+    pressed.disabled = true; problem.textContent = ''
+    const list = queue().map(x => x.id), at = list.indexOf(chosen), was = chosen
+    try {
+      const reply = await ask(), after = say(reply) || {}
+      tell(after); shown = ''; await refresh()  // a desk with thousands of answers takes a few seconds to come back, and the decision is made already
+      if (!after.stay) {
+        const left = queue().map(x => x.id), next = [...list.slice(at + 1), ...list.slice(0, Math.max(0, at))].find(id => id !== was && left.includes(id)) || left.find(id => id !== was)
+        if (after.back) { pile = ''; await pick(after.back) } else if (next) { pile = ''; await pick(next) } else await show()
+      }
+      if (working !== after.until) working = after.until || ''
+      toTop(); $('panel').focus({preventScroll: true})
+    } catch (e) { problem.textContent = e.message; pressed.disabled = false; pressed.focus?.() }
+    pressed.disabled = false
+  }
+}
+/* One line about the last decision, with a way back. until: the card that the agent works on, after which the line is no longer true. */
+let working = ''
+function tell({text = '', undo: id, answer, read, until = ''} = {}) {
+  const line = $('said'); line.replaceChildren(...(text ? [text + ' '] : [])); working = until
+  if (id !== undefined) { const problem = $('problem'), b = undo(id, answer, problem); line.append(b, ' ') }
+  if (read) { const a = el('a', '', `Read it as ${read}`); a.href = '/read?as=' + encodeURIComponent(read); line.append(a) }
+}
+function undo(id, card, problem) {
+  const b = button('Undo', 'link undo')
+  b.onclick = work(b, problem, () => send('/api/undo/' + id, {by: me()}), () => ({text: 'Undone. The card waits for you again.', back: card}))
+  return b
+}
+const hush = () => { if (!working) tell() }  // whoever opens another card has read the line. One about work in hand stays until the work is done.
+function isBack() {
+  if (!working || going(working)) return
+  const id = working, wrong = data.events.find(e => e.answer === id)?.kind === 'error'
+  tell({text: wrong ? 'The agent could not finish.' : 'The agent is done with your note.'})
+  if (id !== chosen) $('said').append(button('Open the card', 'link', () => { pile = ''; pick(id) }))
+}
+const whom = ({letters, a}) => letters > 1 ? `${letters} people` : a.source === 'live' ? 'the visitor' : '1 person'
+function approve(c, boxes) {
+  const {a, r, sent} = c, words = sent ? `Approve and tell ${whom(c)}` : 'Approve quietly', b = button(words, 'yes'); b.dataset.words = words
+  b.onclick = work(b, boxes.problem, () => { const own = $('message'); return send('/api/approve/' + r.id, {message: own ? own.value : null, by: me()}) }, () => ({
+    text: !sent ? `Approved. ${{'Taken back': 'The old answer is taken back', Confirmed: 'The old answer stays'}[did(r)] || 'The stored answer is corrected'}, and nobody is messaged.` : a.source === 'live' ? 'Approved. The visitor can read it now.' : `Approved. ${c.letters > 1 ? whom(c) : a.person} ${data.recorded ? 'would now get this letter' : c.letters > 1 ? 'get this letter as soon as your helpdesk or your bot sends it' : 'gets this letter as soon as your helpdesk or your bot sends it'}.`,
+    undo: sent && a.source === 'live' ? undefined : r.id, answer: a.id, read: data.recorded && !data.forgets && sent ? a.person : ''}))
+  return b
+}
+const nothing = ({a}) => `${a.source === 'live' ? 'The visitor' : a.person} keeps the old answer.`
+const declined = (c, reason) => ({text: `${c.r.method === 'none' ? 'Closed' : 'Declined'}. ${nothing(c)}${reason && data.learns ? ' The agent is given your reason next time.' : ''}`, undo: c.r.method === 'none' ? undefined : c.r.id, answer: c.a.id})
+function decline(c, boxes) {
+  return opener('Decline', boxes, () => {
+    const form = el('form', 'one-line'), why = el('input'), go = el('button', '', 'Decline it'), id = 'why-' + c.r.id, name = el('label', '', 'Why? You can leave this empty.')
+    why.id = id; why.maxLength = 600; why.autocomplete = 'off'; name.htmlFor = id
+    form.append(name, why, go, el('p', 'note', data.learns ? 'If you give a reason, the agent reads it before it answers something like this again.' : 'The reason is kept with the correction.'))
+    form.onsubmit = work(go, boxes.problem, () => send('/api/decline/' + c.r.id, {reason: why.value.trim(), by: me()}), () => declined(c, why.value.trim()))
+    return [form, why]
+  }, 'plain no')
+}
+function plainDecline(c, boxes) {
+  const b = button(c.r.method === 'none' ? 'Close it, nothing has to change' : 'Leave it without a correction', 'plain no')
+  b.onclick = work(b, boxes.problem, () => send('/api/decline/' + c.r.id, {by: me()}), () => declined(c))
+  return b
+}
+/* The words may be changed. What was checked may not. */
+function reword(c, boxes) {
+  const b = opener('Change the words', boxes, () => {
+    const area = el('textarea'), slip = $('letter'), box = el('div', 'own'), yes = boxes.row.querySelector('.yes')
+    area.id = 'message'; area.defaultValue = c.r.message; area.value = c.r.message; area.rows = c.pages ? 14 : 20; area.setAttribute('aria-label', 'The letter'); slip.hidden = true; slip.before(area)
+    if (yes) yes.textContent = c.sent ? `Approve my words and tell ${whom(c)}` : 'Approve my words quietly'
+    $('panel').classList.add('writing')  // the buttons stand below the letter then, not over it
+    box.append(el('p', '', c.pages ? 'Change any words in the letter above. The numbers and the quoted lines have to stay as they are.' : 'Change any words in the letter above. The code has to stay exactly as it was tested.'),
+      el('p', 'note', !data.recorded ? 'If your words say something that no line of the page says, you are told before anything is sent.' : 'This recording looks at numbers, units, plans and words like “not”. A running copy reads your whole text against the page.'))
+    return [box, area]
+  })
+  b.undo = () => { $('panel').classList.remove('writing'); const slip = $('letter'), yes = boxes.row.querySelector('.yes'); $('message')?.remove(); if (slip) slip.hidden = false; if (yes) yes.textContent = yes.dataset.words }
+  return b
+}
+const noteBox = (hint, submit) => {
+  const form = el('form', 'own'), note = el('textarea'), go = el('button', '', submit)
+  note.rows = 2; note.required = true; note.minLength = 3; note.maxLength = 600; note.placeholder = hint; note.setAttribute('aria-label', 'Your note to the agent'); form.append(note, go); return {form, note, go}
+}
+/* In a recording only the notes that it was recorded with can be played back. A person chooses one, and sees what the agent did with it. */
+function prepared(list, boxes, url, body, nothingThere) {
+  const box = el('div', 'own')
+  if (!list?.length) { box.append(el('p', '', nothingThere)); return [box] }
+  box.append(el('p', '', list.length > 1 ? 'Choose a note. The agent had each of them when this was recorded.' : 'The agent had this note when this was recorded.'))
+  const all = list.map(x => { const b = button(`“${x.note}”`, 'plain choice'); b.onclick = playBack(b, boxes, () => send(url, {...body, note: x.note, by: me()}), x); box.append(b); return b })
+  box.append(el('p', 'note', 'In a running copy you write any note you like.'))
+  return [box, all[0]]
+}
+function sendBack(c, boxes) {
+  return opener('Send back with a note', boxes, () => {
+    if (data.recorded) return prepared(story?.prepared?.notes?.[c.a.id], boxes, '/api/again/' + c.r.id, {}, 'No second try was recorded for this card. In a running copy you write what should be different, and the agent tries again under the same checks.')
+    const {form, note, go} = noteBox(c.pages ? 'For example: say that it is per account, not per computer.' : 'For example: run the agent instead of calling the tool yourself.', 'Send it back')
+    form.append(el('p', 'note', 'The agent tries again, and the new answer goes through the same checks. Nobody is messaged before you approve.'))
+    form.onsubmit = work(go, boxes.problem, () => send('/api/again/' + c.r.id, {note: note.value, by: me()}), () => ({text: 'Sent back. The agent works on it now, and the new answer comes back to this desk.', until: c.a.id}))
+    return [form, note]
+  })
+}
+/* An answer in the person's own words. The program warns, and does not forbid: a person may know what no page says. */
+const anyway = e => e.status === 409 && e.warnings?.length || /send it anyway\.?$/.test(e.message)
+function writer(boxes, url, hint, submit, say, more = []) {
+  const {form, note, go} = noteBox(hint, submit); note.rows = 4; note.maxLength = 8000; note.setAttribute('aria-label', 'Your answer'); let sure = false
+  const doubt = el('div', 'doubt'), force = el('button', 'plain', 'Send it anyway'); doubt.hidden = true; doubt.setAttribute('role', 'alert'); force.type = 'button'; form.append(doubt, ...more)
+  const post = () => send(url, {text: note.value.trim(), anyway: sure, by: me()}).catch(e => {
+    if (sure || !anyway(e)) throw e
+    const list = el('ul'); list.append(...(e.warnings?.length ? e.warnings : [e.message.replace(/^Please look at this once more: /, '').replace(/ If you know that it is right, send it anyway\.$/, '')]).map(x => el('li', '', plain(x))))
+    doubt.replaceChildren(el('b', '', 'Look at this once more'), list, el('p', '', 'If you know that it is right, you can send it.'), force); doubt.hidden = false
+    throw new Error('')
+  })
+  note.oninput = () => { doubt.hidden = true; sure = false }
+  form.onsubmit = work(go, boxes.problem, post, say)
+  force.onclick = event => { sure = true; return work(force, boxes.problem, post, say)(event) }
+  return [form, note]
+}
+function mine(c, boxes, first) {
+  return opener('Answer it myself', boxes, () => {
+    const n = c.card?.letters || c.byHand?.answers || 1, reply = {id: undefined}
+    return writer(boxes, '/api/write/' + c.a.id, 'Write the answer as the customer should read it.', 'Send my answer', found => ({text: `Your answer is approved.${found.action === 'tell' ? '' : ' It is stored, and nobody is messaged.'}`, undo: found.action === 'tell' && c.a.source === 'live' ? undefined : found.repair, answer: c.a.id, read: data.recorded && !data.forgets && found.action === 'tell' ? c.a.person : ''}),
+      [el('p', 'note', `Writing it is the decision, so nothing waits after it. The customer is told that a person wrote it${n > 1 ? `, and it goes to all ${n}` : ''}.`)])
+  }, first ? '' : 'link')
+}
+/* No line settles it, so a person says whether it is right */
+function judged(c, boxes) {
+  const {a, byHand} = c, harm = byHand.harm || byHand.against, n = byHand.answers, right = button('It is right', harm ? 'plain' : '')
+  right.onclick = work(right, boxes.problem, () => send('/api/by-hand/' + a.id, {right: true, by: me()}), () => ({text: `You said it is right. It stays as it is${n > 1 ? ` for all ${n}` : ''} until the pages say something new about it.`, undo: data.recorded ? a.id : undefined, answer: a.id}))
+  const wrong = opener('It is wrong', boxes, () => {
+    if (data.recorded) return prepared(story?.prepared?.wrong?.[a.id], boxes, '/api/by-hand/' + a.id, {right: false}, 'No second try was recorded for this answer. In a running copy you write what is wrong, and the agent looks once more. You can answer it yourself here.')
+    const {form, note, go} = noteBox('What is wrong with it?', 'Give it to the agent'); note.setAttribute('aria-label', 'What is wrong with it')
+    form.append(el('p', 'note', 'The agent looks once more with your note. Nobody is told anything before you approve.'))
+    form.onsubmit = work(go, boxes.problem, () => send('/api/by-hand/' + a.id, {right: false, note: note.value, by: me()}), () => ({text: 'Given to the agent. Its answer comes back to this desk.', until: a.id}))
+    return [form, note]
+  }, harm ? '' : 'plain')
+  return harm ? [wrong, right, mine(c, boxes)] : [right, wrong, mine(c, boxes)]
+}
+
+/* What the agent did with a note, played back. Its real time is always named. */
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+function playBack(pressed, boxes, ask, x) {
+  return async () => {
+    pressed.disabled = true; boxes.problem.textContent = ''; const card = chosen
+    try {
+      const reply = await ask(), seconds = reply.seconds ?? x.seconds; shown = ''; playing = true; tell()
+      await refresh()
+      const now = await get('/api/answer/' + card).catch(() => null), r = now && now.repairs.at(-1), steps = inOrder((x.steps?.length ? x.steps : r ? stepsOf(r) : []).filter(s => s.who !== 'person')), fast = Math.min(4000, (seconds || 4) * 1000)
+      const box = el('section', 'how playing'), ol = el('ol', 'steps-of'), skip = button('Show the result', 'plain'); let stop = calm() || !steps.length
+      skip.onclick = () => { stop = true }
+      box.append(el('h3', '', `The agent tries again with your note: “${x.note}”`), el('p', 'note', seconds ? `It took ${seconds.toFixed(1)} seconds when this was recorded. Here it is played back${fast < seconds * 1000 ? ' faster' : ''}.` : 'This is played back.'), ol, skip)
+      const head = el('div', 'case'); head.append(back(), el('h2', '', title(now?.question || '')))
+      $('panel').replaceChildren(head, box); toTop(); skip.focus({preventScroll: true})
+      const end = steps.at(-1)?.at || 1; let at = 0
+      for (const s of steps) {
+        const wait = Math.max(0, (s.at - at) / end * fast); at = s.at
+        for (let t = 0; t < wait && !stop; t += 60) await new Promise(done => setTimeout(done, 60))
+        ol.append(walkRow(s))
+      }
+      if (!stop) await new Promise(done => setTimeout(done, 900))
+      playing = false; pile = ''; shown = ''; if (chosen === card) { drawQueue(); await show() }
+      tell({text: `The agent tried again with your note${seconds ? ` and took ${seconds.toFixed(1)} seconds` : ''}. This is its new card.`}); toTop(); $('panel').focus({preventScroll: true})
+    } catch (e) { playing = false; boxes.problem.textContent = e.message; pressed.disabled = false }
+  }
+}
+
+/* ---- What stands below the buttons ---- */
+function facts({a, r, p, fixed, taken, again, check, detail, pages, byHand}) {
+  const list = el('dl', 'facts'), stood = a.check_data || {}, gone = detail.lines || [], out = [], shows = fixed && !again, always = check?.verdict === 'already broken'
+  const quote = lines => { const box = el('blockquote'); lines.filter((l, i) => lines.findIndex(o => o.text === l.text) === i).forEach(l => box.append(el('p', '', (l.under && l.under !== l.page ? l.under + ': ' : '') + l.text)))
+    const at = [...new Set(lines.map(l => data.addresses[l.page]).filter(Boolean))]; if (at.length) { const p = el('p', 'where', 'Look at the page today: '); at.forEach((url, i) => p.append(i ? ', ' : '', link(url.replace(/^https?:\/\//, '').replace(/\/$/, ''), url))); box.append(p) } return box }
+  const open = a.repairs.find(x => x.method === 'none' && x.approval === 'waiting' && x.id !== r?.id)  // it comes back into the queue once this one is decided
+  if (open) fact(list, 'Also waiting', open.reason)
+  if (r?.action_reason && shows) fact(list, r.action === 'tell' ? 'Why they hear about it' : 'Why nobody is messaged', r.action_reason.replace(/ (The stored answer|It) is (corrected|taken back), and nobody is messaged\./, '') + (r.action === 'tell' && a.source === 'history' ? ' This person is from public history, and nothing is posted to GitHub.' : ''))
+  if (p.jump) fact(list, 'A figure that jumped', `${p.jump.from ?? p.jump[0] ?? ''} to ${p.jump.to ?? p.jump[1] ?? ''}. Look whether the page is right.`)
+  if (pages) {
+    if (stood.parts?.length) {
+      const print = el('blockquote', 'print'); stood.parts.forEach(x => print.append(el('p', '', x.said))); fact(list, 'The part the page speaks of', print)
+      if (stood.unchecked?.length && !stood.by_hand) fact(list, 'Look at this yourself', `The answer also says ${stood.unchecked.join(', ')}. No line speaks of that.`)
+      if (stood.rest) fact(list, 'Not checked', full(upper(stood.rest)))
+    }
+    if (check?.verdict === 'fine' && !r && stood.lines?.length) fact(list, 'What it stands on', quote(stood.lines))
+    if (gone.length) fact(list, always ? stood.before_the_pages ? 'What the page says' : 'What the page said all along' : 'What the page no longer says', quote(gone))
+    if (detail.error && !(check?.verdict === 'unknown' && !stood.against?.length)) fact(list, check.verdict === 'unknown' ? 'Why it is open' : 'What is wrong with it', plain(detail.error.replace(/^The page points the other way: ".*?" (?=[A-Z])/, '')))
+    if (taken && !again) fact(list, 'What it says now', `The agent looked ${count(r.steps.filter(s => LOOKS.includes(s.step)).length, 'time')} and found nothing that passed the checks. ${r.reason ? `It says: ${plain(r.reason)}` : ''}`)
+    if (shows && !taken && p.lines?.length) fact(list, 'What the page says now', quote(p.lines))
+  } else if (shows) {
+    if (p.need) fact(list, 'What they need', p.need.wants)
+    if (taken) fact(list, 'What is offered instead', `The agent looked ${count(r.steps.filter(s => LOOKS.includes(s.step)).length, 'time')} and found nothing that passed the checks. ${r.reason ? `It says: ${plain(r.reason)}` : ''}`)
+    if (p.by_person) fact(list, 'Written by', 'A person. No program has checked it.')
+  }
+  if (list.children.length) out.push(list)
+  const scores = allScores(p); if (shows && scores) out.push(scores)
+  if (shows && p.kind === 'ran') out.push(tests(p))
+  return out
+}
+/* What the lab checked, and what was not real while it did */
+function tests(p) {
+  const list = el('ul'), add = (text, names_) => { const li = el('li', '', text); if (names_) li.append(names(names_, 'bring', 20)); list.append(li) }
+  add(!p.model_calls ? 'The AI model: the code made no calls to it.' : p.real_replies ? `The AI model: the code ran with a stand-in, then again with ${count(p.real_replies, 'reply', 'replies')} from ${p.real_model || 'a real model'}. The lab has no network, so the replies were played back.` : `The AI model: ${count(p.model_calls, 'call')} went to a stand-in, not to a real model.`)
+  if (p.expects?.length) add('What the person must bring: ', p.expects)
+  if (p.files?.length) add('Made up for the test, and named in the letter: ', p.files)
+  if (p.added?.length) add('Installed beside the release, because this moved to a package of its own: ', p.added)
+  if (p.not_run?.length) add('Not reached by the test: ', p.not_run)
+  const box = fold('', 'How the code was tested'), inside = el('div', 'tests')
+  inside.append(el('p', 'note', 'The code ran, and then these had to be true.'), p.check ? codeBox(p.check) : el('p', '', 'No checks were kept.'), el('h3', '', 'What was stood in for'), list)
+  if (p.printed) inside.append(el('h3', '', 'What it printed'), codeBox(p.printed))
+  if (p.setup) inside.append(el('p', 'note', 'Set up for the test only. The person does not get this part.'), codeBox(p.setup))
+  box.append(inside); return box
+}
+/* Every model call, tool call and score of the runs behind this answer, fetched only when somebody opens it */
+const KIND = {LLM: 'model', TOOL: 'tool', GUARDRAIL: 'gate', EVALUATOR: 'judge', AGENT: 'run', CHAIN: 'run'}, KINDS = {model: 'Model call', tool: 'Tool call', gate: 'Gate, no model', judge: 'Second model', evals: 'Scores', run: 'The whole run'}
+function traceOf(id) {
+  const body = el('div'), box = fold('trace', "The trace, recorded with Future AGI's tracer", body); let asked = false
+  box.ontoggle = async () => {
+    if (!box.open || asked) return
+    asked = true; body.replaceChildren(el('p', 'note', 'Reading the trace'))
+    try { const runs = await get('/api/trace/' + id); body.replaceChildren(...(runs.length ? runs.toReversed().map(oneRun) : [el('p', 'note', 'No trace is kept for this answer.')])) } catch (e) { asked = false; body.replaceChildren(el('p', 'problem', `The trace could not be read. ${reason(e)}`)) }
+  }
+  return box
+}
+function oneRun(run) {
+  const box = el('section', 'run'), ol = el('ol'), whole = Math.max(run.seconds, .01), used = new Set()
+  box.append(el('h3', '', upper(run.steps[0].name)), el('p', 'note', `${new Date(run.began).toLocaleString('en-GB', {dateStyle: 'medium', timeStyle: 'short'})}. ${run.seconds} s, ${count(run.model_calls, 'model call')}, ${run.tokens.toLocaleString('en')} tokens. Trace ${run.id}.`))
+  for (const s of run.steps) {
+    const kind = /^(score |eval\.)/i.test(s.name) ? 'evals' : KIND[s.kind] || 'run', li = el('li', s.ok ? '' : 'bad'), row = el('details'), head = el('summary'), track = el('span', 'track'), bar = el('i', kind), name = el('span', 'step', s.name)
+    used.add(kind); bar.style.left = `${Math.min(99.2, s.at / whole * 100)}%`; bar.style.width = `${Math.max(.8, Math.min(100 - s.at / whole * 100, s.seconds / whole * 100))}%`; track.append(bar); name.style.paddingLeft = `${s.depth * 14}px`
+    head.append(name, track, el('span', 'took', s.seconds < .05 ? '0 s' : `${s.seconds.toFixed(1)} s`), el('span', 'used', s.tokens ? `${s.tokens.toLocaleString('en')} tokens` : ''))
+    row.append(head, el('p', 'about', `${s.model ? s.model + ': ' : ''}${s.about || 'Nothing was recorded.'}`)); li.append(row)
+    for (const e of s.scores) li.append(el('p', 'score ' + (e.passed ? 'pass' : 'fail'), `${e.passed ? 'Passed' : 'Failed'}: ${e.name.replaceAll('_', ' ')}. ${e.why}`))
+    ol.append(li)
+  }
+  const legend = el('ul', 'legend')
+  for (const k of Object.keys(KINDS)) if (used.has(k)) { const li = el('li'); li.append(el('i', k), KINDS[k]); legend.append(li) }
+  box.append(legend, ol); return box
+}
+
+/* ---- One question ---- */
+function drawQuestion(q, of) {
+  const head = el('div', 'case'), objection = q.kind === 'objection', open = q.state === 'open', who = q.person.startsWith('visitor-') && q.person.length > 20 ? 'A live visitor' : q.person
+  head.append(back(), el('h2', '', title(q.question)), el('p', 'note', `${who} ${objection ? 'objected on' : 'asked on'} ${day(q.asked)}.`))
+  if (q.question.trim().includes('\n')) head.append(fold('', 'Read the whole question', el('p', 'whole', q.question)))
+  const out = [head]
+  if (objection) {
+    const box = el('section', 'why'), see = button('Open the answer it is about', 'link', () => pick(q.answer))
+    const r = of?.repairs.findLast(x => x.approval === 'approved'), lines = r?.proof?.lines || []
+    box.append(el('h3', '', 'What the customer wrote'), el('p', 'print', q.reason))
+    if (r) box.append(el('h3', '', r.status === 'taken back' ? 'The letter that took the answer back' : 'The correction it is about'), data.pages ? el('p', 'print', bare(r.message)) : codeBox(r.code || ''))
+    if (r && lines.length) box.append(el('h3', '', 'What the page says'), quoted(lines.slice(0, 2)))
+    box.append(see); out.push(box)
+  } else {
+    const box = el('section', 'why'), steps = stepsOf({steps: q.steps || []}); box.append(el('h3', '', WHY[q.why] || WHY['']))
+    if (q.reason) box.append(el('p', '', plain(q.reason)))
+    box.append(steps.length ? fold('', `What the agent read: ${count(steps.length, 'step')}`, walkOf(steps, true)) : el('p', 'note', 'The agent read nothing for this one.'), el('p', 'note', 'The customer was told that a person looks at it.')); out.push(box)
+  }
+  if (!open) out.push(el('p', 'verdict', q.reply ? 'A person has answered this.' : 'This is closed.'), ...(q.reply ? [el('p', 'print', q.reply)] : []))
+  else if (!data.looking_only) {
+    const bar = el('div', 'settle'), boxes = {problem: alarm(), room: el('div', 'room'), row: el('div', 'actions acts'), open: null}, done = text => ({text, undo: data.recorded ? q.id : undefined, answer: QUESTION + q.id})
+    const [form, note] = writer(boxes, '/api/reply/' + q.id, objection ? 'A few words to this customer.' : 'Write the answer as the customer should read it.', objection ? 'Send my reply' : 'Send my answer', () => done('Sent. The customer reads it on their page, and that a person wrote it.'),
+      [el('p', 'note', objection ? 'This does not change the correction. To change it, open the answer and write a new one.' : 'It is compared with the pages first, and you are told if something does not fit.')])
+    const close = button(objection ? 'The correction stays, close it' : 'Close it without an answer', 'plain')
+    close.onclick = work(close, boxes.problem, () => send('/api/close/' + q.id, {by: me()}), () => done('Closed. The customer reads that a person has seen it.'))
+    boxes.row.append(close); if (objection) boxes.row.append(button('Write a new answer', 'link', async () => { await pick(q.answer) }))
+    bar.append(form, boxes.row, boxes.problem); out.push(bar)
+  }
+  return out
+}
+
+/* ---- Below: what it learnt, and the log ---- */
+let learnt = null
+async function drawLessons() {
+  const box = $('lessons'); box.hidden = !data.learns || data.looking_only
+  if (!box.open) return
+  const body = box.lastElementChild, events = data.events[0]?.id
+  if (learnt === events) return
+  learnt = events
+  try {
+    const list = await get('/api/lessons')
+    body.replaceChildren(el('p', 'note', 'What you decide is given to the agent when a question is alike. It says how to answer. What is true still comes from the page.'), ...(list.length ? list.slice(0, MOST).map(x => {
+      const row = lesson(x), b = button('Forget it', 'link'); row.className = 'lesson'; row.append(' ', b)
+      b.onclick = async () => { b.disabled = true; try { await send(`/api/lessons/${x.id}/forget`); row.remove(); if (!body.querySelectorAll('.lesson').length) { learnt = null; drawLessons() } } catch (e) { b.disabled = false; row.append(el('span', 'problem', ' ' + e.message)) } }
+      return row
+    }) : [el('p', '', 'Nothing yet. It starts with your first reason, note or answer.')]))
+  } catch (e) { learnt = null; body.replaceChildren(el('p', '', `The list could not be read. ${reason(e)}`)) }
+}
+function drawLog() {
+  $('journal').hidden = !data.events.length
+  only($('journal').lastElementChild, data.events[0]?.id ?? '', () => data.events.map(e => el('p', e.kind === 'error' ? 'problem' : '', `${new Date(e.at).toLocaleString('en-GB', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})}  ${e.text}${e.by ? ` (${e.by})` : ''}`)))
+}
+
+/* ---- The loop ---- */
+// One at a time, so an older reply can never draw over a decision that was just made.
+let turn = Promise.resolve(), asleep = 0
+const refresh = () => turn = turn.catch(() => {}).then(update)
+async function update() {
+  const now = await get('/api/desk')
+  if (now.recorded && now.day && !story) story = await get('/api/story').catch(() => null)  // a live copy and an older recording have none, so they are not asked for one
+  data = now
+  data.questions ||= []; data.day ||= story?.days?.findLast(d => !d.check)?.day
+  for (const r of data.repairs) r.again = data.work.again.includes(r.answer)
+  every = data.repairs; byAnswer = new Map()
+  const rank = r => !r ? 0 : undecided(r) ? 3 : r.approval === 'waiting' ? 2 : 1  // the last one, but what waits is never hidden behind what is decided, nor a finished repair behind a report
+  for (const r of every) if (rank(r) >= rank(byAnswer.get(r.answer))) byAnswer.set(r.answer, r)
+  data.repairs = [...byAnswer.values()]
+  sort(); drawTop(); drawQueue(); drawDays(); drawLog(); drawLessons()
+  if (chosen) await show()
+  isBack()
+}
+let took = 0  // how long the last look took. A slow one is not repeated at once.
+const pace = () => !data ? 1000 : Math.max(took * 3, often())
+const often = () => data.recorded ? 60000 : data.work.running || data.work.looking || data.work.again.length || Object.keys(data.work.steps).length ? 1000 : 3000
+async function keepUp() {
+  const began = Date.now()
+  try { await refresh(); took = Date.now() - began; document.body.classList.remove('offline') } catch (error) {
+    document.body.classList.add('offline')
+    if (!data) { $('headline').textContent = 'The desk could not be opened'; $('under').textContent = `${reason(error)} This page tries again by itself.` }
+  }
+  setTimeout(keepUp, pace())
+}
+
+/* ---- Keys and buttons that are always there ---- */
+$('again').querySelector('button').onclick = async () => { try { await send('/api/start-over'); location.hash = ''; location.reload() } catch (e) { $('problem').textContent = e.message } }
+$('lessons').ontoggle = () => { learnt = null; if (data) drawLessons() }
+try { $('by').value = localStorage.getItem('putright name') || '' } catch {}  // some browsers keep nothing
+$('by').oninput = () => { try { localStorage.setItem('putright name', me()) } catch {} }
+roam($('list'), '.item', false, node => small() || node.click())
+$('list').addEventListener('keydown', e => { if (e.key === 'Enter' && !small()) setTimeout(() => $('panel').focus({preventScroll: true})) })
+$('panel').addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    const open = [...$('panel').querySelectorAll('button')].find(b => b.getAttribute('aria-expanded') === 'true')
+    e.preventDefault(); if (open) return open.click()
+    const row = $('list').querySelector(`[data-id="${CSS.escape(chosen)}"]`); return small() ? leave() : row?.focus()
+  }
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return
+  const b = {a: '.yes', d: '.no'}[e.key]
+  if (b) { const pressed = $('panel').querySelector(b); if (pressed) { e.preventDefault(); pressed.click() } }
+})
+addEventListener('popstate', () => {
+  const id = asked(), known = data && (id.startsWith(QUESTION) || data.cells.some(c => c.id === id))
+  if (small() && !known) return leave()
+  if (small()) document.body.classList.add('reading')
+  const to = known ? id : first; if (to && to !== chosen) turnTo(to)
+})
+globalThis.pick = pick; globalThis.openDay = openDay
+keepUp()
+})()

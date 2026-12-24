@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 from small_run import made
-from test_page_texts import for_the_person, on_the_desk, read
+from test_page_texts import all_replies, for_the_person, read
 
 from putright import edited, site, web
 from putright.routes_visitor import OBJECTED
@@ -301,8 +301,11 @@ def test_numbers_are_compared_as_in_the_program(built):
 def test_a_visitor_reads_the_same_on_both(built, program):
     """The page's own script runs beside recording.js here, as it does online."""
     files = {f"/data/{f.name}": json.loads(f.read_text(encoding="utf-8")) for f in (built / "data").iterdir()}
-    theirs, ours = read("desk.html", files, more=["recording.js"]), on_the_desk(program)
-    assert theirs["headline"] and {k: v for k, v in theirs.items() if ours[k] != v} == {}
+    theirs = read("desk.html", files, more=["recording.js"])
+    replies, recorded = all_replies(program), files["/data/desk.json"]["desk"]
+    replies["/api/desk"] |= {k: recorded[k] for k in ("day", "still")}  # the days at the top of the desk stand in a recording only
+    ours = read("desk.html", replies | {"/api/story": files["/data/story.json"]})
+    assert theirs["headline"].endswith(" cards wait for your decision") and theirs["days"] and {k: v for k, v in theirs.items() if ours[k] != v} == {}
     for person in ("visitor-15", "visitor-05"):
         assert read("ask.html", files, search=f"?as={person}", more=["recording.js"])["thread"] == for_the_person(program, person)["thread"] != ""
 
