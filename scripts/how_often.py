@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 from collections import Counter
 from datetime import UTC, date, datetime
@@ -77,9 +78,10 @@ def files(tree: dict | None, folder: str, only: tuple[str, ...]) -> dict[str, st
 
 
 def told(text: str) -> set[str]:
-    """The statements of a page that hold an amount."""
+    """The statements of a page that hold an amount. "<Render file=… />" is a place for a text from another file, and no statement."""
     try:
-        return {str(s) if "$" not in s.text and len(s.text.split()) < 4 else s.text for s in _cut(text, Path()) if amounts(s.text)}
+        said = [s for s in _cut(text, Path()) if amounts(s.text) and not re.match(r"<[A-Z]\w* ", s.text)]
+        return {str(s) if "$" not in s.text and len(s.text.split()) < 4 else s.text for s in said}
     except Unreadable:
         return set()
 
@@ -118,16 +120,22 @@ def one_service(service: dict, since: str) -> dict:
             continue
         changed = pairs(gone, new)
         pages = sorted({path for side in (before, after) for path, blob in side.items() if before.get(path) != after.get(path) and said[blob] & (gone | new)})
-        figures = [c for c in changed if amounts(c["before"]).keys() != amounts(c["after"]).keys()]  # shown first
-        rows.append({"day": change["day"], "commit": sha[:12], "pull_request": change["pull"], "pages": [p.rsplit("/", 2)[-2] + "/" + p.rsplit("/", 1)[-1] for p in pages], "another_amount": amounts(gone).keys() != amounts(new).keys(), "lines_changed": len(changed),
+        figures = [c for c in changed if amounts(c["before"]).keys() != amounts(c["after"]).keys()]
+        figures.sort(key=lambda c: not (c["before"] and c["after"]))  # a number that was replaced says most, so it is shown first
+        replaced = any(c["before"] and c["after"] for c in figures)
+        names = ["/".join(p.split("/")[-2:]) for p in pages]
+        rows.append({"day": change["day"], "commit": sha[:12], "pull_request": change["pull"], "pages": names,
+                     "another_amount": amounts(gone).keys() != amounts(new).keys(), "number_replaced": replaced, "lines_changed": len(changed),
                      "lines": [{k: shortened(v) for k, v in c.items()} for c in (*figures, *(c for c in changed if c not in figures))][:SHOWN]})  # fmt: skip
     rows.sort(key=lambda r: r["day"], reverse=True)
-    count = lambda some: {"changes": len(some), "with_another_amount": sum(r["another_amount"] for r in some), "days": len({r["day"] for r in some})}  # noqa: E731
+    count = lambda some: {"changes": len(some), "with_another_amount": sum(r["another_amount"] for r in some),  # noqa: E731
+                          "with_a_number_replaced": sum(r["number_replaced"] for r in some), "days": len({r["day"] for r in some})}  # fmt: skip
     years = sorted({r["day"][:4] for r in rows})
     pages = Counter(p for r in rows for p in r["pages"])
+    on = lambda page: [r for r in rows if page in r["pages"]]  # noqa: E731
     return {"name": service["name"], "source": f"https://github.com/{repo}", "licence": service["licence"], "folders": service["folders"], "only": list(service["only"]),
             "changes_looked_at": len(found), "changed_a_statement_with_an_amount": count(rows), "per_year": {y: count([r for r in rows if r["day"][:4] == y]) for y in years},
-            "per_page": {p: {"changes": n, "with_another_amount": sum(r["another_amount"] for r in rows if p in r["pages"])} for p, n in pages.most_common()}, "changes": rows}  # fmt: skip
+            "per_page": {p: count(on(p)) for p, _ in pages.most_common()}, "changes": rows}  # fmt: skip
 
 
 def main() -> None:
@@ -139,7 +147,7 @@ def main() -> None:
     since = args.since or today.replace(year=today.year - 2, day=min(today.day, 28))
     services = [one_service(s, f"{since}T00:00:00Z") for s in WATCHED]
     args.out.write_text(json.dumps({
-        "what": "Changes on the published branch that took away or brought a statement with an amount, as Putright's reader sees the pages. another_amount: the changed lines do not hold the same numbers on both sides, so it was not only the words. Texts that Cloudflare keeps in other files and shows on these pages are not counted.",
+        "what": "Changes on the published branch that took away or brought a statement with an amount, as Putright's reader sees the pages. another_amount: the changed lines do not hold the same numbers on both sides, so it was not only the words. number_replaced: a sentence stayed much the same and its number changed. Texts that Cloudflare keeps in other files and shows on these pages are not counted.",
         "from": since.isoformat(), "to": today.isoformat(), "services": services}, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")  # fmt: skip
     for s in services:
         print(f"{s['name']}: {s['changes_looked_at']} changes looked at, {s['changed_a_statement_with_an_amount']}\n  per year {s['per_year']}\n  per page {s['per_page']}")

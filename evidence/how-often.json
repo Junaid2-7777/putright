@@ -1,5 +1,5 @@
 {
- "what": "Changes on the published branch that took away or brought a statement with an amount, as Putright's reader sees the pages. another_amount: the changed lines do not hold the same numbers on both sides, so it was not only the words. Texts that Cloudflare keeps in other files and shows on these pages are not counted.",
+ "what": "Changes on the published branch that took away or brought a statement with an amount, as Putright's reader sees the pages. another_amount: the changed lines do not hold the same numbers on both sides, so it was not only the words. number_replaced: a sentence stayed much the same and its number changed. Texts that Cloudflare keeps in other files and shows on these pages are not counted.",
  "from": "2024-12-24",
  "to": "2026-12-24",
  "services": [
@@ -17,96 +17,137 @@
    "changed_a_statement_with_an_amount": {
     "changes": 29,
     "with_another_amount": 19,
+    "with_a_number_replaced": 4,
     "days": 28
    },
    "per_year": {
     "2025": {
      "changes": 15,
      "with_another_amount": 9,
+     "with_a_number_replaced": 4,
      "days": 15
     },
     "2026": {
      "changes": 14,
      "with_another_amount": 10,
+     "with_a_number_replaced": 0,
      "days": 13
     }
    },
    "per_page": {
     "subscription/details.md": {
      "changes": 11,
-     "with_another_amount": 6
+     "with_another_amount": 6,
+     "with_a_number_replaced": 3,
+     "days": 11
     },
     "subscription/scale.md": {
      "changes": 6,
-     "with_another_amount": 2
+     "with_another_amount": 2,
+     "with_a_number_replaced": 0,
+     "days": 6
     },
     "usage/pulls.md": {
      "changes": 5,
-     "with_another_amount": 4
+     "with_another_amount": 4,
+     "with_a_number_replaced": 3,
+     "days": 5
     },
     "subscription/change.md": {
      "changes": 4,
-     "with_another_amount": 2
+     "with_another_amount": 2,
+     "with_a_number_replaced": 0,
+     "days": 4
     },
     "usage/_index.md": {
      "changes": 4,
-     "with_another_amount": 3
+     "with_another_amount": 3,
+     "with_a_number_replaced": 2,
+     "days": 4
     },
     "plans/docker.md": {
      "changes": 3,
-     "with_another_amount": 2
+     "with_another_amount": 2,
+     "with_a_number_replaced": 0,
+     "days": 3
     },
     "plans/docker-verified-publisher.md": {
      "changes": 3,
-     "with_another_amount": 1
+     "with_another_amount": 1,
+     "with_a_number_replaced": 0,
+     "days": 2
     },
     "usage/storage.md": {
      "changes": 3,
-     "with_another_amount": 3
+     "with_another_amount": 3,
+     "with_a_number_replaced": 1,
+     "days": 3
     },
     "plans/gordon.md": {
      "changes": 2,
-     "with_another_amount": 2
+     "with_another_amount": 2,
+     "with_a_number_replaced": 0,
+     "days": 2
     },
     "subscription-billing/_index.md": {
      "changes": 2,
-     "with_another_amount": 1
+     "with_another_amount": 1,
+     "with_a_number_replaced": 0,
+     "days": 2
     },
     "subscription/faq.md": {
      "changes": 2,
-     "with_another_amount": 1
+     "with_another_amount": 1,
+     "with_a_number_replaced": 0,
+     "days": 2
     },
     "subscription/_index.md": {
      "changes": 2,
-     "with_another_amount": 1
+     "with_another_amount": 1,
+     "with_a_number_replaced": 0,
+     "days": 2
     },
     "subscription/manage-seats.md": {
      "changes": 2,
-     "with_another_amount": 1
+     "with_another_amount": 1,
+     "with_a_number_replaced": 0,
+     "days": 2
     },
     "usage/repositories.md": {
      "changes": 2,
-     "with_another_amount": 2
+     "with_another_amount": 2,
+     "with_a_number_replaced": 2,
+     "days": 2
     },
     "plans/docker-sandboxes.md": {
      "changes": 1,
-     "with_another_amount": 1
+     "with_another_amount": 1,
+     "with_a_number_replaced": 0,
+     "days": 1
     },
     "manage/payment-method.md": {
      "changes": 1,
-     "with_another_amount": 1
+     "with_another_amount": 1,
+     "with_a_number_replaced": 0,
+     "days": 1
     },
     "manage/tax-certificate.md": {
      "changes": 1,
-     "with_another_amount": 1
+     "with_another_amount": 1,
+     "with_a_number_replaced": 0,
+     "days": 1
     },
     "plans/docker-agentic-platform.md": {
      "changes": 1,
-     "with_another_amount": 1
+     "with_another_amount": 1,
+     "with_a_number_replaced": 0,
+     "days": 1
     },
     "subscription/desktop-license.md": {
      "changes": 1,
-     "with_another_amount": 0
+     "with_another_amount": 0,
+     "with_a_number_replaced": 0,
+     "days": 1
     }
    },
    "changes": [
@@ -118,6 +159,7 @@
       "plans/docker-sandboxes.md"
      ],
      "another_amount": true,
+     "number_replaced": false,
      "lines_changed": 1,
      "lines": [
       {
@@ -134,6 +176,7 @@
       "plans/gordon.md"
      ],
      "another_amount": true,
+     "number_replaced": false,
      "lines_changed": 4,
      "lines": [
       {
@@ -162,6 +205,7 @@
       "subscription-billing/_index.md"
      ],
      "another_amount": true,
+     "number_replaced": false,
      "lines_changed": 1,
      "lines": [
       {
@@ -179,6 +223,7 @@
       "plans/docker.md"
      ],
      "another_amount": false,
+     "number_replaced": false,
      "lines_changed": 5,
      "lines": [
       {
@@ -213,6 +258,7 @@
       "subscription/faq.md"
      ],
      "another_amount": true,
+     "number_replaced": false,
      "lines_changed": 6,
      "lines": [
       {
@@ -249,6 +295,7 @@
       "plans/docker-agentic-platform.md"
      ],
      "another_amount": true,
+     "number_replaced": false,
      "lines_changed": 3,
      "lines": [
       {
@@ -274,6 +321,7 @@
       "plans/docker-verified-publisher.md"
      ],
      "another_amount": false,
+     "number_replaced": false,
      "lines_changed": 3,
      "lines": [
       {
@@ -298,6 +346,7 @@
       "plans/docker-verified-publisher.md"
      ],
      "another_amount": false,
+     "number_replaced": false,
      "lines_changed": 3,
      "lines": [
       {
@@ -323,6 +372,7 @@
       "plans/docker-verified-publisher.md"
      ],
      "another_amount": true,
+     "number_replaced": false,
      "lines_changed": 3,
      "lines": [
       {
@@ -347,6 +397,7 @@
       "plans/docker.md"
      ],
      "another_amount": true,
+     "number_replaced": false,
      "lines_changed": 5,
      "lines": [
       {
@@ -382,6 +433,7 @@
       "subscription/scale.md"
      ],
      "another_amount": true,
+     "number_replaced": false,
      "lines_changed": 12,
      "lines": [
       {
@@ -418,6 +470,7 @@
       "subscription/scale.md"
      ],
      "another_amount": false,
+     "number_replaced": false,
      "lines_changed": 1,
      "lines": [
       {
@@ -435,6 +488,7 @@
       "subscription/scale.md"
      ],
      "another_amount": true,
+     "number_replaced": false,
      "lines_changed": 3,
      "lines": [
       {
@@ -459,6 +513,7 @@
       "subscription/change.md"
      ],
      "another_amount": true,
+     "number_replaced": false,
      "lines_changed": 1,
      "lines": [
       {
@@ -475,6 +530,7 @@
       "subscription/details.md"
      ],
      "another_amount": true,
+     "number_replaced": false,
      "lines_changed": 45,
      "lines": [
       {
@@ -511,6 +567,7 @@
       "subscription/details.md"
      ],
      "another_amount": true,
+     "number_replaced": false,
      "lines_changed": 4,
      "lines": [
       {
@@ -539,6 +596,7 @@
       "subscription/details.md"
      ],
      "another_amount": true,
+     "number_replaced": false,
      "lines_changed": 4,
      "lines": [
       {
@@ -572,6 +630,7 @@
       "subscription/scale.md"
      ],
      "another_amount": false,
+     "number_replaced": false,
      "lines_changed": 25,
      "lines": [
       {
@@ -610,6 +669,7 @@
       "subscription/scale.md"
      ],
      "another_amount": false,
+     "number_replaced": false,
      "lines_changed": 20,
      "lines": [
       {
@@ -646,6 +706,7 @@
       "subscription/details.md"
      ],
      "another_amount": true,
+     "number_replaced": true,
      "lines_changed": 1,
      "lines": [
       {
@@ -664,6 +725,7 @@
       "subscription/details.md"
      ],
      "another_amount": true,
+     "number_replaced": true,
      "lines_changed": 16,
      "lines": [
       {
@@ -701,6 +763,7 @@
       "subscription/scale.md"
      ],
      "another_amount": false,
+     "number_replaced": false,
      "lines_changed": 13,
      "lines": [
       {
@@ -738,6 +801,7 @@
       "usage/repositories.md"
      ],
      "another_amount": true,
+     "number_replaced": true,
      "lines_changed": 3,
      "lines": [
       {
@@ -762,6 +826,7 @@
       "subscription/details.md"
      ],
      "another_amount": false,
+     "number_replaced": false,
      "lines_changed": 1,
      "lines": [
       {
@@ -782,30 +847,31 @@
       "subscription/details.md"
      ],
      "another_amount": true,
+     "number_replaced": true,
      "lines_changed": 15,
      "lines": [
       {
-       "before": "1 private Docker Hub repository with 2GB storage",
-       "after": ""
-      },
-      {
        "before": "40 pulls per hour Docker Hub image pull rate limit",
        "after": "100 pulls per hour Docker Hub image pull rate limit for authenticated users"
-      },
-      {
-       "before": "Personal plans exceeding 2 GB of storage will be blocked from pushing and pulling content from their private repository. To unblock, delete unused content to stay within the 2 GB limit or upgrade to…",
-       "after": ""
       },
       {
        "before": "Plan: Business. Public repositories: Unlimited. Public repository storage: Unlimited. Private repositories: Unlimited. Private repository storage: Up to 500 GB.",
        "after": "Plan: Personal. Number of public repositories: Unlimited. Number of private repositories: Up to 1 private repository."
       },
       {
-       "before": "Plan: Personal. Public repositories: Unlimited. Public repository storage: Unlimited. Private repositories: Up to 1 private repository. Private repository storage: Up to 2 GB.",
+       "before": "User type: Business (authenticated). Pulls per month: 1M. Pull rate limit per hour: Unlimited. Public repositories: Unlimited. Public repository storage: Unlimited. Private repositories: Unlimited. P…",
+       "after": "User type: Personal (authenticated). Pull rate limit per hour: 100. Number of public repositories: Unlimited. Number of private repositories: Up to 1."
+      },
+      {
+       "before": "User type: Personal (authenticated). Pulls per month: Not applicable. Pull rate limit per hour: 40.",
+       "after": "User type: Personal (authenticated). Pull rate limit per hour: 100."
+      },
+      {
+       "before": "1 private Docker Hub repository with 2GB storage",
        "after": ""
       },
       {
-       "before": "Plan: Pro. Public repositories: Unlimited. Public repository storage: Unlimited. Private repositories: Unlimited. Private repository storage: Up to 5 GB.",
+       "before": "Personal plans exceeding 2 GB of storage will be blocked from pushing and pulling content from their private repository. To unblock, delete unused content to stay within the 2 GB limit or upgrade to…",
        "after": ""
       }
      ]
@@ -818,6 +884,7 @@
       "usage/storage.md"
      ],
      "another_amount": true,
+     "number_replaced": false,
      "lines_changed": 1,
      "lines": [
       {
@@ -835,6 +902,7 @@
       "usage/pulls.md"
      ],
      "another_amount": false,
+     "number_replaced": false,
      "lines_changed": 2,
      "lines": [
       {
@@ -855,6 +923,7 @@
       "subscription/details.md"
      ],
      "another_amount": false,
+     "number_replaced": false,
      "lines_changed": 5,
      "lines": [
       {
@@ -889,6 +958,7 @@
       "usage/storage.md"
      ],
      "another_amount": true,
+     "number_replaced": false,
      "lines_changed": 15,
      "lines": [
       {
@@ -932,30 +1002,37 @@
    ],
    "changes_looked_at": 131,
    "changed_a_statement_with_an_amount": {
-    "changes": 39,
-    "with_another_amount": 28,
-    "days": 35
+    "changes": 38,
+    "with_another_amount": 27,
+    "with_a_number_replaced": 13,
+    "days": 34
    },
    "per_year": {
     "2025": {
      "changes": 18,
      "with_another_amount": 11,
+     "with_a_number_replaced": 7,
      "days": 18
     },
     "2026": {
-     "changes": 21,
-     "with_another_amount": 17,
-     "days": 17
+     "changes": 20,
+     "with_another_amount": 16,
+     "with_a_number_replaced": 6,
+     "days": 16
     }
    },
    "per_page": {
     "platform/limits.mdx": {
      "changes": 33,
-     "with_another_amount": 24
+     "with_another_amount": 24,
+     "with_a_number_replaced": 12,
+     "days": 29
     },
     "platform/pricing.mdx": {
-     "changes": 8,
-     "with_another_amount": 6
+     "changes": 7,
+     "with_another_amount": 5,
+     "with_a_number_replaced": 3,
+     "days": 7
     }
    },
    "changes": [
@@ -967,6 +1044,7 @@
       "platform/limits.mdx"
      ],
      "another_amount": true,
+     "number_replaced": false,
      "lines_changed": 2,
      "lines": [
       {
@@ -987,6 +1065,7 @@
       "platform/limits.mdx"
      ],
      "another_amount": true,
+     "number_replaced": false,
      "lines_changed": 3,
      "lines": [
       {
@@ -1011,6 +1090,7 @@
       "platform/limits.mdx"
      ],
      "another_amount": false,
+     "number_replaced": false,
      "lines_changed": 2,
      "lines": [
       {
@@ -1031,6 +1111,7 @@
       "platform/pricing.mdx"
      ],
      "another_amount": true,
+     "number_replaced": true,
      "lines_changed": 2,
      "lines": [
       {
@@ -1051,6 +1132,7 @@
       "platform/limits.mdx"
      ],
      "another_amount": true,
+     "number_replaced": false,
      "lines_changed": 6,
      "lines": [
       {
@@ -1088,6 +1170,7 @@
       "platform/pricing.mdx"
      ],
      "another_amount": true,
+     "number_replaced": true,
      "lines_changed": 3,
      "lines": [
       {
@@ -1112,6 +1195,7 @@
       "platform/limits.mdx"
      ],
      "another_amount": true,
+     "number_replaced": false,
      "lines_changed": 6,
      "lines": [
       {
@@ -1148,6 +1232,7 @@
       "platform/limits.mdx"
      ],
      "another_amount": true,
+     "number_replaced": false,
      "lines_changed": 6,
      "lines": [
       {
@@ -1184,6 +1269,7 @@
       "platform/limits.mdx"
      ],
      "another_amount": true,
+     "number_replaced": false,
      "lines_changed": 2,
      "lines": [
       {
@@ -1204,6 +1290,7 @@
       "platform/limits.mdx"
      ],
      "another_amount": false,
+     "number_replaced": false,
      "lines_changed": 1,
      "lines": [
       {
@@ -1220,6 +1307,7 @@
       "platform/limits.mdx"
      ],
      "another_amount": true,
+     "number_replaced": false,
      "lines_changed": 2,
      "lines": [
       {
@@ -1240,6 +1328,7 @@
       "platform/limits.mdx"
      ],
      "another_amount": true,
+     "number_replaced": false,
      "lines_changed": 1,
      "lines": [
       {
@@ -1256,6 +1345,7 @@
       "platform/limits.mdx"
      ],
      "another_amount": true,
+     "number_replaced": true,
      "lines_changed": 4,
      "lines": [
       {
@@ -1284,6 +1374,7 @@
       "platform/limits.mdx"
      ],
      "another_amount": true,
+     "number_replaced": true,
      "lines_changed": 2,
      "lines": [
       {
@@ -1297,22 +1388,6 @@
      ]
     },
     {
-     "day": "2026-08-25",
-     "commit": "98e2a2e8476c",
-     "pull_request": 32998,
-     "pages": [
-      "platform/pricing.mdx"
-     ],
-     "another_amount": true,
-     "lines_changed": 1,
-     "lines": [
-      {
-       "before": "",
-       "after": "<Render file=\"durable-objects-pricing\" product=\"durable-objects\" params={{ computeDepth: 3, storageDepth: 3, backendDepth: 4 }} />"
-      }
-     ]
-    },
-    {
      "day": "2026-07-06",
      "commit": "c1dcdd60f1e6",
      "pull_request": 30018,
@@ -1320,6 +1395,7 @@
       "platform/pricing.mdx"
      ],
      "another_amount": true,
+     "number_replaced": false,
      "lines_changed": 4,
      "lines": [
       {
@@ -1348,6 +1424,7 @@
       "platform/limits.mdx"
      ],
      "another_amount": false,
+     "number_replaced": false,
      "lines_changed": 3,
      "lines": [
       {
@@ -1372,6 +1449,7 @@
       "platform/limits.mdx"
      ],
      "another_amount": false,
+     "number_replaced": false,
      "lines_changed": 1,
      "lines": [
       {
@@ -1388,6 +1466,7 @@
       "platform/pricing.mdx"
      ],
      "another_amount": true,
+     "number_replaced": false,
      "lines_changed": 10,
      "lines": [
       {
@@ -1424,8 +1503,21 @@
       "platform/limits.mdx"
      ],
      "another_amount": true,
+     "number_replaced": true,
      "lines_changed": 90,
      "lines": [
+      {
+       "before": "Each zone has a limit of 100 custom domains. If you require more than 100 custom domains on your zone, consider using a wildcard route.",
+       "after": "If you require more than 1,000 routes or 1,000 routed zones per Worker, consider using Workers for Platforms. If you require more than 100 custom domains per zone, consider using a wildcard route."
+      },
+      {
+       "before": "Feature: CPU time. Workers Free: 10 ms. Workers Paid: 5 min HTTP request; 15 min Cron Trigger.",
+       "after": "Feature: CPU time. Workers Free: 10 ms. Workers Paid: 5 min."
+      },
+      {
+       "before": "Feature: Request. Workers Free: 100,000 requests/day; 1000 requests/min. Workers Paid: No limit.",
+       "after": "Feature: Requests. Workers Free: 100,000/day. Workers Paid: No limit."
+      },
       {
        "before": "A Worker can be up to 10 MB in size after compression on the Workers Paid plan, and up to 3 MB on the Workers Free plan. On either plan, a Worker can be up to 64 MB before compression.",
        "after": ""
@@ -1436,18 +1528,6 @@
       },
       {
        "before": "A _redirects file may contain up to 2,000 static redirects and 100 dynamic redirects, for a combined total of 2,100 redirects. Each redirect declaration has a 1,000-character limit.",
-       "after": ""
-      },
-      {
-       "before": "Accounts using the Workers Free plan are subject to a daily request limit of 100,000 requests. Free plan daily requests counts reset at midnight UTC. A Worker that fails as a result of daily request…",
-       "after": ""
-      },
-      {
-       "before": "Cloudflare Enterprise customers may contact their account team or Cloudflare Support to have a request body limit beyond 500 MB.",
-       "after": ""
-      },
-      {
-       "before": "Cloudflare updates the Workers runtime a few times per week. When this happens, any in-flight requests are given a grace period of 30 seconds to finish. If a request does not finish within this time,…",
        "after": ""
       }
      ]
@@ -1460,6 +1540,7 @@
       "platform/limits.mdx"
      ],
      "another_amount": true,
+     "number_replaced": true,
      "lines_changed": 3,
      "lines": [
       {
@@ -1484,6 +1565,7 @@
       "platform/limits.mdx"
      ],
      "another_amount": false,
+     "number_replaced": false,
      "lines_changed": 1,
      "lines": [
       {
@@ -1500,6 +1582,7 @@
       "platform/limits.mdx"
      ],
      "another_amount": true,
+     "number_replaced": false,
      "lines_changed": 2,
      "lines": [
       {
@@ -1520,6 +1603,7 @@
       "platform/limits.mdx"
      ],
      "another_amount": true,
+     "number_replaced": true,
      "lines_changed": 2,
      "lines": [
       {
@@ -1540,6 +1624,7 @@
       "platform/limits.mdx"
      ],
      "another_amount": true,
+     "number_replaced": true,
      "lines_changed": 2,
      "lines": [
       {
@@ -1560,6 +1645,7 @@
       "platform/limits.mdx"
      ],
      "another_amount": true,
+     "number_replaced": true,
      "lines_changed": 5,
      "lines": [
       {
@@ -1592,6 +1678,7 @@
       "platform/limits.mdx"
      ],
      "another_amount": false,
+     "number_replaced": false,
      "lines_changed": 3,
      "lines": [
       {
@@ -1616,6 +1703,7 @@
       "platform/limits.mdx"
      ],
      "another_amount": false,
+     "number_replaced": false,
      "lines_changed": 7,
      "lines": [
       {
@@ -1652,6 +1740,7 @@
       "platform/limits.mdx"
      ],
      "another_amount": false,
+     "number_replaced": false,
      "lines_changed": 1,
      "lines": [
       {
@@ -1668,6 +1757,7 @@
       "platform/limits.mdx"
      ],
      "another_amount": false,
+     "number_replaced": false,
      "lines_changed": 1,
      "lines": [
       {
@@ -1684,6 +1774,7 @@
       "platform/limits.mdx"
      ],
      "another_amount": true,
+     "number_replaced": true,
      "lines_changed": 1,
      "lines": [
       {
@@ -1700,6 +1791,7 @@
       "platform/limits.mdx"
      ],
      "another_amount": true,
+     "number_replaced": false,
      "lines_changed": 5,
      "lines": [
       {
@@ -1732,6 +1824,7 @@
       "platform/pricing.mdx"
      ],
      "another_amount": false,
+     "number_replaced": false,
      "lines_changed": 1,
      "lines": [
       {
@@ -1749,6 +1842,7 @@
       "platform/pricing.mdx"
      ],
      "another_amount": true,
+     "number_replaced": true,
      "lines_changed": 4,
      "lines": [
       {
@@ -1777,6 +1871,7 @@
       "platform/pricing.mdx"
      ],
      "another_amount": false,
+     "number_replaced": false,
      "lines_changed": 1,
      "lines": [
       {
@@ -1793,6 +1888,7 @@
       "platform/limits.mdx"
      ],
      "another_amount": true,
+     "number_replaced": true,
      "lines_changed": 1,
      "lines": [
       {
@@ -1809,6 +1905,7 @@
       "platform/limits.mdx"
      ],
      "another_amount": true,
+     "number_replaced": false,
      "lines_changed": 1,
      "lines": [
       {
@@ -1825,6 +1922,7 @@
       "platform/limits.mdx"
      ],
      "another_amount": true,
+     "number_replaced": true,
      "lines_changed": 1,
      "lines": [
       {
@@ -1841,6 +1939,7 @@
       "platform/limits.mdx"
      ],
      "another_amount": true,
+     "number_replaced": false,
      "lines_changed": 2,
      "lines": [
       {

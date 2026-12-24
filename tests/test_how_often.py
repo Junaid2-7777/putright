@@ -24,10 +24,17 @@ def counted(monkeypatch, before: dict[str, str], after: dict[str, str]) -> dict:
 
 def test_a_new_number_counts_and_new_words_alone_are_told_apart(monkeypatch):
     found = counted(monkeypatch, {"pulls.md": LIMITS.format(100)}, {"pulls.md": LIMITS.format(200)})
-    assert found["changed_a_statement_with_an_amount"] == {"changes": 1, "with_another_amount": 1, "days": 1} and found["per_year"] == {"2025": {"changes": 1, "with_another_amount": 1, "days": 1}}
-    assert found["changes"][0]["lines"] == [{"before": "The Free plan allows 100 pulls per hour.", "after": "The Free plan allows 200 pulls per hour."}] and list(found["per_page"]) == ["usage/pulls.md"]
+    assert found["changed_a_statement_with_an_amount"] == (one := {"changes": 1, "with_another_amount": 1, "with_a_number_replaced": 1, "days": 1})
+    assert found["per_year"] == {"2025": one} and found["per_page"] == {"usage/pulls.md": one}
+    assert found["changes"][0]["lines"] == [{"before": "The Free plan allows 100 pulls per hour.", "after": "The Free plan allows 200 pulls per hour."}]
     found = counted(monkeypatch, {"pulls.md": LIMITS.format(100)}, {"pulls.md": LIMITS.format(100).replace("allows", "comes with")})
-    assert found["changed_a_statement_with_an_amount"] == {"changes": 1, "with_another_amount": 0, "days": 1}
+    assert found["changed_a_statement_with_an_amount"] == {"changes": 1, "with_another_amount": 0, "with_a_number_replaced": 0, "days": 1}
+
+
+def test_a_sentence_that_only_came_replaces_nothing_and_a_command_is_no_sentence(monkeypatch):
+    found = counted(monkeypatch, {"pulls.md": "# Limits\n\nAsk us.\n"}, {"pulls.md": LIMITS.format(100)})
+    assert found["changed_a_statement_with_an_amount"] == {"changes": 1, "with_another_amount": 1, "with_a_number_replaced": 0, "days": 1}
+    assert not counted(monkeypatch, {"pulls.md": "# Limits\n\nAsk us.\n"}, {"pulls.md": '# Limits\n\nAsk us.\n\n<Render file="prices" depth="3 levels" />\n'})["changes"]
 
 
 def test_a_text_that_only_moved_or_holds_no_amount_does_not_count(monkeypatch):
