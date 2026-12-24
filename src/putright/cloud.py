@@ -37,11 +37,16 @@ def missing_keys() -> list[str]:
     return [name for name in ("FI_API_KEY", "FI_SECRET_KEY") if not os.getenv(name)]
 
 
+def resting() -> float:
+    """For how many seconds nothing is sent, after a limit or a refusal. 0 if it may be asked."""
+    return max(0.0, _rest["until"] - time.time())
+
+
 def ask(name: str, limit: float = 20, **given: str) -> Verdict:
     """name is one of TAKES. limit: seconds to wait for the verdict."""
     if missing := missing_keys():
         raise NotAsked(f"{' and '.join(missing)} {'is' if len(missing) == 1 else 'are'} not set")
-    if time.time() < _rest["until"]:
+    if resting():
         raise NotAsked(_rest["why"])
     base = (os.getenv("FI_BASE_URL") or "https://api.futureagi.com").rstrip("/")
     body = {"eval_name": name, "model": MODEL, "inputs": {field: given[field] for field in TAKES[name]}}
