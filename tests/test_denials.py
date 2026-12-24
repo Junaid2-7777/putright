@@ -4,7 +4,7 @@ import asyncio
 import pytest
 from test_facts import pages, script, words_of_the_model  # noqa: F401  (the page of a service and its stand-in models)
 
-from putright.fact_gate import Names, endless_rate, loose
+from putright.fact_gate import Names, against, endless_rate, loose
 from putright.facts import CannotSay, state
 from putright.pages import Pages
 
@@ -37,6 +37,30 @@ def test_a_denial_needs_a_line_that_denies_it(answer, lines):
 def test_a_denial_is_one_in_other_words_too(words):
     """The same false claim as "does not incur a charge", which was the only one that was stopped."""
     assert refused(words, UNLIMITED, FAIR, "Pro includes unlimited private projects.")
+
+
+@pytest.mark.parametrize(("answer", "line"), [
+    ("Refunds are not possible.", "We offer no refunds."), ("Refunds are not possible.", "Payments are non-refundable."), ("Svc does not give refunds.", "All fees are nonrefundable."), ("No refunds are given.", "All fees are non-refundable."), ("Refunds are not possible.", "Refunds are excluded."),
+    ("Refunds are possible within 14 days.", "You can ask for a refund within 14 days."), ("You can be reimbursed within 14 days.", "We refund you within 14 days."), ("Refunds are not possible after 14 days.", "Refunds are only possible within 14 days."),
+    ("Deleted projects cannot be recovered.", "A deleted project cannot be restored."), ("SSO is not available on Free.", "Feature: SSO. Free: Not available. Pro: Available."), ("You get a refund.", "Refunds go to the card you paid with. Unused time is not refunded."),
+])  # fmt: skip
+def test_a_true_answer_on_refunds_may_use_its_own_words(answer, line):
+    """ "Refunds" did not follow from "a refund", and "not possible" needed a line with the word "possible"."""
+    assert not loose(answer, [line], "", N)
+
+
+@pytest.mark.parametrize(("answer", "line"), [
+    ("You can get a refund.", "Payments are not refundable."), ("You get a refund at any time.", "All fees are non-refundable."), ("Yes, we refund you.", "Refunds are excluded."), ("Deleted projects can be restored.", "A deleted project cannot be restored."),
+    ("SSO is not available.", "Audit logs are only available on Pro."), ("Export is not supported.", "Internet Explorer is not supported."), ("Refunds are not possible.", "It is not possible to change the region. Refunds are paid within 5 days."),
+])  # fmt: skip
+def test_no_answer_promises_what_its_line_denies_or_denies_another_thing(answer, line):
+    assert loose(answer, [line], "", N)
+
+
+def test_a_line_that_says_non_refundable_points_the_right_way():
+    """It counted as a promise: it spoke against the right answer "you cannot get a refund" and not against the wrong one."""
+    line = "Payments are non-refundable."
+    assert against("Yes, you can get a refund.", [line], "", N) == [0] and against("You cannot get a refund.", [line], "", N) == [] == against("No refunds are given.", [line], "", N)
 
 
 def test_two_things_without_a_limit_are_two_things():

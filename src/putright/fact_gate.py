@@ -152,7 +152,7 @@ NAMES: ContextVar[Names] = ContextVar("the words of the service whose answer is 
 CLAIMS = [
     (r"\b(?:costs?|charge[ds]?|bill(?:ed|s)?|fees?|pays?)\b", r"\b(?:cost|charge|bill|fee|pay)|\b(?:" + CODES + r")\b"),
     (r"\b(?:discontinued|retired|cancell?ed|no longer (?:available|offered|sold))\b", r"discontinued|retired|cancell?ed|no longer"),
-    (r"\b(?:refund|reimburse|compensat|guarantee|promise)\w*", ""),
+    (r"\b(?:refund|reimburs)\w*", r"refund|reimburs|money.*back"), *((rf"\b{word}\w*", word) for word in ("compensat", "guarantee", "promis")),
     (r"\b(?:vouchers?|coupons?|discounts?|gifts?|bonus(?:es)?|rebates?|cashback)\b|\bis on (?:us|the house)\b|\bmoney (?:\w+ ){0,3}?(?:back|returned)\b|\b(?:get|receive|give|offer)s? (?:you )?(?:an? |some |extra )?credits?\b", r"voucher|coupon|discount|\bgift|bonus|rebate|cash ?back|credit|money.*(?:back|return)|refund|\d% off"),
     (r"\b(?:twice|thrice|half|double|triple|quadruple)\w*|\btimes (?:as|more)\b|\w+fold\b|\bthe same (?=(?:as|for|on|with|amount|number|limit)\b)|\bthe same(?=[.,;]|$)", ""),
 ]  # fmt: skip
@@ -218,7 +218,7 @@ def _worded(text: str, names: Names) -> str:
     text = figures(spelled_out(re.sub(r"(?<![\d.,])(\d{1,3})(?:[\u00a0\u202f](?=\d{3}\b)| (?=000\b))", r"\1,", text)))  # "10 000 MB" is not 0 MB
     for pattern, put in names.same:
         text = pattern.sub(put, text)
-    return text
+    return re.sub(r"\b[Nn]on[- ]?([a-z]{3,}[ai]ble)\b", r"not \1", text)  # "non-refundable" is a denial like "not refundable"
 
 
 def numbers(text: str) -> set[str]:
@@ -535,7 +535,7 @@ MONEY_TALK = re.compile(r"\b(?:costs?|charge[ds]?|charging|bill(?:ed|ing|s)?|fee
 _EMPTY = stems("how many much the its this these those there here one any all more much also just will would does did been being way time when while because only even either both such some other still yet anything something thing them they their you your our get gets have has own")
 
 
-ALIKE = [(MONEY_TALK, "money"), (re.compile(r"\b(?:(?:un)?limit(?:s|ed)?|caps?|capped|ceilings?|quotas?|restrictions?)\b", re.I), "limit"), (re.compile(r"\b(?:buy\w*|bought|purchas\w*|order\w*|sell\w*|sold)\b", re.I), "buy"), (re.compile(r"\b(?:non-?)?(?:chang(?:e|es|ed|ing|eable)|configur\w*|adjust\w*)\b", re.I), "change")]
+ALIKE = [(MONEY_TALK, "money"), (re.compile(r"\b(?:(?:un)?limit(?:s|ed)?|caps?|capped|ceilings?|quotas?|restrictions?)\b", re.I), "limit"), (re.compile(r"\b(?:buy\w*|bought|purchas\w*|order\w*|sell\w*|sold)\b", re.I), "buy"), (re.compile(r"\b(?:recover|restor)", re.I), "restore"), (re.compile(r"\b(?:refund|reimburs)", re.I), "refund"), (re.compile(r"\b(?:non-?)?(?:chang(?:e|es|ed|ing|eable)|configur\w*|adjust\w*)\b", re.I), "change")]
 
 
 def _denied(text: str) -> set[str]:
@@ -543,12 +543,14 @@ def _denied(text: str) -> set[str]:
     return {next((put for pattern, put in ALIKE if pattern.search(w)), x) for w in re.findall(r"[a-z]{3,}", nameless(text).lower()) for x in stems(w)} - _EMPTY - {x[:-1] if x.endswith("s") else x for x in NO_SUBJECT} - stems("not never none neither nor without nothing nobody cannot longer")
 
 
+# "Refunds are not possible" denies refunds, and a line that calls something else impossible says nothing about them.
+POSSIBLE = stems("possible impossible available unavailable offered provided permitted allowed given granted supported included after before within")
 ALONE = "denies something that no statement denies"
 
 
 def denies_alone(answer: str, statements: list[list[Cell]], question: str = "") -> list[str]:
     """What the answer denies although no statement does. "The page no longer mentions a charge" does not mean that there is no charge: another page, or the invoice, may say otherwise."""
-    held = [(c, _denied(c.text) | _denied(c.column)) for row in statements for c in row if HOLDS_BACK.search(c.text)]
+    held = [(c, _denied(" ".join((c.text, c.column, c.label)))) for row in statements for c in row if HOLDS_BACK.search(c.text)]
     out = []
     clauses = re.split(r"(?<=[.!?;:]) |,? (?:while|whereas|but|although|though|and|so|therefore|thus|hence|meaning|(?:which|that) means)\b (?:that )?", answer)
     for clause, before in zip(clauses, ["", *clauses], strict=False):
@@ -559,10 +561,11 @@ def denies_alone(answer: str, statements: list[list[Cell]], question: str = "") 
             continue
         if re.search(r"\bnot(?: only| just|e\b)|\bno (?:more than|less than)\b|\bnot? matter\b|\bnot (?:more|less|fewer|over|above|(?:the |an? |on |from |by |in )?(?:\w+ )?(?:\d|(?:" + MONTHS + r")\b))", said, re.I):
             continue  # "no more than 5" is a limit, "not March 1" names the old day, and numbers and days are compared elsewhere
-        what = _denied(m[0]) | _denied(said[m.end():]) or _denied(said[: m.start()]) if len(said.split()) > 2 or undone else set()  # "Sorry, no." answers, and the next sentence says what
+        what, thing = _denied(m[0]) | _denied(said[m.end():]), _denied(said[: m.start()])
+        what = (what - POSSIBLE or thing or what) if len(said.split()) > 2 or undone else set()  # "Sorry, no." answers, and the next sentence says what
         if not what and m[0].lower() in ("none", "nothing"):  # "On-demand charges: none."
             what = _denied(before)
-        about = what | _denied(said[: m.start()])
+        about = what | thing
         if not what:
             continue
         enough = 1 if len(what) < 4 else 2
@@ -669,7 +672,7 @@ def _loose(answer: str, lines: list[str], question: str) -> list[str]:
     if len(answer.split()) > 110:
         out.append("the answer is longer than 110 words")
     rows = [cells(line) for line in lines]
-    return out + unsaid(said, given, rows, wording(question)) + denies_alone(said, rows, wording(question))
+    return out + unsaid(said, given, rows, wording(question)) + denies_alone(said, rows, wording(question)) + promises_alone(said, rows)
 
 
 def loosely(text: str) -> str:
@@ -1058,7 +1061,7 @@ ALREADY_GONE = re.compile(r"(?:^|(?<=[,.:;] )|\b(?:a|an|the|any|your|of|from|all
 def _denies(text: str, subject: re.Pattern) -> bool:
     """Does it deny this very thing? A refund is denied by any "not" beside it, and the rest only by one that stands right before the word."""
     text = re.sub(r"\bnot only\b", "", text)
-    return bool(NEGATES.search(text)) if subject is PROMISED[0] else bool(re.search(rf"{NEGATES.pattern}(?: [\w'-]+){{0,3}}? {subject.pattern}", text, re.I))
+    return bool(NEGATES.search(text) or re.search(r"\b(?:exclud\w*|impossible|unavailable|refused|rejected)\b", text, re.I)) if subject is PROMISED[0] else bool(re.search(rf"{NEGATES.pattern}(?: [\w'-]+){{0,3}}? {subject.pattern}", text, re.I))
 
 
 def _another_case(clause: str, cell: str) -> bool:
@@ -1067,12 +1070,33 @@ def _another_case(clause: str, cell: str) -> bool:
     return bool(m and not stems(m[1]) & stems(cell))
 
 
+def _clauses(answer: str) -> list[str]:
+    """The answer in pieces that promise or deny one thing, without a leading yes or no and without what it says is missing on the page."""
+    bare = re.sub(r"^(?:yes|no)\b(?:[,.:;!]+ ?| (?=(?:you|it|the|there|they|this|that|we|I)\b)|$)", "", wording(answer), flags=re.I)  # "No refunds are given" keeps its "no"
+    return [ALREADY_GONE.sub(" ", c) for c in CLAUSE.split(bare) if not LEFT_OUT.search(c)]
+
+
+def promises_alone(answer: str, statements: list[list[Cell]]) -> list[str]:
+    """What the answer promises about money or data although its own statements only deny it: "you can get a refund" beside "payments are not refundable".
+    A clause with a number or a condition may speak of the time or the case that the denial leaves open, and is compared elsewhere."""
+    out, there = [], [ALREADY_GONE.sub(" ", c.text) for row in statements for c in row]
+    for clause in _clauses(answer):
+        if VALUE.search(clause) or HOLDS_BACK.search(clause):
+            continue
+        for subject in PROMISED:
+            about = [text for text in there if subject.search(text)] if subject.search(clause) else []
+            if about and all(_denies(text, subject) and not _another_case(clause, text) for text in about):
+                out.append(f'"{clause.strip()}" promises what a statement denies: "{about[0].strip()}"')
+                break
+    return out
+
+
 def against(answer: str, lines: list[str], question: str = "", names: Names | None = None) -> list[int]:
     """The lines that deny what the answer promises about money or data, or promise what it denies: "you get a full refund" beside "the unused portion is not refundable".
     That settles nothing by itself, because the two may speak of different cases. But a person has to see it first."""
     token = NAMES.set(names or Names())
     try:
-        clauses, out = [ALREADY_GONE.sub(" ", c) for c in CLAUSE.split(re.sub(r"^(?:yes|no)\b[,.:;!]? ?", "", wording(answer), flags=re.I)) if not LEFT_OUT.search(c)], []
+        clauses, out = _clauses(answer), []
         for i, line in enumerate(lines):
             for cell in (ALREADY_GONE.sub(" ", c.text) for c in cells(line)):
                 for subject in PROMISED:  # a price or an access rule is denied in too many ways to be read off two sentences
