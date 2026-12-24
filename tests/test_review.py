@@ -68,3 +68,15 @@ def test_the_measuring_script_gives_the_second_model_what_the_program_knows(monk
     found = cases([{"id": "a", "verdict": "UNFIT", "second_model": "yes"}, {"id": "b", "verdict": None}], [kept, kept | {"id": "b"}])
     assert [c["id"] for c in found] == ["a"] and found[0]["answer"]["less"] == ["streaming"] and found[0]["answer"]["changed"] == ["`k` was 5 and is now 2"]
     assert table(found, "said_before").splitlines()[-1].split() == ["UNFIT", "1"]
+
+
+def test_a_short_line_is_evidence_and_a_common_word_is_not():
+    text = "Use it so.\n\n- Install first: `pip install a`\n- Changed: `k` was 5 and is now 3.\nprint(index.search(q, k=3))"
+    assert stands_in("k=3", text) and stands_in("- Install first: `pip install a`\n- Changed: `k` was 5 and is now 3.", text) and stands_in("Line 5: print(index.search(q, k=3))", text)
+    assert not stands_in("print", text) and not stands_in("k=4", text)
+
+
+def test_a_yes_with_its_line_counts_without_a_reason():
+    marks = second.Marks(points=[second.Point(point="p", quote="print(result, 30)", seen="s", met=True)], verdict="send", **{n: second.Found(quote="print(result, 30)", yes=n == "made_up") for n in ASKED})
+    got = second.weighed(marks, ANSWER["code"], ANSWER["code"])
+    assert got.does_the_job == "no" and "did not say which" in got.problems[0]

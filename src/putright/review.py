@@ -36,7 +36,8 @@ First mark every point under <a_good_answer_must>, one by one. Copy into `quote`
 stand there. If you cannot copy one, the point is not met.
 
 Then answer the closed questions. Go through <code_side_by_side> line by line for them: `-` is only in the old code, `+` only in the new. For each question:
-- quote: the line or sentence that shows the fault, copied exactly from the new answer, the output, or the old code. Leave it empty if there is no fault.
+- quote: the line or sentence that shows the fault, copied exactly from the new answer, the output, or the old code. If something is missing, copy the person's own
+  words or the line of the old code that ask for it. Leave it empty if there is no fault.
 - why: one short sentence that names the fault, what it means for the person, and what would put it right.
 - yes: true only if there is such a fault. The quote comes first: without one, the answer is no.
 What the message tells the person openly is no fault. The sentences on how the code was tested, what to install and what the person must
@@ -109,7 +110,8 @@ class Review(BaseModel):
 
 
 def _told(found: Found) -> str:
-    return found.why.strip() + (f' It says: "{found.quote.strip()[:160]}"' if found.quote.strip() else "")
+    why = found.why.strip() or "The second model sees a fault here and did not say which."
+    return why + (f' It says: "{found.quote.strip()[:160]}"' if found.quote.strip() else "")
 
 
 def _plain(text: str) -> str:
@@ -117,15 +119,17 @@ def _plain(text: str) -> str:
 
 
 def stands_in(quote: str, material: str) -> bool:
-    """Is this copied, or made up? Quotation marks, line ends and a leading + or - do not matter, and "..." may stand for a part left out."""
-    parts = [p for p in (_plain(re.sub(r"(?m)^\s*[-+]\s", "", x)) for x in re.split(r"\.\.\.|…", quote)) if len(p) > 3]
-    return bool(parts) and all(p in _plain(material) for p in parts)
+    """Is this copied, or made up? Quotation marks, line ends, a leading + or - and a line number do not matter, and "..." may stand for a part left out.
+    One common word shows nothing, and `k=3` does."""
+    lines = [_plain(re.sub(r"^\s*(?:[-+]\s|(?:line\s+)?\d+\s*[:|]\s)", "", line, flags=re.I)) for part in re.split(r"\.\.\.|…", quote) for line in part.splitlines()]
+    there = _plain(material)
+    return any(len(x) > 7 or re.search(r"\w[^\w\s]|[^\w\s]\w|\d", x) for x in lines) and all(x in there for x in lines if x)
 
 
 def weighed(marks: BaseModel, answer: str, material: str) -> Review:
     """Nothing counts without its evidence. A point is met only if the words that meet it stand in the new answer, and a fault blocks only if its line can be shown."""
     points = [p if not p.met or stands_in(p.quote, answer) else p.model_copy(update={"met": False, "seen": f"The second model says it is met, and could not show where. {p.seen}"}) for p in marks.points]
-    found = {name: f for name in ASKED if (f := getattr(marks, name)).yes and f.why.strip()}
+    found = {name: f for name in ASKED if (f := getattr(marks, name)).yes}
     return Review(points=points, found=found, unproven=[n for n, f in found.items() if not stands_in(f.quote, material)], verdict=marks.verdict)
 
 
