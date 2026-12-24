@@ -296,7 +296,7 @@ class _Reading:
 
     def problems(self) -> tuple[str, ...]:
         kept = {name: f"Its copy of {date.fromisoformat(day).day} {date.fromisoformat(day):%B %Y} is kept" for name, day in self.kept.items()}
-        gone = ", and answers are still held against it. If the page is gone for good, take it out of service.json"
+        gone = ", and answers are still held against it. If the page is gone for good, take it out of service.json, and the next version is made without it"
         return tuple(f"{name}: {why} {kept.get(name, 'There is no older copy of it')}{gone if name in kept and GONE.search(why) else ''}." for name, why in self.failed.items())
 
 

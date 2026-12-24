@@ -468,7 +468,7 @@ def test_a_page_that_is_gone_for_good_says_what_to_do(folder):
             raise NoPage("The page answered with 404. There is no page at this address.")
         return PRICES
 
-    assert look(folder, TODAY, get).problems == ("limits.md: The page answered with 404. There is no page at this address. Its copy of 5 January 2026 is kept, and answers are still held against it. If the page is gone for good, take it out of service.json.",)
+    assert look(folder, TODAY, get).problems == ("limits.md: The page answered with 404. There is no page at this address. Its copy of 5 January 2026 is kept, and answers are still held against it. If the page is gone for good, take it out of service.json, and the next version is made without it.",)
 
 
 def test_no_letter_names_a_day_on_which_the_page_was_down(folder, monkeypatch):
