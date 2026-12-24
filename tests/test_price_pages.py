@@ -1,6 +1,7 @@
 """Pages with prices, built the way real pricing pages are built. All companies, plans and prices here are made up.
 
 What is tested is what somebody would answer a customer with: each line alone must say what is meant, and no amount may get lost."""
+import random
 from pathlib import Path
 
 import pytest
@@ -80,6 +81,44 @@ READ = {
 }
 
 
+TICK, DASH, OWN_ICON = '<svg><path d="M20 6 9 17l-5-5"/></svg>', '<svg><path d="M5 12h14"/></svg>', '<img src="/i/7f3a.svg">'
+plans = lambda *cards: "<div class='plans'>" + "".join(f"<div class='plan'>{card}</div>" for card in cards) + "</div>"  # noqa: E731
+compare = lambda *rows: "<table><thead><tr><th></th><th>Free</th><th>Pro</th></tr></thead><tbody>" + "".join(f"<tr><td>{'</td><td>'.join(row)}</td></tr>" for row in rows) + "</tbody></table>"  # noqa: E731
+
+MORE = {  # {what is odd about it: (the page, lines it must give, words that no line may hold)}
+    "a plan called Free in the names of the columns": (compare(("Seats", "1", "10 a day")), {"Seats. Free: 1. Pro: 10 a day."}, ()),
+    "a tick is told from its place": (compare(("Export", "", TICK), ("API", "—", TICK)), {"Export. Pro: included.", "API. Free: —. Pro: included."}, ()),
+    "an icon that may as well mean no": (compare(("Export", OWN_ICON, "10 a day"), ("API", OWN_ICON, "Yes")), {"Export. Pro: 10 a day."}, ("included",)),
+    "a dash is no tick": (compare(("Export", DASH, "10 a day"), ("API", DASH, "")), {"Export. Pro: 10 a day."}, ("included",)),
+    "an icon that says more than yes or no": (
+        compare(("Seats", "3", '<svg aria-label="No limit"></svg>'), ("API", '<img alt="Available as an add-on" src="a">', '<img alt="Check mark icon" src="b">'), ("Logs", '<img alt="Not available" src="a">', '<img alt="No extra charge" src="b">')),
+        {"Seats. Free: 3. Pro: No limit.", "API. Free: Available as an add-on. Pro: included.", "Logs. Free: not included. Pro: No extra charge."}, ()),
+    "the only price is called regular": (plans("<h3>Basic</h3><p class='price__regular'>$20</p><p>per month</p>", "<h3>Pro</h3><p class='regular-price'>$40</p><p>per month</p>"), {"Basic: $20 per month", "Pro: $40 per month"}, ()),
+    "the price before a sale": (plans("<h3>Basic</h3><span class='original-price'>$20</span><span>$15</span>", "<h3>Pro</h3><span>$30</span><span class='was-price'>$40</span>"), {"Basic: $15", "Pro: $30"}, ("$20", "$40")),
+    "a feature with a line through it": (
+        plans("<h3>Free</h3><p>$0</p><ul><li><span class='line-through'>Single sign-on for all</span></li><li class='line-through'>Audit log</li><li><span class='line-through'>10 GB</span> 20 GB of storage</li></ul>", "<h3>Pro</h3><p>$9 per month</p><ul><li>Single sign-on for all</li></ul>"),
+        {"Free: Not included: Single sign-on for all", "Free: Not included: Audit log", "Free: 20 GB of storage", "Pro: Single sign-on for all"}, ("Free: Single", "10 GB")),
+    "a grey feature in boxes of its own": (
+        plans("<h3>Free</h3><p>$0</p><div class='item greyed_out' aria-disabled='true'><div><svg></svg></div><div><div class='greyed_out'>Workflow builder for teams</div></div></div>", "<h3>Pro</h3><p>$9 per month</p><p>Unlimited workflows for teams</p>"),
+        {"Free: Not included: Workflow builder for teams"}, ("Free: Workflow", "Not included: Not")),
+    "a price for each period in one cell": ("<table><tr><th>Plan</th><th>By the month / by the year</th></tr><tr><td>Pro</td><td>$25<br>$20</td></tr></table>", {"Plan: Pro. By the month / by the year: $25; $20."}, ()),
+    "three steps of a price": ("<p>Each export costs $5 $3 $1 on the first, second and third step.</p>", {"Each export costs $5 $3 $1 on the first, second and third step."}, ()),
+    "one price told in two ways": (plans(*(f"<h3>{n}</h3><p class='price-monthly'>${p}/mo</p><p class='price-yearly'>${12 * p} billed yearly</p>" for n, p in (("Solo", 10), ("Firm", 20)))), {"Solo: $10/mo", "Solo: $120 billed yearly", "Firm: $20/mo"}, ("billed monthly",)),
+    "a panel that waits behind the switch": (
+        "<div role='tablist'><button role='tab' aria-selected='true'>Monthly</button><button role='tab' aria-selected='false'>Yearly</button></div>"
+        + "".join(f"<div{hidden}>{plans(f'<h3>Solo</h3><p>${a} per month</p>', f'<h3>Firm</h3><p>${b} per month</p>')}</div>" for hidden, a, b in (("", 10, 20), (" hidden", 8, 16))),
+        {'Solo: $10 per month, with "Monthly" chosen', 'Solo: $8 per month, with "Yearly" chosen', 'Firm: $16 per month, with "Yearly" chosen'}, ()),
+    "a box without a name between two plans": (plans("<h3>Free</h3><p>$0</p>", "<p>One more seat</p><p>$4 per month</p>", "<h3>Pro</h3><p>$9 per month</p>"), {"Free: $0", "One more seat: $4 per month", "Pro: $9 per month"}, ("Free: One",)),
+    "a name between the price and a number": (plans(*(f"<span class='v'>{p}</span><span class='n'>{n}</span><span class='d'>{d}</span>" for p, n, d in (("$5", "Starter", "1 site"), ("$15", "Growth", "5 sites")))), {"Starter: $5", "Starter: 1 site", "Growth: $15", "Growth: 5 sites"}, ()),
+    "words and numbers in spans of their own": ("<div><span>API calls</span><span>1,000</span></div><div><span>10</span><span>users</span></div><div><span>$9</span><span>a month</span></div>", {"API calls 1,000", "10 users", "$9 a month"}, ()),
+    "cents in small raised digits": (plans("<h3>Basic</h3><p>$19<sup>99</sup> per month</p>", "<h3>Pro</h3><p>$29<sup>2</sup> per month</p>"), {"Basic: $19.99 per month", "Pro: $29 per month"}, ()),
+    "a price as a heading": (plans("<h3>Basic</h3><h2>$5</h2><p>per month</p>", "<h3>Pro</h3><h2>$15</h2><p>per month</p>"), {"Basic: $5 per month", "Pro: $15 per month"}, ()),
+    "answers under their questions": ("<details><summary>How much is the Pro plan?</summary><p>$12.</p></details><details><summary>Is there a limit?</summary><p>No, there is none.</p></details>", {"How much is the Pro plan?: $12.", "Is there a limit?: No, there is none."}, ()),
+    "tables with a name": ("".join(f"<table><caption>{n}</caption><tr><th>What</th><th>How many</th></tr><tr><td>Seats</td><td>{s}</td></tr></table>" for n, s in (("Free plan", 3), ("Paid plan", 30))), {"Free plan: What: Seats. How many: 3.", "Paid plan: What: Seats. How many: 30."}, ()),
+    "a box for each column": ("<div>" + "".join(f"<div class='col'>{''.join(f'<p>{x}</p>' for x in c)}</div>" for c in (("What", "Seats", "Storage"), ("Free", "3", "1 GB"), ("Pro", "10", "50 GB"))) + "</div>", set(), ("Storage: Free",)),
+}
+
+
 def lines(html: str) -> list[str]:
     return [f"{s.under.removeprefix('Prices / ')}: {s.text}" for s in _cut(markdown(HEAD + html + END), Path())]
 
@@ -94,3 +133,39 @@ def test_every_price_says_what_it_is_for(kind):
 def test_no_amount_of_a_price_page_is_lost(kind):
     count = counted(markdown(HEAD + READ[kind][0] + END))
     assert count.seen and count.lost == (), count
+
+
+@pytest.mark.parametrize("kind", MORE)
+def test_no_line_says_what_the_page_does_not(kind):
+    """A price under the wrong plan, or "included" where the page says no, would go out to a customer."""
+    page, wanted, never = MORE[kind]
+    found = lines(page)
+    whole = {line.removeprefix("Prices: ") for line in found} | set(found)
+    assert wanted <= whole and not [line for line in whole for words in never if words in line], "\n".join(found)
+
+
+def test_what_was_taken_for_an_old_price_is_named():
+    count = counted(markdown(HEAD + MORE["the price before a sale"][0] + END))
+    assert str(count) == "amounts seen: 2, kept: 2. Taken for prices from before a sale, and left out: $20, $40"
+
+
+def test_every_plan_keeps_its_own_numbers_on_300_made_up_pages():
+    """The same prices and limits as a table, as boxes and as sections. The truth of each page is known, for the test has written it."""
+    dice = random.Random(7)
+    parts = [lambda p: f"<b>{p}</b>", lambda p: f"<span>$</span><span>{p[1:]}</span>", lambda p: f"<sup>$</sup>{p[1:]}", lambda p: p]
+    for _ in range(300):
+        names = dice.sample(["Free", "Basic", "Pro", "Team", "Unlimited", "Open Source"], dice.randint(2, 4))
+        has = {n: (f"${dice.choice(['0', '7.50', '12', '49', '1,200'])}", dice.choice(["per month", "/mo", "per seat", "a month"])) for n in names}
+        limits = {what: {n: dice.choice(["3", "10", "1,000", "Unlimited", "5 GB"]) for n in names} for what in dice.sample(["Seats", "Projects", "Storage", "API calls"], dice.randint(1, 3))}
+        shape = dice.choice(["table", "div", "section", "li"])
+        if shape == "table":
+            rows = [["What", *names], ["Price", *(" ".join(has[n]) for n in names)], *([what, *(of[n] for n in names)] for what, of in limits.items())]
+            page = "<table><thead><tr>" + "".join(f"<th>{c}</th>" for c in rows[0]) + "</tr></thead><tbody>" + "".join("<tr>" + "".join(f"<td>{c}</td>" for c in row) + "</tr>" for row in rows[1:]) + "</tbody></table>"
+            wanted = {f"What: {row[0]}. " + " ".join(f"{n}: {c}." for n, c in zip(names, row[1:], strict=True)) for row in rows[1:]}
+        else:
+            name = {"div": "<h3>{}</h3>", "section": "<h2>{}</h2>", "li": "<p class='name'>{}</p>"}[shape]
+            boxes = [f"<{shape} class='plan'>{name.format(n)}<p>{dice.choice(parts)(has[n][0])} {has[n][1]}</p><ul>" + "".join(f"<li>{what}: {of[n]}</li>" for what, of in limits.items()) + f"</ul><a class='btn' href='/'>Get started</a></{shape}>" for n in names]
+            page = f"<{'ul' if shape == 'li' else 'div'}>{''.join(boxes)}</{'ul' if shape == 'li' else 'div'}>"
+            wanted = {f"{n}: {' '.join(has[n])}" for n in names} | {f"{n}: {what}: {of[n]}" for what, of in limits.items() for n in names}
+        found = {line.removeprefix("Prices: ") for line in lines(page)}
+        assert found == wanted, f"{page}\n{found ^ wanted}"

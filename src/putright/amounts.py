@@ -24,7 +24,7 @@ LEADS = re.compile(r"(?i)(?:from|starting (?:at|from)|starts (?:at|from)|as low 
 PERIOD = re.compile(r"(?i)(?:(?:pay|bill|billed|paid|billing|prices?):? )?(?:annual(?:ly)?|yearly|monthly|(?:by|per|every) (?:the )?(?:month|year))(?: (?:billing|payments?|plan|prices?))?(?: only)?$")
 ASKS = re.compile(r"(?i)(?:get|start|try|buy|contact|continue|go|switch|learn|sign|select|choose|see|view|compare|talk|request|book|download|upgrade|subscribe|explore|read|join|show|add to)\b[^\d]*$")  # the words of a button
 PART = re.compile(rf"(?:(?:US|CA|AU|NZ|HK|SG|[ACRS])?[{SIGNS}]|{NUMBER}|/ ?\w+(?: ?/ ?\w+)*)$")  # a part of a price that a page keeps in a block of its own
-OLD = re.compile(rf"({SIGN})({NUMBER}) ?(?=\1({NUMBER}))")
+ROW = re.compile(rf"({SIGN}){NUMBER}(?: ?\1{NUMBER})+")  # prices with nothing between them
 
 SHORT, NAME, OWN_WORDS = 10, 4, 8  # words: the longest block that may be joined with others, a label, and a block that says enough to be the label of a price
 
@@ -35,9 +35,25 @@ def value(number: str) -> float:
     return float(f"{re.sub(r'[^0-9]', '', whole)}.{part}")
 
 
+def worth(text: str) -> float:
+    """The first price in a text, as a number."""
+    return value(re.search(NUMBER, MONEY.search(tidy(" ".join(text.split())))[0])[0])
+
+
+def are_cents(raised: str, before: str) -> bool:
+    """Two raised digits right behind a whole price, as many shops write $19.99. One digit, or two behind other words, is a footnote mark."""
+    return bool(re.fullmatch(r"\d\d", raised.strip()) and re.search(rf"[{SIGNS}] ?\d[\d,]*$", before))
+
+
 def old_prices(text: str) -> list[str]:
-    """Two prices with nothing between them, the first one higher: that is the old price beside the new one, whose line through it is a matter of style."""
-    return [m[1] + m[2] for m in OLD.finditer(text) if value(m[2]) > value(m[3])]
+    """Two prices with nothing between them, the first one higher: that is the old price beside the new one, whose line through it is a matter of style.
+    Three of them are the steps of a price list, and each one holds."""
+    return [old for row in ROW.finditer(text) if (old := _old(row))]
+
+
+def _old(row: re.Match) -> str:
+    prices = re.findall(NUMBER, row[0])
+    return row[1] + prices[0] if len(prices) == 2 and value(prices[0]) > value(prices[1]) else ""
 
 
 def tidy(text: str) -> str:
@@ -52,7 +68,7 @@ def tidy(text: str) -> str:
     text = re.sub(r"(?<=\d%)(?=[a-z]{2})", " ", text)
     if MONEY.search(text):
         text = re.sub(r"\b(monthly|annually|yearly|month|year)(?=[A-Z][a-z])", r"\1 ", text)  # "$19 a month, billed annuallyFor small teams"
-    return OLD.sub(lambda m: "" if value(m[2]) > value(m[3]) else f"{m[1]}{m[2]} ", text)
+    return ROW.sub(lambda row: " ".join(row[1] + price for price in re.findall(NUMBER, row[0])[1 if _old(row) else 0 :]), text)
 
 
 def amounts(texts: str | Iterable[str]) -> dict[str, str]:
@@ -89,13 +105,13 @@ def lines(blocks: list[str], period: str = "", every: bool = False, label_words:
         return [("; ".join(b for b, k in zip(blocks, kinds, strict=True) if k not in ("ask", "period")), True)], period
     told = [k for k in kinds if k in ("label", "price", "count")]
     behind = bool(told) and told[0] != "label" and told.count("label") >= (2 if "price" in told else 1)  # "500", "seats", "10 GB", "storage"
-    label, at = "", 0
+    label, at, whole = "", 0, False  # whole: the label says enough on its own, so only a price may be about it. "1,000 API calls" is no name for "10 users"
     while at < len(blocks):
         block, kind, at = blocks[at], kinds[at], at + 1
         if kind == "period":
             period = block
         elif kind in ("price", "count"):
-            more = []
+            more, label = [], "" if whole and kind == "count" else label
             while at < len(blocks) and kinds[at] in ("more", "period"):
                 more, at = [*more, blocks[at]], at + 1
             if behind and at < len(blocks) and kinds[at] == "label":
@@ -108,6 +124,7 @@ def lines(blocks: list[str], period: str = "", every: bool = False, label_words:
             label = ""
         else:
             label = block if kind == "label" and len(block.split()) <= label_words or kind == "own" and "%" not in block else ""
+            whole = kind == "own"
             if every or len(block.split()) > 2 or kind == "own" and re.search(r"[a-zA-Z]", block):
                 found.append((block, kind == "own"))
     return found, period

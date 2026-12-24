@@ -12,11 +12,13 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 
-from .amounts import ASKS, MONEY, NAME, SIGNS, amounts, kind_of, lines, old_prices, tidy
+from .amounts import ASKS, MONEY, NAME, SIGNS, amounts, are_cents, kind_of, lines, old_prices, tidy, worth
 
 EMPTY = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
 BLOCKS = {"p", "div", "section", "ul", "ol", "li", "table", "tr", "td", "th", "thead", "tbody", "tfoot", "caption", "blockquote", "figure", "main", "article", "aside", "header", "footer", "details", "summary",
           "dl", "dt", "dd", "pre", "form", "fieldset", "legend", "label", "nav", "h1", "h2", "h3", "h4", "h5", "h6"}  # fmt: skip
+IN_A_TABLE = {"table", "thead", "tbody", "tfoot", "tr", "td", "th", "caption"}
+ENDS_A_PRICE = IN_A_TABLE | {"li", "main", "section", "article", "header", "footer", "aside", "nav"}
 PIECES = {"li", "tr", "td", "p", "table", "section", "h1", "h2", "h3", "h4", "h5", "h6"}  # what stands in two of these is not one text
 UNSEEN = {"script", "style", "template", "noscript", "iframe", "head", "svg", "select", "textarea", "datalist", "object", "video", "audio"}
 ENDS = {  # {opening tag: (what it closes, up to where)}
@@ -25,19 +27,26 @@ ENDS = {  # {opening tag: (what it closes, up to where)}
 }  # fmt: skip
 MAY_BE_CARDS = {"div", "li", "section", "article", "aside", "header", "footer", "main", "figure", "blockquote", "details", "dl", "form", "fieldset", "label", "a"}
 ROLES = {"table": "table", "grid": "table", "treegrid": "table", "row": "tr", "cell": "td", "gridcell": "td", "columnheader": "th", "rowheader": "th"}
-STRUCK = re.compile(  # the names that sites give to a price with a line through it
-    r"(?i)(?:^|[\s_-])(?:strike(?:d|out|through|price)?|striked|line-through|crossed(?:-?out)?"
-    r"|(?:old|was|before|original|regular|compare-at)[_-]?price|price[_-]{1,2}(?:old|was|before|original|regular|compare))(?=$|[\s_-])")  # fmt: skip
+STRUCK = re.compile(r"(?i)(?:^|[\s_-])(?:strike(?:d|out|through|price)?|striked|line-through|crossed(?:-?out)?)(?=$|[\s_-])")  # the names that sites give to words with a line through them
+PRICE_BEFORE = re.compile(  # and to the price before a sale. Shops use "regular-price" for the only price as well, so it is an old one only beside a lower one
+    r"(?i)(?:^|[\s_-])(?:(?:old|was|before|original|regular|compare-at)[_-]?price|price[_-]{1,2}(?:old|was|before|original|regular|compare))(?=$|[\s_-])")  # fmt: skip
 COOKIES = re.compile(r"(?i)cookie|consent|gdpr|onetrust")
 GREY = re.compile(r"(?i)(?:^|[\s_-])(?:greyed|grayed|disabled|excluded|unavailable|not-included|is-off|crossed)(?=$|[\s_-])")
-YES = re.compile(r"(?i)\b(?:check(?:mark|ed)?|tick|yes|true|included|available|supported)\b")  # what the label of an icon says
-NO = re.compile(r"(?i)\b(?:cross|close|x|no|not|false|minus|dash|excluded|unavailable|none|missing|unsupported)\b")
+YES = {"check", "checkmark", "checked", "tick", "yes", "true", "included", "available", "supported"}  # what the label of an icon says
+NO = {"cross", "close", "x", "no", "not", "false", "minus", "dash", "excluded", "unavailable", "none", "missing", "unsupported"}
+NO_WORDS = {"icon", "mark", "sign", "symbol", "circle", "green", "red", "grey", "gray", "blue", "black", "white", "a", "is", "this", "feature"}  # these say nothing beside them
+SAYS_YES = re.compile(r"(?i)\W*(?:yes|included|full|unlimited|[\u2713\u2714\u2705])\b.*|\W*[\u2713\u2714\u2705]\W*")  # words for a yes in the cell of a table
+SAYS_NO = re.compile(r"(?i)[-\u2013\u2014\u2715\u2717\u2718\u00d7]|no|none|n/a|not (?:included|available)")
+STROKE = r"\s*[Mm]\s*-?[\d.]+[\s,]*-?[\d.]+\s*[LlHhVv]?\s*-?[\d.]+(?:[\s,]*-?[\d.]+)?\s*[Zz]?"
+STRAIGHT = re.compile(rf"(?:{STROKE})+\s*")  # a dash or a cross is drawn with straight strokes, each on its own. A tick has a corner
 YES_MARK = re.compile(r"(?i)(?:^|[\s_#/.-])(?:check(?:mark|ed)?|tick|yes|included)(?=$|[\s_.-])")  # what its name in the code says
 NO_MARK = re.compile(
     r"(?i)(?:^|[\s_#/.-])(?:cross|close|x-?mark|times|minus|dash|excluded|unavailable|not-included)(?=$|[\s_.-])"
     r"|(?:icon|lucide|fa|feather|bi)-x(?=$|[\s_-])|(?:^|\s)x-icon")  # fmt: skip
+PRAISE = re.compile(r"(?i)(?:most popular|popular|recommended|best (?:value|deal|choice))$")  # is never the heading of anything
 BADGE = re.compile(r"(?i)(?:most popular|popular|recommended|best (?:value|deal|choice)|limited[- ]time.*|save .*|.*% off|new|beta|sale|current plan)$")
 YEARLY, MONTHLY = re.compile(r"(?i)(?:^|[^a-z])(?:annual(?:ly)?|year(?:ly)?)(?:$|[^a-z])"), re.compile(r"(?i)(?:^|[^a-z])month(?:ly)?(?:$|[^a-z])")
+DRAWN_AS_NO = "a dash or a cross"
 SMALL, LINE, CARD = 300, 12, 600  # letters of a box whose text is kept, words of a box that may be one line, and words of a card
 FEW_WORDS, NOTHING = 80, 12  # a page with fewer may be nothing but a form or a notice, and one with less than 12 says nothing
 ELSEWHERE = "Look for the same text in the documentation of the service, or for a version of the page in Markdown."
@@ -294,8 +303,10 @@ class _Shape:
                 if last and value and not still and (closed or opened) and not last[-1].isspace() and not value[0].isspace():
                     whole, next_one = last.strip(), value.strip()
                     two = closed and opened and re.search(r"[a-z\d+%)]$", whole) and re.match(rf"[A-Z{SIGNS}]", next_one)
+                    two = two or closed and opened and (re.search(r"[a-z)]{2}$", whole) and next_one[:1].isdigit() or MONEY.fullmatch(whole) and re.match(r"\d.* ", next_one))  # "Seats" "3" and "$5" "1 site"
                     amount = closed and (MONEY.fullmatch(whole) or kind_of(whole) == "count" and not whole.isdigit())
-                    if two or opened and BADGE.match(next_one) or amount and re.match(r"[a-z]{2}", next_one):
+                    counted = closed and opened and re.search(r"\d$", whole) and re.match(r"(?:[a-z]{3}|[KMGT]i?B\b)", next_one)  # "10" "users", and not "1" "st"
+                    if two or counted or opened and BADGE.match(next_one) or amount and re.match(r"[a-z]{2}|an? ", next_one):
                         self.add(i, ("text", " ", None))
                 last, closed, opened = value or last, False, False
             else:
@@ -305,24 +316,47 @@ class _Shape:
                     last = ""
 
     def struck(self) -> None:
+        """Words with a line through them no longer hold. A feature that is struck out in the list of a plan stays, because it says what the plan does not have."""
         for box in self.left():
-            classes = " ".join(c for c in box.has.get("class", "").split() if ":" not in c)  # "hover:line-through" is not struck out now
-            line_through = box.tag in ("s", "del", "strike") or STRUCK.search(classes) or "line-through" in box.has.get("style", "")
-            if line_through and box.text and box.prices and len(box.text.split()) <= 6:
+            if not box.text or not box.text.strip() or not (_struck(box) or self.is_old_price(box)):
+                continue
+            item = box if box.tag == "li" else box.within("li")
+            feature = item and not box.prices and item.text == box.text and box.tag not in ("s", "del", "strike")
+            if not feature and len(box.text.split()) <= (6 if box.prices else LINE):
                 self.gone.add(box)
                 self.old += [m[0].strip() for m in MONEY.finditer(tidy(" ".join(box.text.split())))]
+
+    def is_old_price(self, box: Box) -> bool:
+        """A price with such a name is an old one only if a lower price stands right before or behind it, with no other plan in between."""
+        if box.prices != 1 or not PRICE_BEFORE.search(_classes(box)):
+            return False
+        own = MONEY.search(tidy(" ".join(box.text.split())))[0]
+        for places, leaves in ((range(box.end + 1, len(self.events)), "close"), (range(box.start - 1, -1, -1), "open")):
+            said, out = "", 0  # the words up to the other price, and how many boxes we have left on the way
+            for i in places:
+                kind, tag, _ = self.events[i]
+                out += (kind == leaves) - (kind != leaves) if kind != "text" and tag not in EMPTY else 0
+                if kind != "text" and (tag in ENDS_A_PRICE or re.fullmatch(r"h[1-6]", tag)) or out > 3 or len(said.split()) > NAME:
+                    break
+                said = f"{said} {tag}" if kind == "text" and leaves == "close" else f"{tag} {said}" if kind == "text" else said
+                if other := MONEY.search(tidy(" ".join(said.split()))):
+                    if old_prices(own + other[0]):
+                        return True
+                    break
+        return False
 
     def badges(self) -> None:
         """ "Most popular" beside the name of a plan is no part of its name, and may stand beside another one tomorrow."""
         for box in self.left():
             if box.text and BADGE.match(" ".join(box.text.split())):
                 name = next((b for b in (box.above, box.above and box.above.above, box.within("th")) if b and (b.tag == "th" or re.fullmatch(r"h[1-6]", b.tag))), None)
-                if name and name.words > box.words:
+                if name and name.words > box.words or re.fullmatch(r"h[1-6]", box.tag) and PRAISE.match(" ".join(box.text.split())):
                     self.gone.add(box)
 
     def icons(self) -> None:
         """A tick in a table is an answer: included. So is a feature that a card shows in grey: not included."""
         unnamed: dict[Box | None, list[tuple[Box, str]]] = {}
+        done = -1  # up to where the last feature goes that is left out
         for box in self.left():
             cell = box.tag in ("td", "th") or ROLES.get(box.has.get("role", "")) in ("td", "th")
             if cell and box.text is not None and not box.text.strip():
@@ -334,12 +368,35 @@ class _Shape:
                     while table and table.tag != "table" and ROLES.get(table.has.get("role", "")) != "table":
                         table = table.above
                     unnamed.setdefault(table, []).append((box, look))
-            elif box.text and not cell and self.is_grey(box):
-                self.add(box.start + 1, ("text", "Not included: ", None))
-        for cells in unnamed.values():
-            if len({look for _, look in cells}) == 1:  # two kinds of icon without a name could be a tick and a cross, and nobody can tell which is which
+            elif box.text and not cell and box.start > done and self.is_grey(box):
+                self.left_out(box)
+                done = box.end
+        for table, cells in unnamed.items():
+            if len({look for _, look in cells}) == 1 and self.is_tick(table):  # two kinds of icon without a name could be a tick and a cross, and nobody can tell which is which
                 for box, _ in cells:
                     self.add(box.start + 1, ("text", "included", None))
+
+    def is_tick(self, table: Box | None) -> bool:
+        """Does the one icon without a name in this table mean yes? Only if the table says no in another way, with a dash or an empty cell, and never says yes in another way.
+        Else it may as well be the sign for no, and "included" would be the opposite of what the page says."""
+        no = False
+        for box in _in(table) if table else ():
+            if box.tag not in ("td", "th") and ROLES.get(box.has.get("role", "")) not in ("td", "th") or box.text is None:
+                continue
+            said, (named, look) = box.text.strip(), self.icon(box)
+            if SAYS_YES.fullmatch(said) or not said and named or look == DRAWN_AS_NO:
+                return False
+            no = no or bool(SAYS_NO.fullmatch(said)) or not said and not look and box.tag == "td" and box.above.tag == "tr" and any(b.text and b.text.strip() for b in box.above.inside if isinstance(b, Box))
+        return no
+
+    def left_out(self, box: Box) -> None:
+        """All of it is one line, for its second half alone would say that the plan has it."""
+        for inner in _in(box):
+            if inner.tag in BLOCKS:
+                self.rename(inner, "span")
+                self.add(inner.start, ("text", " ", None))
+        first = next(i for i in range(box.start, box.end + 1) if self.events[i][0] == "text" and self.events[i][1].strip())
+        self.add(first, ("text", "Not included: ", None))
 
     def is_grey(self, box: Box) -> bool:
         """Is this a feature that is shown as left out? A switch in grey is off, which is another matter."""
@@ -347,11 +404,13 @@ class _Shape:
             return False
         if box.tag in ("a", "button", "label") or box.within("label", "button", "fieldset"):
             return False
-        return box.has.get("aria-disabled") == "true" or bool(GREY.search(box.has.get("class", ""))) or box.tag == "li" and self.icon(box)[0] == "not included"
+        if box.tag == "li" and (self.icon(box)[0] == "not included" or any(_struck(b) and b.text == box.text for b in _in(box))):
+            return True
+        return box.has.get("aria-disabled") == "true" or bool(GREY.search(box.has.get("class", ""))) or box.tag == "li" and _struck(box)
 
     def icon(self, box: Box) -> tuple[str, str]:
         """What an icon in this box says, and how it looks if it says nothing."""
-        look = ""
+        look, strokes = "", []
         for i in range(box.start, box.end + 1):
             kind, tag, attrs = self.events[i]
             if kind != "open" or tag not in ("svg", "img", "i", "use", "span", "div", "title"):
@@ -359,14 +418,18 @@ class _Shape:
             has = {k: v or "" for k, v in attrs}
             label = has.get("aria-label") or has.get("alt") or has.get("title") or (self.events[i + 1][1] if tag == "title" and self.events[i + 1][0] == "text" else "")
             marks = " ".join(has.get(k, "") for k in ("class", "data-icon", "data-testid", "href", "xlink:href", "src"))
-            if NO.search(label) or not label and NO_MARK.search(marks):
+            words = set(re.findall(r"[a-z]+", label.lower())) - NO_WORDS
+            if words and words <= NO | YES and words & NO or not label and NO_MARK.search(marks):
                 return "not included", ""
-            if YES.search(label) or not label and YES_MARK.search(marks):
+            if words and words <= YES or not label and YES_MARK.search(marks):
                 return "included", ""
-            if label and len(label.split()) <= NAME:
-                return label, ""
+            if label and len(label.split()) <= LINE:  # "No limit" and "Available as an add-on" say more than yes or no
+                return " ".join(label.split()), ""
             if tag == "svg":
-                look = look or repr([e for e in self.events[i + 1 : i + 8] if e[0] == "open"])
+                drawn = [e for e in self.events[i + 1 : box.end] if e[0] == "open" and e[1] in ("path", "line", "polyline", "polygon", "use", "circle", "rect")]
+                strokes = [dict(e[2]).get("d") or "" for e in drawn if e[1] == "path"]
+                no = drawn and all(e[1] in ("line", "path", "circle") for e in drawn) and all(STRAIGHT.fullmatch(d) for d in strokes) and any(e[1] != "circle" for e in drawn)
+                look = look or (DRAWN_AS_NO if no else repr(drawn))
             elif tag == "img":
                 look = look or has.get("src", "")
         return "", look
@@ -378,10 +441,10 @@ class _Shape:
         if not hidden:
             return
         ends, skip, open_text = {b.start: b.end for b in (*hidden, *self.gone)}, -1, []
-        for i, (kind, value, _) in enumerate(self.events):
+        for i, (kind, words, _) in enumerate(self.events):
             skip = max(skip, ends.get(i, -1))
             if i > skip and kind == "text":
-                open_text.append(value)
+                open_text.append(words)
         rest = " ".join(" ".join(open_text).split())
         there = amounts(rest)
         controlled = {i for b in self.boxes for i in b.has.get("aria-controls", "").split()}
@@ -413,7 +476,7 @@ class _Shape:
 
     def visible(self) -> list[str]:
         """What a person can read there, piece by piece. A raised number is a footnote mark."""
-        out, line, skip = [], [], -1
+        out, line, skip, apart = [], [], -1, False
         starts = {b.start: b for b in self.boxes}
         for i, (kind, value, _) in enumerate(self.events):
             line += [e[1] for e in self.put.get(i, ()) if e == ("text", " ", None)]
@@ -421,12 +484,17 @@ class _Shape:
                 continue
             box = starts.get(i)
             if kind == "text":
+                if apart and value.strip()[:1] in SIGNS and value.strip() and re.search(r"\d\s*$", "".join(line)):  # two prices in boxes of their own are two prices, and not an old one with the new one
+                    out.append(" ".join("".join(line).split()))
+                    line = []
+                apart = apart and not value.strip()
                 line.append(value)
             elif box and (box in self.gone and box not in self.names or box.tag == "sup" and re.fullmatch(r"[\s\d,*()\[\]]*", box.text or "x")):
                 skip = box.end
-                line.append(" ")
+                line.append(f".{box.text.strip()}" if box.tag == "sup" and are_cents(box.text, "".join(line)) else " ")
             elif value in BLOCKS or value == "br":
                 line.append(" ")
+                apart = True
                 said = " ".join("".join(line).split()) if value in PIECES else ""
                 if said and said[-1] not in SIGNS:
                     out.append(said)
@@ -478,13 +546,15 @@ class _Shape:
                 place = max(place, box.end)
         if len(sides[True]) != 1 or not sides[False] or self.varied:
             return
-        chosen = re.sub(r"(?i)[\s(,.-]*(?:save|\d+ ?%).*$", "", next(iter(sides[True])))
+        plain = lambda said: re.sub(r"(?i)[\s(,.-]*(?:save|\d+ ?%).*$", "", said)  # noqa: E731
+        chosen, other = plain(next(iter(sides[True]))), plain(next(iter(sides[False]))) if len(sides[False]) == 1 else ""
         done = -1
         for box in reversed(self.left()):  # from the inside out: the smallest box that holds the price and the month
             if box.start <= place or box.start <= done <= box.end or box.end == box.start or box.prices != 1 or box.words > LINE:
                 continue
             if re.search(r"(?i)\b(?:mo|month)\b", box.text or "") and not re.search(r"(?i)year|annual|billed|paid|paying", box.text):
-                self.add(box.end, ("text", f', with "{chosen}" chosen', None))
+                if side := other if _hidden(box) else chosen:  # what is hidden now belongs to the other side of the switch
+                    self.add(box.end, ("text", f', with "{side}" chosen', None))
                 done = box.start
 
     def variants(self) -> None:
@@ -499,6 +569,9 @@ class _Shape:
                     kinds["yearly" if yearly else "monthly"].append(box)
                     end = box.end
         self.varied = all(kinds.values())
+        if len(kinds["yearly"]) == len(kinds["monthly"]):  # "$10/mo" and "$120 billed yearly" are one price told in two ways, so the first one is not billed by the month
+            twice = [month for year, month in zip(kinds["yearly"], kinds["monthly"], strict=True) if abs(worth(year.text) - 12 * worth(month.text)) < 0.5]
+            kinds["monthly"] = [box for box in kinds["monthly"] if box not in twice]
         if self.varied:
             for kind, boxes in kinds.items():
                 for box in boxes:
@@ -508,6 +581,15 @@ class _Shape:
     def labelled(self) -> None:
         """The page itself says what a box is called: the panel of a tab, the features of a plan, the answer to a question."""
         for box in self.left():
+            name = next((b for b in box.inside if isinstance(b, Box) and b.tag == {"details": "summary", "table": "caption"}.get(box.tag)), None)
+            if name and name.end < box.end and 0 < len((said := self.told(name)).split()) <= LINE:  # the question over its answer, and the name of a table
+                if box.tag == "details":
+                    self.mark(box, said)
+                else:
+                    self.around(box, said)
+                self.gone.add(name)
+                self.names.add(name)
+                continue
             by = [self.ids[i] for i in box.has.get("aria-labelledby", "").split() if i in self.ids]
             if len(by) != 1 or by[0].tag == "h1" or box.words < 2 or box.start <= by[0].start <= box.end:
                 continue
@@ -522,20 +604,31 @@ class _Shape:
         self.put.setdefault(box.end if whole else box.end + 1, []).insert(0, ("mark", "", None))  # the inner box ends first, and its end was noted later or stands before
         self.cards_there.add(box)
 
+    def around(self, box: Box, name: str) -> None:
+        """The same for a box in which no sign can stand."""
+        self.add(box.start, ("mark", f"card {name}", None))
+        self.put.setdefault(box.end + 1, []).insert(0, ("mark", "", None))
+
     def cards(self) -> None:
         """Boxes of one kind beside each other, with a price in one of them: each is a plan, and what stands in it holds for that plan alone."""
         for above in (*reversed(self.left()), self.page.all):  # from the inside out, so a section is not called after the first plan in it
-            kids = [b for b in above.inside if isinstance(b, Box) and b not in self.gone and b.tag in MAY_BE_CARDS and 2 < b.words <= CARD]
+            kids = [b for b in above.inside if isinstance(b, Box) and b not in self.gone and b.tag in MAY_BE_CARDS and 1 < b.words <= CARD]
             for alike in _alike(kids):
                 parts = {b: self.pieces(b) for b in alike if b not in self.cards_there}
                 parts = {b: some for b, some in parts.items() if len(some) > 1 or some and any(inner in self.cards_there for inner in _in(b))}
-                if len(parts) < 2 or not any(b.prices for b in parts):
+                if len(parts) < 2:
+                    continue
+                if not any(b.prices for b in parts):
+                    if len({len(some) for some in parts.values()}) == 1 and len(next(iter(parts.values()))) > 2:  # the columns of a table, one box each. The last word of one says nothing about the first of the next
+                        for box in list(parts)[1:]:
+                            self.add(box.start, ("mark", "gap", None))
                     continue
                 one_kind = all(b.tag == "li" for b in parts) or bool(set.intersection(*(set(b.has.get("class", "").split()) for b in parts)))
                 for box, name in _names(parts, one_kind).items():
                     self.mark(box, self.name(name), int(name.tag[1]) if re.fullmatch(r"h[1-6]", name.tag) else 0)
                     self.gone.add(name)
                     self.names.add(name)
+                    self.add(name.start, ("open", "div", []), ("close", "div", None))  # what stood on both sides of the name does not run together: "$5" and "1 site"
                     if box.tag == "li":
                         self.rename(box, "div")
             if above.tag in ("ul", "ol") and any(k in self.cards_there for k in kids):
@@ -594,7 +687,7 @@ class _Shape:
                 blocks[box] = None
                 continue
             found = [x for x in (" ".join(x.split()) for x in [*found, line]) if x]
-            may_be_one = len(found) > 1 and box not in self.cards_there and box.tag in BLOCKS - {"td", "th", "tr", "pre"}
+            may_be_one = len(found) > 1 and box not in self.cards_there and box.tag in BLOCKS - IN_A_TABLE - {"pre"}
             if may_be_one and sum(kind_of(tidy(x)) in ("price", "count") for x in found) == 1 and len(told := lines(found, every=True)[0]) == 1:
                 found = [told[0][0]]
                 self.line[box.start] = (box.end, found[0])
@@ -615,6 +708,24 @@ class _Shape:
             else:
                 out.append(self.other.get(i, event))
         return out
+
+
+def _classes(box: Box) -> str:
+    return " ".join(c for c in box.has.get("class", "").split() if ":" not in c)  # "hover:line-through" is not struck out now
+
+
+def _hidden(box: Box | None) -> bool:
+    """Is it, or a box around it, out of sight until somebody chooses it?"""
+    while box:
+        classes = box.has.get("class", "").split()
+        if "hidden" in box.has or box.has.get("aria-hidden") == "true" or re.search(r"display: *none", box.has.get("style", "")) or {"hidden", "d-none"} & set(classes) and not any(re.search(r":(?:block|flex|grid|inline)|d-\w\w-", c) for c in classes):
+            return True
+        box = box.above
+    return False
+
+
+def _struck(box: Box) -> bool:
+    return box.tag in ("s", "del", "strike") or bool(STRUCK.search(_classes(box))) or "line-through" in box.has.get("style", "")
 
 
 def _in(box: Box) -> Iterator[Box]:

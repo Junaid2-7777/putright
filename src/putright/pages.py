@@ -17,7 +17,20 @@ from markdown_it import MarkdownIt
 from markdown_it.token import Token
 
 from . import webpage
-from .amounts import LIMIT, MONEY, NAME, QUALIFIES, SIGNS, amounts, kind_of, lines, old_prices, short, tidy
+from .amounts import (
+    LIMIT,
+    MONEY,
+    NAME,
+    QUALIFIES,
+    SIGNS,
+    amounts,
+    are_cents,
+    kind_of,
+    lines,
+    old_prices,
+    short,
+    tidy,
+)
 from .fact_gate import Names
 
 
@@ -221,7 +234,7 @@ def _prepared(text: str) -> str:
             if re.fullmatch(r"\{\{[<%][^\n]{0,300}[>%]\}\}\s*", bare) or bare.startswith(":::"):
                 tab = re.search(r"\{\{< *tab name=\"([^\"]+)\"", bare)
                 card = re.match(r":::card (.{1,200})", bare)
-                sign = f"tab {tab[1]}" if tab else f"card {card[1]}" if card else "tabs" if re.match(r"\{\{< */ *tabs", bare) else "end" if bare.startswith(":::") else ""
+                sign = f"tab {tab[1]}" if tab else f"card {card[1]}" if card else "tabs" if re.match(r"\{\{< */ *tabs", bare) else "gap" if bare.strip() == ":::gap" else "end" if bare.startswith(":::") else ""
                 out += [before.rstrip(), f"{before}{MARK}{sign}" if sign else before.rstrip(), before.rstrip()]
                 continue
             line = re.sub(r"\{\{[<%][^{}]{0,300}[>%]\}\}", "", line)
@@ -274,7 +287,7 @@ class _Cutter:
         """tokens is a flat list: each block opens, may hold others, and closes."""
         table: dict = {}
         for i, t in enumerate(tokens):
-            if t.type not in ("inline", "paragraph_open", "paragraph_close", "heading_open"):
+            if t.type not in ("inline", "paragraph_open", "paragraph_close", "heading_open", "heading_close"):  # "$5" as a heading, and "per month" below it
                 self.together()
             if t.type == "inline" and table:
                 table["row"].append(_words(t.children))
@@ -378,7 +391,7 @@ class _Cutter:
             return
         self.together()
         above, inside = self.around(), any(words for words, *_ in self.items)  # under another bullet two words can say a lot: "Free: Unlimited"
-        if len(said.split()) > 2 or inside or MONEY.search(said) or LIMIT.search(said) or self.items and re.search(r"\d", said):
+        if len(said.split()) > 2 or inside or re.match(r"\w[^:]*: \w", said) or MONEY.search(said) or LIMIT.search(said) or self.items and re.search(r"\d", said):
             self.out.append(Statement(self.title, self.under(), f"{above} {said}".strip() if self.items else said))
         lead = said if said.endswith(":") and CONDITION.search(said) else ""
         if bullet:
@@ -471,6 +484,8 @@ def _words(tokens: list[Token] | None, tidied: bool = True) -> str:
 def _raised(mark: str, before: str) -> str:
     """A footnote mark is not a number and goes away. Other raised text stays: 1st, 10^6."""
     mark = mark.strip()
+    if are_cents(mark, before):
+        return f".{mark}"
     if re.search(r"(?<![\d.,])10$", before) and mark in ("6", "9", "12"):
         return "^" + mark
     if mark.startswith(("-", "\u2212")):
@@ -483,7 +498,7 @@ def _plain(text: str) -> str:
 
     def between(m: re.Match) -> str:
         before, after = m.string[max(0, m.start() - 1) : m.start()], m.string[m.end() : m.end() + 1]
-        return "" if not before or not after else "; " if before not in ".,;:!?" and (BLOCK in m[0] or after.isdigit()) else " "
+        return "" if not before or not after else "; " if before not in ".,;:!?" and (BLOCK in m[0] or after.isdigit() or after in SIGNS and before.isdigit()) else " "
 
     text = re.sub(rf" ?(?:[{BREAK}{BLOCK}] ?)+", between, re.sub(r"\s+", " ", text))
     return re.sub(r" (?=[,.;:)](?: |$))|(?<=\() ", "", text).strip()
@@ -698,7 +713,7 @@ class Amounts:
     old: tuple[str, ...]  # prices that are crossed out there, which no statement repeats
 
     def __str__(self) -> str:
-        return f"amounts seen: {self.seen}, kept: {self.kept}"
+        return f"amounts seen: {self.seen}, kept: {self.kept}" + (f". Taken for prices from before a sale, and left out: {', '.join(self.old)}" if self.old else "")
 
     def warning(self) -> str:
         """For the person who set the page up. Nothing if every amount was kept."""
