@@ -8,6 +8,7 @@ from test_site import in_the_browser
 
 from putright import engine
 from putright.edited import BY_HAND, answer, moved, signed
+from putright.facts import APPROVED
 from putright.site import Path, export
 from putright.store import CHANGES
 from putright.web import create
@@ -72,6 +73,8 @@ def test_numbers_stay_beside_what_they_belong_to():
 def test_a_changed_message_claims_no_check_for_the_new_words():
     for words in (MESSAGE, MESSAGE.replace("I compared every", "We compared every")):
         assert "Before a person changed the wording of this message, " in signed(words) and "\n\nI compared every" not in signed(words)
+    now = signed(MESSAGE.split("\n\nI compared")[0] + "\n\n" + APPROVED)
+    assert now.endswith("Before a person changed the wording of this message, a program compared every number, unit and name in this answer with these lines, and a second AI model read it for missing conditions. The person who changed it approved it as it is now.")
     taken_back = "I have no better answer. Please do not rely on the old one."
     assert signed(taken_back) == f"{taken_back}\n\n{BY_HAND}"
 

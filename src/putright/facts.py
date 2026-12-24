@@ -493,9 +493,14 @@ async def nothing_changes(question: str, old: str, new: str, lines: list[dict], 
     return "" if not found or found.matters else found.why.strip() or "It gave no reason."
 
 
-CHECKED = "I compared every number, unit and name in this answer with the lines above and with your question. I know nothing that the page does not say."
+# Who has read an answer, and what they looked at. It is no promise that the answer is right, and it names no reader who was not there.
+COMPARED = "A program compared every number, unit and name in this answer with these lines"
+READ = "a second AI model read it for missing conditions"
+CHECKED = f"{COMPARED}, and {READ}. No person has read it."  # a first answer, which goes out at once
+CONFIRMED = f"{COMPARED}, and {READ}."  # an old answer that still holds. Nobody needs to approve that, and somebody may
+APPROVED = f"{COMPARED}, {READ}, and a person approved this message."  # a correction: none leaves without that
+AMOUNTS = "A program compared every amount in this answer with these lines."  # an old answer held against lines that were only written anew
 LOOK = "You can look for yourself: "
-AMOUNTS = CHECKED.replace("number, unit and name", "amount")  # what is compared when an old answer is held against new lines
 
 
 def quoted(lines: list[dict]) -> str:
@@ -506,7 +511,7 @@ def quoted(lines: list[dict]) -> str:
 def told(answer: str, lines: list[dict], on: str, part: str = "", checked: str = CHECKED) -> str:
     """What a visitor reads: the answer, and the lines it stands on, copied by this program. part: the only words of it that were checked."""
     if part:
-        return "\n\n".join([answer, f"The page, as it stood on {on}, says:", quoted(lines), "I checked one part of this answer. I compared every amount in it with the lines above:", _said_then(part), "That says nothing about the rest of it. I know nothing that the page does not say."])
+        return "\n\n".join([answer, f"The page, as it stood on {on}, says:", quoted(lines), "One part of this answer was checked. A program compared every amount in it with these lines:", _said_then(part), "That says nothing about the rest of it."])
     return f"{answer}\n\nThe page, as it stood on {on}, says:\n\n{quoted(lines)}\n\n{checked}"
 
 
@@ -519,22 +524,22 @@ def corrected(said: Said, old_lines: list[dict], answered: str, on: str, was_wro
     note, held = said.result.changed.strip(), f"The page of {then} said:" if then else "Before that, it said:"
     silent = LEFT_OUT.search(said.result.answer) or LEFT_OUT.search(note) and not numbers(DATE.sub(" ", said.result.answer))  # with a new figure beside it, the old one is out of date
     old_news = "is no longer borne out by the page" if silent else "is out of date"  # a page that falls silent does not make an answer wrong
-    end = [f"{CHECKED} Another page may still give the figure.", f"{LOOK}{' and '.join(where)}"] if silent and where else [CHECKED]
+    end = [f"{APPROVED} Another page may still give the figure.", f"{LOOK}{' and '.join(where)}"] if silent and where else [APPROVED]
     if part:
         what = "does not match the page" if was_wrong and before_the_pages else "was wrong" if was_wrong else old_news
         return "\n\n".join([
             f"On {answered} I gave you an answer{'. This is about one part of it' if figures_stand else f', and one part of it {what}'}. I said:", _said_then(part), "The page says something else about that:" if was_wrong else NOW, said.result.answer.strip(),
             *([f"What {'differs' if was_wrong and before_the_pages else 'was wrong' if was_wrong else 'is different' if figures_stand else 'changed'}: {note}"] if note else []),
-            f"The page, as it stood on {on}, says:", quoted(said.lines), *([CHECKED] if was_wrong else [held, quoted(old_lines), *end]),
+            f"The page, as it stood on {on}, says:", quoted(said.lines), *([APPROVED] if was_wrong else [held, quoted(old_lines), *end]),
         ])  # fmt: skip
     if was_wrong:
         return "\n\n".join([
             f"On {answered} I gave you an answer that {'does not match the page' if before_the_pages else 'was wrong'}.", said.result.answer.strip(), *([f"What {'differs' if before_the_pages else 'was wrong'}: {note}"] if note else []),
-            f"The page, as it stood on {on}, says:", quoted(said.lines), CHECKED,
+            f"The page, as it stood on {on}, says:", quoted(said.lines), APPROVED,
         ])  # fmt: skip
     before = f"On {answered} I gave you an answer, and later I corrected it. That correction " if earlier in ("told", "both") else f"On {answered} I gave you an answer that "
     if not old_lines:  # nobody says that the page changed
-        return "\n\n".join([f"{before}was not good enough.", said.result.answer.strip(), *([f"What is different: {note}"] if note else []), f"The page, as it stood on {on}, says:", quoted(said.lines), CHECKED])
+        return "\n\n".join([f"{before}was not good enough.", said.result.answer.strip(), *([f"What is different: {note}"] if note else []), f"The page, as it stood on {on}, says:", quoted(said.lines), APPROVED])
     return "\n\n".join([
         f"On {answered} I gave you an answer{', and later I corrected it' if earlier in ('told', 'both') else ''}. This is what the page says about that now." if figures_stand else f"{before}{old_news}.",
         said.result.answer.strip(), *([f"What {'is different' if figures_stand else 'changed'}: {note}"] if note else []),
@@ -658,6 +663,6 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
     if not said.result.still_true and not was_wrong:
         if same := await nothing_changes(answer["question"], old, said.result.answer, said.lines, after):
             row["proof"]["same_for_them"] = same
-            return row | {"status": "repaired", "code": quoted(said.lines), "message": told(said.result.answer.strip(), said.lines, published)}
-    message = told(old, said.lines, published) if said.result.still_true else corrected(said, gone, on, published, was_wrong, bool(check.get("before_the_pages")), earlier, part, figures_stand, then, after.where)
+            return row | {"status": "repaired", "code": quoted(said.lines), "message": told(said.result.answer.strip(), said.lines, published, checked=CONFIRMED)}
+    message = told(old, said.lines, published, checked=CONFIRMED) if said.result.still_true else corrected(said, gone, on, published, was_wrong, bool(check.get("before_the_pages")), earlier, part, figures_stand, then, after.where)
     return row | {"status": "repaired", "code": quoted(said.lines), "message": message}

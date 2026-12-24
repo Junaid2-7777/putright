@@ -19,7 +19,7 @@ from .facts import answer_in, closest, meaning, shown
 from .pages import Pages
 from .tracing import span
 
-LIMITS = ("I did not run", "It has not been run with your data", "It has not run with your data", "I know nothing that the page does not say")
+LIMITS = ("I did not run", "It has not been run with your data", "It has not run with your data", "I know nothing that the page does not say", "A program compared every")
 _cases: dict[str, dict] = {}  # what a metric of ours needs and a string cannot hold
 _number = count()
 

@@ -53,7 +53,8 @@ function moved(before, now) {
   return had.some((n, i) => n.key !== has[i].key) ? 'The numbers have to stay in their order, or one may end up beside the wrong thing.' : ''
 }
 function signed(message) {
-  const said = message.replace(/\b(I|[Ww]e) compared every\b/g, 'Before a person changed the wording of this message, $1 compared every')
+  const said = message.replace(/\b(I|[Ww]e|A program) compared every\b/g, (_, who) => `Before a person changed the wording of this message, ${who === 'A program' ? 'a program' : who} compared every`)
+    .replaceAll(', a second AI model read it for missing conditions, and a person approved this message.', ', and a second AI model read it for missing conditions. The person who changed it approved it as it is now.')
   return said !== message ? said : message.trimEnd() + '\n\nA person changed the wording of this message.'
 }
 const state = id => decided[id]?.what || 'waiting'

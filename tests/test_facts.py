@@ -259,7 +259,7 @@ def test_a_message_does_not_say_that_every_number_stands_in_the_lines(monkeypatc
     script(monkeypatch, ("search", {"words": "requests"}), ("stated", {"answer": answer, "because": [0]}))
     said = asyncio.run(state("I need 60 requests per hour on Free. Is that fine?", Pages("Svc", tmp_path, "2026-12-23", PLANS)))
     message = told(said.result.answer, said.lines, "23 December 2026")
-    assert "60 an hour" in message and "with the lines above and with your question" in message and "I know nothing that the page does not say." in message
+    assert "60 an hour" in message and facts.CHECKED in message
     assert not any("stands in" in text for text in (message, told(answer, said.lines, "1 June 2025", "a part"), *(s["about"] for s in said.steps)))
 
 
