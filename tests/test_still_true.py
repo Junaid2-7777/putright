@@ -398,7 +398,7 @@ def test_the_second_model_knows_what_counts_as_an_answer_to_a_dropped_figure(mon
 
     async def mark(question, *_):
         asked.append(question)
-        return facts.Marks(supported=True, answers_it=len(asked) > 1, problem="Nothing on the monthly figure.")
+        return facts.Marks(supported=True, answers_it=len(asked) > 1, problem="" if len(asked) > 1 else "Nothing on the monthly figure.")
 
     monkeypatch.setattr(facts, "_agent", Agent)
     monkeypatch.setattr(facts, "mark", mark)

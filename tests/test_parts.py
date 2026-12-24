@@ -76,7 +76,7 @@ def test_an_answer_with_no_fact_of_the_page_stays_open(monkeypatch, two):
 def test_only_the_part_that_broke_is_corrected(monkeypatch, two):
     seen = {}
 
-    async def state(question, pages, watch, old, gone, note, was_wrong, only_part, before):
+    async def state(question, pages, watch, old, gone, note, was_wrong, only_part, *_):
         seen.update(old=old, only_part=only_part)
         lines = [{"page": s.page, "under": s.under, "text": s.text} for s in pages.statements()[:1]]
         return facts.Said(facts.Stated(answer="A Worker on the Workers Free plan can now have 64 MB.", because=[0], changed="The size went up."), lines, None, [], 1, 1)

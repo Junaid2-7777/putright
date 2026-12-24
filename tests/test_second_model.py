@@ -108,3 +108,39 @@ def test_a_provider_that_is_back_at_the_second_try_answers(monkeypatch, pages): 
     script(monkeypatch)
     monkeypatch.setattr(facts, "model", lambda _="": FunctionModel(respond))
     assert ask(pages).result.answer == FREE["answer"]
+
+
+LEGACY = "The answer omits the legacy-plan condition, so a reader on a legacy Pro plan may not get this."
+
+
+@pytest.mark.parametrize("remark", [{"problem": LEGACY}, {"contradiction": "Another line says 50."}])
+def test_a_written_remark_is_an_objection_whatever_is_ticked(monkeypatch, pages, remark):  # noqa: F811
+    """In the recorded run it wrote this, ticked "supported" beside it, and the answer went on its way."""
+    ticked = Marks(supported=True, answers_it=True, **remark)
+    asked = script(monkeypatch, LOOK, ("stated", FREE), marks=ticked)
+    said = ask(pages)
+    assert isinstance(said.result, CannotSay) and said.why == "disputed" and next(iter(remark.values())).rstrip(".") in said.result.reason
+    assert asked.count("stated") == 2, "the agent got one chance to put it right"
+    script(monkeypatch, LOOK, ("stated", FREE), marks=[ticked, YES])
+    assert ask(pages).result.answer == FREE["answer"]
+
+
+@pytest.mark.parametrize("remark", [
+    "None", "none.", "N/A", "No problem.", "No problems found.", "no", "-", "Nothing.", "Nothing is missing.", "There is no contradiction.", "No contradictions found among the lines.", "No missing conditions.", "No condition is missing.",
+    "The answer is supported.", "The answer is fully supported by the statements.", "Every sentence of the answer is supported by statement 5. No issue found.", "Everything follows from the statements.",
+    "The other lines do not disagree with the answer.", "None of the other lines contradict it", "No other line disagrees with the answer.", "(none)",
+])  # fmt: skip
+def test_a_remark_that_finds_no_fault_is_no_objection(monkeypatch, pages, remark):  # noqa: F811
+    marks = Marks(supported=True, answers_it=True, problem=remark, contradiction=remark)
+    assert (marks.problem, marks.contradiction) == ("", "")
+    script(monkeypatch, LOOK, ("stated", FREE), marks=marks)
+    assert ask(pages).result.answer == FREE["answer"]
+
+
+@pytest.mark.parametrize("remark", [
+    LEGACY, "The answer is supported, but the start date is missing.", "No statement supports the second sentence.", "No line says that it counts per address.", "None of the statements mention a trial.", "It is only true for paid plans.",
+    "The limit is not per user.", "Nothing in the statements says that it is free.", "Not supported.", "No. The page says 50.", "The answer is correct. The per-address condition is missing.", "Missing condition: per IP address.",
+    "The answer is supported by statement 5 and leaves out the start date.", "No condition for legacy plans is mentioned.", "Statement 3 disagrees with the answer.", "The answer is incorrect.",
+])  # fmt: skip
+def test_a_remark_that_names_a_fault_is_kept(remark):
+    assert Marks(supported=True, answers_it=True, problem=remark).problem == remark

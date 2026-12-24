@@ -179,7 +179,7 @@ async def _said_there(part: dict, pages: Pages) -> bool:
         return True
     lines = {(x["under"], x["text"]) for x in part["lines"]}
     marks = await mark("Do the pages say this?", part["said"], pages, [i for i, s in enumerate(pages.statements()) if (s.under, s.text) in lines][:8])
-    return bool(marks and marks.supported)
+    return bool(marks and marks.supported and not marks.problem)
 
 
 def left_out(question: str, answer: str, parts: list[dict], pages: Pages) -> list[str]:
