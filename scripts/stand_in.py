@@ -1,0 +1,119 @@
+"""A provider that is played, so that a measuring script can be rehearsed from end to end without a key.
+
+It sits where the network would be. So everything before it is the real program: the agents, the gate, the masking, the traces with their tokens. Nothing can leave this computer.
+Its answers are simple. The page agent repeats the line that fits best, and now and then it says that the pages leave it open. The second model agrees, and now and then it objects.
+What it does depends on the words it gets and on how often it got them, so two runs differ a little, as with a real model, and a rehearsal can be repeated.
+"""
+import hashlib
+import itertools
+import json
+import os
+import re
+import time
+from collections import Counter
+
+import httpx
+
+LINE = re.compile(r"^\[(\d+)\] \([^)]*\) (.+)$", re.M)
+_seen: Counter = Counter()
+_number = itertools.count(1)
+
+
+def play() -> None:
+    """Every request of this program to a model or to Future AGI's evaluations is answered here from now on."""
+    from putright import cloud, pace
+
+    os.environ["ADAPTION_API_KEY"] = "played"
+    pace.PacedClient = Played
+    cloud.missing_keys, cloud.ask, cloud.resting = (lambda: []), verdict, (lambda: 0.0)
+
+
+class Played(httpx.AsyncClient):
+    """Stands in for the client that waits for the provider's limits. This one has none."""
+
+    def __init__(self, **_):
+        super().__init__(transport=httpx.MockTransport(reply))
+
+
+def verdict(name: str, limit: float = 20, **given: str):
+    from putright.cloud import Verdict
+
+    passed = _chance("cloud", name, given["output"]) > 0.1
+    return Verdict(1.0 if passed else 0.0, "Played.", "Passed" if passed else "Failed")
+
+
+def _chance(*words: str) -> float:
+    """From 0 to 1, fixed by the words and by how often they came."""
+    key = "\n".join(words)
+    _seen[key] += 1
+    return int(hashlib.sha256(f"{_seen[key]}\n{key}".encode()).hexdigest()[:8], 16) / 0xFFFFFFFF
+
+
+def reply(request: httpx.Request) -> httpx.Response:
+    asked = json.loads(request.content)
+    told = "\n\n".join(_text(m.get("content")) for m in asked["messages"])
+    tools = {t["function"]["name"]: t["function"]["parameters"] for t in asked.get("tools", [])}
+    message: dict = {"role": "assistant", "content": None}
+    if tools:
+        name, given = _agent(asked, told) if "stated" in tools else _first(tools, told)
+        message["tool_calls"] = [{"id": f"call-{next(_number)}", "type": "function", "function": {"name": name, "arguments": json.dumps(given)}}]
+    else:
+        message["content"] = "Played."
+    used = {"prompt_tokens": len(request.content) // 4, "completion_tokens": len(json.dumps(message)) // 4}
+    return httpx.Response(200, json={
+        "id": f"played-{next(_number)}", "object": "chat.completion", "created": int(time.time()), "model": asked["model"], "usage": used | {"total_tokens": sum(used.values())},
+        "choices": [{"index": 0, "message": message, "finish_reason": "tool_calls" if tools else "stop"}]})  # fmt: skip
+
+
+def _text(content: object) -> str:
+    return content if isinstance(content, str) else "\n".join(p.get("text", "") for p in content or [] if isinstance(p, dict))
+
+
+def _agent(asked: dict, told: str) -> tuple[str, dict]:
+    """The page agent: search once, then repeat the line that fits best. After a refusal it gives up."""
+    question = re.search(r"<question>\n(.*?)\n</question>", told, re.S)
+    about = question[1] if question else told
+    results = [_text(m.get("content")) for m in asked["messages"] if m["role"] == "tool"]
+    if not results:
+        return "search", {"words": about[:200]}
+    lines = LINE.findall(results[0])
+    if len(results) > 1 or not lines or _chance("agent", told[:4000]) < 0.2:
+        return "cannot_say", {"off_topic": False, "reason": "Played: the pages leave this open."}
+    number, text = _best(lines, about)
+    return "stated", {"answer": text, "because": [int(number)], "changed": "The page says something else now." if "<old_answer>" in told else ""}
+
+
+def _best(lines: list[tuple[str, str]], about: str) -> tuple[str, str] | None:
+    """The line that shares the most words with a text."""
+    wanted = set(re.findall(r"\w{3,}", about.lower()))
+    return max(lines, key=lambda line: len(wanted & set(re.findall(r"\w{3,}", line[1].lower()))), default=None)
+
+
+def _first(tools: dict[str, dict], told: str) -> tuple[str, dict]:
+    """Every other question to a model asks for one result of a fixed shape."""
+    name, shape = next(iter(tools.items()))
+    fields = shape.get("properties", {})
+    if "everything_is_said" in fields:  # which lines does an old answer stand on?
+        answer = re.search(r"<answer>\n(.*?)\n</answer>", told, re.S)
+        best = _best(LINE.findall(told), answer[1] if answer else "")
+        return name, {"because": [int(best[0])] if best else [], "against": [], "problem": "", "everything_is_said": True}
+    if {"supported", "answers_it"} <= set(fields):  # the second model
+        objects = _chance("second", told) < 0.1
+        return name, {"supported": not objects, "problem": "Played: a condition is missing." if objects else "", "contradiction": "", "answers_it": True}
+    return name, _filled(shape, shape.get("$defs", {}))
+
+
+def _filled(shape: dict, known: dict) -> object:
+    """The plainest value that fits a shape."""
+    if "$ref" in shape:
+        return _filled(known[shape["$ref"].rsplit("/", 1)[-1]], known)
+    if options := shape.get("anyOf"):
+        return _filled(options[0], known)
+    if "enum" in shape or "const" in shape:
+        return shape.get("const", (shape.get("enum") or [None])[0])
+    kind = shape.get("type")
+    if kind == "object":
+        return {name: _filled(part, known) for name, part in shape.get("properties", {}).items()}
+    if kind == "array":
+        return [_filled(shape["items"], known)] * shape.get("minItems", 0)
+    return {"string": "Played.", "boolean": True, "integer": 1, "number": 1.0}.get(kind)
