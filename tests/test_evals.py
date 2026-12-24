@@ -27,11 +27,13 @@ def row(written=NEW, **proof):
 
 class Page:
     """Two lines of a page, as far as a score needs them."""
-    day = date(2025, 6, 1)
     names = Names(brand=("Docker",), plans=("Personal", "Pro"), free="Personal", counted=(("pull", "pulls?|images?"),))
 
     def statements(self):
         return [Statement("Limits", "", LINE), Statement("Limits", "", "User type: Unauthenticated Users. Pull rate limit per 6 hours: 100.")]
+
+    def read_on(self, lines):
+        return date(2025, 6, 1)
 
 
 def named(scores):
