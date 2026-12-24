@@ -206,7 +206,7 @@ def destroys(tree: ast.AST) -> list[tuple[str, str]]:
 
 ADDRESS = re.compile(r"\b(?!sqlite|file|memory|duckdb|data)[a-z][a-z0-9+.-]*://(?:[^\s/@'\"]*@)?(\[[^\]\s]+\]|[^\s/:'\"?#<>)]+)", re.I)
 HERE = re.compile(r"^(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]|host\.docker\.internal|api\.openai\.com)$", re.I)  # this computer, and the usual home of the usual model
-TO_FILL_IN = re.compile(r"^(?:x|yours?|my|<[^>]*>|\.\.\.|x{2,}|example)?(?:[-_][\w-]+)?(?:\.openai\.azure\.com)?$|^[\w-]{2,}$|^\.+$", re.I)  # your-resource.openai.azure.com, <host>, and a name without a dot, which leads nowhere outside
+TO_FILL_IN = re.compile(r"^(?:x|yours?|my|mine|<[^>]*>|\.\.\.|x{2,}|example)?(?:[-_][\w-]+)?(?:\.openai\.azure\.com)?$|^[\w-]{2,}$|^\.+$", re.I)  # your-resource.openai.azure.com, <host>, and a name without a dot, which leads nowhere outside
 PLACE = re.compile(r"(?:^|_)(?:url|uri|host|hosts|hostname|endpoint|base|proxy|proxies|server|domain|address|dsn)$", re.I)
 BARE = re.compile(r"^((?:[a-z0-9-]+\.)+[a-z]{2,}|\d{1,3}(?:\.\d{1,3}){3})(?::\d+)?(?:/\S*)?$", re.I)
 WITH_PORT = re.compile(r"^((?:[a-z0-9-]+\.)+(?!py\b|txt\b|md\b|csv\b|json\b|log\b)[a-z]{2,}|\d{1,3}(?:\.\d{1,3}){3}):\d{2,5}(?:/\S*)?$", re.I)
