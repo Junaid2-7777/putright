@@ -382,7 +382,7 @@ def test_the_days_of_the_recording_stand_on_top(card):
     past = line(read("desk.html", replies, "openDay('2026-03-01')")["day"])
     assert "These two lines disagree, so the agent did not choose “It is 5.” Prices “It is 6.” Plans" in past and "3 answers stood 6 did not hold 1 stays open" in past and "What the agent proposed for the 6: 5 to correct 1 to leave to a person" in past and "The work took 2 minutes." in past
     last = line(read("desk.html", replies, "openDay('2026-12-23')")["day"])
-    assert "8 still stand on the same words 1 do not" in last and "still true" not in last and "The 1 answer whose words are gone" in last
+    assert "8 still stand on the same words 1 does not" in last and "still true" not in last and "The 1 answer whose words are gone" in last
     assert "On 23 December 2026 the live page still has this line." in line(read("desk.html", replies, f"pick('{key(card)}')")["panel"])
 
 
@@ -402,6 +402,16 @@ def test_the_desk_opens_on_the_card_that_shows_most(desk):  # noqa: F811
         other = next(name for name in repairs if name != first)
         assert opens(runs=[run(first, 0), run(other, 2)]) == other, "the first one with a refusal"
         assert opens(runs=[run(first, 2)], show=repairs[other]["answer"]) == other, "the one that the recording names"
+
+
+def test_a_refusal_stands_below_the_draft_it_belongs_to(card):
+    """A check and the next draft may follow each other closely. Only a draft of the same moment was written before the check above it."""
+    said = lambda at, who, what, text="": {"at": at, "who": who, "what": what, "text": text, "ok": what != "refused"}  # noqa: E731
+    steps = [said(1.0, "agent", "draft", "First text."), said(2.2, "code", "refused", "no line says so"), said(2.9, "agent", "draft", "Second text."), said(2.9, "code", "passed")]
+    replies = recorded(card, runs=[{"answer": key(card), "repair": 1, "day": "2026-06-01", "question": "", "refused": 1, "steps": steps, "seconds": 3.0, "status": "repaired"}])
+    walk = line(read("desk.html", replies, do(f"await pick('{key(card)}'); for (const d of $('panel').querySelectorAll('details')) d.open = true"))["panel"]).split("Everything it did")[1]
+    at = [walk.find(x) for x in ("First text.", "No line says so", "Second text.", "compared")]
+    assert -1 not in at and sorted(at) == at, walk
 
 
 def test_a_prepared_note_is_played_back_with_its_real_time(card):

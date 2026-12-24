@@ -152,7 +152,7 @@ function toldDay({d, here}) {
   const out = [el('h2', '', day(d.day))]
   if (d.check) {
     const gone = Object.keys(d.answers || {}).filter(id => !d.answers[id]).map(id => ({answer: id, question: (story.runs.findLast(r => r.answer === id) || byAnswer.get(id))?.question || titles.get(id) || `An answer of ${day(data.cells.find(c => c.id === id)?.answered || d.day)}`}))
-    out.push(el('p', '', d.note || 'The live pages, read again without a model.'), numbers([[d.still, 'still stand on the same words'], [d.of - d.still, 'do not']]))
+    out.push(el('p', '', d.note || 'The live pages, read again without a model.'), numbers([[d.still, d.still === 1 ? 'still stands on the same words' : 'still stand on the same words'], [d.of - d.still, d.of - d.still === 1 ? 'does not' : 'do not']]))
     out.push(el('p', 'note', 'No model was asked. A line that only got new words since then counts as gone, so an answer can be true and still be missing here.'), source(d, 'Open the live page'))
     if (gone.length) out.push(fold('', `The ${count(gone.length, 'answer')} whose words are gone`, cards(gone.map(r => [r.answer, r.question, '']))))
     return out
@@ -592,8 +592,8 @@ function walkRow(s, long) {
   li.append(el('span', 'time', s.at === undefined || s.at === null ? '' : `${s.at.toFixed(1)} s`), el('span', 'who', WHO[s.who] + (no ? ' says no' : '')), el(s.what === 'draft' ? 'p' : 'span', s.what === 'draft' ? 'print' : '', no && s.what === 'refused' ? plain(words) : words)); return li
 }
 const walkOf = (steps, long) => { const ol = el('ol', 'steps-of'); ol.append(...steps.map(s => walkRow(s, long))); return ol }
-/* A draft was written before it was checked, though both may have the same time */
-const inOrder = steps => { const out = [...steps]; out.forEach((s, i) => { if (s.what === 'draft' && i && out[i - 1].who === 'code' && ['passed', 'refused'].includes(out[i - 1].what)) [out[i - 1], out[i]] = [s, out[i - 1]] }); return out }
+/* A draft was written before it was checked, though both may have the same time. A check that is older belongs to the draft before it */
+const inOrder = steps => { const out = [...steps]; out.forEach((s, i) => { if (s.what === 'draft' && i && out[i - 1].who === 'code' && ['passed', 'refused'].includes(out[i - 1].what) && !(s.at - out[i - 1].at >= .2)) [out[i - 1], out[i]] = [s, out[i - 1]] }); return out }
 /* Every refusal is in sight. What it searched and read is one click away. */
 function howItGotThere({r, p, run, fixed, taken}) {
   if (r.method === 'none' || r.method === 'person' || p.by_person) return []
