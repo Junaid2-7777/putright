@@ -1,0 +1,13 @@
+{
+ "name": "GitHub limits and billing",
+ "example": "How many requests can I send to the REST API in an hour?",
+ "sources": {"rate-limits-for-the-rest-api.md": "https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api", "github-packages.md": "https://docs.github.com/en/billing/concepts/product-billing/github-packages", "git-lfs.md": "https://docs.github.com/en/billing/concepts/product-billing/git-lfs", "github-codespaces.md": "https://docs.github.com/en/billing/concepts/product-billing/github-codespaces"},
+ "contact": "",
+ "words": {
+  "brand": ["GitHub"],
+  "plans": ["Free for organizations", "Free for personal accounts", "Free", "Pro", "Team", "Enterprise Cloud"],
+  "paid": ["Pro", "Team", "Enterprise Cloud"],
+  "free": "Free",
+  "counted": {"request": "requests?|calls?", "point": "points?", "object": "objects?", "core": "cores?", "repository": "repos?|repository|repositories", "user": "users?"}
+ }
+}
