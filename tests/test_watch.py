@@ -133,12 +133,14 @@ def test_a_page_that_is_down_does_not_hold_back_the_others(folder):
     assert look(folder, date(2026, 12, 24), get, again=True).kept == {"limits.md": "2026-12-24"}, "that copy is of today"
 
 
-def test_a_short_page_waits_for_a_person_and_the_others_do_not(folder):
+def test_a_new_version_waits_for_a_person_who_looks_at_a_short_page(folder):
+    """It did change, so its old copy beside the new pages could say the opposite of them."""
     two_pages(folder)
     get = lambda url: "# Limits\n\nA file may be 9 MB in size.\n" if "limits" in url else "# Prices\n\nThe Free plan allows 5 exports per day.\n"  # noqa: E731
     seen = look(folder, TODAY, get, accept=("limits.md",))
-    assert seen.version == "2026.12.23" and seen.short == ("prices.md",) and (seen.gone, seen.new) == (1, 1) and seen.kept == {"prices.md": "2026-01-05"}
-    seen = look(folder, TODAY, get, again=True, accept=("limits.md", "prices.md"))
+    assert seen.version == "" and seen.short == ("prices.md",) and (seen.gone, seen.new) == (1, 1) and days(folder) == ["2026-01-05"]
+    assert seen.notes[1] == "No new version is kept until a person has looked at prices.md."
+    seen = look(folder, TODAY, get, accept=("limits.md", "prices.md"))
     assert seen.version == "2026.12.23" and (seen.gone, seen.new) == (4, 2) and not seen.kept
 
 

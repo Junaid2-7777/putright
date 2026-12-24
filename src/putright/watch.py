@@ -1,8 +1,10 @@
 """Look at the live pages of a service, and keep a new version when what they say has changed.
 
 service.json may hold "sources": {"pulls.md": "https://docs.docker.com/docker-hub/usage/pulls.md"}.
-A page that is down for an hour never looks like a page that says nothing: its last copy is carried over into the new version, and carried.json there says from which day it is.
+A page that is down for an hour never looks like a page that says nothing: its last copy is carried over into the new version,
+and carried.json there says from which day it is.
 So one dead page does not hold back the news from the others, and a letter can still say on which day each page was read.
+A page that came back very different is another matter: it did change, so the new version waits until a person has looked at it.
 """
 from __future__ import annotations
 
@@ -43,7 +45,8 @@ LARGEST, SECONDS, HOPS = 5_000_000, 30, 5  # what one page may take: bytes, time
 NAT64 = ipaddress.ip_network("64:ff9b::/96")
 INSIDE = [ipaddress.ip_network(n) for n in ("168.63.129.16/32", "fec0::/10", "::/96")]  # Azure's own service, and two old kinds of private address that count as public
 TEXT = {"text/html", "application/xhtml+xml", "text/markdown", "text/x-markdown", "text/plain"}
-WHY = {401: " It is not open to everybody.", 403: " The site does not let a program read it.", 404: " There is no page at this address.", 410: " The page was taken away.", 429: " The site asks for a pause."}
+WHY = {401: " It is not open to everybody.", 403: " The site does not let a program read it.", 404: " There is no page at this address.",
+       410: " The page was taken away.", 429: " The site asks for a pause."}  # fmt: skip
 LEAST_SHARE, LEAST_KEPT = 0.5, 0.1  # a page with fewer statements or amounts than half, or that keeps fewer than a tenth of the old ones, waits for a person
 FEW = 4  # with fewer amounts than this, half of them says nothing
 
@@ -59,7 +62,7 @@ class NoPage(Exception):
 @dataclass(frozen=True)
 class Look:
     version: str  # the new version, or "" if none was kept
-    gone: int
+    gone: int  # with no version, these wait for a person who looks at a page in `short`
     new: int
     failed: dict[str, str]  # {file: why its page could not be read}
     short: tuple[str, ...] = ()  # those that came back much shorter, or with almost nothing they said before. A person may say that this is right
@@ -149,7 +152,8 @@ def _public(host: str, port: int) -> str:
 
 def look(folder: Path, today: date, get=fetch, again: bool = False, accept: tuple[str, ...] = (), at: str = "") -> Look:
     """Read every source once. Keeps a new version only if a statement went or came, or if a page was read for the first time.
-    again: the newest version is of today and not in use yet, so it may be made anew. accept: files that a person says are right although they got much shorter or say other things.
+    again: the newest version is of today and not in use yet, so it may be made anew.
+    accept: files that a person says are right although they got much shorter or say other things.
     at: the time as "1530", for the name of a second version on one day."""
     sources = json.loads((folder / "service.json").read_text(encoding="utf-8")).get("sources", {})
     if not sources:
@@ -174,7 +178,8 @@ def look(folder: Path, today: date, get=fetch, again: bool = False, accept: tupl
 
 
 async def keep_looking(look_now: Callable[[], Awaitable[None]], busy: Callable[[], bool], log: Callable[[str, str], None], hours: float, pause: float = 2) -> None:
-    """The first look comes as soon as the past answers have been read, for a page may have changed while nobody was looking. Every other one waits for its turn in the same way."""
+    """The first look comes as soon as the past answers have been read, for a page may have changed while nobody was looking.
+    Every other one waits for its turn in the same way."""
     while True:
         while busy():
             await asyncio.sleep(pause)
@@ -252,12 +257,16 @@ class _Reading:
         now = {(s.under, s.text) for s in _read(self.draft)}
         gone, new = len(self.before - now), len(self.after - self.before)
         same = bool(unused) and now == {(s.under, s.text) for s in _read(new_folder)}  # as at the last look, which nobody has acted on yet
-        shutil.rmtree(new_folder, ignore_errors=True)  # there is one only if it is made anew
-        version = ""
-        if gone or new or self.first:
-            self.draft.rename(new_folder)
-            version = list(service(new_folder.parent)["releases"])[-1]
-        return Look(version, gone, new, self.failed, tuple(self.short), (self.said(gone, new, same), *self.news(), *_told(self.counts)), self.problems(), self.kept)
+        waiting = [name for name in self.short if self.kept.get(name, self.today) != self.today]
+        version, notes = "", [self.said(gone, new, same), *self.news(), *_told(self.counts)]
+        if (gone or new or self.first) and waiting:  # that page did change, so its old copy beside the new ones could say the opposite of them
+            notes.insert(1, f"No new version is kept until a person has looked at {' and '.join(waiting)}.")
+        else:
+            shutil.rmtree(new_folder, ignore_errors=True)  # there is one only if it is made anew
+            if gone or new or self.first:
+                self.draft.rename(new_folder)
+                version = list(service(new_folder.parent)["releases"])[-1]
+        return Look(version, gone, new, self.failed, tuple(self.short), tuple(notes), self.problems(), self.kept)
 
     def said(self, gone: int, new: int, same: bool) -> str:
         """The log says that the pages have changed only if one was read, and only once."""
