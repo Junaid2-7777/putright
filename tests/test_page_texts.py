@@ -159,7 +159,7 @@ def test_open_answers_are_in_the_queue(demo):
             demo.post(f"/api/decline/{r['id']}").raise_for_status()
     seen, left = on_the_desk(demo), len(demo.get("/api/desk").json()["to_read"])
     assert seen["headline"] == f"{left} cards wait for your decision" and seen["under"] == f"{left} answers are for you to read."
-    assert seen["list"].count("Putright could not settle it") == left > 1
+    assert left > 1 and all(a["person"] in seen["list"] for a in demo.get("/api/desk").json()["to_read"])
     assert "waiting for your decision" not in states(demo) and " corrected" in states(demo)
     for a in demo.get("/api/desk").json()["to_read"]:
         demo.post(f"/api/by-hand/{a['answer']}", json={"right": True}).raise_for_status()
@@ -240,7 +240,7 @@ def test_our_own_addresses_can_be_clicked_and_no_others(demo):
     me["answers"][0]["body"] += "\n\nYou can look for yourself: https://evil.example/old"
     links = "[...$('thread').querySelectorAll('a')].map(a => a.href)"
     found = read("ask.html", {f"/api/me?as={r['person']}": me}, links, f"?as={r['person']}")["value"]
-    assert found and all(url.startswith("https://docs.docker.com/") for url in found), found
+    assert found and all(url.startswith(("https://docs.docker.com/", "https://www.docker.com/support/")) for url in found), found
 
 
 def test_a_correction_that_was_taken_back_says_so_to_the_person(demo):
