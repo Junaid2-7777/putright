@@ -190,7 +190,7 @@ class Store:
         if row is None:
             raise KeyError(repair)
         if row["status"] not in ("repaired", "taken back"):
-            raise ValueError("only a proven repair can be approved, or taking the answer back")
+            raise ValueError("There is nothing to approve here yet. Write the answer yourself, or send this back with a note.")
         if row["approval"] == OVERTAKEN:
             raise ValueError("A newer version came before anybody decided on this one, and the answer was tested again on it")
         if row["approval"] == "waiting" and (why := overtaken(row)):

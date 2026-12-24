@@ -221,7 +221,8 @@ def routes(here: Shared) -> APIRouter:
 
     def not_sent_back(repair_id: Number) -> list[dict]:
         """The repair and its twins, about which one decision is made."""
-        same = store.twins(repair_id)
+        if not (same := store.twins(repair_id)):
+            raise HTTPException(404, "There is no repair with this number.")
         if any(r["answer"] in work["again"] for r in same):
             raise HTTPException(409, "The agent is still working on your note for this one.")
         not_while_testing()

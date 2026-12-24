@@ -108,6 +108,12 @@ def test_forget_on_the_command_line(tmp_path, monkeypatch, capsys):
     assert said.startswith("Deleted: 1 answers.") and "Future AGI" in said and b"ann" not in ledger.read_bytes()
 
 
+def test_a_number_that_belongs_to_no_repair_is_said_to_be_none(three):
+    for path in ("approve", "decline"):
+        said = three.post(f"/api/{path}/999", json={})
+        assert (said.status_code, said.json()["detail"]) == (404, "There is no repair with this number.")
+
+
 # The webhook
 
 
