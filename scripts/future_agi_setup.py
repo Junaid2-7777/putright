@@ -4,7 +4,6 @@
     uv run python scripts/future_agi_setup.py --past     also runs it once over the spans that are already there
 
 It needs FI_API_KEY and FI_SECRET_KEY, and at least one trace of Putright in the account. The scores stand in the tab "Evals" of each span.
-Corrections carry what the evaluations read only after `uv sync --group evals`. Without it only first answers are scored.
 What is there already is kept as it is, and the script says so. To use a changed check, delete its task and evaluation in the dashboard first.
 They decide nothing: the gate has decided before the span is sent.
 """
@@ -15,7 +14,6 @@ from datetime import UTC, datetime, timedelta
 import httpx
 
 from putright import settings  # noqa: F401  loads the keys
-from putright.evals import kit
 
 PROJECT, NUMBERS = "putright", "putright_numbers_on_the_page"
 GIVEN = {"input": "putright.question", "output": "putright.answer"}
@@ -87,8 +85,6 @@ def main() -> None:
     if "--past" in sys.argv:
         print("task for past spans:", call("POST", "/tracer/eval-task/", json=common | {"name": f"{name}, past spans", "run_type": "historical", "spans_limit": 100, "filters": common["filters"] | {"date_range": days}})["result"]["id"])
     print(f"project {project}: {len(configs)} evaluations in place")
-    if not kit():
-        print("Only first answers are scored so far. For corrections too: uv sync --group evals")
 
 
 if __name__ == "__main__":

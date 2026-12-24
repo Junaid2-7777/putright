@@ -262,7 +262,7 @@ function draw(a, live) {
   if (fixed && !taken && !again) {
     fact(facts, 'How it was tested', ranWith(p))
     if (r.method === 'agent') fact(facts, 'Second opinion', ...opinion(p))
-    if (p.evals) fact(facts, 'Future AGI evals', evals(p.evals))
+    if (p.evals) fact(facts, 'Scores', ...evals(p.evals))
     fact(facts, 'Repaired by', r.method === 'lookup' ? 'A lookup of where the import went. No AI was used.' : `An AI agent, in ${Math.round(p.seconds)} seconds.`)
   }
   const last = r?.before_release || a.results.filter(x => x.verdict === 'fine').at(-1)?.release || a.release
@@ -332,7 +332,7 @@ function drawPage(a, r, {facts, parts, check, detail, p, fixed, taken, again, ac
     else {
       add('Checked by plain code.', p.same_for_them ? 'Every number, unit and name was compared with the page and the question. A second model says that the change does not matter to this person.' : p.still_true ? 'Every amount in it was compared with the page. It stays as it was, and stands on new lines.' : 'Every number, unit and name was compared with the page and the question.')
       add('Second opinion.', m ? (m.supported ? 'Another AI model finds it supported by the page.' : `Another AI model objects: ${m.problem}`) : 'None. The second model did not answer, so read this one closely.')
-      if (p.evals) add('Future AGI evals.', ...evals(p.evals))
+      if (p.evals) add('Scores.', ...evals(p.evals))
     }
     parts.push(galley([el('h3', '', heading(r, sent)), box, ...change(r, box, waits, 18, 'Change any words you like. The numbers and the quoted lines have to stay.')], [...(waits ? [el('p', '', verdict), el('p', '', reasons)] : []), checks]))
     if (waits) parts.push(...(r.blocked ? [] : careful(p, r)), decide(r, sent))
@@ -426,11 +426,20 @@ function careful(p, r) {
 }
 /* The agent looked and found nothing that could be proven. The person hears only that the old answer no longer holds */
 const nothingFound = r => { const box = el('span', '', `The agent looked ${count(r.steps.filter(s => ['search', 'list', 'read', 'add'].includes(s.step)).length, 'time')} and found nothing it could prove. `); box.append(el('span', 'note', `It says: ${r.reason}`)); return box }
-/* Scores of Future AGI's kit. They inform the operator and decide nothing. */
+/* Scores, each under the name of the one who judged. They are never added up across judges. An older ledger does not say who judged */
+const JUDGES = {'Future AGI': 'Future AGI', 'Future AGI kit': "Future AGI's kit", Putright: "Putright's own checks"}
+const judge = e => e.by || (e.name === 'groundedness' ? 'Future AGI' : e.name === 'faithfulness' ? 'Future AGI kit' : 'Putright')
 function evals(list) {
-  const low = list.filter(e => e.score < .7), all = el('details'), scores = el('p', '', list.map(e => `${e.name.replaceAll('_', ' ')} ${e.score.toFixed(e.score % 1 ? 2 : 1)}`).join(', '))
-  all.append(el('summary', '', 'All scores'), scores)
-  return [`${list.length - low.length} of ${list.length} passed. `, ...low.map(e => `${e.name.replaceAll('_', ' ').replace(/^./, c => c.toUpperCase())} gave ${e.score.toFixed(e.score % 1 ? 2 : 1)}: ${e.why.replace(/, by comparing words$/, '. This score only compares words.')} `), all]
+  const points = e => e.score.toFixed(e.score * 10 % 1 ? 2 : 1), all = el('details'), said = []
+  all.append(el('summary', '', 'All scores'))
+  for (const [by, name] of Object.entries(JUDGES)) {
+    const its = list.filter(e => judge(e) === by && !e.name.startsWith('message_')), low = its.filter(e => e.score < .7)  // the program itself writes what those two looked for
+    if (!its.length) continue
+    const words = its.some(e => / by comparing words$/.test(e.why)) ? 'This score only compares words. ' : ''
+    said.push(`${name}: ${its.length - low.length} of ${its.length} passed. `, ...low.map(e => `${e.name.replaceAll('_', ' ').replace(/^./, c => c.toUpperCase())} gave ${points(e)}: ${e.why.replace(/, by comparing words$/, '.')} `), words)
+    all.append(el('p', '', `${name}: ${its.map(e => `${e.name.replaceAll('_', ' ')} ${points(e)}`).join(', ')}`))
+  }
+  return [...said, all]
 }
 /* No repair: what was tried, what failed, and what the person can do */
 function stuck(r, a, facts) {
@@ -481,7 +490,7 @@ function timeline(list, active, open) {
 /* Every model call, tool call and score of the runs behind this answer, fetched only when somebody opens it */
 const isEval = s => /^(score |eval\.)/i.test(s.name)
 const KIND = {LLM: 'model', TOOL: 'tool', GUARDRAIL: 'gate', EVALUATOR: 'judge', AGENT: 'run', CHAIN: 'run'}
-const KINDS = {model: 'Model call', tool: 'Tool call', gate: 'Gate, no model', judge: 'Second model', evals: 'Future AGI evals', run: 'The whole run'}
+const KINDS = {model: 'Model call', tool: 'Tool call', gate: 'Gate, no model', judge: 'Second model', evals: 'Scores', run: 'The whole run'}
 function trace(id) {
   const box = el('details', 'trace'), body = el('div')
   box.append(el('summary', '', "The recorded trace, with Future AGI's tracer"), body)
