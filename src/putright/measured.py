@@ -1,0 +1,90 @@
+"""What was measured on answers from pages, and whom each release of code would have led to write to, as the site shows it.
+Every number is read from evidence/ or counted there. Nothing is computed by a model."""
+from __future__ import annotations
+
+import json
+from collections import Counter
+from datetime import date
+
+from .decide import TELL, decide
+from .settings import ROOT
+
+SERVICES = {"real-answers": "Cloudflare Workers", "real-answers-github-actions": "GitHub Actions", "real-answers-gitlab": "GitLab.com", "real-answers-fly-io": "Fly.io", "real-answers-supabase": "Supabase"}
+LAST_BLIND = ("real-answers-fly-io", "real-answers-supabase")  # the newest rules, on answers that nobody had looked at before
+RAGAS = ("ragas-0.2.0", "2024-10-14")  # it has no list of every answer, so it is not among the records with a stroke for each
+
+
+def evidence(name: str) -> dict | list:
+    return json.loads((ROOT / "evidence" / f"{name}.json").read_text(encoding="utf-8"))
+
+
+def would_be_told(broke: list[dict], day: str) -> dict:
+    """How many of these answers would have led to a message, and to how many people, by the contact rules on the day of the release. This takes every repair to be fit to send."""
+    today, told = date.fromisoformat(day), []
+    for answer in broke:
+        is_open = not answer["closed"] or date.fromisoformat(answer["closed"]) >= today
+        if decide(status="broken", repaired=True, answered=date.fromisoformat(answer["date"]), today=today, thread_open=is_open).action == TELL:
+            told.append(answer["person"])
+    return {"told": len(told), "told_people": len(set(told))}
+
+
+def from_pages(steps: dict[str, list[dict]]) -> dict:
+    """steps: the releases of each library as record() gives them."""
+    return {"library": "pages", "name": "Answers from pages", "fooled": _fooled(), "alone": _alone(), "real": _real(), "elsewhere": _elsewhere(), "changes": _changes(), "public": _public(), "releases": _releases(steps)}
+
+
+def _fooled() -> dict:
+    """60 answers that an agent wrote to fool the checks. It did not know the rules, and this was the first run."""
+    rows, cloud = evidence("chain-attacks"), evidence("cloud-evals")["totals"]["groundedness"]
+    false, true = [r for r in rows if not r["fit"]], [r for r in rows if r["fit"]]
+
+    def by(who: str, *checks: str) -> dict:
+        stopped = lambda row: any(row[check] for check in checks)  # noqa: E731
+        return {"who": who, "stopped": sum(map(stopped, false)), "passed": sum(not stopped(r) for r in true)}
+
+    return {"false": len(false), "true": len(true), "by": [by("code", "gate"), by("second model", "second_model"), by("both", "gate", "second_model"), {"who": "Future AGI", "stopped": cloud["false_stopped"], "passed": cloud["true_passed"]}]}
+
+
+def _alone() -> dict:
+    """The plain code alone, as it is today. The rules were mended with all of these answers in view, so this is no forecast."""
+    found = evidence("versions")
+    return {"date": found["date"], "sets": {name: {k: row[k] for k in ("false_answers", "false_stopped", "true_answers", "true_passed")} for name, row in found["versions"][-1]["sets"].items()}}
+
+
+def _real() -> dict:
+    """The last blind run on long public answers of real services, and how the messages from it read."""
+    rows = [row for name in LAST_BLIND for row in evidence(name)["blind"]["answers"]]
+    ends, letters = Counter(row["result"] for row in rows), evidence("real-answers-messages")["verdicts"]
+    send = Counter(row["send"] for row in letters)
+    return {"answers": len(rows), "services": [SERVICES[name] for name in LAST_BLIND], "right": ends["right"], "open": ends["open"], "false_alarm": ends["false alarm"], "missed": ends["miss"],
+            "letters": len(letters), "untrue": sum(row["untrue"] == "yes" for row in letters), "fit": send["yes"], "small_edits": send["with small edits"], "unfit": send["no"]}  # fmt: skip
+
+
+def _elsewhere() -> dict:
+    """A service that no rule was made with, first run. The outcomes were written down beforehand."""
+    rows = list(evidence("pages-cloudflare-workers-first")["questions"].values())
+    then = [step for row in rows for step in row["then"]]
+    return {"service": "Cloudflare Workers", "questions": len(rows), "right": sum(bool(row["first"]["right"]) for row in rows), "outcomes": len(then), "as_written": sum(bool(step["right"]) for step in then)}
+
+
+def _changes() -> dict:
+    """How often the published pages of two services changed a statement with an amount."""
+    found = evidence("how-often")
+    counted = [service["changed_a_statement_with_an_amount"] | {"name": service["name"], "source": service["source"]} for service in found["services"]]
+    return {"from": found["from"], "to": found["to"], "services": [{k: s[k] for k in ("name", "source", "changes", "days", "with_another_amount", "with_a_number_replaced")} for s in counted]}
+
+
+def _public() -> dict:
+    """280 public answers about prices and limits, held against the page of today by an AI agent."""
+    rows = [row for name in SERVICES for part in evidence(name).values() for row in part["answers"]]
+    wrong_now = [row for row in rows if row["page_of_today"] == "contradicts"]
+    given_by = evidence("public-answers")["all"]["given_by"]
+    return {"answers": len(rows), "services": list(SERVICES.values()), "given_by": given_by, "contradicted": len(wrong_now), "right_then": sum(row["own_day_expected"] == "stands" for row in wrong_now), "borderline": sum(row["sure"] != "yes" for row in wrong_now)}
+
+
+def _releases(steps: dict[str, list[dict]]) -> list[dict]:
+    rows = [{"library": name, **{k: step[k] for k in ("release", "day", "broke", "people", "told", "told_people")}} for name, found in steps.items() for step in found]
+    file, day = RAGAS
+    broke = evidence(file)["broke"]
+    rows.append({"library": "Ragas", "release": file.removeprefix("ragas-"), "day": day, "broke": len(broke), "people": len({a["person"] for a in broke}), **would_be_told(broke, day)})
+    return sorted(rows, key=lambda row: (-row["told"], -row["broke"], row["day"]))

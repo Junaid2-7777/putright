@@ -1,13 +1,15 @@
-"""What releases did to real bots' answers, read from the replay files in evidence/. Nothing here is computed by a model."""
+"""What releases did to real bots' answers, read from the replay files in evidence/, and what was measured on answers from pages. Nothing here is computed by a model."""
 from __future__ import annotations
 
-import json
 from functools import cache
 
+from .measured import evidence as _read
+from .measured import from_pages, would_be_told
 from .replay import load
 from .settings import ROOT
 
 RECORDS = {
+    "pages": {"name": "Answers from pages"},
     "llama-index": {
         "name": "LlamaIndex", "answers": ["before-0.10", "year-2024", "answers"], "replays": "replay", "back": "went-back", "old_layout": "before-0.10",
         "releases": {"0.10.1": "2024-02-12", "0.11.0": "2024-08-22", "0.12.0": "2024-11-17", "0.12.52": "2025-07-22", "0.13.0": "2025-07-30", "0.14.26": "2026-11-13"},
@@ -19,12 +21,11 @@ RECORDS = {
 }  # fmt: skip
 
 
-def _read(name: str) -> dict:
-    return json.loads((ROOT / "evidence" / f"{name}.json").read_text(encoding="utf-8"))
-
-
 @cache
 def record(library: str) -> dict:
+    code = {k: v["name"] for k, v in RECORDS.items() if "releases" in v}
+    if library == "pages":
+        return from_pages({name: record(k)["steps"] for k, name in code.items()})
     about = RECORDS[library]
     rows = {name: load(ROOT / "data" / f"{name}.jsonl") for name in about["answers"]}
     answers = {a["id"]: {"id": a["id"], "date": a["date"], "url": a["url"], "states": []} for found in rows.values() for a in found}
@@ -45,9 +46,9 @@ def record(library: str) -> dict:
             row["states"].append(state[key])
         found = by_release.get(version, {})
         steps.append({"release": version, "day": day, "broke": len(broke), "people": found.get("people", 0), "threads": found.get("threads", 0),
-                      "bot": found.get("bot_corrected", 0), "person": found.get("person_corrected", 0)})  # fmt: skip
+                      "bot": found.get("bot_corrected", 0), "person": found.get("person_corrected", 0), **would_be_told(replay["broke"], day)})  # fmt: skip
     threads = len({a["url"].split("#")[0] for a in answers.values() if a.get("by")})
-    return {"library": library, "name": about["name"], "libraries": {k: v["name"] for k, v in RECORDS.items()}, "steps": steps, "answers": sorted(answers.values(), key=lambda a: a["date"]),
+    return {"library": library, "name": about["name"], "libraries": code, "steps": steps, "answers": sorted(answers.values(), key=lambda a: a["date"]),
             "total": back["total"] | {"threads": threads}}  # fmt: skip
 
 
