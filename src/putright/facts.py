@@ -37,7 +37,7 @@ from .fact_gate import (
     too_early,
     written_day,
 )
-from .pages import Pages, Statement
+from .pages import Pages, Statement, carried, folder_of
 from .review import _ask
 from .settings import model
 from .tracing import span
@@ -337,7 +337,7 @@ def in_words(day: date) -> str:
 def day_they_stood(lines: list[dict], pages: Pages, *versions: str | None) -> str:
     """The day of the first of these versions that holds all of the lines, in words, or nothing. A message names it, because the program knows what a stored page says, and not
     what the page said on the day of an answer: that day may lie before the first copy, or between two."""
-    return next((in_words(held.day) for v in versions if v and not (held := replace(pages, version=v)).missing(lines)), "")
+    return next((in_words(held.read_on(lines)) for v in versions if v and not (held := replace(pages, version=v)).missing(lines)), "")
 
 
 def in_the_open(text: str, pages: Pages) -> str:
@@ -517,6 +517,13 @@ def day_they_were_read(lines: list[dict], pages: Pages, published: str) -> str:
     return published if read == pages.day else in_words(read)
 
 
+def with_copies(pages: Pages, published: str) -> str:
+    """For "the pages I have of 23 December 2026": a page that was down then is among them as an older copy, and the letter has to say so."""
+    if not (older := sorted(carried(folder_of(pages.folder, pages.version)).values())):
+        return published
+    return f"{published} ({'one of them is a copy' if len(older) == 1 else f'{len(older)} of them are older copies, the oldest'} of {in_words(date.fromisoformat(older[0]))})"
+
+
 async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on: str, published: str, watch=None, note: str = "", last_told: str = "", before: Pages | None = None, lessons: tuple[str, ...] = ()) -> dict:
     """The repair of one stored answer, in the form the ledger keeps. last_told: the last correction of it that reached the person. before: the pages it was right on."""
     earlier = ("told" if last_told == answer["body"] else "both") if last_told else "quiet" if answer.get("original_body") else ""
@@ -542,7 +549,7 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
         row["reason"] = said.result.reason
         if said.settled and (gone or note):  # with a note, a person at the desk says that it is wrong
             row["proof"] |= {"kind": "pages", "release": after.version, "lines": [], "taken_back": True} | (keep("", []) if part else {})
-            row |= {"status": "taken back", "message": withdrawn(answer_in(last_told) if last_told else answer["original_body"] if earlier == "quiet" else old, gone, on, published, was_wrong, earlier, after.where, bool(part), then)}
+            row |= {"status": "taken back", "message": withdrawn(answer_in(last_told) if last_told else answer["original_body"] if earlier == "quiet" else old, gone, on, day_they_were_read(gone, after, published) if was_wrong and gone else with_copies(after, published), was_wrong, earlier, after.where, bool(part), then)}
             row["proof"]["only_a_past_day"] = names_only_past_days(old, after.day)
         return row
     row["proof"] |= {"kind": "pages", "release": after.version, "lines": said.lines, "still_true": said.result.still_true, "changed": said.result.changed} | (keep(said.result.answer.strip(), said.lines) if part else {}) | ({"part": part} if part else {})

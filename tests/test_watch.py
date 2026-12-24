@@ -3,6 +3,7 @@ import asyncio
 import json
 import re
 import time
+from dataclasses import replace
 from datetime import date
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
@@ -10,8 +11,8 @@ from threading import Thread
 import pytest
 from fastapi.testclient import TestClient
 
-from putright import watch, web
-from putright.facts import day_they_were_read
+from putright import facts, watch, web
+from putright.facts import correct, day_they_stood, day_they_were_read, with_copies
 from putright.libraries import LIBRARIES, from_pages
 from putright.pages import Pages, _cut, addresses, counted, markdown, service
 from putright.watch import NoPage, look
@@ -419,3 +420,83 @@ def test_a_letter_names_the_day_on_which_that_page_was_read(folder):
     line = {s.page: vars(s) for s in pages.statements()}
     assert day_they_were_read([line["Prices"]], pages, "23 December 2026") == "23 December 2026"
     assert day_they_were_read([line["Limits"]], pages, "23 December 2026") == "5 January 2026"
+
+
+def test_an_error_in_one_page_does_not_stop_the_others(folder):
+    two_pages(folder)
+
+    def get(url):
+        if "limits" in url:
+            raise IndexError("list index out of range")
+        return PRICES.replace("10 exports", "5 exports")
+
+    seen = look(folder, TODAY, get)
+    assert seen.version == "2026.12.23" and seen.kept == {"limits.md": "2026-01-05"} and "limits.md: The page could not be read (IndexError)." in seen.problems[0]
+
+
+def test_a_page_that_never_gave_all_its_amounts_is_not_new_each_time(folder):
+    """It came back as it was. Nobody has to say every six hours that this is right."""
+    page = PRICES + "\n<!-- putright saw these amounts: 10 | $12 | $1 | $2 | $3 | $4 | $6 -->\n"
+    (folder / "2026-01-05" / "prices.md").write_text(page, encoding="utf-8")
+    seen = look(folder, TODAY, lambda _: page)
+    assert not seen.short and not seen.failed and seen.notes[0] == "The live pages say the same as before." and "No answer can be checked against them." in seen.notes[1]
+    assert look(folder, TODAY, lambda _: page.replace("10 exports", "5 exports")).version == "2026.12.23"
+
+
+def test_the_day_of_a_line_is_that_of_the_page_that_holds_it(folder):
+    """Two pages may have the same title, and a letter that names an old day for a line of today is not true."""
+    two_pages(folder)
+    (folder / "2026-01-05" / "limits.md").write_text("# Prices\n\nA file may be 5 MB in size.\n\nAsk us for a longer trial of any plan.\n", encoding="utf-8")
+
+    def get(url):
+        if "limits" in url:
+            raise NoPage("The page answered with 503.")
+        return PRICES.replace("10 exports", "5 exports")
+
+    pages = Pages("", folder, look(folder, TODAY, get).version)
+    line = {s.text: vars(s) for s in pages.statements()}
+    assert pages.read_on([line["The Free plan allows 5 exports per day."]]) == TODAY
+    assert pages.read_on([line["A file may be 5 MB in size."]]) == date(2026, 1, 5)
+    assert pages.read_on([line["Ask us for a longer trial of any plan."]]) == TODAY, "both pages say it, and one of them was read today"
+
+
+def test_a_page_that_is_gone_for_good_says_what_to_do(folder):
+    two_pages(folder)
+
+    def get(url):
+        if "limits" in url:
+            raise NoPage("The page answered with 404. There is no page at this address.")
+        return PRICES
+
+    assert look(folder, TODAY, get).problems == ("limits.md: The page answered with 404. There is no page at this address. Its copy of 5 January 2026 is kept, and answers are still held against it. If the page is gone for good, take it out of service.json.",)
+
+
+def test_no_letter_names_a_day_on_which_the_page_was_down(folder, monkeypatch):
+    """"The page of 23 December said" is not true of a copy from January, and neither is "the pages I have of 23 December" if one of them is that copy."""
+    two_pages(folder)
+    down = [True]
+
+    def get(url):
+        if "limits" in url:
+            if down:
+                raise NoPage("The page answered with 503.")
+            return "# Limits\n\nAsk us how large a file may be before you send it.\n"
+        return PRICES.replace("10 exports", f"{5 - len(down)} exports")
+
+    look(folder, TODAY, get)
+    middle = Pages("Kite", folder, "2026.12.23")
+    size = next(vars(s) for s in middle.statements() if "5 MB" in s.text)
+    down.clear()
+    after = replace(middle, version=look(folder, date(2026, 12, 24), get, accept=("limits.md",)).version)
+    assert day_they_stood([size], after, "2026.12.23") == "5 January 2026"
+    assert with_copies(after, "24 December 2026") == "24 December 2026" and with_copies(middle, "23 December 2026") == "23 December 2026 (one of them is a copy of 5 January 2026)"
+
+    async def nothing(*_, **__):
+        return facts.Said(facts.CannotSay(reason="The pages do not say it.", off_topic=False), [], None, [], 1, 1, settled=True)
+
+    monkeypatch.setattr(facts, "state", nothing)
+    answer = {"question": "How large may a file be?", "body": "A file may be 5 MB in size.", "release": "2026.12.23", "original_body": None}
+    letter = asyncio.run(correct(answer, {"lines": [size], "marks": None}, [size], after, "23 December 2026", "24 December 2026"))["message"]
+    assert "The page of 5 January 2026 said this about it" in letter and "23 December 2026 said" not in letter
+    wrong = asyncio.run(correct(answer | {"body": "A file may be 9 MB in size."}, {"lines": [size], "marks": None, "standing": "already broken"}, [size], middle, "23 December 2026", "23 December 2026"))["message"]
+    assert "The page, as it stood on 5 January 2026, says:" in wrong

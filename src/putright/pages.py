@@ -77,9 +77,13 @@ class Pages:
     def read_on(self, lines: Iterable[dict]) -> date:
         """The day on which the pages of these lines were read. It is earlier than the day of this version if one of them was down then, and its last copy was kept."""
         there = folder_of(self.folder, self.version)
-        copies = {there / file: day for file, day in carried(there).items() if (there / file).is_file()}
-        titles = {said[0].page: day for file, day in copies.items() if (said := _cut(file.read_text(encoding="utf-8"), there))}
-        return min([self.day, *(date.fromisoformat(titles[line["page"]]) for line in lines if line["page"] in titles)])
+        if not (copies := carried(there)):
+            return self.day
+        held: dict[tuple[str, str], str] = {}  # {a line: the last day on which a page that holds it was read}. Two pages may have one title, so the title does not tell
+        for file in there.glob("*.md"):
+            for s in _cut(file.read_text(encoding="utf-8"), there):
+                held[s.under, s.text] = max(held.get((s.under, s.text), ""), copies.get(file.name) or self.day.isoformat())
+        return min([self.day, *(date.fromisoformat(held[at]) for line in lines if (at := (line["under"], line["text"])) in held)])
 
     def missing(self, lines: list[dict]) -> list[dict]:
         """The statements among these that this version no longer makes. The page may have been renamed, so only heading and text count."""

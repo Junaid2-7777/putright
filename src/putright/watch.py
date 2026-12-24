@@ -48,6 +48,7 @@ TEXT = {"text/html", "application/xhtml+xml", "text/markdown", "text/x-markdown"
 WHY = {401: " It is not open to everybody.", 403: " The site does not let a program read it.", 404: " There is no page at this address.",
        410: " The page was taken away.", 429: " The site asks for a pause."}  # fmt: skip
 LEAST_SHARE, LEAST_KEPT = 0.5, 0.1  # a page with fewer statements or amounts than half, or that keeps fewer than a tenth of the old ones, waits for a person
+GONE = re.compile(r"answered with (?:404|410)")
 FEW = 4  # with fewer amounts than this, half of them says nothing
 
 
@@ -238,12 +239,12 @@ class _Reading:
             if not lines:
                 raise NoPage("The page came back with nothing on it.")
             count = counted(text, self.draft)
-            if (odd := _odd({s for _, s in old}, {s for _, s in lines}, count)) and not accepted:
+            if (odd := _odd({s for _, s in old}, {s for _, s in lines}, count, self.count(self.old / name))) and not accepted:
                 self.short.append(name)
                 raise TooShort(f"{odd} That can be a fault, so a person has to say that it is right.")
             self.counts[name] = count
-        except (NoPage, TooShort, Unreadable) as problem:
-            self.failed[name] = str(problem)
+        except Exception as problem:  # a fault of ours in one page is no reason to keep the news of the others back
+            self.failed[name] = str(problem) if isinstance(problem, (NoPage, TooShort, Unreadable)) else f"The page could not be read ({type(problem).__name__})."
             (self.draft / name).unlink(missing_ok=True)
             if not (copy := next((f for f in (self.last / name, self.old / name) if f.exists()), None)):
                 return
@@ -259,6 +260,9 @@ class _Reading:
     def lines(self, file: Path) -> set[tuple[str, str]]:
         """A notice that is included from another file is left out: nobody reads that file any more."""
         return {(s.under, s.text) for s in _cut(file.read_text(encoding="utf-8"), self.draft)} if file.exists() else set()
+
+    def count(self, file: Path) -> Amounts | None:
+        return counted(file.read_text(encoding="utf-8"), self.draft) if file.exists() else None
 
     def done(self, new_folder: Path, unused: str) -> Look:
         older = {name: day for name, day in self.kept.items() if day != self.today}
@@ -291,11 +295,12 @@ class _Reading:
         return [f"{name} was read for the first time. Its statements ({n}) do not count as a change." for name, n in self.first.items() if name in self.counts]
 
     def problems(self) -> tuple[str, ...]:
-        kept = {name: f"Its copy of {date.fromisoformat(day).day} {date.fromisoformat(day):%B %Y} is kept." for name, day in self.kept.items()}
-        return tuple(f"{name}: {why} {kept.get(name, 'There is no older copy of it.')}" for name, why in self.failed.items())
+        kept = {name: f"Its copy of {date.fromisoformat(day).day} {date.fromisoformat(day):%B %Y} is kept" for name, day in self.kept.items()}
+        gone = ", and answers are still held against it. If the page is gone for good, take it out of service.json"
+        return tuple(f"{name}: {why} {kept.get(name, 'There is no older copy of it')}{gone if name in kept and GONE.search(why) else ''}." for name, why in self.failed.items())
 
 
-def _odd(had: set[str], has: set[str], count: Amounts) -> str:
+def _odd(had: set[str], has: set[str], count: Amounts, last: Amounts | None) -> str:
     """What is strange about a page, compared with its last copy, or nothing."""
     if len(has) < len(had) * LEAST_SHARE:
         return f"The page had {len(had)} statements, and now it has {len(has)}."
@@ -304,7 +309,8 @@ def _odd(had: set[str], has: set[str], count: Amounts) -> str:
     before, now = len(amounts(had)), len(amounts(has))
     if before >= FEW and now < before * LEAST_SHARE:
         return f"The page held {before} different amounts, and now it holds {now}."
-    if count.seen >= FEW and count.kept < count.seen * LEAST_SHARE:
+    usual = last.kept / last.seen if last and last.seen else 1  # a page that never gave all of its amounts is not new each time
+    if count.seen >= FEW and count.kept < count.seen * usual * LEAST_SHARE:
         return f"Only {count.kept} of the {count.seen} different amounts on the page could be read."
     return ""
 
