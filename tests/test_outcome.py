@@ -104,7 +104,7 @@ def test_an_agent_that_gives_up_is_shown_the_line_it_overlooked(monkeypatch, tmp
 def test_nobody_is_told_that_the_page_is_silent_while_it_gives_a_figure(monkeypatch, tmp_path):
     row, asked = fix(monkeypatch, tmp_path, "How often can I pull?", "On Personal you can pull 40 images per hour.", HOURLY, LONGER, ("cannot_say", {"off_topic": False, "reason": "It is gone."}))
     assert (row["status"], row["message"], row["proof"]["why"]) == ("needs a person", "", "disputed") and len(asked) == 3
-    assert "It is gone. But the page gives another figure for the same thing: " in row["reason"] and "200" in row["reason"]
+    assert f'It is gone. But the page gives another figure for the same thing: "{LONGER}"' in row["reason"]
 
 
 @pytest.mark.parametrize("line", [

@@ -231,6 +231,11 @@ def shown(pages: Pages, picked: list[int]) -> str:
     return "\n".join(f"[{i}] ({every[i].page}) {str(every[i])[:2000]}" for i in picked)  # a line as long as a book is a fault of the page
 
 
+def _in_quotes(line: str) -> str:
+    """A line as the agent is shown it, "[3] (Prices) The Free plan ...", for a person to read."""
+    return re.sub(r"^\[\d+\] \(.*?\) (.*)$", r'"\1"', line, flags=re.M)
+
+
 def objections(case: Asked, out: Stated) -> tuple[list[str], list[str]]:
     """Everything the gate has against a result, without a model: what is wrong with the answer, and what is wrong only with the sentence on what changed."""
     every, names = case.pages.statements(), case.pages.names
@@ -342,7 +347,7 @@ def _agent() -> Agent:
                 raise ModelRetry("Look at the pages first.")
             asked_before, case.instead = case.instead, "" if out.off_topic else overlooked(case)
             if case.instead and not asked_before:
-                case.note("by rule", f"the page gives another figure for the same thing, so the agent has to look again: {case.instead}", False)
+                case.note("by rule", f"the page gives another figure for the same thing, so the agent has to look again: {_in_quotes(case.instead)}", False)
                 raise ModelRetry(f"The page gives another figure for the same thing: {case.instead}\nIf that is what applies now, answer with it. If it is about something else, return CannotSay again and say what it is about.")
             return out
         with span("fact gate", "GUARDRAIL", out.model_dump()) as s:
@@ -463,7 +468,7 @@ async def state(question: str, pages: Pages, watch: Callable[[dict], None] | Non
         if isinstance(result, CannotSay):
             why = "off topic" if result.off_topic else "disputed" if disputed or case.instead else "silent"  # two lines that disagree are for a person to settle
             if case.instead:  # nobody may be told that the page is silent while it gives a figure
-                result.reason = f"{result.reason} But the page gives another figure for the same thing: {case.instead}"
+                result.reason = f"{result.reason} But the page gives another figure for the same thing: {_in_quotes(case.instead)}"
             break
         if disputed := two_figures(question, result.answer, result.because, pages):  # code sees that before any model is asked
             case.note("by rule", disputed, False)
