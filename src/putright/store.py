@@ -177,7 +177,7 @@ class Store:
         """by: the name of the person, if they gave one. The text says "A person", and whoever may see names reads the name instead: see told()."""
         self.write("insert into events(at,kind,answer,text,by) values(?,?,?,?,?)", now(), kind, answer, text, by)
 
-    def get(self, key: str, default: str = "") -> str:
+    def get(self, key: str, default: str | None = "") -> str | None:
         row = self.one("select value from settings where key=?", key)
         return row["value"] if row else default
 

@@ -245,7 +245,7 @@ def hand_over(store: Store, rows: list[dict], releases: dict[str, str], roots: t
     roots are the import paths of a library. Without them the answers are about pages. changed: called with an answer whose conversation did that, once it is written down.
     reopens=False: the rows are older news than what the ledger holds, so a conversation that is closed stays closed."""
     counts, oldest = {"taken": 0, "known": 0, "without_code": 0, "updated": 0}, next(iter(releases.values()))
-    if (salt := store.get("salt")) is None:  # without it, anyone who may look at the desk could try names until the number of an answer comes out
+    if (salt := store.get("salt", None)) is None:  # without it, anyone who may look at the desk could try names until the number of an answer comes out. An older ledger keeps the numbers it has
         store.put("salt", salt := "" if store.one("select 1 from answers where source='file'") else secrets.token_hex(16))
     for row in rows:
         if was_forgotten(store, row["person"], row["date"]):

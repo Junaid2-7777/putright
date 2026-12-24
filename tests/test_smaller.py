@@ -1,5 +1,6 @@
 """Smaller promises to whoever runs it: one program for one ledger, a person who wants to be forgotten, a webhook with counts only, letters that go out once, and clear words when something is missing."""
 import asyncio
+import hashlib
 import json
 import sys
 
@@ -70,6 +71,23 @@ def test_the_same_file_does_not_bring_them_back(three):
     assert took["forgotten"] == 1 and took["taken"] == 1 and not forget.answers_of(three.store, "ann")
     later = [{"question": "And how many now?", "answer": "The Free plan allows 5 exports per day.", "person": "ann", "date": "2999-01-01", "open": None}]
     assert hand_over(three.store, later, LIBRARIES[three.store.get("library")].releases)["taken"] == 1, "what they ask later is new"
+
+
+def test_a_number_and_a_mark_cannot_be_worked_out_from_a_name(three, tmp_path):
+    """Both are hashes, so each ledger mixes in something of its own. None ever did, because a setting that is not there reads as an empty one."""
+    row, releases = [{"question": "How many?", "answer": "5 a day.", "person": "ann", "date": "2026-01-06", "open": None}], LIBRARIES[three.store.get("library")].releases
+    one, two, old = (Store(tmp_path / f"{name}.db") for name in ("one", "two", "old"))
+    hand_over(old, row, releases)
+    plain = "past-" + hashlib.sha256("\0".join(["ann", "2026-01-06", "How many?", "5 a day."]).encode()).hexdigest()[:12]
+    old.write("update answers set id=?", plain)
+    old.write("delete from settings where key='salt'")
+    old.put(f"forgotten {hashlib.sha256(b' bob').hexdigest()}", "2026-02-01")
+    for store in (one, two, old):
+        assert hand_over(store, row, releases)["taken"] == (store is not old) and hand_over(store, row, releases)["known"] == 1
+    assert len({store.one("select id from answers")["id"] for store in (one, two, old)} | {plain}) == 3, "an old ledger keeps the numbers it has"
+    assert forget.was_forgotten(old, "bob", "2026-01-06"), "and nobody who was forgotten in it comes back"
+    marks = [(forget.forget(store, "ann"), store.one("select key from settings where key like 'forgotten %'")["key"])[1] for store in (one, two)]
+    assert marks[0] != marks[1] and f"forgotten {hashlib.sha256(b' ann').hexdigest()}" not in marks
 
 
 def test_nobody_is_forgotten_by_a_wrong_name(three):

@@ -16,8 +16,8 @@ ELSEWHERE = """Not deleted, because it is not on this ledger:
 
 def _mark(store: Store, person: str) -> str:
     """Kept in place of the name, so that the same file does not bring this person back. Nobody can read the name out of it without this ledger."""
-    if (salt := store.get("forget_salt")) is None:
-        store.put("forget_salt", salt := secrets.token_hex(16))
+    if (salt := store.get("forget_salt", None)) is None:  # who was forgotten before there was one has a mark without it, and stays forgotten
+        store.put("forget_salt", salt := "" if store.one("select 1 from settings where key like 'forgotten %'") else secrets.token_hex(16))
     return f"forgotten {hashlib.sha256(f'{salt} {person}'.encode()).hexdigest()}"
 
 
