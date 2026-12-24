@@ -45,6 +45,8 @@ create table if not exists settings(key text primary key, value text not null);
 create table if not exists questions(
   id text primary key, kind text not null default 'question', person text not null, question text not null, asked text not null, version text not null, why text not null default '', reason text not null default '',
   said text not null default '', steps text not null default '[]', state text not null default 'working', reply text, replied text, answer text, repair integer);
+create table if not exists lessons(
+  id integer primary key, at text not null, kind text not null, answer text not null, repair integer, question text not null, given text not null, said text not null, by text not null default '');
 create table if not exists readings(key text primary key, answer text not null, found text not null);
 create table if not exists before_approval(repair integer primary key references repairs(id), kept text not null);
 """
@@ -245,7 +247,7 @@ class Store:
     def wait_again(self, repair: int) -> bool:
         """After a decline by mistake. Only the last thing that happened to an answer can wait again, and a person may have read the answer and called it right since."""
         with self.lock, self.db:
-            return self.db.execute("update repairs set approval='waiting', decided_by='' where id=? and approval='declined' and method!='none' and not exists (select 1 from repairs later where later.answer=repairs.answer and later.id>repairs.id) and not exists (select 1 from answers a where a.id=repairs.answer and json_extract(a.check_data, '$.by_hand')=(select value from settings where key='release'))", (repair,)).rowcount == 1
+            return self.db.execute("update repairs set approval='waiting', decided_by='', proof=json_remove(proof, '$.declined_because') where id=? and approval='declined' and method!='none' and not exists (select 1 from repairs later where later.answer=repairs.answer and later.id>repairs.id) and not exists (select 1 from answers a where a.id=repairs.answer and json_extract(a.check_data, '$.by_hand')=(select value from settings where key='release'))", (repair,)).rowcount == 1
 
     def next_version(self, old: str, new: str, later: list[str], still_right: list[int]) -> int:
         """The re-test on a new version is over. later: the versions after it. A person's report may have led to a repair for one of those.

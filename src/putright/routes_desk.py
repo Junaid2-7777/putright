@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from . import levels
+from . import lessons, levels
 from .by_person import check, doubts, warning
 from .edited import answer as answer_within
 from .engine import Release, doubted_by_hand, read_by_hand, written_by_hand
@@ -38,6 +38,10 @@ class Together(BaseModel):
 
 class SentBack(BaseModel):
     note: Text = Field(min_length=3, max_length=600)
+
+
+class Declined(BaseModel):
+    reason: Text = Field(default="", max_length=600)
 
 
 class ByHand(BaseModel):
@@ -70,6 +74,10 @@ def routes(here: Shared) -> APIRouter:
     api, store, about, work, recorded = APIRouter(dependencies=[Depends(here.operator)]), here.store, here.about, here.work, here.recorded
     live = [Depends(here.live_run)]
 
+    def learned(kind: str, row: dict, given: str, said: str) -> None:
+        """What the desk decided about a repair, for the next answer like it."""
+        lessons.learn(store, kind, row["answer"], store.one("select question from answers where id=?", row["answer"])["question"], given, said, row["id"])
+
     # Reading
 
     @api.get("/api/desk")
@@ -92,7 +100,7 @@ def routes(here: Shared) -> APIRouter:
                 "pending": [{k: b[k] for k in ("id", "person", "source", "answered", "verdict", "tested_on", "answers", "people")} | {"question": b["question"][:140]} for b in pending],
                 "to_read": [{"answer": a["id"], "partly": a["status"] == "fine"} | {k: a[k] for k in ("person", "source", "answered", "answers", "people")} | {"question": a["question"][:140]} for a in read],
                 "file": len(file), "file_new": sum(row["collected"] is None for row in file), "questions": here.open_questions(guest), "held_back": len(approved) - len(file),  # approved, but the newest pages say something else
-                "cells": [c | {"same_as": spoken_for[c["id"]]} if c["id"] in spoken_for else c for c in store.rows("select id,status,source,answered,json_extract(check_data,'$.by_hand') is null and coalesce(json_array_length(check_data,'$.unchecked'),0) as partly,json_extract(check_data,'$.by_hand') is not null as by_hand, (select case when r.status='taken back' then 'taken' when json_extract(r.proof,'$.still_true') then 'kept' else 'done' end from repairs r where r.answer=answers.id and r.approval='approved' order by r.id desc limit 1) as decided from answers order by answered,rowid")], "events": events}  # fmt: skip
+                "learns": bool(about.pages), "cells": [c | {"same_as": spoken_for[c["id"]]} if c["id"] in spoken_for else c for c in store.rows("select id,status,source,answered,json_extract(check_data,'$.by_hand') is null and coalesce(json_array_length(check_data,'$.unchecked'),0) as partly,json_extract(check_data,'$.by_hand') is not null as by_hand, (select case when r.status='taken back' then 'taken' when json_extract(r.proof,'$.still_true') then 'kept' else 'done' end from repairs r where r.answer=answers.id and r.approval='approved' order by r.id desc limit 1) as decided from answers order by answered,rowid")], "events": events}  # fmt: skip
 
     @api.get("/api/answer/{answer_id}")
     def detail(request: Request, answer_id: str) -> dict:
@@ -116,6 +124,16 @@ def routes(here: Shared) -> APIRouter:
             raise HTTPException(404)
         hide = not here.holds_key(request) and same[0]["source"] == "file"
         return [{k: r[k] for k in ("id", "answer", "person", "answered", "action", "action_reason")} | ({"person": "Somebody"} if hide else {}) for r in same[:1000]]
+
+    @api.get("/api/lessons")
+    def what_it_learned(request: Request) -> list[dict]:
+        """What the desk decided before, newest first, as the agent may read it."""
+        return store.rows("select id, at, kind, answer, given, said, by from lessons order by id desc limit 500") if here.holds_key(request) else []
+
+    @api.post("/api/lessons/{lesson_id}/forget")
+    def unlearn(lesson_id: int) -> dict:
+        store.write("delete from lessons where id=?", lesson_id)
+        return {"ok": True}
 
     @api.get("/api/question/{question_id}")
     def question(question_id: str) -> dict:
@@ -204,9 +222,13 @@ def routes(here: Shared) -> APIRouter:
         changed = found and body.message is not None and body.message.replace("\r\n", "\n") != found["message"].replace("\r\n", "\n")
         letters = [(r["id"], for_day(body.message, found["message"], found["answered"], r["answered"]) if changed else None) for r in same if not here.too_late(r)]
         try:
-            return {"approval": store.approve_all(letters or [(repair_id, body.message)])[0]["approval"], "answers": len(letters)}
+            done = store.approve_all(letters or [(repair_id, body.message)])[0]
         except (KeyError, ValueError) as error:
             raise HTTPException(400, str(error)) from error
+        if changed and about.pages and found["approval"] == "waiting":
+            took_out, put_in = lessons.what_changed(lessons.bare_answer(found["message"]), lessons.bare_answer(body.message))
+            learned(lessons.REWORDED, found, took_out, put_in)
+        return {"approval": done["approval"], "answers": len(letters)}
 
     @api.post("/api/approve-quiet")
     def approve_quiet(body: Together | None = None) -> dict:
@@ -232,6 +254,7 @@ def routes(here: Shared) -> APIRouter:
             raise HTTPException(409, "The agent is already working on this one.")
         if work["running"].startswith("Re-testing"):
             raise HTTPException(409, "The answers are being tested on a newer version. Look at this one again when that is done.")
+        learned(lessons.SENT_BACK, found, lessons.bare_answer(found["message"]), body.note)
         store.put(f"again {repair_id}", body.note)  # so a restart does not lose it
         store.event("sent back", f"The operator sent a repair back: {body.note}", found["answer"])
         start_again(here, found, body.note)
@@ -252,6 +275,7 @@ def routes(here: Shared) -> APIRouter:
         if len(body.note) < 3:
             raise HTTPException(422, "Write what is wrong with it, so the agent knows what to look for.")
         repair = doubted_by_hand(store, same, version, body.note)
+        learned(lessons.CALLED_WRONG, {"id": repair, "answer": answer_id}, lessons.bare_answer(same[0]["body"]), body.note)
         store.put(f"again {repair}", body.note)  # so a restart does not lose it
         start_again(here, here.waiting_repair(repair), body.note)
         return {"ok": True, "answers": len(same)}
@@ -291,6 +315,7 @@ def routes(here: Shared) -> APIRouter:
         for a in same:
             store.write("update repairs set approval=? where answer=? and approval='waiting' and method='none'", OVERTAKEN, a["id"])  # what a person had reported about an earlier version is settled by this
             store.write("update questions set state='corrected', replied=?, said='' where kind='objection' and answer=? and state='open'", now(), a["id"])
+        learned(lessons.WRITTEN, {"id": repairs[0], "answer": answer_id}, "", body.text)
         store.event("written", "A person wrote the answer themselves.", answer_id)
         return {"ok": True, "repair": repairs[0], "answers": len(same), "action": store.one("select action from repairs where id=?", repairs[0])["action"]}
 
@@ -309,6 +334,7 @@ def routes(here: Shared) -> APIRouter:
             return stop
         if not store.reply(question_id, body.text.strip(), *check(body.text, version, here.roots), version):
             raise HTTPException(409, "This question is not waiting for an answer.")
+        lessons.learn(store, lessons.WRITTEN, question_id, found["question"], "", body.text)
         return {"ok": True}
 
     @api.post("/api/close/{question_id}")
@@ -328,18 +354,25 @@ def routes(here: Shared) -> APIRouter:
             raise HTTPException(409, "This answer is being tested right now. Try again when that is done.")
         free = [r for r in same if not here.decision(r["answer"])]
         if free and free[0]["approval"] == "approved" and (n := store.take_back(*(r["id"] for r in free))):
+            lessons.forget(store, [r["id"] for r in free])
             return {"approval": "waiting", "answers": n}
         n = sum(store.wait_again(r["id"]) for r in free if r["approval"] == "declined" and not here.too_late(r | {"approval": "waiting"}))
         if not n:
             raise HTTPException(409, "This can no longer be undone.")
+        lessons.forget(store, [r["id"] for r in free])
         for r in free:  # they may have ticked or cleared the box since, or closed the conversation
             here.mind_who_stays(r["answer"])
         return {"approval": "waiting", "answers": n}
 
     @api.post("/api/decline/{repair_id}")
-    def decline(repair_id: int) -> dict:
-        same = not_sent_back(repair_id)
+    def decline(repair_id: int, body: Declined | None = None) -> dict:
+        """reason: why, in a few words. The agent reads it before it answers something alike."""
+        same, reason = not_sent_back(repair_id), body.reason if body else ""
         store.decline(*(r["id"] for r in same))
+        if reason and same and same[0]["approval"] == "waiting":
+            store.write("update repairs set proof=json_set(proof, '$.declined_because', ?) where id=?", reason, repair_id)
+            learned(lessons.DECLINED, same[0], lessons.bare_answer(same[0]["message"]), reason)
+            store.event("decided", f"A person declined a repair: {reason}", same[0]["answer"])
         for r in same if about.pages else []:  # it may have been about other pages than those in use, which still say what the answer says
             store.write("update answers set status='fine' where id=? and status='broken' and (select verdict from results where answer=answers.id and release=? order by id desc limit 1)='fine'", r["answer"], store.get("release"))
         for r in same:

@@ -5,7 +5,6 @@ import ast
 import asyncio
 import hashlib
 import json
-import math
 import re
 import secrets
 import time
@@ -20,6 +19,7 @@ from .decide import QUIET, TELL, Decision, decide
 from .fact_gate import too_early
 from .facts import correct, in_words
 from .lab import Lab, LabDown, LabError
+from .lessons import alike_questions, closest, for_the_agent
 from .message import around, moved, rewritten, withdrawn
 from .moves import Move, find_move, look_ahead
 from .pages import Pages
@@ -327,7 +327,10 @@ async def _mend(store: Store, answer: dict, detail: dict, release: Release, know
         on, published, check = in_words(date.fromisoformat(answer["answered"][:10])), in_words(date.fromisoformat(release.published)), json.loads(answer["check_data"])
         lines = detail.get("lines") or []
         detail = detail | {"lines": lines if check.get("standing") == WRONG else release.after.missing(lines)}  # an answer that no line settles comes with all of its lines, and most may still be there
-        row = await correct(answer | {"body": plain(answer["body"])}, check, detail["lines"], release.after, on, published, watch, note, _last_told(store, answer, release), release.before)
+        given = closest(store, answer["question"], answer["id"], note)
+        row = await correct(answer | {"body": plain(answer["body"])}, check, detail["lines"], release.after, on, published, watch, note, _last_told(store, answer, release), release.before, **({"lessons": for_the_agent(given)} if given else {}))
+        if given and row["proof"].get("tokens") != 0:  # else no agent wrote it, because the page only says the same in other words
+            row["proof"]["lessons"] = given
     else:
         row = await _mend_code(store, answer, detail, release, known, watch, use_agent, note)
     if scores := await asyncio.to_thread(evals.score, answer, row, release.after if answer["check_kind"] == "pages" else None):
@@ -625,24 +628,12 @@ def _later_in_thread(store: Store, answer: dict) -> bool:
                                      answer["person"], thread, answer["answered"], answer["answered"], answer["id"]))  # fmt: skip
 
 
-def _alike(question: str, rows: list[dict]) -> list[tuple[float, dict]]:
-    """The rows whose question shares at least two words with this one. A word that few of them hold counts for more."""
-    words = lambda text: set(re.findall(r"[a-z][a-z_]{2,}", text.lower()))  # noqa: E731
-    asked_for, docs = words(question), [(r, words(r["question"])) for r in rows]
-    seen: dict[str, int] = {}
-    for _, has in docs:
-        for w in has:
-            seen[w] = seen.get(w, 0) + 1
-    weight = lambda shared: sum(math.log((len(docs) + 1) / seen[w]) + 0.1 for w in shared)  # noqa: E731
-    return [(weight(shared) / (len(has) ** 0.5 + 1), row) for row, has in docs if len(shared := asked_for & has) >= 2]
-
-
 def remembered(store: Store, question: str, version: str, most: int = 2) -> list[dict]:
     """Stored answers about the same thing that work on this release today. This is how a correction that messaged nobody still helps the next person.
     What visitors asked stays out: only public history and corrections a person approved are used, without comments."""
     rows = store.rows("select id,source,question,body,check_kind,check_data,status,release from answers where status in ('fine','corrected') and (source='history' or status='corrected')")
     found = []
-    for score, row in _alike(question, rows):
+    for score, row in alike_questions(question, rows):
         ran = row["check_kind"] == "proof"
         if code := json.loads(row["check_data"])["code"] if ran else "\n\n".join(code_blocks(row["body"])):  # one that ran counts for more than one whose imports were checked
             found.append((score * (1.5 if ran else 1), row["id"], f"{'Asked before' if row['source'] == 'history' else 'A corrected answer'} ({'this ran' if ran else 'its imports were checked, it was not run'})", bare(code)))
@@ -659,7 +650,7 @@ def remembered_lines(store: Store, question: str, pages: Pages, most: int = 2) -
     for i, s in enumerate(pages.statements()):
         number.setdefault((s.under, s.text), i)
     found = []
-    for score, row in _alike(question, rows):
+    for score, row in alike_questions(question, rows):
         lines = [(x["under"], x["text"]) for x in json.loads(row["check_data"])["lines"]]
         if lines and all(x in number for x in lines):
             found.append((score, row["id"], list(dict.fromkeys(number[x] for x in lines))))
