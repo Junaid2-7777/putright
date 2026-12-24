@@ -5,7 +5,7 @@ from datetime import date
 
 import pytest
 
-from putright import engine
+from putright import engine, work
 from putright.engine import Release
 from putright.message import withdrawn
 from putright.moves import RELEASE, Move
@@ -191,7 +191,7 @@ def test_the_proof_becomes_the_check_for_the_next_release(world):
     store, release = world
     asyncio.run(engine.mend(store, store.one("select * from answers where id='broke'"), {"gone": [OLD]}, release))
     repair = store.one("select * from repairs where answer='broke'")
-    with pytest.raises(ValueError, match="exactly as it was proven"):
+    with pytest.raises(ValueError, match="exactly as it was tested"):
         store.approve(repair["id"], "Use something else entirely.")
     store.approve(repair["id"], "Sorry about that.\n\n" + repair["message"])
     again = Release(release.after, FakeLab("3", [NEW]), "2025-09-01", date(2025, 9, 1))
@@ -251,3 +251,10 @@ def test_the_withdrawal_says_from_where_a_name_does_not_work():
     text = withdrawn("ragas", "0.2.0", [["ragas.testset.evolutions", "multi_context"], ["ragas.testset.evolutions", "simple"], ["ragas.testset.generator", "TestsetGenerator"]], "18 July 2024")
     assert "It imports `multi_context`, `simple` from `ragas.testset.evolutions` and `TestsetGenerator` from `ragas.testset.generator`. Those imports do not work in that release." in text
     assert "It imports `ragas.old`. That import does not work" in withdrawn("ragas", "0.2.0", [["ragas.old", ""]], "18 July 2024") and "It fails there in my test." in withdrawn("ragas", "0.2.0", [], "18 July 2024")
+
+
+def test_repairs_that_need_no_ai_come_before_the_others():
+    """An answer that only a call broke has no name to look up. It was taken for one that needs no AI, and held the quick ones up."""
+    broken = [{"id": i, "source": s} for i, s in (("a call", "file"), ("lost", "file"), ("moved", "file"), ("visitor", "live"))]
+    gone = {"a call": [], "lost": [("x", "Gone")], "moved": [("x", "Moved")], "visitor": [("x", "Gone")]}
+    assert [b["id"] for b in work.in_turn(broken, gone, {("x", "Moved"): ["y"], ("x", "Gone"): []})] == ["visitor", "moved", "a call", "lost"]

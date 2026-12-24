@@ -17,6 +17,7 @@ from typing import Any
 from .fact_gate import Names, loose
 from .facts import answer_in, closest, meaning, shown
 from .letters import quotes
+from .mask import hide_all
 from .pages import Pages
 from .tracing import span
 
@@ -93,7 +94,7 @@ def cloud() -> Any:
 
 def grounded(question: str, written: str, context: str) -> tuple[float, str]:
     """Its own `groundedness`. If the cloud gives no verdict there is no score, and nobody guesses one."""
-    got = cloud().evaluate(eval_templates="groundedness", inputs={"output": written, "context": context, "input": question}, model_name="turing_flash", timeout=30).eval_results
+    got = cloud().evaluate(eval_templates="groundedness", inputs=hide_all({"output": written, "context": context, "input": question}), model_name="turing_flash", timeout=30).eval_results
     if not got or got[0].output is None:
         raise RuntimeError(str(got[0].reason if got else "no reply")[:200])
     return float(str(got[0].output).lower().startswith("pass")), (got[0].reason or "").strip()

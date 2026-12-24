@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from putright import web
+from putright import questions, shared, web, work
 from putright.lab import Lab
 from putright.libraries import Library
 from putright.proof import Proof
@@ -25,7 +25,7 @@ def app(monkeypatch, tmp_path):
         found = Answered(code="from langchain import x\ny = x()", check="assert y", explanation="Use x.", evidence=[])
         return Outcome("answered", found, Proof("ran", lab.version, 1, 0, []), [], 1.0, 5)
 
-    monkeypatch.setattr(web, "answer", answer)
+    monkeypatch.setattr(questions, "answer", answer)
     monkeypatch.setattr(web, "start_tracing", lambda: "nowhere")
     monkeypatch.setattr(Lab, "ready", lambda self: self)
     with TestClient(web.create(tmp_path / "ledger.db", history=False, library="langchain"), client=("127.0.0.1", 5000)) as client:
@@ -56,13 +56,13 @@ def test_an_unproven_answer_is_never_shown(app):
 
 
 def test_one_address_and_everyone_together_have_a_limit(app, monkeypatch):
-    monkeypatch.setattr(web, "QUESTIONS_PER_HOUR", 2)
-    monkeypatch.setattr(web, "QUESTIONS_PER_HOUR_FROM_ALL", 3)
+    monkeypatch.setattr(shared, "QUESTIONS_PER_HOUR", 2)
+    monkeypatch.setattr(shared, "QUESTIONS_PER_HOUR_FROM_ALL", 3)
     codes = []
     for _ in range(3):
         app.cookies.clear()  # throwing the cookie away does not help
         codes.append(app.post("/api/ask", json={"question": "a question"}).status_code)
-    monkeypatch.setattr(web, "place", lambda _: "somewhere else")
+    monkeypatch.setattr(shared, "place", lambda _: "somewhere else")
     codes += [app.post("/api/ask", json={"question": "somebody else"}).status_code for _ in range(2)]
     assert codes == [200, 200, 429, 200, 429]
 
@@ -89,11 +89,7 @@ def test_a_huge_request_is_refused_before_it_is_read(app):
     assert "frame-ancestors 'none'" in app.get("/").headers["content-security-policy"]
 
 
-def test_a_new_release_waits_for_open_decisions(app):
-    mine = ask(app)["answers"][0]["id"]
-    app.app.state.store.write("insert into repairs(answer,before_release,after_release,method,status,code,message,reason,proof,steps,action,action_reason,at) values(?,'0','0.3.27','agent','repaired','x','m','','{}','[]','tell','','2026')", mine)
-    found = app.post("/api/release", json={"version": "1.0.0"})
-    assert found.status_code == 409 and found.json()["detail"] == "1 repair still waits for your decision. Approve or decline it first."
+def test_only_a_later_release_can_be_loaded(app):
     assert app.post("/api/release", json={"version": "0.3.27"}).status_code == 400
 
 
@@ -125,12 +121,12 @@ def test_a_restart_carries_on_where_it_stopped(app, monkeypatch, tmp_path, teste
         def ready(self):
             return self
 
-    async def mend(store, row, detail, release, known, watch=None):
+    async def mend(store, row, detail, release, known, watch=None, note=""):
         did.append(("mend", release.before.version, release.after.version))
 
     monkeypatch.setattr(Library, "lab", lambda self, version: Ready(version))
-    monkeypatch.setattr(web, "mend", mend)
-    monkeypatch.setattr(web, "retest", lambda store, release, watch: did.append(("retest", release.before.version, release.after.version)))
+    monkeypatch.setattr(work, "mend", mend)
+    monkeypatch.setattr(work, "retest", lambda store, release, watch: did.append(("retest", release.before.version, release.after.version)))
     with TestClient(web.create(tmp_path / "ledger.db", history=False, library="langchain"), client=("127.0.0.1", 5000)) as again:
         again.headers["x-desk-key"] = again.app.state.desk_key
         for _ in range(100):
@@ -160,7 +156,7 @@ def test_a_ledger_belongs_to_one_library(tmp_path):
 
 def test_every_operator_address_needs_the_key(app):
     """Read from the program itself, so that a new address cannot be forgotten here."""
-    mine = {"/", "/desk", "/record", "/connect", "/api/record", "/api/me", "/api/ask", "/api/job/{job_id}", "/api/stay/{answer_id}", "/api/failed/{answer_id}"}
+    mine = {"/", "/desk", "/record", "/connect", "/health", "/api/record", "/api/me", "/api/ask", "/api/job/{job_id}", "/api/stay/{answer_id}", "/api/failed/{answer_id}", "/api/object/{repair_id}"}
     app.headers.pop("x-desk-key")
     others = [r for r in app.app.routes if hasattr(r, "methods") and r.path not in mine]
     assert len(others) > 8
@@ -192,17 +188,17 @@ def test_the_trace_of_an_answer(app, tmp_path):
 def test_a_bot_hands_over_its_answers(app, monkeypatch):
     """A library: only answers whose code imports it can be broken by a release. The next release then tests them like any other."""
     monkeypatch.setattr(Lab, "probe", lambda self, pairs: {p: "missing" if self.version == "1.0.0" and p[1] == "LLMChain" else "ok" for p in pairs})
-    monkeypatch.setattr(web, "look_up_moves", lambda *_: {})
+    monkeypatch.setattr(work, "look_up_moves", lambda *_: {})
 
     async def no_repair(*_, **__):
         return None
 
-    monkeypatch.setattr(web, "mend", no_repair)
+    monkeypatch.setattr(work, "mend", no_repair)
     code = "```python\nfrom langchain.chains import LLMChain\nLLMChain()\n```"
     app.headers["x-bot-key"] = app.app.state.bot_key
     given = [{"question": "How do I chain?", "answer": code, "person": "u-1", "date": "2025-08-01"}, {"question": "Who made it?", "answer": "A company did.", "person": "u-2"}]
-    assert app.post("/api/answers", json=given).json() == {"taken": 1, "known": 0, "without_code": 1}
-    assert app.post("/api/answers", json=given[:1]).json() == {"taken": 0, "known": 1, "without_code": 0}
+    assert app.post("/api/answers", json=given).json() == {"taken": 1, "known": 0, "without_code": 1, "updated": 0}
+    assert app.post("/api/answers", json=given[:1]).json() == {"taken": 0, "known": 1, "without_code": 0, "updated": 0}
     assert app.post("/api/answers", json=[]).status_code == 400
 
     def cell():
@@ -235,7 +231,7 @@ def test_an_open_desk_can_be_looked_at_and_nothing_else(monkeypatch, tmp_path):
     with TestClient(web.create(tmp_path / "ledger.db", history=False, library="langchain", open_desk=True), client=("127.0.0.1", 5000)) as client:
         assert client.get("/desk").status_code == 200 and client.get("/api/desk").json()["looking_only"] is True
         assert client.get("/desk?key=wrong", follow_redirects=False).status_code == 200, "a wrong key is not stored"
-        paths = [(m, r.path.replace("{repair_id}", "1")) for r in client.app.routes for m in getattr(r, "methods", None) or () if m == "POST" and r.path not in ("/api/ask", "/api/stay/{answer_id}", "/api/failed/{answer_id}")]
+        paths = [(m, r.path.replace("{repair_id}", "1")) for r in client.app.routes for m in getattr(r, "methods", None) or () if m == "POST" and r.path not in ("/api/ask", "/api/stay/{answer_id}", "/api/failed/{answer_id}", "/api/object/{repair_id}")]
         assert len(paths) >= 7
         for method, path in [*paths, ("GET", "/api/outbox.csv"), ("GET", "/api/corrections")]:
             assert client.request(method, path, json={}).status_code == 403, path

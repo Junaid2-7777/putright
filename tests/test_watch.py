@@ -11,7 +11,7 @@ from threading import Thread
 import pytest
 from fastapi.testclient import TestClient
 
-from putright import facts, watch, web
+from putright import facts, watch, web, work
 from putright.facts import correct, day_they_stood, told, with_copies
 from putright.letters import day_they_were_read
 from putright.libraries import LIBRARIES, from_pages
@@ -338,7 +338,7 @@ def test_a_web_page_becomes_statements(tmp_path):
 
 def test_the_desk_reads_the_live_pages(folder, tmp_path, monkeypatch):
     monkeypatch.setitem(LIBRARIES, "exporter", from_pages(folder))
-    monkeypatch.setattr(web, "look", lambda where, day, **more: look(where, day, lambda _: PRICES.replace("10 exports", "5 exports"), **more))
+    monkeypatch.setattr(work, "look", lambda where, day, **more: look(where, day, lambda _: PRICES.replace("10 exports", "5 exports"), **more))
     app = web.create(tmp_path / "a.db", library="exporter")
     with TestClient(app) as client:
         assert client.post("/api/look").status_code == 403
@@ -352,12 +352,12 @@ def test_the_desk_reads_the_live_pages(folder, tmp_path, monkeypatch):
 
 def test_it_can_look_by_itself(folder, tmp_path, monkeypatch):
     monkeypatch.setitem(LIBRARIES, "exporter", from_pages(folder))
-    monkeypatch.setattr(web, "look", lambda where, day, **more: look(where, day, lambda _: PRICES.replace("10 exports", "5 exports"), **more))
+    monkeypatch.setattr(work, "look", lambda where, day, **more: look(where, day, lambda _: PRICES.replace("10 exports", "5 exports"), **more))
 
     async def no_repair(*_, **__):
         return None
 
-    monkeypatch.setattr(web, "mend", no_repair)
+    monkeypatch.setattr(work, "mend", no_repair)
     app = web.create(tmp_path / "a.db", library="exporter", look_every=1)
     app.state.store.add_answer(id="a1", source="file", person="p1", question="How many exports?", body="The Free plan allows 10 exports per day.", answered="2026-01-06", release="2026.1.5",
                                check_kind="pages", check={"lines": [{"page": "", "under": "Prices", "text": "The Free plan allows 10 exports per day."}]}, thread_open=True)  # fmt: skip

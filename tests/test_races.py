@@ -7,11 +7,12 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from putright import web
+from putright import questions, web, work
 from putright.lab import Lab
 from putright.libraries import Library
 from putright.proof import Proof
 from putright.repair import Answered, Outcome
+from putright.store import STAYS
 
 
 class Ready:
@@ -64,7 +65,7 @@ def test_the_first_question_on_a_fresh_clone_builds_the_lab(quiet, monkeypatch, 
         assert built == [lab.version]
         return Outcome("answered", Answered(code="old", check="assert 1", explanation="Use it.", evidence=[]), Proof("ran", lab.version, 1, 0, []), [], 1.0, 5)
 
-    monkeypatch.setattr(web, "answer", answer)
+    monkeypatch.setattr(questions, "answer", answer)
     monkeypatch.setattr(Lab, "ready", lambda self: built.append(self.version) or self)
     with client(tmp_path / "x.db") as c:
         c.post("/api/ask", json={"question": "How do I index my files?"}).raise_for_status()
@@ -79,9 +80,9 @@ def test_an_answer_that_arrives_during_a_release_is_tested_on_it(quiet, monkeypa
         await asyncio.to_thread(go.wait, 5)
         return Outcome("answered", Answered(code="old", check="assert 1", explanation="Use it.", evidence=[]), Proof("ran", lab.version, 1, 0, []), [], 1.0, 5)
 
-    monkeypatch.setattr(web, "answer", answer)
+    monkeypatch.setattr(questions, "answer", answer)
     monkeypatch.setattr(Library, "lab", lambda self, version: Ready(version))
-    monkeypatch.setattr(web, "retest", lambda store, release, watch: [store.write("insert into results(answer,release,verdict,detail,at) values(?,?,'fine','{}','')", a["id"], release.after.version) for a in store.rows("select id from answers")])
+    monkeypatch.setattr(work, "retest", lambda store, release, watch: [store.write("insert into results(answer,release,verdict,detail,at) values(?,?,'fine','{}','')", a["id"], release.after.version) for a in store.rows("select id from answers")])
     with client(tmp_path / "x.db") as c:
         c.post("/api/ask", json={"question": "How do I index my files?"}).raise_for_status()
         wait(lambda: asked_on)
@@ -106,14 +107,14 @@ def test_a_report_survives_a_release(quiet, monkeypatch, tmp_path):
     async def reported(store, row, note, release, watch=None):
         handled.append(row["id"])
 
-    monkeypatch.setattr(web, "reported", reported)
-    monkeypatch.setattr(web, "retest", lambda *_: None)
+    monkeypatch.setattr(work, "reported", reported)
+    monkeypatch.setattr(work, "retest", lambda *_: None)
     monkeypatch.setattr(Library, "lab", lambda self, version: Slow(version))
     with client(tmp_path / "x.db") as c:
         who = visitor(c)
         stored(c.app.state.store, person=who)
         c.post("/api/failed/mine", json={"note": "it broke", "version": "0.13.0"}).raise_for_status()
-        c.post("/api/release", json={"version": "0.13.0"})  # may be refused with "wait", but the report must not be lost
+        c.post("/api/release", json={"version": "0.13.0"}).raise_for_status()  # it begins once the report is done
         go.set()
         wait(lambda: handled or [e for e in c.app.state.store.rows("select text from events where kind='error'")])
         assert handled, c.app.state.store.rows("select text from events where kind='error'")
@@ -126,7 +127,7 @@ def test_a_repair_that_was_sent_back_cannot_be_approved_meanwhile(quiet, monkeyp
     async def mend(*_, **__):
         await asyncio.to_thread(go.wait, 5)
 
-    monkeypatch.setattr(web, "mend", mend)
+    monkeypatch.setattr(work, "mend", mend)
     monkeypatch.setattr(Library, "lab", lambda self, version: Ready(version))
     with client(tmp_path / "x.db") as c:
         store = c.app.state.store
@@ -147,7 +148,7 @@ def test_a_repair_that_was_sent_back_is_picked_up_after_a_restart(quiet, monkeyp
         did.append(note)
         await asyncio.sleep(0 if len(did) > 1 else 30)
 
-    monkeypatch.setattr(web, "mend", mend)
+    monkeypatch.setattr(work, "mend", mend)
     monkeypatch.setattr(Library, "lab", lambda self, version: Ready(version))
     with client(tmp_path / "x.db") as c:
         store = c.app.state.store
@@ -168,7 +169,7 @@ def test_the_desk_can_be_read_during_a_retest(quiet, monkeypatch, tmp_path):
             store.write("insert into results(answer,release,verdict,detail,at) values(?,?,'fine','{}','')", a["id"], release.after.version)
             watch(a, "fine")
 
-    monkeypatch.setattr(web, "retest", retest)
+    monkeypatch.setattr(work, "retest", retest)
     monkeypatch.setattr(Library, "lab", lambda self, version: Ready(version))
     codes = []
     with client(tmp_path / "x.db", raise_server_exceptions=False) as c:
@@ -195,7 +196,7 @@ def test_a_person_is_not_told_we_are_working_on_something_that_was_declined(quie
 
 def test_a_restart_never_compares_a_release_with_itself(quiet, monkeypatch, tmp_path):
     seen = []
-    monkeypatch.setattr(web, "retest", lambda store, release, watch: seen.append((release.before.version, release.after.version)))
+    monkeypatch.setattr(work, "retest", lambda store, release, watch: seen.append((release.before.version, release.after.version)))
     monkeypatch.setattr(Library, "lab", lambda self, version: Ready(version))
     with client(tmp_path / "x.db") as c:
         c.app.state.store.put("release", "0.13.0")  # run_release wrote this ...
@@ -214,13 +215,13 @@ def test_a_visitor_is_not_told_they_reported_something(quiet, monkeypatch, tmp_p
         store.write("update answers set status='broken'")
         store.write("insert into results(answer,release,verdict,detail,at) values('mine',?,'broken','{\"gone\": []}','')", release.after.version)
 
-    async def mend(store, row, detail, release, known=None, watch=None):
+    async def mend(store, row, detail, release, known=None, watch=None, note=""):
         started.set()
         await asyncio.to_thread(go.wait, 5)
         a_repair(store, row["id"], status="needs a person", action="needs a person")
 
-    monkeypatch.setattr(web, "retest", retest)
-    monkeypatch.setattr(web, "mend", mend)
+    monkeypatch.setattr(work, "retest", retest)
+    monkeypatch.setattr(work, "mend", mend)
     monkeypatch.setattr(Library, "lab", lambda self, version: Ready(version))
     with client(tmp_path / "x.db") as c:
         who = visitor(c)
@@ -242,7 +243,7 @@ def test_a_report_and_a_release_do_not_repair_the_same_answer_twice(quiet, monke
         store.write("update answers set status='broken'")
         store.write("insert into results(answer,release,verdict,detail,at) values('mine',?,'broken','{\"gone\": []}','')", release.after.version)
 
-    async def mend(store, row, detail, release, known=None, watch=None):
+    async def mend(store, row, detail, release, known=None, watch=None, note=""):
         working.append(("release", row["id"], release.after.version))
         await asyncio.to_thread(go.wait, 5)
 
@@ -251,9 +252,9 @@ def test_a_report_and_a_release_do_not_repair_the_same_answer_twice(quiet, monke
         working.append(("report", row["id"], release.after.version))
         await asyncio.to_thread(go.wait, 5)
 
-    monkeypatch.setattr(web, "retest", lambda store, release, watch: broke(store, release))
-    monkeypatch.setattr(web, "mend", mend)
-    monkeypatch.setattr(web, "reported", reported)
+    monkeypatch.setattr(work, "retest", lambda store, release, watch: broke(store, release))
+    monkeypatch.setattr(work, "mend", mend)
+    monkeypatch.setattr(work, "reported", reported)
     monkeypatch.setattr(Library, "lab", lambda self, version: Ready(version))
     with client(tmp_path / "x.db") as c:
         who = visitor(c)
@@ -276,7 +277,7 @@ def test_one_answer_has_one_decision_waiting_at_most(quiet, monkeypatch, tmp_pat
     async def reported(*_, **__):
         raise AssertionError("a second agent was started")
 
-    monkeypatch.setattr(web, "reported", reported)
+    monkeypatch.setattr(work, "reported", reported)
     monkeypatch.setattr(Library, "lab", lambda self, version: Ready(version))
     with client(tmp_path / "x.db") as c:
         store, who = c.app.state.store, visitor(c)
@@ -295,7 +296,7 @@ def test_two_reports_in_a_row_start_one_agent(quiet, monkeypatch, tmp_path):
         store.write("update answers set status='broken' where id=?", row["id"])
         a_repair(store, row["id"], release.after.version)
 
-    monkeypatch.setattr(web, "reported", reported)
+    monkeypatch.setattr(work, "reported", reported)
     monkeypatch.setattr(Library, "lab", lambda self, version: Ready(version))
     with client(tmp_path / "x.db") as c:
         store = c.app.state.store
@@ -308,7 +309,7 @@ def test_two_reports_in_a_row_start_one_agent(quiet, monkeypatch, tmp_path):
 
 def test_no_second_agent_on_an_answer_while_everything_is_tested_again(quiet, monkeypatch, tmp_path):
     go = threading.Event()
-    monkeypatch.setattr(web, "retest", lambda *_: go.wait(5))
+    monkeypatch.setattr(work, "retest", lambda *_: go.wait(5))
     monkeypatch.setattr(Library, "lab", lambda self, version: Ready(version))
     with client(tmp_path / "x.db") as c:
         store = c.app.state.store
@@ -324,7 +325,7 @@ def test_no_second_agent_on_an_answer_while_everything_is_tested_again(quiet, mo
 
 def test_a_ledger_with_two_waiting_decisions_can_be_freed(quiet, monkeypatch, tmp_path):
     """Written by an older version of this program. The desk keeps showing the repair that can be decided."""
-    monkeypatch.setattr(web, "retest", lambda *_: None)
+    monkeypatch.setattr(work, "retest", lambda *_: None)
     monkeypatch.setattr(Library, "lab", lambda self, version: Ready(version))
     with client(tmp_path / "x.db") as c:
         store = c.app.state.store
@@ -348,8 +349,8 @@ def test_a_repair_for_an_older_release_is_not_started_again_on_every_restart(qui
     async def reported(*_, **__):
         started.append(1)
 
-    monkeypatch.setattr(web, "mend", mend)
-    monkeypatch.setattr(web, "reported", reported)
+    monkeypatch.setattr(work, "mend", mend)
+    monkeypatch.setattr(work, "reported", reported)
     monkeypatch.setattr(Library, "lab", lambda self, version: Ready(version))
     with client(tmp_path / "x.db") as c:
         store = c.app.state.store
@@ -370,7 +371,7 @@ def test_a_report_is_taken_up_again_after_a_restart(quiet, monkeypatch, tmp_path
         notes.append((note, release.after.version))
         await asyncio.sleep(0 if len(notes) > 1 else 30)
 
-    monkeypatch.setattr(web, "reported", reported)
+    monkeypatch.setattr(work, "reported", reported)
     monkeypatch.setattr(Library, "lab", lambda self, version: Ready(version))
     with client(tmp_path / "x.db") as c:
         stored(c.app.state.store, person=visitor(c))
@@ -413,11 +414,11 @@ def test_who_ticks_the_box_while_the_agent_works_is_not_counted_as_told(quiet, m
         store.write("delete from repairs")
         r = a_repair(store, row["id"], action="correct quietly" if row["stays_on_old"] else "tell")
         if row["stays_on_old"]:
-            store.write("update repairs set action_reason=? where id=?", web.STAYS, r)
+            store.write("update repairs set action_reason=? where id=?", STAYS, r)
 
-    monkeypatch.setattr(web, "mend", mend)
-    monkeypatch.setattr(web, "reported", mend)
-    monkeypatch.setattr(web, "retest", lambda store, release, watch: (store.write("update answers set status='broken'"), broken_on(store, "mine", release.after.version)))
+    monkeypatch.setattr(work, "mend", mend)
+    monkeypatch.setattr(work, "reported", mend)
+    monkeypatch.setattr(work, "retest", lambda store, release, watch: (store.write("update answers set status='broken'"), broken_on(store, "mine", release.after.version)))
     monkeypatch.setattr(Library, "lab", lambda self, version: Ready(version))
     with client(tmp_path / "x.db") as c:
         store = c.app.state.store
@@ -433,8 +434,8 @@ def test_who_ticks_the_box_while_the_agent_works_is_not_counted_as_told(quiet, m
         wait(started.is_set)
         c.post("/api/stay/mine")  # ticked, or no longer
         go.set()
-        work = lambda: c.get("/api/desk").json()["work"]  # noqa: E731
-        wait(lambda: not work()["running"] and not work()["again"] and not c.get("/api/me").json()["answers"][0]["testing"])
+        doing = lambda: c.get("/api/desk").json()["work"]  # noqa: E731
+        wait(lambda: not doing()["running"] and not doing()["again"] and not c.get("/api/me").json()["answers"][0]["testing"])
         assert store.one("select action from repairs")["action"] == ("correct quietly" if ticked == "during" else "tell")
 
 
@@ -463,8 +464,8 @@ def test_the_agent_is_not_sent_to_an_answer_that_is_taken(quiet, monkeypatch, tm
     async def mend(*_, **__):
         raise AssertionError("a second agent was started")
 
-    monkeypatch.setattr(web, "reported", reported)
-    monkeypatch.setattr(web, "mend", mend)
+    monkeypatch.setattr(work, "reported", reported)
+    monkeypatch.setattr(work, "mend", mend)
     monkeypatch.setattr(Library, "lab", lambda self, version: Ready(version))
     with client(tmp_path / "x.db") as c:
         store = c.app.state.store
@@ -494,9 +495,9 @@ def test_approving_all_at_once_leaves_out_what_another_approval_overtook(quiet, 
 
 
 def test_the_words_for_someone_who_stays_are_the_same_in_both_places():
-    from putright import decide, store
+    from putright import decide
 
-    assert store.STAYS in web.Path(decide.__file__).read_text(encoding="utf-8")
+    assert STAYS in web.Path(decide.__file__).read_text(encoding="utf-8")
 
 
 def test_two_desks_on_one_computer_keep_their_keys_apart(quiet, tmp_path):

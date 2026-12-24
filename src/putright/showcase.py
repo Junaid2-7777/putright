@@ -14,7 +14,8 @@ from pathlib import Path
 from fastapi import Request
 from fastapi.responses import JSONResponse
 
-from .web import create, place
+from .shared import place
+from .web import create
 
 COOKIE = "copy"
 

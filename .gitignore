@@ -2,6 +2,7 @@
 .venv/
 __pycache__/
 *.db
+*.db.lock
 .cache/
 dist/
 .pytest_cache/

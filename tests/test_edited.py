@@ -156,7 +156,10 @@ def test_taking_an_approval_back_leaves_everything_as_it_was(tmp_path):
         before = look(r)
         store.approve(r["id"], before[1]["message"] + "\n\nBest wishes")
         assert look(r) != before and store.one("select json_extract(proof, '$.edited') as e from repairs where id=?", r["id"])["e"] == 1
-        assert store.take_back(r["id"]) and look(r) == before and not store.take_back(r["id"])
+        assert store.take_back(r["id"])
+        answer, repair, sent = look(r)
+        assert json.loads(repair["proof"]) == json.loads(before[1]["proof"]) | {"undone": True}, "a mark, so that it is not approved with many others the next time"
+        assert (answer, repair | {"proof": before[1]["proof"]}, sent) == before and not store.take_back(r["id"])
     assert store.one("select count(*) as n from events where kind='undone'")["n"] == 19
 
 
@@ -173,7 +176,7 @@ def test_a_live_desk_lets_the_gate_read_changed_words(desk):  # noqa: F811
         hidden = client.post(f"/api/approve/{repair['id']}", json={"message": repair["message"].replace("and I am sorry.", "and I am sorry. This is about the Team plan.", 1)})
         assert hidden.status_code == 400 and "Team" in hidden.json()["detail"], "the opening sentence is read as well"
         greeted = client.post(f"/api/approve/{repair['id']}", json={"message": repair["message"].replace(said, "Hello Ann. " + said, 1)})
-        assert greeted.json() == {"approval": "approved"}
+        assert greeted.json() == {"approval": "approved", "answers": 1}
 
 
 def test_an_approval_cannot_be_undone_while_its_answer_is_tested(desk, folder, monkeypatch):  # noqa: F811
@@ -209,7 +212,7 @@ def test_undoing_a_decline_asks_again_who_wants_to_hear(desk):  # noqa: F811
         load(client, "2026.6.1")
         client.post("/api/decline/1").raise_for_status()
         client.post("/api/stay/mine").raise_for_status()  # "I am staying on this release"
-        assert client.post("/api/undo/1").json() == {"approval": "waiting"}
+        assert client.post("/api/undo/1").json() == {"approval": "waiting", "answers": 1}
         assert client.store.one("select action from repairs where id=1")["action"] == "correct quietly"
 
 

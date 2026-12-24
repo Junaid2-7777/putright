@@ -16,6 +16,7 @@ from opentelemetry.sdk.trace import ReadableSpan
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor, SpanExporter, SpanExportResult
 from opentelemetry.trace import Status, StatusCode
 
+from .mask import hide
 from .runs import FORK_STEP, FORK_TRACE, record
 from .settings import ROOT
 
@@ -64,7 +65,8 @@ def start(path: Path = TRACES) -> str:
 
 
 def text(value: object, limit: int = 6000) -> str:
-    return (value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str))[:limit]
+    """No private value leaves this computer with a trace, and none is written into the local file. A little more is read than is kept, so that none is cut in two."""
+    return hide((value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str))[: limit + 200])[:limit]
 
 
 class Span:
@@ -94,11 +96,16 @@ class Span:
 @contextmanager
 def span(name: str, kind: str, given: object = "", session: str = "") -> Iterator[Span]:
     """kind is one of AGENT, TOOL, CHAIN, GUARDRAIL or EVALUATOR."""
-    with trace.get_tracer("putright").start_as_current_span(name) as current:
+    with trace.get_tracer("putright").start_as_current_span(name, record_exception=False, set_status_on_exception=False) as current:
         current.set_attribute(KIND, kind)
         current.set_attribute(INPUT, text(given))
         if kind == "TOOL":
             current.set_attribute("gen_ai.tool.name", name)
         if session:
             current.set_attribute(SESSION, session)
-        yield Span(current)
+        try:
+            yield Span(current)
+        except Exception as error:  # written down here and not by the library, because its text may quote what somebody asked
+            current.add_event("exception", {"exception.type": type(error).__name__, "exception.message": text(str(error), 1000)})
+            current.set_status(Status(StatusCode.ERROR, text(f"{type(error).__name__}: {error}", 300)))
+            raise

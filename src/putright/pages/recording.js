@@ -21,13 +21,15 @@ const refuse = why => { throw new Error(why) }
 const number = (all, id) => all.number + Object.keys(decided).filter(a => all.states[a][state(a)].sent).indexOf(id) + 1
 /* What the program would say about one answer now, with the time of the click and the wording of this visitor */
 function told(reply, id, sent) {
-  const mine = decided[id] || {}, copy = JSON.parse(JSON.stringify(reply).replaceAll('"@now"', JSON.stringify(mine.at || started)))
+  const mine = decided[id] || {}, undone = past.filter(p => p.what === 'undone').map(p => p.repair), copy = JSON.parse(JSON.stringify(reply).replaceAll('"@now"', JSON.stringify(mine.at || started)))
   for (const r of [...(copy.rows || []), ...(copy.detail?.repairs || []), ...(copy.mine || []).flatMap(a => [...a.corrections, ...(a.quiet ? [a.quiet] : [])]), ...(copy.file || [])]) {
     const repair = r.repair ?? r.id
+    if (undone.includes(repair) && r.proof) r.proof.undone = true
+    if (undone.includes(repair) && r.approval === 'waiting') { r.flags = [...r.flags, 'You took an approval of this back.']; if (r.together) r.together = false }
     if (r.sent) r.seen ||= seen[repair] || null
     if ('collected' in r) r.collected ||= collected[repair] || null
     if (repair !== mine.repair) continue
-    if (mine.words && 'message' in r) r.message = mine.words
+    if (mine.words && r.message) r.message = mine.words
     if (mine.words && r.proof) r.proof.edited = true
     if (r.number) r.number = sent; else if (r.sent && r.repair) r.id = sent
   }
@@ -80,7 +82,7 @@ async function decide(what, repair, words) {
   const row = (await file(id + '.json')).waiting.detail.repairs.find(r => r.id === repair); recall(all)
   if (what === 'waiting') {
     if (!['approved', 'declined'].includes(state(id)) || collected[repair]) refuse('This can no longer be undone.')
-    if (state(id) === 'approved') past.push({id, what: 'undone', at: new Date().toISOString()})
+    if (state(id) === 'approved') past.push({id, repair, what: 'undone', at: new Date().toISOString()})
     delete decided[id]; delete seen[repair]; return keep(all)
   }
   if (state(id) !== 'waiting') return
@@ -105,11 +107,15 @@ call = async (url, options) => {
     case 'record': return file(`record-${asked.get('library') || 'langchain'}.json`)
   }
   else switch (name) {
-    case 'approve': await decide('approved', +rest, body.message); return {approval: 'approved'}
-    case 'decline': await decide('declined', +rest); return {ok: true}
-    case 'undo': await decide('waiting', +rest); return {approval: 'waiting'}
-    case 'approve-quiet': return {approved: 0}  // nothing in this recording was repaired by lookup
-    case 'by-hand': if (!body.right) refuse(LIVE); recall(all); decided[rest] = {what: 'right', at: new Date().toISOString()}; past.push({id: rest, ...decided[rest]}); keep(all); return {ok: true}
+    case 'approve': await decide('approved', +rest, body.message); return {approval: 'approved', answers: 1}
+    case 'decline': await decide('declined', +rest); return {ok: true, answers: 1}
+    case 'undo': await decide('waiting', +rest); return {approval: 'waiting', answers: 1}
+    case 'approve-quiet': {
+      recall(all); const quiet = all.order.flatMap(id => told(all.states[id][state(id)], id).rows).filter(r => r.together && (!body.repairs || body.repairs.includes(r.id))).sort((a, b) => a.id - b.id)
+      for (const r of quiet) await decide('approved', r.id)
+      return {approved: quiet.length}
+    }
+    case 'by-hand': if (!body.right) refuse(LIVE); recall(all); decided[rest] = {what: 'right', at: new Date().toISOString()}; past.push({id: rest, ...decided[rest]}); keep(all); return {ok: true, answers: 1}
     case 'start-over': decided = {}; past = []; seen = {}; collected = {}; keep(all); return {ok: true}
   }
   refuse(LIVE)
@@ -119,11 +125,11 @@ document.addEventListener('click', async event => {
   if (!event.target.closest?.('a[href="/api/outbox.csv"]')) return
   event.preventDefault()
   const all = await file('desk.json'); recall(all)
-  const rows = all.order.flatMap(id => told(all.states[id][state(id)], id, number(all, id)).file).sort((a, b) => a.number - b.number), heads = ['number', 'person', 'question', 'message', 'approved', 'repair', 'collected']
+  const rows = all.order.flatMap(id => told(all.states[id][state(id)], id, number(all, id)).file).sort((a, b) => a.number - b.number), heads = ['number', 'person', 'question', 'message', 'approved', 'repair', 'collected', 'send', 'kind', 'old_answer', 'new_answer', 'part', 'lines', 'page', 'release', 'sent_by']
   const cell = text => /[",\n]/.test(text = String(text ?? '')) ? `"${text.replaceAll('"', '""')}"` : text
   for (const row of rows) collected[row.repair] ||= new Date().toISOString()
   keep(all)
   const link = document.createElement('a'); link.download = 'corrections.csv'
-  link.href = URL.createObjectURL(new Blob(['\ufeff' + [heads, ...rows.map(r => heads.map(h => r[h]))].map(r => r.map(cell).join(',')).join('\r\n') + '\r\n'], {type: 'text/csv'})); link.click()
+  link.href = URL.createObjectURL(new Blob(['\ufeff' + [heads, ...rows.map(r => ({...r, send: r.send ? 'yes' : 'no', lines: r.lines.join('\n')})).map(r => heads.map(h => r[h]))].map(r => r.map(cell).join(',')).join('\r\n') + '\r\n'], {type: 'text/csv'})); link.click()
 })
 })()

@@ -1,5 +1,6 @@
 """Past answers from a file or a bot: read on the pages of their own day, exactly once, whatever stops in the middle. No model and no network."""
 import asyncio
+import hashlib
 import json
 import threading
 import time
@@ -10,7 +11,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from putright import engine, facts, tie, web
+from putright import engine, facts, tie, web, work
 from putright.libraries import LIBRARIES, from_pages
 from putright.store import today
 from putright.watch import look
@@ -24,7 +25,8 @@ def page(exports, price=12):
 
 
 def given(exports, person="ann", day="2026-01-06", **more):
-    return {"question": HOW, "answer": f"The Free plan allows {exports} exports per day.", "person": person, "date": day, **more}
+    """The conversation is still open, unless a test says otherwise."""
+    return {"question": HOW, "answer": f"The Free plan allows {exports} exports per day.", "person": person, "date": day, "open": True, **more}
 
 
 @pytest.fixture
@@ -75,7 +77,7 @@ def desk(folder, tmp_path, monkeypatch, asked):
 
     def start(on="", **more):
         monkeypatch.setitem(LIBRARIES, "exporter", from_pages(folder))
-        app = web.create(tmp_path / "a.db", library="exporter", **more)
+        app = web.create(tmp_path / "a.db", library="exporter", **{"begin": next(iter(LIBRARIES["exporter"].releases))} | more)
         if on:
             app.state.store.put("release", on)
         client = TestClient(app, headers={"x-desk-key": app.state.desk_key, "x-bot-key": app.state.bot_key})
@@ -102,7 +104,7 @@ def stands_on(version):
 def mine(client, exports=10, day="2026-01-06", release="2026.1.5"):
     """An answer given to the visitor who is looking."""
     client.get("/api/me")
-    who = web.hashlib.sha256(client.cookies["putright"].encode()).hexdigest()[:24]
+    who = hashlib.sha256(client.cookies["putright"].encode()).hexdigest()[:24]
     client.store.add_answer(id="mine", source="live", person=f"visitor-{who}", question=HOW, body=f"The Free plan allows {exports} exports per day.", answered=day, release=release,
                             check_kind="pages", check={"lines": stands_on(release)}, thread_open=True)  # fmt: skip
 
@@ -302,14 +304,14 @@ def test_a_long_answer_can_still_be_taken_back(desk):
         quiet(client)
         repair = client.store.one("select id from repairs")["id"]
         client.store.write("update repairs set message=code || ?", "x" * 15_000)
-        assert client.post(f"/api/approve/{repair}", json={"message": None}).json() == {"approval": "approved"}
+        assert client.post(f"/api/approve/{repair}", json={"message": None}).json() == {"approval": "approved", "answers": 1}
 
 
 def test_a_correction_nobody_got_is_not_mistaken_for_the_answer(desk):
     """The person still reads the first answer, so a test of the correction says nothing about it."""
     with desk(on="2026.6.1") as client:
         client.get("/")
-        who = client.get("/api/me").json() and web.hashlib.sha256(client.cookies["putright"].encode()).hexdigest()[:24]
+        who = client.get("/api/me").json() and hashlib.sha256(client.cookies["putright"].encode()).hexdigest()[:24]
         client.store.add_answer(id="mine", source="live", person=f"visitor-{who}", question="How many?", body="Ten.", answered="2026-01-06", release="2026.1.5", check_kind="pages", check={"lines": []}, thread_open=True)
         client.store.write("insert into results(answer,release,verdict,detail,at) values('mine','2026.6.1','fine','{}','x')")
         assert client.get("/api/me").json()["answers"][0]["still_works_on"] == "2026.6.1"
@@ -363,7 +365,7 @@ def test_the_file_is_read_again_on_every_start(desk, tmp_path):
 def test_a_restart_reads_nothing_twice(desk, asked):
     asked.silent = True
     with desk() as client:
-        client.post("/api/answers", json=[given(10, f"p{n}") for n in range(6)]).raise_for_status()
+        client.post("/api/answers", json=[given(10, f"p{n}", question=f"How many exports for team {n}?") for n in range(6)]).raise_for_status()
         quiet(client)
         store = client.store
         store.add_answer(id="wrong", source="file", person="w", question=HOW, body="The Free plan allows 77 exports per day.", answered="2026-01-06", release="2026.1.5", check_kind="pages", check={"lines": [LINE], "standing": tie.WRONG, "why": ""}, thread_open=True, status="broken")
@@ -399,7 +401,7 @@ def test_a_silent_model_leaves_the_answer_unread_and_carry_on_reads_it(desk, ask
 
 
 def test_one_fault_does_not_stop_the_others_or_let_a_release_in(desk, asked):
-    asked.fails_on, asked.slow = "allows 66", 0.1
+    asked.fails_on, asked.slow = "allows 66", 0.4
     with desk() as client:
         client.post("/api/answers", json=[given(66, "x"), *(given(10, f"p{n}") for n in range(8))]).raise_for_status()
         time.sleep(0.15)
@@ -433,26 +435,25 @@ def test_what_needs_a_person_gets_another_try_with_the_next_version(desk, folder
         assert "allows 10 exports" in client.store.one("select message from repairs where after_release='2026.9.1' and message like '%out of date%'")["message"].split("That is out of date")[0]
 
 
-def test_a_version_that_had_to_wait_is_loaded_after_the_decision(desk, folder, monkeypatch):
+def test_a_change_that_a_look_finds_is_tested_although_a_decision_waits(desk, folder, monkeypatch):
+    """It looks by itself. Bob's correction for 10 exports waits, and nobody presses anything when the page goes to 5."""
     (folder / "2026-06-01" / "prices.md").unlink()
     (folder / "2026-06-01").rmdir()
-    days = [date(2026, 12, 23)]
-    monkeypatch.setattr(web, "look", lambda where, _, **more: look(where, days[0], lambda url: page(5), **more))
+    now_there = [page(10)]
+    monkeypatch.setattr(work, "look", lambda where, _, **more: look(where, date(2026, 12, 23), lambda url: now_there[0], **more))
     with desk(look_every=0.3 / 3600) as client:
         client.post("/api/answers", json=[given(77)]).raise_for_status()
-        for _ in range(200):
-            if (waits := client.store.one("select id from repairs where approval='waiting'")) and client.get("/api/desk").json()["release"] == "2026.1.5" and len(client.get("/api/desk").json()["releases"]) == 2:
+        for _ in range(500):
+            if client.store.one("select id from repairs where approval='waiting' and message like '%10 exports%'"):
                 break
-            if waits and client.get("/api/desk").json()["release"] != "2026.1.5":
-                pytest.skip("the look came before the reading, so nothing had to wait")
             time.sleep(0.02)
-        days[0] += timedelta(days=1)  # from now on the page and the newest folder say the same
-        client.post(f"/api/approve/{waits['id']}", json={}).raise_for_status()
-        for _ in range(200):
-            if client.get("/api/desk").json()["release"] == "2026.12.23":
-                return
+        now_there[0] = page(5)
+        for _ in range(500):
+            found = client.store.rows("select approval, after_release, message from repairs order by id")
+            if len(found) == 2:
+                break
             time.sleep(0.02)
-        raise AssertionError(client.store.rows("select text from events"))
+        assert [(r["approval"], r["after_release"]) for r in found] == [("overtaken", "2026.1.5"), ("waiting", "2026.12.23")] and "5 exports" in found[1]["message"]
 
 
 def test_a_look_and_a_release_never_run_together(desk, folder, monkeypatch):
@@ -460,7 +461,7 @@ def test_a_look_and_a_release_never_run_together(desk, folder, monkeypatch):
         time.sleep(0.3)
         return look(where, day, lambda _: page(5), **more)
 
-    monkeypatch.setattr(web, "look", slow)
+    monkeypatch.setattr(work, "look", slow)
     with desk() as client:
         quiet(client)
         looking = threading.Thread(target=client.post, args=("/api/look",))
@@ -470,35 +471,43 @@ def test_a_look_and_a_release_never_run_together(desk, folder, monkeypatch):
         looking.join()
 
 
-def test_the_example_bot_works(desk, monkeypatch, tmp_path):
+def example_bot():
     import importlib.util
 
     made = importlib.util.spec_from_file_location("your_bot", Path(__file__).parents[1] / "examples" / "your_bot.py")
-    bot, sent, saved = importlib.util.module_from_spec(made), [], tmp_path / "sent.txt"
+    bot = importlib.util.module_from_spec(made)
     made.loader.exec_module(bot)
+    return bot
+
+
+def test_the_example_bot_works(desk, monkeypatch, tmp_path):
+    """Two people got the same wrong answer. One is still there and gets a letter, the other is not messaged, and the bot repeats it to nobody."""
+    bot, sent, saved = example_bot(), [], tmp_path / "sent.txt"
+    wrong = "The Free plan allows 77 exports per day."
     with desk(on="2026.6.1") as client:
         monkeypatch.setattr(bot, "putright", client)
+        monkeypatch.setattr(bot, "answers", {HOW: wrong, "How many exports a day do I get?": wrong, "What does Pro cost?": "$12 per month."})
         for _ in range(2):
-            bot.remember("user-42", "How many exports?", "The Free plan allows 77 exports per day.")
+            bot.remember("user-42", HOW, wrong)
+        client.post("/api/answers", json=[given(77, "user-7", "2026-01-06", open=False)]).raise_for_status()
         quiet(client)
-        bot.deliver(lambda *given: sent.append(given), saved)
-        assert not sent, "nothing goes out before somebody approves it"
-        client.post(f"/api/approve/{client.store.one('select id from repairs')['id']}", json={}).raise_for_status()
-        bot.deliver(lambda *given: sent.append(given), saved)
+        bot.collect(lambda *given: sent.append(given), saved)
+        assert not sent and bot.answers[HOW] == wrong, "nothing goes out before somebody approves it"
+        for r in client.store.rows("select id from repairs"):
+            client.post(f"/api/approve/{r['id']}", json={}).raise_for_status()
+        bot.collect(lambda *given: sent.append(given), saved)
         assert len(sent) == 1 and sent[0][0] == "user-42" and "5 exports" in sent[0][1]
-        bot.deliver(lambda *given: sent.append(given), saved)
+        assert list(bot.answers.values()) == ["The Free plan allows 5 exports per day."] * 2 + ["$12 per month."]
+        bot.collect(lambda *given: sent.append(given), saved)
         assert len(sent) == 1
 
 
 def test_the_example_bot_goes_on_after_a_failed_send(monkeypatch, tmp_path):
-    import importlib.util
-
-    made = importlib.util.spec_from_file_location("your_bot", Path(__file__).parents[1] / "examples" / "your_bot.py")
-    bot, sent = importlib.util.module_from_spec(made), []
-    made.loader.exec_module(bot)
-    waiting = [{"number": n, "person": f"p{n}", "message": "New numbers."} for n in (1, 2, 3)]
+    bot, sent, claims = example_bot(), [], []
+    waiting = [{"number": n, "person": f"p{n}", "message": "New numbers.", "send": True, "question": "?", "old_answer": "a", "new_answer": "b"} for n in (1, 2, 3)]
     reply = lambda url, params: httpx.Response(200, json=[c for c in waiting if c["number"] > params["after"]], request=httpx.Request("GET", "http://putright" + url))  # noqa: E731
-    monkeypatch.setattr(bot, "putright", type("Client", (), {"get": staticmethod(reply)}))
+    claimed = lambda url, json: (claims.append((*json["numbers"], json["sent"])), httpx.Response(200, json={"yours": json["numbers"], "others": []}, request=httpx.Request("POST", "http://putright" + url)))[1]  # noqa: E731
+    monkeypatch.setattr(bot, "putright", type("Client", (), {"get": staticmethod(reply), "post": staticmethod(claimed)}))
 
     def send(person, _):
         if person == "p2" and len(sent) == 1:
@@ -507,9 +516,10 @@ def test_the_example_bot_goes_on_after_a_failed_send(monkeypatch, tmp_path):
         sent.append(person)
 
     with pytest.raises(ConnectionError):
-        bot.deliver(send, tmp_path / "sent.txt")
-    bot.deliver(send, tmp_path / "sent.txt")
+        bot.collect(send, tmp_path / "sent.txt")
+    bot.collect(send, tmp_path / "sent.txt")
     assert sent == ["p1", "failed", "p2", "p3"], "nobody is written to twice"
+    assert claims == [(1, True), (2, True), (2, False), (2, True), (3, True)], "a letter that failed is given back"
 
 
 def test_a_hand_over_with_odd_input(desk):
@@ -598,7 +608,8 @@ def test_a_correction_that_was_taken_back_is_not_handed_out(approved):
     store.put("release", "2026.9.1")
     assert rows(approved) == [], "nobody should get it while the decision to take it back waits"
     approved.post(f"/api/approve/{r}", json={}).raise_for_status()
-    assert rows(approved) == as_file(approved) == []
+    (told,) = rows(approved)
+    assert told["kind"] == "taken back" and not told["send"] and told["message"] == told["new_answer"] == "", "nobody reads the letter any more, and the bot learns that the answer is gone"
 
 
 def test_a_correction_that_was_confirmed_since_is_still_handed_out(approved):

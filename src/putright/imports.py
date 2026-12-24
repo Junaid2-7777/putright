@@ -134,7 +134,7 @@ def _rows(name: str, names: list[str], rows: list[tuple[str, dict]], order: str)
                 raise _Skip("it ends within a cell, so a quotation mark is missing, and the lines behind it may be lost as well")
             if empty := [need for need in ("question", "answer") if not said[need]]:
                 raise _Skip(f"the {' and the '.join(empty)} {'is' if len(empty) == 1 else 'are'} empty")
-            found.append(said | {"date": _day(said["date"], order), "person": said.get("person", ""), "open": said.get("open", "").lower() in OPEN})
+            found.append(said | {"date": _day(said["date"], order), "person": said.get("person", ""), "open": _open(said.get("open"))})
         except _Skip as why:
             skipped.append(f"{where}: {why}")
     return Answers(_named(found), skipped, [*notes, *note])
@@ -148,6 +148,12 @@ def _named(rows: list[dict]) -> list[dict]:
         seen[same] += 1
         row["person"] = row["person"] or f"person-{same}" + (f"-{seen[same]}" if seen[same] > 1 else "")
     return rows
+
+
+def _open(said: object) -> bool | None:
+    """None if the file does not say it. Then nobody knows, and only the age of an answer decides who is told."""
+    said = _plain(said).lower()
+    return said in OPEN if said else None
 
 
 def _plain(value: object) -> str:
@@ -295,7 +301,7 @@ def zendesk(objects: list[dict]) -> Iterator[tuple[str, dict | str]]:
             yield number, NOBODY
             continue
         said = _body(asked[0]) if asked else str(ticket.get("description") or "")
-        yield number, _row(ticket.get("subject"), said, _body(reply), reply.get("created_at"), asker, str(ticket.get("status", "")).lower() in OPEN)
+        yield number, _row(ticket.get("subject"), said, _body(reply), reply.get("created_at"), asker, _open(ticket.get("status")))
 
 
 def _ids(ticket: dict, which: str) -> set[str]:
@@ -336,8 +342,8 @@ def github(objects: list[dict]) -> Iterator[tuple[str, dict | str]]:
         if not reply:
             yield number, "no reply by a bot or by somebody who belongs to the project"
             continue
-        day, still_open = reply.get("createdAt") or reply.get("created_at"), str(issue.get("state", "")).lower() in OPEN
-        yield number, _row(issue.get("title"), clean(issue.get("body")), clean(reply.get("body")), day, asker, still_open)
+        day = reply.get("createdAt") or reply.get("created_at")
+        yield number, _row(issue.get("title"), clean(issue.get("body")), clean(reply.get("body")), day, asker, _open(issue.get("state")))
 
 
 def _author(thing: dict) -> tuple[str, bool]:
@@ -380,7 +386,7 @@ def slack(folder: Path) -> Iterator[tuple[str, dict | str]]:
                 continue  # a bot that starts a thread has not been asked anything
             replies = sorted((m for m in said if float(m["ts"]) > float(ts) and (_is_bot(m) or m.get("user") != first.get("user"))), key=lambda m: float(m["ts"]))
             number = f"{channel.name} {ts}"
-            yield number, _row("", _said(first), _said(replies[0]), replies[0]["ts"], str(first.get("user", "")), False) if replies else NOBODY
+            yield number, _row("", _said(first), _said(replies[0]), replies[0]["ts"], str(first.get("user", "")), None) if replies else NOBODY
 
 
 def _is_bot(message: dict) -> bool:
@@ -393,7 +399,7 @@ def _said(message: dict) -> str:
     return html.unescape(re.sub(r"<([^>|]*)(?:\|[^>]*)?>", lambda m: "" if m[1][:1] in "@!" else m[1], text)).strip()
 
 
-def _row(subject: object, question: str, answer: str, day: object, person: str, still_open: bool) -> dict | str:
+def _row(subject: object, question: str, answer: str, day: object, person: str, still_open: bool | None) -> dict | str:
     subject, question = str(subject or "").strip(), question.strip()
     if subject and subject.lower() not in question.lower():
         question = f"{subject}\n\n{question}".strip()

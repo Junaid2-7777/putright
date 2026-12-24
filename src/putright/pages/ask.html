@@ -54,8 +54,8 @@ function answerCard(a, isNew) {
     return card
   }
   const box = el('section', 'answer'), text = prose(a.body), foot = el('div', 'after')
-  if (!me.pages) text.append(el('p', '', `Ran on ${me.package} ${a.release} with test data${a.real_replies ? ' and real replies from an AI model' : ' and a stand-in for the AI model'}.${a.still_works_on ? ` Tested again: it still works on ${a.still_works_on}.` : ''}`)); else if (a.still_works_on) text.append(el('p', '', `I checked again: the page of ${dated(a.still_works_on)} still says this.`))
-  if (!me.pages) tested(text, text.lastElementChild)
+  if (a.by_person) text.classList.add('by-person'); else if (!me.pages) text.append(el('p', '', `Ran on ${me.package} ${a.release} with test data${a.real_replies ? ' and real replies from an AI model' : ' and a stand-in for the AI model'}.${a.still_works_on ? ` Tested again: it still works on ${a.still_works_on}.` : ''}`)); else if (a.still_works_on) text.append(el('p', '', `I checked again: the page of ${dated(a.still_works_on)} still says this.`))
+  if (!me.pages && !a.by_person) tested(text, text.lastElementChild)
   const label = el('label', 'stay'), stay = el('input'), problem = el('p', 'problem')
   stay.type = 'checkbox'; stay.checked = !!a.stays_on_old
   stay.onchange = async () => { problem.textContent = ''; try { await send('/api/stay/' + a.id) } catch (e) { stay.checked = !stay.checked; problem.textContent = e.message } }

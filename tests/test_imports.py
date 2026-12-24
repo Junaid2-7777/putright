@@ -33,7 +33,7 @@ def test_every_common_table_is_read(given, letters, mark):
     rows = [["question", "answer", "date"], ["What does Müller's café plan cost?", "It costs €5, and that is all; no more.", "2025-02-03"]]
     text = "\r\n".join(mark.join(f'"{cell}"' for cell in row) for row in rows) + "\r\n"
     [row] = given("a.csv", text.encode(letters))
-    assert (row["question"], row["answer"], row["date"], row["open"]) == (*rows[1], False)
+    assert (row["question"], row["answer"], row["date"], row["open"]) == (*rows[1], None)
 
 
 def test_an_excel_workbook_is_no_table(given):
@@ -140,7 +140,7 @@ def test_a_slack_channel(tmp_path):
     (channel / "2025-02-04.json").write_text(json.dumps([{"type": "message", "subtype": "bot_message", "bot_id": "B1", "text": "Ten a day.", "ts": "1738670400.000100", "thread_ts": root}]), encoding="utf-8")
     for folder in (channel, channel.parent):
         found = read(folder)
-        assert found == [{"question": "how many exports are free & is this page right?", "answer": "Ten a day.", "date": "2025-02-04", "person": "U1", "open": False}]
+        assert found == [{"question": "how many exports are free & is this page right?", "answer": "Ten a day.", "date": "2025-02-04", "person": "U1", "open": None}]
         assert found.skipped == ["Conversation help 1738584200.000100: no public reply to the customer"] and "Slack does not say who works for you" in found.told()[0]
     with pytest.raises(ValueError, match="Give the folder of the channel"):
         read(channel / "2025-02-03.json")

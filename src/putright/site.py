@@ -12,6 +12,7 @@ import tempfile
 from pathlib import Path
 
 from .record import RECORDS
+from .store import told
 from .web import HEADERS, PAGES, create
 
 NAMES = {"/": "index", "/desk": "desk", "/record": "record", "/connect": "connect", "/read": "read"}
@@ -42,7 +43,7 @@ def _after(what: str, folder: Path, ledger: Path, traces: Path, decide) -> dict[
             detail = ask(f"/api/answer/{cell['id']}")
             out[cell["id"]] = {"cell": cell, "rows": [{k: v for k, v in r.items() if k != "who"} for r in desk["repairs"] if r["answer"] == cell["id"]], "read": [r for r in desk["to_read"] if r["answer"] == cell["id"]],
                                "file": [{k: v for k, v in r.items() if k != "proof"} for r in rows if r["answer"] == cell["id"]], "detail": detail, "mine": ask(f"/api/me?as={detail['person']}")["answers"],
-                               "log": store.rows("select * from events where answer=? and id>?", cell["id"], last),
+                               "log": [told(e) for e in store.rows("select * from events where answer=? and id>?", cell["id"], last)],
                                "sent": bool(store.one("select 1 from deliveries d join repairs r on r.id=d.repair where r.answer=? and d.id>?", cell["id"], sent))}  # fmt: skip
         fresh = {row["sent"] for row in store.rows("select sent from deliveries")} - old | {row["at"] for row in store.rows("select at from events where id>?", last)}
         base = {"desk": {k: v for k, v in desk.items() if k not in ("cells", "repairs", "to_read")}, "me": {k: v for k, v in ask("/api/me").items() if k not in ("answers", "who")}, "first": ask("/api/me")["who"], "reading": [r["answer"] for r in desk["to_read"]], "number": sent,

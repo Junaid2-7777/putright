@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 from starlette.requests import Request
 
-from putright import lab, message, rehearse, tie, web
+from putright import lab, message, rehearse, routes_desk, shared, tie, web
 from putright.engine import Release, retest
 from putright.lab import Lab, LabError
 from putright.pages import Pages, Unreadable, markdown
@@ -22,7 +22,7 @@ DOCKER_HUB = Path(__file__).parents[1] / "data" / "pages" / "docker-hub"
 
 
 def came(client: str, *forwarded: str) -> str:
-    return web.place(Request({"type": "http", "client": (client, 1), "headers": [(b"x-forwarded-for", f.encode()) for f in forwarded]}))
+    return shared.place(Request({"type": "http", "client": (client, 1), "headers": [(b"x-forwarded-for", f.encode()) for f in forwarded]}))
 
 
 def test_an_invented_address_counts_for_nothing(monkeypatch):
@@ -164,4 +164,4 @@ def test_another_site_cannot_press_a_button(tmp_path):
 
 
 def test_a_sheet_runs_nothing():
-    assert [web.for_a_sheet(x) for x in ("=1+1", " =1+1", "\uff1d1", "@a", "-cmd", "+49 30 1234567", "ana", 7)] == ["'=1+1", "' =1+1", "'\uff1d1", "'@a", "'-cmd", "+49 30 1234567", "ana", 7]
+    assert [routes_desk.for_a_sheet(x) for x in ("=1+1", " =1+1", "\uff1d1", "@a", "-cmd", "+49 30 1234567", "ana", 7)] == ["'=1+1", "' =1+1", "'\uff1d1", "'@a", "'-cmd", "+49 30 1234567", "ana", 7]

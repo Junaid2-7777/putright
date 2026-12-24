@@ -1,0 +1,330 @@
+"""What runs in the background: reading past answers, a re-test and the repairs after it, a person's report, a repair that was sent back, and the look at the live pages."""
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+from datetime import date
+
+from fastapi import HTTPException
+from pydantic import BaseModel, Field
+
+from . import watch
+from .engine import (
+    Release,
+    alike,
+    compare_ahead,
+    first_check,
+    first_reading,
+    look_up_moves,
+    mend,
+    pass_on,
+    repaired_before,
+    reported,
+    retest,
+    undecided,
+    unread,
+)
+from .pace import URGENT
+from .pages import service
+from .questions import start_question
+from .shared import Shared, Text
+from .store import today
+from .twins import grouped
+from .watch import NoPage, look
+
+
+class Report(BaseModel):
+    note: Text = Field(min_length=3, max_length=1000)
+    version: str = ""  # of a library. Pages are the same for everybody, so there it is always the version in use
+
+
+def new_ones(here: Shared) -> list[dict]:
+    return [a for a in unread(here.store, here.releases, here.store.get("release")) if a["id"] not in here.unreadable]
+
+
+def next_job(here: Shared) -> None:
+    """One job at a time. Each ends with this, so what came in meanwhile is not forgotten, and the desk never looks idle in between."""
+    if new_ones(here):
+        here.work["running"] = f"Testing past answers on {here.store.get('release')}"
+        here.background(run_first_check(here))
+    else:
+        here.work["running"] = ""
+
+
+def read_new_ones(here: Shared) -> None:
+    if not here.work["running"]:
+        next_job(here)
+
+
+async def run_first_check(here: Shared) -> None:
+    """Test past answers nobody has tested yet, then repair those that were wrong or broke since."""
+    store, lab, version = here.store, here.lab, here.store.get("release")
+    try:
+        if here.about.pages:
+            _, left = await first_reading(store, lambda v: lab(v).ready(), here.releases, version, lambda a, v: here.work["checked"].__setitem__(a["id"], v))
+            here.unreadable.update(left)
+            if left:
+                store.event("error", f"{len(left)} past answers could not be read, because {'the model gave no reply' if os.getenv('ADAPTION_API_KEY') else 'no model key is set'}.")
+        else:
+            await asyncio.to_thread(first_check, store, lab, here.releases, version)
+    except Exception as error:
+        here.unreadable.update(a["id"] for a in new_ones(here))
+        store.event("error", f"The first check stopped: {type(error).__name__}: {str(error)[:200]}")
+    if any(b["tested_on"] == version for b in here.unfinished()):
+        return await run_release(here, here.before_this(version), version, retested=True)
+    next_job(here)
+
+
+def new_release(here: Shared, version: str) -> None:
+    """Begin the re-test on a newer version, or say why it cannot begin now. What waits for a decision does not hold it up."""
+    work, current = here.work, here.store.get("release")
+    if work["running"]:
+        raise HTTPException(409, "A re-test is already running.")
+    if work["looking"]:
+        raise HTTPException(409, "The live pages are being read. This takes a few seconds.")
+    if version not in here.releases or list(here.releases).index(version) <= list(here.releases).index(current):
+        raise HTTPException(400, "Choose a later release.")
+    work.update(running=f"Re-testing on {version}", checked={}, steps={})
+    here.background(run_release(here, current, version))
+
+
+async def run_release(here: Shared, old: str, new: str, retested: bool = False) -> None:
+    store, lab, work = here.store, here.lab, here.work
+    try:
+        if not retested:
+            store.put("retesting", new)  # first of all, so a restart goes on with it
+            while work["again"] or here.reporting:  # what a person asked for on the old version is finished first. Nothing new of that kind begins meanwhile
+                await asyncio.sleep(0.1)
+        before, after = lab(old), lab(new)
+        await asyncio.gather(asyncio.to_thread(before.ready), asyncio.to_thread(after.ready))
+        release = Release(before, after, here.releases[new], date.fromisoformat(here.releases[new]))
+        if not retested:
+            store.event("release", f"Release {new} arrived.")
+            await asyncio.to_thread(retest, store, release, lambda a, v: work["checked"].__setitem__(a["id"], v))
+            later = list(here.releases)[list(here.releases).index(new) + 1 :]
+            if gone := store.next_version(old, new, later, list(undecided(store, release))):
+                store.event("overtaken", f"{gone} {'repair' if gone == 1 else 'repairs'} still waited for a decision when {new} came. {'Its answer was' if gone == 1 else 'Their answers were'} tested again.")
+            take_up(here)
+        broken = [b for b in here.unfinished() if b["tested_on"] == new]
+        known: dict = {}
+        details = {b["id"]: here.last_detail(b["id"]) for b in broken}
+        if names := sorted({tuple(p) for d in details.values() for p in d["gone"]}):
+            work["running"] = f"Looking up where {len(names)} names went"
+            await asyncio.to_thread(look_up_moves, names, release, known)
+            await asyncio.to_thread(compare_ahead, broken, {i: d["gone"] for i, d in details.items()}, known, release)
+            broken = in_turn(broken, {i: d["gone"] for i, d in details.items()}, known)
+        work["running"] = f"Repairing {len(broken)} answers"
+
+        def when(row: dict) -> Release:
+            """What it broke against is the last release it was fine on, which may be older than the one before this."""
+            fine = store.one("select release from results where answer=? and verdict='fine' order by id desc", row["id"])
+            return Release(lab(fine["release"] if fine and fine["release"] in here.releases else old), after, release.published, here.calendar(row["source"], new, arriving=not retested))
+
+        async def one(same: list[dict]) -> None:
+            """An answer that broke, and the others like it."""
+            async with here.repairing:
+                same = [r for r in same if not store.one("select 1 from repairs where answer=? and after_release=?", r["id"], new)]  # a person may have written the answer themselves while this one waited its turn
+                if not same:
+                    return
+                row, notes = same[0], [here.note_left(r["id"]) for r in same]
+                URGENT.set(row["source"] == "live")
+                steps = work["steps"].setdefault(row["id"], [])
+                try:
+                    release, detail, note = when(row), details[row["id"]], notes[0][1]
+                    await asyncio.to_thread(release.before.ready)
+                    made, others = repaired_before(store, row, detail, release, note), same
+                    if not made:
+                        await mend(store, row, detail, release, known, watch=steps.append, note=note)
+                        made, others = store.one("select * from repairs where answer=? and after_release=? order by round desc", row["id"], new), same[1:]
+                    if made and others:
+                        await asyncio.to_thread(pass_on, store, made, others, release)
+                    for r, (last, _) in zip(same, notes, strict=True):
+                        here.mind_who_stays(r["id"])
+                        if last:
+                            store.put(f"again {last}", "")
+                finally:
+                    work["steps"].pop(row["id"], None)  # what is listed here is being worked on now
+
+        groups = await asyncio.to_thread(grouped, broken, lambda row: alike(store, row, details[row["id"]], when(row), here.note_left(row["id"])[1]))
+        for result in await asyncio.gather(*(one(same) for same in groups), return_exceptions=True):
+            if isinstance(result, BaseException):
+                store.event("error", f"{type(result).__name__}: {str(result)[:200]}")
+    except Exception as error:
+        store.event("error", f"The re-test stopped: {type(error).__name__}: {str(error)[:200]}")
+    finally:
+        next_job(here)
+
+
+def in_turn(broken: list[dict], gone: dict[str, list], known: dict) -> list[dict]:
+    """Visitors who are here now come first, then repairs that need no AI, which take a moment each. An answer that only a call broke has no name to look up, so it needs the agent."""
+    by_lookup = lambda names: bool(names) and all(known.get(tuple(p)) for p in names)  # noqa: E731
+    return sorted(broken, key=lambda b: (b["source"] != "live", not by_lookup(gone[b["id"]])))
+
+
+def carry_on(here: Shared) -> None:
+    """Pick up what a restart cut short: a re-test, the repairs after it, or a person's report."""
+    store, work = here.store, here.work
+    version, left = store.get("release"), here.unfinished()
+    if (cut := store.get("retesting")) == version:  # stopped between the last two writes of a re-test
+        store.put("retesting", cut := "")
+    if cut:
+        work["running"] = f"Re-testing on {cut}"
+        here.background(run_release(here, version, cut))
+    elif any(b["tested_on"] == version for b in left):
+        store.event("resumed", f"Some repairs for {version} were not finished. Carrying on.")
+        work["running"] = "Carrying on with the repairs"
+        here.background(run_release(here, store.get("release_before") or here.before_this(version), version, retested=True))
+    if not cut:
+        take_up(here)
+
+
+NO_KEY = "No model key is set. No question can be answered, no past answer read and nothing repaired by the agent until ADAPTION_API_KEY is in .env."
+TRY_AGAIN = ("no model", "unchecked", "lab", "error")  # questions that are open only because something of ours was down
+
+
+def ask_again(here: Shared) -> int:
+    """Questions that a restart cut short, and those that were left open because something of ours was down."""
+    left = here.store.rows(f"select * from questions where kind='question' and (state='working' or state='open' and why in ({', '.join('?' * len(TRY_AGAIN))}))", *TRY_AGAIN)
+    left = [q for q in left if q["id"] not in here.jobs]
+    begun = 0
+    for q in left:
+        with here.store.lock, here.store.db as db:
+            free = db.execute("update questions set state='working' where id=? and state in ('working', 'open')", (q["id"],)).rowcount  # a person may have answered it just now, and their answer has the same number
+        if free:
+            start_question(here, q["id"], q["person"], q["question"])
+            begun += 1
+    return begun
+
+
+def take_up(here: Shared) -> None:
+    """What people had asked for when the program was stopped: repairs that were sent back, and reports."""
+    store, version, left = here.store, here.store.get("release"), here.unfinished()
+    for note in store.rows("select key, value from settings where key like 'again %' and value!=''"):
+        if found := here.waiting_repair(int(note["key"].split()[1])):
+            start_again(here, found, note["value"])
+    in_use = {"version": version} if here.about.pages else {}
+    reports = {note["key"].split(" ", 1)[1]: Report(**json.loads(note["value"]) | in_use) for note in store.rows("select key, value from settings where key like 'report %' and value!=''")}
+    for b in left:
+        if b["source"] == "live" and b["tested_on"] != version:
+            start_report(here, b, reports.get(b["id"]) or Report(**{"note": "(sent before a restart)", "version": b["tested_on"]} | in_use))
+    for key, body in reports.items():
+        if key in {b["id"] for b in left} or body.version not in here.releases or store.one("select 1 from repairs where answer=? and after_release=?", key, body.version):
+            store.put(f"report {key}", "")  # its test was over, and what came of it is on the desk
+        elif row := store.one("select * from answers where id=?", key):
+            start_report(here, row, body)
+
+
+def start_report(here: Shared, row: dict, body: Report) -> None:
+    here.reporting.add(row["id"])
+    here.work["steps"][row["id"]] = []
+    here.background(run_report(here, row, body))
+
+
+async def run_report(here: Shared, row: dict, body: Report) -> None:
+    URGENT.set(True)
+    try:
+        async with here.visiting:
+            before, after = here.lab(row["release"]), here.lab(body.version)
+            await asyncio.gather(asyncio.to_thread(before.ready), asyncio.to_thread(after.ready))
+            await reported(here.store, row, body.note, Release(before, after, here.releases[body.version], today()), here.work["steps"].setdefault(row["id"], []).append)
+            here.mind_who_stays(row["id"])
+    except Exception as error:
+        here.store.event("error", f"A report could not be handled: {type(error).__name__}: {str(error)[:200]}", row["id"])
+    finally:
+        here.work["steps"].pop(row["id"], None)
+        here.reporting.discard(row["id"])
+    here.store.put(f"report {row['id']}", "")  # not reached if the program is being stopped. The next start then takes the report up again
+
+
+def start_again(here: Shared, found: dict, note: str) -> None:
+    """The agent works once more on a repair that a person sent back."""
+    here.work["again"].append(found["answer"])
+    here.work["steps"][found["answer"]] = []
+    here.background(run_again(here, found, note))
+
+
+async def run_again(here: Shared, found: dict, note: str) -> None:
+    URGENT.set(True)
+    try:
+        async with here.visiting:
+            row = here.store.one("select * from answers where id=?", found["answer"])
+            detail = here.last_detail(found["answer"], found["after_release"])
+            before, after = here.lab(found["before_release"]), here.lab(found["after_release"])
+            await asyncio.gather(asyncio.to_thread(before.ready), asyncio.to_thread(after.ready))
+            when = Release(before, after, here.releases[found["after_release"]], here.calendar(found["source"], found["after_release"], arriving=True))
+            others = [r["answer"] for r in here.store.twins(found["id"]) if r["id"] != found["id"]]
+            await mend(here.store, row, detail, when, watch=here.work["steps"][found["answer"]].append, note=note)
+            made = here.one_repair(found["id"])
+            if others and made["approval"] == "waiting":  # they got the same answer, so they get the new repair as well
+                await asyncio.to_thread(pass_on, here.store, made, [here.store.one("select * from answers where id=?", i) for i in others], when)
+            here.mind_who_stays(found["answer"])
+            here.store.put(f"again {found['id']}", "")
+    except Exception as error:
+        here.store.event("error", f"The second try stopped: {type(error).__name__}: {str(error)[:200]}", found["answer"])
+    finally:
+        here.work["again"].remove(found["answer"])
+
+
+async def look_now(here: Shared, accept: tuple[str, ...] = ()) -> dict:
+    """Read the live pages. If they say something else now, that is a new version, and it is not loaded yet."""
+    store, work, releases, folder = here.store, here.work, here.releases, here.about.pages
+    if work["looking"]:
+        raise NoPage("The pages are being read already.")
+    if work["running"]:
+        raise NoPage("Answers are being tested or repaired. Look again when that is done.")
+    work["looking"] = True
+    try:
+        unused = list(releases)[-1] not in (store.get("release"), store.get("retesting"))
+        seen = await asyncio.to_thread(look, folder, today(), again=unused, accept=accept)
+        here.unreadable_pages = len(seen.failed)
+    except NoPage:
+        here.unreadable_pages = max(1, here.unreadable_pages)  # none could be read, or the ones that could make no new version
+        raise
+    finally:
+        work["looking"] = False
+    now_there = service(folder)["releases"]
+    releases.clear()  # in the order of their days. A version made anew today may be gone again
+    releases.update(now_there)
+    gone_versions(here)
+    here.said_again.cache_clear()  # a version that nobody uses yet may have been made anew under its old name
+    here.where_to_read.cache_clear()
+    if seen.version:
+        store.put("found", seen.version)  # from now on no correction goes out that these pages contradict
+    for note in seen.notes:
+        store.event("looked", note)
+    for problem in seen.problems:
+        store.event("error", problem)
+    return vars(seen)
+
+
+def gone_versions(here: Shared) -> None:
+    """A version made today can be made anew, or turn out to be no change. Answers that were given on it belong to the newest one there is."""
+    for row in here.store.rows("select distinct release from answers"):
+        if row["release"] not in here.releases:
+            here.store.write("update answers set release=? where release=?", list(here.releases)[-1], row["release"])
+
+
+def name_a_missing_key(here: Shared) -> None:
+    """Said at every start, because the desk looks healthy otherwise and nothing is ever repaired."""
+    if not here.recorded and not os.getenv("ADAPTION_API_KEY"):
+        here.store.event("error", NO_KEY)
+
+
+async def look_and_load(here: Shared) -> None:
+    """On its own: look, and if something changed, re-test and repair. Approving stays with a person."""
+    try:
+        await look_now(here)
+    except NoPage as why:  # a version that had to wait the last time can still be loaded
+        here.store.event("looked", f"The live pages were not read. {why}")
+    if here.store.get("release") != (newest := list(here.releases)[-1]):
+        try:
+            new_release(here, newest)
+        except HTTPException as why:
+            here.store.event("looked", f"The re-test on {here.in_name(newest)} has to wait. {why.detail}")
+
+
+async def keep_looking(here: Shared, every_hours: float) -> None:
+    """A look in the middle of the work would have to be put off until the next one, so it waits until the work in hand is done."""
+    busy = lambda: bool(here.work["running"] or here.work["again"] or here.reporting or here.work["looking"])  # noqa: E731
+    await watch.keep_looking(lambda: look_and_load(here), busy, here.store.event, every_hours)

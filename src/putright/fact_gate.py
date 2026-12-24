@@ -543,6 +543,9 @@ def _denied(text: str) -> set[str]:
     return {next((put for pattern, put in ALIKE if pattern.search(w)), x) for w in re.findall(r"[a-z]{3,}", nameless(text).lower()) for x in stems(w)} - _EMPTY - {x[:-1] if x.endswith("s") else x for x in NO_SUBJECT} - stems("not never none neither nor without nothing nobody cannot longer")
 
 
+ALONE = "denies something that no statement denies"
+
+
 def denies_alone(answer: str, statements: list[list[Cell]], question: str = "") -> list[str]:
     """What the answer denies although no statement does. "The page no longer mentions a charge" does not mean that there is no charge: another page, or the invoice, may say otherwise."""
     held = [(c, _denied(c.text) | _denied(c.column)) for row in statements for c in row if HOLDS_BACK.search(c.text)]
@@ -568,7 +571,7 @@ def denies_alone(answer: str, statements: list[list[Cell]], question: str = "") 
         there = lambda c, word: not what - {word} or len(about & (_denied(c.whole) | {word})) > 1  # noqa: E731, B023
         if any(word in what and re.search(says, c.text, re.I) and there(c, word) for word, says in (("money", r"\bfree\b"), ("limit", r"\bunlimited\b")) for row in statements for c in row):
             continue  # what is free costs nothing, and what is unlimited has no cap
-        out.append(f'"{clause.strip()}" denies something that no statement denies. That a page says nothing about it does not mean that it is so. If the pages have dropped it, write "the page no longer states ...", or else leave it out')
+        out.append(f'"{clause.strip()}" {ALONE}. That a page says nothing about it does not mean that it is so. If the pages have dropped it, write "the page no longer states ...", or else leave it out')
     return out
 
 

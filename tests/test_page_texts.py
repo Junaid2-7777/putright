@@ -1,4 +1,5 @@
 """What the pages say, read off the real pages: their own scripts run in Node.js over what the program answers. Every sentence has to be true in the state it stands in."""
+import hashlib
 import json
 import re
 import shutil
@@ -11,7 +12,7 @@ from fastapi.testclient import TestClient
 from test_handover import asked, desk, folder, given, load, mine, page, quiet, report, stands_on  # noqa: F401  (the service and its stand-ins)
 from test_races import Ready, a_repair, broken_on, client, stored, visitor
 
-from putright import engine, facts, tie, web
+from putright import engine, facts, routes_desk, tie, web
 from putright.letters import APPROVED
 from putright.libraries import Library
 
@@ -206,7 +207,7 @@ def test_a_doubt_on_the_first_version_does_not_blame_the_pages(desk, monkeypatch
 
     monkeypatch.setattr(engine, "reading", reading)
     with desk() as client:
-        client.post("/api/answers", json=[given(10, name) for name in ("ann", "bob", "cy")]).raise_for_status()
+        client.post("/api/answers", json=[given(10, name, question=f"How many exports, asks {name}?") for name in ("ann", "bob", "cy")]).raise_for_status()
         quiet(client)
         key = client.store.one("select id from answers where person='ann'")["id"]
         client.post(f"/api/by-hand/{key}", json={"right": False, "note": "It is per week."}).raise_for_status()
@@ -226,11 +227,22 @@ def test_a_person_with_two_answers_is_one_person(desk):  # noqa: F811
         assert "1 person will get a message." in seen["under"]
 
 
+def test_the_desk_counts_everybody_behind_one_card(desk):  # noqa: F811
+    """Three people have the same answer, one of them twice. A fourth asked something else."""
+    with desk(on="2026.6.1") as client:
+        same = [given(77, "ann", "2026-01-06"), given(77, "ann", "2026-01-07"), given(77, "bob"), given(77, "cy")]
+        client.post("/api/answers", json=[*same, given(77, "dan", question="How many a day?")]).raise_for_status()
+        assert len(quiet(client)["repairs"]) == 2
+        seen = on_the_desk(client)
+        assert seen["headline"] == "5 of 5 stored answers were wrong from the start" and seen["under"] == "4 people will get a message."
+        assert "and 3 more with the same answer" in seen["queue"]
+
+
 def test_the_public_page_warns_before_a_report(desk):  # noqa: F811
     for public in (False, True):
         with desk(on="2026.6.1", open_desk=public) as client:
             client.get("/api/me")
-            who = web.hashlib.sha256(client.cookies["putright"].encode()).hexdigest()[:24]
+            who = hashlib.sha256(client.cookies["putright"].encode()).hexdigest()[:24]
             client.store.add_answer(id="mine", source="live", person=f"visitor-{who}", question="How many?", body="Five.", answered="2026-07-01", release="2026.6.1", check_kind="pages", check={"lines": []}, thread_open=True)
             me = client.get("/api/me").json()
             forms = "[...$('thread').querySelectorAll('form')].map(f => f.textContent).join()"
@@ -437,6 +449,6 @@ def test_a_declined_proposal_is_not_called_stored_or_read(demo):
 
 
 def test_every_decision_has_a_look_of_its_own():
-    css, code = (PAGES / "style.css").read_text(encoding="utf-8"), Path(web.__file__).read_text(encoding="utf-8")
+    css, code = (PAGES / "style.css").read_text(encoding="utf-8"), Path(routes_desk.__file__).read_text(encoding="utf-8")
     for state in re.search(r"then '(\w+)' when json_extract\(r.proof,'\$.still_true'\) then '(\w+)' else '(\w+)'", code).groups():
         assert f".cell.{state}{{" in css and not re.search(rf"(?m)(^|[,}}])\.{state}\b", css), state

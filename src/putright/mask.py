@@ -1,0 +1,220 @@
+"""Private values stay on this computer. Before a question or an answer goes to a model, or into a trace, every e-mail address, phone number, card, bank account, order number and key in it becomes a word such as [email].
+
+The model that writes a correction sees the word. What it writes back gets the value again, so the letter to the person who gave it reads as it should.
+It goes by the form of a value, not by its meaning: a name, a street or an illness is not found. Prices, limits, versions, dates and IP addresses stay, because the checks are about them."""
+from __future__ import annotations
+
+import dataclasses
+import json
+import re
+from collections.abc import Callable, Iterator
+from typing import Any
+
+from pydantic import BaseModel
+from pydantic_ai.models.wrapper import WrapperModel
+
+EMAIL, PHONE, CARD, BANK, NUMBER, KEY, ID = "email", "phone", "card", "bank account", "number", "key", "id number"
+WORD = re.compile(rf"\[(?:{'|'.join((EMAIL, PHONE, CARD, BANK, NUMBER, KEY, ID))})(?: [a-z]+)?\]", re.I)
+LONG_ENOUGH = 8  # a value of this length is hidden wherever it stands again, also without the words around it
+
+# What a person has not filled in yet, or a program reads from somewhere else
+NOT_FILLED_IN = re.compile(r"(?i)your|example|placeholder|change.?me|dummy|insert|redacted|\.\.\.|\*\*\*|xxx|^[<{$%\[(]|^(?:os|process|env|config|settings|self|st|getpass|userdata)\b|getenv|environ|^(?:none|null|true|false|password|secret|token|required|optional|string)\W*$")
+COUNTED = re.compile(r"\s?(?:%|[KMGT]i?B\b|(?:million|billion|thousand|lakh|crore)\b|(?!(?:is|was|has|as|this|does|its|yes|thanks|because|plus|times)\b)[a-z]+s\b)")  # the word after an amount, as in "100000000 requests"
+OF_MONEY = re.compile(r"(?:[$€£₹]|\b(?:USD|EUR|GBP|INR|Rs\.?))\s?$")
+
+
+def _luhn(digits: str) -> bool:
+    doubled = [int(d) * (1 + n % 2) for n, d in enumerate(reversed(digits))]
+    return sum(d // 10 + d % 10 for d in doubled) % 10 == 0
+
+
+def _is_card(found: str, *_: str) -> bool:
+    digits = re.sub(r"\D", "", found)
+    return 13 <= len(digits) <= 19 and digits[0] in "23456" and len(set(digits)) > 1 and _luhn(digits)
+
+
+def _is_iban(found: str, *_: str) -> bool:
+    text = re.sub(r"\s", "", found).upper()
+    return 15 <= len(text) <= 34 and int("".join(str(int(c, 36)) for c in text[4:] + text[:4])) % 97 == 1
+
+
+def _is_amount(found: str, before: str, after: str) -> bool:
+    """Something that is counted or paid, a moment in Unix time, or a round number or power of two from a program."""
+    if COUNTED.match(after) or OF_MONEY.search(before):
+        return True
+    if not found.isdigit() or len(found) > 20:
+        return False
+    value = int(found)
+    return bool(re.fullmatch(r"1[4-9]\d{8}(?:\d{3})?", found)) or value % 1000 == 0 or any((value + n) & (value + n - 1) == 0 for n in (0, 1))
+
+
+def _is_loose_number(found: str, before: str, after: str) -> bool:
+    return not _is_amount(found, before, after) and not re.fullmatch(r"(?:19|20)\d\d-\d\d-\d\d", found)
+
+
+def _is_phone(found: str, before: str, after: str) -> bool:
+    return 7 <= len(re.sub(r"\D", "", found)) <= 15 and not _is_amount(found, before, after)
+
+
+def _is_secret(found: str, *_: str) -> bool:
+    return not NOT_FILLED_IN.search(found) and not found.replace(",", "").isdigit()
+
+
+# A name in a program, such as db_password, credentials.token or Optional[str, and a plain word, as in "token: expires after an hour". A name with a digit is one only if it says itself what it holds: api_key2
+A_NAME_OR_WORD = re.compile(r"[A-Za-z_]+(?:\.[A-Za-z_]+)*(?:\[.*)?|(?=.*(?:pass|key|token|secret|cred))[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*(?:\[.*)?", re.I)
+A_LENGTH = re.compile(r"(?:[a-z]+-)*\d+-?[a-z]+|[a-z]+(?:-[a-z]+)*\W*", re.I)  # "4-digit", "30-day" and "case-sensitive!" say what a password is like
+
+
+def _is_written_out(found: str, before: str, after: str) -> bool:
+    """After "=" or ":" without quotes. In a file of settings, where the name is in capitals, any word may be the secret."""
+    if re.search(r"[A-Z]=$", before) and not re.search(r"(?i)pass|key|token|secret|\.", found):
+        return _is_secret(found)
+    return _is_secret(found) and not A_NAME_OR_WORD.fullmatch(found) and not (":" in before[-2:] and A_LENGTH.fullmatch(found))
+
+
+A_KIND = re.compile(r"(?i)(?:secret)?str(?:ing)?|text|bytes|none|null|undefined|boolean|required|optional|missing|invalid|incorrect|expired|hidden|disabled|enabled|unchanged|forgotten")
+
+
+def _stands_alone(found: str, *_: str) -> bool:
+    """One word after "password:" and nothing behind it is the password, unless it is the name of a kind or of a variable."""
+    return _is_secret(found) and not A_KIND.fullmatch(found) and not re.search(r"(?i)pass|pwd|key|token|secret|cred|[._\[]", found)
+
+
+def _is_told(found: str, *_: str) -> bool:
+    return _is_secret(found) and not A_LENGTH.fullmatch(found)
+
+
+def _is_code(found: str, before: str, after: str) -> bool:
+    """Digits after "my PIN is". A number with something counted after it says how long one is."""
+    return not re.match(r"[ -]?(?:digits?|characters?|chars?|letters?|numbers?|symbols?|bits?|bytes?|days?|hours?|minutes?|months?|times?)\b", after)
+
+
+def _looks_random(found: str, *_: str) -> bool:
+    """Capitals, small letters and digits all mixed. A checksum has no capitals, and the name of a class has next to no digits."""
+    return all(len(re.findall(kind, found)) >= 4 for kind in ("[A-Z]", "[a-z]", "[0-9]")) and not NOT_FILLED_IN.search(found)
+
+
+RULES: list[tuple[str, re.Pattern, Callable[..., bool] | None]] = [  # `it` is what is hidden, or else all of it. What an earlier rule has hidden is gone for the later ones
+    (KEY, re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)", re.S), None),
+    (KEY, re.compile(r"\b(?:(?:sk|rk|pk)[-_](?=[\w-]*\d)[\w-]{16,}|gh[pousr]_\w{20,}|github_pat_\w{20,}|xox[abeprs]-[\w-]{10,}|(?:AKIA|ASIA)[A-Z0-9]{16}|AIza[\w-]{30,}|(?:hf|npm|whsec|gsk)_(?=\w*\d)\w{20,}|glpat-[\w-]{20,}|dckr_pat_[\w-]{20,}|pypi-[\w-]{40,}|SG\.[\w-]{16,}\.[\w-]{16,}|eyJ[\w-]{8,}\.[\w-]{8,}(?:\.[\w-]*)?)"), _is_secret),
+    (KEY, re.compile(r"(?i)\bbearer\s+(?P<it>[\w.~+/-]{16,}=*)"), lambda found, *_: _is_secret(found) and bool(re.search(r"\d", found))),
+    (KEY, re.compile(r"\b[a-z][a-z+]*://[^\s/:@\"']+:(?P<it>[^\s/@\"']{4,})@"), _is_secret),
+    (KEY, re.compile(r"(?i)\b(?:\w+_)?(?:password|passwd|pwd|passphrase|secret|api[ _-]?key|(?:access|auth|refresh)[ _-]?token|token)\s?(?:=|:)\s?(?P<quote>[\"'])(?P<it>[^\s\"']{6,})(?P=quote)"), _is_secret),
+    (KEY, re.compile(r"(?i)\b(?:\w+_)?(?:password|passwd|pwd|passphrase|secret|api[ _-]?key|(?:access|auth|refresh)[ _-]?token|token)\s?(?:=|:)\s?(?P<it>[^\s\"'(),;]{6,})(?=[\s\"',;.)]|$)"), _is_written_out),
+    (KEY, re.compile(r"(?i)\b(?:password|passwd|pwd|passphrase)\s?:[ \t]?(?P<it>[^\s\"'(),;]{6,}?)(?=[.,;]?[ \t]*(?:[\r\n]|$))"), _stands_alone),
+    (KEY, re.compile(r"(?i)\bmy (?:\w+ ){0,2}(?:password|passwd|passphrase|secret|token|api[ _-]?key)\s?[:=]\s?(?P<it>[^\s\"'(),;]{6,}?)(?=[.,;!?]?(?:\s|$))"), _stands_alone),
+    (KEY, re.compile(r"(?i)\b(?:(?:password|passcode|passphrase|pin(?: code)?)(?:\s?[:=]\s?| (?:is|was):? )|(?:otp|cvv|cvc|security code)(?: (?:is|was))?[:= ]{1,3})(?P<it>\d{3,12})(?!\w|[.,-]\d)"), _is_code),
+    (KEY, re.compile(r"(?i)\b(?:token|secret|api[ _-]?key)(?: is)?[:= ]{1,3}(?P<it>[0-9a-f]{24,})(?!\w)"), _is_secret),
+    (KEY, re.compile(r"(?i)\b(?:password|passphrase|pin|secret|api key|token)(?: here)? (?:is|was)[: ]+[\"'`]?(?P<it>(?=[^\s\"'`]*[\d!@#$%^&*])[^\s\"'`,;]{4,}[^\s\"'`,;.?])"), _is_told),
+    (EMAIL, re.compile(r"(?<![\w.+-])(?!git@)[^\W_][\w.+-]*@(?:[^\W_](?:[\w-]*[^\W_])?\.)+[^\W\d_]{2,}\b"), None),
+    (BANK, re.compile(r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\b"), _is_iban),
+    (CARD, re.compile(r"(?<![\w.,-])\d(?:[ -]?\d){12,18}(?![\w-]|[.,]\d)"), _is_card),
+    (ID, re.compile(r"(?i)\b(?:ssn|social security (?:number|no\.?))(?: is)?[:# ]{1,3}(?P<it>\d{3}[ -]?\d{2}[ -]?\d{4})(?!\w)"), None),
+    (ID, re.compile(r"(?<![\w-])(?:\d{3}-\d{2}-\d{4}|\d{4} \d{4} \d{4}|[A-Z]{5}\d{4}[A-Z])(?![\w-])"), None),  # of the USA and of India
+    (NUMBER, re.compile(r"(?i)\b(?:order|ticket|invoice|account|customer|case|booking|reference|ref|shipment|tracking|contract|policy|member|membership|subscription|transaction|payment|receipt|iban|passport|licen[cs]e)"
+                        r"(?: (?:number|no\.?|nr\.?|id|code|ref))?(?: is| was)?[ :#=]{1,3}(?P<it>(?=[\w-]*\d(?:[\w-]*\d){4})[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)(?![\w-]|[.,]\d)"), _is_loose_number),
+    (PHONE, re.compile(r"(?<![\w+])\+\d{1,3}(?:[ .-]?\(?\d{1,5}\)?){2,6}(?![\w]|[.,]\d)"), _is_phone),
+    (PHONE, re.compile(r"(?<![\w.-])\(?\d{3}\)[ -]?\d{3}[ .-]\d{4}(?![\w-])|(?<![\w.-])\d{3}(?P<between>[-.])\d{3}(?P=between)\d{4}(?![\w-])"), _is_phone),
+    (PHONE, re.compile(r"(?<!\d )(?<![\w.,-])[2-9]\d{2} [2-9]\d{2} \d{4}(?![\w-]| \d|[.,]\d)"), _is_phone),
+    (PHONE, re.compile(r"(?<![\w.,-])0\d{2,4}[ /-]\d{3,4}[ -]?\d{3,4}(?![\w-])"), _is_phone),
+    (PHONE, re.compile(r"(?<![\w.,=-])[6-9]\d{4}[ -]?\d{5}(?![\w-]|[.,]\d)"), _is_phone),
+    (PHONE, re.compile(r"(?i)\b(?:phone|mobile|cell|tel|telephone|whatsapp|call me|text me|reach me|ring me)(?: (?:number|no\.?|at|on|is|me|under))*[:. ]+(?P<it>\(?\d[\d ()./-]{5,16}\d)(?!\w)"), _is_phone),
+    (NUMBER, re.compile(r"(?<![\w-])(?!(?:ISO|RFC|PEP|KB|CVE|UTF|SHA|HTTP|GPT|IEC|EN|DIN)-)[A-Z]{2,6}-(?:\d{4}-)?\d{5,}(?![\w-])"), None),
+    (NUMBER, re.compile(r"(?<![\w.,/=#+-])\d{9,}(?![\w-]|[.,]\d)"), _is_loose_number),
+    (KEY, re.compile(r"(?<![\w/.-])[A-Za-z0-9_-]{28,}(?![\w-])"), _looks_random),
+]  # fmt: skip
+
+
+class Mask:
+    """The private values of one conversation, and the word that stands for each. texts: all of it, so that no word is used that somebody typed themselves."""
+
+    def __init__(self, texts: list[str]):
+        self.typed, self.words = {w.lower() for text in texts for w in WORD.findall(text)}, {}
+        for text in texts:  # all of them first: a number may stand beside the word "phone" in one message, and alone in the next
+            self._by_rule(text)
+
+    def _word(self, what: str, value: str) -> str:
+        if value not in self.words:
+            numbered = (f"[{what}{f' {letters}' if letters else ''}]" for letters in _letters())  # with letters, because a digit could be taken for an amount
+            self.words[value] = next(w for w in numbered if w not in self.typed and w not in self.words.values())
+        return self.words[value]
+
+    def _by_rule(self, text: str) -> str:
+        for what, pattern, is_one in RULES:
+            it = "it" if "it" in pattern.groupindex else 0
+
+            def hidden(m: re.Match, what: str = what, is_one: Callable[..., bool] | None = is_one, it: str | int = it) -> str:
+                start, end = m.span(it)
+                if is_one and not is_one(m[it], m.string[max(0, start - 12) : start], m.string[end : end + 24]):
+                    return m[0]
+                return m[0][: start - m.start()] + self._word(what, m[it]) + m[0][end - m.start() :]
+
+            text = pattern.sub(hidden, text)
+        return text
+
+    def hide(self, text: str) -> str:
+        text = self._by_rule(text)
+        for value in sorted((v for v in self.words if len(v) >= LONG_ENOUGH and v in text), key=len, reverse=True):
+            text = re.sub(rf"(?<!\w){re.escape(value)}(?!\w)", lambda _, word=self.words[value]: word, text)
+        return text
+
+    def show(self, text: str, in_json: bool = False) -> str:
+        """The values again, where the model wrote the words."""
+        values = {word: value for value, word in self.words.items()}
+
+        def value_of(m: re.Match) -> str:
+            value = values.get(m[0].lower(), m[0])
+            return json.dumps(value, ensure_ascii=False)[1:-1] if in_json else value
+
+        return WORD.sub(value_of, text) if values else text
+
+
+def _letters() -> Iterator[str]:
+    yield ""
+    yield from "bcdefghijklmnopqrstuvwxyz"
+    n = 0
+    while True:
+        n += 1
+        yield f"{'z' * n}z"
+
+
+def hide(text: str) -> str:
+    """For good. What goes into a trace or to an evaluation is never needed as it was."""
+    return Mask([text]).hide(text)
+
+
+def hide_all(fields: dict[str, str]) -> dict[str, str]:
+    """The same for texts that are read together, so that one value has one word in all of them."""
+    mask = Mask(list(fields.values()))
+    return {name: mask.hide(text) for name, text in fields.items()}
+
+
+def _deep(value: Any, change: Callable[[str], str]) -> Any:
+    """Every text inside a message, whatever it is wrapped in."""
+    if isinstance(value, str):
+        return change(value)
+    if isinstance(value, BaseModel):
+        value = value.model_dump(mode="json")
+    if isinstance(value, dict):
+        return {k: _deep(v, change) for k, v in value.items()}
+    return [_deep(v, change) for v in value] if isinstance(value, (list, tuple)) else value
+
+
+def _in_parts(message: Any, change: Callable[[str], str]) -> Any:
+    """A message of Pydantic AI with its texts changed. The names of tools and the numbers of calls stay."""
+    parts = [dataclasses.replace(part, **{name: _deep(getattr(part, name), change) for name in ("content", "args") if hasattr(part, name)}) for part in message.parts]
+    rest = {"instructions": change(message.instructions)} if getattr(message, "instructions", None) else {}
+    return dataclasses.replace(message, parts=parts, **rest)
+
+
+class MaskedModel(WrapperModel):
+    """Any chat model, which never sees a private value. The gate, the ledger and the person at the desk see what was really written."""
+
+    async def request(self, messages, model_settings, model_request_parameters):
+        texts: list[str] = []
+        for message in messages:
+            _in_parts(message, lambda text: texts.append(text) or text)
+        mask = Mask(texts)
+        reply = await self.wrapped.request([_in_parts(m, mask.hide) for m in messages], model_settings, model_request_parameters)
+        parts = [dataclasses.replace(part, args=mask.show(part.args, in_json=True)) if isinstance(getattr(part, "args", None), str) else dataclasses.replace(part, **{name: _deep(getattr(part, name), mask.show) for name in ("content", "args") if hasattr(part, name)}) for part in reply.parts]
+        return dataclasses.replace(reply, parts=parts)
