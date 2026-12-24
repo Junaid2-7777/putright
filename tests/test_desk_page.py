@@ -399,3 +399,45 @@ def test_a_prepared_note_is_played_back_with_its_real_time(card):
     assert seen["sent"] == [["/api/again/1", {"note": "Say it is per account.", "by": ""}]] and "took 21.4 seconds" in seen["said"]
     without = read("desk.html", recorded(card), do(open_box))["panel"]
     assert "No second try was recorded for this card." in without and "textarea" not in without
+
+
+# ---- When something is slow, broken or empty
+
+
+@pytest.fixture
+def clock(tmp_path):
+    """The page looks again by itself after a while. Here a test says when: later() is the next look."""
+    (tmp_path / "clock.js").write_text("setTimeout = next => { globalThis.later = next }", encoding="utf-8")
+    return lambda client, script: read("desk.html", all_replies(client), do(script), more=[tmp_path / "clock.js"])
+
+
+def test_a_card_that_could_not_be_read_comes_back_with_the_connection(card, clock):
+    """It stayed an error for ever, because the page took it for drawn."""
+    seen = clock(card, f"const real = fetch; fetch = async url => {{ if (url.startsWith('/api/answer/')) throw new TypeError('gone'); return real(url) }}; await pick('{key(card)}'); const then = $('panel').textContent; fetch = real; await later(); return then")
+    assert "This card could not be opened." in seen["value"] and "what you typed" not in seen["value"] and "Approve and tell 1 person" in seen["panel"]
+
+
+def test_the_line_about_a_second_try_does_not_outlive_it(card, clock):
+    """It went on saying that the agent works on it now, long after the new answer had come."""
+    back = f"await pick('{key(card)}'); await press('Send back'); type('Shorter.'); await submit(); const then = $('said').textContent; "
+    busy = f"const real = fetch; let still = true; fetch = async (url, o) => {{ const r = await real(url, o); if (url !== '/api/desk') return r; const d = await r.json(); if (still) d.work.again = ['{key(card)}']; return {{ok: true, json: async () => d}} }}; "
+    seen = clock(card, busy + back + "await later(); const during = $('said').textContent; still = false; await later(); return [then, during]")
+    assert all("The agent works on it now" in said for said in seen["value"]) and seen["said"].startswith("The agent is done with your note.")
+
+
+def test_a_guest_reads_why_a_card_is_open_and_is_not_asked_for_a_name():
+    """The shared style hides .can from a guest, and the reason stood in such a box."""
+    css, script = (PAGES / "desk.css").read_text(encoding="utf-8"), (PAGES / "desk.js").read_text(encoding="utf-8")
+    assert re.search(r"\.guest :is\([^)]*\.hints[^)]*\)\{display:none\}", css) and "'can'" not in script and "el('section', 'why')" in script
+
+
+def test_an_empty_desk_says_where_answers_come_from(desk):  # noqa: F811
+    with desk() as c:
+        assert "Past answers come from your bot, from a file, or from visitors who ask on this site. How to give them to Putright" in line(on_the_desk(c)["notices"])
+
+
+def test_big_numbers_are_easy_to_read(card):
+    row = {"person": "ann", "source": "file", "answered": "2026-01-06", "verdict": "broken", "tested_on": "2026.6.1", "answers": 1, "people": 1, "question": "How many exports?"}
+    seen = on_the_desk(card, pending=[row | {"id": f"past-{i}"} for i in range(10_000)])
+    assert "10,000 have no repair yet." in seen["under"] and seen["headline"] == "10,001 cards wait for your decision"
+    assert "The work on these stopped before a correction was done." in on_the_desk(card, then=do("await press('To read')"), pending=[row | {"id": "past-1"}])["list"]

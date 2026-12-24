@@ -6,6 +6,7 @@ const titles = new Map(), twins = new Map(), MOST = 200  // MOST: a longer list 
 const QUESTION = 'q-'  // a card is an answer, or a question that nobody answered yet
 
 /* Words */
+const num = n => n.toLocaleString('en')
 const be = (n, one, many) => n === 1 ? one : many
 const total = rows => rows.reduce((n, r) => n + (r.answers || 1), 0)  // one card may stand for the same answer to many people
 const people = rows => new Set(rows.map(r => r.who)).size + rows.reduce((n, r) => n + Math.max(0, (r.letters || 1) - 1), 0)  // one person may have several answers
@@ -62,10 +63,10 @@ function drawTop() {
   $('headline').textContent = busy ? data.pages ? busy.replace(/ on ([\d.]+)$/, (_, v) => ' against the pages of ' + dated(v)) : busy
     : n ? `${count(n, 'card')} ${be(n, 'waits', 'wait')} for your decision` : all ? 'Nothing waits for you' : 'No answer is on record yet'
   const lines = testing ? [`${tested.toLocaleString('en')} of ${all.toLocaleString('en')} tested. ${Object.values(data.work.checked).filter(v => v === 'broken').length} broken so far.`] : [
-    repairing && `${mine} done, ${left} to go.`,
+    repairing && `${num(mine)} done, ${num(left)} to go.`,
     tell.length && `${count(people(tell.map(x => x.r)), 'person', 'people')} will get a message.`,
-    quiet.length && `${total(quiet.map(x => x.r))}${tell.length ? ' more' : ''} ${be(total(quiet.map(x => x.r)), 'changes', 'change')} only the stored answer.`,
-    person && `${person} ${be(person, 'needs', 'need')} a person.`, left && !repairing && `${left} ${be(left, 'has', 'have')} no repair yet.`,
+    quiet.length && `${num(total(quiet.map(x => x.r)))}${tell.length ? ' more' : ''} ${be(total(quiet.map(x => x.r)), 'changes', 'change')} only the stored answer.`,
+    person && `${num(person)} ${be(person, 'needs', 'need')} a person.`, left && !repairing && `${num(left)} ${be(left, 'has', 'have')} no repair yet.`,
     unsettled && `${count(unsettled, 'answer')} ${be(unsettled, 'is', 'are')} for you to read.`, data.questions.length && `${count(data.questions.length, 'question')} ${be(data.questions.length, 'is', 'are')} open.`]
   $('under').textContent = lines.filter(Boolean).join(' ') || (busy ? '' : every.some(r => r.approval !== 'waiting') ? 'You have decided on every repair.' : all ? `All ${all.toLocaleString('en')} answers were tested on ${data.pages ? 'the pages of ' : ''}${named(data.release)}.` : '')
   $('recorded').hidden = !data.recorded; $('again').hidden = !data.own_copy || !(every.some(r => r.approval !== 'waiting' && r.decided_by !== 'Putright') || data.cells.some(c => c.by_hand))
@@ -79,12 +80,14 @@ function drawNotices(busy) {
     data.looking_only && ['You can look at everything here. Deciding, sending back and loading a new version need the key of the operator.'],
     data.forgets && ['This browser keeps no data for this site, so your decisions last only until you leave this page.'],
     data.why_empty && !busy && [data.why_empty],
+    !data.why_empty && !busy && !data.cells.length && ['Past answers come from your bot, from a file, or from visitors who ask on this site.', '', 'How to give them to Putright', '/connect'],
     data.unread && !busy && [`${count(data.unread, 'past answer')} could not be read, because ${key}`, 'Read them now'],
     data.can_carry_on && !data.unread && [data.pending.length ? `${count(total(data.pending), 'answer')} ${be(total(data.pending), 'has', 'have')} no correction yet, because the work stopped.` : 'Some work stopped before it was done.', 'Carry on'],
     data.no_key && !data.unread && !data.why_empty && !data.looking_only && ['No key for an AI model is set, so the agent cannot work here. You can still decide and write.'],
   ].filter(Boolean)
-  only($('notices'), list, () => list.map(([text, act]) => {
+  only($('notices'), list, () => list.map(([text, act, words, to]) => {
     const p = el('p', 'notice', text + ' ')
+    if (to) { const a = el('a', '', words); a.href = to; p.append(a) }
     if (act && !data.looking_only) p.append(button(act, 'link', event => carryOn(event.target)))
     return p
   }))
@@ -128,7 +131,7 @@ function drawDays() {
   }))
   $('split').hidden = !!dayOpen || !data.cells.length; $('day').hidden = !dayOpen
   const s = list.find(s => s.id === dayOpen)
-  if (s) only($('day'), [s.id, s.text, data.work.looking, !!data.work.running, look, data.cells.length, totals()], () => [...(s.d ? toldDay(s) : liveDay(s)), button(`Back to the cards${s.here ? '' : ` of ${list.find(x => x.here)?.name || 'today'}`}`, 'plain', () => openDay(''))])
+  if (s) only($('day'), [s.id, s.text, data.work.looking, !!data.work.running, look, data.cells.length, totals()], () => [...(s.d ? toldDay(s) : liveDay(s)), button(!data.cells.length ? 'Back' : `Back to the cards${s.here ? '' : ` of ${list.find(x => x.here)?.name || 'today'}`}`, 'plain', () => openDay(''))])
 }
 const totals = () => { const n = {}; for (const c of data.cells) { const k = state(c); n[k] = (n[k] || 0) + 1 } return n }
 /* The day it stands on is the one with the cards. Pressed once more, it tells what happened that day. */
@@ -235,7 +238,8 @@ function sort() {
     tell: [['', fixed.filter(told).sort((a, b) => up(b) - up(a)).map(r => of(r, kindOf(r)))]],
     read: [
       ['The page points the other way about these.', [...reads.filter(r => r.harm), ...reads.filter(r => r.against && !r.harm)].map(r => ({...wrote(r), text: r.harm ? 'About money, a refund, data or security' : ''}))],
-      ['No correction passed the test for these.', [...wait.filter(r => !ready(r)).map(r => of(r, r.method === 'none' ? 'The customer says that it is wrong' : 'Needs a person')), ...work.filter(r => !going(r.answer)).map(r => ({...wrote(r), text: 'Stopped with no correction'}))]],
+      ['No correction passed the test for these.', [...wait.filter(r => !ready(r)).map(r => of(r, r.method === 'none' ? 'The customer says that it is wrong' : 'Needs a person'))]],
+      ['The work on these stopped before a correction was done.', work.filter(r => !going(r.answer)).map(r => ({...wrote(r), text: ''}))],
       ['No line of the page settles these.', reads.filter(r => !r.harm && !r.against && !r.partly).map(r => ({...wrote(r), text: 'Putright could not settle it'}))],
       ['The page settles only a part of these.', reads.filter(r => !r.harm && !r.against && r.partly).map(r => ({...wrote(r), text: 'Names an amount that no line settles'}))]],
     questions: [
@@ -339,7 +343,8 @@ async function turnTo(id, stay) {
   if (small()) $('panel').focus({preventScroll: true})  // the list with the pressed row is out of sight now
 }
 const leave = () => { document.body.classList.remove('reading'); $('queue').scrollIntoView(); ($('list').querySelector(`[data-id="${CSS.escape(chosen)}"]`) || $('piles').querySelector('button'))?.focus() }
-const toTop = () => { if (small() || $('panel').getBoundingClientRect().top < 0) $(small() ? 'panel' : 'split').scrollIntoView() }
+const toTop = () => { if (small() || $('panel').getBoundingClientRect().top < 0) $(!small() ? 'split' : $('said').textContent ? 'said' : 'panel').scrollIntoView() }  // on a phone the line about the last decision would be out of sight
+const reason = e => e.message.replace(' Please check what you typed and try again.', '')  // nobody typed anything here
 async function show() {
   const id = chosen, steps = data.work.steps[id] || [], ask = id.startsWith(QUESTION)
   if (!id || playing) return
@@ -352,9 +357,10 @@ async function show() {
     $('panel').replaceChildren(...(ask ? drawQuestion(found, of) : draw(found, steps)))
   } catch (e) {
     if (id !== chosen) return
-    $('panel').replaceChildren(back(), el('p', 'problem', `This card could not be opened. ${e.message}`))
+    $('panel').replaceChildren(back(), el('p', 'problem', `This card could not be opened. ${reason(e)}`)); $('panel').inert = false; $('panel').classList.remove('stale')
+    held = id; return  // shown stays as it is, so the next look at the desk tries again
   }
-  shown = key; held = id; $('panel').inert = false; $('panel').classList.remove('stale')
+  shown = key; held = id; $('panel').inert = false; $('panel').classList.remove('stale', 'writing')
 }
 function back() {
   const b = button('Back to the list', 'link back')
@@ -447,9 +453,12 @@ function earlier(a, r) {
   return texts
 }
 const bare = text => said(text).answer || text
+const datedBy = t => data.pages ? `with the pages of ${day(t.at)}` : `on ${day(t.at)}`  // the day of the pages, because an answer may be younger than the version it was tested on
+/* Shut, each one says what tells most: a figure at its rate, else another figure, else how it begins. A date alone tells nothing. */
 function before(texts) {
   return texts.map(t => {
-    const words = bare(t.text), n = figures(words), box = fold('then', `${t.first ? 'First answered' : t.taken ? 'Taken back' : 'Corrected'} on ${day(t.at)}${n.length ? `: ${n.sort((x, y) => (y.rate ? 1 : 0) - (x.rate ? 1 : 0))[0].words}` : ''}`)
+    const words = bare(t.text), n = figures(words).filter(f => f.rate || !isNaN(f.number) || /unlimited/i.test(f.words)), most = n.find(f => f.rate) || n[0]
+    const box = fold('then', `${t.first ? `First answered on ${day(t.at)}` : `${t.taken ? 'Taken back' : 'Corrected'} ${datedBy(t)}`}: ${most ? most.words : `“${cut(words, 50)}”`}`)
     box.append(el('p', 'print', words)); return box
   })
 }
@@ -463,7 +472,7 @@ function oldText(c) {
   margin.push(...before(texts))
   if (!shows && check?.verdict === 'unknown' && detail.error && !stood.against?.length) { const why = el('p'); why.append(el('b', '', 'Why it is open. '), plain(detail.error)); margin.push(why) }
   if (check?.verdict === 'fine' && detail.checked) margin.push(el('p', '', detail.checked))
-  const head = last.first ? texts.length || r ? `What the bot said on ${day(last.at)}` : 'What the bot said' : r?.approval === 'approved' ? 'What was stored before' : `What is stored now, corrected on ${day(last.at)}`
+  const head = last.first ? texts.length || r ? `What the bot said on ${day(last.at)}` : 'What the bot said' : r?.approval === 'approved' ? 'What was stored before' : `What is stored now, corrected ${datedBy(last)}`
   const out = [galley([el('h3', '', head), text], margin)]
   if (!r && stood.against?.length > 1) { const box = el('div', 'against'); box.append(el('h3', '', 'More lines that point the other way'), quoted(stood.against.slice(1))); out.push(box) }  // the first one stands above the buttons
   return out
@@ -608,7 +617,7 @@ function nowDoing(live) {
 }
 /* No correction: why, and what a person can do now */
 function stuck({r, a}) {
-  const box = el('section', 'can'), two = r.proof?.why === 'disputed' ? disagree(r) : []
+  const box = el('section', 'why'), two = r.proof?.why === 'disputed' ? disagree(r) : []
   box.append(el('h3', '', r.method === 'none' ? 'The customer says that this answer is wrong' : r.proof?.why === 'disputed' ? 'The pages disagree, so the agent did not choose' : 'No correction passed the test'), el('p', '', plain(r.reason || 'No reason was kept.')))
   if (a.url) { const p = el('p', 'note', 'You can also answer in the '); p.append(link('public thread', a.url), '. Putright never posts there.'); box.append(p) }
   if (two.length) box.append(quoted(two))
@@ -617,7 +626,7 @@ function stuck({r, a}) {
 /* The two lines that do not agree, as the step of plain code names them */
 const disagree = r => r.steps.filter(s => s.step === 'by rule' && !s.ok).flatMap(s => [...s.about.matchAll(/the page "([^"]+)" says "([^"]+)"/g)].map(([, page, text]) => ({page, text}))).slice(0, 2)
 function stopped({a}) {
-  const last = a.repairs.findLast(x => x.reason)?.reason, box = el('section', 'can')
+  const last = a.repairs.findLast(x => x.reason)?.reason, box = el('section', 'why')
   box.append(el('h3', '', 'The work on this answer stopped'), el('p', '', last ? plain(last) : 'It stopped before a correction was done. Nobody was messaged.'))
   return box
 }
@@ -678,12 +687,13 @@ function work(pressed, problem, ask, say) {
     const list = queue().map(x => x.id), at = list.indexOf(chosen), was = chosen
     try {
       const reply = await ask(), after = say(reply) || {}
-      shown = ''; await refresh()
+      tell(after); shown = ''; await refresh()  // a desk with thousands of answers takes a few seconds to come back, and the decision is made already
       if (!after.stay) {
         const left = queue().map(x => x.id), next = [...list.slice(at + 1), ...list.slice(0, Math.max(0, at))].find(id => id !== was && left.includes(id)) || left.find(id => id !== was)
         if (after.back) { pile = ''; await pick(after.back) } else if (next) { pile = ''; await pick(next) } else await show()
       }
-      tell(after); toTop(); $('panel').focus({preventScroll: true})
+      if (working !== after.until) working = after.until || ''
+      toTop(); $('panel').focus({preventScroll: true})
     } catch (e) { problem.textContent = e.message; pressed.disabled = false; pressed.focus?.() }
     pressed.disabled = false
   }
@@ -736,11 +746,12 @@ function reword(c, boxes) {
     const area = el('textarea'), slip = $('letter'), box = el('div', 'own'), yes = boxes.row.querySelector('.yes')
     area.id = 'message'; area.defaultValue = c.r.message; area.value = c.r.message; area.rows = c.pages ? 14 : 20; area.setAttribute('aria-label', 'The letter'); slip.hidden = true; slip.before(area)
     if (yes) yes.textContent = c.sent ? `Approve my words and tell ${whom(c)}` : 'Approve my words quietly'
+    $('panel').classList.add('writing')  // the buttons stand below the letter then, not over it
     box.append(el('p', '', c.pages ? 'Change any words in the letter above. The numbers and the quoted lines have to stay as they are.' : 'Change any words in the letter above. The code has to stay exactly as it was tested.'),
       el('p', 'note', !data.recorded ? 'If your words say something that no line of the page says, you are told before anything is sent.' : 'This recording looks at numbers, units, plans and words like “not”. A running copy reads your whole text against the page.'))
     return [box, area]
   })
-  b.undo = () => { const slip = $('letter'), yes = boxes.row.querySelector('.yes'); $('message')?.remove(); if (slip) slip.hidden = false; if (yes) yes.textContent = yes.dataset.words }
+  b.undo = () => { $('panel').classList.remove('writing'); const slip = $('letter'), yes = boxes.row.querySelector('.yes'); $('message')?.remove(); if (slip) slip.hidden = false; if (yes) yes.textContent = yes.dataset.words }
   return b
 }
 const noteBox = (hint, submit) => {
@@ -906,14 +917,14 @@ function drawQuestion(q, of) {
   if (q.question.trim().includes('\n')) head.append(fold('', 'Read the whole question', el('p', 'whole', q.question)))
   const out = [head]
   if (objection) {
-    const box = el('section', 'can'), see = button('Open the answer it is about', 'link', () => pick(q.answer))
+    const box = el('section', 'why'), see = button('Open the answer it is about', 'link', () => pick(q.answer))
     const r = of?.repairs.findLast(x => x.approval === 'approved'), lines = r?.proof?.lines || []
     box.append(el('h3', '', 'What the customer wrote'), el('p', 'print', q.reason))
     if (r) box.append(el('h3', '', r.status === 'taken back' ? 'The letter that took the answer back' : 'The correction it is about'), data.pages ? el('p', 'print', bare(r.message)) : codeBox(r.code || ''))
     if (r && lines.length) box.append(el('h3', '', 'What the page says'), quoted(lines.slice(0, 2)))
     box.append(see); out.push(box)
   } else {
-    const box = el('section', 'can'), steps = stepsOf({steps: q.steps || []}); box.append(el('h3', '', WHY[q.why] || WHY['']))
+    const box = el('section', 'why'), steps = stepsOf({steps: q.steps || []}); box.append(el('h3', '', WHY[q.why] || WHY['']))
     if (q.reason) box.append(el('p', '', plain(q.reason)))
     box.append(steps.length ? fold('', `What the agent read: ${count(steps.length, 'step')}`, walkOf(steps, true)) : el('p', 'note', 'The agent read nothing for this one.'), el('p', 'note', 'The customer was told that a person looks at it.')); out.push(box)
   }
@@ -970,11 +981,14 @@ async function update() {
   if (chosen) await show()
   isBack()
 }
-const pace = () => !data ? 1000 : data.recorded ? 60000 : data.work.running || data.work.looking || data.work.again.length || Object.keys(data.work.steps).length ? 1000 : 3000
+let took = 0  // how long the last look took. A slow one is not repeated at once.
+const pace = () => !data ? 1000 : Math.max(took * 3, often())
+const often = () => data.recorded ? 60000 : data.work.running || data.work.looking || data.work.again.length || Object.keys(data.work.steps).length ? 1000 : 3000
 async function keepUp() {
-  try { await refresh(); document.body.classList.remove('offline') } catch (error) {
+  const began = Date.now()
+  try { await refresh(); took = Date.now() - began; document.body.classList.remove('offline') } catch (error) {
     document.body.classList.add('offline')
-    if (!data) { $('headline').textContent = 'The desk could not be opened'; $('under').textContent = `${error.message} This page tries again by itself.` }
+    if (!data) { $('headline').textContent = 'The desk could not be opened'; $('under').textContent = `${reason(error)} This page tries again by itself.` }
   }
   setTimeout(keepUp, pace())
 }

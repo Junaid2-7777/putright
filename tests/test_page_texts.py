@@ -137,7 +137,7 @@ def test_the_page_changed_under_the_three_corrections_as_well(demo):
     assert len(gone) == 19 and len(wrong) == 3 and wrong < gone and {first[a] for a in gone - wrong} == {"fine"}
     twice = store.one("select answer, person from repairs join answers on answers.id=answer where approval='approved'")
     said = on_the_desk(demo, twice["answer"])["panel"]
-    assert "What is stored now, corrected on " in said and "First answered on " in said, "a card shows what was said before its last correction"
+    assert "What is stored now, corrected with the pages of " in said and "First answered on " in said, "a card shows what was said before its last correction"
 
 
 def test_the_desk_counts_decisions_and_not_corrections(demo):
