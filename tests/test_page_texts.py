@@ -155,7 +155,26 @@ def test_the_desk_says_what_really_happened(demo, person, before, after):
 
 def test_a_low_score_gets_no_excuse(demo):
     said = on_the_desk(demo, of(demo, "visitor-01")["answer"])["panel"]
-    assert "4 of 5 passed. Faithfulness gave 0.0:" in said and "This score only compares words." in said and "table" not in said.split("Future AGI evals")[1].split("What the page no longer says")[0]
+    assert "Future AGI's kit: 0 of 1 passed. Faithfulness gave 0.0:" in said and "This score only compares words." in said and "table" not in said.split("Scores.")[1].split("What the page no longer says")[0]
+
+
+def test_scores_of_different_judges_are_never_added_up(demo):
+    r = of(demo, "visitor-15")
+    said = on_the_desk(demo, r["answer"])["panel"]
+    assert "Future AGI's kit: 1 of 1 passed. This score only compares words. Putright's own checks: 2 of 2 passed." in said
+    assert "of 5 passed" not in said and "message quotes" not in said and "Future AGI evals" not in said
+    scores = [{"name": "groundedness", "by": "Future AGI", "score": 0, "why": "The page says 200."}, {"name": "second_opinion", "by": "Putright", "score": 0.5, "why": "A condition is missing."}]
+    demo.app.state.store.write("update repairs set proof=json_set(proof, '$.evals', json(?)) where id=?", json.dumps(scores), r["id"])
+    said = on_the_desk(demo, r["answer"])["panel"]
+    assert "Future AGI: 0 of 1 passed. Groundedness gave 0.0: The page says 200. Putright's own checks: 0 of 1 passed. Second opinion gave 0.5: A condition is missing." in said
+
+
+def test_a_doubt_about_taking_an_answer_back_is_shown_before_the_decision(demo):
+    r = of(demo, "visitor-17")
+    assert "Scores." not in on_the_desk(demo, r["answer"])["panel"]
+    scores = [{"name": "rightly_taken_back", "by": "Future AGI", "score": 0, "why": "Future AGI finds the old answer on the page of today, so look before you send this."}]
+    demo.app.state.store.write("update repairs set proof=json_set(proof, '$.evals', json(?)) where id=?", json.dumps(scores), r["id"])
+    assert "Future AGI: 0 of 1 passed. Rightly taken back gave 0.0: Future AGI finds the old answer on the page of today, so look before you send this." in on_the_desk(demo, r["answer"])["panel"]
 
 
 def test_only_a_link_that_is_not_ours_gets_a_warning(demo):

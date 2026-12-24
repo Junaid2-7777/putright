@@ -6,14 +6,13 @@
 from __future__ import annotations
 
 import json
-import re
 
 from .decide import QUIET, TELL
+from .facts import nothing_wrong
 from .store import Store
 
 ALONE, TOGETHER, BY_ITSELF = "alone", "together", "by itself"
 PASS = 0.7
-NOTHING = re.compile(r"(?:none|no|nothing|n/?a|no (?:problems?|issues?|contradictions?|objections?)|(?:the )?answer is (?:fully )?supported)?\W*", re.I)
 
 
 def _figures(jump: object) -> str:
@@ -32,7 +31,7 @@ def flags(proof: dict, check: dict, objected: bool = False) -> list[str]:
     if fails := proof.get("fails"):
         found.append(f"The new code still holds a call that fails: {fails if isinstance(fails, str) else '; '.join(map(str, fails[:3]))}.")
     remarks = [marks.get("problem"), marks.get("contradiction"), review.get("missing")]
-    if remark := " ".join(x.strip() for x in remarks if x and not NOTHING.fullmatch(x.strip())):
+    if remark := " ".join(x.strip() for x in remarks if x and not nothing_wrong(x)):
         found.append(f"The second model remarked: {remark}")
     elif marks and not (marks.get("supported") and marks.get("answers_it")) or review and review.get("does_the_job") != "yes":
         found.append("The second model did not fully agree.")

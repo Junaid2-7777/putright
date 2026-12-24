@@ -35,7 +35,7 @@ from .store import PROGRAM, Store, now
 from .tie import FINE as STANDS
 from .tie import WRONG, NoReply, reading
 from .tie import around as lines_near
-from .tracing import span
+from .tracing import current, span
 
 BROKEN, FINE, UNKNOWN = "broken", "fine", "unknown"
 ALREADY = "already broken"
@@ -382,6 +382,8 @@ async def _mend(store: Store, answer: dict, detail: dict, release: Release, know
         row["proof"]["evals"] = scores
     if note:
         row["proof"]["note"] = note  # if a newer version comes before a decision, the next repair is made with these words as well
+    if run := current().trace:  # the same id as in the dashboard
+        row["proof"]["trace"] = run
     return _keep(store, answer, release, row, bool(detail.get("lines")), alike=key)
 
 

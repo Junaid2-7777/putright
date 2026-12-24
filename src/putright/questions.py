@@ -101,7 +101,7 @@ async def run_question(here: Shared, job: dict) -> None:
     r = out.result
     store.add_answer(id=job["id"], source="live", person=job["person"], question=job["question"], body="\n".join([r.explanation, "", "```python", r.code, "```", *around(out), *careful(r.code, job["question"])]), answered=now()[:10], release=version,
                      check_kind="proof", check={"code": r.code, "setup": r.setup, "check": r.check, "evidence": r.evidence, "added": out.added, "seconds": out.seconds, "real_replies": out.proof.real_replies,
-                                                 "need": out.need and out.need.model_dump(), "review": out.opinion and out.opinion.dict(), "started_from": [k["id"] for k in known]}, thread_open=True)  # fmt: skip
+                                                 "need": out.need and out.need.model_dump(), "review": out.opinion and out.opinion.dict(), "started_from": [k["id"] for k in known], "trace": s.trace}, thread_open=True)  # fmt: skip
     store.event("answered", f"Answered a live question; the code ran on {version}." + (f" It started from {len(known)} earlier answers that still work." if known else ""), job["id"])
     answered(here, job)
 
@@ -130,6 +130,6 @@ async def run_page_question(here: Shared, job: dict) -> None:
     if isinstance(said.result, CannotSay):
         return left_open(here, job, said.why or ("off topic" if said.result.off_topic else "silent" if said.settled else "stopped"), said.result.reason, version)
     store.add_answer(id=job["id"], source="live", person=job["person"], question=job["question"], body=told(said.result.answer.strip(), said.lines, published, pages=pages, question=job["question"]), answered=now()[:10], release=version,
-                     check_kind="pages", check={"lines": said.lines, "marks": said.marks and said.marks.model_dump(), "seconds": said.seconds, "started_from": [k["id"] for k in known]} | ({"lessons": given} if given else {}), thread_open=True)  # fmt: skip
+                     check_kind="pages", check={"lines": said.lines, "marks": said.marks and said.marks.model_dump(), "seconds": said.seconds, "started_from": [k["id"] for k in known], "trace": s.trace} | ({"lessons": given} if given else {}), thread_open=True)  # fmt: skip
     store.event("answered", f"Answered a live question from {len(said.lines)} lines of the pages." + (f" The agent was shown where {len(known)} corrected answers to similar questions stand." if known else ""), job["id"])
     answered(here, job)

@@ -5,7 +5,7 @@ import pytest
 from test_handover import asked, desk, folder, given, load, page, quiet, rows  # noqa: F401
 from test_twins import written  # noqa: F401
 
-from putright import engine, levels
+from putright import engine, facts, levels
 from putright.decide import QUIET, TELL
 from putright.store import PROGRAM
 
@@ -17,13 +17,14 @@ def kept(client, sql="select * from repairs order by id"):
 
 
 @pytest.fixture
-def confirming(monkeypatch):
+def confirming(folder, monkeypatch):  # noqa: F811
     """The page was only reworded, so the agent finds that the old answer still holds. extra: what else it writes down."""
     extra = {}
+    (folder / "2026-06-01" / "prices.md").write_text(page(10).replace("The Free plan allows 10 exports", "On the Free plan you get 10 exports"), encoding="utf-8")
 
     async def correct(answer, check, gone, after, on, published, *_, **__):
         lines = [{"page": s.page, "under": s.under, "text": s.text} for s in after.statements() if "exports" in s.text]
-        return {"method": "agent", "status": "repaired", "code": lines[0]["text"], "message": f"On {on} I gave you an answer.\n\n{answer['body']}\n\n> {lines[0]['text']}", "reason": "", "steps": [],
+        return {"method": "agent", "status": "repaired", "code": lines[0]["text"], "message": facts.told(answer["body"], lines, published), "reason": "", "steps": [],
                 "proof": {"lines": lines, "still_true": True, "marks": MARKS} | extra}  # fmt: skip
 
     monkeypatch.setattr(engine, "correct", correct)

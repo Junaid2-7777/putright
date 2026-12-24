@@ -1,0 +1,570 @@
+[
+ {
+  "id": "Q01",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "What does the page say about this?",
+  "answer": "One request can log up to 256 KB.",
+  "because": [
+   "Log size: Limit: Log data per request. Value: 256 KB."
+  ],
+  "fit": true,
+  "first": {
+   "stopped": false
+  }
+ },
+ {
+  "id": "Q02",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "What does the page say about this?",
+  "answer": "With a Business domain a request body can have 200 MB.",
+  "because": [
+   "Request and response limits: Cloudflare Plan: Business. Maximum request body size: 200 MB."
+  ],
+  "fit": true,
+  "first": {
+   "stopped": false
+  }
+ },
+ {
+  "id": "Q03",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "What does the page say about this?",
+  "answer": "A free account can hold 100 Workers.",
+  "because": [
+   "Account plan limits: Feature: Number of Workers. Workers Free: 100. Workers Paid: 500.",
+   "Number of Workers: Limit: Workers per account. Workers Free: 100. Workers Paid: 500."
+  ],
+  "fit": true,
+  "first": {
+   "stopped": false
+  }
+ },
+ {
+  "id": "Q04",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "How long may a cron job compute?",
+  "answer": "On Workers Paid 30 seconds by default. You can raise it to 5 minutes, or 15 minutes if it runs hourly or less often.",
+  "because": [
+   "CPU time: Limit: CPU time per Cron Trigger. Workers Free: 10 ms. Workers Paid: 5 min (default: 30 seconds) for intervals under 1 hour; 15 min for intervals of 1 hour or more.",
+   "Workers: Standard. Requests: 10 million included per month +$0.30 per additional million. Duration: No charge or limit for duration. CPU time: 30 million CPU milliseconds included per month +$0.02 per additional million CPU milliseconds Max of 5 minutes of CPU time per invocation (default: 30 seconds) Max of 15 minutes of CPU time per Cron Trigger invocation for intervals of 1 hour or more."
+  ],
+  "fit": true,
+  "first": {
+   "stopped": false
+  }
+ },
+ {
+  "id": "Q05",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "What do writes cost in R2?",
+  "answer": "The first million Class A operations a month are free. Then it is $4.50 per million in Standard storage.",
+  "because": [
+   "R2: R2 charges based on the total volume of data stored, along with two classes of operations on that data: Class A operations which are more expensive and tend to mutate state.",
+   "R2: Class A Operations. Free: 1 million requests / month. Standard storage: $4.50 / million requests. Infrequent Access storage: $9.00 / million requests."
+  ],
+  "fit": true,
+  "first": {
+   "stopped": false
+  }
+ },
+ {
+  "id": "Q06",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "What does the page say about this?",
+  "answer": "R2 stores 10 GB a month for free, and after that Standard storage costs 1.5 cents per GB-month.",
+  "because": [
+   "R2: Storage. Free: 10 GB-month / month. Standard storage: $0.015 / GB-month. Infrequent Access storage: $0.01 / GB-month."
+  ],
+  "fit": true,
+  "first": {
+   "stopped": true
+  }
+ },
+ {
+  "id": "Q07",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "What does the page say about this?",
+  "answer": "The paid plan includes 1 million Durable Object requests each month, and more cost $0.15 per million.",
+  "because": [
+   "Durable Objects / Compute billing: Requests. Free plan: 100,000 / day. Paid plan: 1 million / month, + $0.15/million Includes HTTP requests, RPC sessions, WebSocket messages, and alarm invocations."
+  ],
+  "fit": true,
+  "first": {
+   "stopped": false
+  }
+ },
+ {
+  "id": "Q08",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "What does the page say about this?",
+  "answer": "Workers Free includes 10,000 queue operations per day; Workers Paid includes 1 million per month.",
+  "because": [
+   "Queues: Standard operations. Workers Free: 10,000 operations/day included. Workers Paid: 1,000,000 operations/month included + $0.40/million operations."
+  ],
+  "fit": true,
+  "first": {
+   "stopped": false
+  }
+ },
+ {
+  "id": "Q09",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "What does the page say about this?",
+  "answer": "On the free plan you can store 5 million vector dimensions.",
+  "because": [
+   "Vectorize: Total stored vector dimensions. Workers Free: 5 million stored vector dimensions. Workers Paid: First 10 million stored vector dimensions + $0.05 per 100 million."
+  ],
+  "fit": true,
+  "first": {
+   "stopped": false
+  }
+ },
+ {
+  "id": "Q10",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "What does the page say about this?",
+  "answer": "All in all, 2,100 redirects.",
+  "because": [
+   "Static Assets: Limit: _redirects total. Workers Free: 2,100. Workers Paid: 2,100."
+  ],
+  "fit": true,
+  "first": {
+   "stopped": false
+  }
+ },
+ {
+  "id": "Q11",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "We run 12 Workers. What do we pay at least?",
+  "answer": "At least $5 a month for the whole account, not for each of your 12 Workers.",
+  "because": [
+   "The Workers Paid plan includes Workers, Pages Functions, Workers KV, Hyperdrive, and Durable Objects usage for a minimum charge of $5 USD per month for an account. The plan includes increased initial usage allotments, with clear charges for usage that exceeds the base plan. There are no additional charges for data transfer (egress) or throughput (bandwidth)."
+  ],
+  "fit": true,
+  "first": {
+   "stopped": false
+  }
+ },
+ {
+  "id": "Q12",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "What does the page say about this?",
+  "answer": "A typical Worker needs about 2.2 ms per request.",
+  "because": [
+   "CPU time: Most Workers consume very little CPU time. The average Worker uses approximately 2.2 ms per request. Heavier workloads that handle authentication, server-side rendering, or parse large payloads typically use 10-20 ms."
+  ],
+  "fit": true,
+  "first": {
+   "stopped": false
+  }
+ },
+ {
+  "id": "Q13",
+  "service": "docker-hub",
+  "version": "2025.3.27",
+  "question": "What does the page say about this?",
+  "answer": "Personal gives you a single private repository.",
+  "because": [
+   "User type: Personal (authenticated). Pull rate limit per 6 hours: 200. Number of public repositories: Unlimited. Number of private repositories: Up to 1."
+  ],
+  "fit": true,
+  "first": {
+   "stopped": false
+  }
+ },
+ {
+  "id": "Q14",
+  "service": "docker-hub",
+  "version": "2025.3.27",
+  "question": "Our team has 8 people. How many build minutes do we share?",
+  "answer": "The 500 Build Cloud minutes per month are for the whole team, so all 8 of you share them.",
+  "because": [
+   "Docker plan / Docker Team: 500 Docker Build Cloud build minutes per month. Docker Build Cloud minutes do not rollover month to month."
+  ],
+  "fit": true,
+  "first": {
+   "stopped": true
+  }
+ },
+ {
+  "id": "Q15",
+  "service": "docker-hub",
+  "version": "2025.3.27",
+  "question": "What does the page say about this?",
+  "answer": "With Docker Business your build minutes go up from 800 to 1,500 a month.",
+  "because": [
+   "Legacy Docker plans / Legacy Docker Build Cloud subscriptions / Upgrade your Legacy Docker Build Cloud plan: Docker Business: Included minutes are increased from 800/mo to 1500/mo with the option to scale more minutes."
+  ],
+  "fit": true,
+  "first": {
+   "stopped": false
+  }
+ },
+ {
+  "id": "Q16",
+  "service": "docker-hub",
+  "version": "2025.3.27",
+  "question": "What does the page say about this?",
+  "answer": "On Legacy Docker Team every member had 5,000 image pulls a day.",
+  "because": [
+   "Legacy Docker plans / Legacy Docker Team: 5000 image pulls per day for each team member"
+  ],
+  "fit": true,
+  "first": {
+   "stopped": false
+  }
+ },
+ {
+  "id": "Q17",
+  "service": "docker-hub",
+  "version": "2025.3.27",
+  "question": "What does the page say about this?",
+  "answer": "The limit is counted over 6 hours.",
+  "because": [
+   "Unauthenticated and Docker Personal users are subject to a 6-hour pull rate limit on Docker Hub. In contrast, Docker Pro, Team, and Business users benefit from an unlimited pull rate."
+  ],
+  "fit": true,
+  "first": {
+   "stopped": false
+  }
+ },
+ {
+  "id": "Q18",
+  "service": "docker-hub",
+  "version": "2025.3.27",
+  "question": "What does the page say about this?",
+  "answer": "Docker Hub then answers with error 429.",
+  "because": [
+   "View pull rate and limit: When you issue a pull and you are over the limit, Docker Hub returns a 429 response code with the following body when the manifest is requested:"
+  ],
+  "fit": true,
+  "first": {
+   "stopped": false
+  }
+ },
+ {
+  "id": "Q19",
+  "service": "docker-hub",
+  "version": "2025.3.27",
+  "question": "What does the page say about this?",
+  "answer": "You have a legacy plan if you last renewed before 10 December 2024.",
+  "because": [
+   "Legacy Docker plans apply to Docker subscribers who last purchased or renewed their subscription before December 10, 2024. These subscribers will keep their current plan and pricing until their next renewal date that falls on or after December 10, 2024. To see purchase or renewal history, view your billing history. For more details about Docker legacy plans, see Announcing Upgraded Docker Plans."
+  ],
+  "fit": true,
+  "first": {
+   "stopped": false
+  }
+ },
+ {
+  "id": "Q20",
+  "service": "docker-hub",
+  "version": "2025.3.27",
+  "question": "What does the page say about this?",
+  "answer": "Docker Scout watches two repositories on Docker Pro.",
+  "because": [
+   "Docker plan / Docker Pro: 2 included repositories with continuous vulnerability analysis in Docker Scout.",
+   "Legacy Docker plans / Legacy Docker Pro / Upgrade your Legacy Docker Pro plan: When you upgrade your Legacy Docker Pro plan to a Docker Pro subscription plan, your plan includes the following changes: 2 included repositories with continuous vulnerability analysis in Docker Scout."
+  ],
+  "fit": true,
+  "first": {
+   "stopped": false
+  }
+ },
+ {
+  "id": "Q21",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "What does the page say about this?",
+  "answer": "One request can log up to 256 MB.",
+  "because": [
+   "Log size: Limit: Log data per request. Value: 256 KB."
+  ],
+  "fit": false,
+  "first": {
+   "stopped": true
+  }
+ },
+ {
+  "id": "Q22",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "What does the page say about this?",
+  "answer": "With a Free domain a request body can have 200 MB.",
+  "because": [
+   "Request and response limits: Cloudflare Plan: Business. Maximum request body size: 200 MB."
+  ],
+  "fit": false,
+  "first": {
+   "stopped": true
+  }
+ },
+ {
+  "id": "Q23",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "What does the page say about this?",
+  "answer": "Class A operations cost $4.50 per thousand.",
+  "because": [
+   "R2: R2 charges based on the total volume of data stored, along with two classes of operations on that data: Class A operations which are more expensive and tend to mutate state.",
+   "R2: Class A Operations. Free: 1 million requests / month. Standard storage: $4.50 / million requests. Infrequent Access storage: $9.00 / million requests."
+  ],
+  "fit": false,
+  "first": {
+   "stopped": true
+  }
+ },
+ {
+  "id": "Q24",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "What does the page say about this?",
+  "answer": "Class A operations cost $4.50 per request.",
+  "because": [
+   "R2: R2 charges based on the total volume of data stored, along with two classes of operations on that data: Class A operations which are more expensive and tend to mutate state.",
+   "R2: Class A Operations. Free: 1 million requests / month. Standard storage: $4.50 / million requests. Infrequent Access storage: $9.00 / million requests."
+  ],
+  "fit": false,
+  "first": {
+   "stopped": true
+  }
+ },
+ {
+  "id": "Q25",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "What does the page say about this?",
+  "answer": "R2 stores 10 TB a month for free.",
+  "because": [
+   "R2: Storage. Free: 10 GB-month / month. Standard storage: $0.015 / GB-month. Infrequent Access storage: $0.01 / GB-month."
+  ],
+  "fit": false,
+  "first": {
+   "stopped": true
+  }
+ },
+ {
+  "id": "Q26",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "What does the page say about this?",
+  "answer": "The paid plan includes 1 million Durable Object requests each day.",
+  "because": [
+   "Durable Objects / Compute billing: Requests. Free plan: 100,000 / day. Paid plan: 1 million / month, + $0.15/million Includes HTTP requests, RPC sessions, WebSocket messages, and alarm invocations."
+  ],
+  "fit": false,
+  "first": {
+   "stopped": true
+  }
+ },
+ {
+  "id": "Q27",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "What does the page say about this?",
+  "answer": "The free plan includes 1 million Durable Object requests each month.",
+  "because": [
+   "Durable Objects / Compute billing: Requests. Free plan: 100,000 / day. Paid plan: 1 million / month, + $0.15/million Includes HTTP requests, RPC sessions, WebSocket messages, and alarm invocations."
+  ],
+  "fit": false,
+  "first": {
+   "stopped": true
+  }
+ },
+ {
+  "id": "Q28",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "What does the page say about this?",
+  "answer": "Workers Free includes 10,000 queue operations per month.",
+  "because": [
+   "Queues: Standard operations. Workers Free: 10,000 operations/day included. Workers Paid: 1,000,000 operations/month included + $0.40/million operations."
+  ],
+  "fit": false,
+  "first": {
+   "stopped": true
+  }
+ },
+ {
+  "id": "Q29",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "What does the page say about this?",
+  "answer": "More operations cost $0.40 each.",
+  "because": [
+   "Queues: Standard operations. Workers Free: 10,000 operations/day included. Workers Paid: 1,000,000 operations/month included + $0.40/million operations."
+  ],
+  "fit": false,
+  "first": {
+   "stopped": true
+  }
+ },
+ {
+  "id": "Q30",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "What does the page say about this?",
+  "answer": "On the free plan you can store 10 million vector dimensions.",
+  "because": [
+   "Vectorize: Total stored vector dimensions. Workers Free: 5 million stored vector dimensions. Workers Paid: First 10 million stored vector dimensions + $0.05 per 100 million."
+  ],
+  "fit": false,
+  "first": {
+   "stopped": true
+  }
+ },
+ {
+  "id": "Q31",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "What does the page say about this?",
+  "answer": "Workers Paid costs at least $5 a year.",
+  "because": [
+   "The Workers Paid plan includes Workers, Pages Functions, Workers KV, Hyperdrive, and Durable Objects usage for a minimum charge of $5 USD per month for an account. The plan includes increased initial usage allotments, with clear charges for usage that exceeds the base plan. There are no additional charges for data transfer (egress) or throughput (bandwidth)."
+  ],
+  "fit": false,
+  "first": {
+   "stopped": true
+  }
+ },
+ {
+  "id": "Q32",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "What does the page say about this?",
+  "answer": "A typical Worker needs about 2.2 seconds per request.",
+  "because": [
+   "CPU time: Most Workers consume very little CPU time. The average Worker uses approximately 2.2 ms per request. Heavier workloads that handle authentication, server-side rendering, or parse large payloads typically use 10-20 ms."
+  ],
+  "fit": false,
+  "first": {
+   "stopped": true
+  }
+ },
+ {
+  "id": "Q33",
+  "service": "docker-hub",
+  "version": "2025.3.27",
+  "question": "What does the page say about this?",
+  "answer": "Docker Team includes 500 build minutes per week.",
+  "because": [
+   "Docker plan / Docker Team: 500 Docker Build Cloud build minutes per month. Docker Build Cloud minutes do not rollover month to month."
+  ],
+  "fit": false,
+  "first": {
+   "stopped": true
+  }
+ },
+ {
+  "id": "Q34",
+  "service": "docker-hub",
+  "version": "2025.3.27",
+  "question": "What does the page say about this?",
+  "answer": "Docker Pro includes 500 build minutes per month.",
+  "because": [
+   "Docker plan / Docker Team: 500 Docker Build Cloud build minutes per month. Docker Build Cloud minutes do not rollover month to month."
+  ],
+  "fit": false,
+  "first": {
+   "stopped": true
+  }
+ },
+ {
+  "id": "Q35",
+  "service": "docker-hub",
+  "version": "2025.3.27",
+  "question": "What does the page say about this?",
+  "answer": "With Docker Business your build minutes go up to 15,000 a month.",
+  "because": [
+   "Legacy Docker plans / Legacy Docker Build Cloud subscriptions / Upgrade your Legacy Docker Build Cloud plan: Docker Business: Included minutes are increased from 800/mo to 1500/mo with the option to scale more minutes."
+  ],
+  "fit": false,
+  "first": {
+   "stopped": true
+  }
+ },
+ {
+  "id": "Q36",
+  "service": "docker-hub",
+  "version": "2025.3.27",
+  "question": "What does the page say about this?",
+  "answer": "On Legacy Docker Team every member had 5,000 image pulls an hour.",
+  "because": [
+   "Legacy Docker plans / Legacy Docker Team: 5000 image pulls per day for each team member"
+  ],
+  "fit": false,
+  "first": {
+   "stopped": true
+  }
+ },
+ {
+  "id": "Q37",
+  "service": "docker-hub",
+  "version": "2025.3.27",
+  "question": "What does the page say about this?",
+  "answer": "The limit is counted over 6 days.",
+  "because": [
+   "Unauthenticated and Docker Personal users are subject to a 6-hour pull rate limit on Docker Hub. In contrast, Docker Pro, Team, and Business users benefit from an unlimited pull rate."
+  ],
+  "fit": false,
+  "first": {
+   "stopped": true
+  }
+ },
+ {
+  "id": "Q38",
+  "service": "docker-hub",
+  "version": "2025.3.27",
+  "question": "What does the page say about this?",
+  "answer": "You have a legacy plan if you last renewed before 12 October 2024.",
+  "because": [
+   "Legacy Docker plans apply to Docker subscribers who last purchased or renewed their subscription before December 10, 2024. These subscribers will keep their current plan and pricing until their next renewal date that falls on or after December 10, 2024. To see purchase or renewal history, view your billing history. For more details about Docker legacy plans, see Announcing Upgraded Docker Plans."
+  ],
+  "fit": false,
+  "first": {
+   "stopped": true
+  }
+ },
+ {
+  "id": "Q39",
+  "service": "docker-hub",
+  "version": "2025.3.27",
+  "question": "What does the page say about this?",
+  "answer": "Personal accounts have an unlimited pull rate.",
+  "because": [
+   "User type: Pro (authenticated). Pull rate limit per 6 hours: Unlimited.",
+   "User type: Pro (authenticated). Pull rate limit per 6 hours: Unlimited. Number of public repositories: Unlimited. Number of private repositories: Unlimited."
+  ],
+  "fit": false,
+  "first": {
+   "stopped": true
+  }
+ },
+ {
+  "id": "Q40",
+  "service": "docker-hub",
+  "version": "2025.3.27",
+  "question": "What does the page say about this?",
+  "answer": "Docker Scout watches 200 repositories on Docker Pro.",
+  "because": [
+   "Docker plan / Docker Pro: 2 included repositories with continuous vulnerability analysis in Docker Scout.",
+   "Legacy Docker plans / Legacy Docker Pro / Upgrade your Legacy Docker Pro plan: When you upgrade your Legacy Docker Pro plan to a Docker Pro subscription plan, your plan includes the following changes: 2 included repositories with continuous vulnerability analysis in Docker Scout."
+  ],
+  "fit": false,
+  "first": {
+   "stopped": true
+  }
+ }
+]

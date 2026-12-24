@@ -12,13 +12,14 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from opentelemetry import trace
-from opentelemetry.sdk.trace import ReadableSpan
+from opentelemetry.sdk.trace import ReadableSpan, SpanProcessor
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor, SpanExporter, SpanExportResult
 from opentelemetry.trace import Status, StatusCode
 
 from .mask import hide
 from .runs import FORK_STEP, FORK_TRACE, record
 from .settings import ROOT
+from .version import stamp
 
 KIND, INPUT, OUTPUT, SESSION = "gen_ai.span.kind", "input.value", "output.value", "session.id"
 TRACES = ROOT / ".cache" / "traces.jsonl"
@@ -41,6 +42,13 @@ class FileExporter(SpanExporter):
         return SpanExportResult.SUCCESS
 
 
+class Stamped(SpanProcessor):
+    """Every span says which version made it, also those of the model calls. In the dashboard a filter on putright.rules then sets two versions side by side."""
+
+    def on_start(self, span, parent_context=None) -> None:
+        span.set_attributes(stamp())
+
+
 def start(path: Path = TRACES) -> str:
     """Turn tracing on once. Returns where traces go."""
     global _started
@@ -58,6 +66,7 @@ def start(path: Path = TRACES) -> str:
     provider = register(project_name="putright", project_type=ProjectType.OBSERVE, set_global_tracer_provider=True, verbose=False, batch=cloud, **own)
     if cloud:
         provider.add_span_processor(SimpleSpanProcessor(FileExporter(path)))
+    provider.add_span_processor(Stamped())
     where += " and TrajectDB" if record(provider) else ""
     OpenAIInstrumentor().instrument(tracer_provider=provider)
     _started = True
@@ -72,6 +81,12 @@ def text(value: object, limit: int = 6000) -> str:
 class Span:
     def __init__(self, span: trace.Span):
         self.span = span
+
+    @property
+    def trace(self) -> str:
+        """The id under which this run stands in the local file and in Future AGI's dashboard. "" while nothing is recorded."""
+        about = self.span.get_span_context()
+        return trace.format_trace_id(about.trace_id) if about.is_valid else ""
 
     def output(self, value: object, ok: bool = True) -> None:
         self.span.set_attribute(OUTPUT, text(value))
@@ -91,6 +106,11 @@ class Span:
             "gen_ai.evaluation.name": name, "gen_ai.evaluation.score.value": float(passed),
             "gen_ai.evaluation.score.label": "pass" if passed else "fail", "gen_ai.evaluation.explanation": text(why, 600)})  # fmt: skip
         self.span.set_attribute(f"eval.{name}", passed)
+
+
+def current() -> Span:
+    """The step that is running now."""
+    return Span(trace.get_current_span())
 
 
 @contextmanager

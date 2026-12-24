@@ -4,6 +4,7 @@ import json
 import time
 from pathlib import Path
 
+import httpx
 import pytest
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
@@ -13,7 +14,7 @@ from pydantic_ai import Agent
 from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import FunctionModel
 
-from putright import evals, mask, settings, tracing
+from putright import cloud, evals, mask, settings, tracing
 from putright.libraries import from_pages
 
 PRIVATE = [
@@ -178,13 +179,16 @@ def test_an_error_in_a_trace_holds_nothing_private(monkeypatch):
 
 
 def test_an_evaluation_in_the_cloud_gets_words_too(monkeypatch):
+    """Whoever asks it: the check before an answer leaves, the scores afterwards and the scripts all send through one function."""
     sent = []
 
-    class Cloud:
-        def evaluate(self, inputs, **_):
-            sent.append(inputs)
-            return type("Reply", (), {"eval_results": [type("One", (), {"output": "Passed", "reason": "It is there."})()]})()
+    def post(address, body, keys, limit):
+        sent.append(body["inputs"])
+        return httpx.Response(200, json={"result": [{"evaluations": [{"output": "Passed", "reason": "It is there."}]}]})
 
-    monkeypatch.setattr(evals, "cloud", Cloud)
+    for key in cloud.missing_keys():
+        monkeypatch.setenv(key, "test")
+    monkeypatch.setattr(cloud, "_post", post)
+    monkeypatch.setitem(cloud._rest, "until", 0.0)
     evals.grounded("I am ann@example.com and bob@example.com", "Write to bob@example.com.", "The page")
-    assert sent == [{"output": "Write to [email].", "context": "The page", "input": "I am [email b] and [email]"}]
+    assert sent == [{"input": "I am [email] and [email b]", "output": "Write to [email b].", "context": "The page"}]

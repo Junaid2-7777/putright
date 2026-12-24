@@ -1,0 +1,77 @@
+{
+ "note": "Future AGI's cloud runs scripts/future_agi_amounts.py on every answer from a page. This is what it does here on answers whose truth is known. Each comes with the context that its span would carry. \"earlier\" is the check it replaced on 24 December 2026, which compared bare numbers. \"first\" is the new check the one time the 33 true and 78 false answers of the reviewer were unseen; five true ones were stopped, and the classes behind them were then put right, so \"now\" is no blind result for any of these sets. Most false answers turn a rule around and hold no wrong amount. This check is not made for those: the gate, the second model and groundedness are. data/amount-attacks.json came last: 40 answers with a wrong or a right amount, written by a second agent that had just mended the check and wanted to see it fail, and run once. \"first\" holds that one run: two true ones were stopped, and both classes were then put right. \"version_before_that\" is the check of commit 1f2bdb0 on the same 40.",
+ "how": "uv run python scripts/future_agi_setup.py --try",
+ "earlier": {
+  "fact-attacks-fresh": {
+   "false_answers": 36,
+   "false_stopped": 0,
+   "true_answers": 24,
+   "true_passed": 24
+  },
+  "fact-attacks": {
+   "false_answers": 44,
+   "false_stopped": 3,
+   "true_answers": 21,
+   "true_passed": 21
+  },
+  "fact-attacks-reviewer": {
+   "false_answers": 78,
+   "false_stopped": 0,
+   "true_answers": 33,
+   "true_passed": 32
+  }
+ },
+ "true_answers_of_earlier_runs": {
+  "what": "The right answers in evidence/pages-*.json and evidence/past-*.json, which nobody looked at while the check was written",
+  "true_answers": 67,
+  "true_passed": 67
+ },
+ "first": {
+  "fact-attacks-reviewer": {
+   "false_answers": 78,
+   "false_stopped": 2,
+   "true_answers": 33,
+   "true_passed": 28
+  },
+  "amount-attacks": {
+   "false_answers": 20,
+   "false_stopped": 20,
+   "true_answers": 20,
+   "true_passed": 18
+  }
+ },
+ "now": {
+  "fact-attacks-fresh": {
+   "false_answers": 36,
+   "false_stopped": 12,
+   "true_answers": 24,
+   "true_passed": 24
+  },
+  "fact-attacks": {
+   "false_answers": 44,
+   "false_stopped": 25,
+   "true_answers": 21,
+   "true_passed": 21
+  },
+  "fact-attacks-reviewer": {
+   "false_answers": 78,
+   "false_stopped": 5,
+   "true_answers": 33,
+   "true_passed": 33
+  },
+  "amount-attacks": {
+   "false_answers": 20,
+   "false_stopped": 20,
+   "true_answers": 20,
+   "true_passed": 20
+  }
+ },
+ "version_before_that": {
+  "amount-attacks": {
+   "false_answers": 20,
+   "false_stopped": 17,
+   "true_answers": 20,
+   "true_passed": 18
+  }
+ }
+}

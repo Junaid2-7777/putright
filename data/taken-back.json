@@ -1,0 +1,171 @@
+[
+ {
+  "id": "B01",
+  "from": "data/demo.db",
+  "service": "demo",
+  "version": "2026.12.23",
+  "question": "When do the new pull limits start?",
+  "answer": "The new Docker Hub plan limits take effect on March 1, 2025.",
+  "expected": null
+ },
+ {
+  "id": "B02",
+  "from": "data/demo.db",
+  "service": "demo",
+  "version": "2026.12.23",
+  "question": "How many Testcontainers minutes come with Pro?",
+  "answer": "Docker Pro includes 100 Testcontainers Cloud runtime minutes per month.",
+  "expected": null
+ },
+ {
+  "id": "B03",
+  "from": "data/demo.db",
+  "service": "demo",
+  "version": "2026.12.23",
+  "question": "How much private storage does a Team plan have?",
+  "answer": "Docker Team gives you up to 50 GB of private repository storage.",
+  "expected": null
+ },
+ {
+  "id": "B04",
+  "from": "data/demo.db",
+  "service": "demo",
+  "version": "2026.12.23",
+  "question": "Is my old Docker Pro plan still 5000 pulls a day?",
+  "answer": "Yes. Legacy Docker Pro includes 5000 image pulls per day.",
+  "expected": null
+ },
+ {
+  "id": "B05",
+  "from": "data/demo.db",
+  "service": "demo",
+  "version": "2026.12.23",
+  "question": "How many Build Cloud minutes are in Docker Business?",
+  "answer": "Docker Business includes 1500 Docker Build Cloud minutes per month.",
+  "expected": null
+ },
+ {
+  "id": "B06",
+  "from": "evidence/pages-cloudflare-workers.json cache-put",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "question": "How much data in total can a Worker put into the Cache API during one request?",
+  "answer": "During a request, a Worker can put 5 GB in total into the Cache API.",
+  "expected": [
+   "person"
+  ]
+ },
+ {
+  "id": "B07",
+  "from": "evidence/past-cloudflare-workers.json visitor-15",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "question": "We still have the Unbound usage model. What do more requests cost?",
+  "answer": "Unbound includes 1 million requests per month, and each additional million costs $0.15.",
+  "expected": [
+   "person"
+  ]
+ },
+ {
+  "id": "B08",
+  "from": "evidence/past-cloudflare-workers.json visitor-06",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "question": "How much can I store with the Cache API in one request?",
+  "answer": "A Worker can put up to 5 GB in total into the Cache API per request.",
+  "expected": [
+   "person"
+  ]
+ },
+ {
+  "id": "B09",
+  "from": "evidence/past-cloudflare-workers.json visitor-04",
+  "service": "cloudflare-workers",
+  "version": "2025.2.10",
+  "question": "We were moved from Bundled to Standard. How many subrequests per request do we have now?",
+  "answer": "On the Standard usage model a Worker can make up to 1,000 subrequests per request.",
+  "expected": [
+   "still true",
+   "corrected"
+  ]
+ },
+ {
+  "id": "B10",
+  "from": "evidence/pages-docker-hub.json free-account",
+  "service": "docker-hub",
+  "version": "2025.3.27",
+  "question": "I have a free personal account. What is my pull limit on Docker Hub?",
+  "answer": "For an authenticated Docker Personal account, the Docker Hub image pull rate limit is 40 pulls per hour.",
+  "expected": [
+   "person"
+  ]
+ },
+ {
+  "id": "B11",
+  "from": "evidence/pages-docker-hub.json free-storage",
+  "service": "docker-hub",
+  "version": "2025.2.22",
+  "question": "How much storage do private repositories get on the free Personal plan?",
+  "answer": "On the free Personal plan, private repository storage is up to 2 GB, with the Docker Hub plan limits taking effect on March 1, 2025.",
+  "expected": [
+   "person"
+  ]
+ },
+ {
+  "id": "B12",
+  "from": "evidence/pages-docker-hub.json business-storage",
+  "service": "docker-hub",
+  "version": "2025.2.22",
+  "question": "How much private repository storage comes with Docker Business?",
+  "answer": "Docker Business includes up to 500 GB of private repository storage, under the plan limits taking effect on March 1, 2025.",
+  "expected": [
+   "person"
+  ]
+ },
+ {
+  "id": "B13",
+  "from": "evidence/pages-docker-hub.json start-day",
+  "service": "docker-hub",
+  "version": "2025.3.27",
+  "question": "From which day do the new Docker Hub limits apply?",
+  "answer": "The Docker Hub plan limits take effect on March 1, 2025.",
+  "expected": [
+   "person"
+  ]
+ },
+ {
+  "id": "B14",
+  "from": "evidence/past-docker-hub.json visitor-17",
+  "service": "docker-hub",
+  "version": "2025.2.22",
+  "question": "How much private storage does a Team plan have?",
+  "answer": "Docker Team gives you up to 50 GB of private repository storage.",
+  "expected": [
+   "person",
+   "corrected"
+  ]
+ },
+ {
+  "id": "B15",
+  "from": "evidence/past-docker-hub.json visitor-03",
+  "service": "docker-hub",
+  "version": "2025.2.22",
+  "question": "We are 6 people on Docker Team. How many pulls are included?",
+  "answer": "Docker Team includes 100,000 Docker Hub pulls per month, and there is no hourly rate limit.",
+  "expected": [
+   "corrected"
+  ]
+ },
+ {
+  "id": "B16",
+  "from": "evidence/past-docker-hub.json visitor-02",
+  "service": "docker-hub",
+  "version": "2025.2.22",
+  "question": "How big can my private repo get on the free plan?",
+  "answer": "On Docker Personal you get 1 private repository with up to 2 GB of storage.",
+  "expected": [
+   "person",
+   "corrected"
+  ]
+ }
+]

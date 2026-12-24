@@ -426,6 +426,8 @@ async def state(question: str, pages: Pages, watch: Callable[[dict], None] | Non
     lessons: what the person at the desk decided about answers like this one, newest first."""
     if reason := not_english(question, old):
         return Said(CannotSay(off_topic=False, reason=reason), [], None, [], 0.0, 0, why="language")
+    from .evals import stopped  # it needs this file
+
     case = Asked(question, pages, watch, old, list(old_lines), before, was_wrong)
     prompt = f"Service: {pages.package}. Pages as they stood on {pages.version}. {meaning(pages)}\n\n<question>\n{question[:2500]}\n</question>"
     if old:
@@ -440,7 +442,7 @@ async def state(question: str, pages: Pages, watch: Callable[[dict], None] | Non
         prompt += "\n\nWhat the person who runs this desk decided about similar answers before. Follow it where it fits. It is no source for a fact:\n<earlier_decisions>\n" + "\n".join(f"- {x}" for x in lessons) + "\n</earlier_decisions>"
     replaced = "" if was_wrong or not old or not old_lines else " The lines it stood on are gone. So an answer that says what applies instead answers this, even if it does not name the old figure again: the message quotes the old answer above the new one."
     asked = f"Earlier they were told: {old[:1500]}\nWhat do the pages say about exactly that today?{replaced} The rest of what they had asked then is not the question here: {question[:500]}" if old else question
-    tokens, marks, result, history, disputed, objection, why = 0, None, None, None, "", "", ""
+    tokens, marks, result, history, disputed, objection, theirs, why = 0, None, None, None, "", "", "", ""
     for left in (1, 0):
         try:
             with span("page agent", "AGENT", prompt) as s:
@@ -483,11 +485,14 @@ async def state(question: str, pages: Pages, watch: Callable[[dict], None] | Non
             objection = disputed
             history, prompt = run.all_messages(), f"Another reader sees lines that disagree: {disputed}\nIf that is about something the person did not ask, leave it out of the answer. If it is about what they asked, return CannotSay and name both lines."
             continue
-        if marks.supported and marks.answers_it and not marks.problem:
+        passed = marks.supported and marks.answers_it and not marks.problem
+        if passed and not (theirs := await stopped(question, result.answer, result.because, pages, case.note, theirs, UNSEEN.format(" and ".join(gone)) if gone else "")):
             break
+        if passed:  # Future AGI's cloud has the last word against an answer, and none for it
+            marks = marks.model_copy(update={"supported": False, "problem": theirs})
         objection = marks.problem or ("this does not settle what the person asked" if marks.supported else "not every sentence of it follows from the statements")
         if not left:
-            why, result = "disputed", CannotSay(off_topic=False, reason=f"A second model still objects to the answer: {objection}")
+            why, result = "disputed", CannotSay(off_topic=False, reason=objection if passed else f"A second model still objects to the answer: {objection}")
             break
         history, prompt = run.all_messages(), f"Another reader objects: {objection}\n" + (
             "Put it right from the pages. If the objection is only that the pages no longer give something the old answer said, keep what they do say and add in plain words that they no longer state the rest. Return CannotSay only if the pages say nothing any more about any of it."

@@ -376,7 +376,7 @@ def test_a_note_on_what_changed_never_holds_up_a_good_answer(monkeypatch, pages,
     gone = [{"page": "Limits", "under": "Pulls", "text": "The Free plan allows 40 pulls per hour."}]
     row = asyncio.run(facts.correct({"question": "How many pulls are free?", "body": FREE["answer"]}, {"lines": gone}, gone, pages[1], "1 May 2025", "1 June 2025"))
     assert row["status"] == "repaired" and len(asked) == 3 and "70" not in row["message"] and "What changed" not in row["message"]
-    assert answer_in(row["message"]) == good["answer"] and [s["step"] for s in row["steps"]] == ["search", "proof", "left out", "proof"]
+    assert answer_in(row["message"]) == good["answer"] and [s["step"] for s in row["steps"]] == ["search", "proof", "left out", "proof", "cloud check"]
 
 
 def test_a_line_from_a_page_without_a_name_starts_with_its_heading():
@@ -412,7 +412,8 @@ FREE = {"answer": "The Free plan allows 40 pulls per hour.", "because": [1]}
 def test_a_made_up_number_never_leaves(monkeypatch, pages):
     asked = script(monkeypatch, ("search", {"words": "free pulls"}), ("stated", FREE | {"answer": "The Free plan allows 50 pulls per hour."}), ("stated", FREE))
     said = asyncio.run(state("How many pulls are free?", pages[0]))
-    assert said.result.answer == FREE["answer"] and len(asked) == 3 and [s["ok"] for s in said.steps] == [True, False, True]
+    assert said.result.answer == FREE["answer"] and len(asked) == 3
+    assert [(s["step"], s["ok"]) for s in said.steps] == [("search", True), ("proof", False), ("proof", True), ("cloud check", True)] and "no keys" in said.steps[-1]["about"]
 
 
 def test_the_agent_has_to_look_before_it_gives_up(monkeypatch, pages):
