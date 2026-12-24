@@ -66,48 +66,6 @@ def words(html):
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", html)).strip()
 
 
-def as_marked(html, tag):
-    """An answer on the start page as it was before the marks (without what was put in), or what was put in."""
-    return words(re.sub(r"<ins>.*?</ins>", "", html)) if tag == "del" else [words(x) for x in re.findall(r"<ins>(.*?)</ins>", html)]
-
-
-def test_the_start_page_shows_what_really_happened(demo):
-    """Its examples are typed into the page, so each one is held against the recorded run here."""
-    page, store = (PAGES / "home.html").read_text(encoding="utf-8"), demo.app.state.store
-    said = {a["question"]: a for a in store.rows("select * from answers")}
-    shown = re.findall(r'<p class="asked">“(.*?)”</p>\s*<p class="print">(.*?)</p>', page, re.S)
-    assert len(shown) == 5
-    for question, marked in shown:
-        before = said[question]["original_body"] or said[question]["body"]
-        assert re.sub(r"\s+([.,])", r"\1", as_marked(marked, "del")).replace("  ", " ") == before, question
-        message = " ".join(r["message"] for r in store.rows("select message from repairs where answer=?", said[question]["id"]))
-        for figure in as_marked(marked, "ins"):
-            assert re.search(re.escape(figure).replace(r"\ per\ ", r"(?: \w+)? per ").replace("\\ ", " "), message), figure  # "200 per 6 hours" of a page that counts pulls
-    waits = store.rows("select r.status, json_extract(r.proof, '$.still_true') as same from repairs r where approval='waiting'")
-    taken, same = sum(r["status"] == "taken back" for r in waits), sum(bool(r["same"]) for r in waits)
-    left = len(demo.get("/api/desk").json()["to_read"])
-    for claim in (f"{len(waits) - taken - same} corrected", f"{same + len(said) - len(waits) - left} still true", "We made this old answer up", f"{taken} taken back", f"{left} left to a person", "took 24 answers", f"lines under {len(waits)} of them were gone or had moved"):
-        assert claim in words(page), claim
-    assert len(said) == 24 == len(waits) + left + 1
-
-
-def test_the_start_page_gives_the_numbers_of_the_evidence(demo):
-    page, seen = words((PAGES / "home.html").read_text(encoding="utf-8")), demo.get("/api/record?library=langchain").json()
-    most = max(seen["steps"], key=lambda s: s["broke"])
-    assert f"One release of LangChain broke {most['broke']} answers" in page and f"The {most['broke']} struck out had been given to {most['people']} people in {most['threads']} threads" in page and most["bot"] == 0
-    rows = json.loads((Path(web.__file__).parents[2] / "evidence" / "chain-attacks.json").read_text(encoding="utf-8"))
-    stopped = [r for r in rows if r["gate"] or r["second_model"]]
-    false, true = [r for r in rows if not r["fit"]], [r for r in rows if r["fit"]]
-    assert len(false) == 36 and all(r in stopped for r in false) and "All 36 false ones were stopped" in page
-    assert len(true) == 24 and sum(r not in stopped for r in true) == 17 and "17 of the 24 true answers passed" in page
-    html = (PAGES / "home.html").read_text(encoding="utf-8")
-    fooled = re.findall(r'<div><p class="print">(.*?)</p></div>\s*<div><p>(.*?)</p>', html.split("All 36 false")[1], re.S)
-    assert len(fooled) == 4
-    for marked, why in fooled:
-        row = next(r for r in false if re.sub(r"\s+", " ", r["answer"]) == re.sub(r"\s+([.,])", r"\1", as_marked(marked, "del")))
-        assert bool(row["gate"]) == ("let this one through" not in why) and bool(row["second_model"]) == ("second model missed" not in why), row["id"]
-
-
 def test_the_page_changed_under_the_three_corrections_as_well(demo):
     """19 is 16 first answers and the corrections of the 3 that were wrong. The start page and the desk both say so."""
     store = demo.app.state.store

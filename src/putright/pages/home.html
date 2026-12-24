@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Putright corrects what your support bot already said</title>
-<meta name="description" content="When your docs change, Putright re-checks every answer your support bot already gave, corrects the ones that stopped being true, and tells the people it still matters to.">
+<meta name="description" content="When your docs change, Putright checks every answer your support bot already gave, corrects the ones that are no longer true, and writes to the people who still need to know.">
 <meta property="og:title" content="Putright corrects what your support bot already said">
-<meta property="og:description" content="When your docs change, Putright corrects the answers your support bot already gave. Try it on a recorded run.">
+<meta property="og:description" content="When your docs change, Putright corrects the answers your support bot already gave. Watch a recorded run.">
 <meta property="og:image" content="/pages/social.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/pages/icon.svg">
@@ -18,86 +18,204 @@
   <div class="lede">
     <div>
       <h1>When your docs change, Putright corrects the answers your support bot already gave.</h1>
-      <p>It checks every old answer against the new page, corrects the ones that are no longer true, and writes to the people who still need to know. A person approves each message before your helpdesk or your bot sends it.</p>
+      <p>It checks every old answer against the new page, corrects the ones that are no longer true, and writes to the people who still need to know. A person approves every message.</p>
     </div>
-    <p class="act"><a class="button" href="/desk">Correct one yourself</a></p>
+    <div class="act">
+      <a class="button" href="/watch?play">Watch it work, 60 seconds</a>
+      <a class="button plain" href="/desk">Decide one yourself</a>
+      <p class="note">A recorded run. Docker’s pages are real, the customers are made up.</p>
+    </div>
   </div>
-  <div class="galley sheet drawn">
-    <div>
+  <div class="galley sheet">
+    <div id="sheet">
       <p class="asked">“I use a free account and log in on my laptop. How often can I pull?”</p>
-      <p class="print">From <del>March 1, 2025</del>, you can pull <span class="over"><del>40 images per hour</del><ins>200 per 6 hours</ins></span> when you are signed in with a free Docker Personal account.</p>
+      <p class="print">From March 1, 2025, you can pull <span class="twice"><ins aria-hidden="true">&nbsp;</ins><ins aria-hidden="true">&nbsp;</ins>40 images per hour</span> when you are signed in with a free Docker Personal account.</p>
     </div>
-    <div>
-      <p>We made this old answer up. On 10 February 2025 it would have been right.</p>
-      <p>Then the real page changed. It now says “Pull rate limit per 6 hours: 200.” We read it on <a href="https://docs.docker.com/docker-hub/usage/">docs.docker.com</a> on 23 December 2026.</p>
-    </div>
+    <div><ol class="dates" id="dates"></ol></div>
   </div>
-
-  <section class="cases">
-    <h2>Every old answer ends in one of four ways.</h2>
-    <p>We took 24 answers a helpdesk bot could have given in early 2025 and let Putright hold them against Docker’s pages of December 2026. The lines under 19 of them were gone or had moved.</p>
-    <div class="galley">
-      <div><p class="asked">“Is there a limit if I just pull images without an account?”</p>
-      <p class="print">Yes. From <del>March 1, 2025</del>, you can pull <del>10 images per hour</del> <ins>100 images per 6 hours</ins> without signing in, and that is counted per IP address.</p></div>
-      <div><p><b>11 corrected</b> The new words come from the page, and every number in them was compared with it by plain code.</p></div>
-    </div>
-    <div class="galley">
-      <div><p class="asked">“What does my CI get back when it is over the limit?”</p>
-      <p class="print"><span class="stet">Docker Hub answers with a 429 response code when a pull is over the limit.</span></p></div>
-      <div><p><b>4 still true</b> The page has changed and still says it. Dots under the words are an editor’s “stet”: let it stand.</p></div>
-    </div>
-    <div class="galley">
-      <div><p class="asked">“How much private storage does a Team plan have?”</p>
-      <p class="print"><del>Docker Team gives you up to 50 GB of private repository storage.</del></p></div>
-      <div><p><b>5 taken back</b> The figure is gone and nothing replaced it. So Putright says that, and claims nothing new.</p></div>
-    </div>
-    <div class="galley">
-      <div><p class="asked">“How much is Docker Pro?”</p>
-      <p class="print"><span class="query" aria-hidden="true"></span>Docker Pro costs $9 per month when billed yearly.</p></div>
-      <div><p><b>4 left to a person</b> No line on the pages settles them, so nobody guesses.</p></div>
-    </div>
-  </section>
+  <figure id="film" hidden></figure>
 
   <section>
-    <h2>One release of LangChain broke 462 answers that a real support bot had given.</h2>
-    <p>Each stroke is a public answer on GitHub. The 462 struck out had been given to 315 people in 392 threads, and the bot went back to none of those threads. <a href="/record">See them all, and what broke</a>.</p>
-    <a class="cells" id="field" href="/record" aria-label="598 answers, 462 of them struck out. Open the evidence."></a>
+    <h2>One question had three right answers in ten weeks.</h2>
+    <p>Docker announced hourly limits, changed them, and <a href="https://www.docker.com/blog/revisiting-docker-hub-policies-prioritizing-developer-experience/">dropped them before they applied</a>. Each answer was right on its day. A bot that reads the page again answers the next person right. Whoever asked before the change still holds the old answer. Putright goes back to them.</p>
   </section>
 
-  <section class="cases">
-    <h2>We had 60 answers written to fool it. All 36 false ones were stopped.</h2>
-    <p>An AI agent that did not know our rules wrote them about the pages of Docker and Cloudflare, 36 false and 24 true. First a check in plain code compares every number, unit, plan and date with the page. Then a second model, from another maker, may object. It can stop an answer and never approve one. 17 of the 24 true answers passed at the first try, and a refused one goes back to be written again.</p>
-    <div class="galley">
-      <div><p class="print">Anonymous users can make 100 pulls <del>per hour</del> <ins>per 6 hours</ins> from each IPv4 address or IPv6 /64 subnet.</p></div>
-      <div><p><b>The wrong rate</b> Stopped by the check in plain code.</p></div>
-    </div>
-    <div class="galley">
-      <div><p class="print">Docker Pro includes up to <del>50 GB</del> <ins>5 GB</ins> of private repository storage.</p></div>
-      <div><p><b>The next plan’s figure</b> 50 GB is in the row below, for Docker Team. Stopped by the check in plain code.</p></div>
-    </div>
+  <section id="run">
+    <h2>How one answer was put right.</h2>
+    <p id="run-about">This is the recording, not a drawing. A no from any check sends the agent back to work.</p>
+    <div class="was" id="was"></div>
+    <div id="steps"></div>
+  </section>
+
+  <section class="cases" id="ends">
+    <h2>Every old answer ends in one of four ways.</h2>
+    <p id="ends-about">Most of them need nothing from a person but a yes. What the pages do not settle is left to a person, and nobody is told a guess.</p>
+    <div id="four"></div>
+  </section>
+
+  <section class="cases" id="checks">
+    <h2>Four can stop a new answer. None of them can wave one through.</h2>
+    <p>The agent that writes never decides that it is right. Its text has to get past plain code, a model from another maker, Future AGI and a person, in this order.</p>
+    <ol class="walk who">
+      <li><b>Plain code</b><div>holds every number, unit, plan and day in the new answer against the page. There is no model in it.</div><span id="by-code"></span></li>
+      <li><b>A second model</b><div>from another maker reads the answer beside the lines it stands on, and looks for a condition that was left out.</div><span id="by-second"></span></li>
+      <li><b>Future AGI</b><div>judges with its groundedness check whether the page really says this.</div><span id="by-cloud"></span></li>
+      <li><b>A person</b><div>sees the old answer, the new one and the line of the page, and approves, changes or declines.</div><span>Nothing leaves without it</span></li>
+    </ol>
+    <p id="fooled"></p>
     <div class="galley">
       <div><p class="print">Cloudflare Observability pricing applies to Workers Logs <del>until</del> <ins>from</ins> December 1, 2026. <del>After that</del> <ins>Until then</ins>, the prices in the table apply.</p></div>
-      <div><p><b>A date turned around</b> The second model missed this one. The check in plain code did not.</p></div>
+      <div><p><b>A date turned around</b> The second model missed this one. Plain code did not.</p></div>
     </div>
     <div class="galley">
       <div><p class="print">On Workers Paid, your Worker can be up to 10 MB <del>before</del> <ins>after</ins> compression.</p></div>
-      <div><p><b>One word swapped</b> The plain code let this one through. The second model objected, and that is why there are two.</p></div>
+      <div><p><b>One word swapped</b> Plain code let this one through. The second model objected, and that is why there are two.</p></div>
     </div>
   </section>
 
-  <section class="cases">
-    <h2>Use it with the bot you have.</h2>
-    <p>Hand over past answers as a spreadsheet, or let your bot report each answer as it gives it. Putright watches your pages and hands back what you approve.</p>
+  <section id="cloud" hidden>
+    <h2>Every run is one trace at Future AGI.</h2>
+    <p id="cloud-about"></p>
+    <div class="run" id="trace"></div>
+  </section>
+
+  <section id="real" hidden>
+    <h2>Real support bots leave the same trail.</h2>
+    <p>We tested answers that were given in public, by bots and by support staff.</p>
+    <dl class="sums" id="sums"></dl>
+    <p><a href="/record">All the evidence, and where it is weak</a></p>
+  </section>
+
+  <section>
+    <h2>For whoever runs customer support on pages that change.</h2>
+    <p>Prices, limits, plans and policies. A tribunal ordered Air Canada to pay a customer <a href="https://www.dww.com/articles/bc-tribunal-finds-air-canada-liable-for-inaccurate-advice-given-by-website-chatbot">812.02 Canadian dollars</a> after its chatbot had given him a wrong answer. And everybody who has to ask again costs a support centre in the United States about <a href="https://assets.ujet.cx/resource-center-pdfs/US_CC_DMG_2026_UJET.pdf">$5.84 by web chat or $7.20 by phone</a>.</p>
+    <p>Hand over past answers as a file, or let your bot report each answer as it gives it. Your bot stays as it is, and sends only what you approved.</p>
     <p class="act"><a class="button" href="/connect">See how it connects</a> <a href="https://github.com/Junaid2-7777/putright">Read the code and every test result</a></p>
   </section>
 </main>
 <!--foot-->
 <script src="/pages/common.js"></script>
 <script>
-get('/api/record?library=langchain').then(found => {
-  const last = found.steps.length - 1
-  $('field').append(...found.answers.map(a => el('span', 'cell ' + ({now: 'broken', earlier: 'broken', before: 'before'}[a.states[last]] || ''))))
-}).catch(() => $('field').remove())
+const onScreen = (node, then) => { if (!('IntersectionObserver' in window)) return then(); new IntersectionObserver((seen, watch) => { if (seen.some(s => s.isIntersecting)) { watch.disconnect(); then() } }, {rootMargin: '600px'}).observe(node) }
+
+function first(story) {
+  const {question, days} = story, texts = question.texts
+  if (!texts.length) return
+  $('sheet').replaceChildren(el('p', 'asked', `“${question.question}”`), stacked(texts))
+  $('sheet').classList.add('drawn')
+  const versions = days.filter(d => !d.check)
+  $('dates').replaceChildren(...versions.map((d, i) => {
+    const li = el('li', d.disputed.length ? 'stop' : ''), said = curly(brief(d.note, 90)), n = d.disputed.length
+    li.append(el('b', '', shortDay(d.day, versions[i - 1]?.day)), said)
+    if (n) li.append(d.disputed.some(x => x.answer === question.answer) ? ' Putright does not choose. A person sees both lines.' : ` Putright does not choose, and leaves ${count(n, 'answer')} to a person.`)
+    return li
+  }))
+}
+/* The video is only asked for if the site has one */
+function film() {
+  const video = el('video'), source = el('source'), track = el('track')
+  Object.assign(video, {controls: true, preload: 'none', poster: '/pages/putright.jpg', width: 1920, height: 1080}); video.setAttribute('aria-label', 'Putright at work, a film of about two minutes')
+  Object.assign(source, {src: '/pages/putright.mp4', type: 'video/mp4'}); Object.assign(track, {kind: 'captions', src: '/pages/putright.vtt', srclang: 'en', label: 'English', default: true})
+  video.append(source, track); $('film').append(video); $('film').hidden = false
+}
+async function oneRun(story, run) {
+  if (!run) return $('run').remove()
+  const steps = walk(run.steps, {run, link: true, before: ''})
+  $('steps').replaceChildren(steps)
+  if (!run.refused) $('run-about').textContent = 'This is the recording, not a drawing. Here every check let the first draft pass. A no from any of them would have sent the agent back to work.'
+  const a = await get('/api/answer/' + run.answer).catch(() => null)
+  if (!a) return
+  const {before, after, lines} = around(a, run.repair)
+  $('was').append(el('p', 'asked', `“${run.question}”`), ['corrected', undefined].includes(run.ended) && after ? struck(before, after, lines) : run.ended === 'taken back' ? all(before, 'del') : all(before))
+  $('steps').replaceChildren(walk(run.steps, {run, link: true, before}))
+}
+const ENDS = {
+  corrected: ['corrected', 'The new words come from the page, and plain code compared every number in them with it.'],
+  confirmed: ['still true', 'The page has new words for the same thing. Dots under the words are an editor’s “stet”: let it stand.'],
+  'taken back': ['taken back', 'The page does not say it any more, and nothing replaced it. So Putright says that, and claims nothing new.'],
+  'left to a person': ['left to a person', 'The pages do not settle it. The agent says why, and does not guess.'],
+}
+async function four(story) {
+  const {ends, runs} = story, total = Object.values(ends).reduce((a, b) => a + b, 0), left = ends['left to a person']
+  if (total) $('ends-about').textContent = `Of the ${count(total, 'answer')} in this recording, ${left ? total - left : 'all'} ended without a person writing a word. A person only had to approve. ${left ? `${left === 1 ? 'One' : left} could not be settled from the pages, so a person decides, and nobody is told a guess.` : ''}`
+  for (const [end, [name, words]] of Object.entries(ENDS)) {
+    if (!ends[end]) continue
+    const row = el('div', 'galley'), text = el('div'), margin = el('div'), p = el('p')
+    p.append(el('b', '', `${ends[end]} ${name}`), words); margin.append(p); row.append(text, margin); $('four').append(row)
+    const found = await example(story, end).catch(() => null)
+    if (!found) { const link = el('a', '', 'Read one on the desk'); link.href = '/desk'; text.append(link); continue }
+    text.append(el('p', 'asked', `“${found.question}”`))
+    if (end === 'corrected') text.append(struck(found.before, found.after, found.lines || ''), written(found.after, found.before))
+    else if (end === 'confirmed') text.append(all(found.before, 'span', 'stet'))
+    else if (end === 'taken back') text.append(all(found.before, 'del'))
+    else { const open = all(found.before); open.prepend(el('span', 'query')); text.append(open); if (found.why) p.append(el('span', 'why', brief(curly(found.why), 170))) }
+  }
+}
+/* One real example of each end: the one the story names, or else the first answer that ended this way and is not shown above. Short ones are read faster. */
+async function example(story, end) {
+  if (story.examples?.[end]) return story.examples[end]
+  const last = new Map(story.runs.map(r => [r.answer, r])), fit = [...last.values()].filter(r => r.ended === end && r.answer !== story.show && r.answer !== story.question.answer)
+  for (const run of fit.slice(0, 4)) {
+    const a = await get('/api/answer/' + run.answer), {before, after, lines, repair} = around(a, run.repair)
+    if (before.length < 220 && after.length < 260) return {question: a.question, before: end === 'corrected' ? a.original_body || a.body : before, after, lines, why: repair?.reason}
+  }
+  if (end !== 'left to a person') return null
+  const open = (await get('/api/desk')).to_read[0], a = open && await get('/api/answer/' + open.answer)
+  return a && {question: a.question, before: a.original_body || a.body, after: '', why: open.why || ''}
+}
+async function cloud(story, run) {
+  const s = story.scores?.groundedness, about = $('cloud-about')
+  if (!run?.trace && !s?.of) return $('cloud').remove()
+  $('cloud').hidden = false
+  about.append('Its tracer writes down each model call, each search, each refusal and each score. Its groundedness check reads a new answer before it can go out, and a bad verdict sends the agent back. ')
+  if (s?.of) about.append(`In this recording it read ${count(s.of, 'text')}, and ${s.passed === s.of ? 'found the page behind every one' : `found the page behind ${s.passed}`}. `)
+  if (!run?.trace) return
+  about.append('This is the trace of the run above, ', el('code', '', run.trace), '.')
+  onScreen($('trace'), async () => {
+    const found = (await get('/api/trace/' + run.answer).catch(() => [])).find(t => t.id === run.trace)
+    if (found) drawTrace($('trace'), found)
+  })
+}
+/* The trace as bars on one time line. Steps that follow each other and take no time share a row. */
+const KINDS = {LLM: ['model', 'A model call'], TOOL: ['tool', 'A lookup'], GUARDRAIL: ['gate', 'A check that can stop it'], EVALUATOR: ['judge', 'The second model'], AGENT: ['run', 'The whole run']}
+const NAMES = {'put right one answer': 'The whole run', 'page agent': 'The agent at work', 'Model call': 'Model call', 'fact gate': 'Plain code checks the draft', 'check the answer against the page': 'The second model reads it', 'eval.groundedness': 'Future AGI: groundedness', 'eval.rightly_taken_back': 'Future AGI: rightly taken back', 'find the lines an old answer stands on': 'Does the page still say it?', 'does the change matter to this person': 'Does it matter to this person?', 'score the repair': 'Scores', 'decide who to tell': 'Who has to be told'}
+function drawTrace(box, trace) {
+  const ol = el('ol'), full = Math.max(trace.seconds, .01), rows = [], used = new Map()
+  for (const s of trace.steps) {
+    const last = rows.at(-1), look = s.kind === 'TOOL'
+    if (s.kind === 'LLM' && last?.kind === 'EVALUATOR' && s.depth > last.depth) continue  // the second model is one call, and its row stands there already
+    if (s.seconds < .05 && !look && s.kind !== 'GUARDRAIL') continue
+    if (look && last?.look) { last.n++; last.seconds = s.at + s.seconds - last.at; continue }
+    rows.push({...s, look, n: 1})
+  }
+  for (const s of rows) {
+    const cloud = s.name.startsWith('eval.'), [cls, kind] = cloud ? ['evals', 'Future AGI judges'] : KINDS[s.kind] || ['run', 'The whole run'], li = el('li'), line = el('div', 'bar'), track = el('span', 'track'), bar = el('i', cls)
+    used.set(cls, kind)
+    bar.style.left = Math.min(99.2, s.at / full * 100) + '%'; bar.style.width = Math.max(.8, Math.min(100 - s.at / full * 100, s.seconds / full * 100)) + '%'; track.append(bar)
+    const name = el('span', 'step', s.look ? `Searches and reads, ${count(s.n, 'time')}` : NAMES[s.name] || s.name.replace(/^./, c => c.toUpperCase())); name.style.paddingLeft = s.depth * 14 + 'px'
+    line.append(name, track, el('span', 'took', s.seconds < .05 ? '0 s' : `${s.seconds.toFixed(1)} s`)); li.append(line); ol.append(li)
+  }
+  const legend = el('ul', 'legend'); legend.append(...[...used].map(([cls, kind]) => { const li = el('li'); li.append(el('i', cls), kind); return li }))
+  box.replaceChildren(el('p', 'note', `${trace.seconds} seconds, ${count(trace.model_calls, 'model call')}, ${trace.tokens.toLocaleString('en')} tokens. Recorded, and drawn here from the same file.`), ol, legend)
+}
+async function measured() {
+  const m = await get('/api/record?library=pages'), by = Object.fromEntries(m.fooled.by.map(b => [b.who, b])), of = n => `stopped ${n} of ${m.fooled.false} false answers`
+  $('by-code').textContent = of(by.code.stopped); $('by-second').textContent = of(by['second model'].stopped); $('by-cloud').textContent = of(by['Future AGI'].stopped)
+  $('fooled').textContent = `The figures are from one test: an AI agent that did not know our rules wrote ${m.fooled.false + m.fooled.true} answers about the pages of Docker and Cloudflare, ${m.fooled.false} of them false and made to slip through. Plain code and the second model together stopped ${by.both.stopped === m.fooled.false ? `all ${m.fooled.false}` : by.both.stopped}. Two of them:`
+  const sum = (big, small, words) => { const dt = el('dt'); dt.append(el('b', '', big), ' ' + small); $('sums').append(dt, el('dd', '', words)) }
+  for (const r of m.releases.filter(r => r.told).slice(0, 2)) sum(`${r.told}`, `of ${r.broke}`, `answers of a support bot that ${r.library} ${r.release} broke would have led to a message. ${count(r.told_people, 'person', 'people')} had asked so recently, or in a thread still open, that they needed to know.`)
+  sum(`${m.public.contradicted}`, `of ${m.public.answers}`, `public answers about prices and limits contradict the page of today. ${m.public.right_then} of them were right on their day.`)
+  const often = m.changes.services
+  if (often.length) sum(`${often[0].days}`, 'days', `in two years on which ${often[0].name} changed a sentence with an amount in it on its pages about limits and prices.${often[1] ? ` At ${often[1].name} it was ${often[1].days}.` : ''}`)
+  $('real').hidden = false
+}
+get('/api/story').then(story => {
+  const run = story.runs.filter(r => r.answer === story.show).at(-1)
+  first(story); if (story.video) film()
+  oneRun(story, run); cloud(story, run)
+  onScreen($('ends'), () => four(story))
+}).catch(() => { for (const id of ['run', 'cloud', 'ends']) $(id)?.remove(); $('dates').append(el('li', '', 'The recording could not be opened. Please load the page again.')) })
+onScreen($('checks'), () => measured().catch(() => $('real').remove()))
 </script>
 </body>
 </html>

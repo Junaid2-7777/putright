@@ -1,0 +1,196 @@
+"""The pages of the recorded run: home, the replay, the evidence and the way in. Their own scripts run in Node.js over a small story, and over the least that a recording can hold.
+No number of the recording may stand in a page itself, because the next recording has other ones."""
+import copy
+import csv
+import json
+import re
+import shutil
+from pathlib import Path
+
+import pytest
+from test_page_texts import PAGES, read, words
+
+from putright.record import record
+
+ROOT = Path(__file__).parents[1]
+pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js")
+OLD, SECOND = "From March 1, 2025, you can pull 40 images per hour when you are signed in with a free Docker Personal account.", "From April 1, 2025, you can pull 100 images per hour when you are signed in with a free Docker Personal account."
+LAST, ASKED = "You can make 200 pulls per 6 hours when you are signed in with a free Docker Personal account.", "I use a free account and log in on my laptop. How often can I pull?"
+LINE = "User type: Personal (authenticated). Pull rate limit per 6 hours: 200."
+
+
+def step(at, who, what, text="", ok=None, **more):
+    return {"at": at, "who": who, "what": what, "text": text, "ok": ok} | more
+
+
+def a_run(repair, day, person="visitor-15", ended="corrected", refused=1, approval="waiting", **more):
+    steps = [step(0, "page", "line gone", "40 pulls per hour", False), step(4.4, "agent", "search", "Personal pull rate limit", True), step(4.4, "agent", "search", "free account", True), step(5, "agent", "read", "Docker Hub pull usage and limits", True)]
+    if refused:
+        steps += [step(12.5, "code", "refused", '"200 pulls per hour" is on no line of the page. The page says 200 per 6 hours', False), step(12.5, "agent", "draft", "A free account can make 200 pulls per hour.")]
+    steps += [step(20, "agent", "draft", LAST), step(20.1, "code", "passed", "every number, unit and name was compared with 2 statements and the question, without an objection", True), step(22, "second model", "no objection", "", True), step(24, "Future AGI", "grounded", "The page says so.", True, score=1.0), step(24.2, "person", approval)]
+    return {"answer": f"past-{person}", "repair": repair, "day": day, "question": ASKED if person == "visitor-15" else f"Question of {person}?", "person": person, "people": 1, "trace": "7f3a" * 8, "seconds": 24.2, "refused": refused, "status": "repaired", "ended": ended, "action": "tell", "steps": steps} | more
+
+
+def a_day(day, note, runs=(), **more):
+    ends = {end: sum(r["ended"] == end for r in runs) for end in ("corrected", "taken back", "confirmed", "left to a person")}
+    return {"day": day, "version": day, "source": "https://github.com/docker/docs/commit/1", "note": note, "lines": {"gone": 1, "new": 1}, "answers": {"stood": 20, "broke": len(runs), "open": 1}, "ends": ends, "decided": {"by_script": 0, "waiting": 1}, "disputed": [], "seconds": 142} | more
+
+
+def a_story(**more):
+    early, late = [a_run(1, "2025-02-22", approval="approved", refused=0), a_run(2, "2025-02-22", "visitor-02", "taken back", 0)], [a_run(3, "2025-04-02"), a_run(4, "2025-04-02", "visitor-03", "confirmed", 0)]
+    left = a_run(5, "2025-03-27", "visitor-04", "left to a person", 1, "needed", status="needs a person")
+    pair = {"answer": "past-visitor-15", "question": ASKED, "lines": [{"page": "Pull limits", "under": "", "text": LINE}, {"page": "Plans", "under": "", "text": "Docker Personal: 100 pulls per 6 hours"}], "reason": "The pages disagree."}
+    days = [a_day("2025-01-21", "It says 40 an hour, from March."), a_day("2025-02-22", "It says 100 an hour, from April.", early), a_day("2025-03-27", "One page says 200 per 6 hours, another 100.", [left], disputed=[pair]), a_day("2025-04-02", 'Docker fixes its page: "200".', late),
+            {"day": "2026-12-23", "version": "2026.12.23", "check": True, "source": "https://docs.docker.com/docker-hub/usage/", "note": "Read again.", "still": 3, "of": 4, "answers": {}}]  # fmt: skip
+    texts = [{"day": "2025-02-10", "version": "", "text": OLD, "amount": "40 images per hour", "state": "told"}, {"day": "2025-02-22", "version": "", "text": SECOND, "amount": "100 images per hour", "state": "told"}, {"day": "2025-04-02", "version": "", "text": LAST, "amount": "200 pulls per 6 hours", "state": "waiting"}]
+    return {"recorded": "2026-12-25", "models": {}, "question": {"answer": "past-visitor-15", "person": "visitor-15", "question": ASKED, "asked": "2025-02-10", "texts": texts}, "days": days, "runs": [*early, left, *late], "show": "past-visitor-15",
+            "ends": {"corrected": 1, "taken back": 1, "confirmed": 1, "left to a person": 1}, "prepared": {"notes": {}, "wrong": {}, "questions": []}, "code": [], "scores": {"groundedness": {"by": "Future AGI", "of": 5, "passed": 4}}} | more  # fmt: skip
+
+
+def smallest():
+    """One day, one answer, nothing refused, nothing checked later."""
+    run = a_run(1, "2025-01-21", refused=0)
+    story = a_story(days=[a_day("2025-01-21", "", [run])], runs=[run], show=run["answer"], ends={"corrected": 1, "taken back": 0, "confirmed": 0, "left to a person": 0}, scores={})
+    story["question"]["texts"] = story["question"]["texts"][:1]
+    return story
+
+
+def an_answer(run):
+    message = f'On 10 February 2025 I told you: "{OLD}" That is out of date, and I am sorry.\n\n{LAST}\n\nThe page, as it stood on 2 April 2025, says:\n\n> {LINE}'
+    return {"id": run["answer"], "person": run["person"], "question": run["question"], "body": OLD, "original_body": None, "repairs": [{"id": run["repair"], "status": run["status"], "approval": "waiting", "message": message, "reason": "No line gives it.", "proof": {"lines": [{"text": LINE}]}}]}
+
+
+def replies(story):
+    people = [{"person": f"visitor-{n:02}", "question": f"Question {n}?"} for n in (1, 2, 3, 4)] + [{"person": "visitor-15", "question": ASKED}]
+    spans = [{"name": "put right one answer", "kind": "AGENT", "depth": 0, "ok": True, "at": 0, "seconds": 24.2, "tokens": 0, "scores": []}, {"name": "Model call", "kind": "LLM", "depth": 1, "ok": True, "at": 0, "seconds": 4.4, "tokens": 900, "scores": []}, {"name": "search", "kind": "TOOL", "depth": 1, "ok": True, "at": 4.4, "seconds": 0, "tokens": 0, "scores": []},
+             {"name": "search", "kind": "TOOL", "depth": 1, "ok": True, "at": 4.4, "seconds": 0, "tokens": 0, "scores": []}, {"name": "eval.groundedness", "kind": "GUARDRAIL", "depth": 1, "ok": True, "at": 22, "seconds": 2, "tokens": 0, "scores": []}]  # fmt: skip
+    trace = [{"id": "7f3a" * 8, "seconds": 24.2, "model_calls": 1, "tokens": 900, "steps": spans}]
+    return {"/api/story": story, "/api/me": {"people": people}, "/api/record?library=pages": record("pages"), "/api/desk": {"to_read": []}} | {f"/api/answer/{r['answer']}": an_answer(r) for r in story["runs"]} | {f"/api/trace/{r['answer']}": trace for r in story["runs"]}
+
+
+def home(story):
+    return read("home.html", replies(story))
+
+
+def test_the_start_page_corrects_the_sentence_twice_and_gives_the_dates():
+    seen = home(a_story())
+    assert ASKED in seen["sheet"] and "200 per 6 hours\n100 per hour\n40 images per hour" in seen["sheet"], "the newest stands on top"
+    dates = seen["dates"].replace("\n", " ")
+    assert "21 January 2025It says 40" in dates and "22 FebruaryIt says 100" in dates and "2 AprilDocker fixes its page: “200”." in dates and "2026" not in dates
+    assert "another 100. Putright does not choose. A person sees both lines." in dates
+
+
+def test_the_start_page_says_who_did_what_and_when():
+    seen = home(a_story())["steps"]
+    assert "12.5 s\nPlain code says no\n“200 pulls per hour” is on no line of the page. The page says 200 per 6 hours." in seen
+    assert seen.index("“A free account can make 200 pulls per hour.”") < seen.index("says no"), "the draft stands before what was said about it"
+    assert "searches 2 times, first for “Personal pull rate limit”, then reads “Docker Hub pull usage and limits”." in seen
+    assert "finds it grounded in the page, 1.0 of 1. The whole run is trace 7f3a7f3a there." in seen and "You\napprove the message, change it, or decline it. Open this one on the desk" in seen
+
+
+def test_the_four_ends_have_the_numbers_of_the_recording():
+    seen = home(a_story())
+    assert "Of the 4 answers in this recording, 3 ended without a person writing a word." in seen["ends-about"] and "One could not be settled" in seen["ends-about"]
+    assert all(f"1 {end}" in seen["four"] for end in ("corrected", "still true", "taken back", "left to a person"))
+    assert "In this recording it read 5 texts, and found the page behind 4. This is the trace of the run above, 7f3a" in seen["cloud-about"]
+    assert "Searches and reads, 2 times" in seen["trace"] and "Future AGI: groundedness" in seen["trace"]
+
+
+def test_the_start_page_fits_the_smallest_recording():
+    seen = home(smallest())
+    assert "from any of them would have sent the agent back" in seen["run-about"] and "says no" not in seen["steps"]
+    assert seen["ends-about"].startswith("Of the 1 answer in this recording, all ended without") and "taken back" not in seen["four"]
+    assert not any("undefined" in text or "NaN" in text or "null" in text for text in seen.values() if isinstance(text, str))
+
+
+def test_a_start_page_without_a_recording_says_so():
+    seen = read("home.html", {"/api/record?library=pages": record("pages")})
+    assert "The recording could not be opened." in seen["dates"] and "ends" not in seen and "run" not in seen
+
+
+def test_the_first_answer_on_the_start_page_is_the_one_of_the_file():
+    """It stands in the page itself, so that there is something to read before the recording has arrived."""
+    page = (PAGES / "home.html").read_text(encoding="utf-8")
+    with (ROOT / "data/pages/docker-hub/past-answers.csv").open(encoding="utf-8", newline="") as file:
+        given = {row["question"]: row["answer"] for row in csv.DictReader(file)}
+    question, answer = re.search(r'<p class="asked">“(.*?)”</p>\s*<p class="print">(.*?)</p>', page, re.S).groups()
+    assert given[question] == words(answer.replace("&nbsp;", ""))
+
+
+def test_no_number_of_a_recording_is_typed_into_the_pages():
+    """Every figure in the pages is one of these, and none of them comes from a recording."""
+    facts = {"home.html": {"60", "04", "812.02", "5.84", "7.20", "10", "1", "2026", "2025", "40"}, "watch.html": {"2025"}}
+    for name, allowed in facts.items():
+        body = re.sub(r"(?s)<script>.*?</script>|<head>.*?</head>", "", (PAGES / name).read_text(encoding="utf-8"))
+        assert set(re.findall(r"\d[\d.,]*\d|\d", words(body).replace("&nbsp;", ""))) <= allowed, name
+
+
+def test_the_two_false_answers_of_the_start_page_are_from_the_test():
+    rows = json.loads((ROOT / "evidence/chain-attacks.json").read_text(encoding="utf-8"))
+    page = (PAGES / "home.html").read_text(encoding="utf-8")
+    shown = re.findall(r'<div><p class="print">(.*?)</p></div>\s*<div><p><b>.*?</b>(.*?)</p>', page, re.S)
+    assert len(shown) == 2
+    for marked, why in shown:
+        false = re.sub(r"\s+([.,])", r"\1", words(re.sub(r"<ins>.*?</ins>", "", marked)))
+        row = next(r for r in rows if re.sub(r"\s+", " ", r["answer"]) == false)
+        assert not row["fit"] and bool(row["gate"]) == ("let this one through" not in why) and bool(row["second_model"]) == ("second model missed" not in why)
+
+
+def test_the_figures_about_real_bots_come_from_the_evidence():
+    seen, m = home(a_story()), record("pages")
+    first, second = m["releases"][:2]
+    assert f"{first['told']}\nof {first['broke']}" in seen["sums"].replace(" of", "\nof") and f"{first['library']} {first['release']}" in seen["sums"] and f"{second['told_people']} people" in seen["sums"]
+    assert "LangChain" not in seen["sums"], "that bot had stopped long before the release, and the start page has no room to say so"
+    assert seen["by-code"] == "stopped 24 of 36 false answers" and "together stopped all 36." in seen["fooled"]
+
+
+def watch(story, then="", **more):
+    return read("watch.html", replies(story), then, **more)
+
+
+def test_the_replay_takes_a_minute_whatever_the_recording_holds():
+    """The start page promises it on its first button."""
+    assert "60 seconds" in (PAGES / "home.html").read_text(encoding="utf-8")
+    seen = watch(a_story(), "[LENGTH, queue.reduce((n, m) => n + m.wait, 0)]")["value"]
+    assert seen[0] == 60_000 and 35_000 < seen[1] <= 60_001
+    many = a_story()
+    many["runs"] = [copy.deepcopy(r) | {"repair": n} for n, r in enumerate(many["runs"] * 5)]
+    assert watch(many, "queue.reduce((n, m) => n + m.wait, 0)")["value"] <= 60_001
+
+
+def test_the_replay_ends_with_every_day_every_answer_and_the_run():
+    seen = watch(a_story(), "(toTheEnd(), [$('days').textContent, $('list').textContent, $('stage').textContent, $('play').textContent])")["value"]
+    assert "22 February2 broke: 1 corrected, 1 taken back" in seen[0] and "27 March1 broke: 1 to a person" in seen[0] and "23 December 20263 of 4 stand on the same words" in seen[0]
+    assert "Question 2?taken back" in seen[1] and "Question 4?to a person" in seen[1] and seen[1].startswith("Question 1?Question 2?"), "an answer that never broke has no word beside it"
+    assert "Plain code says no" in seen[2] and "3 of 4 final answers still stand" in seen[2] and seen[3] == "Play"
+
+
+def test_a_step_shows_the_next_moment_and_the_speed_is_named():
+    to_the_run = "(() => { while (!$('speed').textContent.startsWith('This run')) next(); return [$('speed').textContent, $('stage').textContent] })()"
+    seen = watch(a_story(), to_the_run)["value"]
+    assert re.fullmatch(r"This run took 24\.2 s\. It is shown .+ and the times beside it are the real ones\.", seen[0]) and ASKED in seen[1]
+    dispute = "(() => { while (!$('stage').textContent.includes('does not choose')) next(); return $('stage').textContent })()"
+    seen = watch(a_story(), dispute)["value"]
+    assert LINE in seen and "Docker Personal: 100 pulls per 6 hours" in seen and "shows both to a person and sends nothing" in seen
+
+
+def test_the_short_list_begins_with_an_answer_that_was_sent_back():
+    seen = watch(a_story())
+    assert seen["picks"].startswith(f"{ASKED}\nSent back once, then corrected") and "Sent back once, then left to a person" in seen["picks"] and "Taken back" in seen["picks"]
+    assert "Plain code" in watch(a_story(), "(choose(story.runs[2]), toTheEnd(), $('stage').textContent)")["value"]
+
+
+def test_the_replay_fits_the_smallest_recording_and_says_when_there_is_none():
+    seen = watch(smallest(), "(toTheEnd(), $('stage').textContent + $('days').textContent)")["value"]
+    assert "1 broke: 1 corrected" in seen and not re.search("undefined|NaN|null", seen)
+    assert "There is no run in this recording." in watch(smallest() | {"runs": []})["stage"]
+    gone = read("watch.html", {})
+    assert gone["headline"] == "The recording could not be opened." and "[object" not in gone["speed"]
+
+
+def test_code_has_the_same_loop_and_is_left_out_if_none_was_recorded():
+    assert not watch(a_story())["code"]
+    one = {"library": "LangChain", "release": "1.0.0", "question": "How do I import it?", "url": "https://github.com/x/1", "old": "from langchain import A", "broke": "It moved.", "how": "agent", "new": "from langchain_classic import A", "level_says": "Tested: it ran.", "refused": 1, "seconds": 41.0,
+           "steps": [step(1, "agent", "list", "langchain", True), step(3, "code", "refused", "it does not run", False)]}  # fmt: skip
+    seen = watch(a_story(code=[one, one | {"how": "given up", "new": "", "steps": []}]))["code"]
+    assert "An agent wrote the new code in 41.0 s, and was sent back once." in seen and "The agent gave up, and nothing is sent." in seen
