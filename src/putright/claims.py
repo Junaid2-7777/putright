@@ -232,9 +232,12 @@ def _code_of(old: str) -> str:
     return "\n".join(code_blocks(old))
 
 
+LOSS = re.compile(r"\b(?:no|not|nothing|none|cannot|can't|without|gone|los[et]|instead|only|yourself|missing|drop\w*|remov\w*|left out|no longer)\b", re.I)
+
+
 def less_work(code: str, old: str, said: str = "") -> list[str]:
-    """What the old answer's code did and the new code does not do, unless said owns up to it."""
-    before = _code_of(old)
+    """What the old answer's code did and the new code does not do, unless said owns up to it. A sentence that only mentions the word owns up to nothing."""
+    before, said = _code_of(old), " ".join(s for s in re.split(r"(?<=[.!?])\s+", said) if LOSS.search(s))
     return [what for what, (looks_like, own_up) in WORK.items() if looks_like.search(before) and not looks_like.search(code) and not own_up.search(said)]
 
 

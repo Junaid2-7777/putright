@@ -139,7 +139,7 @@ def facts(answer: dict, removed: list[str]) -> str:
     out = [f"The old code had {w}, and the new code does not." for w in answer.get("less", [])] + [f"Changed: {c}" for c in answer.get("changed", [])]
     if same := answer.get("same"):
         out.append(f"The person's own code in the conversation already has {', '.join(same)}. That cannot be what helps them.")
-    out += [f"This line of the code did not run in the test: {line}" for line in answer.get("not_run", [])] + list(answer.get("stands_on", []))
+    out += [f"This line of the code did not run in the test: {line}" for line in answer.get("not_run", [])] + [f"The new release defines {s}" for s in answer.get("stands_on", [])]
     if removed:
         out.append(f"These imports (module:name) do not work in the new release, so no new code can use them from there: {', '.join(removed)}.")
     return "\n".join(f"- {x}" for x in out)

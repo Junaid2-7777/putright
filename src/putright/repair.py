@@ -19,10 +19,11 @@ from pydantic_ai.exceptions import (
     UnexpectedModelBehavior,
     UsageLimitExceeded,
 )
-from pydantic_ai.messages import ModelMessage, ToolReturnPart
+from pydantic_ai.messages import ModelMessage, ToolCallPart, ToolReturnPart
 from pydantic_ai.tools import ToolDefinition
 from pydantic_ai.usage import RunUsage, UsageLimits
 
+from . import claims, explain
 from .lab import Lab, LabError
 from .message import around
 from .proof import Proof, Rejected, prove
@@ -61,10 +62,11 @@ HOW_IT_RUNS
 Keep what is theirs: the model provider and model name, server address, temperature, limits, data store and the parts of the job. Put it in `code`, or say
 in `lost` that it is gone and what to do instead. Never send code that is riskier than the old answer, such as running commands or
 model-written code without the limits it had. Return CannotRepair instead.
-`explanation` tells the person in one or two sentences what changed and what replaces it. Every name in it must exist. Say only what you read in
-the source of these two releases. Do not guess at the cause of their problem, at what other versions, packages or services do, or at what is safe.
+The program itself tells the person which names are gone, since which release, and which ones the code uses now. `explanation` is one short sentence to add to
+that: what they have to do differently. Name the class, the argument or the method. It is only sent if every name and number in it stands in the source you read with
+the tools, or in your code. Nothing about the cause of their problem, speed, memory, quality or safety, nothing about what is gone, and nothing about other versions, packages or services.
 Use their own model, prompt, tools and data store as plain names. Do not rebuild them from something simpler, and do not ask for a name they never used.
-Say plainly in `lost` what the person could do before and cannot do now. Leave it empty if nothing was lost."""
+Say in `lost`, in one short sentence, what the person could do before and cannot do now. The same rules hold for it. Leave it empty if nothing was lost."""
 
 HOW_IT_RUNS = """How your proof is run: setup + code + check, as one file, in a sealed container with the new release and no network. First a stand-in for
 OpenAI, Anthropic and Ollama models asks for each tool once and then replies "stub reply". Then the same file runs again with replies from a real model.
@@ -89,8 +91,8 @@ class Repaired(BaseModel):
     code: str = Field(description="The corrected code to send, without setup or asserts")
     setup: str = Field(default="", description="Stand-ins for the person's own data, run before the code")
     check: str = Field(description="Asserts about the content the person needs, for example that the right document was found")
-    explanation: str = Field(description="At most two short sentences to the person: what changed and what replaces it")
-    lost: str = Field(default="", description="What the old answer offered that the new release no longer can")
+    explanation: str = Field(description="One short sentence to the person: what they have to do differently now. The program adds which names are gone and which are new")
+    lost: str = Field(default="", description="One short sentence: what the old answer offered that the new release no longer can")
     supply: list[Supply] = Field(default_factory=list, description="One entry for each name the person must bring")
     evidence: list[str] = Field(description="The module:name objects you looked up and relied on")
 
@@ -118,7 +120,7 @@ class Answered(BaseModel):
     code: str = Field(description="The code to send, without setup or asserts")
     setup: str = Field(default="", description="Stand-ins for the person's own data, run before the code")
     check: str = Field(description="Asserts about the content the person needs")
-    explanation: str = Field(description="At most three short sentences that answer the question")
+    explanation: str = Field(description="At most three short sentences that answer the question. Each names the class, argument or method it is about, as it stands in the source you read. No guesses about causes, speed, quality or safety")
     supply: list[Supply] = Field(default_factory=list, description="One entry for each name the person must bring")
     evidence: list[str] = Field(description="The module:name objects you looked up and relied on")
 
@@ -173,6 +175,7 @@ class Case:
     tidied: bool = False  # it was told once which names in its code serve only the check
     left_out: list[str] = field(default_factory=list)  # settings that are still missing. The message lists them
     install: list[str] = field(default_factory=list)  # packages the person needs first
+    read: list[str] = field(default_factory=list)  # what the tools showed it of the new release. Its sentences are held against this
     need: Need | None = None  # what a good answer must do, written before the repair
     proven_before: list[dict] = field(default_factory=list)  # repairs already proven on this release
     objection: str = ""  # why the last repair was not good enough
@@ -270,7 +273,11 @@ def build(lab: Lab, model_name: str = "", answering: bool = False) -> Agent:
     def pick(ctx: RunContext[Case], release: str) -> Lab:
         return ctx.deps.before if release.strip().lower() in ("old", ctx.deps.before.version) else ctx.deps.after
 
-    def look(name: str, given: object, work: Callable[[], dict]) -> dict:
+    def keep(ctx: RunContext[Case], release: str, found: dict) -> None:
+        if pick(ctx, release) is ctx.deps.after and "nothing" not in found:
+            ctx.deps.read.append(as_text(found))
+
+    def look(ctx: RunContext[Case], name: str, given: dict, work: Callable[[], dict]) -> dict:
         """Run one lab job as a traced tool call. A lab error goes back to the model as something to correct."""
         with span(name, "TOOL", given) as s:
             try:
@@ -279,6 +286,7 @@ def build(lab: Lab, model_name: str = "", answering: bool = False) -> Agent:
                 s.output(str(error), ok=False)
                 raise ModelRetry(str(error)) from error
             s.output(found)
+            keep(ctx, given["release"] if "release" in given else "new", found)
             return found
 
     @agent.tool(prepare=allowed)
@@ -290,6 +298,7 @@ def build(lab: Lab, model_name: str = "", answering: bool = False) -> Agent:
             hits = sorted((n for n in index if word.lower() in n.lower()), key=len)[:25]
             found = {n: index[n][0][0] for n in hits} or {"nothing": f"no public name in the {release} release contains {word!r}"}
             s.output(found)
+            keep(ctx, release, found)
         note(ctx, "search", f"{word} in {release}: {len(hits)} found")
         return found
 
@@ -298,14 +307,14 @@ def build(lab: Lab, model_name: str = "", answering: bool = False) -> Agent:
         """List what a module offers with signatures, for example llama_index.core.agent.workflow."""
         spend(ctx)
         note(ctx, "list", f"{module} in {release}")
-        return look("list_module", {"module": module, "release": release}, lambda: pick(ctx, release).outline(module))
+        return look(ctx, "list_module", {"module": module, "release": release}, lambda: pick(ctx, release).outline(module))
 
     @agent.tool(prepare=allowed)
     def read_source(ctx: RunContext[Case], module: str, name: str, release: str = "new") -> dict:
         """Read the signature, public methods and source code of one object in a release."""
         spend(ctx)
         note(ctx, "read", f"{module}:{name} in {release}")
-        return look("read_source", {"object": f"{module}:{name}", "release": release}, lambda: pick(ctx, release).read(module, name, 4500))
+        return look(ctx, "read_source", {"object": f"{module}:{name}", "release": release}, lambda: pick(ctx, release).read(module, name, 4500))
 
     @agent.tool(prepare=allowed)
     def add_package(ctx: RunContext[Case], package: str) -> dict:
@@ -329,7 +338,7 @@ def build(lab: Lab, model_name: str = "", answering: bool = False) -> Agent:
             public = {m: sorted(n for n in names if not n.startswith("_"))[:12] for m, names in inside[1].items() if "._" not in m and "test" not in m}
             return {"added": f"{package}, published by then as {inside[0]}", "modules": dict(sorted((m, n) for m, n in public.items() if n)[:40])}
 
-        return look("add_package", {"package": package}, install)
+        return look(ctx, "add_package", {"package": package}, install)
 
     @agent.output_validator
     def gate(ctx: RunContext[Case], output):
@@ -379,10 +388,23 @@ def build(lab: Lab, model_name: str = "", answering: bool = False) -> Agent:
             case.dropped = [t for t in case.failed_tests if not still_tested(t, output.check)]
             s.output({k: v for k, v in case.proof.dict().items() if k != "tape"} | {"dropped": case.dropped})
             s.score("code_ran_on_release", True, case.proof.label())
+        for sentence in case.proof.not_sent:
+            note(ctx, "left out a sentence", sentence)
         note(ctx, "proof", case.proof.label())
         return output
 
     return agent
+
+
+def as_text(found: dict) -> str:
+    """Names, signatures and source as plain text, without the quotes and \\n of a dict that is printed."""
+    return "\n".join(f"{k} {v if isinstance(v, str) else as_text(v) if isinstance(v, dict) else ' '.join(map(str, v)) if isinstance(v, list) else v}" for k, v in found.items())
+
+
+def read_before(history: list[ModelMessage]) -> list[str]:
+    """What an earlier part of this conversation showed of the new release."""
+    old = {p.tool_call_id for m in history for p in m.parts if isinstance(p, ToolCallPart) and p.args_as_dict().get("release", "new") != "new"}
+    return [as_text(p.content) if isinstance(p.content, dict) else str(p.content) for m in history for p in m.parts if isinstance(p, ToolReturnPart) and p.tool_call_id not in old]
 
 
 def still_tested(failed: str, check: str) -> bool:
@@ -398,6 +420,7 @@ def still_tested(failed: str, check: str) -> bool:
 def read_the_words(case: Case, output: Repaired | Answered) -> None:
     """The message goes through a gate too. Raises Rejected with everything that is wrong with it at once."""
     known, supply = f"{case.question}\n{case.answer}", {s.name: s.how for s in output.supply}
+    case.proof.not_sent = put_in_words(case, output)
     lost = getattr(output, "lost", "")
     wrong = objections(output.explanation, lost, output.code, supply, case.proof.expects, known, case.before, case.after, case.released)
     said = "\n".join([output.code, output.explanation, lost, *supply.values()])
@@ -415,6 +438,21 @@ def read_the_words(case: Case, output: Repaired | Answered) -> None:
     if wrong:
         raise Rejected("The code runs. The words around it need work, so send all of it again with these put right: " + "; ".join(wrong) + ".", tested=True)
     case.install = pinned(packages(output.code, known, case.after, case.released)[0], case.after)
+
+
+def put_in_words(case: Case, output: Repaired | Answered) -> list[str]:
+    """Replace the agent's sentences with what the lab can vouch for, and keep of its own only what can be checked. Returns what was left out."""
+    read, own = "\n".join([*case.read, output.code]), isinstance(output, Repaired)
+    kept, out = explain.sift(output.explanation, read, case.gone, 1 if own else 3)
+    facts = explain.what_changed(case.gone, output.code, case.answer, case.before, case.after)
+    output.explanation = f"{facts} {kept}".strip() if own or not kept else kept
+    if own:
+        output.lost, more = explain.sift(output.lost, read, case.gone)
+        out += more
+        said = f"{kept}\n{output.lost}"  # a loss it owned up to in a sentence that is not sent has to be said by the program
+        case.proof.less, case.proof.changed = claims.less_work(output.code, case.answer, said), claims.changed(output.code, case.answer, said)
+    case.proof.stands_on = explain.stands_on(output.code, case.answer, case.after)
+    return out
 
 
 def briefing(case: Case) -> str:
@@ -443,6 +481,7 @@ def briefing(case: Case) -> str:
         except LabError:
             continue
         parts.append(f"STILL THERE {module}:{name}{now.get('signature', '')[:420]}")
+    case.read += [p for p in parts if p.startswith(("NEW ", "STILL THERE "))]
     return "\n\n".join(parts)[:14000]
 
 
@@ -515,6 +554,7 @@ async def _converse(case: Case, model_name: str) -> Outcome:
         prompt = await _brief(case)
     else:
         history = as_history(case.branch.messages)
+        case.read += read_before(history)
         prompt = None if case.carry_on else (
             f"You then sent a repair and it ran, but {case.objector} says it is not good enough.\n<your_repair>\n{case.sent_back}\n</your_repair>\n<objection>\n{case.objection}\n</objection>\n"
             "Use what you have already read. Submit a repair that puts this right and passes the gate. If this release cannot do it, return CannotRepair and say so."
@@ -541,7 +581,7 @@ def worded(out: Outcome) -> dict:
     """What the examiner marks: the words the person would get, and what happened when the code ran."""
     r, p = out.result, out.proof
     body = [r.explanation, *([f"What you lose: {r.lost}"] if getattr(r, "lost", "") else []), "", "```python", r.code, "```", *around(out)]
-    return {"message": "\n".join(body), "code": r.code, "setup": r.setup, "printed": p.printed, "said": p.said, "dropped": out.dropped, "less": p.less, "not_run": p.not_run, "changed": [*p.changed, *(f'this text is gone or reworded: "{t}"' for t in p.reworded)]}
+    return {"message": "\n".join(body), "code": r.code, "setup": r.setup, "printed": p.printed, "said": p.said, "dropped": out.dropped, "less": p.less, "not_run": p.not_run, "stands_on": p.stands_on, "changed": [*p.changed, *(f'this text is gone or reworded: "{t}"' for t in p.reworded)]}
 
 
 async def answer(question: str, lab: Lab, watch: Callable[[dict], None] | None = None, model_name: str = "", known: list[dict] = (), released: str = "") -> Outcome:

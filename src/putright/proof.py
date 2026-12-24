@@ -50,6 +50,8 @@ class Proof:
     less: list[str] = field(default_factory=list)  # work the old answer's code did and this code does not, such as "the tools"
     changed: list[str] = field(default_factory=list)  # settings of the old answer with another value now
     reworded: list[str] = field(default_factory=list)  # prompts and other long texts of theirs that are not there word for word
+    stands_on: list[str] = field(default_factory=list)  # signatures of the names that are new in the code, read from the release
+    not_sent: list[str] = field(default_factory=list)  # sentences of the agent that nobody could check, so they are not in the message
 
     def dict(self) -> dict:
         return asdict(self)

@@ -1,0 +1,113 @@
+"""What changed, in words the program can vouch for. The names, the releases and the signatures come from the lab. The agent may add one sentence,
+and only if every name in it stands in the source that was read and it claims nothing that reading cannot show."""
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable
+
+from .lab import Lab, LabError
+from .snippets import answer_imports, imports
+
+Pairs = list[tuple[str, str]]
+
+# Nothing we read shows any of this. Such a sentence is a guess, however likely it sounds.
+GUESS = re.compile(r"""\b(?:fast\w*|slow\w*|speed\w*|perform\w*|efficien\w*|latenc\w*|(?:less|more|lower|higher)\s(?:\w+\s)?memory|memory\s(?:use|usage|leaks?)|better|best|improv\w*|reliab\w*|robust\w*|stable|stabil\w*
+    |accura\w*|quality|safe\w*|secur\w*|cheap\w*|costs?|modern|powerful|easier|simpler|cleaner|recommend\w*|because|caus(?:e|es|ed|ing)|reasons?|due\sto|why|root|bugs?|issues?|problems?|errors?|\w+Error|mismatch\w*|fail\w*|what\skeeps|(?:did|could|can)\snot\sfind|fix\w*|solv\w*
+    |prevent\w*|avoid\w*|guarantee\w*|always|never|fully|exactly|equivalent|identical|drop-in|same\s(?:behaviou?r|results?|way))\b""", re.I | re.X)  # fmt: skip
+GONE = re.compile(r"\b(?:no longer|not (?:there|available|exported|importable) any ?more|gone|removed|dropped|deprecated|do(?:es)? not exist|replaced|renamed|moved|has no|have no|there is no|without a replacement|discontinued)\b", re.I)
+NAME = re.compile(r"[A-Za-z_]\w*(?:\.\w+)*")
+NUMBER = re.compile(r"(?<![\w.])\d[\d.,]*\b")
+
+
+def sentences(text: str) -> list[str]:
+    """Split where a sentence ends, and not inside `langchain.agents`."""
+    parts, kept = re.split(r"(?<=[.!?])\s+(?=[A-Z`])", " ".join(text.split())), []
+    for part in parts:
+        if kept and kept[-1].count("`") % 2:
+            kept[-1] += " " + part
+        elif part:
+            kept.append(part)
+    return kept
+
+
+def names_in_words(sentence: str) -> list[str]:
+    """What it names from code: anything in backticks, dotted paths, CamelCase, snake_case, and a word with () or = after it."""
+    marked = [n for part in re.findall(r"`([^`]+)`", sentence) for n in NAME.findall(re.sub(r"'[^']*'|\"[^\"]*\"", " ", part))]
+    plain = re.sub(r"`[^`]*`", " ", sentence)
+    marked += re.findall(r"\b(?:[A-Za-z_]\w*\.)+[A-Za-z_]\w*|\b[a-z]\w*_\w+|\b[A-Z][a-z0-9]+[A-Z]\w*|\b[A-Z]{2,}[a-z]\w*|\b[A-Za-z_]\w+(?=\(|=)", plain)
+    return [n for n in dict.fromkeys(marked) if n not in ("None", "True", "False", "e.g", "i.e")]
+
+
+def cannot_say(sentence: str, read: str, gone: Pairs) -> str:
+    """Why this sentence of the agent's is not sent, for the desk. "" if every part of it can be checked. read is all source that was read, and the code that ran."""
+    names, words = names_in_words(sentence), re.sub(r"`[^`]*`", " ", sentence)
+    removed = {n for _, n in gone} | {m for m, _ in gone}
+    has = lambda name: name in removed or all(re.search(rf"(?<!\w){re.escape(p)}(?!\w)", read) for p in name.split("."))  # noqa: E731
+    if guess := GUESS.search(words):
+        return f"it says {guess[0]!r}, which reading the source cannot show"
+    if not names:
+        return "it names nothing from the code, so nothing in it could be checked"
+    if missing := [n for n in names if not has(n)]:
+        return f"it names {', '.join(missing[:3])}, which stands in nothing that was read"
+    if GONE.search(words) and (there := [n for n in names if n not in removed]):
+        return f"it says that something is gone or replaced, and nobody checked that for {', '.join(there[:3])}"
+    if loose := [n for n in NUMBER.findall(sentence) if n.strip(".,") not in read]:
+        return f"it gives the number {loose[0]}, which stands in nothing that was read"
+    return "it is longer than one short sentence" if len(sentence.split()) > 35 else ""
+
+
+def sift(text: str, read: str, gone: Pairs, most: int = 1) -> tuple[str, list[str]]:
+    """(what may be sent, what was left out and why)"""
+    kept, out = [], []
+    for sentence in sentences(text):
+        why = cannot_say(sentence, read, gone) or ("" if len(kept) < most else "one sentence of the agent is the most")
+        if why:
+            out.append(f'"{sentence[:240]}" Left out: {why}.')
+        else:
+            kept.append(sentence)
+    return " ".join(kept), out
+
+
+def listed(names: Iterable[str]) -> str:
+    quoted = [f"`{n}`" for n in dict.fromkeys(names)]
+    if len(quoted) > 4:
+        quoted = [*quoted[:3], f"{len(quoted) - 3} more"]
+    return " and ".join([", ".join(quoted[:-1]), quoted[-1]]) if len(quoted) > 1 else "".join(quoted)
+
+
+def _by_module(pairs: Pairs) -> dict[str, list[str]]:
+    found: dict[str, list[str]] = {}
+    for module, name in pairs:
+        found.setdefault(module, []).append(name)
+    return found
+
+
+def what_changed(gone: Pairs, code: str, old: str, before: Lab, after: Lab) -> str:
+    """One or two sentences: which name is gone since which release, and what the code uses now. Both were tried in the lab."""
+    try:
+        worked = {p for p, v in before.probe(gone).items() if v == "ok"} if gone else set()
+    except LabError:
+        worked = set()
+    said = []
+    for since, pairs in ((True, [p for p in gone if p in worked]), (False, [p for p in gone if p not in worked])):
+        for module, names in list(_by_module(pairs).items())[:2]:
+            what = f"{listed(n for n in names if n)} from `{module}`" if any(names) else f"`{module}`"
+            many = len([n for n in names if n]) > 1
+            said.append(f"{what} {'work' if many else 'works'} on {before.version} and no longer on {after.version}." if since else f"{what} {'do' if many else 'does'} not work on {after.version}.")
+    new = [p for p in imports(code, after.roots) if p not in set(answer_imports(old, after.roots)) and p[1]]
+    if new:
+        places = [f"{listed(names)} from `{module}`" for module, names in list(_by_module(new).items())[:2]]
+        said.append(f"{'The new' if gone else 'This'} code uses {' and '.join(places)}.")
+    return " ".join(said)
+
+
+def stands_on(code: str, old: str, after: Lab, most: int = 4) -> list[str]:
+    """The signatures the new names have in this release, for the desk: this is what the repair rests on."""
+    found = []
+    for module, name in [p for p in imports(code, after.roots) if p[1] and p not in set(answer_imports(old, after.roots))][:most]:
+        try:
+            about = after.read(module, name, 700)
+        except LabError:
+            continue
+        found.append(f"{module}:{name}{' '.join(str(about.get('signature', '')).split())[:400]}")
+    return found

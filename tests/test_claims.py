@@ -88,6 +88,7 @@ def test_less_work_than_before_is_refused_or_said():
     code = "from lib import Model\nreply = Model(model='gpt-4o', temperature=0).invoke('x')\nprint(reply)"
     assert "saving the result" in fault(code, old=OLD) and "streaming" in fault(code, old=OLD)
     assert fault(code, old=OLD, said="This release no longer streams, and it saves nothing to disk.") is None
+    assert "streaming" in fault(code, old=OLD, said="The new code streams the reply and saves it to disk."), "naming it is not owning up"
     assert claims.less_work(code, OLD, "It streams no more and saves nothing.") == ["the chat memory", "the tools"], "these are told and not refused: a good repair can do without them"
     assert claims.changed(code, OLD) == ["`model` was 'gpt-4' and is now 'gpt-4o'"]
     assert claims.changed(code, OLD, "The model is another one now.") == []
