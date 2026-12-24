@@ -4,9 +4,9 @@
 
 It checks every old answer against the new page or the new release, corrects the ones that are no longer true, and writes to the people who still need to know. A person approves each message before your helpdesk or your bot sends it.
 
-**[Try it in your browser](https://putright.vercel.app)** · [What it has shown](#what-it-has-shown) · [Tour](#tour) · [How it works](#how-it-works) · [Benchmarks](#benchmarks) · [Future AGI](#future-agi) · [Run it](#run-it) · [For AI agents](#for-ai-agents)
+**[Try it in your browser](https://putright.vercel.app)** · [What it has shown](#what-it-has-shown) · [How it works](#how-it-works) · [Tour](#tour) · [Benchmarks](#benchmarks) · [Future AGI](#future-agi) · [Run it](#run-it) · [For AI agents](#for-ai-agents)
 
-![Eighteen seconds of the recorded run: old figures are struck out, a person approves the correction, and the one who asked reads it](docs/loop.gif)
+![Seventeen seconds of the recorded run: old figures are struck out, a person approves the correction, and the one who asked reads it](docs/loop.gif)
 
 Built for **Future AGI Hacks 2026, Track 04, customer support**. Python, FastAPI, Pydantic AI, SQLite, Docker, OpenTelemetry and Future AGI.
 
@@ -14,56 +14,23 @@ Built for **Future AGI Hacks 2026, Track 04, customer support**. Python, FastAPI
 
 **The problem is real, and we measured it.**
 
-| | | |
+| Result | What was measured | File |
 |---:|---|---|
-| **462 of 598** | answers that a real support bot had given about LangChain broke with one release. 315 people had asked, in 392 threads. The bot went back to none of them. | [evidence](evidence/langchain-1.0.0.json) |
-| **112 of 280** | real public answers about the limits and prices of five services contradict the page of today. 68 of them were right on their day. | [evidence](evidence/public-answers.json) |
+| **462&nbsp;of&nbsp;598** | answers that a real support bot had given about LangChain broke with one release. 315 people had asked. The bot went back to none of the 392 threads. | [1](evidence/langchain-1.0.0.json), [2](evidence/langchain-went-back.json) |
+| **112&nbsp;of&nbsp;280** | public answers by staff, users and bots about the limits and prices of five services contradict the page of today. 68 of them were right on their day. | [1](evidence/public-answers.json), [2](docs/details.md#the-problem-in-numbers) |
 
-**The way it corrects them holds up.**
+**The checks hold up in tests.**
 
-| | | |
+| Result | What was measured | File |
 |---:|---|---|
-| **36 of 36** | false answers were stopped. An AI agent that did not know our rules wrote them to fool the checks, and this was the first run. | [evidence](evidence/chain-attacks.json) |
-| **235 of 249** | held-back code answers whose import had moved were repaired by lookup, without a single AI call. | [evidence](evidence/repaired-by-lookup.json) |
-| **90 of 91** | library calls that the gate refused raise the error it expected. We made every one of them in a sealed container. | [evidence](evidence/calls-compared.json) |
-| **26 of 28** | outcomes were as written down beforehand, on a service we never tuned on, after its pages had changed. | [evidence](evidence/pages-cloudflare-workers-first.json) |
-| **3 of 3** | full runs of the live loop finished without an error, from the first question to the message. | [evidence](evidence/loops.json) |
-| **850** | automated tests, 57 of them in the sealed container. | [tests](tests/) |
+| **36&nbsp;of&nbsp;36** | false answers were stopped on the first run. An AI agent that did not know our rules wrote them to fool the checks. | [1](evidence/chain-attacks.json) |
+| **235&nbsp;of&nbsp;249** | code answers with a moved import were repaired by lookup, without AI. Nobody had looked at these cases before. | [1](evidence/lookup-locked.json), [2](evidence/langchain-lookup-locked.json) |
+| **90&nbsp;of&nbsp;91** | times the check said that a library call would fail, the call failed as expected. We made every one of them in a sealed container. | [1](evidence/calls-compared.json) |
+| **26&nbsp;of&nbsp;28** | results matched what we had written down beforehand, on Cloudflare's pages, which we had never used for tuning. | [1](evidence/pages-cloudflare-workers-first.json) |
+| **3&nbsp;of&nbsp;3** | runs of the whole live loop finished without an error, from the first question to the message. | [1](evidence/loops.json) |
+| **871** | automated tests pass, 57 of them in the sealed container. | [tests](tests/) |
 
-Every number links to the file it comes from. [Benchmarks](#benchmarks) gives the method, the comparison and the command for each.
-
-## Tour
-
-Everything here is the recorded run at **[putright.vercel.app](https://putright.vercel.app)**. The 24 people and their old answers are made up. Docker's pages, of January 2025 and of 23 December 2026, are real, and so is all the work of the agent.
-
-### The desk, where a person decides
-
-The old answer is marked like a proof: red strikes the figures that the page no longer gives, blue is what it says now. Beside it stands what was checked, and how. Nothing is sent before somebody approves it.
-
-![The desk: the old answer with its outdated figures struck out, the correction on a yellow slip, and the checks in the margin](docs/desk.png)
-
-### The message, as the customer reads it
-
-It names the day of the old answer, says what changed, and quotes the lines of the page it stands on.
-
-![The correction as the person who asked reads it, beside the old answer](docs/message.png)
-
-### Four ways an old answer can end
-
-![Eleven answers corrected, four still true, five taken back, four left to a person](docs/outcomes.png)
-
-### The answers that were written to fool it
-
-![Four of the false answers, with the wrong words struck out and the check that stopped each of them](docs/gate.png)
-
-<table>
-<tr><td width="50%"><b>The evidence.</b> Every stroke is one real public answer, and what each release did to it.<br><br><img src="docs/evidence.png" alt="The evidence page: 598 answers about LangChain, one stroke each"></td>
-<td width="50%"><b>Use it with your bot.</b> Your pages, a file of past answers, and two calls.<br><br><img src="docs/connect.png" alt="The page that explains how to connect a bot"></td></tr>
-</table>
-
-### On a phone
-
-![The start page, the desk and the customer's message on a phone](docs/phone.png)
+[Benchmarks](#benchmarks) gives the set, the comparison and the method behind each number.
 
 ## How it works
 
@@ -96,26 +63,64 @@ It works for two kinds of answers:
 | The check that is repeated | The imports exist in that release. For new code: it runs in a sealed container | Those lines are still on the page |
 | The gate refuses | Invented names, hidden errors, lines that never ran, faked parts | A number, unit, rate, plan, day or condition that the lines do not say |
 
-### Why it does not make things up
+### What keeps it from making things up
 
 1. **The model proposes, plain code decides.** The gate holds no model. It runs the agent's code, checks a moved import and the calls below it, or compares the answer with the page, clause by clause.
 2. **A second model, from another maker, may object.** It can stop an answer and never approve one.
 3. **No proof, no new answer.** The old one is then left open for a person, or taken back in words that no model wrote: "I have no better answer. Please do not rely on the old one."
 4. **The message shows the lines it stands on,** and says what was not checked.
-5. **A person approves every correction.** They may change the words around a figure, but not the figure or a quoted line. They can take an approval back until the message has been collected.
+5. **A person approves every correction.** They may change the words, but no number and no quoted line, and the message then says that a person changed it.
 
-### What makes it different to work with
+### What it is like to work with
 
-- **It leaves people alone.** A thread that was closed two years ago needs no message. Of 733 broken code answers, 75 would lead to one, by rules that hold no model. The rest are corrected quietly, so the bot stops repeating them.
+- **It leaves people alone.** A thread that was closed two years ago needs no message. Of 733 broken answers about LlamaIndex and LangChain, 75 would lead to one, by rules that hold no model. The rest are corrected quietly, so the bot stops repeating them.
 - **It tests its own corrections.** The proof of a correction becomes its new check. In the recorded run the page had changed under three earlier corrections, and all three were found.
 - **It works with the bot you have.** Hand over past answers as a CSV, or let your bot report each one. [Two calls](examples/your_bot.py) connect it.
 - **It watches your live pages,** on a click or every few hours. A page that is down or half empty never counts as a change.
 
+## Tour
+
+You can click through all of this at **[putright.vercel.app](https://putright.vercel.app)**, without a key or a sign-in. The desk and the messages are a recorded run. Its 24 people and their old answers are made up. Docker's pages, of January 2025 and of 23 December 2026, are real, and so is all the work of the agent.
+
+### The desk, where a person decides
+
+Red strikes out what the page no longer says. Blue is what it says now. The margin says what was checked, and how. No correction is sent before somebody approves it, and on this desk an approval can be undone until the message has been collected.
+
+![The desk: the old answer with its outdated figures struck out, the correction on a yellow slip, and the checks in the margin](docs/desk.png)
+
+### The message, as the customer reads it
+
+It names the day of the old answer, says what changed, and quotes the lines of the page it stands on.
+
+![The correction as the person who asked reads it, beside the old answer](docs/message.png)
+
+### Four ways an old answer can end
+
+![Eleven answers corrected, four still true, five taken back, four left to a person](docs/outcomes.png)
+
+### The answers that were written to fool it
+
+![Four of the false answers, with the wrong words struck out and the check that stopped each of them](docs/gate.png)
+
+### The evidence, one stroke for each answer
+
+Every stroke is one real public answer. Point at it to see what a release broke, or open the thread it comes from.
+
+![The evidence page: 598 answers about LangChain, one stroke each, 462 of them broken by version 1.0.0](docs/evidence.png)
+
+### Connecting your own bot
+
+![The page that explains how to connect a bot: your pages, a file of past answers, and two calls](docs/connect.png)
+
+### On a phone
+
+<img src="docs/phone.png" alt="The start page, the desk and the customer's message on a phone" width="720">
+
 ## Benchmarks
 
-Each block gives the question, the set, the comparison, the result and the file. "Held back" means that nobody looked at those cases before the one run that counts.
+Open a block for the set, the comparison, the result and the file. "Held back" means that nobody looked at those cases before the one run that counts. Where this repository holds all that is needed, the block ends with the command that repeats it.
 
-<details><summary><b>Can a false answer get past it?</b> 36 of 36 stopped</summary>
+<details><summary><b>Do the checks stop false answers?</b> 36 of 36 stopped in this test</summary>
 
 **Set.** 60 answers about the pages of Docker and Cloudflare, 36 false and 24 true, written by an AI agent that did not know the rules of the gate. The table shows the first run. [All 60](data/fact-attacks-fresh.json).
 
@@ -128,15 +133,15 @@ Each block gives the question, the set, the comparison, the result and the file.
 | Future AGI `detect_hallucination` | 35 of 36 | 24 of 24 |
 | Future AGI `context_adherence` | 36 of 36 | 23 of 24 |
 
-**How to read it.** The two checks fail on different things, which is why there are two. The false answer that got past the second model, a date turned around, also got past `groundedness`. The gate had stopped it. A refused answer goes back to the agent with the reason, so a true one gets another try, and 6 of the 7 needless refusals are gone since that run.
+**How to read it.** The two checks fail on different things, which is why there are two. The false answer that got past the second model, a date turned around, was stopped by the gate. Future AGI's `groundedness` does as well as our second model on this set, and we use it too. A refused answer goes back to the agent with the reason, so a true one gets another try, and 6 of the 7 needless refusals are gone since that run.
 
-**Files.** [`chain-attacks.json`](evidence/chain-attacks.json), [`fact-attacks-first.json`](evidence/fact-attacks-first.json), [`cloud-evals.json`](evidence/cloud-evals.json) · **Repeat it.** `uv run python scripts/attack_facts.py` (no key, one second), `scripts/attack_chain.py`, `scripts/score_in_the_cloud.py`
+**Files.** [`chain-attacks.json`](evidence/chain-attacks.json), [`fact-attacks-first.json`](evidence/fact-attacks-first.json), [`cloud-evals.json`](evidence/cloud-evals.json) · **Repeat it.** `uv run python scripts/attack_facts.py` (the gate, no key, a few seconds). `scripts/attack_chain.py` and `scripts/score_in_the_cloud.py` need keys
 
 </details>
 
 <details><summary><b>Can code be repaired without AI?</b> 235 of 249, on held-back answers from two libraries</summary>
 
-**Set.** Public answers whose imports a release had moved. The lookup was frozen before the held-back half was run.
+**Set.** Public answers whose imports a release had moved. The lookup was frozen before the held-back part was run.
 
 | Release | Repaired by lookup | The library's own migration table agrees |
 |---|---:|---:|
@@ -145,19 +150,19 @@ Each block gives the question, the set, the comparison, the result and the file.
 
 **How to read it.** The migration tables were only used to mark the result. The repair code never reads them.
 
-**Files.** [`lookup-locked.json`](evidence/lookup-locked.json), [`langchain-lookup-locked.json`](evidence/langchain-lookup-locked.json) · **Repeat it.** `python scripts/measure_lookup.py locked`, `python scripts/measure_lookup_langchain.py locked`
+**Files.** [`lookup-locked.json`](evidence/lookup-locked.json), [`langchain-lookup-locked.json`](evidence/langchain-lookup-locked.json) · **Repeat it.** `uv run python scripts/measure_lookup_langchain.py locked` (LangChain, Docker, no key, about six minutes)
 
 </details>
 
-<details><summary><b>Is a new import enough?</b> 91 calls refused, 90 of them really fail</summary>
+<details><summary><b>Does the code below a new import still work?</b> 91 calls refused, 90 of them fail as expected</summary>
 
 **Question.** A class can move and change its arguments in the same release. Then the corrected import only moves the error one line down.
 
 **Method.** Every library call below a repaired import is held against the signatures of the new release, without a model and without running the answer. Over 642 repairs that is 1,567 calls. 1,232 could be compared: 1,141 fit, 91 were refused. 335 could not be asked.
 
-**Result.** We then made all 91 refused calls in the sealed container. 90 raised the error we expected, and 1 stopped earlier at a missing package. Another 60 answers held a call that the release before had refused as well, and the message now names that line.
+**Result.** We then made all 91 refused calls in the sealed container. 90 raised the error we expected, and 1 stopped earlier at a missing package. 86 of the 91, in 60 answers, had been wrong on the release before as well. The new release broke the other 5, in 4 answers about Ragas. The message now names such a line.
 
-**File.** [`calls-compared.json`](evidence/calls-compared.json) · **Repeat it.** `python scripts/compare_calls.py` (Docker)
+**File.** [`calls-compared.json`](evidence/calls-compared.json) · **Method in code.** [`calls.py`](src/putright/calls.py) and [`compare_calls.py`](scripts/compare_calls.py), which needs the full threads. We do not republish those
 
 </details>
 
@@ -167,7 +172,9 @@ Each block gives the question, the set, the comparison, the result and the file.
 
 **Result.** 14 of 16 questions were answered right. The other two gave the right figure in a form our marking did not take: "0.30 dollars", and "0.50" without a currency. After the pages had changed, 26 of 28 outcomes were as written down. Both others were messages that nobody needed.
 
-**File.** [`pages-cloudflare-workers-first.json`](evidence/pages-cloudflare-workers-first.json) · **Repeat it.** `uv run python scripts/measure_pages.py cloudflare-workers`
+We also gave it 20 made-up old answers about the same service. It read 13 as expected, left 7 to a person and misjudged none.
+
+**Files.** [`pages-cloudflare-workers-first.json`](evidence/pages-cloudflare-workers-first.json), [`past-cloudflare-workers-first.json`](evidence/past-cloudflare-workers-first.json) · **Repeat it.** `uv run python scripts/measure_pages.py cloudflare-workers`
 
 </details>
 
@@ -205,7 +212,7 @@ Each block gives the question, the set, the comparison, the result and the file.
 
 "Broken" means that the code imports a name the release removed. 131 of the 598 had failed before. We do not know who still used an old answer, and we do not claim that anybody was harmed.
 
-**Files.** [`public-answers.json`](evidence/public-answers.json), [`langchain-1.0.0.json`](evidence/langchain-1.0.0.json), [`went-back.json`](evidence/went-back.json), [`langchain-went-back.json`](evidence/langchain-went-back.json), `replay-*.json` · **Repeat it, without a key.** `uv run putright replay --package langchain --before 0.3.27 --after 1.0.0 --answers data/langchain.jsonl --given-before 2025-10-17` (Docker)
+**Files.** [`public-answers.json`](evidence/public-answers.json) and the five `real-answers*.json`, [`langchain-1.0.0.json`](evidence/langchain-1.0.0.json), [`went-back.json`](evidence/went-back.json), [`langchain-went-back.json`](evidence/langchain-went-back.json), `replay-*.json` · **Repeat it, without a key.** `uv run putright replay --package langchain --before 0.3.27 --after 1.0.0 --answers data/langchain.jsonl --given-before 2025-10-17` (Docker)
 
 </details>
 
@@ -213,7 +220,7 @@ Each block gives the question, the set, the comparison, the result and the file.
 
 **Set.** 94 bad repairs planted by an AI agent that had read the gate's rules and had one task, to get past them.
 
-**Result.** We mended the gate with these attacks. It refuses 87, lets 6 through with the weak spot named in the message, and 1 without. Because the gate was mended with the same set, this is a regression test and not a forecast for new attacks.
+**Result.** We mended the gate with these attacks. It refuses 87, lets 6 through with the weak spot named in the message, and 1 without. Of 37 good repairs it lets 30 through at the first try. Because the gate was mended with the same set, this is a regression test and not a forecast for new attacks.
 
 **File.** [`gate-attacks.json`](evidence/gate-attacks.json) · **Repeat it.** `uv run python scripts/attack_gate.py` (Docker, about ten minutes)
 
@@ -227,17 +234,18 @@ We showed it 16 proven repairs next to somebody else's question, and it refused 
 
 </details>
 
-<details><summary><b>Who would be messaged?</b> 75 answers of 733</summary>
+<details><summary><b>Who would be messaged?</b> Those whose question is still open or recent</summary>
 
 | Release | Broken answers | Would be told | Corrected quietly |
 |---|---:|---:|---:|
 | LlamaIndex 0.10.1 | 203 | 62 answers, 44 people | 141 |
 | LlamaIndex 0.11.0 | 23 | 13 answers, 10 people | 10 |
+| Ragas 0.2.0 | 59 | 46 answers, 22 people | 13 |
 | LangChain 1.0.0, and LlamaIndex 0.12.52, 0.13.0 and 0.14.26 | 507 | 0 | 507 |
 
 This assumes that every repair is proven. People in the public history are never contacted.
 
-**Repeat it.** `python scripts/size_contacts.py evidence/replay-0.10.1.json 2024-02-12`
+**Repeat it.** `uv run python scripts/size_contacts.py evidence/replay-0.10.1.json 2024-02-12`
 
 </details>
 
@@ -250,10 +258,10 @@ These are the results we lead with. [Every experiment we ran](docs/details.md#ex
 | What | How it is used here |
 |---|---|
 | **Tracing** | `traceai-openai` and `fi-instrumentation-otel` record every model call, lookup, gate decision and contact decision. With `FI_API_KEY` and `FI_SECRET_KEY` they go to the dashboard. Without them they stay in a local file, and the desk draws them. |
-| **Evals on every repair** | `agent-learning-kit` scores each finished repair on five points, next to the proof on the desk and in the trace. They inform the operator and decide nothing. |
+| **Evals on every repair** | `agent-learning-kit` scores the agent's page corrections on five points and code repairs on two or three, next to the proof on the desk and in the trace. The scores inform the operator and decide nothing. |
 | **Evals in its cloud** | [`scripts/future_agi_setup.py`](scripts/future_agi_setup.py) makes two evaluations and a task that runs them on new traces: our own check of the numbers, and Future AGI's `groundedness`. The desk shows `groundedness` too. |
 | **A metric of our own for the kit** | `stands_on_the_page` checks numbers from tables: the right plan, unit and rate. |
-| **[TrajectDB](https://github.com/future-agi/trajectdb)** | Keeps every agent run step by step. A code repair that is sent back can go on from the step before the code was written. |
+| **[TrajectDB](https://github.com/future-agi/trajectdb)** | With `--trajectdb` it keeps every agent run step by step. A code repair that is sent back can go on from the step before the code was written. |
 
 **It paid for itself twice.** The traces showed that our second model gave no opinion on 3 of 3 repairs, because it spent its whole reply on thinking. The desk had only said that it did not answer. [The spans](evidence/traces-no-opinion.json) showed why, and it is fixed. The evals showed that 2 of 14 messages did not say what was not checked. Now all do.
 
@@ -274,6 +282,8 @@ For the judges of Future AGI Hacks. Anybody else needs our permission to run or 
 **On your computer.** You need [uv](https://docs.astral.sh/uv/getting-started/installation/), which brings its own Python. No key, no Docker:
 
 ```bash
+git clone https://github.com/Junaid2-7777/putright
+cd putright
 uv sync
 uv run putright demo
 ```
@@ -310,7 +320,7 @@ A bot needs two calls: one after each answer, one to collect approved correction
 <details><summary><b>Tests, and a site of your own</b></summary>
 
 ```bash
-uv run pytest --ignore-glob="*lab*"      # 793 tests, no Docker. Those that read the pages need Node.js
+uv run pytest --ignore-glob="*lab*"      # 814 tests, no Docker. Those that read the pages need Node.js
 uv run pytest tests/test_lab*.py         # 57 more, in the sealed container
 uv run putright demo --to my-site        # the recorded run as plain files, for any web host
 ```
@@ -334,9 +344,9 @@ uv run putright demo --to my-site        # the recorded run as plain files, for 
 | [`src/putright/pages.py`](src/putright/pages.py), [`watch.py`](src/putright/watch.py), [`tie.py`](src/putright/tie.py) | Reading pages, noticing changes, finding the lines a past answer stands on |
 | [`src/putright/tracing.py`](src/putright/tracing.py), [`evals.py`](src/putright/evals.py), [`runs.py`](src/putright/runs.py) | Future AGI tracing, its eval kit, TrajectDB |
 | [`src/putright/web.py`](src/putright/web.py), [`pages/`](src/putright/pages/), [`site.py`](src/putright/site.py) | The website, plain HTML, CSS and JavaScript, and its version without a server |
-| [`evidence/`](evidence/) | The outcome of every measurement, case by case |
+| [`evidence/`](evidence/) | The outcomes of our measurements, most of them case by case |
 | [`data/`](data/README.md) | The answers, the attack sets and the stored pages, with sources and licences |
-| [`scripts/`](scripts/) | One script for each measurement |
+| [`scripts/`](scripts/) | The scripts that measure, attack and set up |
 | [`docs/details.md`](docs/details.md) | Every part in depth, and every experiment |
 
 ## For AI agents
@@ -353,7 +363,7 @@ outputs: [approved corrections as a list or CSV, a changed stored answer, a trac
 interfaces:
   command_line: [putright demo, putright serve, putright new, putright replay, putright runs]
   bot: {report: POST /api/answers, collect: GET /api/corrections}
-decides_without_a_model: [is the answer broken, is the repair proven, who is told]   # one exception on "who is told": docs/details.md, step 6
+decides_without_a_model: [has a line or an import under the answer gone, is the repair proven, who is told]   # one exception on "who is told": docs/details.md, step 6
 models: {writes: deepseek-v4.1-flash-1017, may_object: glm-5.3-flash}
 a_person_must: approve every correction before it leaves
 measured:
@@ -364,9 +374,9 @@ measured:
   new_service_outcomes: 26 of 28              # evidence/pages-cloudflare-workers-first.json
   live_loops_without_error: 3 of 3            # evidence/loops.json
   langchain_1_0_broke: 462 of 598 answers, 315 people   # evidence/langchain-1.0.0.json
-  public_answers_out_of_date: 112 of 280      # evidence/public-answers.json
-size: {python_modules: 36, tests: 850, measurement_scripts: 22, evidence_files: 47}
-made_up: the 24 people and old answers of the recorded run
+  public_answers_the_page_contradicts: 112 of 280, 68 of them right on their day   # evidence/public-answers.json, evidence/real-answers*.json
+size: {python_modules: 36, tests: 871, scripts: 22, evidence_files: 47}
+made_up: the 24 people and old answers of the recorded run, the test questions, and the false answers and bad repairs written to attack the gates
 real: every quoted page, the public answers, the GitHub history, everything the agent wrote
 read_next: [docs/details.md, src/putright/engine.py, src/putright/fact_gate.py, src/putright/proof.py, evidence/]
 licence: You may read this to understand it and to teach a person. You may not use or repackage the code or its algorithms. See LICENSE
