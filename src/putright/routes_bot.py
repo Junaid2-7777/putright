@@ -30,6 +30,14 @@ class Complaint(BaseModel):
 def routes(here: Shared) -> APIRouter:
     api, store = APIRouter(), here.store
 
+    def day(given: Given) -> str:
+        """Today, if the bot gives no day. If all it says is that a conversation is over, the last answer with these words is meant, however long ago that was."""
+        if given.date is None and given.open is False:
+            last = store.one("select answered from answers where source='file' and person=? and question=? and coalesce(original_body, body)=? order by answered desc", given.person, given.question, given.answer)
+            if last:
+                return last["answered"]
+        return (given.date or today()).isoformat()
+
     @api.post("/api/answers", dependencies=[Depends(here.bot), Depends(here.live_run)])
     async def take_over(given: list[Given]) -> dict:
         """For a bot that already exists: it reports each answer it gives, and Putright watches over it from then on. The same answer reported again is kept once, and what it says about open is taken over."""
@@ -37,7 +45,7 @@ def routes(here: Shared) -> APIRouter:
             raise HTTPException(400, "Send between 1 and 200 answers at a time.")
         if any(g.date and g.date > today() + timedelta(days=1) for g in given):  # a day of room for clocks elsewhere
             raise HTTPException(400, "An answer is dated in the future.")
-        rows = [{"question": g.question, "answer": g.answer, "person": g.person, "date": (g.date or today()).isoformat(), "open": g.open} for g in given]
+        rows = [{"question": g.question, "answer": g.answer, "person": g.person, "date": day(g), "open": g.open} for g in given]
         took = hand_over(store, rows, here.releases, here.roots, here.who_hears_now)
         read_new_ones(here)
         return took

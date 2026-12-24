@@ -67,6 +67,17 @@ def test_a_report_that_comes_while_the_agent_works_counts_too(desk, monkeypatch)
         assert cards(client)["ann"][0] == QUIET
 
 
+def test_a_conversation_can_be_closed_weeks_later_without_naming_the_day(desk):  # noqa: F811
+    """The example bot reports an answer when it gives it, and once more when the conversation is over. It never sends a day."""
+    said = given(77, "ann", LONG_AGO)
+    with desk(on="2026.6.1") as client:
+        client.post("/api/answers", json=[said]).raise_for_status()
+        quiet(client)
+        closing = {k: v for k, v in said.items() if k != "date"} | {"open": False}
+        assert client.post("/api/answers", json=[closing]).json()["updated"] == 1
+        assert cards(client) == {"ann": (QUIET, cards(client)["ann"][1])} and client.store.rows("select answered from answers") == [{"answered": LONG_AGO}]
+
+
 def test_the_same_report_twice_updates_nothing(desk):  # noqa: F811
     with desk(on="2026.6.1") as client:
         for _ in range(2):

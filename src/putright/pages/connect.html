@@ -57,11 +57,13 @@
       <div>
         <h2>4. Collect what you approved</h2>
         <p>A second call, every few minutes. Or download the same list from the desk as a CSV file.</p>
-        <pre tabindex="0" aria-label="Code"><code>for correction in putright.get("/api/corrections", params={"after": last}).json():
-    send(correction["person"], correction["message"])
-    last = correction["number"]</code></pre>
+        <pre tabindex="0" aria-label="Code"><code>for change in putright.get("/api/corrections", params={"after": last}).json():
+    replace(change["question"], change["old_answer"], change["new_answer"])
+    if change["send"]:
+        send(change["person"], change["message"])
+    last = change["number"]</code></pre>
       </div>
-      <div><p><b>Nobody is written to twice.</b> Every correction has a number, and your bot asks for the ones after the last it sent. One that was replaced or taken back since is left out.</p><p>The CSV file always holds the whole list. Skip the rows with a date under “collected”.</p><p><a href="https://github.com/Junaid2-7777/putright/blob/main/examples/your_bot.py">The whole example</a> is 31 lines.</p></div>
+      <div><p><b>Nobody is written to twice.</b> Every correction has a number, and your bot asks for the ones after the last it took. Only those with “send” go to a person. The others correct what your bot says from now on. One that was replaced or taken back since is left out.</p><p>The CSV file always holds the whole list. Skip the rows with a date under “collected”.</p><p><a href="https://github.com/Junaid2-7777/putright/blob/main/examples/your_bot.py">The whole example</a> is 44 lines.</p></div>
     </div>
   </section>
   <section class="last">
