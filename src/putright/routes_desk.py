@@ -26,7 +26,7 @@ from .tie import FINE as STANDS
 from .twins import for_day
 from .watch import NoPage
 from .waterfall import waterfall
-from .work import ask_again, carry_on, look_now, new_release, read_new_ones, start_again
+from .work import ask_again, carry_on, look_now, new_release, notes_left, read_new_ones, start_again
 
 
 class Version(BaseModel):
@@ -204,7 +204,7 @@ def routes(here: Shared) -> APIRouter:
     async def carry_on_now() -> dict:
         """Take up repairs that stopped, for example because the model provider was down. Questions that were left open for that reason are asked again, whatever else is running."""
         asked = ask_again(here)
-        if work["running"] or work["again"] or here.reporting or not (here.unfinished() or here.unreadable or store.get("retesting")):
+        if work["running"] or work["again"] or here.reporting or not (here.unfinished() or here.unreadable or store.get("retesting") or notes_left(here)):
             if asked:
                 return {"ok": True}
             raise HTTPException(409, "There is nothing to carry on with, or work is already running.")

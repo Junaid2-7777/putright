@@ -12,12 +12,14 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import date
 
+from pydantic_ai.exceptions import ModelConnectionError
+
 from . import by_person, evals, levels, twins
 from .by_person import plain
 from .calls import Compared, calls, compare, verdicts
 from .decide import QUIET, TELL, Decision, decide
 from .fact_gate import too_early
-from .facts import correct, in_words
+from .facts import correct, failure, in_words
 from .forget import was_forgotten
 from .lab import Lab, LabDown, LabError
 from .lessons import alike_questions, closest, for_the_agent
@@ -30,8 +32,9 @@ from .repair import STOPPED, Case, Outcome, Repaired, fresh_start, repair, worde
 from .review import review, set_exam
 from .rewrite import apply
 from .runs import before_the_repair
+from .settings import NoKey
 from .snippets import answer_imports, code_blocks, imports
-from .store import PROGRAM, Store, now
+from .store import DOWN, HELD_UP, PROGRAM, Store, now
 from .tie import FINE as STANDS
 from .tie import WRONG, NoReply, reading
 from .tie import around as lines_near
@@ -43,6 +46,10 @@ ALREADY = "already broken"
 CALLS_FIT, SOME_READ, NOT_READ = "imports exist and calls fit", "imports exist, some calls not checked", "imports exist, calls not checked"
 READY = ("repaired", "taken back")  # these wait for a person's decision. Taken back: it broke, no repair passed the test, and the message says just that
 STILL = "still broken"  # an earlier release broke it, and it has no repair yet
+
+
+class HeldUp(Exception):
+    """The model or the lab was down, so there is nothing new to write. What was known before stays as it was."""
 
 
 @dataclass
@@ -378,6 +385,8 @@ async def _mend(store: Store, answer: dict, detail: dict, release: Release, know
             row["proof"]["lessons"] = given
     else:
         row = await _mend_code(store, answer, detail, release, known, watch, use_agent, note)
+    if row["proof"].get("why") in DOWN and store.one(f"select 1 from repairs r where answer=? and after_release=? and not {HELD_UP}", answer["id"], release.after.version):
+        raise HeldUp(row["reason"])
     if scores := await asyncio.to_thread(evals.score, answer, row, release.after if answer["check_kind"] == "pages" else None):
         row["proof"]["evals"] = scores
     if note:
@@ -475,7 +484,9 @@ async def _mend_code(store: Store, answer: dict, detail: dict, release: Release,
         try:
             out = await _repair_and_review(case, answer)
         except LabDown as down:
-            row["reason"] = f"The test lab was down, so nothing could be tested: {str(down)[:200]}"
+            row |= {"reason": f"The test lab was down, so nothing could be tested: {str(down)[:200]}", "proof": {"why": "lab"}}
+        except NoKey as missing:
+            row |= {"reason": f"The AI model could not be reached: {failure(missing)}.", "proof": {"why": "no model"}}
         else:
             row |= {"method": "agent", "steps": [*row["steps"], *out.steps]}
             if isinstance(out.result, Repaired) and out.proof:
@@ -487,6 +498,8 @@ async def _mend_code(store: Store, answer: dict, detail: dict, release: Release,
             else:
                 row["proof"] = {"need": out.need and out.need.model_dump(), "seconds": out.seconds, "tokens": out.tokens}
                 row["reason"] = out.result.reason + (f" {version} refuses: {'; '.join(fails[:2])}." if fails else "") + (f" What to tell them instead: {out.result.instead}" if getattr(out.result, "instead", "") else "")
+                if out.result.reason == STOPPED[ModelConnectionError]:
+                    row["proof"]["why"], row["reason"] = "no model", "The model provider kept dropping the connection."
                 if out.result.reason not in STOPPED.values():  # it looked and found no way. One that merely stopped waits for another try
                     row |= {"status": "taken back", "message": withdrawn(package, version, gone, on, again, fails, answer["question"], after)}
                     row["proof"] |= {"kind": "imports", "release": version, "imports": [], "taken_back": True}
@@ -558,7 +571,7 @@ def _keep(store: Store, answer: dict, release: Release, row: dict, lines_gone: b
     )  # fmt: skip
     kept = store.one("select id, approval from repairs where answer=? and after_release=? and round=?", answer["id"], version, round)
     if kept["approval"] == "waiting":  # else a person decided meanwhile, and nothing was written
-        if not same_as:
+        if not same_as and row["proof"].get("why") not in DOWN:  # those are named once, all together
             store.event("repair", f"{row['status']} by {row['method']}; {choice.action}: {choice.reason}", answer["id"])
         if choice.action == TELL and answer["source"] == "file":
             one_letter(store, answer["person"], version)

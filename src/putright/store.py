@@ -56,6 +56,9 @@ create table if not exists before_approval(repair integer primary key references
 CAN_BE_TAKEN_BACK = """before_approval b join repairs r on r.id=b.repair join answers a on a.id=r.answer left join deliveries d on d.repair=r.id
   where r.approval='approved' and (a.source='file' and d.collected is null or a.source!='file' and d.id is null and json_extract(r.proof, '$.still_true'))
     and r.after_release=(select value from settings where key='release') and not exists (select 1 from repairs later where later.answer=r.answer and later.id>r.id)"""
+# A result that says nothing about the answer, because the model or the lab was down. The answer still waits for its repair
+DOWN = ("no model", "lab")
+HELD_UP = f"(r.approval='waiting' and r.status='needs a person' and coalesce(json_extract(r.proof, '$.why'), '') in {DOWN})"
 INDEXES = """
 create index if not exists results_answer on results(answer, release);
 create index if not exists questions_answer on questions(answer);

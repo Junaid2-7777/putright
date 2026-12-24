@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 
 from . import watch
 from .engine import (
+    HeldUp,
     Release,
     alike,
     compare_ahead,
@@ -29,7 +30,7 @@ from .pace import URGENT
 from .pages import service
 from .questions import start_question
 from .shared import Shared, Text
-from .store import today
+from .store import HELD_UP, today
 from .twins import grouped
 from .watch import NoPage, look
 
@@ -124,7 +125,7 @@ async def run_release(here: Shared, old: str, new: str, retested: bool = False) 
         async def one(same: list[dict]) -> None:
             """An answer that broke, and the others like it."""
             async with here.repairing:
-                same = [r for r in same if not store.one("select 1 from repairs where answer=? and after_release=?", r["id"], new)]  # a person may have written the answer themselves while this one waited its turn
+                same = [r for r in same if not store.one(f"select 1 from repairs r where answer=? and after_release=? and not {HELD_UP}", r["id"], new)]  # a person may have written the answer themselves while this one waited its turn
                 if not same:
                     return
                 row, notes = same[0], [here.note_left(r["id"]) for r in same]
@@ -148,12 +149,21 @@ async def run_release(here: Shared, old: str, new: str, retested: bool = False) 
 
         groups = await asyncio.to_thread(grouped, broken, lambda row: alike(store, row, details[row["id"]], when(row), here.note_left(row["id"])[1]))
         for result in await asyncio.gather(*(one(same) for same in groups), return_exceptions=True):
-            if isinstance(result, BaseException):
+            if isinstance(result, BaseException) and not isinstance(result, HeldUp):
                 store.event("error", f"{type(result).__name__}: {str(result)[:200]}")
+        say_what_was_down(here, new)
     except Exception as error:
         store.event("error", f"The re-test stopped: {type(error).__name__}: {str(error)[:200]}")
     finally:
         next_job(here)
+
+
+def say_what_was_down(here: Shared, version: str) -> None:
+    """One sentence for all answers that got no repair because the model or the lab could not be reached."""
+    held = here.store.rows(f"select r.reason from repairs r join answers a on a.id=r.answer where a.status='broken' and r.after_release=? and {HELD_UP}", version)
+    if held:
+        one, why = len(held) == 1, " ".join(sorted({r["reason"] for r in held}))
+        here.store.event("error", f"{len(held)} {'answer has' if one else 'answers have'} no repair yet. {why} Press Carry on to take {'it' if one else 'them'} up again.")
 
 
 def in_turn(broken: list[dict], gone: dict[str, list], known: dict) -> list[dict]:
@@ -200,9 +210,8 @@ def ask_again(here: Shared) -> int:
 def take_up(here: Shared) -> None:
     """What people had asked for when the program was stopped: repairs that were sent back, and reports."""
     store, version, left = here.store, here.store.get("release"), here.unfinished()
-    for note in store.rows("select key, value from settings where key like 'again %' and value!=''"):
-        if found := here.waiting_repair(int(note["key"].split()[1])):
-            start_again(here, found, note["value"])
+    for found, note in notes_left(here):
+        start_again(here, found, note)
     in_use = {"version": version} if here.about.pages else {}
     reports = {note["key"].split(" ", 1)[1]: Report(**json.loads(note["value"]) | in_use) for note in store.rows("select key, value from settings where key like 'report %' and value!=''")}
     for b in left:
@@ -213,6 +222,12 @@ def take_up(here: Shared) -> None:
             store.put(f"report {key}", "")  # its test was over, and what came of it is on the desk
         elif row := store.one("select * from answers where id=?", key):
             start_report(here, row, body)
+
+
+def notes_left(here: Shared) -> list[tuple[dict, str]]:
+    """Repairs that a person sent back and the agent has not finished, each with what they wrote."""
+    left = here.store.rows("select key, value from settings where key like 'again %' and value!=''")
+    return [(found, note["value"]) for note in left if (found := here.waiting_repair(int(note["key"].split()[1])))]
 
 
 def start_report(here: Shared, row: dict, body: Report) -> None:
@@ -229,6 +244,9 @@ async def run_report(here: Shared, row: dict, body: Report) -> None:
             await asyncio.gather(asyncio.to_thread(before.ready), asyncio.to_thread(after.ready))
             await reported(here.store, row, body.note, Release(before, after, here.releases[body.version], today()), here.work["steps"].setdefault(row["id"], []).append)
             here.mind_who_stays(row["id"])
+        say_what_was_down(here, body.version)
+    except HeldUp as why:
+        here.store.event("error", f"A report could not be looked into. {why}", row["id"])
     except Exception as error:
         here.store.event("error", f"A report could not be handled: {type(error).__name__}: {str(error)[:200]}", row["id"])
     finally:
@@ -260,6 +278,8 @@ async def run_again(here: Shared, found: dict, note: str) -> None:
                 await asyncio.to_thread(pass_on, here.store, made, [here.store.one("select * from answers where id=?", i) for i in others], when)
             here.mind_who_stays(found["answer"])
             here.store.put(f"again {found['id']}", "")
+    except HeldUp as why:  # the note stays as well, so nobody has to write it again
+        here.store.event("error", f"The second try has to wait. {why} Press Carry on to try again with your note.", found["answer"])
     except Exception as error:
         here.store.event("error", f"The second try stopped: {type(error).__name__}: {str(error)[:200]}", found["answer"])
     finally:
