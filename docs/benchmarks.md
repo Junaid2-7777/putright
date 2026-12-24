@@ -93,6 +93,8 @@ Then why keep plain code? One false answer, a date turned round, got past the se
 
 **Old answers.** It read 13 of 20 as expected and left the other 7 unsettled. Of the 3 that were wrong it caught 1. It called no right answer wrong. After the pages had changed, 15 of 20 were as written down.
 
+**Later runs on the same cases,** *seen* by then: 15 of 16 questions, 25 of 26 outcomes and 17 of 20 old answers. On Docker's pages, where all tuning was done, it was 14 of 14, 24 of 24 and 21 of 24. [`pages-cloudflare-workers.json`](../evidence/pages-cloudflare-workers.json), [`past-cloudflare-workers.json`](../evidence/past-cloudflare-workers.json), [`pages-docker-hub.json`](../evidence/pages-docker-hub.json), [`past-docker-hub.json`](../evidence/past-docker-hub.json)
+
 [`pages-cloudflare-workers-first.json`](../evidence/pages-cloudflare-workers-first.json), [`past-cloudflare-workers-first.json`](../evidence/past-cloudflare-workers-first.json) · `uv run python scripts/measure_pages.py cloudflare-workers` (needs a model key)
 
 ## 5. Code repaired by lookup
@@ -126,7 +128,7 @@ A class can move and change its arguments in the same release. Then the correcte
 
 Most accepted calls (582) raised some error, because a stand-in value is no real key or model. So what counts is what the error is about.
 
-**How much it can see.** Below 642 repaired imports stand 1,567 calls: 1,141 fit, 91 are refused and 335 could not be asked, for example because a function takes any argument. 86 of the 91 were wrong before the release as well.
+**How much it can see.** In 642 answers that were repaired by their imports alone stand 1,567 calls: 1,141 fit, 91 are refused and 335 could not be asked, for example because a function takes any argument. 86 of the 91 were wrong before the release as well.
 
 [`calls-control.json`](../evidence/calls-control.json), [`calls-compared.json`](../evidence/calls-compared.json). Repeating it needs the texts of public threads, which are not in this repository.
 
@@ -203,11 +205,11 @@ Counted from the traces of the recorded run: requests, tokens and seconds for ea
 | Past answers | 1,179 | 598 |
 | Broken by a later release | **271**, given to 174 people | **462**, given to 315 people |
 
-"Broken" means that the code imports a name the release removed. Another 131 of the 598 had failed before that release.
+"Broken" means that the code imports a name the release removed. Another 131 of the 598 had failed before that release. Imports alone miss a few: of 686 answers whose imports survived LlamaIndex 0.13.0, 5 hold a call that this release broke. And not every release breaks something: LlamaIndex 0.12.0 and LangChain 0.2.0 and 0.3.0 broke none of these answers.
 
 What these numbers do not say: we do not know who still used an old answer, and we do not claim that anybody was harmed. Only 54 of the 733 broken answers stood in a thread that was still open on the day of the release. For LangChain none did, and the bot's last answer there in our collection is from January 2025, almost nine months before 1.0.0. By Putright's own rules 75 of the 733 would lead to a letter, none of them about LangChain. The others are corrected quietly, so that the bot stops repeating them.
 
-[`langchain-1.0.0.json`](../evidence/langchain-1.0.0.json), [`went-back.json`](../evidence/went-back.json), [`langchain-went-back.json`](../evidence/langchain-went-back.json) · `uv run putright replay --package langchain --before 0.3.27 --after 1.0.0 --answers data/langchain.jsonl --given-before 2025-10-17` (Docker, no key)
+[`langchain-1.0.0.json`](../evidence/langchain-1.0.0.json), [`went-back.json`](../evidence/went-back.json), [`langchain-went-back.json`](../evidence/langchain-went-back.json), [`calls-history.json`](../evidence/calls-history.json) and the files `replay-*` and `langchain-*` · `uv run putright replay --package langchain --before 0.3.27 --after 1.0.0 --answers data/langchain.jsonl --given-before 2025-10-17` (Docker, no key)
 
 **Answers about prices and limits.** 280 public answers by staff (144), other users (125) and bots (11). An AI agent looked up what the page said on the day of the answer, and what it says now.
 
@@ -224,6 +226,18 @@ What these numbers do not say: we do not know who still used an old answer, and 
 [`public-answers.json`](../evidence/public-answers.json) and the five `real-answers` files of section 3
 
 **How often a page changes.** Between 24 December 2024 and 24 December 2026 Cloudflare's two pages on Workers limits and prices changed a statement with an amount 38 times, and in 13 of them a number was replaced. For Docker's pages on usage and subscriptions it was 29 times, with 4 replaced. In the other cases a sentence came, went or was reworded. [`how-often.json`](../evidence/how-often.json)
+
+## The other files
+
+Results that no section above quotes:
+
+| File in [`evidence/`](../evidence/) | What it holds |
+|---|---|
+| [`fact-attacks-first.json`](../evidence/fact-attacks-first.json) | What the gate said to each answer of the first blind set at the first run |
+| [`gate-attacks.json`](../evidence/gate-attacks.json) | The attacks on the code gate before the last nine were added |
+| [`lookup-dev.json`](../evidence/lookup-dev.json), [`langchain-lookup-dev.json`](../evidence/langchain-lookup-dev.json), [`repaired-by-lookup.json`](../evidence/repaired-by-lookup.json) | Repair by lookup on the answers we had used while building, and on all together |
+| `live-run-*.json` | Five runs of the web app over a whole release, with the end of each answer. The [first](../evidence/live-run-langchain-1.0.0-first.json) and the [second](../evidence/live-run-langchain-1.0.0.json) on LangChain show the stricter gate at work |
+| [`second-model-check.json`](../evidence/second-model-check.json), [`branching.json`](../evidence/branching.json), [`future-agi-scores.json`](../evidence/future-agi-scores.json), [`traces-no-opinion.json`](../evidence/traces-no-opinion.json) | Four small trials. [Details](details.md#experiments-including-the-ones-that-failed) says what came of them |
 
 ## Not measured
 
