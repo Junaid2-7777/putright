@@ -127,12 +127,12 @@ const mark = (nodes, is) => { for (const n of nodes) if ((n.getAttribute('aria-c
 
 /* The queue */
 const told = r => r.source !== 'history' && r.action === 'tell' && ready(r) && !r.blocked
-const bulk = r => r.method === 'lookup' && r.action === 'correct quietly' && !r.blocked
+const bulk = r => r.together
 const going = id => data.work.running || data.work.again.includes(id) || id in data.work.steps
 const title = q => q.split('\n')[0].replace(/\[(question|bug|documentation|feature request)\]:?\s*/i, '').trim() || 'No title'
 function outcome(r) {
   if (r.approval === 'declined') return `${r.method === 'none' ? 'Closed' : 'Declined'}. Nothing was sent or changed`
-  if (!r.sent) return `${did(r)}. ${r.action === 'tell' && r.source === 'history' ? 'Not sent: this person is from public history' : 'Nobody was messaged'}`
+  if (!r.sent) return `${did(r)}${r.decided_by === 'Putright' ? ' by Putright itself' : ''}. ${r.action === 'tell' && r.source === 'history' ? 'Not sent: this person is from public history' : 'Nobody was messaged'}`
   if (r.source === 'file' && data.recorded) return r.seen ? 'Approved. You have read it as this person' : 'Approved. Your helpdesk or your bot can send it now'
   if (r.source === 'file') return r.collected ? 'Approved, and collected for sending' : r.collected === '' ? 'Approved for sending' : 'Approved. Neither your bot nor a download has collected it yet'
   return r.seen ? 'Sent, and the person has seen it' : 'Sent. The person has not opened the page yet'
@@ -151,8 +151,8 @@ function drawQueue() {
     ['work', 'In work', 'The agent is working on these.', work.filter(r => r.live)],
     ['person', 'Needs a person', 'No repair could be proven for these.', [...wait.filter(r => !ready(r)), ...work.filter(r => !r.live)]],
     ['read', 'To read', 'No line on the page settles these. Say whether they are right.', data.to_read.map(r => ({...r, text: r.partly ? 'Names an amount that no line settles' : 'Putright could not settle it'}))],
-    ['quiet', 'Quiet', 'The conversation is over or the answer still holds, so nobody is messaged. Only the stored answer changes.', fixed.filter(r => !told(r) && !bulk(r))],
-    ['quick', 'By lookup', 'Repaired by lookup, with no AI. Nobody is messaged.', quick],
+    ['quiet', 'Look first', 'Nobody is messaged, but something about each of these needs your eyes.', fixed.filter(r => !told(r) && !bulk(r)).map(r => ({...r, text: r.flags?.[0] || r.text}))],
+    ['quick', 'Quiet', 'Nobody is messaged, and nothing stands out. Look through them, then approve them together.', quick],
     ['done', 'Done', '', data.repairs.filter(r => r.approval !== 'waiting').map(r => ({...r, text: outcome(r)}))],
   ]
   const waits = list.slice(0, 6)
@@ -241,7 +241,7 @@ function draw(a, live) {
       news.append(el('p', 'note', `${a.source === 'live' ? 'The visitor' : a.person} still has the old answer${/broken/.test(a.status) ? ', and it stays marked as broken' : ''}.`))
       if (a.repairs.at(-1).id === r.id && !r.blocked && a.check_data?.by_hand !== data.release) row.append(undo(r, news))
     }
-    if (r.approval === 'approved' && a.source === 'file' && r.kept && !r.collected && r.after_release === data.release && a.repairs.at(-1).id === r.id && !data.work.running.startsWith('Re-testing')) row.append(undo(r, news))
+    if (r.undo && !r.collected && !data.work.running.startsWith('Re-testing')) row.append(undo(r, news))
     if (data.recorded && !data.forgets && sent && r.approval === 'approved') { const see = el('a', '', `Read it as ${a.person}`); see.href = '/read?as=' + encodeURIComponent(a.person); row.append(see) }
     row.prepend(...nextButton()); if (row.children.length) news.append(row)
   }
@@ -604,7 +604,7 @@ $('unread').lastChild.onclick = async event => {
 }
 $('bulk').lastChild.onclick = async event => {
   event.target.disabled = true; $('problem').textContent = ''
-  try { await send('/api/approve-quiet'); shown = ''; await refresh() } catch (e) { $('problem').textContent = e.message }
+  try { await send('/api/approve-quiet', {repairs: data.repairs.filter(bulk).map(r => r.id)}); shown = ''; await refresh() } catch (e) { $('problem').textContent = e.message }
   event.target.disabled = false
 }
 roam($('cells'), '.cell', true)

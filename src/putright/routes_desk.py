@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from . import levels
 from .by_person import check, doubts, warning
 from .edited import answer as answer_within
 from .engine import Release, doubted_by_hand, read_by_hand, written_by_hand
@@ -29,6 +30,10 @@ from .work import ask_again, carry_on, look_now, new_release, read_new_ones, sta
 
 class Version(BaseModel):
     version: str
+
+
+class Together(BaseModel):
+    repairs: list[int] | None = Field(default=None, max_length=10_000)
 
 
 class SentBack(BaseModel):
@@ -98,8 +103,9 @@ def routes(here: Shared) -> APIRouter:
             found["person"] = "Somebody"  # a bot may know people by a name or an address
         found["check_data"] = json.loads(found["check_data"])
         found["results"] = store.rows("select release,verdict,detail,at from results where answer=? order by id", answer_id)
+        free = store.undoable()
         now_on = {"now_on": found["release"], "mended": found["original_body"] is not None}
-        found["repairs"] = [r | {"proof": json.loads(r["proof"]), "steps": json.loads(r["steps"]), "blocked": here.too_late(r | now_on)} for r in store.rows("select r.*, d.seen, case when d.send then d.sent end as sent, d.collected, exists (select 1 from before_approval b where b.repair=r.id) as kept from repairs r left join deliveries d on d.repair=r.id where r.answer=? order by r.id", answer_id)]
+        found["repairs"] = [r | {"proof": json.loads(r["proof"]), "steps": json.loads(r["steps"]), "blocked": here.too_late(r | now_on), "undo": r["id"] in free, "flags": levels.flags_of(store, r["id"]).get(r["id"], [])} for r in store.rows("select r.*, d.seen, case when d.send then d.sent end as sent, d.collected, exists (select 1 from before_approval b where b.repair=r.id) as kept from repairs r left join deliveries d on d.repair=r.id where r.answer=? order by r.id", answer_id)]
         return found
 
     @api.get("/api/twins/{repair_id}")
@@ -203,14 +209,16 @@ def routes(here: Shared) -> APIRouter:
             raise HTTPException(400, str(error)) from error
 
     @api.post("/api/approve-quiet")
-    def approve_quiet() -> dict:
-        """Approve in one go the corrections that message nobody and used no AI. Everything else is decided one at a time."""
+    def approve_quiet(body: Together | None = None) -> dict:
+        """Approve in one go the corrections that message nobody and have nothing a person should look at first. Everything else is decided one at a time.
+        repairs: the cards that the person has seen. One that has come since waits for the next time."""
         not_while_testing()
-        ready, done = [r for r in store.rows("select id, answer from repairs where approval='waiting' and status='repaired' and method='lookup' and action='correct quietly'") if r["answer"] not in work["again"]], 0
-        for row in ready:
-            if not here.too_late(here.one_repair(row["id"])):  # asked one by one, because each approval may overtake another
-                store.approve(row["id"])
-                done += 1
+        done, seen = 0, body.repairs if body else None
+        for card in [c for c in here.one_of_each(here.repairs_shown())[0] if c["together"] and (seen is None or c["id"] in seen)]:
+            same = store.twins(card["id"])
+            if not any(r["answer"] in work["again"] or here.too_late(r) for r in same):  # asked one by one, because each approval may overtake another
+                store.approve_all([(r["id"], None) for r in same])
+                done += len(same)
         return {"approved": done}
 
     @api.post("/api/again/{repair_id}", dependencies=live)

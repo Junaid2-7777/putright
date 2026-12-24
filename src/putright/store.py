@@ -15,18 +15,21 @@ from . import outbox as taken
 from .decide import QUIET
 from .edited import moved, signed
 
+CLOSED_ITSELF = "Putright confirmed an answer by itself. What was checked in it still stands, so nothing changed and nobody was messaged."
 STAYS = "This person said they stay on the old release."  # the same words as in decide.py
+PROGRAM = "Putright"  # stands where the name of a person would, for what the program decided itself
 OVERTAKEN = "overtaken"  # a repair that nobody had decided on when a newer version came. It stays in the history
 CHANGES = ("body", "release", "status", "check_kind", "check_data", "original_body", "original_release")  # what an approval changes in an answer
 
 # round: 1, and one more each time a person writes an answer of their own after a decision about the same version
 # same_as: the repair this one is a copy of, for another person who had got the same answer. alike: a key of all that it was made from
+# decided_by: who approved or declined it, if they gave a name
 REPAIRS = """
   id integer primary key, answer text not null references answers(id), before_release text not null, after_release text not null,
   method text not null, status text not null, code text not null default '', message text not null default '', reason text not null default '',
   proof text not null default '{}', steps text not null default '[]', action text not null default '', action_reason text not null default '',
   approval text not null default 'waiting', at text not null, round integer not null default 1,
-  same_as integer, alike text not null default '', unique(answer, after_release, round)"""
+  same_as integer, alike text not null default '', decided_by text not null default '', unique(answer, after_release, round)"""
 SCHEMA = f"""
 create table if not exists answers(
   id text primary key, source text not null, person text not null, question text not null, body text not null, answered text not null,
@@ -45,8 +48,13 @@ create table if not exists questions(
 create table if not exists readings(key text primary key, answer text not null, found text not null);
 create table if not exists before_approval(repair integer primary key references repairs(id), kept text not null);
 """
+# An approval that nobody has acted on yet
+CAN_BE_TAKEN_BACK = """before_approval b join repairs r on r.id=b.repair join answers a on a.id=r.answer left join deliveries d on d.repair=r.id
+  where r.approval='approved' and (a.source='file' and d.collected is null or a.source!='file' and d.id is null and json_extract(r.proof, '$.still_true'))
+    and r.after_release=(select value from settings where key='release') and not exists (select 1 from repairs later where later.answer=r.answer and later.id>r.id)"""
 INDEXES = """
 create index if not exists results_answer on results(answer, release);
+create index if not exists questions_answer on questions(answer);
 create index if not exists repairs_same_as on repairs(same_as);
 create index if not exists repairs_alike on repairs(alike) where alike!='';
 """
@@ -97,6 +105,8 @@ class Store:
             with self.db:
                 self.db.execute("alter table repairs add column same_as integer")
                 self.db.execute("alter table repairs add column alike text not null default ''")
+        if "decided_by" not in {c["name"] for c in self.db.execute("pragma table_info(repairs)")}:
+            self.db.execute("alter table repairs add column decided_by text not null default ''")
         self.db.executescript(INDEXES)  # after the columns of an old ledger are there
         if "send" not in {c["name"] for c in self.db.execute("pragma table_info(deliveries)")}:
             with self.db:
@@ -144,16 +154,17 @@ class Store:
     def approve(self, repair: int, message: str | None = None) -> dict:
         return self.approve_all([(repair, message)])[0]
 
-    def approve_all(self, letters: list[tuple[int, str | None]]) -> list[dict]:
-        """One decision about a repair and its twins, each with the words of its own letter, or None if nobody changed them. All of it happens, or nothing."""
+    def approve_all(self, letters: list[tuple[int, str | None]], by: str = "", told: bool = True) -> list[dict]:
+        """One decision about a repair and its twins, each with the words of its own letter, or None if nobody changed them. All of it happens, or nothing. by: who decided. told: whether the log names it."""
         with self.lock, self.db:
-            done = [self._approve(repair, message) for repair, message in letters]
-            if said := [(r["answer"], text) for r, text in done if text]:
+            done = [self._approve(repair, message, by) for repair, message in letters]
+            if told and (said := [(r["answer"], text) for r, text in done if text]):
                 many = f" It holds for {len(said)} answers with the same words." if len(said) > 1 else ""
-                self.db.execute("insert into events(at,kind,answer,text) values(?,?,?,?)", (now(), "approved", *(said[0][0], said[0][1] + many)))
+                kind, text = ("confirmed", CLOSED_ITSELF) if by == PROGRAM else ("approved", said[0][1])
+                self.db.execute("insert into events(at,kind,answer,text) values(?,?,?,?)", (now(), kind, said[0][0], text + many))
             return [r for r, _ in done]
 
-    def _approve(self, repair: int, message: str | None) -> tuple[dict, str]:
+    def _approve(self, repair: int, message: str | None, by: str) -> tuple[dict, str]:
         """The only way anything reaches a person or a bot. One delivery per repair, however often the button is pressed. send says whether a person gets the letter, or only the bot learns of it.
         Returns the repair, and what to write down about it. Nothing if it was decided before."""
         row = self.db.execute("select r.*, a.person, a.source, a.stays_on_old, a.release as now_on, a.original_body is not null as mended from repairs r join answers a on a.id=r.answer where r.id=?", (repair,)).fetchone()
@@ -178,7 +189,7 @@ class Store:
             text, proof["edited"] = signed(text), True
         stood = dict(self.db.execute(f"select {', '.join(CHANGES)} from answers where id=?", (row["answer"],)).fetchone())
         self.db.execute("insert or replace into before_approval values(?,?)", (repair, json.dumps({"answer": stood, "repair": {k: row[k] for k in ("message", "proof", "action", "action_reason")}})))
-        self.db.execute("update repairs set approval='approved', message=?, proof=? where id=?", (text, json.dumps(proof), repair))
+        self.db.execute("update repairs set approval='approved', message=?, proof=?, decided_by=? where id=?", (text, json.dumps(proof), by, repair))
         self.db.execute("update answers set status='corrected', original_body=coalesce(original_body, body), original_release=coalesce(original_release, release), body=?, release=? where id=?", (text, row["after_release"], row["answer"]))
         # The proof becomes the answer's new check, so the next release tests the correction and not the answer it replaced.
         if "check" in proof:
@@ -206,7 +217,8 @@ class Store:
           where (r.id=? or r.same_as=?) and r.approval=? and r.after_release=? order by r.id!=?, r.id""", this["first"], this["first"], this["approval"], this["after_release"], repair)  # fmt: skip
 
     def take_back(self, *repairs: int) -> int:
-        """After an approval by mistake, as long as neither the bot nor the file has taken the message along. A visitor of our own page may have read it, so theirs stays. Returns how many could be undone."""
+        """After an approval by mistake, as long as neither the bot nor the file has taken the message along. A visitor of our own page may have read it, so theirs stays, unless it only confirmed
+        what they had read before. Returns how many could be undone."""
         with self.lock, self.db:
             done = [answer for repair in repairs if (answer := self._take_back(repair))]
             if done:
@@ -215,22 +227,25 @@ class Store:
 
     def _take_back(self, repair: int) -> str:
         """The answer that stands as it did before, or nothing."""
-        row = self.db.execute("""select b.kept, r.answer from before_approval b join repairs r on r.id=b.repair join answers a on a.id=r.answer left join deliveries d on d.repair=r.id
-          where r.id=? and r.approval='approved' and a.source='file' and d.collected is null and r.after_release=(select value from settings where key='release')
-            and not exists (select 1 from repairs later where later.answer=r.answer and later.id>r.id)""", (repair,)).fetchone()  # fmt: skip
+        row = self.db.execute(f"select b.kept, r.answer from {CAN_BE_TAKEN_BACK} and r.id=?", (repair,)).fetchone()
         if row is None:
             return ""
         kept = json.loads(row["kept"])
         self.db.execute(f"update answers set {', '.join(f'{k}=?' for k in CHANGES)} where id=?", (*(kept["answer"][k] for k in CHANGES), row["answer"]))
-        self.db.execute("update repairs set approval='waiting', message=?, proof=?, action=?, action_reason=? where id=?", (*(kept["repair"][k] for k in ("message", "proof", "action", "action_reason")), repair))
+        proof = json.dumps(json.loads(kept["repair"]["proof"]) | {"undone": True})  # so it is not approved with many others the next time
+        self.db.execute("update repairs set approval='waiting', message=?, proof=?, action=?, action_reason=?, decided_by='' where id=?", (kept["repair"]["message"], proof, kept["repair"]["action"], kept["repair"]["action_reason"], repair))
         self.db.execute("delete from deliveries where repair=?", (repair,))
         self.db.execute("delete from before_approval where repair=?", (repair,))
         return row["answer"]
 
+    def undoable(self) -> set[int]:
+        """The approvals that can still be undone."""
+        return {r["id"] for r in self.rows(f"select r.id from {CAN_BE_TAKEN_BACK}")}
+
     def wait_again(self, repair: int) -> bool:
         """After a decline by mistake. Only the last thing that happened to an answer can wait again, and a person may have read the answer and called it right since."""
         with self.lock, self.db:
-            return self.db.execute("update repairs set approval='waiting' where id=? and approval='declined' and method!='none' and not exists (select 1 from repairs later where later.answer=repairs.answer and later.id>repairs.id) and not exists (select 1 from answers a where a.id=repairs.answer and json_extract(a.check_data, '$.by_hand')=(select value from settings where key='release'))", (repair,)).rowcount == 1
+            return self.db.execute("update repairs set approval='waiting', decided_by='' where id=? and approval='declined' and method!='none' and not exists (select 1 from repairs later where later.answer=repairs.answer and later.id>repairs.id) and not exists (select 1 from answers a where a.id=repairs.answer and json_extract(a.check_data, '$.by_hand')=(select value from settings where key='release'))", (repair,)).rowcount == 1
 
     def next_version(self, old: str, new: str, later: list[str], still_right: list[int]) -> int:
         """The re-test on a new version is over. later: the versions after it. A person's report may have led to a repair for one of those.

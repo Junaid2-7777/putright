@@ -1,0 +1,69 @@
+"""How much of a person's attention a finished repair needs. No model decides this.
+
+1. An answer that was only confirmed closes itself. Nothing changes, nobody is messaged, and a person can undo it.
+2. A correction that messages nobody can be approved together with others like it.
+3. What a customer will read needs a click of its own, or one for all who got the same answer. So does everything with a flag, and an answer that is taken back, because the bot has none then."""
+from __future__ import annotations
+
+import json
+import re
+
+from .decide import QUIET, TELL
+from .store import Store
+
+ALONE, TOGETHER, BY_ITSELF = "alone", "together", "by itself"
+PASS = 0.7
+NOTHING = re.compile(r"(?:none|no|nothing|n/?a|no (?:problems?|issues?|contradictions?|objections?)|(?:the )?answer is (?:fully )?supported)?\W*", re.I)
+
+
+def _figures(jump: object) -> str:
+    """The figure before and after, however the check wrote them down."""
+    values = list(jump.values()) if isinstance(jump, dict) else list(jump) if isinstance(jump, (list, tuple)) else [jump]
+    return " to ".join(str(v) for v in values[:2]) if jump is not True else ""
+
+
+def flags(proof: dict, check: dict, objected: bool = False) -> list[str]:
+    """What a person should look at before this is approved, in plain words. check: what is known about the answer that was repaired. objected: the customer says that something is wrong."""
+    found, marks, review = [], proof.get("marks") or {}, proof.get("review") or {}
+    if jump := proof.get("jump"):
+        found.append(f"A figure on the page changed by a lot{': ' + told if (told := _figures(jump)) else ''}. Look whether the page is right.")
+    if proof.get("harm") or check.get("harm"):
+        found.append("The page points the other way about something that can do harm, such as money, a refund, deletion or security.")
+    if fails := proof.get("fails"):
+        found.append(f"The new code still holds a call that fails: {fails if isinstance(fails, str) else '; '.join(map(str, fails[:3]))}.")
+    remarks = [marks.get("problem"), marks.get("contradiction"), review.get("missing")]
+    if remark := " ".join(x.strip() for x in remarks if x and not NOTHING.fullmatch(x.strip())):
+        found.append(f"The second model remarked: {remark}")
+    elif marks and not (marks.get("supported") and marks.get("answers_it")) or review and review.get("does_the_job") != "yes":
+        found.append("The second model did not fully agree.")
+    if low := [e["name"].replace("_", " ") for e in proof.get("evals") or [] if e["name"] in ("groundedness", "rightly_taken_back", "stands_on_the_page") and e["score"] < PASS]:
+        found.append(f"A check of the finished text failed: {', '.join(low)}.")
+    if left := proof.get("unchecked"):
+        found.append(f"The answer also says something that no line of the page settles: {', '.join(map(str, left[:3]))}.")
+    if check.get("doubted") or proof.get("note"):
+        found.append("You had said that something is wrong with this answer.")
+    if objected:
+        found.append("The person who got this answer said that something is wrong with it.")
+    if proof.get("undone"):
+        found.append("You took an approval of this back.")
+    return found
+
+
+def flags_of(store: Store, repair: int = 0) -> dict[int, list[str]]:
+    """The flags of every repair that waits, or of one."""
+    found = store.rows("""select r.id, r.proof, a.check_data, exists (select 1 from repairs report where report.answer=a.id and report.method='none' and report.approval='waiting' and report.id!=r.id)
+        or exists (select 1 from questions q where q.answer=a.id and q.kind='objection' and q.state='open') as objected
+      from repairs r join answers a on a.id=r.answer where r.approval='waiting' and (r.id=? or ?=0)""", repair, repair)  # fmt: skip
+    return {r["id"]: flags(json.loads(r["proof"]), json.loads(r["check_data"]), bool(r["objected"])) for r in found}
+
+
+def level(status: str, action: str, still_true: bool, flagged: bool) -> str:
+    if status != "repaired" or action != QUIET or flagged:
+        return ALONE
+    return BY_ITSELF if still_true else TOGETHER
+
+
+def of_group(repairs: list[dict]) -> str:
+    """One click decides about all twins, so the one that needs most attention speaks for them. Each repair has a level."""
+    levels = {r["level"] for r in repairs}
+    return ALONE if ALONE in levels or any(r["action"] == TELL for r in repairs) else TOGETHER if TOGETHER in levels else BY_ITSELF

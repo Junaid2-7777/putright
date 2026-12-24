@@ -13,7 +13,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import date
 
-from . import by_person, evals, twins
+from . import by_person, evals, levels, twins
 from .by_person import plain
 from .calls import calls, compare, verdicts
 from .decide import QUIET, TELL, Decision, decide
@@ -29,7 +29,7 @@ from .review import review, set_exam
 from .rewrite import apply
 from .runs import before_the_repair
 from .snippets import answer_imports, code_blocks, imports
-from .store import Store, now
+from .store import PROGRAM, Store, now
 from .tie import FINE as STANDS
 from .tie import WRONG, NoReply, reading
 from .tie import around as lines_near
@@ -350,7 +350,8 @@ def repaired_before(store: Store, answer: dict, detail: dict, release: Release, 
 def pass_on(store: Store, made: dict, same: list[dict], release: Release) -> None:
     """The others who got the same answer get the same repair, each with the day of their own answer. The contact rules are asked for each of them. made: the repair."""
     theirs = store.one("select answered from answers where id=?", made["answer"])["answered"]
-    first = made["same_as"] or made["id"] if made["approval"] == "waiting" else None  # one that is decided already takes nobody else along: whoever is new gets a decision of their own
+    # What a person has decided already takes nobody else along: whoever is new gets a decision of their own
+    first = made["same_as"] or made["id"] if made["approval"] == "waiting" or made["decided_by"] == PROGRAM else None
     proof = {k: v for k, v in json.loads(made["proof"]).items() if k not in ("lines_gone", "edited")}
     written = made["message"]
     if made["approval"] == "approved" and (kept := store.one("select kept from before_approval where repair=?", made["id"])):
@@ -506,7 +507,17 @@ def _keep(store: Store, answer: dict, release: Release, row: dict, lines_gone: b
             store.event("repair", f"{row['status']} by {row['method']}; {choice.action}: {choice.reason}", answer["id"])
         if choice.action == TELL and answer["source"] == "file":
             one_letter(store, answer["person"], version)
+        if row["proof"].get("still_true") and levels.level(row["status"], choice.action, True, bool(levels.flags_of(store, kept["id"])[kept["id"]])) == levels.BY_ITSELF:
+            _confirm(store, kept["id"], answer["id"], told=not same_as)
     return row | {"id": kept["id"], "action": choice.action, "action_reason": choice.reason}
+
+
+def _confirm(store: Store, repair: int, answer: str, told: bool) -> None:
+    """Nothing about this answer changes, so no person has to say so. It is undone like any other approval, and then it waits for one. told: the log names it once for all twins."""
+    try:
+        store.approve_all([(repair, None)], by=PROGRAM, told=told)
+    except ValueError as why:  # a newer version was approved meanwhile
+        store.event("repair", f"This confirmation waits for a person. {why}", answer)
 
 
 def read_by_hand(store: Store, same: list[dict], version: str) -> None:
