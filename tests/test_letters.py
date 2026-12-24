@@ -111,9 +111,9 @@ def test_what_an_older_letter_says_the_page_said_is_no_quote_of_today(before):
 def test_the_letters_in_the_ledger_quote_their_proof():
     """They were written by three older versions, and a judge sees their scores."""
     ledger = sqlite3.connect(f"{(Path(__file__).parents[1] / 'data' / 'demo.db').as_uri()}?mode=ro", uri=True)
-    rows = [(message, json.loads(proof)) for message, proof in ledger.execute("select message, proof from repairs where status = 'repaired'")]
+    rows = [(message, code, json.loads(proof)) for message, code, proof in ledger.execute("select message, code, proof from repairs where status = 'repaired'")]
     ledger.close()
-    rows = [(message, "\n".join(x["text"] for x in proof["lines"]).lower()) for message, proof in rows if proof.get("lines")]
+    rows = [(message, "\n".join([*(x["text"] for x in proof["lines"]), code]).lower()) for message, code, proof in rows if proof.get("lines")]
     assert len(rows) > 10 and all(letters.quotes(message) and all(x.lower() in lines for x in letters.quotes(message)) for message, lines in rows)
 
 
