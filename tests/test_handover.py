@@ -77,7 +77,7 @@ def desk(folder, tmp_path, monkeypatch, asked):
 
     def start(on="", **more):
         monkeypatch.setitem(LIBRARIES, "exporter", from_pages(folder))
-        app = web.create(tmp_path / "a.db", library="exporter", **more)
+        app = web.create(tmp_path / "a.db", library="exporter", **{"begin": next(iter(LIBRARIES["exporter"].releases))} | more)
         if on:
             app.state.store.put("release", on)
         client = TestClient(app, headers={"x-desk-key": app.state.desk_key, "x-bot-key": app.state.bot_key})

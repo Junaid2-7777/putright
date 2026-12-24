@@ -39,9 +39,10 @@ HEADERS = {
 }
 
 
-def create(db: Path | str, history: bool = True, library: str = "llama-index", answers: Path | None = None, traces: Path = TRACES, look_every: float = 0, open_desk: bool = False, recorded: bool = False) -> FastAPI:
+def create(db: Path | str, history: bool = True, library: str = "llama-index", answers: Path | None = None, traces: Path = TRACES, look_every: float = 0, open_desk: bool = False, recorded: bool = False, begin: str = "") -> FastAPI:
     """open_desk: anyone may look at the desk, for a public demonstration. Deciding still needs the key.
-    recorded: a run that is over. Its corrections can be approved and read, and nothing that would ask a model can be started."""
+    recorded: a run that is over. Its corrections can be approved and read, and nothing that would ask a model can be started.
+    begin: the version a new ledger stands on. Without it, that is the newest one of a page and the first one of a library: see first_version()."""
     store = open_ledger(db, library)
 
     @asynccontextmanager
@@ -61,7 +62,7 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
     app = FastAPI(title="Putright", docs_url=None, redoc_url=None, openapi_url=None, lifespan=life)
     here = Shared(app, store, library, traces, open_desk, recorded)
     app.state.store, app.state.desk_key, app.state.bot_key = store, here.desk_key, here.bot_key
-    load_history(here, history)
+    load_history(here, history, begin)
     if answers:
         load_file(here, answers)
     guard(here)
@@ -81,14 +82,27 @@ def open_ledger(db: Path | str, library: str) -> Store:
     return store
 
 
-def load_history(here: Shared, history: bool) -> None:
-    """A new ledger begins with the first release, and with what the bot has said in public until the next one."""
-    store, releases, start = here.store, here.releases, next(iter(here.releases))
+def first_version(here: Shared, begin: str = "") -> str:
+    """Pages: the newest one we hold. Nobody may be told a limit of last year because the program was installed today, and past answers are held against the page of their own day in any case.
+    A library: the first release, so that its public history can be followed from there. begin: a version or its day, if somebody chose one."""
+    releases = here.releases
+    if begin:
+        named = begin if begin in releases else next((version for version, day in releases.items() if day == begin), "")
+        if not named:
+            raise SystemExit(f"{here.about.name} has no version {begin}. There are {', '.join(f'{version} ({day})' if here.about.pages else version for version, day in releases.items())}.")
+        return named
+    return list(releases)[-1 if here.about.pages else 0]
+
+
+def load_history(here: Shared, history: bool, begin: str = "") -> None:
+    """What a new ledger begins with: a version, and what the bot has said in public until the next one."""
+    store, releases = here.store, here.releases
     if store.get("release"):
         return
+    start = first_version(here, begin)
     years = [name for name in here.about.history if (ROOT / ".cache" / f"{name}.json").exists()]
     if history and years:
-        until = [*releases.values(), "9999"][1]  # everything the bot said before the next release
+        until = [*releases.values(), "9999"][list(releases).index(start) + 1]  # everything the bot said before the next release
         rows = [r for name in years for r in load(ROOT / "data" / f"{name}.jsonl") if r["date"] < until]
         threads = [t for name in years for t in json.loads((ROOT / ".cache" / f"{name}.json").read_text(encoding="utf-8"))]
         count = import_threads(store, rows, threads, start, date.fromisoformat(releases[start]))

@@ -78,6 +78,7 @@ def main() -> None:
     page.add_argument("--answers", type=Path, metavar="CSV", help="past answers to go over, from a helpdesk export: columns question, answer, date, and if you have them person and open")
     page.add_argument("--look-every", type=float, default=0, metavar="HOURS", help="read the live pages this often, and re-test by itself when they change. Nothing is sent without approval")
     page.add_argument("--open-desk", action="store_true", help="for a public demonstration: anyone may look at the desk, and only the key can decide")
+    page.add_argument("--from", dest="begin", default="", metavar="VERSION", help="the version a new ledger begins with, such as 2025.1.21, to watch the later ones arrive. Left out, it is the newest version of a page and the first release of a library")
     page.add_argument("--no-history", action="store_true", help="start with an empty ledger")
     show = commands.add_parser("demo", help="open a recorded run in your browser. Needs no key and no Docker")
     show.add_argument("--port", type=int, default=8017)
@@ -155,7 +156,9 @@ def main() -> None:
             args.library = args.pages.resolve().name
             LIBRARIES[args.library] = from_pages(args.pages)
         args.db = args.db or ROOT / f"putright-{args.library}.db"  # a ledger belongs to one library
-        app = create(args.db, history=not args.no_history, library=args.library, answers=args.answers, look_every=args.look_every, open_desk=args.open_desk)
+        app = create(args.db, history=not args.no_history, library=args.library, answers=args.answers, look_every=args.look_every, open_desk=args.open_desk, begin=args.begin)
+        if args.begin and (stands := app.state.store.get("release")) != args.begin and LIBRARIES[args.library].releases[stands] != args.begin:
+            print(f"This ledger stands on {stands} already, so --from {args.begin} changes nothing. A new one begins there: use another file with --db.")
         run(app, args.host, args.port, f"Questions  http://{args.host}:{args.port}/\nDesk       http://{args.host}:{args.port}/desk?key={app.state.desk_key}\nThe desk link is for the operator only.\nYour bot   POST http://{args.host}:{args.port}/api/answers with the header x-bot-key: {app.state.bot_key}")
 
     if args.command == "replay":

@@ -37,7 +37,7 @@ def loop(n: int) -> dict:
     shutil.rmtree(home, ignore_errors=True)
     shutil.copytree(PAGES, home / "docker-hub", ignore=lambda folder, names: [x for x in names if Path(folder) == PAGES and x not in ("2025.1.21", "service.json", "past-answers.csv")])
     log = (home / "server.log").open("w", encoding="utf-8")
-    server = subprocess.Popen([sys.executable, "-m", "putright.cli", "serve", "--port", str(PORT), "--pages", str(home / "docker-hub"), "--db", str(home / "ledger.db"), "--answers", str(home / "docker-hub" / "past-answers.csv")],
+    server = subprocess.Popen([sys.executable, "-m", "putright.cli", "serve", "--port", str(PORT), "--pages", str(home / "docker-hub"), "--db", str(home / "ledger.db"), "--from", "2025.1.21", "--answers", str(home / "docker-hub" / "past-answers.csv")],
                               cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, env=os.environ | {"PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8"})  # fmt: skip
     done = lambda name: steps.__setitem__(name, round(time.time() - began, 1))  # noqa: E731
     try:

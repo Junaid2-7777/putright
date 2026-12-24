@@ -479,7 +479,7 @@ def test_from_question_to_correction(monkeypatch, tmp_path, pages):
     monkeypatch.setattr(web, "start_tracing", lambda: "nowhere")
     calls = [("search", {"words": "free pulls"}), ("stated", FREE), ("stated", {"answer": "The Free plan allows 200 pulls per 6 hours.", "because": [1], "changed": "It was 40 pulls per hour."})]
     script(monkeypatch, *calls, marks=Marks(supported=True, answers_it=True))
-    with TestClient(web.create(tmp_path / "ledger.db", library="docker-hub"), client=("127.0.0.1", 5000)) as client:
+    with TestClient(web.create(tmp_path / "ledger.db", library="docker-hub", begin="2025.5.1"), client=("127.0.0.1", 5000)) as client:
         client.headers["x-desk-key"] = client.app.state.desk_key
 
         def until(ready):
@@ -541,7 +541,7 @@ def test_past_answers_from_a_file(monkeypatch, tmp_path, pages):
     script(monkeypatch, ("stated", {"answer": "The Free plan allows 40 pulls per hour.", "because": [1], "changed": "The old answer said 90 pulls per hour."}))
     file = tmp_path / "past.csv"
     file.write_text(PAST, encoding="utf-8")
-    with TestClient(web.create(tmp_path / "ledger.db", library="docker-hub", answers=file), client=("127.0.0.1", 5000)) as client:
+    with TestClient(web.create(tmp_path / "ledger.db", library="docker-hub", answers=file, begin="2025.5.1"), client=("127.0.0.1", 5000)) as client:
         client.headers["x-desk-key"] = client.app.state.desk_key
         for _ in range(600):  # the first use of Future AGI's kit takes a while to load
             desk = client.get("/api/desk").json()
