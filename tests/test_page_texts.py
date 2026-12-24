@@ -119,7 +119,7 @@ def test_the_page_changed_under_the_three_corrections_as_well(demo):
 def test_the_desk_counts_decisions_and_not_corrections(demo):
     seen = on_the_desk(demo)
     assert seen["headline"] == "19 of 24 stored answers need your decision"
-    assert seen["under"] == "The lines under 19 answers are gone from the pages of 23 December 2026. 8 people will get a message. 11 more change only the stored answer. 4 answers are for you to read."
+    assert seen["under"] == "The lines under 19 answers are gone from the pages of 23 December 2026 or have moved. 8 people will get a message. 11 more change only the stored answer. 4 answers are for you to read."
     assert all(f"{n}{what}" in seen["legend"].replace("\n", "") for n, what in ((11, "To correct"), (5, "To take back"), (3, "To confirm"), (4, "For you to read")))
     unsettled = on_the_desk(demo, demo.get("/api/desk").json()["to_read"][0]["answer"])["panel"]
     assert "Why it is open. No line states the price of Docker Pro" in unsettled and "[object" not in unsettled
