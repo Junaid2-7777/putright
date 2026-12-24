@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import threading
+import uuid
 from collections.abc import Callable
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -239,6 +240,17 @@ class Store:
             self.db.execute("insert into answers(id,source,person,question,body,answered,release,check_kind,check_data,thread_open) values(?,'live',?,?,?,?,?,?,?,1)", (question, row["person"], row["question"], text, now()[:10], version, kind, json.dumps(check)))
             self.db.execute("insert into events(at,kind,answer,text) values(?,'replied',?,'A person answered a question that had been left open.')", (now(), question))
             return True
+
+    def object_to(self, delivery: dict, note: str, said: str) -> str:
+        """A customer does not agree with a correction. It is kept for a person to read, and nothing else changes. Returns its number, or nothing if one is open already."""
+        with self.lock, self.db:
+            if self.db.execute("select 1 from questions where kind='objection' and repair=? and state='open'", (delivery["repair"],)).fetchone():
+                return ""
+            row = self.db.execute("select r.answer, r.after_release, a.question from repairs r join answers a on a.id=r.answer where r.id=?", (delivery["repair"],)).fetchone()
+            key = uuid.uuid4().hex[:10]
+            self.db.execute("insert into questions(id,kind,person,question,asked,version,reason,said,state,answer,repair) values(?,'objection',?,?,?,?,?,?,'open',?,?)", (key, delivery["person"], row["question"], now(), row["after_release"], note, said, row["answer"], delivery["repair"]))
+            self.db.execute("insert into events(at,kind,answer,text) values(?,'objection',?,'A customer objects to a correction. It waits on the desk.')", (now(), row["answer"]))
+            return key
 
     def inbox(self, person: str) -> list[dict]:
         return self.rows("select d.*, r.answer, r.status from deliveries d join repairs r on r.id=d.repair where d.person=? and d.send=1 order by d.sent, d.id", person)

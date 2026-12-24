@@ -25,6 +25,7 @@ UNREACHABLE = (ModelAPIError, NoKey, httpx.HTTPError, OSError)  # the provider f
 START_HERE = "A person approved a corrected answer to a question like this one. It stands on {}. Read there first, and use it only if it settles this question too."
 WITH_A_PERSON = "Your question is now with a person at the desk. If they answer it, you will read that on this page."
 CLOSED = "A person at the desk has read your question and left it without an answer."
+STAYS_AS_IT_IS = "A person at the desk has read your note, and the correction stays as it is."
 INSTEAD = {  # what the visitor reads when there is no answer. Every sentence is fixed: what the model says about its own failure is for the operator
     "silent": "{pages} leave this open, so I am not giving you an answer.",
     "disputed": "What {pages} say about this can be read in more than one way, so I am not giving you an answer.",

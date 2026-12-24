@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from .engine import hand_over
+from .routes_visitor import OBJECTED
 from .shared import Shared, Text
 from .store import today
 from .work import read_new_ones
@@ -19,6 +20,11 @@ class Given(BaseModel):
     person: Text = Field(min_length=1, max_length=200)  # what the bot knows this person by
     date: day_type | None = None  # today, if left out
     open: bool = True
+
+
+class Complaint(BaseModel):
+    number: int = Field(ge=1, le=2**53)
+    note: Text = Field(min_length=3, max_length=1000)
 
 
 def routes(here: Shared) -> APIRouter:
@@ -41,5 +47,19 @@ def routes(here: Shared) -> APIRouter:
         """Approved changes that still hold, oldest first. Ask again with the last number seen. Those with send go to the person. All of them say what the bot should answer from now on.
         confirmed: also those answers that were tested and stay as they are."""
         return store.hand_out(after, confirmed, here.newest_says_so)
+
+    @api.post("/api/objections", dependencies=[Depends(here.bot), Depends(here.live_run)])
+    def object_to(body: Complaint) -> dict:
+        """Somebody told the bot that a correction is not right. number is the one from /api/corrections. It waits on the desk, and nothing changes until a person decides."""
+        if not (taken := store.one("select * from deliveries where id=? and collected is not null", body.number)):
+            raise HTTPException(404, "No correction with this number was collected.")
+        if not (key := store.object_to(taken, body.note, OBJECTED)):
+            raise HTTPException(409, "An objection to this correction is on the desk already.")
+        return {"id": key}
+
+    @api.get("/api/objections", dependencies=[Depends(here.bot)])
+    def objections() -> list[dict]:
+        """What became of them. state: open, replied (reply holds what a person wrote for this customer), closed (the correction stays), or corrected (the new answer comes with /api/corrections)."""
+        return store.rows("select q.id, d.id as number, q.person, q.question, q.reason as note, q.asked, q.state, coalesce(q.reply, '') as reply, q.replied from questions q join deliveries d on d.repair=q.repair join answers a on a.id=q.answer where q.kind='objection' and a.source='file' order by q.rowid")
 
     return api

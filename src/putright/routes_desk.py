@@ -17,9 +17,9 @@ from .engine import Release, doubted_by_hand, read_by_hand, written_by_hand
 from .fact_gate import loose
 from .outbox import COLUMNS
 from .pages import Statement
-from .questions import CLOSED, WITH_A_PERSON
+from .questions import CLOSED, STAYS_AS_IT_IS, WITH_A_PERSON
 from .shared import Shared, Text
-from .store import OVERTAKEN
+from .store import OVERTAKEN, now
 from .tie import FINE as STANDS
 from .watch import NoPage
 from .waterfall import waterfall
@@ -244,6 +244,8 @@ def routes(here: Shared) -> APIRouter:
         not_while_testing()
         if waits and order.index(version) < (order.index(waits["after_release"]) if waits["after_release"] in order else -1):
             version = waits["after_release"]  # this person reported a break on a release that the desk has not loaded
+        if here.objected_to(answer_id):
+            row["thread_open"] = 1  # somebody who has just complained is there, however long ago they asked
         if not body.anyway and (stop := look_again(body.text, row["question"], version)):
             return stop
         found = doubts(body.text, row["question"], here.lab(version), here.roots) if body.anyway else []
@@ -251,15 +253,20 @@ def routes(here: Shared) -> APIRouter:
         repair = written_by_hand(store, row, body.text, when, here.roots, found)
         here.mind_who_stays(answer_id)
         store.approve(repair)
+        store.write("update questions set state='corrected', replied=?, said='' where kind='objection' and answer=? and state='open'", now(), answer_id)
         store.event("written", "A person wrote the answer themselves.", answer_id)
         return {"ok": True, "repair": repair, "action": store.one("select action from repairs where id=?", repair)["action"]}
 
     @api.post("/api/reply/{question_id}", response_model=None)
     def reply(question_id: str, body: Written) -> dict | JSONResponse:
         """The operator answers a question that the program left open. The visitor reads it on their page, and that a person wrote it."""
-        found, version = store.one("select * from questions where id=? and kind='question'", question_id), store.get("release")
+        found, version = store.one("select * from questions where id=?", question_id), store.get("release")
         if not found or found["state"] != "open":
             raise HTTPException(409, "This question is not waiting for an answer.")
+        if found["kind"] == "objection":  # a few words to one customer about a correction. To change the answer, the operator writes a new one
+            store.write("update questions set state='replied', reply=?, replied=?, said='' where id=? and state='open'", body.text.strip(), now(), question_id)
+            store.event("replied", "A person replied to an objection.", found["answer"])
+            return {"ok": True}
         not_while_testing()
         if not body.anyway and (stop := look_again(body.text, found["question"], version)):
             return stop
@@ -272,8 +279,8 @@ def routes(here: Shared) -> APIRouter:
         """The operator has read it and leaves it without an answer. The visitor is told so."""
         if not (found := store.one("select * from questions where id=? and state='open'", question_id)):
             raise HTTPException(409, "This is not open any more.")
-        store.write("update questions set state='closed', said=? where id=? and state='open'", found["said"].replace(WITH_A_PERSON, CLOSED), question_id)
-        store.event("closed", "A person closed a question without an answer.")
+        store.write("update questions set state='closed', said=? where id=? and state='open'", STAYS_AS_IT_IS if found["kind"] == "objection" else found["said"].replace(WITH_A_PERSON, CLOSED), question_id)
+        store.event("closed", "A person read an objection, and the correction stays." if found["kind"] == "objection" else "A person closed a question without an answer.", found["answer"])
         return {"ok": True}
 
     @api.post("/api/undo/{repair_id}")

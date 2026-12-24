@@ -15,6 +15,12 @@ from .shared import Shared, Text
 from .store import now
 from .work import Report, start_report
 
+OBJECTED = "A person at the desk will read your note. The correction stays as it is until then."
+
+
+class Objection(BaseModel):
+    note: Text = Field(min_length=3, max_length=1000)
+
 
 class Ask(BaseModel):
     question: Text = Field(min_length=8, max_length=2000)
@@ -45,6 +51,7 @@ def routes(here: Shared) -> APIRouter:
                 for d in a["corrections"]:
                     d["by_script"] = bool(store.one("select 1 from repairs where id=? and before_release=after_release", d["repair"]))
             for d in a["corrections"]:
+                d["objection"] = store.one("select reason as note, asked, state, said, reply, replied from questions where kind='objection' and repair=? order by rowid desc", d["repair"])
                 if not getattr(flags, "shared", False):  # a ledger that many people read must not remember who has read what
                     store.seen(d["id"], who)
         waiting = [{"id": q["id"], "question": q["question"], "state": "failed", "reason": q["said"], "why": q["why"], "with_a_person": q["state"] == "open", "steps": [s["step"] for s in json.loads(q["steps"])], "seconds": 0}
@@ -67,6 +74,16 @@ def routes(here: Shared) -> APIRouter:
     def stay(answer_id: str, who: str = Depends(here.person)) -> dict:
         store.write("update answers set stays_on_old = 1 - stays_on_old where id=? and person=?", answer_id, who)
         here.mind_who_stays(answer_id)
+        return {"ok": True}
+
+    @api.post("/api/object/{repair_id}", dependencies=[Depends(here.live_run)])
+    def object_to(request: Request, repair_id: int, body: Objection, who: str = Depends(here.person)) -> dict:
+        """This person does not agree with a correction they were sent. A person at the desk reads why. The correction stays as it is until then."""
+        if not (sent := store.one("select * from deliveries where repair=? and person=? and send=1", repair_id, who)):
+            raise HTTPException(404, "That correction was not found.")
+        here.take_a_turn(request)
+        if not store.object_to(sent, body.note, OBJECTED):
+            raise HTTPException(409, "A person at the desk already has your note on this correction.")
         return {"ok": True}
 
     @api.post("/api/failed/{answer_id}", dependencies=[Depends(here.live_run)])
