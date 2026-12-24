@@ -234,8 +234,9 @@ Promise.all([get('/api/story'), get('/api/me').catch(() => ({people: []}))]).the
   const some = short(), others = story.runs.filter(r => !some.includes(r))
   $('picks').append(...some.map(offer)); $('rest').append(...others.map(offer)); $('rest-of').textContent = `The other ${count(others.length, 'run')}`; $('rest').parentNode.hidden = !others.length; $('others').hidden = false
   if (story.code?.length) { $('code-runs').append(...story.code.map(codeRun)); $('code').hidden = false }
-  const asked = story.runs.find(r => '#run-' + r.repair === location.hash)
-  if (asked) return choose(asked, true)
+  const asked = () => story.runs.find(r => '#run-' + r.repair === location.hash)
+  addEventListener('hashchange', () => { if (asked() && asked() !== chosen) choose(asked()) })
+  if (asked()) return choose(asked(), true)
   build()
   if (still) toTheEnd(); else if (new URLSearchParams(location.search).has('play')) play()
 }).catch(e => { $('headline').textContent = 'The recording could not be opened.'; $('speed').textContent = whatNow(e); document.querySelector('.theatre').hidden = true })

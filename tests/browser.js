@@ -52,7 +52,7 @@ const given = JSON.parse(require('node:fs').readFileSync(0, 'utf8')), root = par
 const byId = id => root.all().find(n => n.id === id)
 const page = vm.createContext({
   localStorage: {getItem: k => kept[k] ?? null, setItem: (k, v) => { kept[k] = String(v) }},
-  console, URLSearchParams, window: {}, innerWidth: 1280, addEventListener() {}, location: {search: given.search || '', hash: given.hash || '', pathname: given.path || '/'}, navigator: {}, history: {pushState() {}, replaceState() {}}, setTimeout() {}, clearTimeout() {}, setInterval() {}, clearInterval() {}, performance: {now: () => 0}, requestAnimationFrame() {}, scrollTo() {}, matchMedia: () => ({matches: false}), CSS: {escape: x => x},
+  console, URLSearchParams, window: {}, innerWidth: 1280, heard: {}, addEventListener(what, tell) { page.heard[what] = tell }, location: {search: given.search || '', hash: given.hash || '', pathname: given.path || '/'}, navigator: {}, history: {pushState() {}, replaceState() {}}, setTimeout() {}, clearTimeout() {}, setInterval() {}, clearInterval() {}, performance: {now: () => 0}, requestAnimationFrame() {}, scrollTo() {}, matchMedia: () => ({matches: false}), CSS: {escape: x => x},
   document: Object.assign(root, {getElementById: byId, createElement: tag => new El(tag), body: root.all().find(n => n.tagName === 'BODY'), activeElement: {matches: () => false, dataset: {}}}),
   fetch: async (url, options) => { if (options) sent.push([url, options.body]); return {ok: url in given.replies || !!options, json: async () => structuredClone(given.replies[url] ?? {})} },
 })

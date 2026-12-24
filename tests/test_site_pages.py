@@ -196,6 +196,12 @@ def test_the_replay_fits_the_smallest_recording_and_says_when_there_is_none():
     assert gone["headline"] == "The recording could not be opened." and "[object" not in gone["speed"]
 
 
+def test_the_address_of_another_run_opens_it_on_the_page_that_is_open():
+    """Only the end of the address changes, and a browser does not load the page again for that."""
+    seen = watch(a_story(), "(() => { const before = chosen; location.hash = '#run-2'; heard.hashchange(); const then = chosen; location.hash = '#run-99'; heard.hashchange(); return [before?.repair ?? null, then?.repair, chosen?.repair] })()")["value"]
+    assert seen == [None, 2, 2], "and an address that no run has changes nothing"
+
+
 def test_code_has_the_same_loop_and_is_left_out_if_none_was_recorded():
     assert not watch(a_story())["code"]
     one = {"library": "LangChain", "release": "1.0.0", "question": "How do I import it?", "url": "https://github.com/x/1", "old": "from langchain import A\nprint(A)", "broke": "It moved.", "how": "agent", "new": "from langchain_classic import A\nprint(A)", "level_says": "Tested: it ran.", "refused": 1, "seconds": 41.0,
