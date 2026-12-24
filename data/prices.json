@@ -1,0 +1,11 @@
+{
+ "note": "What the operator pays, for scripts/measure_cost.py. Nobody has filled this in, so the script reports tokens and no money. A price here is what a provider's page said on a day: put the page and the day beside it.",
+ "currency": "USD",
+ "source": null,
+ "date": null,
+ "per_million_tokens": {
+  "deepseek-v4.1-flash-1017": {"input": null, "cached_input": null, "output": null},
+  "glm-5.3-flash": {"input": null, "cached_input": null, "output": null}
+ },
+ "per_evaluation_in_the_cloud": null
+}

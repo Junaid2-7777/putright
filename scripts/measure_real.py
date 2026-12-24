@@ -1,10 +1,12 @@
 """Real answers that people and bots gave in public about one service, held against its pages of that day and of today.
 
   uv run python scripts/measure_real.py read      reads each answer on the page of its own day, then checks it on the newest page
-  uv run python scripts/measure_real.py score     counts again what the ledger holds
   uv run python scripts/measure_real.py repair    lets the agent correct those the newest page no longer supports. Nothing is sent to anyone
+  uv run python scripts/measure_real.py score     counts again what the ledger holds. No model is asked
+  ... read --repeat 3, then repair --repeat 3     a ledger for each run: ledger.db, ledger-2.db, ledger-3.db
 
-The answers stay in .cache/real-answers, because most of their authors gave no licence to copy them. evidence/real-answers.json holds verdicts and counts, without links.
+The answers stay in .cache/real-answers, because most of their authors gave no licence to copy them. The result, evidence/real-answers-<day>.json, holds verdicts and counts, without links.
+SET=.cache/real-answers-4 names another set, OUT=real-answers-fly-io the name of its result, and LEDGER=second.db another ledger.
 What each verdict should be was written down (expected.csv) by an agent that never saw Putright run. The scoring below was written before the first run:
 
   own day    "still true" and "was true" should stand, "not on the page then" should be not settled, "wrong from the start" should be wrong
@@ -17,31 +19,37 @@ import asyncio
 import csv
 import json
 import os
-import subprocess
 import sys
 import time
 from collections import Counter
 from datetime import date
 from pathlib import Path
 
+import measuring
+
 from putright.engine import Release, first_reading, hand_over, mend
 from putright.libraries import from_pages
 from putright.store import Store
 from putright.tie import read
 
-HERE, OUT = Path(os.getenv("SET", ".cache/real-answers")), Path(os.getenv("OUT", "evidence/real-answers.json"))
+HERE, OUT = Path(os.getenv("SET", ".cache/real-answers")), Path(os.getenv("OUT", "real-answers")).stem
 THEN = {"still true": "stands", "was true, no longer": "stands", "was true, page no longer says": "stands", "page no longer says": "stands", "not on the page then": "not settled", "wrong from the start": "wrong"}
 WORDS = {"stands": "stands", "fine": "stands", "broken": "stands", "unknown": "not settled", "already broken": "wrong"}
 
 
-async def main() -> None:
-    sys.stdout.reconfigure(encoding="utf-8")
-    about, ledger, began = from_pages(next(p for p in (HERE / "pages").iterdir() if p.is_dir())), HERE / os.getenv("LEDGER", "ledger.db"), time.time()
+def ledger_of(run: int, given) -> Path:
+    """A rehearsal has ledgers of its own, so it cannot use up the first run of a set."""
+    first = Path(os.getenv("LEDGER", "ledger.db"))
+    return (measuring.REHEARSALS if given.stand_in else HERE) / f"{HERE.name + '-' if given.stand_in else ''}{first.stem}{f'-{run + 1}' if run else ''}{first.suffix}"
+
+
+async def one_run(step: str, ledger: Path) -> dict:
+    about, began = from_pages(next(p for p in (HERE / "pages").iterdir() if p.is_dir())), time.time()
     before, last = list(about.releases)[-2:]
-    if sys.argv[1] == "read":
+    if step == "read":
         store = Store(ledger)
         if store.get("release"):
-            raise SystemExit("This set was read before. A first run happens once. Move the ledger away to read it again.")
+            sys.exit(f"This set was read before, into {ledger}. A first run happens once. Name another ledger with LEDGER=... to read it again.")
         store.put("library", about.name)
         hand_over(store, read(HERE / "answers.csv"), about.releases)
         store.put("release", last)
@@ -50,7 +58,7 @@ async def main() -> None:
             if unread:
                 _, unread = await first_reading(store, about.lab, about.releases, last)
         print(len(unread), "without a reply")
-    elif sys.argv[1] == "score":  # what stands in the ledger, counted again. No model is asked
+    elif step == "score":  # what stands in the ledger, counted again. No model is asked
         store = Store(ledger)
     else:
         store = Store(ledger)
@@ -85,10 +93,42 @@ async def main() -> None:
         tally[f"result: {result}"] += 1
     for name, n in sorted(tally.items()):
         print(f"{n:4} {name}")
-    commit = os.getenv("COMMIT") or subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
-    kept = json.loads(OUT.read_text(encoding="utf-8")) if OUT.exists() else {}
-    kept[sys.argv[1]] = {"date": time.strftime("%Y-%m-%d"), "commit": commit, "seconds": round(time.time() - began), "counts": dict(sorted(tally.items())), "answers": rows}
-    OUT.write_text(json.dumps(kept, indent=1, ensure_ascii=False), encoding="utf-8")
+    return {"date": time.strftime("%Y-%m-%d"), "seconds": round(time.time() - began), "counts": dict(sorted(tally.items())), "answers": rows}
 
 
-asyncio.run(main())
+def requests(step: str, ledgers: list[Path]) -> float:
+    """About how many this step takes. For the repairs the ledgers know it."""
+    if step == "read":
+        return len(ledgers) * measuring.EACH["reading"] * sum(1 for _ in csv.DictReader((HERE / "answers.csv").open(encoding="utf-8-sig")))
+    broken = "select count(*) as n from answers where status='broken' and id not in (select answer from repairs)"
+    return measuring.EACH["repair"] * sum(Store(ledger).one(broken)["n"] for ledger in ledgers)
+
+
+async def main() -> None:
+    ask = measuring.parser(__doc__)
+    ask.add_argument("step", choices=["read", "repair", "score"])
+    given = ask.parse_args()
+    if not (HERE / "answers.csv").exists():
+        sys.exit(f"There is no {HERE.as_posix()}/answers.csv. The texts of these public answers have no licence to be copied, so they do not come with the code.")
+    if given.step == "score" and not given.stand_in:
+        sys.stdout.reconfigure(encoding="utf-8")
+    else:
+        measuring.ready(given)
+    ledgers = [ledger_of(n, given) for n in range(given.repeat)]
+    if given.step != "read" and (lacking := [str(ledger) for ledger in ledgers if not ledger.exists()]):
+        sys.exit(f"Not read yet: {', '.join(lacking)}. Start with the step read.")
+    ledgers[0].parent.mkdir(parents=True, exist_ok=True)
+    out, about = measuring.result_file(given, OUT), measuring.made_with(given) | {"command": measuring.command("measure_real")}
+    if given.step != "score":
+        measuring.announce(requests(given.step, ledgers), f"{given.step}, {measuring.times(given.repeat)}")
+    runs = [await one_run(given.step, ledger) for ledger in ledgers]
+    if given.repeat > 1:
+        spread = {name: measuring.spread([r["counts"].get(name, 0) for r in runs]) for name in sorted({k for r in runs for k in r["counts"] if k.startswith("result: ")})}
+        print("\n".join(f"{name}: {measuring.in_words(found)}" for name, found in spread.items()))
+        about["spread"] = spread
+    # The first run stands under the name of its step, as in the older results
+    measuring.save(out, about | {given.step: runs[0], "runs_after_the_first": runs[1:]})
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

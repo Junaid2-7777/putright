@@ -1,7 +1,8 @@
 """Answers without code, measured: ask the test questions on the first version of the pages, then let the next two versions arrive.
 
-    uv run python scripts/measure_pages.py docker-hub            all of them, writes evidence/pages-docker-hub.json
-    uv run python scripts/measure_pages.py docker-hub price ...  only these
+    uv run python scripts/measure_pages.py docker-hub               all of them, a new file evidence/pages-docker-hub-<day>.json
+    uv run python scripts/measure_pages.py docker-hub --repeat 3    each run stands in the result by itself
+    uv run python scripts/measure_pages.py docker-hub price ...     only these questions, and nothing is written
 
 What should happen to each answer was written down before the first run, in data/pages/<service>/questions.json.
 Every repair is approved, so the second version is tested against the corrected answers, as it would be in use.
@@ -9,31 +10,31 @@ Every repair is approved, so the second version is tested against the corrected 
 import asyncio
 import json
 import re
-import sys
 import time
 from datetime import date
 from pathlib import Path
+
+import measuring
 
 from putright.decide import NOTHING
 from putright.engine import READY, STILL, Release, in_words, mend, retest
 from putright.facts import CannotSay, state, told
 from putright.libraries import LIBRARIES, from_pages
-from putright.settings import MODEL, REVIEWER
 from putright.store import Store
-from putright.tracing import start
 
-name = sys.argv[1]
-about = LIBRARIES.get(name) or from_pages(Path("data/pages") / name)
-questions = json.loads((about.pages / "questions.json").read_text(encoding="utf-8"))["questions"]
-versions = list(about.releases)[: 1 + max(len(q.get("then", [])) for q in questions)]  # the ones for which an outcome was written down
+PAGES = Path("data/pages")
 holds = lambda text, says: all(re.search(p, text, re.I) for p in says or [])  # noqa: E731
 
 
-async def main() -> None:
-    sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
-    start()
-    only, began, slots, out = set(sys.argv[2:]), time.time(), asyncio.Semaphore(3), {}
-    ledger = Path(f".cache/pages-{name}.db")  # can be opened with: putright serve --library docker-hub --db .cache/pages-docker-hub.db
+def questions_of(name: str) -> list[dict]:
+    return json.loads((PAGES / name / "questions.json").read_text(encoding="utf-8"))["questions"]
+
+
+async def one_run(name: str, only: set[str], ledger: Path) -> dict:
+    """ledger: begins empty. It can be opened with: putright serve --library docker-hub --db .cache/pages-docker-hub-1.db"""
+    about, questions = LIBRARIES.get(name) or from_pages(PAGES / name), questions_of(name)
+    versions = list(about.releases)[: 1 + max(len(q.get("then", [])) for q in questions)]  # the ones for which an outcome was written down
+    began, slots, out = time.time(), asyncio.Semaphore(3), {}
     ledger.unlink(missing_ok=True)
     store = Store(ledger)
     store.put("library", name)
@@ -79,8 +80,32 @@ async def main() -> None:
 
     steps = [s for q in out.values() for s in q["then"]]
     print(f"first answers: {sum(q['first']['right'] for q in out.values())} of {len(out)} right; after a change: {sum(s['right'] for s in steps)} of {len(steps)} handled as they should be; {sum(s['happened'] == 'untouched' for s in steps)} needed no model")
-    if not only:
-        Path(f"evidence/pages-{name}.json").write_text(json.dumps({"date": time.strftime("%Y-%m-%d"), "model": MODEL, "second_model": REVIEWER, "questions": out}, indent=1, ensure_ascii=False), encoding="utf-8")
+    return {"right": {"first_answers": sum(q["first"]["right"] for q in out.values()), "after_a_change": sum(s["right"] for s in steps)}, "of": {"first_answers": len(out), "after_a_change": len(steps)}, "questions": out}
 
 
-asyncio.run(main())
+async def main() -> None:
+    ask = measuring.parser(__doc__)
+    ask.add_argument("service", choices=sorted(p.parent.name for p in PAGES.glob("*/questions.json")))
+    ask.add_argument("only", nargs="*", metavar="QUESTION")
+    given = ask.parse_args()
+    todo = [q for q in questions_of(given.service) if not given.only or q["id"] in given.only]
+    if len(todo) < len(set(given.only)):
+        ask.error(f"There are only these questions: {', '.join(q['id'] for q in questions_of(given.service))}.")
+    measuring.ready(given)
+    out, about = measuring.result_file(given, f"pages-{given.service}"), measuring.made_with(given) | {"command": measuring.command("measure_pages")}
+    changes = sum(step["is"] != "untouched" for q in todo for step in q.get("then", []))
+    measuring.announce(given.repeat * (len(todo) * measuring.EACH["question"] + changes * measuring.EACH["repair"]), f"{len(todo)} questions, {measuring.times(given.repeat)}")
+    ledgers = measuring.REHEARSALS if given.stand_in else Path(".cache")
+    ledgers.mkdir(parents=True, exist_ok=True)
+    measuring.traces_here(ledgers / f"pages-{given.service}-traces.jsonl")
+    runs = [await one_run(given.service, set(given.only), ledgers / f"pages-{given.service}-{n + 1}.db") for n in range(given.repeat)]
+    # A question that got no answer in one run has nothing to follow up, so the runs differ in how many outcomes they have
+    spread = {k: measuring.spread([r["right"][k] for r in runs]) | {"of": [r["of"][k] for r in runs]} for k in ("first_answers", "after_a_change")}
+    for k, found in spread.items() if given.repeat > 1 else ():
+        print(f"{k.replace('_', ' ')}, right in each run: {', '.join(f'{right} of {of}' for right, of in zip(found['runs'], found['of'], strict=True))}")
+    if not given.only:
+        measuring.save(out, about | {"spread": spread, "questions": runs[0]["questions"], "runs_after_the_first": runs[1:]})
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

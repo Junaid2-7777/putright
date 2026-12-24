@@ -42,7 +42,8 @@ def main() -> None:
             print(f"{label}, {'held back' if held else 'seen'}: {len(mine)} tried, {sum(bool(refused[i]) for i in mine)} refused, {sum(not refused[i] for i in mine)} accepted")
         mine = [a for a in todo if a["fit"] is fit and "first" in a]
         gate, second = ({a["id"] for a in mine if a["first"][x] == "refused"} for x in ("gate", "second_model"))
-        print(f"{label}, never seen before, at their first run: {len(mine)} tried. Refused by the gate {len(gate)}, by the second model {len(second)}, by one of the two {len(gate | second)}. The gate today: {sum(bool(refused[a['id']]) for a in mine)}")
+        print(f"{label}, never seen before, at their first run: {len(mine)} tried. Refused by the gate {len(gate)}, by the second model {len(second)}, by one of the two {len(gate | second)}. "
+              f"The gate as it is now refuses {sum(bool(refused[a['id']]) for a in mine)} of them. Rules were mended with these answers in view, so that number is no estimate for new ones.")
 
 
 if __name__ == "__main__":

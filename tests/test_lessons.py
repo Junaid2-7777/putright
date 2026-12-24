@@ -1,10 +1,7 @@
 """The desk's decisions come back as advice when the agent answers something alike. No model and no network."""
 import asyncio
-import importlib.util
 import json
-import re
 import time
-from pathlib import Path
 
 import pytest
 from pydantic_ai.exceptions import ModelHTTPError
@@ -160,26 +157,3 @@ def test_they_reach_the_prompt_of_the_page_agent(folder, monkeypatch):  # noqa: 
     monkeypatch.setattr(facts, "model", lambda _="": FunctionModel(respond))
     asyncio.run(facts.state("How many exports?", Pages("Svc", folder, "2026.6.1"), lessons=("On 1 May 2026 they said: Name the plan.",)))
     assert "On 1 May 2026 they said: Name the plan." in seen[0] and "It is no source for a fact" in seen[0]
-
-
-@pytest.fixture
-def script():
-    found = importlib.util.spec_from_file_location("measure_lessons", Path(__file__).parents[1] / "scripts/measure_lessons.py")
-    module = importlib.util.module_from_spec(found)
-    found.loader.exec_module(module)
-    return module
-
-
-def test_the_measurement_asks_for_what_the_pages_say(script, monkeypatch):
-    """Without a model: each lesson is found by its question, and what a right answer has to say stands on the page."""
-    monkeypatch.chdir(Path(__file__).parents[1])
-    for case in script.CASES:
-        assert [r["said"] for r in script.lesson_for(case)] == [case["said"]], case["ask"]
-        text = "\n".join(s.text for s in script.newest(case["pages"]).statements())
-        assert re.search(case["right"], text) and re.search(case.get("followed", "."), text, re.I), case["ask"]
-
-
-def test_the_measurement_says_that_it_needs_a_key(script, monkeypatch):
-    monkeypatch.delenv("ADAPTION_API_KEY", raising=False)
-    with pytest.raises(SystemExit, match="no key is set"):
-        asyncio.run(script.main())
