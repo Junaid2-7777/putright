@@ -80,6 +80,12 @@ class Span:
     def __init__(self, span: trace.Span):
         self.span = span
 
+    @property
+    def trace(self) -> str:
+        """The id under which this run stands in the local file and in Future AGI's dashboard. "" while nothing is recorded."""
+        about = self.span.get_span_context()
+        return trace.format_trace_id(about.trace_id) if about.is_valid else ""
+
     def output(self, value: object, ok: bool = True) -> None:
         self.span.set_attribute(OUTPUT, text(value))
         if not ok:
@@ -98,6 +104,11 @@ class Span:
             "gen_ai.evaluation.name": name, "gen_ai.evaluation.score.value": float(passed),
             "gen_ai.evaluation.score.label": "pass" if passed else "fail", "gen_ai.evaluation.explanation": text(why, 600)})  # fmt: skip
         self.span.set_attribute(f"eval.{name}", passed)
+
+
+def current() -> Span:
+    """The step that is running now."""
+    return Span(trace.get_current_span())
 
 
 @contextmanager

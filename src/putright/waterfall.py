@@ -70,5 +70,6 @@ def _run(spans: list[dict]) -> dict:
             "scores": [{"name": e["attributes"].get("gen_ai.evaluation.name", ""), "passed": e["attributes"].get("gen_ai.evaluation.score.label") == "pass", "why": e["attributes"].get("gen_ai.evaluation.explanation", "")}
                        for e in s.get("events", []) if e["name"] == "gen_ai.evaluation.result"],
         })  # fmt: skip
-    return {"id": spans[0]["context"]["trace_id"].removeprefix("0x"), "began": spans[0]["start_time"], "seconds": round(max(s["at"] + s["seconds"] for s in steps), 1),
+    made_by = {name: spans[0]["attributes"][f"putright.{name}"] for name in ("version", "rules", "commit") if f"putright.{name}" in spans[0]["attributes"]}
+    return {"id": spans[0]["context"]["trace_id"].removeprefix("0x"), "made_by": made_by, "began": spans[0]["start_time"], "seconds": round(max(s["at"] + s["seconds"] for s in steps), 1),
             "model_calls": sum(s["name"] == "Model call" for s in steps), "tokens": sum(s["tokens"] for s in steps), "steps": steps}  # fmt: skip

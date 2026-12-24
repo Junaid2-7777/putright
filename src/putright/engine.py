@@ -31,7 +31,7 @@ from .store import Store, now
 from .tie import FINE as STANDS
 from .tie import WRONG, NoReply, reading
 from .tie import around as lines_near
-from .tracing import span
+from .tracing import current, span
 
 BROKEN, FINE, UNKNOWN = "broken", "fine", "unknown"
 READY = ("repaired", "taken back")  # these wait for a person's decision. Taken back: it broke, no repair could be proven, and the message says just that
@@ -282,6 +282,8 @@ async def _mend(store: Store, answer: dict, detail: dict, release: Release, know
         row = await _mend_code(store, answer, detail, release, known, watch, use_agent, note)
     if scores := await asyncio.to_thread(evals.score, answer, row, release.after if answer["check_kind"] == "pages" else None):
         row["proof"]["evals"] = scores
+    if run := current().trace:  # the same id as in the dashboard
+        row["proof"]["trace"] = run
     return _keep(store, answer, release, row, bool(detail.get("lines")))
 
 
