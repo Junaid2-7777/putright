@@ -2,16 +2,20 @@
 
 The [licence](../LICENSE) lets the judges of Future AGI Hacks run Putright. Anybody else needs permission first.
 
-## The recorded run: one container, no key
+## The recorded run: plain files, no key
+
+```bash
+uv run putright demo --to my-site --address https://your-domain
+```
+
+This writes a folder of plain files that any web host can serve. `vercel.json` in it holds the clean addresses and the headers for Vercel. No model is connected, and what a visitor decides or writes stays in their own browser. So visitors cost nothing and never meet each other. We run it this way at [putright.vercel.app](https://putright.vercel.app).
+
+A container can serve the same files:
 
 ```bash
 docker build -t putright -f deploy/Dockerfile .
-docker run -p 8080:8080 -e FORWARDED_ALLOW_IPS='*' -e PUTRIGHT_PROXIES=1 putright uv run --no-sync putright demo --host 0.0.0.0 --port 8080
+docker run -p 8080:8080 putright uv run --no-sync putright demo --host 0.0.0.0 --port 8080
 ```
-
-A browser gets its own copy of the run with its first decision and is the operator in it, so visitors can approve and decline without meeting each other. Whoever only reads shares one copy. No model is connected, so visitors cost nothing. 200 copies took 130 MB on our own computer. At most 300 are kept, and at most 60 for one address. When there is no room, the address with the most copies loses its oldest. All of them go when the container stops.
-
-`PUTRIGHT_PROXIES` is the number of proxies between the visitor and the container. It is 1 on most hosts. Each proxy adds the address it saw to the end of `X-Forwarded-For`, and the app counts from there, because a visitor can write anything in front. Set it too high and visitors can invent addresses. The setting is 1 when `FORWARDED_ALLOW_IPS` is `*`. Without either, all visitors count as one.
 
 ## Answers from pages: one container
 
@@ -25,7 +29,7 @@ docker run -p 8080:8080 -v putright:/keep -e ADAPTION_API_KEY=... -e PUTRIGHT_DE
 - `/keep` holds the ledger and the pages. Without a volume, a restart begins again.
 - `PUTRIGHT_SERVICE` names a folder of `data/pages`. The default is `docker-hub`.
 - `--open-desk` lets anyone look at the desk. Only the key can decide. Use it for made-up answers and public data only.
-- `PUTRIGHT_PROXIES` as above. Set wrong, all visitors count as one address and share 8 questions an hour.
+- `PUTRIGHT_PROXIES` is the number of proxies between the visitor and the container. It is 1 on most hosts. Each proxy adds the address it saw to the end of `X-Forwarded-For`, and the app counts from there, because a visitor can write anything in front. Set it too high and visitors can invent addresses. The setting is 1 when `FORWARDED_ALLOW_IPS` is `*`. Without either, all visitors count as one address and share 8 questions an hour.
 
 ## Answers with code: a server of its own
 
