@@ -2,7 +2,7 @@
 
 It takes an answer apart, clause by clause, and looks for the statement behind each number: about the same plan, in the same unit, at the same
 rate, under the same condition. What it cannot find is a reason to refuse the answer. It knows words, not meaning, so it can be fooled by a claim
-that holds no number, unit, day or name: a second model and a person come after it. How often it is fooled is in evidence/fact-attacks.json.
+that holds no number, unit, day or name: a second model and a person come after it. How often it is fooled is in evidence/fact-attacks-first.json.
 """
 from __future__ import annotations
 

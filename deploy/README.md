@@ -1,5 +1,7 @@
 # Putting Putright on the web
 
+The [licence](../LICENSE) lets the judges of Future AGI Hacks run Putright. Anybody else needs permission first.
+
 ## The recorded run: one container, no key
 
 ```bash
@@ -43,7 +45,7 @@ The app starts a sealed container for every check, so it needs a machine where i
    ```
 
    Added packages are kept as images of 1 to 2 GB each. The newest 12 stay (`PUTRIGHT_ADDED_IMAGES`), and nothing is added when less than 5 GB is free.
-3. Run `uv sync --no-dev`, then import the public history as in the main README.
+3. Run `uv sync --no-dev`, then import the public history: `uv run python scripts/import_history.py run-llama/llama_index dosubot llama_index.core 2025-01-01 2026-12-22 answers`. It needs the `gh` command, signed in, and writes `data/answers.jsonl` again.
 4. Copy `putright.service` to `/etc/systemd/system/`, then `systemctl enable --now putright`.
 5. Install Caddy, put your domain in `Caddyfile`, and copy it to `/etc/caddy/`. Caddy gets the certificate by itself.
 6. Open `https://your-domain/desk?key=...` once. The key moves into a cookie and leaves the address bar. The server log still holds that one address, so keep the log private.

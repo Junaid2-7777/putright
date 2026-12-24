@@ -28,6 +28,7 @@ from pydantic import BaseModel, BeforeValidator, Field
 from .decide import QUIET, TELL
 from .engine import (
     Release,
+    compare_ahead,
     doubted_by_hand,
     first_check,
     first_reading,
@@ -42,6 +43,7 @@ from .engine import (
     retest,
     unread,
 )
+from .evals import material
 from .facts import CannotSay, state, told
 from .lab import LabDown
 from .libraries import LIBRARIES
@@ -338,6 +340,9 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
                 with span("answer one question", "AGENT", job["question"], session=job["id"]) as s:
                     said = await state(job["question"], lab(version).ready(), job["steps"].append)
                     s.output(said.result.model_dump())
+                    if not isinstance(said.result, CannotSay):
+                        s.fields(question=job["question"], answer=said.result.answer, proof="\n".join(line["text"] for line in said.lines),
+                                 context=material(job["question"], said.result.answer, said.result.because, lab(version)), proven_by="the page")  # fmt: skip
             except Exception as error:
                 store.event("error", f"{type(error).__name__}: {str(error)[:200]}")
                 job.update(state="failed", reason="Something went wrong on our side. Your question was not answered.")
@@ -709,6 +714,7 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
             if names := sorted({tuple(p) for d in details.values() for p in d["gone"]}):
                 work["running"] = f"Looking up where {len(names)} names went"
                 await asyncio.to_thread(look_up_moves, names, release, known)
+                await asyncio.to_thread(compare_ahead, broken, {i: d["gone"] for i, d in details.items()}, known, release)
                 # Visitors who are here now come first, then repairs that need no AI, which take a moment each.
                 broken.sort(key=lambda b: (b["source"] != "live", not all(known.get(tuple(p)) for p in details[b["id"]]["gone"])))
             work["running"] = f"Repairing {len(broken)} answers"

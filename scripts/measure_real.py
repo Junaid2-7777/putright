@@ -4,7 +4,7 @@
   uv run python scripts/measure_real.py score     counts again what the ledger holds
   uv run python scripts/measure_real.py repair    lets the agent correct those the newest page no longer supports. Nothing is sent to anyone
 
-The answers stay in .cache/real-answers, because most of their authors gave no licence to copy them. evidence/real-answers.json holds links, verdicts and counts.
+The answers stay in .cache/real-answers, because most of their authors gave no licence to copy them. evidence/real-answers.json holds verdicts and counts, without links.
 What each verdict should be was written down (expected.csv) by an agent that never saw Putright run. The scoring below was written before the first run:
 
   own day    "still true" and "was true" should stand, "not on the page then" should be not settled, "wrong from the start" should be wrong
@@ -79,7 +79,7 @@ async def main() -> None:
         should, page = THEN[want[link]["verdict"]], want[link]["today"]
         kept = did in ("left alone", "confirmed", "same for them")
         result = "open" if did in ("partly checked", "not settled", "for a person", "no reply") else "right" if kept == (page == "agrees") else "false alarm" if page == "agrees" else "miss"
-        rows.append({"url": link, "kind": given[a["person"], a["question"], a["original_body"] or a["body"]]["kind"], "date": a["answered"], "page": a["release"], "own_day": WORDS.get(then, then), "own_day_expected": should, "today": did, "page_of_today": page, "sure": want[link]["sure"], "result": result})
+        rows.append({"kind": given[a["person"], a["question"], a["original_body"] or a["body"]]["kind"], "date": a["answered"][:7], "page": a["release"], "own_day": WORDS.get(then, then), "own_day_expected": should, "today": did, "page_of_today": page, "sure": want[link]["sure"], "result": result})
         tally[f"own day: {should}, found {WORDS.get(then, then)}"] += 1
         tally[f"today: page {page}, {did}"] += 1
         tally[f"result: {result}"] += 1

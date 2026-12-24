@@ -1,7 +1,7 @@
 # The desk for a service with pages. Answers about code need a machine that runs Docker itself: see README.md.
 FROM ghcr.io/astral-sh/uv:0.9-python3.12-trixie-slim
 WORKDIR /app
-COPY pyproject.toml uv.lock README.md ./
+COPY pyproject.toml uv.lock README.md LICENSE ./
 RUN uv sync --frozen --no-dev --no-install-project
 COPY src src
 COPY data data

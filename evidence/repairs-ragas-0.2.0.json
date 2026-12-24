@@ -1,0 +1,849 @@
+{
+ "release": "ragas 0.2.0, from 0.1.21",
+ "commit": "1a56e3d",
+ "run": "every answer of the bot that the release broke, once, 23 to 24 December 2026, interrupted twice and resumed; cases in progress started again",
+ "read_by": "one AI agent per batch, and a second one that tried to refute each verdict. They saw question, old answer, message and reason, and the source of both releases. They did not know what had made the messages, and ran nothing",
+ "totals": {
+  "answers": 59,
+  "import_only": 6,
+  "agent": {
+   "repaired": {
+    "UNFIT": 7,
+    "WEAK": 9,
+    "FIT": 8
+   },
+   "gave_up": {
+    "GIVING_UP_WRONG": 28,
+    "GIVING_UP_RIGHT": 1
+   }
+  },
+  "repaired_messages_with_an_untrue_sentence": 17,
+  "median_seconds_agent": 1014.6
+ },
+ "cases": [
+  {
+   "id": "e23b410da1",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1080#issuecomment-2219668269",
+   "gone": [
+    "ragas.metrics.critique:harmfulness",
+    "ragas.testset.generator:TestsetGenerator"
+   ],
+   "method": "agent",
+   "status": "taken back",
+   "seconds": 378.9,
+   "second_model": null,
+   "verdict": "GIVING_UP_RIGHT"
+  },
+  {
+   "id": "364fb3c509",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1080#issuecomment-2219689435",
+   "gone": [
+    "ragas.testset.generator:TestsetGenerator"
+   ],
+   "method": "lookup",
+   "status": "repaired",
+   "seconds": 0.0,
+   "second_model": null,
+   "verdict": null
+  },
+  {
+   "id": "65f998b1d2",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1084#issuecomment-2220619963",
+   "gone": [
+    "ragas.testset.generator:TestsetGenerator"
+   ],
+   "method": "lookup",
+   "status": "repaired",
+   "seconds": 0.0,
+   "second_model": null,
+   "verdict": null
+  },
+  {
+   "id": "33bc2f3000",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1077#issuecomment-2213282931",
+   "gone": [
+    "ragas.llms.output_parser:RagasoutputParser",
+    "ragas.metrics._summarization:TEXT_EXTRACT_KEYPHRASES",
+    "ragas.metrics._summarization:TEXT_GENERATE_ANSWERS",
+    "ragas.metrics._summarization:TEXT_GENERATE_QUESTIONS"
+   ],
+   "method": "agent",
+   "status": "needs a person",
+   "seconds": 857.6,
+   "second_model": null,
+   "verdict": "GIVING_UP_WRONG"
+  },
+  {
+   "id": "c3a3ffe4fd",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1074#issuecomment-2212313545",
+   "gone": [
+    "ragas.testset.docstore:InMemoryDocumentStore",
+    "ragas.testset.extractor:KeyphraseExtractor"
+   ],
+   "method": "agent",
+   "status": "needs a person",
+   "seconds": 953.6,
+   "second_model": null,
+   "verdict": "GIVING_UP_WRONG"
+  },
+  {
+   "id": "02ae71c39d",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1109#issuecomment-2236273382",
+   "gone": [
+    "ragas.testset.evolutions:multi_context",
+    "ragas.testset.evolutions:reasoning",
+    "ragas.testset.evolutions:simple",
+    "ragas.testset.generator:TestsetGenerator"
+   ],
+   "method": "agent",
+   "status": "taken back",
+   "seconds": 385.4,
+   "second_model": null,
+   "verdict": "GIVING_UP_WRONG"
+  },
+  {
+   "id": "5c40c574c1",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1109#issuecomment-2236082638",
+   "gone": [
+    "ragas.testset.evolutions:multi_context",
+    "ragas.testset.evolutions:reasoning",
+    "ragas.testset.evolutions:simple",
+    "ragas.testset.generator:TestsetGenerator"
+   ],
+   "method": "agent",
+   "status": "needs a person",
+   "seconds": 804.8,
+   "second_model": null,
+   "verdict": "GIVING_UP_WRONG"
+  },
+  {
+   "id": "1dac5c8af7",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1121#issuecomment-2243225563",
+   "gone": [
+    "ragas.testset.generator:TestsetGenerator"
+   ],
+   "method": "lookup",
+   "status": "repaired",
+   "seconds": 0.0,
+   "second_model": null,
+   "verdict": null
+  },
+  {
+   "id": "f8d70c7a7c",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1124#issuecomment-2246804622",
+   "gone": [
+    "ragas.testset.generator:TestsetGenerator"
+   ],
+   "method": "lookup",
+   "status": "repaired",
+   "seconds": 0.0,
+   "second_model": null,
+   "verdict": null
+  },
+  {
+   "id": "0997eb8bdb",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1130#issuecomment-2254487351",
+   "gone": [
+    "ragas.testset.generator:TestsetGenerator"
+   ],
+   "method": "lookup",
+   "status": "repaired",
+   "seconds": 0.0,
+   "second_model": null,
+   "verdict": null
+  },
+  {
+   "id": "66bebb689c",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1131#issuecomment-2254493526",
+   "gone": [
+    "ragas.testset.docstore:InMemoryDocumentStore",
+    "ragas.testset.docstore:Node",
+    "ragas.testset.extractor:KeyphraseExtractor",
+    "ragas.testset.generator:TestsetGenerator"
+   ],
+   "method": "agent",
+   "status": "repaired",
+   "seconds": 241.7,
+   "second_model": "yes",
+   "verdict": "FIT"
+  },
+  {
+   "id": "d1d4660471",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1107#issuecomment-2235534638",
+   "gone": [
+    "ragas.testset.docstore:InMemoryDocumentStore",
+    "ragas.testset.generator:TestsetGenerator"
+   ],
+   "method": "agent",
+   "status": "needs a person",
+   "seconds": 2012.7,
+   "second_model": null,
+   "verdict": "GIVING_UP_WRONG"
+  },
+  {
+   "id": "da0eb2cffc",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1121#issuecomment-2243173061",
+   "gone": [
+    "ragas.testset.evolutions:multi_context",
+    "ragas.testset.evolutions:reasoning",
+    "ragas.testset.evolutions:simple",
+    "ragas.testset.generator:TestsetGenerator"
+   ],
+   "method": "agent",
+   "status": "needs a person",
+   "seconds": 1178.2,
+   "second_model": null,
+   "verdict": "GIVING_UP_WRONG"
+  },
+  {
+   "id": "8596b4ceac",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1135#issuecomment-2256248277",
+   "gone": [
+    "ragas.testset.docstore:InMemoryDocumentStore",
+    "ragas.testset.extractor:KeyphraseExtractor",
+    "ragas.testset.generator:TestsetGenerator"
+   ],
+   "method": "agent",
+   "status": "taken back",
+   "seconds": 801.5,
+   "second_model": null,
+   "verdict": "GIVING_UP_WRONG"
+  },
+  {
+   "id": "07ff5c935e",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1192#issuecomment-2285416269",
+   "gone": [
+    "ragas.testset.evolutions:multi_context",
+    "ragas.testset.evolutions:reasoning",
+    "ragas.testset.evolutions:simple",
+    "ragas.testset.generator:TestsetGenerator"
+   ],
+   "method": "agent",
+   "status": "repaired",
+   "seconds": 728.3,
+   "second_model": "yes",
+   "verdict": "UNFIT"
+  },
+  {
+   "id": "da9c41c868",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1179#issuecomment-2277467582",
+   "gone": [
+    "ragas.testset.docstore:InMemoryDocumentStore",
+    "ragas.testset.evolutions:multi_context",
+    "ragas.testset.evolutions:reasoning",
+    "ragas.testset.evolutions:simple",
+    "ragas.testset.extractor:KeyphraseExtractor",
+    "ragas.testset.prompts:multi_context_question_prompt",
+    "ragas.testset.prompts:reasoning_question_prompt"
+   ],
+   "method": "agent",
+   "status": "needs a person",
+   "seconds": 1014.6,
+   "second_model": null,
+   "verdict": "GIVING_UP_WRONG"
+  },
+  {
+   "id": "937a1a1199",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1179#issuecomment-2277380885",
+   "gone": [
+    "ragas.testset.docstore:InMemoryDocumentStore",
+    "ragas.testset.evolutions:multi_context",
+    "ragas.testset.evolutions:reasoning",
+    "ragas.testset.evolutions:simple",
+    "ragas.testset.extractor:KeyphraseExtractor",
+    "ragas.testset.prompts:multi_context_question_prompt",
+    "ragas.testset.prompts:reasoning_question_prompt"
+   ],
+   "method": "agent",
+   "status": "needs a person",
+   "seconds": 1198.6,
+   "second_model": null,
+   "verdict": "GIVING_UP_WRONG"
+  },
+  {
+   "id": "490920003a",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1205#issuecomment-2296315257",
+   "gone": [
+    "ragas.metrics.base:EvaluationMode"
+   ],
+   "method": "agent",
+   "status": "repaired",
+   "seconds": 1979.9,
+   "second_model": "yes",
+   "verdict": "WEAK"
+  },
+  {
+   "id": "133def75e1",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1193#issuecomment-2285539060",
+   "gone": [
+    "ragas.llms.output_parser:RagasoutputParser",
+    "ragas.metrics._answer_correctness:AnswerCorrectnessClassification",
+    "ragas.metrics._answer_correctness:CORRECTNESS_PROMPT"
+   ],
+   "method": "agent",
+   "status": "repaired",
+   "seconds": 2351.5,
+   "second_model": "yes",
+   "verdict": "FIT"
+  },
+  {
+   "id": "e42449be08",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1229#issuecomment-2316131563",
+   "gone": [
+    "ragas.testset.evolutions:multi_context",
+    "ragas.testset.evolutions:reasoning",
+    "ragas.testset.evolutions:simple",
+    "ragas.testset.generator:TestsetGenerator"
+   ],
+   "method": "agent",
+   "status": "repaired",
+   "seconds": 2429.6,
+   "second_model": "yes",
+   "verdict": "FIT"
+  },
+  {
+   "id": "975fdba15d",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1229#issuecomment-2316566610",
+   "gone": [
+    "ragas.testset.evolutions:multi_context",
+    "ragas.testset.evolutions:reasoning",
+    "ragas.testset.evolutions:simple",
+    "ragas.testset.generator:TestsetGenerator"
+   ],
+   "method": "agent",
+   "status": "repaired",
+   "seconds": 1706.7,
+   "second_model": "yes",
+   "verdict": "WEAK"
+  },
+  {
+   "id": "bb1e56c2d6",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1229#issuecomment-2316608533",
+   "gone": [
+    "ragas.testset.evolutions:multi_context",
+    "ragas.testset.evolutions:reasoning",
+    "ragas.testset.evolutions:simple",
+    "ragas.testset.generator:TestsetGenerator"
+   ],
+   "method": "agent",
+   "status": "repaired",
+   "seconds": 1472.2,
+   "second_model": "yes",
+   "verdict": "FIT"
+  },
+  {
+   "id": "3bcd919409",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1229#issuecomment-2316681588",
+   "gone": [
+    "ragas.validation:validate_column_dtypes"
+   ],
+   "method": "agent",
+   "status": "repaired",
+   "seconds": 1259.7,
+   "second_model": "yes",
+   "verdict": "UNFIT"
+  },
+  {
+   "id": "f33e8dd627",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1244#issuecomment-2328078411",
+   "gone": [
+    "ragas.testset.evolutions:multi_context",
+    "ragas.testset.evolutions:reasoning",
+    "ragas.testset.evolutions:simple",
+    "ragas.testset.generator:TestsetGenerator"
+   ],
+   "method": "agent",
+   "status": "needs a person",
+   "seconds": 1444.8,
+   "second_model": null,
+   "verdict": "GIVING_UP_WRONG"
+  },
+  {
+   "id": "da8eaf68ae",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1234#issuecomment-2318311975",
+   "gone": [
+    "ragas.metrics.critique:harmfulness"
+   ],
+   "method": "agent",
+   "status": "repaired",
+   "seconds": 1503.6,
+   "second_model": "yes",
+   "verdict": "WEAK"
+  },
+  {
+   "id": "e0cf2cd3be",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1234#issuecomment-2318521147",
+   "gone": [
+    "ragas.metrics.critique:harmfulness"
+   ],
+   "method": "agent",
+   "status": "repaired",
+   "seconds": 1553.1,
+   "second_model": "yes",
+   "verdict": "UNFIT"
+  },
+  {
+   "id": "be40c7a7d3",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1250#issuecomment-2331634467",
+   "gone": [
+    "ragas.testset.evolutions:multi_context",
+    "ragas.testset.evolutions:reasoning",
+    "ragas.testset.evolutions:simple",
+    "ragas.testset.generator:TestsetGenerator"
+   ],
+   "method": "agent",
+   "status": "needs a person",
+   "seconds": 792.0,
+   "second_model": null,
+   "verdict": "GIVING_UP_WRONG"
+  },
+  {
+   "id": "b14bf335e1",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1250#issuecomment-2331619842",
+   "gone": [
+    "ragas.testset.evolutions:multi_context",
+    "ragas.testset.evolutions:reasoning",
+    "ragas.testset.evolutions:simple",
+    "ragas.testset.generator:TestsetGenerator"
+   ],
+   "method": "agent",
+   "status": "needs a person",
+   "seconds": 848.3,
+   "second_model": null,
+   "verdict": "GIVING_UP_WRONG"
+  },
+  {
+   "id": "e88b4b14cb",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1250#issuecomment-2331651733",
+   "gone": [
+    "ragas.testset.evolutions:multi_context",
+    "ragas.testset.evolutions:reasoning",
+    "ragas.testset.evolutions:simple",
+    "ragas.testset.generator:TestsetGenerator"
+   ],
+   "method": "agent",
+   "status": "needs a person",
+   "seconds": 498.2,
+   "second_model": null,
+   "verdict": "GIVING_UP_WRONG"
+  },
+  {
+   "id": "fcda4b76f4",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1250#issuecomment-2331606349",
+   "gone": [
+    "ragas.testset.evolutions:multi_context",
+    "ragas.testset.evolutions:reasoning",
+    "ragas.testset.evolutions:simple",
+    "ragas.testset.generator:TestsetGenerator"
+   ],
+   "method": "agent",
+   "status": "needs a person",
+   "seconds": 1722.1,
+   "second_model": null,
+   "verdict": "GIVING_UP_WRONG"
+  },
+  {
+   "id": "7e2dfd534e",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1280#issuecomment-2344597779",
+   "gone": [
+    "ragas.metrics:context_utilization",
+    "ragas.metrics.critique:harmfulness"
+   ],
+   "method": "agent",
+   "status": "repaired",
+   "seconds": 1679.2,
+   "second_model": "partly",
+   "verdict": "WEAK"
+  },
+  {
+   "id": "59aa6218f3",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1283#issuecomment-2345756362",
+   "gone": [
+    "ragas.metrics:noise_sensitivity_irrelevant",
+    "ragas.metrics:noise_sensitivity_relevant"
+   ],
+   "method": "agent",
+   "status": "repaired",
+   "seconds": 1205.7,
+   "second_model": "yes",
+   "verdict": "WEAK"
+  },
+  {
+   "id": "608ba42c49",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1306#issuecomment-2348125530",
+   "gone": [
+    "ragas.metrics._answer_correctness:AnswerCorrectnessClassification"
+   ],
+   "method": "agent",
+   "status": "repaired",
+   "seconds": 322.7,
+   "second_model": "yes",
+   "verdict": "FIT"
+  },
+  {
+   "id": "b21d9570ae",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1302#issuecomment-2348164482",
+   "gone": [
+    "ragas.testset.docstore:Document",
+    "ragas.testset.docstore:DocumentStore",
+    "ragas.testset.docstore:Node"
+   ],
+   "method": "agent",
+   "status": "taken back",
+   "seconds": 514.1,
+   "second_model": null,
+   "verdict": "GIVING_UP_WRONG"
+  },
+  {
+   "id": "3d52fc68e2",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1283#issuecomment-2345786614",
+   "gone": [
+    "ragas.metrics:noise_sensitivity_irrelevant",
+    "ragas.metrics:noise_sensitivity_relevant"
+   ],
+   "method": "agent",
+   "status": "repaired",
+   "seconds": 2034.8,
+   "second_model": "partly",
+   "verdict": "FIT"
+  },
+  {
+   "id": "a74f64c441",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1316#issuecomment-2351157258",
+   "gone": [
+    "ragas.metrics.critique:harmfulness",
+    "ragas.testset.evolutions:multi_context",
+    "ragas.testset.evolutions:reasoning",
+    "ragas.testset.evolutions:simple",
+    "ragas.testset.generator:TestsetGenerator"
+   ],
+   "method": "agent",
+   "status": "taken back",
+   "seconds": 419.2,
+   "second_model": null,
+   "verdict": "GIVING_UP_WRONG"
+  },
+  {
+   "id": "ba801d92be",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1313#issuecomment-2350735774",
+   "gone": [
+    "ragas.testset.evolutions:multi_context",
+    "ragas.testset.evolutions:reasoning",
+    "ragas.testset.evolutions:simple",
+    "ragas.testset.generator:TestsetGenerator"
+   ],
+   "method": "agent",
+   "status": "repaired",
+   "seconds": 1228.0,
+   "second_model": "yes",
+   "verdict": "WEAK"
+  },
+  {
+   "id": "3b1fa6a856",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1319#issuecomment-2351614932",
+   "gone": [
+    "ragas.testset.docstore:InMemoryDocumentStore",
+    "ragas.testset.extractor:KeyphraseExtractor"
+   ],
+   "method": "agent",
+   "status": "needs a person",
+   "seconds": 814.8,
+   "second_model": null,
+   "verdict": "GIVING_UP_WRONG"
+  },
+  {
+   "id": "65facf7435",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1316#issuecomment-2351158916",
+   "gone": [
+    "ragas.metrics.critique:harmfulness",
+    "ragas.testset.evolutions:multi_context",
+    "ragas.testset.evolutions:reasoning",
+    "ragas.testset.evolutions:simple",
+    "ragas.testset.generator:TestsetGenerator"
+   ],
+   "method": "agent",
+   "status": "needs a person",
+   "seconds": 974.7,
+   "second_model": null,
+   "verdict": "GIVING_UP_WRONG"
+  },
+  {
+   "id": "b8af367181",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1322#issuecomment-2352085710",
+   "gone": [
+    "ragas.testset.evolutions:multi_context",
+    "ragas.testset.evolutions:reasoning",
+    "ragas.testset.evolutions:simple",
+    "ragas.testset.generator:TestsetGenerator"
+   ],
+   "method": "agent",
+   "status": "repaired",
+   "seconds": 777.8,
+   "second_model": "yes",
+   "verdict": "FIT"
+  },
+  {
+   "id": "62c01b4c80",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1322#issuecomment-2352065751",
+   "gone": [
+    "ragas.testset.evolutions:multi_context",
+    "ragas.testset.evolutions:reasoning",
+    "ragas.testset.evolutions:simple",
+    "ragas.testset.generator:TestsetGenerator"
+   ],
+   "method": "agent",
+   "status": "needs a person",
+   "seconds": 1075.3,
+   "second_model": null,
+   "verdict": "GIVING_UP_WRONG"
+  },
+  {
+   "id": "48758a1b9c",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1312#issuecomment-2350136776",
+   "gone": [
+    "ragas.metrics:noise_sensitivity_irrelevant",
+    "ragas.metrics:noise_sensitivity_relevant"
+   ],
+   "method": "agent",
+   "status": "repaired",
+   "seconds": 3486.5,
+   "second_model": "partly",
+   "verdict": "WEAK"
+  },
+  {
+   "id": "e8ab694273",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1325#issuecomment-2354777482",
+   "gone": [
+    "ragas.testset.evolutions:multi_context",
+    "ragas.testset.evolutions:reasoning",
+    "ragas.testset.evolutions:simple",
+    "ragas.testset.generator:TestsetGenerator"
+   ],
+   "method": "agent",
+   "status": "needs a person",
+   "seconds": 550.0,
+   "second_model": null,
+   "verdict": "GIVING_UP_WRONG"
+  },
+  {
+   "id": "78534fa76a",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1325#issuecomment-2354758951",
+   "gone": [
+    "ragas.testset.evolutions:multi_context",
+    "ragas.testset.evolutions:reasoning",
+    "ragas.testset.evolutions:simple",
+    "ragas.testset.generator:TestsetGenerator"
+   ],
+   "method": "agent",
+   "status": "needs a person",
+   "seconds": 1102.6,
+   "second_model": null,
+   "verdict": "GIVING_UP_WRONG"
+  },
+  {
+   "id": "3522e0d5bc",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1325#issuecomment-2354845387",
+   "gone": [
+    "ragas.testset.evolutions:multi_context",
+    "ragas.testset.evolutions:reasoning",
+    "ragas.testset.evolutions:simple",
+    "ragas.testset.generator:TestsetGenerator"
+   ],
+   "method": "agent",
+   "status": "needs a person",
+   "seconds": 829.1,
+   "second_model": null,
+   "verdict": "GIVING_UP_WRONG"
+  },
+  {
+   "id": "1e0299df10",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1322#issuecomment-2355426417",
+   "gone": [
+    "ragas.testset.evolutions:multi_context",
+    "ragas.testset.evolutions:reasoning",
+    "ragas.testset.evolutions:simple",
+    "ragas.testset.generator:TestsetGenerator"
+   ],
+   "method": "agent",
+   "status": "repaired",
+   "seconds": 2246.4,
+   "second_model": "partly",
+   "verdict": "UNFIT"
+  },
+  {
+   "id": "2d4bd6e6f6",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1325#issuecomment-2363273816",
+   "gone": [
+    "ragas.testset.evolutions:multi_context",
+    "ragas.testset.evolutions:reasoning",
+    "ragas.testset.evolutions:simple",
+    "ragas.testset.generator:TestsetGenerator"
+   ],
+   "method": "agent",
+   "status": "needs a person",
+   "seconds": 754.6,
+   "second_model": null,
+   "verdict": "GIVING_UP_WRONG"
+  },
+  {
+   "id": "ee60cec886",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1332#issuecomment-2360708448",
+   "gone": [
+    "ragas.testset.generator:TestsetGenerator"
+   ],
+   "method": "lookup",
+   "status": "repaired",
+   "seconds": 0.0,
+   "second_model": null,
+   "verdict": null
+  },
+  {
+   "id": "07fa90947a",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1331#issuecomment-2360209379",
+   "gone": [
+    "ragas.testset.evolutions:multi_context",
+    "ragas.testset.evolutions:reasoning",
+    "ragas.testset.evolutions:simple",
+    "ragas.testset.generator:TestsetGenerator"
+   ],
+   "method": "agent",
+   "status": "needs a person",
+   "seconds": 850.7,
+   "second_model": null,
+   "verdict": "GIVING_UP_WRONG"
+  },
+  {
+   "id": "a585361ae3",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1333#issuecomment-2360965998",
+   "gone": [
+    "ragas.testset.evolutions:multi_context",
+    "ragas.testset.evolutions:reasoning",
+    "ragas.testset.evolutions:simple",
+    "ragas.testset.generator:TestsetGenerator"
+   ],
+   "method": "agent",
+   "status": "needs a person",
+   "seconds": 913.4,
+   "second_model": null,
+   "verdict": "GIVING_UP_WRONG"
+  },
+  {
+   "id": "77e717dd18",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1349#issuecomment-2368852625",
+   "gone": [
+    "ragas.metrics.critique:harmfulness"
+   ],
+   "method": "agent",
+   "status": "repaired",
+   "seconds": 1864.9,
+   "second_model": "yes",
+   "verdict": "UNFIT"
+  },
+  {
+   "id": "fde65bee7d",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1435#issuecomment-2395354145",
+   "gone": [
+    "ragas:adapt"
+   ],
+   "method": "agent",
+   "status": "needs a person",
+   "seconds": 1908.8,
+   "second_model": null,
+   "verdict": "GIVING_UP_WRONG"
+  },
+  {
+   "id": "64d5f3376e",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1325#issuecomment-2358296847",
+   "gone": [
+    "ragas.testset.evolutions:multi_context",
+    "ragas.testset.evolutions:reasoning",
+    "ragas.testset.evolutions:simple",
+    "ragas.testset.generator:TestsetGenerator"
+   ],
+   "method": "agent",
+   "status": "needs a person",
+   "seconds": 435.5,
+   "second_model": null,
+   "verdict": "GIVING_UP_WRONG"
+  },
+  {
+   "id": "c44fb4862e",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1349#issuecomment-2368907930",
+   "gone": [
+    "ragas.metrics.critique:harmfulness"
+   ],
+   "method": "agent",
+   "status": "repaired",
+   "seconds": 607.3,
+   "second_model": "yes",
+   "verdict": "UNFIT"
+  },
+  {
+   "id": "1bef9cf428",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1358#issuecomment-2374173622",
+   "gone": [
+    "ragas.metrics.critique:SUPPORTED_ASPECTS",
+    "ragas.metrics.critique:harmfulness"
+   ],
+   "method": "agent",
+   "status": "repaired",
+   "seconds": 1146.9,
+   "second_model": "yes",
+   "verdict": "WEAK"
+  },
+  {
+   "id": "2a5592cfe3",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1383#issuecomment-2382208065",
+   "gone": [
+    "ragas.experimental.metrics._faithfulness:FaithfulnessExperimental"
+   ],
+   "method": "agent",
+   "status": "repaired",
+   "seconds": 1067.5,
+   "second_model": "partly",
+   "verdict": "WEAK"
+  },
+  {
+   "id": "8699b6c792",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1381#issuecomment-2381950488",
+   "gone": [
+    "ragas.testset.evolutions:multi_context",
+    "ragas.testset.evolutions:reasoning",
+    "ragas.testset.evolutions:simple",
+    "ragas.testset.generator:TestsetGenerator"
+   ],
+   "method": "agent",
+   "status": "repaired",
+   "seconds": 1386.5,
+   "second_model": "yes",
+   "verdict": "UNFIT"
+  },
+  {
+   "id": "d1e2507edc",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1453#issuecomment-2401902506",
+   "gone": [
+    "ragas.testset.evolutions:multi_context",
+    "ragas.testset.evolutions:reasoning",
+    "ragas.testset.evolutions:simple",
+    "ragas.testset.generator:TestsetGenerator"
+   ],
+   "method": "agent",
+   "status": "needs a person",
+   "seconds": 261.1,
+   "second_model": null,
+   "verdict": "GIVING_UP_WRONG"
+  },
+  {
+   "id": "c505347c54",
+   "url": "https://github.com/vibrantlabsai/ragas/issues/1383#issuecomment-2382310783",
+   "gone": [
+    "ragas.experimental.metrics._faithfulness:FaithfulnessExperimental"
+   ],
+   "method": "agent",
+   "status": "repaired",
+   "seconds": 906.0,
+   "second_model": "partly",
+   "verdict": "FIT"
+  }
+ ]
+}

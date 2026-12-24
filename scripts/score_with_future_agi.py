@@ -54,17 +54,17 @@ def repairs(ledger: str) -> dict:
     about, table = LIBRARIES[library], {}
     for row in map(dict, base.execute("select a.id, a.question, r.status, r.method, r.after_release, r.code, r.message, r.proof, coalesce(a.original_body, a.body) as old from repairs r join answers a on a.id=r.answer where r.status='repaired' and r.method='agent' order by r.id")):
         row["proof"] = json.loads(row["proof"])
-        found = evals.score(row, row, about.lab(row["after_release"]).names if about.pages else None) + ([] if about.pages else [proof_repeats(row, library)])
+        found = evals.score(row, row, about.lab(row["after_release"]) if about.pages else None) + ([] if about.pages else [proof_repeats(row, library)])
         table[f"{row['id']} on {row['after_release']}"] = {f["name"]: {"score": f["score"], "reason": f["why"]} for f in found}
         print(row["id"], {f["name"]: f["score"] for f in found}, flush=True)
     return table
 
 
 def facts() -> dict:
-    table, names = {}, {"docker-hub": LIBRARIES["docker-hub"].names, "cloudflare-workers": from_pages(Path("data/pages/cloudflare-workers")).names}
+    table, services = {}, {"docker-hub": LIBRARIES["docker-hub"], "cloudflare-workers": from_pages(Path("data/pages/cloudflare-workers"))}
     for a in (x for file in ("fact-attacks", "fact-attacks-fresh") for x in json.loads(Path(f"data/{file}.json").read_text(encoding="utf-8"))):
         row = {"status": "repaired", "method": "lookup", "code": "", "message": f"\n\n{a['answer']}", "proof": {"lines": [{"text": x} for x in a["because"]]}}
-        found = {f["name"]: f["score"] for f in evals.score({"id": a["id"], "question": a["question"]}, row, names[a.get("service", "docker-hub")])}
+        found = {f["name"]: f["score"] for f in evals.score({"id": a["id"], "question": a["question"]}, row, services[a.get("service", "docker-hub")], in_cloud=False)}
         table[a["id"]] = {"set": "fresh" if "first" in a else "seen", "true": a["fit"], "faithfulness": found["faithfulness"], "stands_on_the_page": found["stands_on_the_page"]}
     return table
 

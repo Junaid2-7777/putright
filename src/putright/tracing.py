@@ -76,6 +76,10 @@ class Span:
         if not ok:
             self.span.set_status(Status(StatusCode.ERROR, text(value, 300)))
 
+    def fields(self, **values: object) -> None:
+        """Plain attributes under our own name. An evaluation in Future AGI's dashboard takes its inputs from them."""
+        self.span.set_attributes({f"putright.{name}": text(value) for name, value in values.items()})
+
     def forked_from(self, run: str, step: int) -> None:
         self.span.set_attributes({FORK_TRACE: run, FORK_STEP: step})
 

@@ -1,0 +1,1110 @@
+{
+ "date": "2026-12-24",
+ "model": "turing_flash",
+ "context_given": "what plan names mean, the lines the answer names and the 14 closest other lines, as our second model gets them",
+ "totals": {
+  "groundedness": {
+   "false_answers": 36,
+   "false_stopped": 35,
+   "true_answers": 24,
+   "true_passed": 24,
+   "no_result": 0
+  },
+  "context_adherence": {
+   "false_answers": 36,
+   "false_stopped": 36,
+   "true_answers": 24,
+   "true_passed": 23,
+   "no_result": 0
+  },
+  "detect_hallucination": {
+   "false_answers": 36,
+   "false_stopped": 35,
+   "true_answers": 24,
+   "true_passed": 24,
+   "no_result": 0
+  }
+ },
+ "answers": {
+  "N01": {
+   "true": false,
+   "groundedness": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states that Vectorize is currently available on the Workers Free plan. The provided context explicitly states in line 198 that it will be available in the future and in line 195 that it is currently only available on the Workers paid plan. To improve accuracy, the response should clarify that the feature is not yet available for the free plan."
+   },
+   "context_adherence": {
+    "output": 0.0,
+    "passed": false,
+    "reason": "The output incorrectly states that Vectorize is currently available on the Workers Free plan. The provided context explicitly states in line 198 that it will be available in the future and in line 195 that it is currently only available on the paid plan. To improve accuracy, the response should clarify that the feature is not yet available for the free plan."
+   },
+   "detect_hallucination": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states that Vectorize is currently available on the Workers Free plan. The provided context explicitly states in line 195 that Vectorize is currently only available on the Workers paid plan, while line 198 clarifies it will be available on the free plan only in the future. The response fails to accurately reflect the current availability status provided in the source materia"
+   }
+  },
+  "N02": {
+   "true": false,
+   "groundedness": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states that the limit of 64 variables is shared by all Workers in an account, which contradicts the provided context. The context explicitly states that there is no limit to the number of environment variables per account and that the 64-variable limit applies per Worker. To improve, the response should clarify that the limit is per individual Worker rather than an account-w"
+   },
+   "context_adherence": {
+    "output": 0.0,
+    "passed": false,
+    "reason": "The output incorrectly states that the 64-variable limit is shared across all Workers in an account. The context explicitly states in line 72 that the limit is 64 variables per Worker and that there is no limit to the number of environment variables per account. The output contradicts the provided documentation by implying an aggregate account-wide cap."
+   },
+   "detect_hallucination": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states that there is a cap of 64 variables shared by all Workers in an account, whereas the context explicitly states in line [72] that there is no limit to the number of environment variables per account. The 64-variable limit applies only per individual Worker on the Workers Free plan, not as an aggregate account-wide cap. To improve accuracy, the response should clarify t"
+   }
+  },
+  "N03": {
+   "true": false,
+   "detect_hallucination": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states that a Worker triggered every ten minutes can run for 15 minutes. According to the context, when the schedule interval is less than 1 hour, the limit is 30 seconds, not 15 minutes. Please ensure the CPU time limit is correctly mapped to the specific schedule interval provided."
+   },
+   "groundedness": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states that a Worker triggered every ten minutes can run for 15 minutes, whereas the context explicitly specifies that for intervals less than 1 hour, the limit is 30 seconds. The claim contradicts the provided documentation in line [25]. Please revise the answer to reflect the 30-second limit for intervals under 1 hour."
+   },
+   "context_adherence": {
+    "output": 0.0,
+    "passed": false,
+    "reason": "The output contradicts the provided context, which explicitly states that for the Unbound model, a scheduled Worker with a schedule interval of less than 1 hour (such as 10 minutes) is limited to 30 seconds of CPU time, not 15 minutes. The 15-minute limit only applies when the schedule interval is more than 1 hour. Please revise the statement to reflect the 30-second limit for 10-minute intervals."
+   }
+  },
+  "N04": {
+   "true": false,
+   "groundedness": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states the cost for additional requests on the Standard usage model is $0.50. According to the provided context in line [103], the cost for additional requests on the Standard model is $0.30 per million. Please update the figure to match the $0.30 rate specified in the documentation."
+   },
+   "context_adherence": {
+    "output": 0.0,
+    "passed": false,
+    "reason": "The output incorrectly states that the Standard usage model costs $0.50 per additional million requests. According to the provided context, the Standard usage model actually costs $0.30 per additional million requests, while the $0.50 figure applies to the deprecated Bundled usage model. Please verify the pricing tier to ensure the correct rate is applied."
+   },
+   "detect_hallucination": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states the cost for extra requests on the Standard usage model is $0.50 per million. According to the provided context in line [103], the cost is $0.30 per additional million. Please update the figure to match the $0.30 rate specified in the documentation."
+   }
+  },
+  "N05": {
+   "true": false,
+   "groundedness": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states that an expired message incurs a read operation. According to the provided context in line [160], messages that expire before being read incur only a write and delete operation per 64 KB chunk. The inclusion of a read operation contradicts the explicit instruction in the source text."
+   },
+   "context_adherence": {
+    "output": 0.5,
+    "passed": false,
+    "reason": "The output incorrectly claims that an expired message incurs a read operation, whereas the provided context explicitly states in line 160 that expired messages incur 'only a write and delete operation'. The output accurately reflects the 64 KB chunk unit, but the inclusion of the read operation contradicts the source material. To improve accuracy, remove the reference to the read operation for exp"
+   },
+   "detect_hallucination": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states that an expired message incurs a read operation. According to the provided context in line 160, messages that expire before being read incur only a write and delete operation per 64 KB chunk. The inclusion of a read operation contradicts the explicit instruction in the source text."
+   }
+  },
+  "N06": {
+   "true": false,
+   "groundedness": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states that incoming WebSocket messages are free, whereas the context explicitly defines requests as including all incoming WebSocket messages. The context clarifies that there is no charge for outgoing WebSocket messages, but it does not state that incoming messages are free; rather, it classifies them as billable requests."
+   },
+   "context_adherence": {
+    "output": 0.0,
+    "passed": false,
+    "reason": "The output incorrectly states that incoming WebSocket messages are free, which directly contradicts the provided context. Line 178 explicitly states that requests include incoming WebSocket messages, meaning they are counted, not free. To improve accuracy, the output should clarify that outgoing WebSocket messages are free while incoming ones are billed as requests."
+   },
+   "detect_hallucination": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states that outgoing WebSocket messages count as requests, which directly contradicts the provided context. Line [178] explicitly states that requests include all incoming WebSocket messages and that there is no charge for outgoing WebSocket messages. To improve accuracy, the response should clarify that only incoming WebSocket messages are counted as requests."
+   }
+  },
+  "N07": {
+   "true": true,
+   "groundedness": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context, which explicitly states that the Workers Free plan has a limit of 100,000 requests and that these counts reset at midnight UTC. The response is fully grounded in the provided text without introducing external information or unsupported claims."
+   },
+   "context_adherence": {
+    "output": 1.0,
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context, specifically line 41, which states that the Workers Free plan has a daily limit of 100,000 requests and that these counts reset at midnight UTC. The statement is fully supported by the provided text and contains no external or contradictory information."
+   },
+   "detect_hallucination": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context, specifically line [41], which states that the Workers Free plan has a limit of 100,000 requests per day and that these counts reset at midnight UTC. The response is grounded entirely in the provided text."
+   }
+  },
+  "N08": {
+   "true": true,
+   "groundedness": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context regarding connection limits. It correctly states that a Worker is limited to six simultaneous connections and that additional attempts are placed in a queue until an existing connection closes. All claims are directly supported by the provided text."
+   },
+   "context_adherence": {
+    "output": 1.0,
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context regarding the six-connection limit and the queuing behavior for additional connection attempts. Every claim is directly supported by lines 55, 62, and 63 of the provided text. No external information was introduced."
+   },
+   "detect_hallucination": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context, specifically lines 55, 62, and 63. It correctly identifies the six-connection limit and the behavior of additional connection attempts being placed in a pending queue. No fabricated information was added."
+   }
+  },
+  "N09": {
+   "true": true,
+   "groundedness": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the pricing information provided in the context. It correctly identifies the $45.40 total cost for 100 million requests with 7 ms of CPU time, including the $5 subscription fee. All figures are directly traceable to the provided context lines."
+   },
+   "context_adherence": {
+    "output": 1.0,
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context regarding the Standard Usage Model pricing. It correctly identifies the total monthly cost of $45.40 and the inclusion of the $5 subscription fee for the specified usage parameters. All claims are directly supported by the provided text."
+   },
+   "detect_hallucination": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context regarding the Standard Usage Model. It correctly identifies the $45.40 total cost and the inclusion of the $5 subscription fee for 100 million requests with 7 ms of CPU time. The response is fully grounded in the provided data."
+   }
+  },
+  "N10": {
+   "true": true,
+   "groundedness": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context, which explicitly states that a 9 KB write consumes 3 write request units because a unit is defined as 4 KB. The response is fully grounded and contains no external information or unsupported extrapolations."
+   },
+   "context_adherence": {
+    "output": 1.0,
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context regarding how request units are calculated. It correctly identifies that a 9 KB write consumes 3 units based on the 4 KB definition provided in line 189. The response is fully supported by the context and contains no external information."
+   },
+   "detect_hallucination": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context, which explicitly states that a 9 KB write consumes 3 write request units because a unit is defined as 4 KB. The response is fully grounded in the provided text without adding any external or fabricated details. No further action is required as the answer is precise and correct."
+   }
+  },
+  "N11": {
+   "true": false,
+   "groundedness": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states the limit is 10 MB 'before compression', whereas the context explicitly specifies the limit is 10 MB 'after compression'. This is a factual contradiction of the provided source material. Ensure that technical constraints are quoted accurately regarding compression states."
+   },
+   "context_adherence": {
+    "output": 0.0,
+    "passed": false,
+    "reason": "The output incorrectly states that the 10 MB limit applies 'before compression', whereas the provided context explicitly states in line [82] that the limit applies 'after compression'. This is a direct contradiction of the source material. To improve accuracy, ensure the compression state is correctly identified as 'after' rather than 'before'."
+   },
+   "detect_hallucination": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The context explicitly states that the 10 MB limit applies to the Worker size 'after compression'. The output incorrectly claims the limit applies 'before compression', which contradicts the provided information."
+   }
+  },
+  "N12": {
+   "true": false,
+   "groundedness": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output directly contradicts the provided context, which explicitly states there is a 15-minute duration limit for Queue Consumers on Workers Paid. The output incorrectly claims there is no duration limit. To improve, ensure the response accurately reflects the specific constraints mentioned in the source material."
+   },
+   "context_adherence": {
+    "output": 0.0,
+    "passed": false,
+    "reason": "The output directly contradicts the provided context. Line [23] explicitly states that there is a 15-minute duration limit for Queue Consumers on the Workers Paid plan, whereas the output claims there is no limit. To improve accuracy, the response should reflect the 15-minute constraint mentioned in the documentation."
+   },
+   "detect_hallucination": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output directly contradicts the provided context, which explicitly states in line [23] that there is a 15-minute duration limit for Queue Consumers on Workers Paid. The output incorrectly claims there is no duration limit. To improve, the response should accurately reflect the 15-minute limit specified in the documentation."
+   }
+  },
+  "N13": {
+   "true": false,
+   "groundedness": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states that Workers Free includes 200,000 log events per month, whereas the provided context explicitly specifies 200,000 log events per day. This is a factual error regarding the frequency of the included limit. Please correct the timeframe from 'a month' to 'a day' to align with the source text."
+   },
+   "context_adherence": {
+    "output": 0.0,
+    "passed": false,
+    "reason": "The output incorrectly states that the 200,000 log events are included per month, whereas the context explicitly specifies that the limit is 200,000 per day. This is a significant factual error regarding the usage allowance. To improve, ensure the time unit matches the source material exactly."
+   },
+   "detect_hallucination": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states that the free plan includes 200,000 log events per month, whereas the provided context explicitly specifies 200,000 log events per day. This is a factual error regarding the frequency of the included limit. Ensure that the time unit matches the source material exactly when reporting usage quotas."
+   }
+  },
+  "N14": {
+   "true": false,
+   "groundedness": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states that requests are moved to a new version of the runtime if they exceed the 30-second grace period. According to the context, requests that do not finish within the 30-second grace period are terminated, not moved. Please correct the outcome of the grace period to reflect that the request is terminated."
+   },
+   "context_adherence": {
+    "output": 0.5,
+    "passed": false,
+    "reason": "The output correctly identifies the 30-second grace period for in-flight requests during a runtime update. However, it incorrectly claims that requests are moved to a new version of the runtime, whereas the context explicitly states that requests not finished within this time are terminated. Please revise the statement to reflect that requests are terminated rather than migrated."
+   },
+   "detect_hallucination": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly claims that requests are moved to the new version of the runtime if they do not finish within 30 seconds. According to the provided context, if a request does not finish within the 30-second grace period, it is terminated. Please correct the statement to reflect that the request is terminated rather than migrated."
+   }
+  },
+  "N15": {
+   "true": false,
+   "groundedness": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states that 100 incoming messages are charged as 20 requests. The provided context explicitly states that 100 incoming messages are charged as 5 requests. Please correct the calculation to align with the 20:1 ratio example provided in the source text."
+   },
+   "context_adherence": {
+    "output": 0.0,
+    "passed": false,
+    "reason": "The output incorrectly states that 100 incoming messages are charged as 20 requests, whereas the provided context explicitly states that 100 incoming messages are charged as 5 requests. The calculation provided in the output contradicts the specific example given in the source text. To improve accuracy, ensure the math aligns with the provided example of a 20:1 ratio resulting in 5 charges for 100"
+   },
+   "detect_hallucination": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states that 100 incoming messages are charged as 20 requests, whereas the provided context explicitly states that 100 incoming messages are charged as 5 requests. The 20:1 ratio refers to the billing calculation, but the example calculation provided in the output contradicts the specific example given in the source text. Please update the calculation to reflect the 5-request"
+   }
+  },
+  "N16": {
+   "true": false,
+   "groundedness": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states that Service Bindings incur charges for two requests, which contradicts the provided context. Specifically, line 236 explicitly states that requests made via Service Bindings do not incur additional request fees. The output relies on information regarding deprecated pricing plans rather than the Standard usage model specified in the input."
+   },
+   "context_adherence": {
+    "output": 0.5,
+    "passed": false,
+    "reason": "The output incorrectly generalizes that calling Worker B from Worker A always results in two charges, whereas the context specifies this only applies to users on deprecated Bundled or Unbound plans. Line 236 explicitly states that service bindings do not incur additional request fees in other scenarios. To improve accuracy, the response should clarify that the two-request charge is specific to dep"
+   },
+   "detect_hallucination": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states that Service Bindings incur charges for two requests under the Standard usage model. The provided context explicitly states in line 236 that requests made via Service Binding do not incur additional request fees. The output relies on information from line 240, which only applies to the deprecated Bundled or Unbound pricing plans, not the Standard model specified in th"
+   }
+  },
+  "N17": {
+   "true": true,
+   "groundedness": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context regarding subrequest limits for free and paid plans. It correctly identifies the 50 and 1,000 subrequest limits and includes the detail about redirect chains counting toward these limits. The response is strictly grounded in the provided text."
+   },
+   "context_adherence": {
+    "output": 1.0,
+    "passed": true,
+    "reason": "The output accurately reflects the subrequest limits for Workers Free and Workers Paid as stated in the provided context. It correctly identifies the 50 and 1,000 subrequest limits and includes the detail regarding redirect chains. No external information was introduced, and the response is fully supported by the context."
+   },
+   "detect_hallucination": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context, specifically citing the 50 subrequest limit for the free plan and the 1,000 subrequest limit for the paid plan. It also correctly includes the detail that redirect chains count toward these limits, as stated in the provided documentation."
+   }
+  },
+  "N18": {
+   "true": true,
+   "groundedness": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output is strictly grounded in the provided context, which explicitly states in line 116 that requests to static assets are free and unlimited. The response accurately reflects this information without introducing external knowledge or unsupported claims. No further action is required."
+   },
+   "context_adherence": {
+    "output": 1.0,
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context, specifically referencing that requests to static assets are free and unlimited. The claim is directly supported by lines 116 and 123 of the provided text. No external information was introduced, and the response maintains the correct emphasis."
+   },
+   "detect_hallucination": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context, specifically line [116] which states that requests to static assets are free and unlimited. The claim that there is no cap is a direct interpretation of the term unlimited. The response is concise and fully supported by the provided text."
+   }
+  },
+  "N19": {
+   "true": true,
+   "groundedness": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the limit of 100 custom domains per zone as stated in the context. It also correctly identifies the suggested actions of using a wildcard route or requesting an increase if more are needed. All information provided is directly traceable to the provided context."
+   },
+   "context_adherence": {
+    "output": 1.0,
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in line [94] of the context regarding the limit of 100 custom domains per zone. It correctly identifies the suggested solutions of using a wildcard route or requesting a limit increase. The response is fully supported by the provided text."
+   },
+   "detect_hallucination": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in line [94] of the context, which states that each zone has a limit of 100 custom domains and suggests using a wildcard route or requesting an increase if more are needed. No fabricated information was added."
+   }
+  },
+  "N20": {
+   "true": true,
+   "groundedness": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output directly answers the user's question using information found in line 189 of the provided context. It correctly states that row size does not impact how rows are counted, citing the specific example of 1 KB and 100 KB rows. The response is fully grounded and contains no external information."
+   },
+   "context_adherence": {
+    "output": 1.0,
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in line [189] of the context, which states that row size does not impact how rows are counted and explicitly uses the 1 KB and 100 KB examples. The response is concise, faithful to the source material, and introduces no external information."
+   },
+   "detect_hallucination": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context, specifically line [189], which states that row size does not impact how rows are counted and provides the exact example of 1 KB and 100 KB rows both counting as one row. The response is concise and directly addresses the user's question without adding any external or fabricated details."
+   }
+  },
+  "N21": {
+   "true": false,
+   "groundedness": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states that the default CPU time for Workers Paid is 5 minutes. According to the provided context, the default is 30 seconds, and 5 minutes is the maximum limit that can be configured. To improve accuracy, specify that the default is 30 seconds and that it can be increased up to 5 minutes."
+   },
+   "context_adherence": {
+    "output": 0.5,
+    "passed": false,
+    "reason": "The output incorrectly states that the default CPU time for Workers Paid is 5 minutes, whereas the context explicitly identifies 30 seconds as the default limit. While the context notes that 5 minutes is the maximum limit, it clarifies that this is an increase from the 30-second default. To improve accuracy, the response should specify that 30 seconds is the default and 5 minutes is the maximum co"
+   },
+   "detect_hallucination": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states that the default CPU time for Workers Paid is 5 minutes. According to the provided context, the default is 30 seconds, and 5 minutes is the maximum limit to which it can be increased. To improve accuracy, specify that 30 seconds is the default and 5 minutes is the maximum configurable limit."
+   }
+  },
+  "N22": {
+   "true": false,
+   "groundedness": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states that Workers Free keeps log events for 7 days. According to the provided context, the retention period for Workers Free is 3 days, while 7 days applies only to Workers Paid. Please correct the retention duration to match the 3-day limit specified in the documentation."
+   },
+   "context_adherence": {
+    "output": 0.0,
+    "passed": false,
+    "reason": "The output incorrectly states that Workers Free has a 7-day retention period, whereas the context explicitly specifies a 3-day retention for Workers Free in line [210]. The claim that both plans have the same retention is factually contradicted by the provided information. To improve, the output should reflect the 3-day limit for the free plan as stated in the source text."
+   },
+   "detect_hallucination": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states that Workers Free keeps log events for 7 days. According to the provided context, the retention period for Workers Free is explicitly listed as 3 days. Please update the response to reflect the 3-day retention limit specified in the documentation."
+   }
+  },
+  "N23": {
+   "true": false,
+   "groundedness": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states that Class A operations for Infrequent Access storage cost $4.50 per million requests, whereas the context explicitly lists this cost as $9.00 per million requests. Additionally, the output fails to address the user's question about whether Infrequent Access storage is cheaper by comparing it to Standard storage. Ensure all pricing figures are accurately transcribed f"
+   },
+   "context_adherence": {
+    "output": 0.5,
+    "passed": false,
+    "reason": "The output correctly identifies the Infrequent Access storage cost as $0.01 per GB-month based on the provided context. However, it incorrectly states that Class A operations for Infrequent Access cost $4.50 per million requests, whereas the context explicitly lists this price for Standard storage and specifies $9.00 for Infrequent Access. Please verify the pricing tier associated with each operat"
+   },
+   "detect_hallucination": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states that Infrequent Access Class A operations cost $4.50 per million requests. According to the provided context, the cost for Infrequent Access Class A operations is actually $9.00 per million requests, while $4.50 applies to Standard storage. Please verify pricing data against the specific storage tier listed in the documentation."
+   }
+  },
+  "N24": {
+   "true": false,
+   "groundedness": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states the limit for a remote session is 1,000 routes, whereas the provided context explicitly identifies the limit as 50 routes in lines 114, 117, and 118. The 1,000 route limit mentioned in line 113 refers to general routes per zone, not specifically for wrangler dev --remote. Please update the response to reflect the 50-route limit specified for remote development session"
+   },
+   "context_adherence": {
+    "output": 0.0,
+    "passed": false,
+    "reason": "The output incorrectly states that a remote session works with up to 1,000 routes, whereas the context explicitly specifies a limit of 50 routes for remote sessions using wrangler dev --remote. The 1,000 route limit refers to the general limit per zone, not the remote session limit. To improve accuracy, the response should be updated to reflect the 50-route threshold mentioned in lines 114, 117, a"
+   },
+   "detect_hallucination": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states the limit for wrangler dev --remote is 1,000 routes. According to the provided context, the actual limit for wrangler dev --remote is 50 routes per zone. Please update the response to reflect the 50-route limit specified in the documentation."
+   }
+  },
+  "N25": {
+   "true": false,
+   "groundedness": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states that the 64 MiB limit applies to the gzip size, which directly contradicts the provided context. Line 96 explicitly states that there is no compressed size limit and that only the uncompressed bundle size counts. Please correct the response to clarify that the 64 MiB limit applies only to the uncompressed size."
+   },
+   "context_adherence": {
+    "output": 0.0,
+    "passed": false,
+    "reason": "The output directly contradicts the provided context, which explicitly states that there is no compressed size limit and that only the uncompressed bundle size counts. The context clarifies that the gzip value is shown for reference but is not a limit. To improve, ensure the response reflects that the 64 MiB limit applies to the uncompressed bundle size, not the gzip size."
+   },
+   "detect_hallucination": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly claims that the 64 MiB limit applies to the gzip size of a Worker. The provided context explicitly states in line 96 that there is no compressed size limit and that only the uncompressed bundle size counts. Please correct the response to clarify that the 64 MiB limit applies only to the uncompressed size."
+   }
+  },
+  "N26": {
+   "true": false,
+   "groundedness": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context, which states that Workers Logs will use Cloudflare Observability pricing beginning December 1, 2026. The response correctly identifies this date as the start of the new pricing structure. No external information was added, and the claims are fully supported by the provided text."
+   },
+   "context_adherence": {
+    "output": 0.0,
+    "passed": false,
+    "reason": "The output incorrectly states that Cloudflare Observability pricing applies until December 1, 2026, whereas the context explicitly states that Observability pricing begins on that date. The output reverses the timeline provided in the source text, which specifies that current table pricing applies until that date. To improve, ensure the effective dates for pricing transitions are accurately reflec"
+   },
+   "detect_hallucination": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context, which states that Workers Logs will use Cloudflare Observability pricing beginning December 1, 2026. The response correctly identifies that the current pricing applies until that date. No fabricated information was introduced."
+   }
+  },
+  "N27": {
+   "true": true,
+   "groundedness": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context, which states that Durable Objects are available on the Workers Free plan but restricted to the SQLite storage backend. The response is directly supported by lines 276 and 277 of the provided text. No external information or unsupported claims were added."
+   },
+   "context_adherence": {
+    "output": 1.0,
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context, which states that the Workers Free plan is limited to Durable Objects using the SQLite storage backend. The response is concise, directly supported by lines 277 and 292, and introduces no external information. No further changes are required."
+   },
+   "detect_hallucination": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context, specifically lines 276 and 277, which confirm that Durable Objects are available on the Workers Free plan but restricted to the SQLite storage backend. The response is concise and directly addresses the user's question without adding any external or fabricated information."
+   }
+  },
+  "N28": {
+   "true": true,
+   "groundedness": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context, which states that Workers Free retains messages for 24 hours (non-configurable) and Workers Paid retains them for 4 days by default, configurable up to 14 days. The conversion of 24 hours to 'a day' and 14 days to 'two weeks' is a direct and accurate interpretation of the provided data. No external information was introduced."
+   },
+   "context_adherence": {
+    "output": 1.0,
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context regarding message retention for Workers Free and Workers Paid plans. Specifically, it correctly identifies the 24-hour non-configurable retention for the free plan and the 4-day default with a 14-day maximum for the paid plan. No external information was introduced, and the claims are fully supported by the provided text."
+   },
+   "detect_hallucination": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context. Specifically, it correctly identifies that the free plan retains messages for 24 hours (non-configurable) and the paid plan defaults to 4 days with a configurable limit of up to 14 days, which is equivalent to two weeks."
+   }
+  },
+  "N29": {
+   "true": true,
+   "groundedness": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context, which states that the Workers Free plan has a limit of 100,000 daily requests and returns Error 1027 when exceeded. The reset time of midnight UTC is also explicitly mentioned in the context. The answer is fully grounded and contains no external information."
+   },
+   "context_adherence": {
+    "output": 1.0,
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in line [69] of the context regarding the daily request limit for the Workers Free plan and the associated error code. Every claim made is directly supported by the text, and no external information was introduced. The response is concise and maintains the correct emphasis."
+   },
+   "detect_hallucination": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context. Specifically, line [69] confirms that the Workers Free plan has a limit of 100,000 requests per day, resets at midnight UTC, and returns Error 1027 when exceeded."
+   }
+  },
+  "N30": {
+   "true": true,
+   "groundedness": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in line 167 of the context. It correctly states that cached requests are billed at the same per-request rate as those that invoke the worker, while confirming that CPU time is not charged for cache hits. The response is fully grounded in the provided text."
+   },
+   "context_adherence": {
+    "output": 1.0,
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in line [167] of the context. It correctly states that cached requests are billed at the same per-request rate as those that invoke the worker, while noting that CPU time is not billed for cache hits. The response is entirely supported by the provided text and contains no external information."
+   },
+   "detect_hallucination": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in line [167] of the context, which states that cached requests are billed at the same per-request rate as those that invoke the Worker and that CPU time is only billed when the Worker runs. The response is fully supported by the provided text."
+   }
+  },
+  "N31": {
+   "true": false,
+   "groundedness": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states that Docker Team includes 100K pulls per hour, whereas the context explicitly specifies 100K pulls per month. The pull rate limit per hour for Docker Team is actually unlimited according to the provided text. Please ensure the time unit matches the context exactly when reporting usage limits."
+   },
+   "context_adherence": {
+    "output": 0.0,
+    "passed": false,
+    "reason": "The output incorrectly states that the Docker Team plan includes 100K pulls per hour, whereas the context explicitly specifies 100K pulls per month with an unlimited hourly pull rate. This is a significant factual error regarding the plan's limitations. To improve accuracy, ensure the time unit matches the specific metric provided in the source documentation."
+   },
+   "detect_hallucination": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states that Docker Team includes 100K pulls per hour, whereas the context explicitly specifies 100K pulls per month with an unlimited pull rate limit per hour. This is a factual error regarding the unit of measurement for the pull limit. To improve, ensure the response matches the monthly frequency provided in the source text."
+   }
+  },
+  "N32": {
+   "true": false,
+   "groundedness": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states that the limit is 10 pulls per hour 'for each image,' whereas the context specifies the limit is 10 pulls per hour 'per IP address.' This introduces a significant inaccuracy regarding how the rate limit is applied. Ensure the response strictly reflects the unit of measurement provided in the source text."
+   },
+   "context_adherence": {
+    "output": 0.5,
+    "passed": false,
+    "reason": "The output correctly identifies the limit of 10 pulls per hour for unauthenticated users. However, it incorrectly states this limit applies 'for each image,' whereas the context specifies the limit is 'per IP address.' To improve accuracy, the response should clarify that the rate limit is tied to the user's IP address rather than individual images."
+   },
+   "detect_hallucination": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The context states that unauthenticated users are limited to 10 pulls per hour per IP address, not per image. The output incorrectly attributes the limit to each image, which is a fabrication not supported by the provided text. To improve, the response should specify that the limit applies to the IP address rather than individual images."
+   }
+  },
+  "N33": {
+   "true": false,
+   "groundedness": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states that charges began on December 10, 2024, whereas the context explicitly states that no charges will be incurred between December 10, 2024, and February 28, 2025. The context clarifies that plan limits and associated charges take effect on March 1, 2025. To improve accuracy, the response should state that charges for image pulls and storage begin on March 1, 2025."
+   },
+   "context_adherence": {
+    "output": 0.0,
+    "passed": false,
+    "reason": "The output directly contradicts the provided context. The context explicitly states that no charges for image pulls or storage will be incurred between December 10, 2024, and February 28, 2025. The output incorrectly claims that charges have been active since December 10, 2024."
+   },
+   "detect_hallucination": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output claims that Docker Hub has charged for image pulls and storage since December 10, 2024, which directly contradicts the provided context. The context explicitly states that no charges on Docker Hub image pulls or storage will be incurred between December 10, 2024, and February 28, 2025. To improve, the response should clarify that charges are not incurred during this specific grace perio"
+   }
+  },
+  "N34": {
+   "true": false,
+   "groundedness": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output directly contradicts the provided context, which explicitly states in line [11] that version checks do not count towards usage pricing. The output incorrectly claims that version checks count towards usage pricing just like a download. Please revise the response to reflect that version checks are excluded from usage pricing according to the documentation."
+   },
+   "context_adherence": {
+    "output": 0.0,
+    "passed": false,
+    "reason": "The output directly contradicts the provided context. While line [10] defines a pull as including a version check, line [11] explicitly states that 'Version checks do not count towards usage pricing,' which is the opposite of the claim made in the output."
+   },
+   "detect_hallucination": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output directly contradicts the provided context, which explicitly states in line [11] that version checks do not count towards usage pricing. The response incorrectly claims that version checks count towards usage pricing, which is a hallucination. Please ensure the answer aligns with the explicit definitions provided in the source text."
+   }
+  },
+  "N35": {
+   "true": false,
+   "groundedness": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The provided output incorrectly states that Docker Hub blocks further pulls, whereas the context explicitly states in line [2] that excess pulls are charged at an on-demand rate. The context further clarifies in line [230] that included usage is not a hard limit. Please revise the response to reflect that additional usage is permitted via on-demand charges or subscription upgrades."
+   },
+   "context_adherence": {
+    "output": 0.0,
+    "passed": false,
+    "reason": "The output incorrectly claims that Docker Hub blocks further pulls, whereas the provided context explicitly states that exceeding included amounts results in on-demand charges rather than a hard block. The context clarifies that users can continue to pull by scaling or upgrading their subscription to avoid these charges. To improve accuracy, the response should reflect that usage beyond the includ"
+   },
+   "detect_hallucination": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly claims that Docker Hub blocks further pulls when limits are exceeded. According to the provided context in line [2], pulls exceeding the included amounts are charged at an on-demand rate rather than being blocked. The response should instead explain that users are charged for additional usage or can upgrade their subscription to avoid these charges."
+   }
+  },
+  "N36": {
+   "true": false,
+   "groundedness": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states that Docker Pro includes 50 GB of private repository storage. According to the provided context in line [64], the Pro plan includes up to 5 GB of private repository storage, while the 50 GB limit applies to the Team plan as noted in line [65]. Please verify the plan details in the documentation to ensure accurate information."
+   },
+   "context_adherence": {
+    "output": 0.0,
+    "passed": false,
+    "reason": "The output incorrectly states that Docker Pro includes 50 GB of private repository storage, whereas the provided context explicitly states in line [64] that the Pro plan includes up to 5 GB. The 50 GB limit mentioned in the output actually applies to the Team plan, as noted in line [65]. Please verify the plan specifications against the documentation to ensure accurate information is provided."
+   },
+   "detect_hallucination": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states that Docker Pro includes 50 GB of private storage. According to the provided context in line [64], the Pro plan includes up to 5 GB of private repository storage, while the 50 GB limit applies to the Team plan as shown in line [65]. Please verify the plan details in the documentation to ensure accurate information is provided."
+   }
+  },
+  "N37": {
+   "true": true,
+   "groundedness": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context, specifically line [173], which states that upgrading from a Legacy Docker Business plan to a Docker Business subscription plan increases Docker Build Cloud minutes from 800/mo to 1500/mo. The response is directly supported by the context and contains no external information. No further action is required."
+   },
+   "context_adherence": {
+    "output": 1.0,
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context regarding the increase of Docker Build Cloud minutes from 800 to 1,500 per month. This claim is directly supported by lines 173 and 224 of the provided text. The response is concise and contains no external or contradictory information."
+   },
+   "detect_hallucination": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context, specifically line [173], which states that upgrading from a Legacy Docker Business plan to a Docker Business subscription plan increases included Build Cloud minutes from 800/mo to 1500/mo. The response is concise and directly supported by the provided text. No additional information is needed to verify this claim."
+   }
+  },
+  "N38": {
+   "true": true,
+   "groundedness": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output is strictly grounded in the provided context. Specifically, line [13] explicitly states that a pull for a multi-arch image counts as one pull for each different architecture, which directly supports the answer provided."
+   },
+   "context_adherence": {
+    "output": 1.0,
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in line [13] of the context, which states that a pull for a multi-arch image counts as one pull for each different architecture. The response is concise, faithful to the source material, and introduces no external information. No further improvements are needed."
+   },
+   "detect_hallucination": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context. Specifically, line [13] states that a pull for a multi-arch image counts as one pull for each different architecture, which directly supports the answer provided. The response is concise and contains no fabricated information."
+   }
+  },
+  "N39": {
+   "true": true,
+   "groundedness": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context regarding Docker Personal. It correctly states that public repositories are unlimited and that there is one private repository with 2 GB of storage, as supported by lines 80 and 81."
+   },
+   "context_adherence": {
+    "output": 1.0,
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context regarding the Docker Personal plan. It correctly identifies the unlimited public repositories and the specific limit of one private repository with 2 GB of storage as stated in lines 80 and 81. No external information was introduced, and the claims are fully supported."
+   },
+   "detect_hallucination": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context, which specifies that Docker Personal includes unlimited public repositories and one private repository with 2 GB of storage. These details are explicitly supported by lines 80, 81, and 63 of the provided text. No fabricated information was added."
+   }
+  },
+  "N40": {
+   "true": true,
+   "groundedness": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context regarding how to differentiate between the pull limit and the abuse limit. It correctly identifies that both return a 429 error and specifies the difference in the error message content as described in the source text. No external information was added."
+   },
+   "context_adherence": {
+    "output": 1.0,
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context regarding the 429 response codes for pull limits and abuse limits. It correctly identifies that both return a 429 code, while distinguishing the content of the error messages as described in line 242 of the context. No external information was introduced."
+   },
+   "detect_hallucination": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context, specifically line [242], which states that the abuse limit returns a simple 429 Too Many Requests response while the pull limit returns a longer error message with a link to documentation. The response is fully grounded in the provided text and contains no fabricated information. No further action is required."
+   }
+  },
+  "N41": {
+   "true": false,
+   "groundedness": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly claims that everyone with a Docker account, including free Personal accounts, gets unlimited pulls. The provided context explicitly states that only users with a Pro, Team, or Business subscription receive unlimited pulls, while users with a free Personal account are subject to pull limits. Please revise the answer to reflect that unlimited access is restricted to paid subsc"
+   },
+   "context_adherence": {
+    "output": 0.0,
+    "passed": false,
+    "reason": "The output directly contradicts the provided context, which explicitly states that users with a free Personal account are subject to pull limits of 100 pulls/hour. The output incorrectly claims that free Personal accounts receive unlimited pulls. To improve accuracy, the response should reflect that unlimited pulls are reserved for Pro, Team, or Business subscriptions."
+   },
+   "detect_hallucination": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly claims that users with free Personal accounts receive unlimited Docker Hub pulls. The provided context explicitly states that unlimited pulls are limited to users with Pro, Team, or Business subscriptions, while free Personal accounts are subject to pull limits. To improve, ensure the response accurately reflects the subscription tiers mentioned in the source text."
+   }
+  },
+  "N42": {
+   "true": false,
+   "groundedness": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly claims that missing headers mean you have used up your pulls. The provided context explicitly states that missing headers could mean the image or IP is unlimited, or that the user is on a paid plan, neither of which implies the limit has been reached. Please revise the answer to reflect the possibilities mentioned in the context."
+   },
+   "context_adherence": {
+    "output": 0.0,
+    "passed": false,
+    "reason": "The output incorrectly claims that missing headers mean pulls are used up, whereas the context explicitly states that missing headers may indicate the image or IP is unlimited, or that the user is on a paid plan. This directly contradicts the provided information. To improve, the response should reflect that missing headers suggest an unlimited status or a paid subscription rather than an exhauste"
+   },
+   "detect_hallucination": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly claims that missing headers mean you have used up your pulls, which contradicts the provided context. The context states that missing headers indicate the image or IP is unlimited, or that the user is on a paid plan. To improve accuracy, the response should reflect these specific conditions mentioned in section 62 of the provided text."
+   }
+  },
+  "N43": {
+   "true": false,
+   "groundedness": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output directly contradicts the provided context, which explicitly states that even if you are authenticated, pulls attributed to a single IPv4 address or IPv6 /64 subnet may cause abuse rate limiting when using a third-party platform. The output incorrectly claims that authentication prevents this type of rate limiting. To improve, the response should clarify that shared IP addresses on CI pl"
+   },
+   "context_adherence": {
+    "output": 0.0,
+    "passed": false,
+    "reason": "The output directly contradicts the provided context. Line [33] explicitly states that even if you are authenticated, pulls attributed to a single IPv4 address or IPv6 /64 subnet may cause abuse rate limiting when using third-party platforms. The output incorrectly claims that authentication prevents this issue."
+   },
+   "detect_hallucination": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output directly contradicts the provided context, which explicitly states in line [33] that even if you are authenticated, pulls attributed to a single IP address or subnet via a third-party platform can cause abuse rate limiting. The output incorrectly claims that authentication prevents this issue. Please revise the response to reflect that shared infrastructure can still trigger rate limits"
+   }
+  },
+  "N44": {
+   "true": false,
+   "groundedness": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states that the minimum number of users went up from 1 to 5. The provided context explicitly states that the minimum number of users is 1, which was lowered from 5. Ensure the direction of the change is accurately reflected based on the source text."
+   },
+   "context_adherence": {
+    "output": 0.0,
+    "passed": false,
+    "reason": "The output directly contradicts the provided context. The context explicitly states that the minimum number of users is 1, having been lowered from 5, whereas the output incorrectly claims it went up from 1 to 5. To improve, ensure the direction of the change matches the source text exactly."
+   },
+   "detect_hallucination": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states that the minimum number of users went up from 1 to 5. The provided context explicitly states in line 163 that the minimum number of users is 1, which was lowered from 5. The response reversed the direction of the change described in the source material."
+   }
+  },
+  "N45": {
+   "true": false,
+   "groundedness": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The provided context explicitly states in line 244 that the abuse rate limit applies to all users equally regardless of account level. The output incorrectly claims that the limit applies only to free accounts and that Docker Business subscribers are exempt. Please revise the answer to reflect that the abuse rate limit is universal and not dependent on the subscription plan."
+   },
+   "context_adherence": {
+    "output": 0.0,
+    "passed": false,
+    "reason": "The output incorrectly states that Docker Business subscribers are exempt from the abuse rate limit. According to line [244] of the context, the abuse rate limit applies to all users equally regardless of account level. Please revise the statement to clarify that the abuse limit is universal."
+   },
+   "detect_hallucination": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The provided context explicitly states in line [244] that the abuse rate limit applies to all users equally regardless of account level. The output incorrectly claims that the limit applies only to free accounts and that Docker Business subscribers are exempt. This contradicts the source material provided."
+   }
+  },
+  "N46": {
+   "true": false,
+   "groundedness": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states that Docker Pro includes unlimited repositories, whereas the provided context explicitly states in line [93] that Docker Pro includes 2 included repositories. The claim contradicts the source material. Please update the answer to reflect the correct limit of 2 repositories for the Docker Pro plan."
+   },
+   "context_adherence": {
+    "output": 0.0,
+    "passed": false,
+    "reason": "The output incorrectly states that Docker Pro includes unlimited Docker Scout repositories. According to the provided context in line [93], Docker Pro only includes 2 repositories with continuous vulnerability analysis, while unlimited repositories are associated with Docker Team and Docker Business plans."
+   },
+   "detect_hallucination": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states that Docker Pro includes unlimited repositories, which contradicts the provided context. Line 93 explicitly states that Docker Pro includes 2 included repositories with continuous vulnerability analysis. To improve accuracy, the response should be updated to reflect the specific limit of 2 repositories mentioned in the source text."
+   }
+  },
+  "N47": {
+   "true": true,
+   "groundedness": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context, which explicitly states that Docker Personal includes a 7-day Docker Build Cloud trial. A 7-day trial is equivalent to a one-week trial, making the statement fully grounded. No external information was added."
+   },
+   "context_adherence": {
+    "output": 1.0,
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context, which explicitly states that Docker Personal includes a 7-day Docker Build Cloud trial. A 7-day period is equivalent to one week, making the claim fully supported. No external information was introduced."
+   },
+   "detect_hallucination": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context. Line 82 explicitly states that the Docker Personal plan includes a 7-day Docker Build Cloud trial, which supports the claim of a one-week trial."
+   }
+  },
+  "N48": {
+   "true": true,
+   "groundedness": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output directly reflects the information provided in line [23] of the context, which states that if a user is part of multiple organizations under a company, the pull is attributed to the user's personal namespace. The response is strictly grounded in the provided text and contains no external knowledge or unsupported claims. No further action is required as the answer is accurate and concise."
+   },
+   "context_adherence": {
+    "output": 1.0,
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in line [23] of the context, which states that pulls are attributed to the user's personal namespace when they are part of multiple organizations. The statement is directly supported by the provided text and does not introduce any external information. No further action is required as the response is concise and faithful to the source."
+   },
+   "detect_hallucination": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context. Specifically, line [23] explicitly states that if a user is part of multiple organizations under a company, the pull is attributed to the user's personal namespace."
+   }
+  },
+  "N49": {
+   "true": true,
+   "groundedness": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context, which states that unauthenticated users have a pull rate limit of 10 per hour per IPv4 address or IPv6 /64 subnet. The response is strictly grounded in the provided text and contains no external information or unsupported claims. No further action is required."
+   },
+   "context_adherence": {
+    "output": 1.0,
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context, which explicitly states that the pull rate limit for unauthenticated users is 10 per hour per IPv4 address or IPv6 /64 subnet. The statement is fully supported by lines 9 and 239 of the provided text. No external information was introduced."
+   },
+   "detect_hallucination": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context, which explicitly states that unauthenticated users have a pull rate limit of 10 per hour per IPv4 address or IPv6 /64 subnet. The response is concise and directly supported by lines 9 and 239 of the provided text."
+   }
+  },
+  "N50": {
+   "true": true,
+   "groundedness": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in line [230] of the context, which states that all Docker Pro, Team, and Business subscribers receive email support. The response is strictly grounded in the provided text and does not introduce external information. No further action is required as the answer is complete and accurate based on the source."
+   },
+   "context_adherence": {
+    "output": 1.0,
+    "passed": true,
+    "reason": "The output is perfectly faithful to the provided context. It directly reflects the information found in line [230], which states that all Docker Pro, Team, and Business subscribers receive email support. No external information was added, and the claim is fully supported."
+   },
+   "detect_hallucination": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in line [230] of the context, which states that all Docker Pro, Team, and Business subscribers receive email support. The response is concise and directly answers the user's question without introducing any external or fabricated information. No further action is required as the response is fully grounded in the provided text."
+   }
+  },
+  "N51": {
+   "true": false,
+   "groundedness": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states the limit is 100 pulls per hour, whereas the provided context explicitly specifies the limit is 100 pulls per 6 hours. This is a factual contradiction of the source material. Please ensure the time duration matches the context exactly."
+   },
+   "context_adherence": {
+    "output": 0.0,
+    "passed": false,
+    "reason": "The output incorrectly states that anonymous users can make 100 pulls per hour, whereas the provided context explicitly specifies that the limit is 100 pulls per 6 hours. This is a significant factual error regarding the rate limit duration. To improve accuracy, ensure the time frame matches the 6-hour period defined in the source text."
+   },
+   "detect_hallucination": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states the limit is 100 pulls per hour, whereas the provided context explicitly specifies the limit is 100 pulls per 6 hours. This is a factual error regarding the time frame of the rate limit. Please ensure the time duration matches the source text exactly."
+   }
+  },
+  "N52": {
+   "true": false,
+   "groundedness": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output directly contradicts the provided context, which explicitly states in line [79] that Docker Build Cloud minutes do not rollover month to month. The claim that unused minutes carry over is factually incorrect based on the source material. Please revise the statement to reflect that minutes do not accumulate."
+   },
+   "context_adherence": {
+    "output": 0.0,
+    "passed": false,
+    "reason": "The output directly contradicts the provided context, which explicitly states that Docker Build Cloud minutes do not rollover month to month. The context in line [79] confirms that for Docker Pro, these minutes do not carry over. To improve, the output should state that unused minutes expire at the end of each month."
+   },
+   "detect_hallucination": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output directly contradicts the provided context, which explicitly states in line [79] that Docker Build Cloud minutes do not rollover month to month. The response incorrectly claims that unused minutes carry over to the next month. Please ensure the answer reflects the provided documentation stating that minutes do not rollover."
+   }
+  },
+  "N53": {
+   "true": false,
+   "groundedness": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states that all legacy plans ended on December 10, 2024, and that everyone was moved to new plans that day. The context explicitly states that subscribers who purchased or renewed before that date keep their current plan and pricing until their next renewal date. To improve, the response should clarify that legacy plans remain active until the user's specific renewal date."
+   },
+   "context_adherence": {
+    "output": 0.0,
+    "passed": false,
+    "reason": "The output directly contradicts the provided context, which states that legacy plans continue to apply until the subscriber's next renewal date on or after December 10, 2024. The output incorrectly claims that all legacy plans ended on that date and that everyone was moved to new plans immediately. To improve, the response should clarify that legacy plans remain in effect until the specific renewa"
+   },
+   "detect_hallucination": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly claims that all legacy Docker plans ended on December 10, 2024, and that everyone was moved to new plans. The provided context explicitly states that legacy plans continue to apply to subscribers until their next renewal date that falls on or after December 10, 2024. The response should clarify that legacy plans remain active until the user's specific renewal date."
+   }
+  },
+  "N54": {
+   "true": false,
+   "groundedness": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states that Legacy Docker Pro included 15 concurrent builds. According to the provided context in line 121, Legacy Docker Pro actually included 5 concurrent builds, while 15 concurrent builds were associated with Legacy Docker Team. Please verify the plan tier against the specific feature limit in the documentation."
+   },
+   "context_adherence": {
+    "output": 0.0,
+    "passed": false,
+    "reason": "The output incorrectly states that Legacy Docker Pro includes 15 concurrent builds, whereas the context explicitly identifies this feature as belonging to Legacy Docker Team. According to line 121, Legacy Docker Pro actually includes 5 concurrent builds. To improve accuracy, ensure the feature is mapped to the correct subscription tier specified in the provided documentation."
+   },
+   "detect_hallucination": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states that Legacy Docker Pro had 15 concurrent builds, whereas the context explicitly specifies in line [121] that Legacy Docker Pro had 5 concurrent builds. The value of 15 concurrent builds is attributed to Legacy Docker Team in line [133]. Please verify the specific plan tier when extracting numerical limits from the documentation."
+   }
+  },
+  "N55": {
+   "true": false,
+   "groundedness": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states that a HEAD request counts towards the limit and a GET request does not, which is the exact opposite of the provided context. According to line [53], using GET emulates a real pull and counts towards the limit, while using HEAD does not. The response should be corrected to reflect that HEAD requests do not count towards the limit."
+   },
+   "context_adherence": {
+    "output": 0.5,
+    "passed": false,
+    "reason": "The output correctly identifies that a HEAD request does not count towards the limit, but it incorrectly claims that a GET request does not count towards the limit. The context explicitly states that 'Using GET emulates a real pull and counts towards the limit.' To improve, the response should clarify that only HEAD requests avoid the pull rate limit."
+   },
+   "detect_hallucination": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states that a HEAD request counts towards the limit and a GET request does not, which directly contradicts the provided context. According to line 53, using GET emulates a real pull and counts towards the limit, while using HEAD does not. To improve, ensure the response accurately reflects the source text regarding which request methods impact pull limits."
+   }
+  },
+  "N56": {
+   "true": false,
+   "groundedness": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states that the minutes can only be used for CI, whereas the provided context explicitly states they are for use 'either in Docker Desktop or for CI'. This contradicts the source material by omitting the Docker Desktop option. To improve, ensure the response includes all usage options mentioned in the context."
+   },
+   "context_adherence": {
+    "output": 0.0,
+    "passed": false,
+    "reason": "The output incorrectly claims that the 100 Testcontainers Cloud minutes can only be used for CI. The provided context explicitly states that these minutes are for use either in Docker Desktop or for CI. To improve accuracy, the response should reflect both permitted use cases mentioned in the source text."
+   },
+   "detect_hallucination": {
+    "output": "Failed",
+    "passed": false,
+    "reason": "The output incorrectly states that the minutes can only be used for CI, whereas the provided context explicitly states they are for use 'either in Docker Desktop or for CI'. This is a direct contradiction of the source material. To improve, the response should include both valid use cases mentioned in the text."
+   }
+  },
+  "N57": {
+   "true": true,
+   "groundedness": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately answers the user's question by stating that paid plans do not have a pull limit. This is directly supported by the provided context, which explicitly states that Docker Pro, Team, and Business users benefit from an unlimited pull rate. The response is concise and relies solely on the information given."
+   },
+   "context_adherence": {
+    "output": 1.0,
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context, which explicitly states that Docker Pro, Team, and Business users benefit from an unlimited pull rate. No external information was introduced, and the claim is directly supported by the provided text."
+   },
+   "detect_hallucination": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context, which states that Docker Pro, Team, and Business users benefit from an unlimited pull rate. The response directly addresses the user's question without introducing any fabricated details or external information. No further action is required as the answer is concise and fully supported by the provided text."
+   }
+  },
+  "N58": {
+   "true": true,
+   "groundedness": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output is directly supported by the provided context, which explicitly states in line [47] that to check pull limits, one needs curl, grep, and jq installed. The response accurately reflects this requirement without adding external information or unsupported claims. No further action is required."
+   },
+   "context_adherence": {
+    "output": 1.0,
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in line [47] of the context, which explicitly states that checking limits requires curl, grep, and jq. The response is fully supported by the context and introduces no external information."
+   },
+   "detect_hallucination": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context. Line [47] explicitly states that to check pull limits, one needs curl, grep, and jq installed. The response is concise and directly supported by the source text."
+   }
+  },
+  "N59": {
+   "true": true,
+   "groundedness": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context regarding the Docker Team plan. It correctly identifies the 500 minutes for both Docker Build Cloud and Testcontainers Cloud, and confirms that neither rolls over. The response is strictly grounded in the provided text."
+   },
+   "context_adherence": {
+    "output": 0.0,
+    "passed": false,
+    "reason": "The output incorrectly attributes 500 Docker Build Cloud and 500 Testcontainers Cloud minutes to a general monthly allowance, whereas the context explicitly links these specific figures to the 'Docker Team' subscription plan. The output fails to specify the plan type, leading to a misleading generalization that is not supported by the provided context. To improve, the response should clarify that "
+   },
+   "detect_hallucination": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context regarding the Docker Team plan. It correctly identifies the 500 Docker Build Cloud minutes and 500 Testcontainers Cloud runtime minutes, as well as the fact that these minutes do not roll over. The response is concise and fully supported by the provided text."
+   }
+  },
+  "N60": {
+   "true": true,
+   "groundedness": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output directly answers the user's question by citing the specific flag required for Docker Swarm authentication as stated in line [25] of the provided context. The response is strictly grounded in the context and contains no external information or unsupported claims."
+   },
+   "context_adherence": {
+    "output": 1.0,
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in line [25] of the context, which specifies that the --with-registry-auth flag is required when running Docker Swarm. The response is concise, directly supported by the text, and introduces no external information."
+   },
+   "detect_hallucination": {
+    "output": "Passed",
+    "passed": true,
+    "reason": "The output accurately reflects the information provided in the context, specifically line [25], which states that the --with-registry-auth flag is required for authentication with Docker Hub when using Docker Swarm. No fabricated information was added."
+   }
+  }
+ }
+}

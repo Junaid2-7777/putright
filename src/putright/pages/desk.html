@@ -323,7 +323,7 @@ function byHand(a) {
   return box
 }
 function ranWith(p) {
-  if (p.kind !== 'ran') return `Imports checked on ${p.release}, not run.`
+  if (p.kind !== 'ran') return `Imports checked on ${p.release}${p.calls ? `, and ${count(p.calls, 'call')} compared with what it accepts` : ''}. Not run.`
   const model = p.real_replies ? ` and ${count(p.real_replies, 'reply', 'replies')} from a real AI model` : p.model_calls ? ' and a stand-in for the AI model' : ''
   return `Ran on ${p.release} with test data${model}. ${count(p.lines_run, 'statement')} ran.`
 }
@@ -424,7 +424,7 @@ function timeline(list, active, open) {
     const about = s.about.replace(/^([\w.]+):(?=\w)/, '').replace(/ in new(?=:|$)/, '').replace(/ in old(?=:|$)/, ' (old release)').replace(/: (\d+) found$/, ' ($1 found)')
     if (kinds[s.step]) { if (before === s.step) ol.lastChild.lastChild.append(', ' + about); else add(s, '', kinds[s.step] + about) }
     else if (s.step === 'proof') { add(s, s.ok ? 'good' : 'bad', s.ok ? `Passed: ${s.about.startsWith('every ') ? '' : 'it '}${s.about}.` : `Refused: ${refusal(s)}`); passed = s.ok }
-    else add(s, s.step === 'give up' ? 'bad' : '', s.step === 'give up' ? 'Wanted to give up. Refused: nothing had run yet.' : s.step === 'look up' ? `Looked it up: ${about}` : `${s.step}: ${about}`)
+    else add(s, s.step === 'give up' ? 'bad' : '', s.step === 'give up' ? 'Wanted to give up. Refused: nothing had run yet.' : s.step === 'look up' ? `Looked it up: ${about}` : s.step === 'calls' ? `Compared ${about}` : `${s.step}: ${about}`)
     before = s.step
   }
   if (active) add(null, 'going', list.length ? 'Working on the next step' : 'Waiting for its turn')

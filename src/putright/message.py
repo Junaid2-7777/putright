@@ -9,6 +9,7 @@ from .proof import less_safe
 from .wording import runs_model_code
 
 if TYPE_CHECKING:
+    from .calls import Compared
     from .repair import Outcome
 
 
@@ -23,24 +24,38 @@ def careful(code: str, question: str) -> list[str]:
     return ["", f"Before you run it: this code uses `{risk}`, which your question did not mention. Read that part first."] if risk else []
 
 
-def moved(package: str, version: str, moves: list[Move], code: str, on: str, ran: bool = False, expects: list[str] | None = None, model_calls: int = 0, left_out: int = 0, again: bool = False) -> str:
+def moved(package: str, version: str, moves: list[Move], code: str, on: str, ran: bool = False, expects: list[str] | None = None, model_calls: int = 0, left_out: int = 0, again: bool = False, compared: Compared | None = None, before: str = "") -> str:
     lines = [opening(package, version, on, again), "", "These imports moved:"]
     lines += [f"- `{m.old[1]}`: from `{m.old[0]}` to `{m.new[0]}`" for m in moves]
     only_read = any(m.found == ADD_ON for m in moves)
     if packages := sorted({f"{m.package}=={m.package_version}" if m.package_version else m.package for m in moves if m.package}):
         lines += ["", f"Some now live in separate packages. Install them first: `pip install {' '.join(packages)}`"]
-    checked = "I checked that the new imports exist" + (" (the ones in separate packages by reading the published package)" if only_read else "") + ". I did not run the rest of your code."
+    checked = "I checked that the new imports exist" + (" (the ones in separate packages by reading the published package)" if only_read else "") + "."
+    if compared and compared.fit:
+        checked += f" I also compared {compared.fit} call{'s' if compared.fit > 1 else ''} with what {version} accepts."
+    checked += " I did not run the rest of your code."
     if ran:
         checked = tested(version, 0, model_calls)
     if left_out:
         checked += f" {left_out} piece{'s' if left_out > 1 else ''} of code in my old answer {'are' if left_out > 1 else 'is'} not complete Python and {'are' if left_out > 1 else 'is'} not repeated here."
+    if compared and (wrong := compared.never[:3]):
+        one = len(wrong) == 1
+        checked += f"\n\n{version} did not cause it, but {'a line' if one else 'some lines'} in my old answer {'is' if one else 'are'} wrong on {before} too: {'; '.join(wrong)}. I have not changed {'it' if one else 'them'}, so the code fails there until you do."
     return "\n".join([*lines, "", "Corrected code:", "", "```python", code, "```", *supplied(expects or []), "", checked, "", staying(version)])
 
 
-def withdrawn(package: str, version: str, gone: list[str], on: str, again: bool = False) -> str:
-    """For an answer that broke and could not be repaired. No model wrote a word of it."""
-    why = f"It needs {', '.join(f'`{name}`' for name in gone[:8])}, which {'do' if len(gone) > 1 else 'does'} not work in that release." if gone else "It fails there in my test."  # some names are still there, and only raise an error
+def withdrawn(package: str, version: str, gone: list[tuple[str, str]], on: str, again: bool = False) -> str:
+    """For an answer that broke and could not be repaired. No model wrote a word of it. It says from where a name was imported: the name itself may live on in another module."""
+    places: dict[str, list[str]] = {}
+    for module, name in gone[:8]:
+        places.setdefault(module, []).extend([f"`{name}`"] if name else [])
+    parts = [f"{', '.join(names)} from `{module}`" if names else f"`{module}`" for module, names in places.items()]
+    why = f"It imports {_listed(parts)}. {'Those imports do' if len(gone) > 1 else 'That import does'} not work in that release." if gone else "It fails there in my test."  # some names are still there, and only raise an error
     return "\n\n".join([f"{opening(package, version, on, again)} {why}", f"I looked for something to put in its place and could not prove anything, so I have no new code for you. Please do not use the old code on {version}.", staying(version)])
+
+
+def _listed(parts: list[str]) -> str:
+    return " and ".join([", ".join(parts[:-1]), parts[-1]]) if len(parts) > 1 else parts[0]
 
 
 def _is_code(text: str) -> bool:

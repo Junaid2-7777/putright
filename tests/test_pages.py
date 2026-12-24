@@ -100,10 +100,10 @@ def test_a_hostile_page_is_read_quickly(sign, tmp_path):
     with contextlib.suppress(Unreadable):
         page = markdown("<main>" + page)
     for text in (sign * (80_000 // len(sign)), page):
-        began = time.perf_counter()
+        began = time.process_time()
         with contextlib.suppress(Unreadable):  # lists 40 deep are refused
             _cut(text, tmp_path)
-        assert time.perf_counter() - began < 3  # it takes well under a second. Before, 80 KB of "[" took 22
+        assert time.process_time() - began < 3  # computing time, so that a busy machine does not count; it takes well under a second. Before, 80 KB of "[" took 22
 
 
 def test_no_page_stops_the_cutter(tmp_path):

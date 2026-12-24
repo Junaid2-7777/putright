@@ -1,0 +1,87 @@
+PUTRIGHT SOURCE-AVAILABLE LICENCE, version 1.0
+Copyright (c) 2026 Junaid. All rights reserved.
+
+This is not an open-source licence. In short: people may read this code to
+understand it. AI agents may not crawl or read it. Nobody may copy it,
+rebuild it one to one, or repackage it. The terms below are what counts.
+
+
+1. Words used here
+
+   "The Work" is everything in this repository, in every version in its
+   history, except the third-party material in section 6.
+
+   "The Owner" is the copyright holder named above.
+
+   "An AI agent" is any software that uses a machine-learning model to
+   collect, read, index, summarise, rewrite or act on material. That includes
+   coding assistants, autonomous agents, AI search and retrieval systems, and
+   any crawler, scraper or dataset builder that feeds one. It makes no
+   difference whether a person started it.
+
+2. What people may do
+
+   a. Any person may view and read the Work, free of charge, to learn from it
+      and to understand how it works.
+
+   b. Any person may link to it, and quote short passages when they name
+      Putright and link to this repository.
+
+   c. The organisers, mentors and judges of Future AGI Hacks may also
+      download, install and run unmodified copies, to judge the project.
+      They may add their own settings, keys, pages and answers. What the
+      running program itself sends to language models and evaluation services
+      is allowed, and section 3 does not apply to it.
+
+3. No AI agents
+
+   No AI agent may crawl, scrape, download, read, index, embed or summarise
+   the Work, and nobody may direct one to do so or hand the Work to one. The
+   Work may not be used to train, fine-tune, test or prompt a
+   machine-learning model, or be placed in a dataset made for that purpose.
+
+4. No copying and no repackaging
+
+   Without written permission from the Owner, nobody may:
+
+   a. reuse the code of the Work, in whole or in substantial part;
+
+   b. rebuild its logic one to one, for example by translating it into
+      another language, renaming its parts, reordering it, or having a tool
+      rewrite it;
+
+   c. publish, sell, host or hand in the Work, or a lightly changed version
+      of it, as a product, service, package or competition entry of their own,
+      under this name or any other;
+
+   d. remove or change this licence or the copyright notice.
+
+   General ideas are free. Anyone may build their own solution to the same
+   problem with their own code and their own design.
+
+5. What this licence does not take away
+
+   It does not limit rights that the law gives and that a licence cannot
+   remove. It does not limit what GitHub's Terms of Service let GitHub and its
+   users do with a public repository on GitHub. It does not limit the Owner,
+   or the tools the Owner uses on the Work.
+
+6. Third-party material
+
+   The published pages under "data/", and every passage quoted from published
+   pages or public threads anywhere in this repository, belong to their
+   authors and keep their own licences. "data/README.md" says where they come
+   from. Software that Putright depends on keeps its own licences too. Nothing
+   here restricts what those licences allow.
+
+7. Permission and its end
+
+   Anyone who wants to do more can ask the Owner by opening an issue in this
+   repository. Whoever breaks these terms loses every permission given here at
+   once.
+
+8. No warranty
+
+   THE WORK IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED. TO THE EXTENT THE LAW ALLOWS, THE OWNER IS NOT LIABLE FOR ANY
+   CLAIM, DAMAGE OR OTHER LIABILITY THAT ARISES FROM THE WORK OR ITS USE.

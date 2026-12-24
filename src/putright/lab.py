@@ -31,6 +31,7 @@ MOST_OUTPUT = 50_000_000  # bytes. The index of a large library is a few million
 SLOTS = threading.BoundedSemaphore(int(os.getenv("PUTRIGHT_LABS", "3")))  # containers this program runs at once
 PROBED: dict[tuple[str, tuple[str, str]], str] = {}  # {(image, import): verdict}. A release never changes
 
+ONE_BY_ONE = threading.Lock()  # on Windows a file cannot be replaced while another thread reads it
 ADDING = threading.Lock()
 
 
@@ -262,6 +263,19 @@ class Lab:
             kept.parent.mkdir(parents=True, exist_ok=True)
             _write(kept, self._do(job))
         return json.loads(kept.read_text(encoding="utf-8"))
+
+    def kept_answers(self, about: str, questions: list[str]) -> dict[str, object]:
+        """Small answers about this release that were looked up before: {question: answer}."""
+        with ONE_BY_ONE:
+            return {q: json.loads(place.read_text(encoding="utf-8"))[0] for q in set(questions) if (place := self._place({"do": about, "about": q})).exists()}
+
+    def keep_answers(self, about: str, answers: dict[str, object]) -> None:
+        with ONE_BY_ONE:
+            for question, answer in answers.items():
+                place = self._place({"do": about, "about": question})
+                if not place.exists():
+                    place.parent.mkdir(parents=True, exist_ok=True)
+                    _write(place, [answer])
 
     def outline(self, module: str) -> dict[str, str]:
         return self._kept({"do": "outline", "module": module})

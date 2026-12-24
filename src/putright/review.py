@@ -112,5 +112,5 @@ async def review(question: str, old_answer: str, answer: dict, need: Need | None
     if answer.get("dropped"):
         prompt += "\n\nThis test failed on the way, and the one who wrote the code then left it out. Ask whether that hides a problem:\n" + "\n".join(answer["dropped"])
     if removed:
-        prompt += f"\n\nThe new release removed these for good, so no new code can use them: {', '.join(removed)}."
+        prompt += f"\n\nThese imports (module:name) do not work in the new release, so no new code can use them from there: {', '.join(removed)}."
     return await _ask("mark the repair", MARK, prompt, Review, model_name)

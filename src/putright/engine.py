@@ -14,6 +14,7 @@ from dataclasses import dataclass, replace
 from datetime import date
 
 from . import evals
+from .calls import calls, compare, verdicts
 from .decide import QUIET, TELL, Decision, decide
 from .facts import correct, in_words
 from .lab import Lab, LabDown, LabError
@@ -245,11 +246,28 @@ def look_up_moves(gone: list[tuple[str, str]], release: Release, known: dict | N
     return {p: known[p] for p in gone}
 
 
+def _whole_code(answer: dict, check: dict) -> tuple[str, int]:
+    """(the code of an answer that is complete Python, how many pieces are not)"""
+    blocks = [check["code"]] if answer["check_kind"] == "proof" else code_blocks(answer["body"])
+    return "\n\n".join(b for b in blocks if _parses(b)), sum(not _parses(b) for b in blocks)
+
+
+def compare_ahead(answers: list[dict], gone: dict[str, list], known: dict, release: Release) -> None:
+    """Hold the calls of many answers against the new release in a few containers, in place of one for each answer."""
+    found = []
+    for answer in answers:
+        moves = {tuple(p): known.get(tuple(p)) for p in gone[answer["id"]]}
+        if answer["check_kind"] == "imports" and moves and all(moves.values()):
+            found += calls(apply(_whole_code(answer, {})[0], moves), release.after.roots)
+    verdicts(found, release.after)
+
+
 async def mend(store: Store, answer: dict, detail: dict, release: Release, known: dict | None = None, watch=None, use_agent: bool = True, note: str = "") -> dict:
     """note is what a person at the desk said about the last repair. It goes to the agent, and the result passes the same gate."""
-    with span("put right one answer", "AGENT", {"answer": answer["id"], "removed": detail["gone"], "release": release.after.version}, session=answer["id"]) as s:
+    given = {"question": answer["question"], "old_answer": answer["body"], "gone": detail["gone"] or [line["text"] for line in detail.get("lines") or []], "release": release.after.version}
+    with span("put right one answer", "AGENT", given, session=answer["id"]) as s:
         row = await _mend(store, answer, detail, release, known, watch, use_agent, note)
-        s.output({k: row[k] for k in ("status", "method", "action", "action_reason", "reason")})
+        s.output({k: row[k] for k in ("status", "message", "method", "action", "action_reason", "reason")})
         s.score("repair_proof", row["status"] == "repaired", row["reason"] or "The proof gate passed.")
         return row
 
@@ -262,7 +280,7 @@ async def _mend(store: Store, answer: dict, detail: dict, release: Release, know
         row = await correct(answer, check, detail["lines"], release.after, on, published, watch, note, _last_told(store, answer, release), release.before)
     else:
         row = await _mend_code(store, answer, detail, release, known, watch, use_agent, note)
-    if scores := await asyncio.to_thread(evals.score, answer, row, release.after.names if answer["check_kind"] == "pages" else None):
+    if scores := await asyncio.to_thread(evals.score, answer, row, release.after if answer["check_kind"] == "pages" else None):
         row["proof"]["evals"] = scores
     return _keep(store, answer, release, row, bool(detail.get("lines")))
 
@@ -293,15 +311,23 @@ async def _mend_code(store: Store, answer: dict, detail: dict, release: Release,
             s.output({f"{m}:{n}": move and f"{move.new[0]}:{move.new[1]}" for (m, n), move in moves.items()})
     if gone and all(moves.values()) and not note:
         found = [m for m in moves.values() if m]
-        blocks = [check["code"]] if answer["check_kind"] == "proof" else code_blocks(answer["body"])
-        source, left_out = "\n\n".join(b for b in blocks if _parses(b)), sum(not _parses(b) for b in blocks)
+        source, left_out = _whole_code(answer, check)
         code = apply(source, moves)
         proven = {"kind": "imports", "release": version, "moves": [m.dict() for m in found], "imports": imports(code, release.after.family or release.after.root)}
         try:
-            if answer["check_kind"] == "proof":
+            compared = None
+            if answer["check_kind"] != "proof":
+                compared = await asyncio.to_thread(compare, source, code, release.before, after)
+                proven["calls"] = compared.fit
+                if compared.broke:
+                    detail = detail | {"error": f"With the imports moved, {version} still refuses: {'; '.join(compared.broke)}"}  # the agent starts from here
+                    raise Rejected(f"on {version}, {'; '.join(compared.broke[:2])}")
+            else:
                 proven = (await asyncio.to_thread(prove, code, check["setup"], check["check"], after, gone)).dict() | {"setup": check["setup"], "check": check["check"], "added": check.get("added") or []}
-            row |= {"status": "repaired", "code": code, "proof": proven, "message": moved(package, version, found, code, on, answer["check_kind"] == "proof", proven.get("expects"), proven.get("model_calls", 0), left_out, again),
+            row |= {"status": "repaired", "code": code, "proof": proven, "message": moved(package, version, found, code, on, answer["check_kind"] == "proof", proven.get("expects"), proven.get("model_calls", 0), left_out, again, compared, release.before.version),
                     "steps": [{"step": "look up", "about": f"{m.old[0]}:{m.old[1]} is now {m.new[0]}, {m.found}{' (' + ' '.join(x for x in (m.package, m.package_version) if x) + ')' if m.package else ''}", "ok": True} for m in found]}  # fmt: skip
+            if compared and compared.fit:
+                row["steps"].append({"step": "calls", "about": f"{compared.fit} call{'s' if compared.fit > 1 else ''} to the library with what {version} accepts", "ok": True})
         except (Rejected, LabDown) as why:
             row["steps"] = [{"step": "look up", "about": f"moving the imports was not enough: {str(why)[-250:]}", "ok": False}]
 
@@ -332,7 +358,7 @@ async def _mend_code(store: Store, answer: dict, detail: dict, release: Release,
                 row["proof"] = {"need": out.need and out.need.model_dump(), "seconds": out.seconds, "tokens": out.tokens}
                 row["reason"] = out.result.reason + (f" What to tell them instead: {out.result.instead}" if getattr(out.result, "instead", "") else "")
                 if out.result.reason not in STOPPED.values():  # it looked and found no way. One that merely stopped waits for another try
-                    row |= {"status": "taken back", "message": withdrawn(package, version, [n or m for m, n in gone], on, again)}
+                    row |= {"status": "taken back", "message": withdrawn(package, version, gone, on, again)}
                     row["proof"] |= {"kind": "imports", "release": version, "imports": [], "taken_back": True}
     elif row["status"] != "repaired" and not row["reason"]:
         missing = [f"{m}:{n}" for (m, n), move in moves.items() if not move]

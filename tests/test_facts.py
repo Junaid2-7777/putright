@@ -434,9 +434,9 @@ def test_a_longer_plan_name_is_another_plan():
 def test_odd_numbers_and_long_texts_do_no_harm():
     assert loose("It allows 5 pulls per day.", ["It allows " + "7" * 320 + " pulls per day."])
     facts.clash("It allows 5 pulls per day.", ["It allows 5 pulls per 0 days."])
-    began = time.time()
+    began = time.process_time()
     facts.loose("Free " + "the " * 40 + "zebra Pro plan allows 10 pulls per hour.", [ROW], "", Names(plans=("Free", "Pro")))
-    assert time.time() - began < 2
+    assert time.process_time() - began < 2
 
 
 def test_a_message_only_speaks_of_what_the_person_received(monkeypatch, pages):

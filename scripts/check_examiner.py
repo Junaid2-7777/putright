@@ -2,7 +2,7 @@
 
   python scripts/check_examiner.py verdicts.json glm-5.3-flash qwen3.5-397b
 
-The reader was another AI agent that read each repair next to the library's source. No person has checked those verdicts.
+The reader was another AI agent that read each repair next to the library's source. No person has checked those verdicts, and the file is not published.
 """
 import asyncio
 import collections

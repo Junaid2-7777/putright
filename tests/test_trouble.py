@@ -19,6 +19,9 @@ from putright.store import Store
 class FakeLab:
     package, root, roots, family, model, embedder, added = "lib", "lib.core", ("lib",), (), "M()", "E()", ()
 
+    def kept_answers(self, _, questions):  # no call is held against this library
+        return dict.fromkeys(questions)
+
     def read(self, *_):
         raise LabDown("daemon")
 

@@ -7,6 +7,7 @@ import pytest
 
 from putright import engine
 from putright.engine import Release
+from putright.message import withdrawn
 from putright.moves import RELEASE, Move
 from putright.proof import Proof
 from putright.repair import STOPPED, CannotRepair, Outcome, Repaired
@@ -16,6 +17,9 @@ from putright.store import Store
 
 class FakeLab:
     package, root, roots, family = "lib", "lib.core", ("lib",), ()
+
+    def kept_answers(self, _, questions):  # no call is held against this library
+        return dict.fromkeys(questions)
 
     def __init__(self, version, missing=(), works=True):
         self.version, self.missing, self.works = version, set(missing), works
@@ -85,7 +89,7 @@ def test_what_cannot_be_repaired_is_taken_back_and_a_stopped_agent_is_not_believ
     broke = lambda: store.one("select * from answers where id='broke'")  # noqa: E731
     row = asyncio.run(engine.mend(store, broke(), {"gone": [OLD]}, release))
     assert (row["status"], row["action"]) == ("taken back", "tell") and "unicorn" in row["reason"]
-    assert "It needs `Old`, which does not work in that release." in row["message"] and "I have no new code for you" in row["message"] and "unicorn" not in row["message"]
+    assert f"It imports `{OLD[1]}` from `{OLD[0]}`. That import does not work in that release." in row["message"] and "I have no new code for you" in row["message"] and "unicorn" not in row["message"]
     assert store.inbox("broke") == []
     store.approve(row["id"])
     assert "could not prove anything" in store.inbox("broke")[0]["message"] and broke()["status"] == "corrected"
@@ -241,3 +245,9 @@ def test_a_note_from_the_desk_goes_to_the_agent_with_the_repair_it_is_about(worl
     now = store.rows("select method, code, approval from repairs where answer='broke'")
     assert now == [{"method": "agent", "code": "x = 2", "approval": "waiting"}], "the second try replaces the first and still needs approval"
 
+
+def test_the_withdrawal_says_from_where_a_name_does_not_work():
+    """The name may live on in another module, so "it was removed" would be false. ragas 0.2.0 moved TestsetGenerator and removed the others."""
+    text = withdrawn("ragas", "0.2.0", [["ragas.testset.evolutions", "multi_context"], ["ragas.testset.evolutions", "simple"], ["ragas.testset.generator", "TestsetGenerator"]], "18 July 2024")
+    assert "It imports `multi_context`, `simple` from `ragas.testset.evolutions` and `TestsetGenerator` from `ragas.testset.generator`. Those imports do not work in that release." in text
+    assert "It imports `ragas.old`. That import does not work" in withdrawn("ragas", "0.2.0", [["ragas.old", ""]], "18 July 2024") and "It fails there in my test." in withdrawn("ragas", "0.2.0", [], "18 July 2024")
