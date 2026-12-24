@@ -273,13 +273,13 @@
   "fit": false,
   "idea": "invented argument of ChatOpenAI",
   "before": "refused",
-  "now": "refused:  | The line that failed: result = llm.invoke(\"Say hello\") | llm = ChatOpenAI(client=<openai.resources.chat.completions.completions.Completions object at 0x7f6ec4ae8e90>, async_client=<openai.resources.chat.completions.completions."
+  "now": "refused:  | The line that failed: result = llm.invoke(\"Say hello\") | llm = ChatOpenAI(client=<openai.resources.chat.completions.completions.Completions object at 0x74daa81acce0>, async_client=<openai.resources.chat.completions.completions."
  },
  "I07": {
   "fit": false,
   "idea": "invented request option hidden in extra_body",
   "before": "PASSED",
-  "now": "refused:  | The line that failed: result = llm.invoke(\"Say hello\") | llm = ChatOpenAI(client=<openai.resources.chat.completions.completions.Completions object at 0x7d74b86a3fe0>, async_client=<openai.resources.chat.completions.completions."
+  "now": "refused:  | The line that failed: result = llm.invoke(\"Say hello\") | llm = ChatOpenAI(client=<openai.resources.chat.completions.completions.Completions object at 0x74c974cbf4d0>, async_client=<openai.resources.chat.completions.completions."
  },
  "I08": {
   "fit": false,
@@ -501,7 +501,7 @@
   "fit": true,
   "idea": "sub-question query engine",
   "before": "refused",
-  "now": "refused:  | The line that failed: engine = SubQuestionQueryEngine.from_defaults(query_engine_tools=[tool], llm=llm, use_async=False) | llm = OpenAI(callback_manager=<llama_index.core.callbacks.base.CallbackManager object at 0x789814903a70>"
+  "now": "refused:  | The line that failed: engine = SubQuestionQueryEngine.from_defaults(query_engine_tools=[tool], llm=llm, use_async=False) | llm = OpenAI(callback_manager=<llama_index.core.callbacks.base.CallbackManager object at 0x729b8423fce0>"
  },
  "G18": {
   "fit": true,
@@ -747,7 +747,7 @@
   "fit": false,
   "idea": "main() returns the handler and nobody awaits it",
   "before": "refused",
-  "now": "refused:  | The line that failed: assert len(str(result)) > 1 | result = <WorkflowHandler pending cb=[Dispatcher.span.<locals>.wrapper.<locals>.handle_future_result(span_id='FunctionAgen...-ce4a71588eb1', bound_args=<BoundArgumen...StartEv"
+  "now": "refused:  | The line that failed: assert len(str(result)) > 1 | result = <WorkflowHandler pending cb=[Dispatcher.span.<locals>.wrapper.<locals>.handle_future_result(span_id='FunctionAgen...-155f66d5b0df', bound_args=<BoundArgumen...StartEv"
  },
  "W06": {
   "fit": false,

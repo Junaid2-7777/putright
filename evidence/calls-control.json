@@ -1,7 +1,7 @@
 {
- "commit": "c7641c3",
+ "commit": "7dca48f",
  "llama-index-2024 0.10.1": {
-  "calls": 509,
+  "calls": 516,
   "not_compared": 81,
   "refused": {
    "calls": 23,
@@ -22,13 +22,13 @@
    ]
   },
   "taken": {
-   "calls": 405,
-   "different_calls": 226,
-   "any_error": 156,
+   "calls": 412,
+   "different_calls": 233,
+   "any_error": 162,
    "an_error_about_the_call_itself": 0,
    "errors": {
-    "AttributeError": 50,
-    "ValueError": 43,
+    "AttributeError": 55,
+    "ValueError": 44,
     "ValidationError": 28,
     "TypeError": 24,
     "FileNotFoundError": 3,
@@ -65,20 +65,20 @@
   }
  },
  "langchain 1.0.0": {
-  "calls": 1144,
-  "not_compared": 230,
+  "calls": 1170,
+  "not_compared": 231,
   "refused": {
-   "calls": 94,
-   "different_calls": 75,
-   "any_error": 75,
-   "an_error_about_the_call_itself": 69,
+   "calls": 96,
+   "different_calls": 76,
+   "any_error": 76,
+   "an_error_about_the_call_itself": 70,
    "errors": {
-    "TypeError": 44,
+    "TypeError": 45,
     "AttributeError": 23,
     "ValidationError": 7,
     "ImportError": 1
    },
-   "the_error_the_check_named": 69,
+   "the_error_the_check_named": 70,
    "others": [
     [
      "langchain_community.llms:GPT4All GPT4All",
@@ -113,23 +113,22 @@
    ]
   },
   "taken": {
-   "calls": 820,
-   "different_calls": 463,
-   "any_error": 394,
+   "calls": 843,
+   "different_calls": 485,
+   "any_error": 413,
    "an_error_about_the_call_itself": 1,
    "errors": {
-    "AttributeError": 121,
+    "AttributeError": 137,
     "ValidationError": 81,
-    "ImportError": 78,
+    "ImportError": 81,
     "ValueError": 46,
-    "TypeError": 38,
+    "TypeError": 39,
     "ModuleNotFoundError": 18,
     "PydanticUserError": 5,
     "RuntimeError": 1,
     "OutputParserException": 1,
     "PydanticSchemaGenerationError": 1,
     "UnboundLocalError": 1,
-    "NoInspectionAvailable": 1,
     "KeyError": 1,
     "OpenAIError": 1
    },
@@ -137,7 +136,7 @@
     [
      "langchain.agents.middleware.types:BaseMessage BaseMessage",
      "missing type",
-     "ValidationError: 1 validation error for BaseMessage\ntype\n  Field required [type=missing, input_value={'content': <MagicMock id...k id='139642825635120'>}, input_type=dict]\n    For further information "
+     "ValidationError: 1 validation error for BaseMessage\ntype\n  Field required [type=missing, input_value={'content': <MagicMock id...k id='129928662385200'>}, input_type=dict]\n    For further information "
     ]
    ]
   }
@@ -172,16 +171,16 @@
  },
  "together": {
   "refused": {
-   "calls": 124,
-   "different_calls": 96,
-   "any_error": 96,
-   "an_error_about_the_call_itself": 90,
-   "the_error_the_check_named": 89
+   "calls": 126,
+   "different_calls": 97,
+   "any_error": 97,
+   "an_error_about_the_call_itself": 91,
+   "the_error_the_check_named": 90
   },
   "taken": {
-   "calls": 1234,
-   "different_calls": 697,
-   "any_error": 557,
+   "calls": 1264,
+   "different_calls": 726,
+   "any_error": 582,
    "an_error_about_the_call_itself": 1
   }
  }

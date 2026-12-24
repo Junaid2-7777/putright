@@ -1,5 +1,5 @@
 {
- "commit": "14ef3eb",
+ "commit": "7dca48f",
  "llama-index 0.10.1": {
   "held_back": {
    "answers": 78,
@@ -7,9 +7,9 @@
    "of_those_a_call_still_fails": 5,
    "repaired_by_lookup": 68,
    "of_the_repaired": {
-    "every_call_read_and_fits": 21,
-    "some_calls_could_not_be_read": 40,
-    "no_call_to_the_library_found": 7
+    "every_call_read_and_fits": 20,
+    "some_calls_could_not_be_read": 43,
+    "no_call_to_the_library_found": 5
    },
    "newly_broken_calls": {},
    "calls_that_failed_before_too": {
@@ -39,9 +39,9 @@
    "of_those_a_call_still_fails": 11,
    "repaired_by_lookup": 105,
    "of_the_repaired": {
-    "every_call_read_and_fits": 31,
-    "some_calls_could_not_be_read": 64,
-    "no_call_to_the_library_found": 10
+    "every_call_read_and_fits": 29,
+    "some_calls_could_not_be_read": 68,
+    "no_call_to_the_library_found": 8
    },
    "newly_broken_calls": {},
    "calls_that_failed_before_too": {
@@ -92,9 +92,9 @@
    "of_those_a_call_still_fails": 27,
    "repaired_by_lookup": 135,
    "of_the_repaired": {
-    "every_call_read_and_fits": 49,
-    "some_calls_could_not_be_read": 68,
-    "no_call_to_the_library_found": 18
+    "every_call_read_and_fits": 42,
+    "some_calls_could_not_be_read": 78,
+    "no_call_to_the_library_found": 15
    },
    "newly_broken_calls": {
     "a4ae96d6ae": [
@@ -191,14 +191,17 @@
   "used_to_write_it": {
    "answers": 291,
    "every_import_has_a_new_home": 283,
-   "of_those_a_call_still_fails": 45,
-   "repaired_by_lookup": 238,
+   "of_those_a_call_still_fails": 47,
+   "repaired_by_lookup": 236,
    "of_the_repaired": {
-    "every_call_read_and_fits": 94,
-    "some_calls_could_not_be_read": 114,
-    "no_call_to_the_library_found": 30
+    "every_call_read_and_fits": 86,
+    "some_calls_could_not_be_read": 126,
+    "no_call_to_the_library_found": 24
    },
    "newly_broken_calls": {
+    "4b60e337ac": [
+     "`llm()` on line 24: a `PromptLayerOpenAI` object cannot be called"
+    ],
     "89a8d8cbb4": [
      "`llm()` on line 5: a `OpenAI` object cannot be called"
     ],
@@ -228,6 +231,9 @@
     ],
     "2e0caf65e5": [
      "`model()` on line 16: a `AzureChatOpenAI` object cannot be called"
+    ],
+    "87fd021aef": [
+     "`ollama()` on line 8: a `ChatOllama` object cannot be called"
     ],
     "ccdcf30fe7": [
      "`llm()` on line 16: a `HuggingFaceTextGenInference` object cannot be called",
@@ -360,6 +366,6 @@
   "every_import_has_a_new_home": 235,
   "of_those_a_call_still_fails": 32,
   "repaired_by_lookup": 203,
-  "every_call_read_and_fits": 70
+  "every_call_read_and_fits": 62
  }
 }
