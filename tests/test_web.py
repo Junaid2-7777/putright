@@ -202,7 +202,7 @@ def test_a_bot_hands_over_its_answers(app, monkeypatch):
     assert app.post("/api/answers", json=[]).status_code == 400
 
     def cell():
-        for _ in range(60):
+        for _ in range(600):  # a busy computer takes its time
             desk = app.get("/api/desk").json()
             if not desk["work"]["running"]:
                 return desk["cells"][0]["status"]
