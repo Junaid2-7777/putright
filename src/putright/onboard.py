@@ -86,7 +86,10 @@ async def new_service(folder: Path, name: str, urls: list[str], today: date, get
     day.mkdir(parents=True)
     try:
         for file, url in sources.items():
-            (day / file).write_text(get(url), encoding="utf-8", newline="\n")
+            try:
+                (day / file).write_text(get(url), encoding="utf-8", newline="\n")
+            except NoPage as why:
+                raise NoPage(f"{url} was not read, so nothing was set up. {why}") from why
         read = {file: Read.of(day / file, url) for file, url in sources.items()}
         _read.cache_clear()
         lines = _read(day)

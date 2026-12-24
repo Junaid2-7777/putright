@@ -29,6 +29,8 @@ NO_MARK = re.compile(r"(?i)(?:^|[\s_#/.-])(?:cross|close|x-?mark|times|minus|das
 BADGE = re.compile(r"(?i)(?:most popular|popular|recommended|best (?:value|deal|choice)|limited[- ]time.*|save .*|.*% off|new|beta|sale|current plan)$")
 YEARLY, MONTHLY = re.compile(r"(?i)(?:^|[^a-z])(?:annual(?:ly)?|year(?:ly)?)(?:$|[^a-z])"), re.compile(r"(?i)(?:^|[^a-z])month(?:ly)?(?:$|[^a-z])")
 SMALL, LINE, CARD = 300, 12, 600  # letters of a box whose text is kept, words of a box that may be one line, and words of a card
+FEW_WORDS, NOTHING = 80, 12  # a page with fewer may be nothing but a form or a notice, and one with less than 12 says nothing
+SIGN_IN = re.compile(r"(?i)(?:sign|log)[ -]?in\b|login\b|single sign-on\b|authenticat")
 DEEP = 40  # how far up a closing tag looks for its opening one
 
 
@@ -171,9 +173,23 @@ class Read:
     seen: dict[str, str]  # every amount that can be seen on the page
     old: list[str]  # prices with a line through them
     words: int  # that can be seen
-    scripts: int  # letters of script
+    scripts: bool  # it runs some
+    asks_for_scripts: bool  # it says that nothing works without them
     banner: bool  # it asked about cookies
     password: bool  # it has a field for one
+    title: str
+
+    def no_source(self) -> str:
+        """Why this is not the page somebody meant, and what to do, or nothing. A page that holds an amount is always read."""
+        if self.seen and not (self.password and self.words < FEW_WORDS):
+            return ""
+        if self.password and self.words < 2 * FEW_WORDS or SIGN_IN.match(self.title) and self.words < FEW_WORDS:
+            return "This is a page to sign in on. Putright reads public pages only, so give the address of a page that everybody can open."
+        if self.banner and self.words < NOTHING or COOKIES.search(self.title) and self.words < FEW_WORDS:
+            return "Only the question about cookies came back, and not the page. Look for the same text in the documentation of the service, or for a version of the page in Markdown."
+        if self.scripts and self.words < NOTHING or self.asks_for_scripts and self.words < FEW_WORDS:
+            return "The page is put together by scripts in the browser, so there was nothing to read. Look for the same text in the documentation of the service, or for a version of the page in Markdown."
+        return ""
 
 
 def read(html: str) -> Read:
@@ -183,10 +199,12 @@ def read(html: str) -> Read:
     shape = _Shape(page)
     seen = shape.visible()
     old = [*shape.old, *(p for text in seen for p in old_prices(text))]
-    scripts = sum(len(page.events[i][1]) for b in page.boxes if b.tag == "script" for i in b.inside if isinstance(i, int))
+    scripts = any(b.tag == "script" for b in page.boxes)
+    asks_for_scripts = any(b.tag == "noscript" and re.search(r"(?i)javascript", shape.told(b)) for b in page.boxes)
+    title = next((shape.told(b) for b in page.boxes if b.tag == "title" and not b.within("svg")), "")
     password = any(b.tag == "input" and b.has.get("type", "").lower() == "password" for b in page.boxes)
     words = sum(len(text.split()) for text in seen)
-    return Read(shape.result(), shape.inside, amounts(seen), list(dict.fromkeys(old)), words, scripts, shape.banner, password)
+    return Read(shape.result(), shape.inside, amounts(seen), list(dict.fromkeys(old)), words, scripts, asks_for_scripts, shape.banner, password, title)
 
 
 class _Shape:

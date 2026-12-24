@@ -626,15 +626,18 @@ def _grid(rows: list[list[tuple[str, int, int, bool]]]) -> list[list[str]]:
 
 
 def markdown(html: str, piece: bool = False) -> str:
-    """A web page as Markdown. piece: a table or a few tags inside a page that is Markdown already.
-    Two comments at its end say which amounts could be seen on the web page, so that anybody can tell later what the reader lost."""
+    """A web page as Markdown. piece: a table or a few tags inside a page that is Markdown already."""
     if piece:
         parser = _Html("")
         parser.feed(html)
         parser.close()
         parser.finish()
         return "\n\n".join(parser.out) + "\n"
-    page = webpage.read(html)
+    return written(webpage.read(html))
+
+
+def written(page: webpage.Read) -> str:
+    """Two comments at the end say which amounts could be seen on the web page, so that anybody can tell later what the reader lost."""
     parser = _Html(page.inside or "html", bool(page.inside))
     for kind, words, attrs in page.events:
         if kind == "open":

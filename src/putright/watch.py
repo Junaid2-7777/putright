@@ -19,12 +19,15 @@ from threading import Thread
 
 import httpx
 
+from . import webpage
 from .amounts import amounts
-from .pages import CROSSED_OUT, SEEN, Amounts, Unreadable, _cut, _read, counted, day_of, markdown, service
+from .pages import CROSSED_OUT, SEEN, Amounts, Unreadable, _cut, _read, counted, day_of, service, written
 
 LARGEST, SECONDS, HOPS = 5_000_000, 30, 5  # what one page may take: bytes, time in all, and addresses it may send us on to
 NAT64 = ipaddress.ip_network("64:ff9b::/96")
 INSIDE = [ipaddress.ip_network(n) for n in ("168.63.129.16/32", "fec0::/10", "::/96")]  # Azure's own service, and two old kinds of private address that count as public
+TEXT = {"text/html", "application/xhtml+xml", "text/markdown", "text/x-markdown", "text/plain"}
+WHY = {401: " It is not open to everybody.", 403: " The site does not let a program read it.", 404: " There is no page at this address.", 410: " The page was taken away.", 429: " The site asks for a pause."}
 LEAST_SHARE, LEAST_KEPT = 0.5, 0.1  # a page with fewer statements or amounts than half, or that keeps fewer than a tenth of the old ones, waits for a person
 FEW = 4  # with fewer amounts than this, half of them says nothing
 
@@ -84,7 +87,7 @@ def _download(web: httpx.Client, address: str) -> str:
                 address = str(url.join(reply.headers["location"]))
                 continue
             if reply.status_code != 200:
-                raise NoPage(f"The page answered with {reply.status_code}.")
+                raise NoPage(f"The page answered with {reply.status_code}.{WHY.get(reply.status_code, '')}")
             if reply.headers.get("content-encoding", "identity").lower() != "identity":  # a few hundred bytes can unpack to gigabytes, and we asked for none of it
                 raise NoPage("The page came back packed, although we asked for it as it is.")
             body = bytearray()
@@ -94,10 +97,23 @@ def _download(web: httpx.Client, address: str) -> str:
                     raise NoPage("The page is larger than 5 MB.")
                 if time.monotonic() > until:
                     raise NoPage(f"The page took longer than {SECONDS} seconds.")
+            kind = reply.headers.get("content-type", "").split(";")[0].strip().lower()
+            _refuse(kind, bytes(body[:1000]))
             text = body.decode(reply.encoding or "utf-8", errors="replace")
-            web_page = "html" in reply.headers.get("content-type", "") or re.match(r"\s*<(?:!doctype|html)", text, re.I)
-            return markdown(text) if web_page else re.sub(rf"<!-- (?:{SEEN}|{CROSSED_OUT})", "<!-- ", text)  # only we may say what we saw
+            if "html" in kind or re.match(r"\s*(?:<!--.{0,500}?-->\s*)?<(?:!doctype|html)", text, re.I | re.S):
+                if why := (page := webpage.read(text)).no_source():
+                    raise NoPage(why)
+                return written(page)
+            return re.sub(rf"<!-- (?:{SEEN}|{CROSSED_OUT})", "<!-- ", text)  # only we may say what we saw
     raise NoPage(f"The page sent us on more than {HOPS} times.")
+
+
+def _refuse(kind: str, start: bytes) -> None:
+    """Only text can be a source. Some servers send a page of text without saying what it is, so then its first bytes decide."""
+    if kind == "application/pdf" or start.lstrip()[:5] == b"%PDF-":
+        raise NoPage("This is a PDF, and Putright reads web pages. Give the address of a web page that says the same.")
+    if kind not in TEXT and (kind not in ("", "application/octet-stream") or b"\0" in start):
+        raise NoPage(f"This is no web page: the site sent {kind or 'a file'}. Give the address of a web page or of a Markdown file.")
 
 
 def _public(host: str, port: int) -> str:

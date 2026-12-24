@@ -52,7 +52,7 @@ def test_a_page_that_cannot_be_read_leaves_no_folder(monkeypatch, tmp_path):
     def down(url):
         raise NoPage("The page answered with 503.")
 
-    with pytest.raises(NoPage, match="503"):
+    with pytest.raises(NoPage, match="https://example.com/prices was not read, so nothing was set up. The page answered with 503"):
         asyncio.run(new_service(tmp_path / "x", "X", ["https://example.com/prices"], TODAY, down))
     assert not (tmp_path / "x").exists()
     (tmp_path / "x").mkdir()

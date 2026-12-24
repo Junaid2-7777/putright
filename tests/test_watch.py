@@ -11,8 +11,8 @@ from fastapi.testclient import TestClient
 
 from putright import watch, web
 from putright.libraries import LIBRARIES, from_pages
-from putright.pages import _cut, counted
-from putright.watch import NoPage, look, markdown
+from putright.pages import _cut, counted, markdown
+from putright.watch import NoPage, look
 
 PRICES = "# Prices\n\nThe Free plan allows 10 exports per day.\n\nThe Pro plan costs $12 per month.\n\nAsk us for a longer trial of any plan.\n"
 TODAY = date(2026, 12, 23)
@@ -151,11 +151,40 @@ def test_no_address_inside_this_computer_or_network_is_read(host):
         watch.fetch(f"http://{host}/prices")
 
 
+SHELL = "<!doctype html><html><head><title>{}</title></head><body>{}</body></html>"
+BANNER = '<div id="cookie-banner"><p>We use cookies to make this site better. You can choose which ones you allow.</p><button>Accept all</button></div>'
+LOGIN = '<main><h1>Welcome back</h1><form><label>E-mail</label><input type="email"><label>Password</label><input type="password"><button>Sign in</button></form><p>14 day trial</p></main>'
+KINDS = {  # {path: (what the server says it is, the page)}
+    "/list.pdf": ("application/pdf", b"%PDF-1.7 ..."),
+    "/hidden.pdf": ("application/octet-stream", b"%PDF-1.7 ..."),
+    "/data": ("application/json", b'{"price": 5}'),
+    "/photo": ("image/png", b"\x89PNG"),
+    "/zip": ("", b"PK\x03\x04\0\0"),
+    "/login": ("text/html", SHELL.format("Kite", LOGIN).encode()),
+    "/sso": ("text/html", SHELL.format("Sign in to Kite", "<main><h1>Kite</h1><p>Enter your e-mail address to go on.</p></main>").encode()),
+    "/cookies": ("text/html", SHELL.format("Kite", BANNER + '<div id="app"></div>').encode()),
+    "/scripts": ("text/html", SHELL.format("Kite prices", '<div id="root"></div><script src="/app.js"></script>').encode()),
+    "/needs": ("text/html", SHELL.format("Kite prices", "<noscript>Please turn on JavaScript.</noscript><main><p>Loading the prices of all our plans for you, this can take a moment or two.</p></main>").encode()),
+    "/plain": ("", b"# Prices\n\nThe Pro plan costs $12.\n"),
+    "/raw": ("application/octet-stream", b"# Prices\n\nThe Pro plan costs $12.\n"),
+    "/small": ("text/html; charset=utf-8", SHELL.format("Prices", BANNER + "<main><h1>Prices</h1><p>The Pro plan costs $12.</p></main><script>a()</script>").encode()),
+    "/open": ("text/html", SHELL.format("Help", BANNER + "<main><h1>Help</h1><p>People answer your questions on every working day, in English, French and German.</p></main><script>a()</script>").encode()),
+}
+
+
 class Site(BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass
 
     def do_GET(self):
+        if self.path in KINDS:
+            kind, page = KINDS[self.path]
+            self.send_response(200)
+            if kind:
+                self.send_header("content-type", kind)
+            self.end_headers()
+            self.wfile.write(page)
+            return
         away = {"/moved": "/prices.md", "/inside": f"http://localhost:{self.server.server_port}/prices.md", "/file": "file:///C:/secret.txt", "/circle": "/circle"}.get(self.path)
         self.send_response(302 if away else 404 if self.path == "/none" else 200)
         self.send_header("location" if away else "content-type", away or "text/markdown")
@@ -194,6 +223,22 @@ def test_every_address_a_page_sends_us_to_is_checked(site):
 
 def test_only_we_say_what_was_seen_on_a_page(site):
     assert str(counted(watch.fetch(site + "/sly"))) == "amounts seen: 2, kept: 2"
+
+
+@pytest.mark.parametrize(("path", "why"), [("/list.pdf", "This is a PDF"), ("/hidden.pdf", "This is a PDF"), ("/data", "application/json"), ("/photo", "image/png"), ("/zip", "a file"), ("/login", "to sign in"), ("/sso", "to sign in"), ("/cookies", "about cookies"), ("/scripts", "by scripts"), ("/needs", "by scripts")])
+def test_what_is_no_source_is_refused_with_a_reason(site, path, why):
+    with pytest.raises(NoPage, match=why):
+        watch.fetch(site + path)
+
+
+@pytest.mark.parametrize("path", ["/plain", "/raw", "/small"])
+def test_a_short_page_with_a_price_is_a_source(site, path):
+    """Even beside a cookie banner and a script, and if the server does not say what it sends."""
+    assert "The Pro plan costs $12." in watch.fetch(site + path) and "cookies" not in watch.fetch(site + path)
+
+
+def test_a_short_page_without_a_price_is_a_source_too(site):
+    assert "People answer your questions" in watch.fetch(site + "/open")
 
 
 def test_a_page_that_never_ends_is_given_up(site, monkeypatch):
