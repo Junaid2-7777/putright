@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from putright.pages import _cut, counted, markdown
+from putright import webpage
+from putright.pages import Unreadable, _cut, counted, markdown
 
 HEAD = "<html><head><title>Prices | Kite</title></head><body><nav><a href='/'>Kite</a><a href='/p'>Prices</a></nav><main><h1>Prices</h1>"
 END = "</main><footer><p>Kite Ltd. Call $0 toll free.</p></footer></body></html>"
@@ -169,3 +170,17 @@ def test_every_plan_keeps_its_own_numbers_on_300_made_up_pages():
             wanted = {f"{n}: {' '.join(has[n])}" for n in names} | {f"{n}: {what}: {of[n]}" for what, of in limits.items() for n in names}
         found = {line.removeprefix("Prices: ") for line in lines(page)}
         assert found == wanted, f"{page}\n{found ^ wanted}"
+
+
+def test_no_broken_page_stops_the_reader():
+    """Tags that nobody closed or opened. A box that ended before it began once sent the reader round in circles for ever, and one page would have stopped the whole watch."""
+    dice = random.Random(3)
+    tags = "div span p ul li table tr td th caption h2 h3 article form button label del sup svg path details summary dl dd template dialog".split()
+    marks = ["class='regular-price'", "class='line-through'", "class='monthly'", "class='yearly'", "hidden", "role='row'", "role='cell'", "role='tab' aria-selected='true'", "role='tab' aria-selected='false'", "aria-hidden='true'", "aria-disabled='true'", "id='B:1'", "id='S:1'", "aria-label='No limit'", ""]
+    for _ in range(1500):
+        page = "".join(dice.choice([lambda: f"<{dice.choice(tags)} {dice.choice(marks)}>", lambda: f"</{dice.choice(tags)}>", lambda: dice.choice(["$", "16", "/mo", "$19", "Free", "Pro", "Monthly", "10 GB", "per seat", "Not now"])])() for _ in range(dice.randint(1, 40)))
+        assert all(box.end >= box.start for box in webpage._Page(webpage._Tags(page).events).boxes), page
+        try:
+            assert counted(markdown(page))
+        except Unreadable:
+            pass

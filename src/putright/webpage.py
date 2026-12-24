@@ -109,7 +109,7 @@ class _Page:
             elif self.open[tag] and tag not in EMPTY and (box := self._above({tag}, {"td", "th", "table"} if tag not in BLOCKS else set())):
                 self._end(box, place)
         self.all.end = len(events) - 1
-        self._end(self.all, len(events) - 1)
+        self._end(self.all, len(events))
 
     def _above(self, tags: set[str], until: set[str]) -> Box | None:
         box = self.at
@@ -124,7 +124,7 @@ class _Page:
     def _end(self, box: Box, place: int) -> None:
         """Ends this box, and those in it that nobody closed."""
         while self.at is not box:
-            self.at.end = place - 1
+            self.at.end = max(self.at.start, place - 1)  # a box that ends before it begins would send the reader round in circles
             self.open[self.at.tag] -= 1
             self.at = self.at.above
         if box.above:
@@ -391,11 +391,13 @@ class _Shape:
 
     def left_out(self, box: Box) -> None:
         """All of it is one line, for its second half alone would say that the plan has it."""
+        first = next((i for i in range(box.start, box.end + 1) if self.events[i][0] == "text" and self.events[i][1].strip()), None)
+        if first is None:
+            return
         for inner in _in(box):
             if inner.tag in BLOCKS:
                 self.rename(inner, "span")
                 self.add(inner.start, ("text", " ", None))
-        first = next(i for i in range(box.start, box.end + 1) if self.events[i][0] == "text" and self.events[i][1].strip())
         self.add(first, ("text", "Not included: ", None))
 
     def is_grey(self, box: Box) -> bool:
