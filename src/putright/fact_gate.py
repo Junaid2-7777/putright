@@ -910,28 +910,46 @@ def replaced_by(old: str, old_lines: list[str], every: list[str], question: str 
 
 
 NO_TOPIC = NO_SUBJECT | stems("account user customer member limit limits rate rates maximum number total amount up to authenticated signed anonymous personal use free paid basic has have had make offer receive come be is are can may")
+PEOPLE = re.compile(r"\b(?:users?|members?|seats?|persons?|people)\b", re.I)
 SCHEDULED = re.compile(r"\b(?:until|before|starting|from|as of|effective|after|will|was|were|previously|legacy|additional|extra|beyond|above|over|overage|further|trial|promotion\w*|discount\w*)\b", re.I)
 
 
-def _topic(cell: Cell) -> set[str]:
-    """What it is about, without the words that any limit has and without the name of the service: "100 Docker Hub pulls an hour" and "Pull rate limit per 6 hours" are both about pulls."""
-    return (_subject(cell) | stems(nameless(cell.label))) - NO_TOPIC - stems(" ".join(NAMES.get().brand))
+# Words that do not say what a figure is for: "we keep logs for 14 days" and "logs are kept for 30 days" are both about logs.
+SMALL_WORDS = stems("our its their they only when while also now all with within into using possible available keep kept large largest size hrs") | {"th"}  # "the", as stems() cuts it
+
+
+def _topic(cell: Cell, unit: str = "") -> set[str]:
+    """What it is about, without the words that any limit has and without the name of the service: "100 Docker Hub pulls an hour" and "Pull rate limit per 6 hours" are both about pulls.
+    What the service counts has one name, so "100 image pulls" are pulls. A price needs no word that says it is one."""
+    words = (_subject(cell) | stems(nameless(cell.label))) - NO_TOPIC - SMALL_WORDS - stems(" ".join(NAMES.get().brand))
+    whole = lambda w, pattern: any(re.fullmatch(pattern, w + end, re.I) for end in ("", "e", "s", "es"))  # a stem has lost its ending  # noqa: E731
+    named = lambda w: next((name for name, pattern in NAMES.get().counted if whole(w, pattern)), w)  # noqa: E731
+    return {x for w in words if not (unit in MONEY.values() and whole(w, MONEY_TALK.pattern)) for x in stems(named(w)) or {w}}
+
+
+def _one_topic(x: Amount, c: Cell) -> bool:
+    """Are both about the same thing? A price or a number of users may stand beside the plan with no other word, and then the plan has to be the same."""
+    mine, theirs = _topic(x.cell, x.claim.unit), _topic(c, x.claim.unit)
+    if re.search(r"\brate\b", c.text) and not re.search(r"\d", c.text) and not re.search(r"\brate\b", x.cell.text):
+        return False  # "no pull rate limit" says how fast, and not how many in a month
+    letter = lambda cell: set(re.findall(r"\b[Cc]lass ([A-Z]|\d+)\b", cell.whole))  # "Class A operations" are other ones than "Class B operations"  # noqa: E731
+    return mine == theirs and letter(x.cell) == letter(c) and (bool(mine) or bool(x.whose & c.about) and (x.claim.unit in MONEY.values() or bool(PEOPLE.fullmatch(x.claim.unit or x.claim.noun))))
 
 
 def rival(answer: str, given: list[str], every: list[str], question: str = "", names: Names | None = None, pages: list[str] = ()) -> list[int]:
     """The lines that give another figure for the same thing and the same people as the answer does, on any page. Then two pages of one service disagree, and a person has to say which one holds.
-    pages: the page of each line. Within one page two figures with two periods are two limits. The writers of two pages do not see each other's."""
+    pages: the page of each line. Within one page two figures with two periods are two limits, and so are two under two headings. The writers of two pages do not see each other's."""
     token = NAMES.set(names or Names())
     try:
         mine, out = _stands(answer, given, question), []
         home = {c.whole: pages[i] for i, line in enumerate(every) if pages and line in given for c in _pieces([line])}  # an answer may stand on two pages, and each figure on one of them
         named = {c.value for clause in CLAUSE.split(wording(loosely(answer))) for c in claims(clause)}
         for i, line in enumerate(every):
-            if line in given or not mine or EXAMPLE.search(line) or SCHEDULED.search(line) or DATE.search(line):
+            if line in given or not mine or EXAMPLE.search(line) or re.search(r"\bexample \d", line, re.I) or SCHEDULED.search(line) or DATE.search(line):
                 continue
             for c in _pieces([line]):
                 elsewhere = lambda x, i=i: bool(home) and pages[i] != home.get(x.cell.whole, pages[i])  # noqa: E731
-                if any(gives(x.claim, x.clause, c) is False and (x.whose & c.about or not x.whose and not c.about) and _topic(x.cell) and _topic(x.cell) == _topic(c) and (elsewhere(x) or rates(x.cell.whole) == rates(c.whole)) and not named & set(VALUE.findall(c.text))
+                if any(gives(x.claim, x.clause, c) is False and (x.whose & c.about or not x.whose and not c.about) and _one_topic(x, c) and (elsewhere(x) or rates(x.cell.whole) == rates(c.whole) and (not home or x.cell.whole.split(": ")[0] == c.whole.split(": ")[0])) and not named & (set(VALUE.findall(c.text)) - set(VALUE.findall(x.cell.text)))
                        for x in mine if not SCHEDULED.search(x.cell.text)):  # fmt: skip
                     out.append(i)
                     break
@@ -944,8 +962,7 @@ ASKS = {"bytes": re.compile(r"\bhow (?:big|large)\b|\bsize\b|\bhow much (?:\w+ )
 
 
 # A sentence that settles a matter without a figure: "refunds are not possible", "it is free now", "extra pulls are blocked".
-SETTLES = re.compile(r"\b(?:no|not|never|none|nobody|nothing|cannot|without|discontinued|retired|cancell?ed|ended|removed|deleted|blocked|refused|rejected|disabled|unavailable|immediately|at once|as (?:many|much)|only (?:for|on|available|with|in|to)|available only|(?:is|are|be) (?:\w+ )?free|free of charge)\b", re.I)
-PEOPLE = re.compile(r"\b(?:users?|members?|seats?|persons?|people)\b", re.I)
+SETTLES = re.compile(r"\b(?:no|not|never|none|nobody|nothing|cannot|without|discontinued|retired|cancell?ed|ended|removed|deleted|blocked|refused|rejected|disabled|unavailable|immediately|at once|as (?:many|much)|only (?:for|on|available|with|in|to)|available only|only(?=[.,;]|$)|(?:billed|charged|priced) (?:by|for)|(?:is|are|be) (?:\w+ )?free|free of charge)\b", re.I)
 
 
 def _rule_instead(old: str, new: str, before: list[str]) -> bool:

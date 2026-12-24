@@ -69,7 +69,7 @@ REFUND = "You can get a refund within 14 days of buying a plan."
     ("Can I get my money back?", REFUND, "Refunds are not possible."), ("Can I get my money back?", REFUND, "Docker no longer offers refunds."),
     ("Can I get my money back?", REFUND, "The page no longer gives a number of days. Refunds are not possible."), ("Can I get my money back?", REFUND, "It is not possible any more."),
     ("What does Pro cost?", "Docker Pro costs $9 per month.", "Docker Pro is free."), ("How long are logs kept?", "Logs are kept for 30 days.", "Logs are deleted immediately."),
-    ("May I use Bundled?", "The Bundled model allows 30 seconds of CPU time.", "The Bundled model is discontinued."), ("Who can use Pro?", "Docker Pro includes 5 seats.", "Docker Pro is available only to one person."),
+    ("May I use Bundled?", "The Bundled model allows 30 seconds of CPU time.", "The Bundled model is discontinued."), ("Who can use Pro?", "Docker Pro includes 5 seats.", "Docker Pro is available only to one person."), ("How many seats?", "Docker Pro includes 5 seats.", "Docker Pro is for one person only."), ("What do builds cost?", "Extra builds cost $1 each.", "Extra builds are billed by use."),
     ("How many seats?", "Docker Team includes 100 seats.", "Docker Team includes as many seats as you buy."), ("What do extra pulls cost?", "Extra pulls cost $1 each.", "Extra pulls are blocked."),
 ])  # fmt: skip
 def test_a_rule_that_took_the_place_of_a_figure_is_told(question, old, new):

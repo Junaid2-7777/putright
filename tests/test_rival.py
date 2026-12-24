@@ -40,6 +40,49 @@ def test_two_periods_on_one_page_are_two_limits():
     assert found("Plan: Pro. Pulls per minute: 90.", "Limits", "Docker Pro allows 60 pulls per minute.", minute)
 
 
+@pytest.mark.parametrize(("answer", "line", "other"), [
+    ("Docker Pro costs $9 per month.", "Docker Pro: $9 per month.", "Docker Pro costs $11 per month."), ("Docker Pro costs $9 per month.", "Plan: Pro. Price: $9 per month.", "Plan: Pro. Price per month: $11."), ("Docker Pro costs $9 per month.", "Docker Pro costs $9 per month.", "The price of Docker Pro is $11 per month."),
+    (ANSWER, DOCS, "100 pulls/hr on the free plan"), (ANSWER, DOCS, "Docker Personal: up to 100 image pulls per hour."), (ANSWER, DOCS, "On Docker Personal, you can pull 100 images per hour."),
+    ("Logs are kept for 30 days.", "Logs are kept for 30 days.", "We keep logs for 14 days."), ("The largest upload is 500 MB.", "Upload size: 500 MB.", "The upload size is 1 GB."),
+    ("Docker Team includes 100 users.", "Docker Team: up to 100 users.", "Docker Team: up to 50 users."), ("Docker Team includes 100 users.", "Docker Team includes 100 users.", "Team is for up to 50 members."),
+    ("Docker Pro costs $9 per month.", "Docker Pro: $9 per month.", "Docker Pro costs $11 per month when billed monthly."),  # then "$9 per month" is wrong for some, and a person decides
+])  # fmt: skip
+def test_two_pages_rarely_use_the_same_words(answer, line, other):
+    """The words were compared letter by letter, so "costs $11" was no rival to "$9 per month", and a price had no topic at all."""
+    assert found(other, "Pricing", answer, line)
+
+
+@pytest.mark.parametrize(("answer", "line", "other"), [
+    ("Docker Pro costs $11 per month.", "Plan: Pro. Monthly billing: $11 per month. Annual billing: $9 per month.", "Docker Pro costs $9 per month when billed annually."), ("Docker Pro costs $9 per month.", "Docker Pro: $9 per month.", "Docker Pro: $108 per year."),
+    ("Docker Pro costs $9 per month.", "Docker Pro: $9 per month.", "Docker Team costs $15 per user per month."), ("Docker Pro costs $9 per month.", "Docker Pro: $9 per month.", "Docker Pro: save $20 per month."), ("Docker Pro costs $9 per month.", "Docker Pro: $9 per month.", "Build minutes for Docker Pro cost $1 per month."),
+    ("Docker Pro costs $9 per month.", "Docker Pro: $9 per month.", "Docker Pro: a second seat costs $5 per month."), ("Extra storage costs $1 per GB.", "Extra storage: $1 per GB.", "Storage costs $2 per TB."),
+    ("Docker Team includes 100 users.", "Docker Team: up to 100 users.", "Docker Team: at least 5 users."), ("Docker Team includes 100 users.", "Docker Team: up to 100 users.", "Docker Business: up to 500 users."), ("Docker Team includes 100 users.", "Docker Team: up to 100 users.", "Docker Team: 10 users per project."),
+    ("Logs are kept for 30 days.", "Logs are kept for 30 days.", "We keep images for 14 days."), ("Logs are kept for 30 days.", "Logs are kept for 30 days.", "Audit logs are kept for 14 days."), (ANSWER, DOCS, "Docker Personal: 100 pushes per hour."), (ANSWER, DOCS, "With 5 builds a day, a Docker Personal account needs about 20 pulls."),
+])  # fmt: skip
+def test_like_words_do_not_make_two_things_one(answer, line, other):
+    assert not found(other, "Pricing", answer, line)
+
+
+def test_no_rate_limit_is_no_rival_of_a_monthly_amount():
+    monthly, rate = "User type: Pro. Pulls per month: 25,000.", "User type: Pro. Pull rate limit per 6 hours: 5000."
+    assert not found("Docker Pro has no image pull rate limits.", "Pricing", "Docker Pro includes 25,000 pulls per month.", monthly)
+    assert found("Docker Pro has no image pull rate limits.", "Pricing", "Docker Pro allows 5000 pulls per 6 hours.", rate)
+
+
+def test_two_headings_of_one_page_are_two_things():
+    kv, objects = "Workers KV: Stored data. Paid plan: 1 GB, + $0.50 per GB.", "Durable Objects: Stored data. Paid plan: 1 GB, + $0.20 per GB."
+    assert not found(objects, "Limits", "Stored data costs $0.50 per GB.", kv)
+    assert found("Workers KV: Stored data. Paid plan: 1 GB, + $0.20 per GB.", "Limits", "Stored data costs $0.50 per GB.", kv)
+
+
+def test_numbered_examples_and_lettered_classes_are_no_rivals():
+    """Cloudflare's own price page: 17 of its lines had a rival on the same page, and none was one."""
+    assert not found("Example pricing / Example 2: Requests. Monthly Costs: $0.", "Limits", "Requests cost $27 per month.", "Requests. Monthly Costs: $27.")
+    line, other = "Class A Operations. Standard storage: $4.50 / million requests.", "Class B Operations. Standard storage: $0.36 / million requests."
+    assert not found(other, "Pricing", "Class A operations cost $4.50 per million requests.", line)
+    assert found(other.replace("B", "A"), "Pricing", "Class A operations cost $4.50 per million requests.", line)
+
+
 def service(tmp_path, pricing):
     (tmp_path / "2026-12-23").mkdir()
     (tmp_path / "2026-12-23" / "limits.md").write_text("# Limits\n\n| User type | Pull rate limit per 6 hours |\n|---|---|\n| Personal (authenticated) | 200 |\n", encoding="utf-8")
