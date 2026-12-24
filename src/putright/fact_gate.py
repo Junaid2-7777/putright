@@ -861,6 +861,37 @@ def replaced_by(old: str, old_lines: list[str], every: list[str], question: str 
         NAMES.reset(token)
 
 
+NO_TOPIC = NO_SUBJECT | stems("account user customer member limit limits rate rates maximum number total amount up to authenticated signed anonymous personal use free paid basic has have had make offer receive come be is are can may")
+SCHEDULED = re.compile(r"\b(?:until|before|starting|from|as of|effective|after|will|was|were|previously|legacy|additional|extra|beyond|above|over|overage|further|trial|promotion\w*|discount\w*)\b", re.I)
+
+
+def _topic(cell: Cell) -> set[str]:
+    """What it is about, without the words that any limit has and without the name of the service: "100 Docker Hub pulls an hour" and "Pull rate limit per 6 hours" are both about pulls."""
+    return (_subject(cell) | stems(nameless(cell.label))) - NO_TOPIC - stems(" ".join(NAMES.get().brand))
+
+
+def rival(answer: str, given: list[str], every: list[str], question: str = "", names: Names | None = None, pages: list[str] = ()) -> list[int]:
+    """The lines that give another figure for the same thing and the same people as the answer does, on any page. Then two pages of one service disagree, and a person has to say which one holds.
+    pages: the page of each line. Within one page two figures with two periods are two limits. The writers of two pages do not see each other's."""
+    token = NAMES.set(names or Names())
+    try:
+        mine, out = _stands(answer, given, question), []
+        home = {c.whole: pages[i] for i, line in enumerate(every) if pages and line in given for c in _pieces([line])}  # an answer may stand on two pages, and each figure on one of them
+        named = {c.value for clause in CLAUSE.split(wording(loosely(answer))) for c in claims(clause)}
+        for i, line in enumerate(every):
+            if line in given or not mine or EXAMPLE.search(line) or SCHEDULED.search(line) or DATE.search(line):
+                continue
+            for c in _pieces([line]):
+                elsewhere = lambda x, i=i: bool(home) and pages[i] != home.get(x.cell.whole, pages[i])  # noqa: E731
+                if any(gives(x.claim, x.clause, c) is False and (x.whose & c.about or not x.whose and not c.about) and _topic(x.cell) and _topic(x.cell) == _topic(c) and (elsewhere(x) or rates(x.cell.whole) == rates(c.whole)) and not named & set(VALUE.findall(c.text))
+                       for x in mine if not SCHEDULED.search(x.cell.text)):  # fmt: skip
+                    out.append(i)
+                    break
+        return out
+    finally:
+        NAMES.reset(token)
+
+
 ASKS = {"bytes": re.compile(r"\bhow (?:big|large)\b|\bsize\b|\bhow much (?:\w+ ){0,3}(?:storage|space|memory|data|disk)\b", re.I), "time": re.compile(r"\bhow long\b|\btime ?out\b|\bduration\b", re.I)}
 
 

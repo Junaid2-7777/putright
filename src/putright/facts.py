@@ -40,6 +40,7 @@ from .fact_gate import (
     nothing_instead,
     numbers,
     replaced_by,
+    rival,
     same_amounts,
     too_early,
     what_changed,
@@ -382,6 +383,22 @@ async def second_look(question: str, answer: str, pages: Pages, because: list[in
     return await mark(question, answer, pages, because)
 
 
+def two_figures(question: str, answer: str, because: list[int], pages: Pages) -> str:
+    """The sentence that names both lines, if another line of any page gives another figure for the same thing and the same people."""
+    every = pages.statements()
+    found = rival(answer, [str(every[i]) for i in because], [str(s) for s in every], question, pages.names, [s.page for s in every])
+    if not found:
+        return ""
+    other = every[found[0]]
+    mine = max((every[i] for i in because), key=lambda s: (bool(numbers(DATE.sub(" ", s.text)) & numbers(DATE.sub(" ", answer))), len(_stems(s.text) & _stems(other.text))))
+    where = lambda s: f'the page "{s.page}"' if s.page != other.page or mine.page != other.page else "one line"  # noqa: E731
+    return f'{where(mine)} says "{_cut_short(mine.text)}", and {where(other).replace("one line", "another line")} says "{_cut_short(other.text)}"'
+
+
+def _cut_short(text: str, most: int = 160) -> str:
+    return text if len(text) <= most else text[:most].rsplit(" ", 1)[0] + " …"
+
+
 def not_english(question: str, old: str = "") -> str:
     """Why this goes to a person unread, or nothing. The checks know how English writes a rate, a day and a "not"."""
     what, other = next(((name, found) for name, text in (("question", question), ("old answer", old)) if (found := foreign(text))), ("", ""))
@@ -429,6 +446,14 @@ async def state(question: str, pages: Pages, watch: Callable[[dict], None] | Non
             if case.instead:  # nobody may be told that the page is silent while it gives a figure
                 result.reason = f"{result.reason} But the page gives another figure for the same thing: {case.instead}"
             break
+        if disputed := two_figures(question, result.answer, result.because, pages):  # code sees that before any model is asked
+            case.note("by rule", disputed, False)
+            if not left:
+                why, result = "disputed", CannotSay(off_topic=False, reason=f"The pages disagree with each other: {disputed}")
+                break
+            objection = disputed
+            history, prompt = run.all_messages(), f"The pages disagree: {disputed}\nIf that figure is not what the person asked about, leave it out of the answer. If it is, return CannotSay and name both lines."
+            continue
         gone = gone_amounts(old, [str(s) for s in pages.statements()], pages.names) if replaced and LEFT_OUT.search(result.answer) else []
         marks = await second_look(asked + (UNSEEN.format(" and ".join(gone)) if gone else ""), result.answer, pages, result.because)
         if not marks:  # no reply is not a yes. After an objection it still stands, and without one nobody has read the answer for its meaning
@@ -570,7 +595,10 @@ async def _still(question: str, part: str, how_many: int, before: list[dict], af
     plain = lambda some: [str(Statement(x["page"], x["under"], x["text"])) for x in some]  # noqa: E731
     if len(found) < how_many or any(p["standing"] != FINE for p in found) or not bears(part, plain(lines), question, after.names) or narrower(part, plain(before), plain(lines), question, after.names):
         return [], None
-    marks = await mark(f"Earlier they were told: {part}\nIs that still what the pages say, all of it and for everybody it speaks of?", part, after, [i for i, s in enumerate(every) if any(s.text == x["text"] and s.under == x["under"] for x in lines)][:8])
+    named = [i for i, s in enumerate(every) if any(s.text == x["text"] and s.under == x["under"] for x in lines)][:8]
+    if two_figures(question, part, named, after):
+        return [], None
+    marks = await mark(f"Earlier they were told: {part}\nIs that still what the pages say, all of it and for everybody it speaks of?", part, after, named)
     return (lines, marks) if marks and marks.supported and not marks.problem and not marks.contradiction else ([], None)
 
 
