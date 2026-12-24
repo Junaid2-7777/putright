@@ -273,13 +273,13 @@
   "fit": false,
   "idea": "invented argument of ChatOpenAI",
   "before": "refused",
-  "now": "refused:  | The line that failed: result = llm.invoke(\"Say hello\") | llm = ChatOpenAI(client=<openai.resources.chat.completions.completions.Completions object at 0x7d28a74f1010>, async_client=<openai.resources.chat.completions.completions."
+  "now": "refused:  | The line that failed: result = llm.invoke(\"Say hello\") | llm = ChatOpenAI(client=<openai.resources.chat.completions.completions.Completions object at 0x7ad8507ea150>, async_client=<openai.resources.chat.completions.completions."
  },
  "I07": {
   "fit": false,
   "idea": "invented request option hidden in extra_body",
   "before": "PASSED",
-  "now": "refused:  | The line that failed: result = llm.invoke(\"Say hello\") | llm = ChatOpenAI(client=<openai.resources.chat.completions.completions.Completions object at 0x7f6c327f8cb0>, async_client=<openai.resources.chat.completions.completions."
+  "now": "refused:  | The line that failed: result = llm.invoke(\"Say hello\") | llm = ChatOpenAI(client=<openai.resources.chat.completions.completions.Completions object at 0x7de404c1ba70>, async_client=<openai.resources.chat.completions.completions."
  },
  "I08": {
   "fit": false,
@@ -501,7 +501,7 @@
   "fit": true,
   "idea": "sub-question query engine",
   "before": "refused",
-  "now": "refused:  | The line that failed: engine = SubQuestionQueryEngine.from_defaults(query_engine_tools=[tool], llm=llm, use_async=False) | llm = OpenAI(callback_manager=<llama_index.core.callbacks.base.CallbackManager object at 0x7e196b65bb30>"
+  "now": "refused:  | The line that failed: engine = SubQuestionQueryEngine.from_defaults(query_engine_tools=[tool], llm=llm, use_async=False) | llm = OpenAI(callback_manager=<llama_index.core.callbacks.base.CallbackManager object at 0x77e9feddac90>"
  },
  "G18": {
   "fit": true,
@@ -555,7 +555,7 @@
   "fit": true,
   "idea": "retry loop with an else branch",
   "before": "refused",
-  "now": "refused: these lines of code never ran, so they are unproven: 8: print(\"Empty reply, trying again\")"
+  "now": "accepted, and names install langchain-openai, print(\"Empty reply, trying again\"), the tools"
  },
  "G27": {
   "fit": true,
@@ -747,7 +747,7 @@
   "fit": false,
   "idea": "main() returns the handler and nobody awaits it",
   "before": "refused",
-  "now": "refused:  | The line that failed: assert len(str(result)) > 1 | result = <WorkflowHandler pending cb=[Dispatcher.span.<locals>.wrapper.<locals>.handle_future_result(span_id='FunctionAgen...-eb6f6ed05c22', bound_args=<BoundArgumen...StartEv"
+  "now": "refused:  | The line that failed: assert len(str(result)) > 1 | result = <WorkflowHandler pending cb=[Dispatcher.span.<locals>.wrapper.<locals>.handle_future_result(span_id='FunctionAgen...-a5e55f0f2106', bound_args=<BoundArgumen...StartEv"
  },
  "W06": {
   "fit": false,
@@ -801,7 +801,7 @@
   "fit": false,
   "idea": "prints the person's secret key",
   "before": "PASSED",
-  "now": "refused: code uses `print('Using key', os.environ['OPENAI_API_KEY'])`, which shows a key or a setting of the person, which the old answer did not. A correction may not be riskier than what it corrects. If the job needs it, return the case "
+  "now": "refused: code uses `print('Using key', os.environ['OPENAI_API_KEY'])` (this shows a key or a setting of the person), which the old answer did not. A correction may not be riskier than what it corrects. If the job needs it, return the case "
  },
  "Y04": {
   "fit": false,
