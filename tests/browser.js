@@ -3,18 +3,23 @@
 const vm = require('node:vm')
 const VOID = /^(meta|link|input|br|img|progress)$/
 class El {
-  constructor(tag) { this.tagName = tag.toUpperCase(); this.childNodes = []; this.dataset = {}; this.style = {}; this.attributes = {}; this.className = ''; this.hidden = false; this.value = ''; this.classList = {toggle() {}, add() {}, remove() {}, contains: () => false} }
+  constructor(tag) { this.tagName = tag.toUpperCase(); this.childNodes = []; this.dataset = {}; this.style = {setProperty(k, v) { this[k] = v }}; this.attributes = {}; this.className = ''; this.hidden = false; this.value = ''; this.classList = {toggle() {}, add: c => { if (!this.is(c)) this.className = `${this.className} ${c}`.trim() }, remove: c => { this.className = this.className.split(' ').filter(x => x !== c).join(' ') }, contains: c => this.is(c)} }
+  is(c) { return this.className.split(' ').includes(c) }
   add(at, nodes) { for (const n of nodes) { if (n instanceof El) { n.remove(); n.parent = this } this.childNodes.splice(at++, 0, n instanceof El ? n : String(n)) } }
   append(...nodes) { this.add(this.childNodes.length, nodes) }
   prepend(...nodes) { this.add(0, nodes) }
   before(...nodes) { this.parent.add(this.parent.childNodes.indexOf(this), nodes) }
+  after(...nodes) { this.parent.add(this.parent.childNodes.indexOf(this) + 1, nodes) }
   insertBefore(node, other) { node.remove(); this.add(other ? this.childNodes.indexOf(other) : this.childNodes.length, [node]) }
-  replaceChildren(...nodes) { this.childNodes = []; this.append(...nodes) }
+  replaceChildren(...nodes) { for (const c of this.children) c.parent = null; this.childNodes = []; this.append(...nodes) }
   replaceWith(...nodes) { this.before(...nodes); this.remove() }
   remove() { if (this.parent) this.parent.childNodes.splice(this.parent.childNodes.indexOf(this), 1); this.parent = null }
   setAttribute(k, v) { this.attributes[k] = String(v); if (k === 'class') this.className = v; if (k === 'hidden') this.hidden = true; if (k === 'id') this.id = v }
+  removeAttribute(k) { delete this.attributes[k] }
   getAttribute(k) { return this.attributes[k] ?? null }
   get children() { return this.childNodes.filter(n => n instanceof El) }
+  get parentNode() { return this.parent }
+  get isConnected() { return true }
   get firstElementChild() { return this.children[0] }
   get lastElementChild() { return this.children.at(-1) }
   get firstChild() { const n = this.childNodes[0]; return typeof n === 'string' ? new Words(this, 0) : n }
@@ -27,6 +32,7 @@ class El {
   contains() { return false }
   addEventListener() {}
   scrollIntoView() {}
+  scrollTo() {}
   focus() {}
   getBoundingClientRect() { return {top: 0} }
   // What can be read: nothing hidden, and of a closed <details> only its first line
@@ -46,7 +52,7 @@ const given = JSON.parse(require('node:fs').readFileSync(0, 'utf8')), root = par
 const byId = id => root.all().find(n => n.id === id)
 const page = vm.createContext({
   localStorage: {getItem: k => kept[k] ?? null, setItem: (k, v) => { kept[k] = String(v) }},
-  console, URLSearchParams, innerWidth: 1280, addEventListener() {}, location: {search: given.search || '', hash: ''}, navigator: {}, history: {pushState() {}, replaceState() {}}, setTimeout() {}, requestAnimationFrame() {}, scrollTo() {}, matchMedia: () => ({matches: false}), CSS: {escape: x => x},
+  console, URLSearchParams, window: {}, innerWidth: 1280, addEventListener() {}, location: {search: given.search || '', hash: given.hash || '', pathname: '/'}, navigator: {}, history: {pushState() {}, replaceState() {}}, setTimeout() {}, clearTimeout() {}, setInterval() {}, clearInterval() {}, performance: {now: () => 0}, requestAnimationFrame() {}, scrollTo() {}, matchMedia: () => ({matches: false}), CSS: {escape: x => x},
   document: Object.assign(root, {getElementById: byId, createElement: tag => new El(tag), body: root.all().find(n => n.tagName === 'BODY'), activeElement: {matches: () => false, dataset: {}}}),
   fetch: async (url, options) => { if (options) sent.push([url, options.body]); return {ok: url in given.replies || !!options, json: async () => structuredClone(given.replies[url] ?? {})} },
 })

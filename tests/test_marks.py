@@ -18,7 +18,7 @@ def marked(before, after, lines=""):
 
 
 @pytest.mark.parametrize("before, after, lines, struck, new", [
-    ("From March 1, 2025, you can pull 40 images per hour.", "Your pull rate limit is 200 pulls per 6 hours.", "Pull rate limit per 6 hours: 200.", ["March 1, 2025", "40 images per hour"], ["200 pulls per 6 hours"]),
+    ("From March 1, 2025, you can pull 40 images per hour.", "Your pull rate limit is 200 pulls per 6 hours.", "Pull rate limit per 6 hours: 200.", ["From March 1, 2025,", "40 images per hour"], ["200 pulls per 6 hours"]),
     ("You can pull 10 images per hour.", "You can pull 100 images per 6 hours per IPv4 address or IPv6 /64 subnet, on a 6-hour basis.", "100 per IPv4 address or IPv6 /64 subnet", ["10 images per hour"], ["100 images per 6 hours", "6-hour"]),
     ("Docker Pro includes 100 pulls per hour.", "Docker Pro includes 100 pulls per day.", "", ["100 pulls per hour"], ["100 pulls per day"]),
     ("Docker Hub answers with a 429 response code.", "Docker Hub answers with a 429 response code.", "429", [], []),
