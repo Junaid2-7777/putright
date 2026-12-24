@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import ast
 import base64
+import builtins
 import hashlib
 import json
 import re
+import sys
 import zlib
 from dataclasses import dataclass
 
@@ -151,43 +153,120 @@ AT_ONCE = 250  # one container for so many. The lab keeps the last 6,000 charact
 KIND = f"signature-{hashlib.sha256(LOOK.encode()).hexdigest()[:8]}"  # a verdict of an older version of this check is not used again
 
 
+class Read:
+    """What each name in a piece of code stands for, as far as reading can tell: the library, something else that is surely not the library's, or nobody knows."""
+
+    def __init__(self, code: str, roots: tuple[str, ...]):
+        self.tree, self.tops = ast.parse(code), {r.split(".")[0] for r in roots}
+        walk = list(ast.walk(self.tree))
+        self.defined = {n.name for n in walk if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))}
+        self.in_functions = {id(x) for n in walk if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)) for x in ast.walk(n)}
+        self.names, self.foreign = {}, set()  # imported from the library, and from somewhere else
+        for node in walk:
+            if isinstance(node, ast.ImportFrom) and node.module and not node.level and self._ours(node.module):
+                self.names |= {a.asname or a.name: (node.module, a.name, []) for a in node.names if a.name != "*"}
+            elif isinstance(node, ast.Import):
+                self.names |= {a.asname: (a.name, "", []) for a in node.names if a.asname and self._ours(a.name)}
+            if isinstance(node, (ast.Import, ast.ImportFrom)):
+                self.foreign |= {a.asname or a.name.split(".")[0] for a in node.names if isinstance(node, ast.ImportFrom) and (node.level or not self._ours(node.module or "")) or isinstance(node, ast.Import) and not self._ours(a.name)}
+        # A name that the code itself defines, or gives a second meaning, is not surely the library's.
+        self.stored = [n.id for n in walk if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)]
+        self.other = self.defined | self.foreign | {n.name for n in walk if isinstance(n, (ast.ExceptHandler, ast.MatchAs, ast.MatchStar)) and n.name} | {a.arg for a in walk if isinstance(a, ast.arg)}
+        self.names = {k: v for k, v in self.names.items() if k not in self.other | set(self.stored)}
+        self.set_at: dict[str, list[tuple[int, tuple | None]]] = {}  # `llm = ...` in one block of an answer and again in the next: each holds from its line on
+        self._follow([n for n in walk if isinstance(n, (ast.Assign, ast.AnnAssign)) and n.value])
+
+    def _ours(self, module: str) -> bool:
+        return module.split(".")[0] in self.tops
+
+    def _follow(self, sets: list[ast.stmt]) -> None:
+        single = [(n, t.id) for n in sets if len(targets := n.targets if isinstance(n, ast.Assign) else [n.target]) == 1 and isinstance(t := targets[0], ast.Name)]
+        top = [name for n, name in single if n in self.tree.body]
+        self.plain = set()
+        for n, name in sorted(single, key=lambda pair: pair[0].lineno):
+            if name in self.other or self.stored.count(name) not in (1, top.count(name)):  # set in a loop, or in one of two branches
+                continue
+            base, steps = _way(n.value)
+            of = self.meaning(base, n) if isinstance(n.value, (ast.Call, ast.Attribute)) else None
+            self.set_at.setdefault(name, []).append((n.end_lineno, (*of[:2], [*of[2], *steps]) if of else None))
+            if not of and self.no_library(n.value):
+                self.plain.add(name)
+            elif not of:
+                self.plain.discard(name)
+
+    def meaning(self, name: str, at: ast.AST) -> tuple | None:
+        """(module, imported name, steps so far) of a name where it is used. Inside a function nobody knows when that runs, so there it must always mean the same."""
+        if name in self.names:
+            return self.names[name]
+        found = self.set_at.get(name, [])
+        if id(at) in self.in_functions:
+            return found[0][1] if found and all(f[1] == found[0][1] for f in found) else None
+        return next((of for line, of in reversed(found) if line < at.lineno), None)
+
+    def no_library(self, node: ast.expr | None) -> bool:
+        """Surely nothing of the library: a text, a list, or what a function of Python or of another package gave back."""
+        if isinstance(node, (ast.Constant, ast.JoinedStr, ast.List, ast.Dict, ast.Set, ast.Tuple, ast.ListComp, ast.DictComp, ast.SetComp, ast.Compare)):
+            return True
+        while isinstance(node, (ast.Attribute, ast.Call, ast.Subscript, ast.Await)):
+            if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Name) and node.value.id in self.plain:
+                return False  # models["a"], and the list may hold anything
+            node = node.func if isinstance(node, ast.Call) else node.value
+        return isinstance(node, ast.Name) and (node.id in self.foreign or node.id in self.plain or node.id in PYTHON and node.id not in self.other) or isinstance(node, (ast.Constant, ast.JoinedStr))
+
+
+PYTHON = set(dir(builtins)) - {"super"} | sys.stdlib_module_names  # an answer often leaves out `import json`
+OF_TEXTS_AND_LISTS = {n for kind in (str, bytes, list, dict, set) for n in dir(kind)}  # strip(), append() and items() are what they are in every release
+
+
+def _asks_first(read: Read) -> set[int]:
+    """Calls under a question whether they work: hasattr, a look at the version, or a `try` that goes on in another way."""
+    asks = lambda n: {x.id for x in ast.walk(n) if isinstance(x, ast.Name)} & {"hasattr", "TypeError", "AttributeError"}  # noqa: E731
+    version = lambda n: any("version" in (getattr(x, "attr", "") or getattr(x, "id", "")).lower() for x in ast.walk(n))  # noqa: E731
+    another_way = lambda h: any(isinstance(x, ast.Call) and read.meaning(_way(x)[0], x) for b in h.body for x in ast.walk(b))  # noqa: E731
+    guarded = [n for n in ast.walk(read.tree) if (isinstance(n, (ast.If, ast.IfExp)) and (asks(n.test) or version(n.test))) or (isinstance(n, ast.Try) and any(h.type and asks(h.type) or another_way(h) for h in n.handlers))]
+    return {id(x) for n in guarded for x in ast.walk(n)}
+
+
+def _look(code: str, roots: tuple[str, ...]) -> tuple[list[dict], list[str]]:
+    """(calls the lab can be asked about, calls that may be the library's and that reading cannot follow)"""
+    read = Read(code, roots)
+    put = {n.attr for n in ast.walk(read.tree) if isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Store)}
+    careful, found, unseen = _asks_first(read), [], []
+    for node in sorted((n for n in ast.walk(read.tree) if isinstance(n, ast.Call)), key=lambda n: (n.lineno, n.col_offset, n.end_lineno, n.end_col_offset)):
+        base, steps = _way(node)
+        of = read.meaning(base, node)
+        if id(node) in careful:  # the code asks first whether this works, so it is no fault. Nobody compared it either
+            unseen += [_short(node.func)] if of else []
+            continue
+        left_open = any(isinstance(x, ast.Constant) and x.value is Ellipsis for x in (*node.args, *(k.value for k in node.keywords)))  # "OpenAI(...)" leaves the arguments to the reader
+        if not of or left_open or put & {s for s in steps if isinstance(s, str)}:  # or the code put the attribute there itself
+            last = node.func.attr if isinstance(node.func, ast.Attribute) else ""
+            if of or not (last in OF_TEXTS_AND_LISTS or last in read.defined or not last and base in read.defined or read.no_library(node)):
+                unseen.append(_short(node.func))
+            continue
+        module, name, before = of
+        said = base + "".join(f".{s}" if isinstance(s, str) else "()" for s in steps[:-1])
+        found.append({"module": module, "name": name, "steps": [*before, *steps], "said": said, "line": node.end_lineno if "()" in said else node.lineno})
+    return found, list(dict.fromkeys(unseen))
+
+
 def calls(code: str, roots: tuple[str, ...]) -> list[dict]:
     """Every call that surely reaches the library: on a name imported from it, or on what such a call handed back, over any number of steps.
     steps leads from the imported name to the call: "attribute", or [positional arguments, keywords, more are added at run time]. The last one is the call itself."""
-    tree, names = ast.parse(code), {}
-    ours = lambda module: module.split(".")[0] in {r.split(".")[0] for r in roots}  # noqa: E731
-    for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom) and node.module and not node.level and ours(node.module):
-            names |= {a.asname or a.name: (node.module, a.name, []) for a in node.names if a.name != "*"}
-        elif isinstance(node, ast.Import):
-            names |= {a.asname: (a.name, "", []) for a in node.names if a.asname and ours(a.name)}
-    # A name that the code itself defines, or gives a second meaning, is not surely the library's.
-    kept = [n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)]
-    other = {n.name for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.ExceptHandler, ast.MatchAs, ast.MatchStar))} | {a.arg for a in ast.walk(tree) if isinstance(a, ast.arg)}
-    for node in ast.walk(tree):  # the same name, imported from somewhere else
-        if isinstance(node, ast.Import) or (isinstance(node, ast.ImportFrom) and (node.level or not ours(node.module or ""))):
-            other |= {a.asname or a.name.split(".")[0] for a in node.names if isinstance(node, ast.ImportFrom) or not ours(a.name)}
-    names = {k: v for k, v in names.items() if k not in other | set(kept)}
-    for node in sorted((n for n in ast.walk(tree) if isinstance(n, (ast.Assign, ast.AnnAssign)) and isinstance(n.value, (ast.Call, ast.Attribute))), key=lambda n: n.lineno):
-        targets = node.targets if isinstance(node, ast.Assign) else [node.target]
-        base, steps = _way(node.value)
-        if len(targets) == 1 and isinstance(t := targets[0], ast.Name) and base in names and t.id not in other and kept.count(t.id) == 1:
-            names[t.id] = (*names[base][:2], [*names[base][2], *steps])
-    put = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Store)}
-    asks = lambda n: {x.id for x in ast.walk(n) if isinstance(x, ast.Name)} & {"hasattr", "TypeError", "AttributeError"}  # noqa: E731
-    guarded = [n for n in ast.walk(tree) if (isinstance(n, (ast.If, ast.IfExp)) and asks(n.test)) or (isinstance(n, ast.Try) and any(h.type and asks(h.type) for h in n.handlers))]
-    careful = {id(x) for n in guarded for x in ast.walk(n)}
-    found = []
-    for node in sorted((n for n in ast.walk(tree) if isinstance(n, ast.Call)), key=lambda n: (n.lineno, n.col_offset, n.end_lineno, n.end_col_offset)):
-        base, steps = _way(node)
-        if base not in names or id(node) in careful or put & {s for s in steps if isinstance(s, str)}:
-            continue  # the code asks first whether this works, or it put the attribute there itself
-        if any(isinstance(x, ast.Constant) and x.value is Ellipsis for x in (*node.args, *(k.value for k in node.keywords))):
-            continue  # "OpenAI(...)" leaves the arguments to the reader
-        module, name, before = names[base]
-        said = base + "".join(f".{s}" if isinstance(s, str) else "()" for s in steps[:-1])
-        found.append({"module": module, "name": name, "steps": [*before, *steps], "said": said, "line": node.end_lineno if "()" in said else node.lineno})
-    return found
+    return _look(code, roots)[0]
+
+
+def unseen(code: str, roots: tuple[str, ...]) -> list[str]:
+    """Calls that may well reach the library and that nobody can follow by reading: `llm.predict()` where llm is a parameter, `chain.run()` where chain = prompt | llm.
+    Whoever says that the calls of an answer fit has to say that these were not looked at."""
+    return _look(code, roots)[1]
+
+
+def _short(at: ast.expr) -> str:
+    """models[0].predict for models[0].predict(...), with nothing of what stands in the brackets."""
+    if isinstance(at, ast.Attribute):
+        return f"{_short(at.value)}.{at.attr}"
+    return at.id if isinstance(at, ast.Name) else f"{_short(at.func)}()" if isinstance(at, ast.Call) else f"{_short(at.value)}[...]" if isinstance(at, ast.Subscript) else "(...)"
 
 
 def _way(at: ast.expr) -> tuple[str, list]:
@@ -230,7 +309,7 @@ class Compared:
     fit: int  # calls the new release takes
     broke: list[str]  # calls that the old release took and the new one refuses. Moving an import does not mend these
     never: list[str]  # calls that both refuse. The answer was wrong there before this release
-    unread: tuple[str, ...] = ()  # calls nobody could compare: their type is only known when the code runs
+    unread: tuple[str, ...] = ()  # calls nobody could compare: their type is only known when the code runs, or reading cannot follow where the name comes from
     about: tuple[tuple[str, str], ...] = ()  # the imported names (module, name) that the refused calls start from
 
     @property
@@ -240,9 +319,9 @@ class Compared:
 
 def compare(old: str, new: str, before: Lab, after: Lab) -> Compared:
     """old is the answer's code, new is the same code with its imports moved."""
-    was, now = calls(old, before.roots), calls(new, after.roots)
+    was, (now, unread) = calls(old, before.roots), _look(new, after.roots)
     against = verdicts(now, after)
-    fit, unread = against.count(""), [c["said"] for c, no in zip(now, against, strict=True) if no is None]
+    fit, unread = against.count(""), [*(c["said"] for c, no in zip(now, against, strict=True) if no is None), *unread]
     if not any(against):
         return Compared(fit, [], [], tuple(dict.fromkeys(unread)))
     # Only imports differ, so the same call stands at the same place in both. If it does not, the old release is not asked and nothing is said of it.

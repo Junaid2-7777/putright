@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import ast
 import asyncio
-import builtins
 import hashlib
 import json
 import math
@@ -22,7 +21,7 @@ from .lab import Lab, LabDown, LabError
 from .message import around, moved, rewritten, withdrawn
 from .moves import Move, find_move, look_ahead
 from .pages import Pages
-from .proof import Rejected, bound, level_says, prove
+from .proof import Rejected, level_says, prove
 from .repair import STOPPED, Case, Outcome, Repaired, fresh_start, repair, worded
 from .review import review, set_exam
 from .rewrite import apply
@@ -103,20 +102,12 @@ def hold_calls(answers: list[dict], before: Lab, after: Lab) -> dict[str, Compar
     return {i: compare(c, c, before, after) for i, c in code.items()}
 
 
-def calls_a_stranger(code: str) -> bool:
-    """Does the code call something it neither defines nor imports? Nobody can say then whether that is the library's: some answers use ReActAgent.from_tools() without its import."""
-    tree = ast.parse(code)  # read, never compiled: a snippet may hold an `await` or a `return` with no function around it
-    called = [n.func.value if isinstance(n.func, ast.Attribute) else n.func for n in ast.walk(tree) if isinstance(n, ast.Call)]
-    given = {n.arg for n in ast.walk(tree) if isinstance(n, ast.arg)} | {n.name for n in ast.walk(tree) if isinstance(n, ast.ExceptHandler)}
-    return bool({f.id for f in called if isinstance(f, ast.Name)} - bound(tree) - given - set(dir(builtins)))
-
-
 def with_calls(detail: dict, answer: dict, compared: Compared, version: str) -> tuple[str, dict]:
     """The verdict on an answer whose imports all stand: its calls decide. What could not be read is said, and never counted as checked."""
     if compared.fails:
         return (BROKEN if compared.broke else ALREADY), detail | {"calls": compared.fails, "about": list(compared.about), "error": f"The imports still work. {version} refuses: {'; '.join(compared.fails)}"}
-    code, broken_off = _whole_code(answer, json.loads(answer["check_data"]))
-    read_all = not compared.unread and not broken_off and not calls_a_stranger(code)
+    broken_off = _whole_code(answer, json.loads(answer["check_data"]))[1]
+    read_all = not compared.unread and not broken_off
     checked = CALLS_FIT if compared.fit and read_all else SOME_READ if compared.fit else NOT_READ
     return FINE, detail | {"level": "imports", "checked": checked, "calls_fit": compared.fit, "calls_not_checked": list(compared.unread)[:12]}
 

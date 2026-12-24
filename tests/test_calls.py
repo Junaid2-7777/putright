@@ -13,7 +13,7 @@ from types import SimpleNamespace
 import pytest
 
 from putright import engine, lab
-from putright.calls import Compared, calls, compare
+from putright.calls import Compared, calls, compare, unseen
 from putright.engine import Release
 from putright.lab import LabError
 from putright.message import around, beside, moved, opening, rewritten, topic
@@ -314,8 +314,9 @@ def test_an_answer_whose_import_works_and_whose_call_fails_is_broken(labs):
     store, release = desk(labs, gone=IMPORT + "Chat().predict('hi')", fits=IMPORT + "Chat().ask('hi')", never=IMPORT + "Chat().sing('hi')", open=IMPORT + "Chat().ask('hi')\nBent().any(1)", unread="from lib.old import Chat")
     store.write("insert into answers(id,source,person,question,body,answered,release,check_kind,check_data,thread_open,status) select 'part',source,person,question,body||?,answered,release,check_kind,check_data,1,status from answers where id='fits'", "\n```python\nthis is = not Python\n```")
     assert engine.retest(store, release) == {"broken": 1, "fine": 4, "already broken": 1}
-    stranger = engine.with_calls({}, {"id": "s", "body": f"```python\n{IMPORT}Chat().ask('hi')\nReActAgent.from_tools([])\n```", "check_kind": "imports", "check_data": "{}"}, Compared(1, [], []), "2")
-    assert stranger[1]["checked"] == "imports exist, some calls not checked", "a class the answer forgot to import may be the library's"
+    forgot = f"{IMPORT}Chat().ask('hi')\nReActAgent.from_tools([])"
+    stranger = engine.with_calls({}, {"id": "s", "body": f"```python\n{forgot}\n```", "check_kind": "imports", "check_data": "{}"}, compare(forgot, forgot, *labs), "2")
+    assert (stranger[1]["checked"], stranger[1]["calls_not_checked"]) == ("imports exist, some calls not checked", ["ReActAgent.from_tools"]), "a class the answer forgot to import may be the library's"
     for loose in ("await Chat().ask('hi')", "def f(llm):\n    llm.go()\nreturn Chat().ask('hi')", "try:\n    Chat().ask('hi')\nexcept ValueError as e:\n    e.add_note('x')"):
         said = engine.with_calls({}, {"id": "s", "body": f"```python\n{IMPORT}{loose}\n```", "check_kind": "imports", "check_data": "{}"}, Compared(1, [], []), "2")
         assert said[1]["checked"] == "imports exist and calls fit", "code for a notebook has an `await` with no function around it, and must not stop the re-test"
@@ -404,3 +405,31 @@ def test_a_letter_with_many_remarks_stays_short():
     assert "notebook" in "\n".join(around(out)) and "notebook" not in text, "a tip is the first thing to go"
     plain = SimpleNamespace(proof=Proof("ran", "2", 9, 2, []), result=SimpleNamespace(supply=[], code="x"), install=["lib-extra==1.0"], left_out=names[:1])
     assert beside(rewritten("lib", "2", "`Old` from `lib.agents` works on 1 and no longer on 2. The new code uses `new` from `lib.agents`.", "", "x", "1 May 2025", around(plain), question="How do I ask the model?")) < 90
+
+
+CHAT = "from lib.old import Chat\n"
+
+
+@pytest.mark.parametrize("code", ["llm = Chat()\nllm = Chat()\nllm.predict('hi')", "llm = Chat()\nllm.ask('hi')\nllm = Chat()\nllm.predict('hi')"])
+def test_a_name_that_is_set_again_in_the_next_block_is_still_followed(code):
+    """Two pieces of code in one answer often both begin with `llm = ...`. The second was not looked at, and the answer was called fine."""
+    assert [c["said"] for c in calls(CHAT + code, ("lib",))][-1] == "llm.predict"
+    assert unseen(CHAT + code, ("lib",)) == []
+
+
+@pytest.mark.parametrize(("code", "left"), [
+    ("def ask(llm):\n    return llm.predict('hi')\nask(Chat())", "llm.predict"), ("for llm in [Chat()]:\n    llm.predict('hi')", "llm.predict"), ("chain = prompt | Chat()\nchain.run('hi')", "chain.run"), ("def make():\n    return Chat()\nmake().predict('hi')", "make().predict"),
+    ("models = {'a': Chat()}\nmodels['a'].predict('hi')", "models[...].predict"), ("class A:\n    def __init__(self):\n        self.llm = Chat()\n    def go(self):\n        return self.llm.predict('hi')\nA().go()", "self.llm.predict"),
+    ("llm = Chat()\nif lib.__version__ < '2':\n    llm.predict('hi')", "llm.predict"), ("llm = Chat()\ntry:\n    llm.predict('hi')\nexcept Exception:\n    llm.ask('hi')", "llm.predict"), ("Chat(...)", "Chat"),
+])  # fmt: skip
+def test_a_call_that_reading_cannot_follow_is_named_and_never_counted_as_checked(labs, code, left):
+    assert left in unseen(CHAT + code, ("lib",))
+    answer = {"id": "a", "check_kind": "imports", "body": f"```python\n{CHAT}{code}\n```", "check_data": "{}"}
+    verdict, detail = engine.with_calls({}, answer, compare(CHAT + code, CHAT + code, *labs), "2")
+    assert detail.get("checked") != "imports exist and calls fit"
+    assert verdict == "broken" or left in detail["calls_not_checked"]
+
+
+def test_calls_that_are_surely_not_the_librarys_are_not_listed():
+    code = "import json\nllm = Chat()\nout = []\nfor part in 'a,b'.split(','):\n    out.append(llm.ask(part))\nprint(len(out), json.dumps(out), os.getenv('A'))\ndef add(a, b):\n    return a + b\nprint(add(1, 2))"
+    assert unseen(CHAT + code, ("lib",)) == []
