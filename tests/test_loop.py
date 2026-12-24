@@ -1,13 +1,15 @@
 """The loop with a fake lab: no Docker, no network, no model."""
 import asyncio
 import re
+from dataclasses import replace
 from datetime import date
 
 import pytest
 
 from putright import engine, work
 from putright.engine import Release
-from putright.message import withdrawn
+from putright.libraries import LIBRARIES
+from putright.message import rewritten, withdrawn
 from putright.moves import RELEASE, Move
 from putright.proof import Proof
 from putright.repair import STOPPED, CannotRepair, Outcome, Repaired
@@ -16,7 +18,7 @@ from putright.store import Store
 
 
 class FakeLab:
-    package, root, roots, family = "lib", "lib.core", ("lib",), ()
+    package, root, roots, family, contact = "lib", "lib.core", ("lib",), (), ""
 
     def kept_answers(self, _, questions):  # no call is held against this library
         return dict.fromkeys(questions)
@@ -251,6 +253,26 @@ def test_the_withdrawal_says_from_where_a_name_does_not_work():
     text = withdrawn("ragas", "0.2.0", [["ragas.testset.evolutions", "multi_context"], ["ragas.testset.evolutions", "simple"], ["ragas.testset.generator", "TestsetGenerator"]], "18 July 2024")
     assert "It imports `multi_context`, `simple` from `ragas.testset.evolutions` and `TestsetGenerator` from `ragas.testset.generator`. Those imports do not work in that release." in text
     assert "It imports `ragas.old`. That import does not work" in withdrawn("ragas", "0.2.0", [["ragas.old", ""]], "18 July 2024") and "It fails there in my test." in withdrawn("ragas", "0.2.0", [], "18 July 2024")
+
+
+LAST = "A person approved this message."
+
+
+def test_every_letter_ends_the_same_way_whether_it_is_about_code_or_a_page(world, monkeypatch):
+    """It says that a person approved it, and then how to reach one, if the operator has given an address. Whoever loses an answer is sent to a person."""
+    store, release = world
+    monkeypatch.setattr(release.after, "contact", "help@library.example", raising=False)
+    row = asyncio.run(engine.mend(store, store.one("select * from answers where id='broke'"), {"gone": [OLD]}, release))
+    assert row["message"].endswith(f"\n\n{LAST}\n\nAsk a person: help@library.example")
+    there = release.after
+    assert rewritten("lib", "2", "Moved.", "", "x = 1", "1 May 2025", there=there).endswith(f"\n\n{LAST}\n\nAsk a person: help@library.example")
+    assert withdrawn("lib", "2", [OLD], "1 May 2025", there=there).endswith(f"\n\n{LAST}\n\nPlease ask a person instead: help@library.example")
+    assert all(text.endswith(f"\n\n{LAST}") for text in (rewritten("lib", "2", "Moved.", "", "x = 1", "1 May 2025"), withdrawn("lib", "2", [OLD], "1 May 2025"))), "nobody is promised a person who is not there"
+
+
+def test_a_library_can_say_how_to_reach_a_person():
+    library = replace(LIBRARIES["ragas"], contact="help@library.example")
+    assert library.lab("0.2.0").contact == library.lab("0.2.0").plus().contact == "help@library.example" and library.lab("0.2.0").image == LIBRARIES["ragas"].lab("0.2.0").image
 
 
 def test_repairs_that_need_no_ai_come_before_the_others():

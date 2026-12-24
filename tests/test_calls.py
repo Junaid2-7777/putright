@@ -52,7 +52,7 @@ def score(data, metrics): return {}
 class Here:
     """A lab without a container. Every job sees its own release of the library."""
 
-    roots, family, root, package = ("lib",), (), "lib", "lib"
+    roots, family, root, package, contact = ("lib",), (), "lib", "lib", ""
 
     def __init__(self, version, source, name, folder):
         self.version, self.source, self.name, self.folder, self.kept, self.runs = version, source, name, folder, {}, 0

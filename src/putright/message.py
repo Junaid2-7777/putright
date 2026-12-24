@@ -1,7 +1,7 @@
 """The correction a person receives. Filled in from checked facts. Only the sentence about what changed comes from the agent, and it passes a gate.
 
 A letter about code has the same parts as a letter about a page: the day, what the old answer was about, that we are sorry, what changed, the new code, and what was
-tested and what was not. The words beside the code stay under 90, because nobody reads more before they paste."""
+tested and what was not, that a person approved it, and how to reach one. The words beside the code stay under 90, because nobody reads more before they paste."""
 from __future__ import annotations
 
 import ast
@@ -10,12 +10,14 @@ from typing import TYPE_CHECKING
 
 from .explain import listed, refusals
 from .harm import UNKNOWN
+from .letters import SENT, ask
 from .moves import ADD_ON, Move
 from .proof import less_safe
 from .wording import runs_model_code
 
 if TYPE_CHECKING:
     from .calls import Compared
+    from .lab import Lab
     from .repair import Outcome
 
 
@@ -49,7 +51,7 @@ def careful(code: str, question: str) -> list[str]:
     return ["", f"Before you run it: this code uses {risk if '`' in risk or risk == UNKNOWN else f'`{risk}`'}. Your question did not mention that, so read that part first."] if risk else []
 
 
-def moved(package: str, version: str, moves: list[Move], code: str, on: str, ran: bool = False, expects: list[str] | None = None, model_calls: int = 0, left_out: int = 0, again: bool = False, compared: Compared | None = None, question: str = "") -> str:
+def moved(package: str, version: str, moves: list[Move], code: str, on: str, ran: bool = False, expects: list[str] | None = None, model_calls: int = 0, left_out: int = 0, again: bool = False, compared: Compared | None = None, question: str = "", there: Lab | None = None) -> str:
     lines = [opening(package, version, on, again, question), "", "What changed: these imports moved." if len(moves) > 1 else "What changed: this import moved."]
     lines += [f"- `{m.old[1] or m.old[0]}`: from `{m.old[0]}` to `{m.new[0]}`" for m in moves[:3]]
     if len(moves) > 3:
@@ -65,10 +67,10 @@ def moved(package: str, version: str, moves: list[Move], code: str, on: str, ran
             checked += f" I could not check {listed([f'{c}()' for c in compared.unread])}."
     if left_out:
         checked += f" {left_out} piece{'s' if left_out > 1 else ''} of my old code {'were' if left_out > 1 else 'was'} not complete, so {'they are' if left_out > 1 else 'it is'} not repeated here."
-    return "\n".join([*lines, "", "Corrected code:", "", "```python", code, "```", *supplied(expects or []), "", f"{checked} {staying(version)}"])
+    return "\n".join([*lines, "", "Corrected code:", "", "```python", code, "```", *supplied(expects or []), "", f"{checked} {staying(version)}", *closing(there)])
 
 
-def withdrawn(package: str, version: str, gone: list[tuple[str, str]], on: str, again: bool = False, fails: list[str] = (), question: str = "") -> str:
+def withdrawn(package: str, version: str, gone: list[tuple[str, str]], on: str, again: bool = False, fails: list[str] = (), question: str = "", there: Lab | None = None) -> str:
     """For an answer that broke and could not be repaired. No model wrote a word of it. It says from where a name was imported: the name itself may live on in another module."""
     places: dict[str, list[str]] = {}
     for module, name in gone[:8]:
@@ -76,7 +78,7 @@ def withdrawn(package: str, version: str, gone: list[tuple[str, str]], on: str, 
     parts = [f"{', '.join(names)} from `{module}`" if names else f"`{module}`" for module, names in places.items()]
     why = f"It imports {_listed(parts)}. {'Those imports do' if len(gone) > 1 else 'That import does'} not work in that release." if gone else "" if fails else "It fails there in my test."  # some names are still there, and only raise an error
     why = " ".join([why, *refusals(list(fails), version)]).strip()
-    return "\n\n".join([f"{opening(package, version, on, again, question)} {why}", f"I looked for a replacement and none passed my test, so I have no new code for you. Please do not use the old code on {version}.", staying(version)])
+    return "\n\n".join([f"{opening(package, version, on, again, question)} {why}", f"I looked for a replacement and none passed my test, so I have no new code for you. Please do not use the old code on {version}.", staying(version), SENT, *ask(there, instead=True)])
 
 
 def _listed(parts: list[str]) -> str:
@@ -150,9 +152,14 @@ def staying(version: str) -> str:
     return f"Not on {version}? Then keep the code that works."
 
 
-def rewritten(package: str, version: str, explanation: str, lost: str, code: str, on: str, extra: list[str] = (), real_replies: int = 0, model_calls: int = 1, again: bool = False, question: str = "") -> str:
+def closing(there: Lab | None) -> list[str]:
+    """The last lines of a letter are the same whether it is about code or about a page."""
+    return [line for part in (SENT, *ask(there)) for line in ("", part)]
+
+
+def rewritten(package: str, version: str, explanation: str, lost: str, code: str, on: str, extra: list[str] = (), real_replies: int = 0, model_calls: int = 1, again: bool = False, question: str = "", there: Lab | None = None) -> str:
     lines = [opening(package, version, on, again, question), *(["", f"What changed: {explanation.strip()}"] if explanation.strip() else [])]
     if lost.strip():
         lines += ["", f"What you lose: {lost.strip()}"]
-    whole = "\n".join([*lines, "", "Corrected code:", "", "```python", code, "```", *extra, "", f"{tested(version, real_replies, model_calls)} {staying(version)}"])
+    whole = "\n".join([*lines, "", "Corrected code:", "", "```python", code, "```", *extra, "", f"{tested(version, real_replies, model_calls)} {staying(version)}", *closing(there)])
     return whole if beside(whole) < ENOUGH else whole.replace(f"\n- {NOTEBOOK}", "")  # a tip may go. What the code lost, and what was not tested, may not

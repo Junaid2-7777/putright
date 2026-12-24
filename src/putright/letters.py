@@ -15,6 +15,7 @@ from .steered import baits
 
 if TYPE_CHECKING:
     from .facts import Said
+    from .lab import Lab
 
 # Who has read an answer, and what they looked at. It is no promise that the answer is right, and it names no reader who was not there.
 COMPARED = "A program compared every number, unit and name in this answer with these lines"
@@ -142,12 +143,12 @@ def _look(lines: list[dict], pages: Pages | None) -> list[str]:
     return [f"{LOOK}{' and '.join(where)}"] if where else []
 
 
-def _ask(pages: Pages | None, instead: bool = False) -> list[str]:
+def ask(there: Pages | Lab | None, instead: bool = False) -> list[str]:
     """How a person is reached. Whoever loses an answer needs that most."""
-    if not (pages and pages.contact):
+    if not (there and there.contact):
         return []
-    whole = re.match(r"[A-Z][\w'’]* \w", pages.contact)  # "A person can help at https://..." says it all. "support@service.example" does not
-    return [pages.contact if whole else f"{ASK_INSTEAD if instead else ASK}{pages.contact}"]
+    whole = re.match(r"[A-Z][\w'’]* \w", there.contact)  # "A person can help at https://..." says it all. "support@service.example" does not
+    return [there.contact if whole else f"{ASK_INSTEAD if instead else ASK}{there.contact}"]
 
 
 def _more(checked: str, left_out: int) -> str:
@@ -159,7 +160,7 @@ def told(answer: str, lines: list[dict], on: str, part: str = "", checked: str =
     shown, more, look = _page(part or answer, lines, on, question, pages)
     if part:
         checked = f'Only this part of the answer was checked: "{brief(part)}" A program compared every amount in it with these lines. That says nothing about the rest.'
-    return "\n\n".join([answer, *shown, *look, _more(checked, more), *_ask(pages)])
+    return "\n\n".join([answer, *shown, *look, _more(checked, more), *ask(pages)])
 
 
 def _then(answered: str, old: str, part: str, earlier: str, lines: list[dict], pages: Pages | None) -> str:
@@ -195,7 +196,7 @@ def corrected(said: Said, old_lines: list[dict], answered: str, on: str, was_wro
         verdict, label = "That is out of date, and I am sorry.", "What changed: "
     shown, more, look = _page(answer, said.lines, on, question, pages)
     end = _more(APPROVED, more) + (" Another page may still give the figure." if silent and old_lines and not was_wrong else "")
-    return "\n\n".join([f"{_then(answered, old, part, earlier, old_lines, pages)} {verdict}", answer, *([f"{label}{note}"] if note else []), *shown, *look, end, *_ask(pages)])
+    return "\n\n".join([f"{_then(answered, old, part, earlier, old_lines, pages)} {verdict}", answer, *([f"{label}{note}"] if note else []), *shown, *look, end, *ask(pages)])
 
 
 def withdrawn(old: str, lines: list[dict], answered: str, on: str, was_wrong: bool = False, earlier: str = "", part: bool = False, then: str = "", pages: Pages | None = None, question: str = "") -> str:
@@ -210,7 +211,7 @@ def withdrawn(old: str, lines: list[dict], answered: str, on: str, was_wrong: bo
         gone = f"The pages I have of {on} do not say so" if earlier in ("quiet", "both") else f"The page {f'of {then}' if then else 'once'} said so. The pages I have of {on} no longer do"
         found = "no other figure for it on them" if has_amount(old, pages.names if pages else None) else "nothing on them about what holds now"  # what I found, and not what they say
         said = [f"{begin} I can no longer stand behind that, and I am sorry. {rely}", f"{gone}, and I found {found}."]
-    return "\n\n".join([*said, *_look(lines, pages), SENT, *_ask(pages, instead=True)])
+    return "\n\n".join([*said, *_look(lines, pages), SENT, *ask(pages, instead=True)])
 
 
 def answer_in(body: str) -> str:

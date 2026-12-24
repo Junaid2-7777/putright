@@ -17,7 +17,7 @@ from putright.store import Store
 
 
 class FakeLab:
-    package, root, roots, family, model, embedder, added = "lib", "lib.core", ("lib",), (), "M()", "E()", ()
+    package, root, roots, family, model, embedder, added, contact = "lib", "lib.core", ("lib",), (), "M()", "E()", (), ""
 
     def kept_answers(self, _, questions):  # no call is held against this library
         return dict.fromkeys(questions)

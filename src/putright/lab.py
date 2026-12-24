@@ -84,6 +84,7 @@ class Lab:
     model: str = 'OpenAI(model="gpt-4o") from llama_index.llms.openai'  # how proof code should ask for a model
     embedder: str = "OpenAIEmbedding() from llama_index.embeddings.openai"
     added: tuple[str, ...] = ()  # packages one repair asked for, installed on top of the usual image
+    contact: str = ""  # how a person is reached. It ends a letter, as it does for a service that has pages
 
     @property
     def roots(self) -> tuple[str, ...]:
