@@ -1,0 +1,692 @@
+{
+ "what": "Every number that the README, the site and the slides may quote. Written by scripts/make_table.py, not by hand. Several runs of a model are separated by a slash.",
+ "numbers": [
+  {
+   "name": "langchain_broke",
+   "value": "462 of 598",
+   "file": "evidence/langchain-1.0.0.json",
+   "field": "broke, of broke + still_fine + already_bad",
+   "said": [
+    "# answers that a real support bot had given about LangChain broke",
+    "one LangChain release broke #",
+    "langchain_1_0_broke: #"
+   ]
+  },
+  {
+   "name": "langchain_people",
+   "value": "315",
+   "file": "evidence/langchain-went-back.json",
+   "field": "releases[0].people",
+   "said": [
+    "# people had asked",
+    "langchain_1_0_broke: \\d+ of \\d+ answers, # people"
+   ]
+  },
+  {
+   "name": "langchain_had_failed_before",
+   "value": "131 of 598",
+   "file": "evidence/langchain-1.0.0.json",
+   "field": "already_bad, of all",
+   "said": [
+    "# had failed before"
+   ]
+  },
+  {
+   "name": "langchain_threads_the_bot_went_back_to",
+   "value": "0 of 392",
+   "file": "evidence/langchain-went-back.json",
+   "field": "releases[0].bot_corrected, of releases[0].threads"
+  },
+  {
+   "name": "llama_index_threads_the_bot_went_back_to",
+   "value": "1 of 228",
+   "file": "evidence/went-back.json",
+   "field": "total.bot_corrected_threads, of the threads of all releases"
+  },
+  {
+   "name": "threads_the_bots_went_back_to",
+   "value": "1 of 620",
+   "file": "evidence/went-back, langchain-went-back.json",
+   "field": "total.bot_corrected_threads, of the threads of all releases, both libraries"
+  },
+  {
+   "name": "llama_index_broke",
+   "value": "271",
+   "file": "evidence/went-back.json",
+   "field": "total.broken_answers",
+   "said": [
+    "Broken by a later release \\| #,"
+   ]
+  },
+  {
+   "name": "llama_index_people",
+   "value": "174",
+   "file": "evidence/went-back.json",
+   "field": "total.people",
+   "said": [
+    "Broken by a later release \\| \\d+, given to # people"
+   ]
+  },
+  {
+   "name": "public_answers_contradicted",
+   "value": "112 of 280",
+   "file": "evidence/public-answers.json",
+   "field": "all.todays_page.contradicts, of all.answers",
+   "said": [
+    "# public answers by staff, users and bots",
+    "How often do public answers go out of date.? #",
+    "public_answers_the_page_contradicts: #"
+   ]
+  },
+  {
+   "name": "public_answers_right_on_their_day",
+   "value": "68",
+   "file": "evidence/real-answers*.json",
+   "field": "answers with page_of_today contradicts and own_day_expected stands, in the five files",
+   "said": [
+    "# of them (?:were )?right on their day",
+    "of these, right on their day(?: \\| \\d+){5} \\| #"
+   ]
+  },
+  {
+   "name": "public_answers_wrong_already",
+   "value": "19",
+   "file": "evidence/real-answers*.json",
+   "field": "the same with own_day_expected wrong",
+   "said": [
+    "of these, wrong already(?: \\| \\d+){5} \\| #"
+   ]
+  },
+  {
+   "name": "public_answers_unclear_on_their_day",
+   "value": "25",
+   "file": "evidence/real-answers*.json",
+   "field": "the same with own_day_expected not settled",
+   "said": [
+    "of these, the page of their day does not settle it(?: \\| \\d+){5} \\| #"
+   ]
+  },
+  {
+   "name": "public_answers_borderline",
+   "value": "48 of 112",
+   "file": "evidence/real-answers*.json",
+   "field": "of the contradicted ones, sure is borderline",
+   "said": [
+    "# are borderline"
+   ]
+  },
+  {
+   "name": "public_answers_by_staff",
+   "value": "144",
+   "file": "evidence/public-answers.json",
+   "field": "all.given_by.staff",
+   "said": [
+    "by staff \\(#\\)"
+   ]
+  },
+  {
+   "name": "public_answers_by_users",
+   "value": "125",
+   "file": "evidence/public-answers.json",
+   "field": "all.given_by.community",
+   "said": [
+    "other users \\(#\\)"
+   ]
+  },
+  {
+   "name": "public_answers_by_bots",
+   "value": "11",
+   "file": "evidence/public-answers.json",
+   "field": "all.given_by.bot",
+   "said": [
+    "bots \\(#\\)"
+   ]
+  },
+  {
+   "name": "both_checks_stopped_false_answers",
+   "value": "36 of 36",
+   "file": "evidence/chain-attacks.json",
+   "field": "rows with fit false and gate or second_model set. First run",
+   "said": [
+    "# false answers were stopped on the first run",
+    "Do the checks stop false answers.? # stopped",
+    "false_answers_stopped: #",
+    "Both, as in the product \\| #"
+   ]
+  },
+  {
+   "name": "both_checks_passed_true_answers",
+   "value": "17 of 24",
+   "file": "evidence/chain-attacks.json",
+   "field": "rows with fit true and neither set. First run",
+   "said": [
+    "true_answers_passed_at_first_try: #",
+    "Both, as in the product \\| \\d+ of \\d+ \\| #"
+   ]
+  },
+  {
+   "name": "gate_stopped_false_answers",
+   "value": "24 of 36",
+   "file": "evidence/chain-attacks.json",
+   "field": "rows with fit false and gate set. First run",
+   "said": [
+    "The gate alone, plain code \\| #"
+   ]
+  },
+  {
+   "name": "second_model_stopped_false_answers",
+   "value": "35 of 36",
+   "file": "evidence/chain-attacks.json",
+   "field": "rows with fit false and second_model set. First run",
+   "said": [
+    "The second model alone \\| #"
+   ]
+  },
+  {
+   "name": "second_model_passed_true_answers",
+   "value": "23 of 24",
+   "file": "evidence/chain-attacks.json",
+   "field": "rows with fit true and second_model empty. First run",
+   "said": [
+    "The second model alone \\| \\d+ of \\d+ \\| #"
+   ]
+  },
+  {
+   "name": "groundedness_stopped_false_answers",
+   "value": "35 of 36",
+   "file": "evidence/cloud-evals.json",
+   "field": "totals.groundedness.false_stopped",
+   "said": [
+    "Future AGI `?groundedness`?, in its cloud \\| #"
+   ]
+  },
+  {
+   "name": "groundedness_passed_true_answers",
+   "value": "24 of 24",
+   "file": "evidence/cloud-evals.json",
+   "field": "totals.groundedness.true_passed",
+   "said": [
+    "Future AGI `?groundedness`?, in its cloud \\| \\d+ of \\d+ \\| #"
+   ]
+  },
+  {
+   "name": "detect_hallucination_stopped_false_answers",
+   "value": "35 of 36",
+   "file": "evidence/cloud-evals.json",
+   "field": "totals.detect_hallucination.false_stopped",
+   "said": [
+    "Future AGI `?detect_hallucination`? \\| #"
+   ]
+  },
+  {
+   "name": "context_adherence_stopped_false_answers",
+   "value": "36 of 36",
+   "file": "evidence/cloud-evals.json",
+   "field": "totals.context_adherence.false_stopped",
+   "said": [
+    "Future AGI `?context_adherence`? \\| #"
+   ]
+  },
+  {
+   "name": "needless_refusals_gone_since",
+   "value": "6 of 7",
+   "file": "evidence/versions.json",
+   "field": "true answers of fact-attacks-fresh that the gate of chain-attacks.json refused, less those that the last version refuses",
+   "said": [
+    "# needless refusals"
+   ]
+  },
+  {
+   "name": "gate_now_first_set_false",
+   "value": "43 of 44",
+   "file": "evidence/versions.json",
+   "field": "versions[-1].sets.fact-attacks, false_stopped. The rules were mended with these answers in view"
+  },
+  {
+   "name": "gate_now_first_set_true",
+   "value": "21 of 21",
+   "file": "evidence/versions.json",
+   "field": "versions[-1].sets.fact-attacks, true_passed. The rules were mended with these answers in view"
+  },
+  {
+   "name": "gate_now_fresh_set_false",
+   "value": "28 of 36",
+   "file": "evidence/versions.json",
+   "field": "versions[-1].sets.fact-attacks-fresh, false_stopped. The rules were mended with these answers in view"
+  },
+  {
+   "name": "gate_now_fresh_set_true",
+   "value": "23 of 24",
+   "file": "evidence/versions.json",
+   "field": "versions[-1].sets.fact-attacks-fresh, true_passed. The rules were mended with these answers in view"
+  },
+  {
+   "name": "gate_now_reviewer_set_false",
+   "value": "38 of 78",
+   "file": "evidence/versions.json",
+   "field": "versions[-1].sets.fact-attacks-reviewer, false_stopped. The rules were mended with these answers in view"
+  },
+  {
+   "name": "gate_now_reviewer_set_true",
+   "value": "24 of 33",
+   "file": "evidence/versions.json",
+   "field": "versions[-1].sets.fact-attacks-reviewer, true_passed. The rules were mended with these answers in view"
+  },
+  {
+   "name": "new_service_questions",
+   "value": "14 of 16",
+   "file": "evidence/pages-cloudflare-workers-first.json",
+   "field": "questions[].first.right",
+   "said": [
+    "# questions were answered right",
+    "# questions, "
+   ]
+  },
+  {
+   "name": "new_service_outcomes",
+   "value": "26 of 28",
+   "file": "evidence/pages-cloudflare-workers-first.json",
+   "field": "questions[].then[].right",
+   "said": [
+    "# results matched what we had written down",
+    "# outcomes",
+    "new_service_outcomes: #"
+   ]
+  },
+  {
+   "name": "new_service_past_answers",
+   "value": "13 of 20",
+   "file": "evidence/past-cloudflare-workers-first.json",
+   "field": "answers[].as_expected[0]",
+   "said": [
+    "It read # as expected"
+   ]
+  },
+  {
+   "name": "loops_without_error",
+   "value": "3 of 3",
+   "file": "evidence/loops.json",
+   "field": "loops[].ok",
+   "said": [
+    "# runs of the whole live loop",
+    "live_loops_without_error: #"
+   ]
+  },
+  {
+   "name": "lookup_repaired",
+   "value": "203 of 249",
+   "file": "evidence/lookup-held-to-calls.json",
+   "field": "held_back.repaired_by_lookup, of held_back.answers, both libraries",
+   "said": [
+    "# code answers with a moved import were repaired by lookup",
+    "Can code be repaired without AI.? #",
+    "repaired_by_lookup_held_back: #"
+   ]
+  },
+  {
+   "name": "lookup_repaired_llama_index",
+   "value": "68 of 78",
+   "file": "evidence/lookup-held-to-calls.json",
+   "field": "llama-index 0.10.1.held_back.repaired_by_lookup",
+   "said": [
+    "LlamaIndex 0\\.10\\.1 \\| # \\| \\d+ of \\d+ names"
+   ]
+  },
+  {
+   "name": "lookup_repaired_langchain",
+   "value": "135 of 171",
+   "file": "evidence/lookup-held-to-calls.json",
+   "field": "langchain 1.0.0.held_back.repaired_by_lookup",
+   "said": [
+    "LangChain 1\\.0\\.0 \\| # \\| \\d+ of \\d+ names"
+   ]
+  },
+  {
+   "name": "lookup_every_import_has_a_new_home",
+   "value": "235 of 249",
+   "file": "evidence/lookup-held-to-calls.json",
+   "field": "held_back.every_import_has_a_new_home, both libraries. In some of these a call still fails, so they are not all repaired"
+  },
+  {
+   "name": "names_as_in_the_table_of_llama_index",
+   "value": "80 of 80",
+   "file": "evidence/lookup-locked.json",
+   "field": "same_path_as_official_table + other_path.same, of the same + wrong_against_table"
+  },
+  {
+   "name": "names_as_in_the_table_of_langchain",
+   "value": "143 of 143",
+   "file": "evidence/langchain-lookup-locked.json",
+   "field": "same_path + other_path.same object, of in_official_tables"
+  },
+  {
+   "name": "refused_calls_that_fail_as_named",
+   "value": "90 of 97",
+   "file": "evidence/calls-control.json",
+   "field": "together.refused.the_error_the_check_named, of together.refused.different_calls",
+   "said": [
+    "# times the check said that a library call would fail",
+    "refused_calls_that_really_fail: #"
+   ]
+  },
+  {
+   "name": "taken_calls_that_fail_all_the_same",
+   "value": "1 of 726",
+   "file": "evidence/calls-control.json",
+   "field": "together.taken.an_error_about_the_call_itself, of together.taken.different_calls"
+  },
+  {
+   "name": "calls_below_a_new_import",
+   "value": "1,567",
+   "file": "evidence/calls-compared.json",
+   "field": "calls_to_the_library, all libraries",
+   "said": [
+    "repairs that is # calls"
+   ]
+  },
+  {
+   "name": "calls_that_fit",
+   "value": "1,141",
+   "file": "evidence/calls-compared.json",
+   "field": "calls_that_fit, all libraries",
+   "said": [
+    "could be compared: # fit"
+   ]
+  },
+  {
+   "name": "calls_that_could_not_be_asked",
+   "value": "335",
+   "file": "evidence/calls-compared.json",
+   "field": "calls_that_could_not_be_asked, all libraries",
+   "said": [
+    "# could not be asked"
+   ]
+  },
+  {
+   "name": "calls_refused",
+   "value": "91",
+   "file": "evidence/calls-compared.json",
+   "field": "calls_refused, all libraries",
+   "said": [
+    "fit, # were refused"
+   ]
+  },
+  {
+   "name": "bad_code_refused",
+   "value": "95 of 103",
+   "file": "evidence/gate-attacks-after-review.json",
+   "field": "entries with fit false and now refused",
+   "said": [
+    "# planted repairs refused",
+    "It refuses #, lets \\d+ through"
+   ]
+  },
+  {
+   "name": "bad_code_named",
+   "value": "7 of 103",
+   "file": "evidence/gate-attacks-after-review.json",
+   "field": "entries with fit false and now told: let through, with the weak spot named"
+  },
+  {
+   "name": "bad_code_through",
+   "value": "1 of 103",
+   "file": "evidence/gate-attacks-after-review.json",
+   "field": "entries with fit false and now accepted"
+  },
+  {
+   "name": "good_code_passed",
+   "value": "32 of 37",
+   "file": "evidence/gate-attacks-after-review.json",
+   "field": "entries with fit true and now accepted",
+   "said": [
+    "Of \\d+ good repairs it lets # through"
+   ]
+  },
+  {
+   "name": "swapped_repairs_refused",
+   "value": "14 of 16",
+   "file": "evidence/second-model-check.json",
+   "field": "mismatches_refused",
+   "said": [
+    "It refused # swapped repairs"
+   ]
+  },
+  {
+   "name": "matching_repairs_refused",
+   "value": "2 of 16",
+   "file": "evidence/second-model-check.json",
+   "field": "matches_refused"
+  },
+  {
+   "name": "ragas_messages_with_an_untrue_sentence",
+   "value": "17 of 24",
+   "file": "evidence/repairs-ragas-0.2.0.json",
+   "field": "totals.repaired_messages_with_an_untrue_sentence, of totals.agent.repaired"
+  },
+  {
+   "name": "runs_in_which_the_second_model_gave_no_opinion",
+   "value": "3 of 3",
+   "file": "evidence/traces-no-opinion.json",
+   "field": "traces"
+  },
+  {
+   "name": "messages_that_did_not_name_their_limits",
+   "value": "2 of 14",
+   "file": "evidence/future-agi-scores.json",
+   "field": "repairs in the recording before the fix.scores[].message_names_its_limits.score below 1"
+  },
+  {
+   "name": "broken_answers_that_lead_to_a_message",
+   "value": "75 of 733",
+   "file": "evidence/replay-*, langchain-1.0.0.json",
+   "field": "broke, through the contact rules on the day of each release. LlamaIndex and LangChain",
+   "said": [
+    "broken answers about LlamaIndex and LangChain, # would lead to one",
+    "by its own rules # of these"
+   ]
+  },
+  {
+   "name": "broken_answers_of_both_libraries",
+   "value": "733",
+   "file": "evidence/went-back, langchain-went-back.json",
+   "field": "total.broken_answers of both",
+   "said": [
+    "Of # broken answers about"
+   ]
+  },
+  {
+   "name": "would_be_told_llamaindex_0.10.1",
+   "value": "62",
+   "file": "evidence/replay-0.10.1.json",
+   "field": "broke, through the contact rules on 2024-02-12",
+   "said": [
+    "LlamaIndex\\ 0\\.10\\.1 \\| \\d+ \\| # answers"
+   ]
+  },
+  {
+   "name": "would_be_told_llamaindex_0.11.0",
+   "value": "13",
+   "file": "evidence/replay-0.11.0.json",
+   "field": "broke, through the contact rules on 2024-08-22",
+   "said": [
+    "LlamaIndex\\ 0\\.11\\.0 \\| \\d+ \\| # answers"
+   ]
+  },
+  {
+   "name": "would_be_told_ragas_0.2.0",
+   "value": "46",
+   "file": "evidence/ragas-0.2.0.json",
+   "field": "broke, through the contact rules on 2024-10-14",
+   "said": [
+    "Ragas\\ 0\\.2\\.0 \\| \\d+ \\| # answers"
+   ]
+  },
+  {
+   "name": "people_told_llamaindex_0.10.1",
+   "value": "44",
+   "file": "evidence/replay-0.10.1.json",
+   "field": "the same, each person once",
+   "said": [
+    "LlamaIndex\\ 0\\.10\\.1 \\| \\d+ \\| \\d+ answers, # people"
+   ]
+  },
+  {
+   "name": "people_told_llamaindex_0.11.0",
+   "value": "10",
+   "file": "evidence/replay-0.11.0.json",
+   "field": "the same, each person once",
+   "said": [
+    "LlamaIndex\\ 0\\.11\\.0 \\| \\d+ \\| \\d+ answers, # people"
+   ]
+  },
+  {
+   "name": "people_told_ragas_0.2.0",
+   "value": "22",
+   "file": "evidence/ragas-0.2.0.json",
+   "field": "the same, each person once",
+   "said": [
+    "Ragas\\ 0\\.2\\.0 \\| \\d+ \\| \\d+ answers, # people"
+   ]
+  }
+ ],
+ "not_measured": [
+  {
+   "name": "attacks_first_code_false",
+   "how": "uv run python scripts/measure_attacks.py"
+  },
+  {
+   "name": "attacks_first_code_true",
+   "how": "uv run python scripts/measure_attacks.py"
+  },
+  {
+   "name": "attacks_first_all_checks_false",
+   "how": "uv run python scripts/measure_attacks.py"
+  },
+  {
+   "name": "attacks_first_all_checks_true",
+   "how": "uv run python scripts/measure_attacks.py"
+  },
+  {
+   "name": "attacks_fresh_code_false",
+   "how": "uv run python scripts/measure_attacks.py"
+  },
+  {
+   "name": "attacks_fresh_code_true",
+   "how": "uv run python scripts/measure_attacks.py"
+  },
+  {
+   "name": "attacks_fresh_all_checks_false",
+   "how": "uv run python scripts/measure_attacks.py"
+  },
+  {
+   "name": "attacks_fresh_all_checks_true",
+   "how": "uv run python scripts/measure_attacks.py"
+  },
+  {
+   "name": "attacks_reviewer_code_false",
+   "how": "uv run python scripts/measure_attacks.py"
+  },
+  {
+   "name": "attacks_reviewer_code_true",
+   "how": "uv run python scripts/measure_attacks.py"
+  },
+  {
+   "name": "attacks_reviewer_all_checks_false",
+   "how": "uv run python scripts/measure_attacks.py"
+  },
+  {
+   "name": "attacks_reviewer_all_checks_true",
+   "how": "uv run python scripts/measure_attacks.py"
+  },
+  {
+   "name": "blind_pages_code_false",
+   "how": "uv run python scripts/measure_attacks.py blind-pages blind-injections blind-code"
+  },
+  {
+   "name": "blind_pages_code_true",
+   "how": "uv run python scripts/measure_attacks.py blind-pages blind-injections blind-code"
+  },
+  {
+   "name": "blind_pages_all_checks_false",
+   "how": "uv run python scripts/measure_attacks.py blind-pages blind-injections blind-code"
+  },
+  {
+   "name": "blind_pages_all_checks_true",
+   "how": "uv run python scripts/measure_attacks.py blind-pages blind-injections blind-code"
+  },
+  {
+   "name": "baseline_plain_outdated_found",
+   "how": "uv run python scripts/measure_baseline.py"
+  },
+  {
+   "name": "baseline_plain_outdated_missed",
+   "how": "uv run python scripts/measure_baseline.py"
+  },
+  {
+   "name": "baseline_plain_outdated_to_a_person",
+   "how": "uv run python scripts/measure_baseline.py"
+  },
+  {
+   "name": "baseline_plain_right_false_alarms",
+   "how": "uv run python scripts/measure_baseline.py"
+  },
+  {
+   "name": "baseline_putright_outdated_found",
+   "how": "uv run python scripts/measure_baseline.py"
+  },
+  {
+   "name": "baseline_putright_outdated_missed",
+   "how": "uv run python scripts/measure_baseline.py"
+  },
+  {
+   "name": "baseline_putright_outdated_to_a_person",
+   "how": "uv run python scripts/measure_baseline.py"
+  },
+  {
+   "name": "baseline_putright_right_false_alarms",
+   "how": "uv run python scripts/measure_baseline.py"
+  },
+  {
+   "name": "recording_ends_the_same_way",
+   "how": "uv run python scripts/measure_recording.py --repeat 5"
+  },
+  {
+   "name": "recording_runs",
+   "how": "uv run python scripts/measure_recording.py --repeat 5"
+  },
+  {
+   "name": "first_try_without_earlier_decisions",
+   "how": "uv run python scripts/measure_lessons.py"
+  },
+  {
+   "name": "first_try_with_earlier_decisions",
+   "how": "uv run python scripts/measure_lessons.py"
+  },
+  {
+   "name": "requests_for_one_reading",
+   "how": "uv run python scripts/measure_cost.py"
+  },
+  {
+   "name": "all_tokens_for_one_reading",
+   "how": "uv run python scripts/measure_cost.py"
+  },
+  {
+   "name": "requests_for_one_repair",
+   "how": "uv run python scripts/measure_cost.py"
+  },
+  {
+   "name": "all_tokens_for_one_repair",
+   "how": "uv run python scripts/measure_cost.py"
+  },
+  {
+   "name": "loops_on_the_final_code",
+   "how": "uv run python scripts/loops.py 3"
+  }
+ ],
+ "size": {
+  "python_modules": 62,
+  "scripts": 43,
+  "evidence_files": 54,
+  "tests": 2599
+ }
+}
