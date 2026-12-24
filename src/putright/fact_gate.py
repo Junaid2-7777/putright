@@ -218,6 +218,8 @@ def _worded(text: str, names: Names) -> str:
     text = figures(spelled_out(re.sub(r"(?<![\d.,])(\d{1,3})(?:[\u00a0\u202f](?=\d{3}\b)| (?=000\b))", r"\1,", text)))  # "10 000 MB" is not 0 MB
     for pattern, put in names.same:
         text = pattern.sub(put, text)
+    for name, words in names.counted:  # "you can pull 200 times every 6 hours" gives the figure of "200 pulls every 6 hours"
+        text = re.sub(rf"\b((?:{words})(?:e?d|ing)?(?: (?!not\b|never\b)[a-z]+){{0,3}}) (\d[\d,]*) times\b", rf"\1 \2 {name}s", text, flags=re.I)
     return re.sub(r"\b[Nn]on[- ]?([a-z]{3,}[ai]ble)\b", r"not \1", text)  # "non-refundable" is a denial like "not refundable"
 
 
@@ -374,6 +376,15 @@ def noun_after(text: str) -> str:
     return m[1].lower().rstrip("s") if m and m[1].lower() not in ("times", "less", "dollars", "others", "plus", "always") else ""
 
 
+A_CODE = "response code"
+REPLY_CODE = re.compile(r"\s*(?:[a-z]+ )?(?:response|status|error|http) (?:[a-z]+ )?code\b|\s*error\b(?! [a-z]+s\b)", re.I), re.compile(r"\b(?:http|status|error|response code|status code|error code)(?: of)?\s*$", re.I)
+
+
+def reply_code(value: str, before: str, after: str) -> bool:
+    """429 in "a 429 response code when you are over the pull limit" is a name and no amount: nobody has 429 pulls."""
+    return bool(re.fullmatch(r"[1-5]\d\d", value) and (REPLY_CODE[0].match(after) or REPLY_CODE[1].search(before)))
+
+
 def claims(clause: str) -> list[Claim]:
     often = [(m.start(), f"{m[1] or 1} {m[2].lower()}") for m in RATE.finditer(clause)]
     bare = clause
@@ -386,8 +397,10 @@ def claims(clause: str) -> list[Claim]:
         stop = spot.end() + len(after)
         direct = [rate for at, rate in often if spot.end() <= at < stop][:1]
         near = direct or [] if spot[0].lower() == "unlimited" else direct or [r for at, r in often if at < spot.start()][-1:] + [r for at, r in often if at >= stop][:1]
-        units = [(m.start(), name) for name, words in NAMES.get().units.items() if (m := re.search(rf"(?<![a-z])(?:{words})\b", bare[spot.end() : stop], re.I))]
-        out.append(Claim(spot[0].lower(), min(units)[1] if units else "", "".join(direct), frozenset(near), (after, before), bool(FLOOR.search(clause[: spot.start()])), spot.start(), noun_after(bare[spot.end() :]) if not units else ""))
+        code = reply_code(spot[0], clause[: spot.start()], clause[spot.end() :])
+        units = [] if code else [(m.start(), name) for name, words in NAMES.get().units.items() if (m := re.search(rf"(?<![a-z])(?:{words})\b", bare[spot.end() : stop], re.I))]
+        noun = "" if units else A_CODE if code else noun_after(bare[spot.end() :])
+        out.append(Claim(spot[0].lower(), min(units)[1] if units else "", "".join(direct), frozenset(near), (after, before), bool(FLOOR.search(clause[: spot.start()])), spot.start(), noun))
     taken = frozenset().union(*(c.near for c in out))
     lengths = [Claim(m[1], m[2].lower(), "", frozenset(), ("", ""), False, m.start(1)) for m in RATE.finditer(clause) if m[1] and f"{m[1]} {m[2].lower()}" not in taken]
     return sorted([*out, *lengths], key=lambda c: c.at)  # "arrives within 5 days" is a claim of its own, "100 pulls within 5 days" is one with its rate
@@ -785,7 +798,7 @@ def _stands(text: str, lines: list[str], question: str) -> list[Amount]:
     for clause in CLAUSE.split(wording(loosely(text))):
         named = [kinds for *_, kinds in groups(clause)] or before
         for claim in claims(clause):
-            if not (claim.unit or claim.noun) or _theirs(claim, asked):
+            if not (claim.unit or claim.noun) or claim.noun == A_CODE or _theirs(claim, asked):
                 continue
             places = [c for c in rows if gives(claim, clause, c) and (not c.about or not any(named) or any(c.whose(claim) & kinds for kinds in named))]
             if places:
@@ -818,15 +831,16 @@ def pairs(old: str, old_lines: list[str], new: str, new_lines: list[str], questi
     """The amounts of an old answer beside those of the new one that took their place: the same kind of thing, for the same people, and in the lines both times.
     before: all lines of the page then. An amount of today that it gave already took nobody's place."""
     then, today, out = _stands(old, old_lines, question), _stands(new, new_lines, question), []
-    were, are = _pieces(before or old_lines), _pieces(new_lines)
+    were, are = _pieces([line for line in before if not EXAMPLE.search(line)] or old_lines), _pieces(new_lines)
     kin = {i: [(c, held) for c in were if (held := gives(x.claim, x.clause, c)) is not None and _same_people(x.whose, c.about)] for i, x in enumerate(today)}  # the cells of then that speak of the same kind of thing
     for was in then:
         fits = [i for i, x in enumerate(today) if _kind_of(x.claim) == _kind_of(was.claim) and _same_people(was.whose, x.whose)]
         if any(gives(was.claim, was.clause, c) and _same_people(was.whose, c.about) for c in are):
             continue  # the page still says it
         others = {i: [c for c, held in kin[i] if not gives(was.claim, was.clause, c)] for i in fits}
-        news = lambda i, was=was, others=others: today[i].claim.value == "unlimited" or not any(held and _alike(today[i].cell, c) >= _alike(today[i].cell, was.cell) for c, held in kin[i])  # noqa: E731
-        fits = [today[i] for i in fits if news(i) and all(_alike(today[i].cell, c) <= _alike(today[i].cell, was.cell) for c in others[i])]  # else a closer relative of our amount stood on that page, and this took its place
+        ours = {i: max([_alike(today[i].cell, was.cell), *(_alike(today[i].cell, c) for c, _ in kin[i] if gives(was.claim, was.clause, c))]) for i in fits}  # a page says one thing in several places, and one of them is worded like today's
+        news = lambda i, ours=ours: today[i].claim.value == "unlimited" or not any(held and _alike(today[i].cell, c) >= ours[i] for c, held in kin[i])  # noqa: E731
+        fits = [today[i] for i in fits if news(i) and all(_alike(today[i].cell, c) <= ours[i] for c in others[i])]  # else a closer relative of our amount stood on that page, and this took its place
         closest = max((_alike(was.cell, x.cell) for x in fits), default=0)
         fits = [x for x in fits if _alike(was.cell, x.cell) == closest]
         if len({in_words(x.claim, x.cell) for x in fits}) == 1 and in_words(was.claim, was.cell) != in_words(fits[0].claim, fits[0].cell):
@@ -850,7 +864,7 @@ def what_changed(old: str, old_lines: list[str], new: str, new_lines: list[str],
     try:
         if not old_lines:
             today, asked = _stands(new, new_lines, question), _asked(question)
-            said = [(claim, clause) for clause in CLAUSE.split(wording(loosely(old))) for claim in claims(clause) if not _theirs(claim, asked)]
+            said = [(claim, clause) for clause in CLAUSE.split(wording(loosely(old))) for claim in claims(clause) if claim.noun != A_CODE and not _theirs(claim, asked)]
             alone = lambda some, x: sum(_kind_of(c) in (_kind_of(x), "") for c in some) == 1  # noqa: E731  "100 or 200 pulls": nobody knows which one was meant
             one = [(c, x) for x in today for c, clause in said if _kind_of(c) == _kind_of(x.claim) and not gives(c, clause, x.cell) and alone([c for c, _ in said], x.claim) and alone([y.claim for y in today], x.claim)]
             return f"I told you {in_words(one[0][0])}. The page says {in_words(one[0][1].claim, one[0][1].cell)}." if len(one) == 1 and told else ""
@@ -909,7 +923,7 @@ def replaced_by(old: str, old_lines: list[str], every: list[str], question: str 
     token = NAMES.set(names or Names())
     try:
         lost = [x for x in _stands(old, old_lines, question) if not any(gives(x.claim, x.clause, c) and _same_people(x.whose, c.about) for c in _pieces(every))]
-        fits = lambda x, c: gives(x.claim, x.clause, c) is False and _same_people(x.whose, c.about) and _alike(x.cell, c) >= 0.6  # noqa: E731
+        fits = lambda x, c: gives(x.claim, x.clause, c) is False and _same_people(x.whose, c.about) and (_alike(x.cell, c) >= 0.6 or bool(x.whose & c.about) and _one_topic(x, c))  # noqa: E731
         there = set(before)  # a line that stood beside the old one took nobody's place
         return [i for i, line in enumerate(every) if line not in there and not EXAMPLE.search(line) and any(fits(x, c) for x in lost for c in _pieces([line]))][:3]
     finally:
@@ -922,7 +936,7 @@ SCHEDULED = re.compile(r"\b(?:until|before|starting|from|as of|effective|after|w
 
 
 # Words that do not say what a figure is for: "we keep logs for 14 days" and "logs are kept for 30 days" are both about logs.
-SMALL_WORDS = stems("our its their they only when while also now all with within into using possible available keep kept large largest size hrs") | {"th"}  # "the", as stems() cuts it
+SMALL_WORDS = stems("following our its their they only when while also now all with within into using possible available keep kept large largest size hrs") | {"th"}  # "the", as stems() cuts it
 
 
 def _topic(cell: Cell, unit: str = "") -> set[str]:

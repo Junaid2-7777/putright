@@ -5,7 +5,7 @@ import pytest
 from test_facts import YES, pages, script  # noqa: F401  (the page of a service and its stand-in models)
 
 from putright import facts
-from putright.fact_gate import Names, in_words, what_changed
+from putright.fact_gate import Names, in_words, reply_code, what_changed
 
 N = Names(brand=("Svc",), plans=("Free", "Pro"), paid=("Pro",), free="Free", counted=(("pull", "pulls?|images?"), ("repository", "repos?|repository|repositories")))
 FREE_THEN = "User type: Free. Pulls per month: Not applicable. Pull rate limit per hour: 40."
@@ -68,3 +68,23 @@ def test_the_letter_has_the_sentence_of_the_code(monkeypatch, pages):  # noqa: F
     row = asyncio.run(facts.correct({"question": "How many pulls are free?", "body": "The Free plan allows 40 pulls per hour."}, {"lines": gone}, gone, pages[1], "1 May 2025", "1 June 2025"))
     assert row["proof"]["changed_by"] == "code" and row["proof"]["changed"] == "The page said 40 pulls per hour. It now says 200 pulls per 6 hours."
     assert "It now says 200 pulls per 6 hours." in row["message"] and "555" not in row["message"]
+
+
+def test_the_new_figure_is_named_though_the_old_page_held_one_like_it():
+    """Docker's page of January gave the limit in three places, and an example with another one."""
+    from putright.libraries import LIBRARIES
+
+    about = LIBRARIES["docker-hub"]
+    then, today = ([str(s) for s in about.lab(v).statements()] for v in ("2025.1.21", "2025.2.22"))
+    was = [s for s in then if "Personal: 40 pulls per hour" in s]
+    now = [s for s in today if "Authenticated users with a free account: 100 pulls/hour" in s]
+    assert was and now
+    old, new = (f"From {day}, 2025, you can pull {n} images per hour when you are signed in with a free Docker Personal account." for day, n in (("March 1", 40), ("April 1", 100)))
+    said = what_changed(old, was, new, now, "I use a free account and log in on my laptop. How often can I pull?", about.names, then, today)
+    assert said == "The page said 40 pulls per hour. It now says 100 pulls per hour."
+
+
+def test_an_error_code_is_no_amount():
+    page = ["When you issue a pull and you are over the limit, Docker Hub returns a 429 response code when the manifest is requested."]
+    assert what_changed("Docker Hub answers with a 503 response code when a pull is over the limit.", [], "It answers with a 429 response code when a pull is over the limit.", page, "", N) == "", "nobody was told 503 pulls"
+    assert [reply_code(value, before, after) for value, before, after in (("429", "a ", " error"), ("503", "you get HTTP ", ""), ("404", "error code ", " for each pull"), ("100", "", " errors per hour"), ("500", "", " error messages"), ("429", "", " pulls"))] == [True] * 3 + [False] * 3

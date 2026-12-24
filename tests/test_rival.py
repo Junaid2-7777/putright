@@ -4,8 +4,9 @@ import asyncio
 import pytest
 from test_facts import YES, script
 
-from putright import facts
+from putright import fact_gate, facts
 from putright.fact_gate import Names, rival
+from putright.libraries import LIBRARIES
 from putright.pages import Pages
 
 N = Names(brand=("Docker", "Hub"), plans=("Personal", "Pro", "Team"), paid=("Pro", "Team"), free="Personal", counted=(("pull", "pulls?|images?"), ("repository", "repository|repositories")))
@@ -152,3 +153,31 @@ def test_a_correction_waits_for_a_person_too(monkeypatch, tmp_path):
     script(monkeypatch, ("search", {"words": "pull limit"}), ("stated", {"answer": ANSWER, "because": [row], "changed": ""}), marks=YES)
     done = asyncio.run(facts.correct({"question": "How often can I pull?", "body": "On Personal you can pull 40 images per hour."}, {"lines": gone}, gone, here, "10 February 2025", "23 December 2026"))
     assert (done["status"], done["message"], done["proof"]["why"]) == ("needs a person", "", "disputed")
+
+
+HOURLY = "From April 1, 2025, you can pull 100 images per hour when you are signed in with a free Docker Personal account."
+
+
+@pytest.mark.parametrize("reply", [
+    ("stated", {"answer": "If you are signed in with a Docker Personal account, you can pull 200 times every 6 hours.", "because": [5], "changed": ""}),
+    ("cannot_say", {"off_topic": False, "reason": "The hourly figure is gone."}),
+])  # fmt: skip
+def test_on_27_march_dockers_pages_disagree_and_nobody_is_told_that_they_are_silent(monkeypatch, reply):
+    """A real model wrote "200 times". That was read as no figure for pulls, so the dispute went unseen, and the customer was to hear "I found no other figure for it"."""
+    about = LIBRARIES["docker-hub"]
+    then, now = about.lab("2025.2.22"), about.lab("2025.3.27")
+    assert now.statements()[5].text == "User type: Personal (authenticated). Pull rate limit per 6 hours: 200."
+    gone = [{"page": s.page, "under": s.under, "text": s.text} for s in then.statements() if "100 pulls/hour" in s.text or s.text == "User type: Personal (authenticated). Pull rate limit per hour: 100."]
+    assert gone
+    script(monkeypatch, ("search", {"words": "pull limit"}), reply, marks=YES)
+    done = asyncio.run(facts.correct({"question": "I use a free account and log in on my laptop. How often can I pull?", "body": HOURLY}, {"lines": gone}, gone, now, "22 February 2025", "27 March 2025", before=then))
+    assert (done["status"], done["message"], done["proof"]["why"]) == ("needs a person", "", "disputed")
+    assert "200" in done["reason"]
+
+
+@pytest.mark.parametrize(("said", "read"), [
+    ("you can pull 200 times every 6 hours", "you can pull 200 pulls every 6 hours"), ("You can pull images up to 1,000 times a day", "You can pull images up to 1000 pulls a day"),
+    ("a job is tried 3 times", "a job is tried 3 times"), ("Pro is 5 times faster", "Pro is 5 times faster"),
+])  # fmt: skip
+def test_how_many_times_is_a_figure_too(said, read):
+    assert fact_gate._worded(said, N) == read

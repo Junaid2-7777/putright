@@ -667,6 +667,8 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
     plain = lambda some: [str(Statement(x["page"], x["under"], x["text"])) for x in some]  # noqa: E731
     # The same change has the same outcome for everybody, whatever the agent called it. A person who sent it back with a note wants something else.
     by_rule = isinstance(said.result, Stated) and bool(gone) and not (said.result.still_true or was_wrong or note) and nothing_instead(old, said.result.answer, [str(s) for s in after.statements()], answer["question"], after.names, [str(s) for s in before.statements()] if before else plain(gone))
+    if by_rule and overlooked(Asked(answer["question"], after, old=old, old_lines=list(gone), before=before)):
+        by_rule = False  # a page does give another figure for it, so nobody may be told that there is none
     if by_rule:
         row["steps"].append({"step": "by rule", "about": "no page gives a figure for this any more, and the new answer brings neither a figure nor a rule instead, so the old answer is taken back", "ok": True, "at": said.seconds})
         row["proof"]["by_rule"] = True
