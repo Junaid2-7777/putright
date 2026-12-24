@@ -56,6 +56,16 @@ def test_an_open_question_is_on_the_desk_with_everything_that_is_known(desk, nob
         assert [q["question"] for q in client.get("/api/desk").json()["questions"]] == [ASKED], "a restart does not lose it"
 
 
+def test_a_long_reason_is_cut_between_two_words(desk, nobody_knows):  # noqa: F811
+    nobody_knows.reason = "The pages speak of elephants. " * 60
+    with desk() as client:
+        ask(client)
+        seen = client.get("/api/desk").json()
+        logged = next(e["text"] for e in seen["events"] if e["kind"] == "declined")
+        for text, words in ((seen["questions"][0]["reason"], 0), (logged, 7)):
+            assert text.endswith(" …") and set(text.split()[words:-1]) == {"The", "pages", "speak", "of", "elephants."}
+
+
 def test_an_answered_question_leaves_nothing_behind(desk, nobody_knows):  # noqa: F811
     nobody_knows.answers = True
     with desk(on="2026.6.1") as client:

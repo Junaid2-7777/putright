@@ -292,11 +292,14 @@ class Store:
 
     def next_version(self, old: str, new: str, later: list[str], still_right: list[int]) -> int:
         """The re-test on a new version is over. later: the versions after it. A person's report may have led to a repair for one of those.
-        still_right: undecided corrections that hold on it as they are. Any other undecided one is overtaken. All in one go, so a crash leaves either the old state or the new one."""
+        still_right: undecided corrections that hold on it as they are. Any other undecided one is overtaken. All in one go, so a crash leaves either the old state or the new one.
+        Returns how many of those a person could have decided about. An answer that got no repair because the model was down is none."""
         with self.lock, self.db:
             self.db.executemany("update repairs set after_release=? where id=?", [(new, r) for r in still_right])
             beyond = [new, *later]
-            gone = self.db.execute(f"update repairs set approval=? where approval='waiting' and method!='none' and after_release not in ({', '.join('?' * len(beyond))})", (OVERTAKEN, *beyond)).rowcount
+            these = f"r.approval='waiting' and r.method!='none' and r.after_release not in ({', '.join('?' * len(beyond))})"
+            gone = self.db.execute(f"select count(*) from repairs r where {these} and not {HELD_UP}", beyond).fetchone()[0]
+            self.db.execute(f"update repairs as r set approval=? where {these}", (OVERTAKEN, *beyond))
             self.db.executemany("insert into settings values(?,?) on conflict(key) do update set value=excluded.value", [("release_before", old), ("release", new), ("retesting", "")])
             return gone
 

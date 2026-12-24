@@ -6,7 +6,7 @@ import time
 import pytest
 from pydantic_ai.exceptions import ModelAPIError, ModelHTTPError
 from pydantic_ai.models.function import FunctionModel
-from test_handover import asked, desk, folder, given, load, mine, quiet, report  # noqa: F401
+from test_handover import asked, desk, folder, given, load, mine, more_versions, page, quiet, report  # noqa: F401
 from test_trouble import NEXT, OLD, FakeLab, past
 
 from putright import engine, facts, settings
@@ -106,6 +106,20 @@ def test_a_repair_that_is_sent_back_during_an_outage_keeps_its_text_and_the_note
         idle(client)
         assert json.loads(client.store.one("select proof from repairs")["proof"])["note"] == "Say it more briefly." and not client.store.get(f"again {card['id']}")
         assert client.post("/api/carry-on").status_code == 409, "nothing is left to do"
+
+
+def test_an_answer_without_a_repair_is_not_counted_as_waiting_for_a_decision(desk, model, folder):  # noqa: F811
+    more_versions(folder, ("2026-09-01", page(4)))
+    with desk() as client:
+        client.post("/api/answers", json=[given(10)]).raise_for_status()
+        quiet(client)
+        model.down = ModelHTTPError(503, "m")
+        load(client, "2026.6.1")
+        model.down = None
+        load(client, "2026.9.1")
+        seen = idle(client)
+        assert not seen["pending"] and [(r["status"], r["after_release"]) for r in seen["repairs"]] == [("repaired", "2026.9.1")]
+        assert not any("waited for a decision" in e["text"] for e in seen["events"])
 
 
 def test_what_a_visitor_reported_during_an_outage_is_looked_into_later(desk, model):  # noqa: F811

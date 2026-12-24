@@ -11,7 +11,7 @@ from pydantic_ai.exceptions import ModelAPIError, ModelConnectionError
 
 from .engine import in_words, remembered, remembered_lines
 from .evals import material
-from .facts import CannotSay, state, told
+from .facts import CannotSay, cut_short, state, told
 from .lab import LabDown
 from .lessons import closest, for_the_agent
 from .message import around, careful
@@ -58,8 +58,8 @@ def start_question(here: Shared, key: str, person: str, question: str) -> None:
 
 def left_open(here: Shared, job: dict, why: str, reason: str, version: str) -> None:
     """The question is kept with what was found, and it goes to the desk."""
-    here.store.write("update questions set state=?, why=?, reason=?, said=?, steps=?, version=? where id=?", "closed" if why == "off topic" else "open", why, reason[:1000], instead(here, why, version), json.dumps(job["steps"]), version, job["id"])
-    here.store.event("declined", "A question was about something else." if why == "off topic" else f"A question is left for a person. {reason[:300]}", job["id"])
+    here.store.write("update questions set state=?, why=?, reason=?, said=?, steps=?, version=? where id=?", "closed" if why == "off topic" else "open", why, cut_short(reason, 1000), instead(here, why, version), json.dumps(job["steps"]), version, job["id"])
+    here.store.event("declined", "A question was about something else." if why == "off topic" else f"A question is left for a person. {cut_short(reason, 300)}", job["id"])
     here.jobs.pop(job["id"], None)
 
 
