@@ -195,9 +195,10 @@ def first_check(store: Store, lab: Callable[[str], Lab], releases: dict[str, str
     return counts
 
 
-def hand_over(store: Store, rows: list[dict], releases: dict[str, str], roots: tuple[str, ...] = (), changed: Callable[[str], None] = lambda answer: None) -> dict[str, int]:
+def hand_over(store: Store, rows: list[dict], releases: dict[str, str], roots: tuple[str, ...] = (), changed: Callable[[str], None] = lambda answer: None, reopens: bool = True) -> dict[str, int]:
     """Take past answers from a file, or from a bot that reports each answer it gives. The same answer sent twice is kept once, but a conversation may have been closed or opened again since.
-    roots are the import paths of a library. Without them the answers are about pages. changed: called with an answer whose conversation did that, once it is written down."""
+    roots are the import paths of a library. Without them the answers are about pages. changed: called with an answer whose conversation did that, once it is written down.
+    reopens=False: the rows are older news than what the ledger holds, so a conversation that is closed stays closed."""
     counts, oldest = {"taken": 0, "known": 0, "without_code": 0, "updated": 0}, next(iter(releases.values()))
     if (salt := store.get("salt")) is None:  # without it, anyone who may look at the desk could try names until the number of an answer comes out
         store.put("salt", salt := "" if store.one("select 1 from answers where source='file'") else secrets.token_hex(16))
@@ -209,7 +210,8 @@ def hand_over(store: Store, rows: list[dict], releases: dict[str, str], roots: t
         found = answer_imports(row["answer"], roots) if roots else []
         if kept := store.one("select thread_open, open_known from answers where id=?", key):
             counts["known"] += 1
-            if row.get("open") is not None and (int(row["open"]), 1) != (kept["thread_open"], kept["open_known"]):  # who says nothing about it now takes nothing back
+            closed = kept["open_known"] and not kept["thread_open"]
+            if row.get("open") is not None and (int(row["open"]), 1) != (kept["thread_open"], kept["open_known"]) and not (closed and not reopens):  # who says nothing about it now takes nothing back
                 store.write("update answers set thread_open=?, open_known=1 where id=?", int(row["open"]), key)
                 counts["updated"] += 1
                 changed(key)

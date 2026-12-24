@@ -120,9 +120,9 @@ def load_history(here: Shared, history: bool, begin: str = "") -> None:
 
 
 def load_file(here: Shared, answers: Path) -> None:
-    """On every start, because the file may have grown. Those already here are skipped."""
+    """On every start, because the file may have grown. Those already here are skipped, and one whose conversation the bot has closed since is not opened again by an old file."""
     try:
-        took = hand_over(here.store, read(answers), here.releases, here.roots, here.who_hears_now)
+        took = hand_over(here.store, read(answers), here.releases, here.roots, here.who_hears_now, reopens=False)
     except ValueError as problem:
         raise SystemExit(str(problem)) from problem
     if took["taken"]:

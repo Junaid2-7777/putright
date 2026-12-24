@@ -11,7 +11,7 @@ import re
 from datetime import date
 
 from .facts import in_words
-from .outbox import clean
+from .outbox import clean, without_salutation
 from .store import Store, now
 
 DECLINED, REWORDED, SENT_BACK, CALLED_WRONG, WRITTEN = "declined", "reworded", "sent back", "called wrong", "written"
@@ -59,8 +59,8 @@ def what_changed(before: str, after: str) -> tuple[str, str]:
 
 
 def learn(store: Store, kind: str, answer: str, question: str, given: str, said: str, repair: int | None = None, by: str = "") -> None:
-    """Keep one decision. Without words of the desk there is nothing to learn from it."""
-    if said.strip():
+    """Keep one decision. Without words of the desk there is nothing to learn from it, and the name of a customer is not for the answers of others."""
+    if (said := without_salutation(said)).strip():
         store.write("insert into lessons(at,kind,answer,repair,question,given,said,by) values(?,?,?,?,?,?,?,?)", now(), kind, answer, repair, question, given.strip(), said.strip(), by)
 
 

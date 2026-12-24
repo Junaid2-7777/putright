@@ -297,3 +297,58 @@ def test_the_example_bot_changes_only_the_wrong_part(monkeypatch):
     assert bot.answers["How?"] == "Exports are CSV files. You get 5 a day. They stay for a month."
     bot.replace("How?", "They stay for a month.", "")
     assert bot.answers["How?"] == "", "taken back"
+
+
+def test_a_file_that_is_read_again_does_not_reopen_a_conversation(desk, tmp_path):  # noqa: F811
+    """The bot closed it after the file was written. On the next start the file still says that it is open."""
+    file = tmp_path / "past.csv"
+    file.write_text("person,question,answer,date,open\nann,How many exports?,The Free plan allows 10 exports per day.,2026-01-06,yes\n", encoding="utf-8")
+    is_open = lambda client: client.store.one("select thread_open, open_known from answers")  # noqa: E731
+    with desk(on="2026.6.1", answers=file) as client:
+        assert is_open(client) == {"thread_open": 1, "open_known": 1}
+        assert client.post("/api/answers", json=[given(10, "ann", open=False)]).json()["updated"] == 1
+    with desk(answers=file) as client:
+        assert is_open(client) == {"thread_open": 0, "open_known": 1}
+        assert client.post("/api/answers", json=[given(10, "ann", open=True)]).json()["updated"] == 1, "the bot knows it now"
+        assert is_open(client) == {"thread_open": 1, "open_known": 1}
+
+
+def test_a_name_in_an_own_answer_is_no_lesson(desk, advised):  # noqa: F811
+    with desk(on="2026.6.1") as client:
+        card = two(client, question=HOW)
+        client.post(f"/api/write/{card['answer']}", json={"text": f"Hi Ann,\n\n{FIVE}"}).raise_for_status()
+        client.post("/api/answers", json=[given(10, "cat", question=ALIKE)]).raise_for_status()
+        quiet(client)
+        assert FIVE in "".join(advised[-1]) and "Ann" not in "".join(advised[-1])
+        assert client.get("/api/lessons").json()[0]["said"] == FIVE
+
+
+@pytest.mark.parametrize("stops_in", ["written_by_hand", "approve_all"])
+def test_an_own_answer_that_was_cut_short_can_be_given_again(desk, monkeypatch, stops_in):  # noqa: F811
+    from putright import routes_desk
+    from putright.store import Store
+
+    with desk(on="2026.6.1") as client:
+        client.post("/api/answers", json=[given(10, p) for p in ("ann", "bob", "cat")]).raise_for_status()
+        (card,) = quiet(client)["repairs"]
+        where, calls = (routes_desk if stops_in == "written_by_hand" else Store), []
+        whole = getattr(where, stops_in)
+
+        def stops(*args, **more):
+            calls.append(1)
+            if len(calls) == (2 if stops_in == "written_by_hand" else 1):
+                raise KeyError("the program was stopped")
+            return whole(*args, **more)
+
+        monkeypatch.setattr(where, stops_in, stops)
+        with pytest.raises(KeyError):
+            client.post(f"/api/write/{card['answer']}", json={"text": FIVE})
+        monkeypatch.setattr(where, stops_in, whole)
+    with desk() as client:
+        shown = quiet(client)
+        assert sum(c["answers"] for c in shown["repairs"]) + sum(c["answers"] for c in shown["pending"]) == 3, "nobody is lost"
+        for _ in range(3):
+            left = [c for c in client.get("/api/desk").json()["repairs"] if c["approval"] == "waiting"]
+            if left:
+                client.post(f"/api/write/{left[0]['answer']}", json={"text": FIVE}).raise_for_status()
+        assert sorted(r["person"] for r in rows(client)) == ["ann", "bob", "cat"] and {r["new_answer"] for r in rows(client)} == {FIVE}
