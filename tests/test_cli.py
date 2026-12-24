@@ -5,8 +5,9 @@ import sys
 from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
 
-from putright import cli, lab, settings, web
+from putright import cli, lab, plain, settings, web
 
 ROOT = Path(__file__).parents[1]
 
@@ -65,22 +66,14 @@ def test_every_library_gets_a_ledger_of_its_own(putright, monkeypatch, tmp_path)
     assert opened == [(cli.ROOT / "putright-docker-hub.db", "docker-hub"), (cli.ROOT / "putright-llama-index.db", "llama-index"), (Path("mine.db"), "llama-index")]
 
 
-def test_a_second_demo_leaves_the_first_one_alone(putright, monkeypatch):
-    decided = []
-
-    def run(app, *_, **__):
-        store = app.untouched.state.store
-        if not decided:
-            store.write("update repairs set approval='declined' where approval='waiting'")
-            decided.append(1)
-            putright("demo", "--port", a_port())  # while the first is still open
-            assert not store.rows("select 1 from repairs where approval='waiting'")
-        else:
-            decided.append(len(store.rows("select 1 from repairs where approval='waiting'")))
-
-    monkeypatch.setattr(cli, "run", run)
-    putright("demo", "--port", a_port())
-    assert decided == [1, 19], "every start shows all 19 decisions again"
+def test_the_demo_serves_the_files_it_has_written(putright, monkeypatch, tmp_path):
+    seen = []
+    monkeypatch.setattr(plain, "ready", lambda: tmp_path)
+    monkeypatch.setattr(cli, "run", lambda app, host, port, say, show: seen.append((TestClient(app).get("/").text, say, show)))
+    (tmp_path / "index.html").write_text("the recorded run", encoding="utf-8")
+    port = a_port()
+    putright("demo", "--port", port)
+    assert seen[0][0] == "the recorded run" and seen[0][2] == f"http://127.0.0.1:{port}/" and "stays in your browser" in seen[0][1]
 
 
 @pytest.mark.parametrize("command", ["demo", "serve"])

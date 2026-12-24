@@ -150,14 +150,14 @@ def main() -> None:
         if args.to:
             from .site import export
 
-            count = export(args.to, ROOT / "data" / "demo.db", ROOT / "data" / "demo-traces.jsonl", args.address)
+            count = export(args.to, address=args.address)
             print(f"The recorded run is in {args.to} as {count} plain files. Any web host can serve them, and nothing runs on a server.")
             return
         free(args.host, args.port)
-        from .showcase import Showcase
+        from . import plain
 
         address = f"http://{args.host}:{args.port}/"
-        run(Showcase(ROOT / "data" / "demo.db", ROOT / "data" / "demo-traces.jsonl"), args.host, args.port, f"Putright, a recorded run  {address}\n24 made-up answers met Docker's real page of January 2025, then the one of 23 December 2026. No model is asked now, and every browser gets a copy of its own.", show=address)
+        run(plain.serve(plain.ready()), args.host, args.port, f"Putright, a recorded run  {address}\n24 made-up answers met Docker's own pages of January to April 2025, as they changed. No model is asked now, and what you decide stays in your browser.", show=address)
 
     if args.command == "serve":
         free(args.host, args.port)
