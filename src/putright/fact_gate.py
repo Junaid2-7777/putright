@@ -828,6 +828,55 @@ def what_changed(old: str, old_lines: list[str], new: str, new_lines: list[str],
         NAMES.reset(token)
 
 
+# What costs somebody money, data or an account if the answer about it is wrong. Each entry is one subject: a line about refunds speaks about a refund and not about a fee.
+HARMFUL = [re.compile(words, re.I) for words in (
+    r"\b(?:refund\w*|reimburs\w*|money[ -]?back|money (?:\w+ )?back|credited back|paid back|pays? (?:\w+ ){0,3}back|chargebacks?)\b", r"\b(?:charge[ds]?|charging|bill(?:ed|ing|s)?|fees?|costs?|pric(?:e|es|ed|ing)|pay|pays|paid|payments?|free of charge)\b",
+    r"\b(?:delet\w*|eras\w*|wiped?|purg\w*|los[et]s?|losing|recover\w*|restor\w*|backups?|retention)\b", r"\b(?:secur\w*|encrypt\w*|passwords?|two-factor|2fa|mfa|sso|private|public|access|permissions?|vulnerab\w*|leak\w*|exposed?)\b",
+)]  # fmt: skip
+
+
+def against(answer: str, lines: list[str], question: str = "", names: Names | None = None) -> list[int]:
+    """The lines that deny what the answer promises about money or data, or promise what it denies: "you get a full refund" beside "the unused portion is not refundable".
+    That settles nothing by itself, because the two may speak of different cases. But a person has to see it first."""
+    token = NAMES.set(names or Names())
+    try:
+        denies, out = lambda text: bool(NEGATES.search(re.sub(r"\bnot only\b", "", text))), []  # noqa: E731
+        clauses = [c for c in CLAUSE.split(re.sub(r"^(?:yes|no)\b[,.:;!]? ?", "", wording(answer), flags=re.I)) if not LEFT_OUT.search(c)]
+        for i, line in enumerate(lines):
+            for cell in cells(line):
+                for subject in HARMFUL[::2]:  # a price or an access rule is denied in too many ways to be read off two sentences
+                    if subject.search(cell.text) and any(subject.search(c) and denies(c) != denies(cell.text) and not re.search(r"\b(?:if|when|unless|until)\b", c, re.I) for c in clauses):
+                        out.append(i)
+        return list(dict.fromkeys(out))
+    finally:
+        NAMES.reset(token)
+
+
+def harmful(answer: str, lines: list[str], names: Names | None = None) -> bool:
+    """Is it money, data, security or a lower limit that these lines and the answer differ about?"""
+    if any(subject.search(answer) and any(subject.search(line) for line in lines) for subject in HARMFUL):
+        return True
+    token = NAMES.set(names or Names())
+    try:
+        rows = _pieces(lines)
+        promised = [(claim, clause) for clause in CLAUSE.split(wording(loosely(answer))) for claim in claims(clause) if claim.unit or claim.noun]
+        return any(_lower(claim, c) for claim, clause in promised for c in rows if gives(claim, clause, c) is False)
+    finally:
+        NAMES.reset(token)
+
+
+def _lower(claim: Claim, cell: Cell) -> bool:
+    """Does the cell give less of the same thing than the claim promises? Compared per second where both have a period."""
+    there, endless = _amounts(cell.text, claim) if claim.unit else ([float(m[1]) for m in re.finditer(rf"(?<![\w.])(\d+(?:\.\d+)?) {claim.noun}s?\b", RATE.sub(" ", cell.text), re.I)], False)
+    if endless or not there:
+        return False
+    if claim.value == "unlimited":
+        return True
+    mine = float(claim.value.strip("%")) * next((t[claim.unit] for t in (SECONDS, KILOBYTES) if claim.unit in t), 1)
+    often = [_span(rate) for rate in rates(cell.text)]
+    return min(there) / often[0] < mine / _span(claim.direct) if often and claim.direct else min(there) < mine
+
+
 def has_amount(said: str, names: Names | None = None) -> bool:
     token = NAMES.set(names or Names())
     try:

@@ -3,6 +3,8 @@
 A second model points at the lines. It decides nothing: an answer counts as standing on the page only if the gate in fact_gate.py finds every
 number, unit, name and day of it in those lines. An answer was wrong from the start only if the same gate finds another number, rate or day for
 the same thing in a line the model names. One that no line settles stays unsure. Both are shown to the operator with the reason, and nobody is told anything about them.
+A line may also point the other way without settling it: a full refund was promised, and the page says that a part is not refundable. The check keeps such lines in `against`, and `harm`
+says whether it is about money, data, security or a lower limit, so that a person reads these first.
 """
 from __future__ import annotations
 
@@ -19,7 +21,18 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field
 
-from .fact_gate import EXAMPLE, bears, clash, has_amount, loose, same_amounts, too_early, unchecked
+from .fact_gate import (
+    EXAMPLE,
+    against,
+    bears,
+    clash,
+    harmful,
+    has_amount,
+    loose,
+    same_amounts,
+    too_early,
+    unchecked,
+)
 from .facts import _flat, closest, in_the_open, mark, shown
 from .pages import Pages
 from .review import _ask
@@ -98,8 +111,13 @@ def read(file: Path) -> list[dict]:
 
 async def tie(question: str, answer: str, pages: Pages) -> tuple[str, list[dict], str]:
     """The verdict, the lines, and the reason in one sentence."""
+    return (await _tied(question, answer, pages))[:3]
+
+
+async def _tied(question: str, answer: str, pages: Pages) -> tuple[str, list[dict], str, list[int]]:
+    """The same, and the numbers of the lines that the model holds against the answer, whether or not they settle it."""
     if len(answer) > LONGEST:
-        return UNSURE, [], f"The answer is longer than {LONGEST:,} letters, so a person has to read it."
+        return UNSURE, [], f"The answer is longer than {LONGEST:,} letters, so a person has to read it.", []
     near = await asyncio.to_thread(around, question, answer, pages)
     prompt, wrong, found = f"<question>\n{question[:2500]}\n</question>\n\n<answer>\n{answer[:4000]}\n</answer>\n\n<lines>\n{shown(pages, near)}\n</lines>", [], None
     picked: list[int] = []
@@ -109,11 +127,24 @@ async def tie(question: str, answer: str, pages: Pages) -> tuple[str, list[dict]
             raise NoReply
         verdict = await asyncio.to_thread(_judge, found, question, answer, pages, near)  # the gate takes seconds for a long answer, and other people wait on the same program
         if isinstance(verdict, tuple):
-            return verdict
+            return *verdict, _other_way(found, question, answer, pages)
         prompt, picked, wrong = prompt + verdict.more, verdict.picked, verdict.wrong
         if not picked:
             break
-    return UNSURE, _kept(pages, picked), found.doubt or f"Not all of it stands on the page: {'; '.join(wrong)}"
+    return UNSURE, _kept(pages, picked), found.doubt or f"Not all of it stands on the page: {'; '.join(wrong)}", _other_way(found, question, answer, pages)
+
+
+def _other_way(found: Found, question: str, answer: str, pages: Pages) -> list[int]:
+    """The lines the model names against the answer. An example is none, and neither is a line that gives every amount of the answer, or one that it names for it as well."""
+    every, compared = pages.statements(), has_amount(answer, pages.names)
+    return [i for i in dict.fromkeys(found.against) if 0 <= i < len(every) and i not in found.because and not EXAMPLE.search(str(every[i])) and (not compared or loose(answer, [str(every[i])], question, pages.names))]
+
+
+def _points(question: str, answer: str, named: list[int], pages: Pages) -> dict:
+    """What a check keeps when the page points the other way: the lines, the model's and those the gate finds among the nearest ones, and whether a wrong answer here does harm."""
+    every, near = pages.statements(), around(question, answer, pages)
+    found = list(dict.fromkeys([*named, *(near[i] for i in against(answer, [str(every[i]) for i in near], question, pages.names) if not EXAMPLE.search(str(every[near[i]])))]))[:4]
+    return {"against": _kept(pages, found), "harm": bool(found) and harmful(answer, [str(every[i]) for i in found], pages.names)}
 
 
 def around(question: str, answer: str, pages: Pages) -> list[int]:
@@ -205,19 +236,23 @@ def _plainly(problem: str) -> str:
 async def _reading(question: str, answer: str, pages: Pages) -> dict:
     """As a whole, or else those facts in it that the page speaks of.
     An answer is called wrong only if both readings find the same: a suggestion such as "wait 15 seconds" beside a limit of 30 is no mistake."""
-    verdict, lines, why = await tie(question, answer, pages)
-    why = in_the_open(why, pages)
+    verdict, lines, why, named = await _tied(question, answer, pages)
+    why, nothing = in_the_open(why, pages), {"against": [], "harm": False}  # always there, so that a new reading clears an old one
     if verdict == FINE or len(answer) > LONGEST:
-        return {"standing": verdict, "lines": lines, "why": why, "parts": [], "rest": ""}
+        return {"standing": verdict, "lines": lines, "why": why, "parts": [], "rest": ""} | nothing
     found, rest = await parts(question, answer, pages, verdict == WRONG)
     rest = in_the_open(rest, pages)
     seconded = await asyncio.gather(*(_said_there(p, pages) for p in found))
     refused, found = [f'"{p["said"]}"' for p, holds in zip(found, seconded, strict=True) if not holds], [p for p, holds in zip(found, seconded, strict=True) if holds]
     if not found:
-        return {"standing": UNSURE, "lines": lines, "why": why or "No line settles it.", "parts": [], "rest": rest}
+        points = await asyncio.to_thread(_points, question, answer, named, pages)
+        if points["against"] and not lines:
+            why = f'The page points the other way: "{_short(points["against"][0]["text"])}" That does not settle it. {why}'.strip()
+        return {"standing": UNSURE, "lines": lines, "why": why or "No line settles it.", "parts": [], "rest": rest} | points
     verdict = WRONG if any(p["standing"] == WRONG for p in found) else FINE
     held = [p for p in found if p["standing"] == verdict]
-    return {"standing": verdict, "lines": list({x["text"]: x for p in held for x in p["lines"]}.values()), "why": (why or "The page says something else about a part of the answer.") if verdict == WRONG else "", "parts": held, "rest": rest,
+    points = await asyncio.to_thread(_points, question, answer, named, pages) if verdict == FINE else nothing  # a part of it holds, and the page may still speak against the rest
+    return points | {"standing": verdict, "lines": list({x["text"]: x for p in held for x in p["lines"]}.values()), "why": (why or "The page says something else about a part of the answer.") if verdict == WRONG else "", "parts": held, "rest": rest,
             "unchecked": [*await asyncio.to_thread(left_out, question, answer, found, pages), *refused, *(side_remark(answer, held, pages) if verdict == FINE else [])]}
 
 
@@ -268,6 +303,10 @@ def _enough(answer: str, question: str, pages: Pages, near: list[int]) -> list[i
         if not loose(answer, [str(every[i]) for i in some], question, pages.names):
             return list(some)
     return []
+
+
+def _short(text: str, most: int = 200) -> str:
+    return text if len(text) <= most else text[:most].rsplit(" ", 1)[0] + " …"
 
 
 def _kept(pages: Pages, picked: list[int]) -> list[dict]:
