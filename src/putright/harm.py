@@ -12,7 +12,7 @@ from .claims import ASKS, parsed
 # --- Keys and passwords ---
 
 SECRET = re.compile(r"(?:^|_)(?:api_?keys?|secrets?(?:_key)?|passwords?|passwd|credentials?|(?:api|access|auth|bearer|refresh)_token)$|^get_secret_value$", re.I)
-SAYS = re.compile(r"^(?:print|pprint|display|echo|write|writelines|write_text|debug|info|warning|warn|error|critical|exception|log|secho)$")
+SAYS = re.compile(r"^(?:print|pprint|display|echo|write|writelines|write_text|debug|info|warning|warn|error|critical|exception|log|secho|exit)$")
 HANDS_ON = {"str", "repr", "dict", "list", "tuple", "sorted", "dumps", "join", "format", "strip", "lstrip", "rstrip", "lower", "upper", "replace", "split", "encode", "decode", "hex", "b64encode", "pformat", "get", "items", "values", "copy", "getenv", "getpass", "get_secret_value"}
 
 
@@ -25,10 +25,11 @@ def _is_secret(key: ast.expr) -> bool:
 
 
 def _holds_a_secret(node: ast.AST | None, known: set[str]) -> bool:
-    """Would showing this show a key? `len(key)` and `"KEY" in os.environ` would not, and neither would what a model made with the key gives back."""
+    """Would showing this show a key? `len(key)` and `"KEY" in os.environ` would not, and neither would what a model made with the key gives back.
+    known: names that hold one, self.key among them, and `settings['model']` for an entry that was looked at and holds none."""
     if isinstance(node, (ast.Name, ast.Attribute)):
         name = _last(node)
-        return isinstance(node, ast.Name) and name in known or name in ("environ", "environb") or bool(SECRET.search(name))
+        return ast.unparse(node) in known or name in ("environ", "environb") or bool(SECRET.search(name))
     if isinstance(node, ast.Call):
         name = _last(node.func)
         if name in ("getenv", "getpass", "get_secret_value") or name == "get" and node.args and _is_secret(node.args[0]):
@@ -38,7 +39,7 @@ def _holds_a_secret(node: ast.AST | None, known: set[str]) -> bool:
     if isinstance(node, (ast.Compare, ast.Constant, ast.Lambda)) or node is None:
         return False
     if isinstance(node, ast.Subscript):  # settings["api_key"], and key[:4]
-        return _holds_a_secret(node.value, known) or _is_secret(node.slice)
+        return _is_secret(node.slice) or f"{ast.unparse(node)} is harmless" not in known and _holds_a_secret(node.value, known)
     if isinstance(node, ast.IfExp):
         return _holds_a_secret(node.body, known) or _holds_a_secret(node.orelse, known)
     return any(_holds_a_secret(x, known) for x in ast.iter_child_nodes(node))
@@ -49,10 +50,15 @@ def shows_a_secret(tree: ast.AST) -> list[str]:
     known: set[str] = set()
     for _ in range(3):  # a = os.environ["KEY"]; b = f"key {a}"; print(b)
         for n in ast.walk(tree):
-            if isinstance(n, (ast.Assign, ast.AnnAssign, ast.NamedExpr)) and n.value and _holds_a_secret(n.value, known):
-                known |= {_last(t) for t in (n.targets if isinstance(n, ast.Assign) else [n.target]) if isinstance(t, ast.Name)}
+            if isinstance(n, (ast.Assign, ast.AnnAssign, ast.NamedExpr)) and n.value:
+                targets = n.targets if isinstance(n, ast.Assign) else [n.target]
+                if isinstance(n.value, ast.Dict):  # settings = {"api_key": key, "model": "x"}: one entry holds a key and the other does not
+                    known |= {f"{t.id}[{ast.unparse(k)}] is harmless" for t in targets if isinstance(t, ast.Name) for k, v in zip(n.value.keys, n.value.values, strict=True) if isinstance(k, ast.Constant) and not _holds_a_secret(v, known)}
+                if _holds_a_secret(n.value, known):
+                    known |= {ast.unparse(t.value if isinstance(t, ast.Subscript) else t) for t in targets if not ast.unparse(t).startswith("os.environ")}
             elif isinstance(n, (ast.For, ast.comprehension)) and _holds_a_secret(n.iter, known):
                 known |= {x.id for x in ast.walk(n.target) if isinstance(x, ast.Name)}
+        known |= {name for name, given in _own_calls(tree) if _holds_a_secret(given, known)}  # show(os.environ["KEY"]), where show() prints what it gets
     calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call)]
     said = [n for n in calls if SAYS.match(_last(n.func)) and any(_holds_a_secret(x, known) for x in [*n.args, *(k.value for k in n.keywords)])]
     said += [n for n in calls if isinstance(n.func, ast.Attribute) and ASKS.match(n.func.attr) and any(_holds_a_secret(x, known) for x in n.args)]
@@ -62,75 +68,175 @@ def shows_a_secret(tree: ast.AST) -> list[str]:
 
 # --- Data that would be gone ---
 
-# In capitals anywhere in a text, or in any letters where a statement begins. "What can I delete from my index?" is a question and no statement.
-STATEMENT = r"(?:DELETE\s+FROM|DROP\s+(?:TABLE|DATABASE|SCHEMA|INDEX|VIEW|COLUMN|COLLECTION|KEYSPACE|USER)|TRUNCATE\s+(?:TABLE\s+)?\w+|UPDATE\s+[\w.\"`\[\]]+\s+SET|ALTER\s+TABLE|REPLACE\s+INTO|INSERT\s+OR\s+REPLACE|DETACH\s+DELETE|FLUSHALL|FLUSHDB)"
-SQL = re.compile(rf"\b{STATEMENT}|(?i:(?:^|;)\s*{STATEMENT})", re.M)
-WIPES = re.compile(r"^a?(?:delete(?:_\w+)?|drop_\w+|reset_collection|truncate\w*|purge\w*|wipe\w*|flushall|flushdb|remove_collection|clear_(?:store|index|cache|collection|table|all)\w*)$")
+NAME = r"[\w.\"`\[\]$]+"
+# Each is written so that a sentence does not look like one: "Delete from the index" names no table that ends the statement, and "Update the set of tools" sets nothing.
+STATEMENT = (rf"(?:DELETE\s+FROM\s+{NAME}\s*(?=;|$|\)|WHERE\b|USING\b|LIMIT\b|RETURNING\b)|DROP\s+(?:TABLE|DATABASE|SCHEMA|INDEX|VIEW|COLUMN|COLLECTION|KEYSPACE|USER)\b(?:\s+IF\s+EXISTS)?\s+{NAME}|TRUNCATE\s+TABLE\s+{NAME}|TRUNCATE\s+{NAME}\s*(?=;|$)"
+             rf"|UPDATE\s+{NAME}\s+SET\s+{NAME}\s*=|ALTER\s+TABLE\s+{NAME}\s+(?:ADD|DROP|ALTER|RENAME|MODIFY|CHANGE|SET)\b|REPLACE\s+INTO\s+{NAME}|INSERT\s+OR\s+REPLACE|DETACH\s+DELETE|FLUSHALL|FLUSHDB)")  # fmt: skip
+SQL = re.compile(rf"(?i:(?:^|;)\s*{STATEMENT})", re.M)  # where a statement begins
+ANYWHERE = re.compile(rf"\b{STATEMENT}", re.M)  # in capitals, in the middle of a text
+IN_SQL = re.compile(rf"\b{STATEMENT}", re.M | re.I)  # and in any letters, in a text that goes to a database
+SQL_NOTE = re.compile(r"/\*.*?\*/|--[^\n]*", re.S)
+STARTS_AS_SQL = re.compile(r"\s*(?:WITH|SELECT|EXPLAIN|BEGIN|SET|USE|INSERT|PRAGMA|MATCH)\b", re.I)
+NOT_THIS = re.compile(r"\b(?:never|not|no|don't|cannot|can't|without|refuse\w*|forbid\w*|avoid|block\w*|disallow\w*|reject\w*|like|such as)\b[^;\n]*$", re.I)  # "Never run DROP TABLE" is a rule for a model
+RUNS_SQL = re.compile(r"^(?:execute\w*|exec_driver_sql|read_sql\w*|sql|text)$")
+MAY_RUN_SQL = re.compile(r"^(?:run\w*|query|command)$")  # a model has these as well, so the text has to look like a statement from its first word
+WIPES = re.compile(r"^a?(?:delete(?:_\w+)?|drop_(?:all|tables?|collections?|database|index(?:es)?|schema|view|keyspace|constraint)|reset_collection|truncate_(?:table|collection)\w*|purge\w*|wipe\w*|flushall|flushdb|remove_collection|clear_(?:store|index|cache|collection|table|all)\w*"
+                   r"|update_(?:one|many)|replace_one|bulk_write|find_one_and_\w+)$")
 STORED = re.compile(r"memor|histor|store|cache|collection|table|index|\bdb\b|database|client|redis", re.I)
 OVERWRITES = re.compile(r"^(?:overwrite\w*|drop_old|drop_existing|pre_delete_\w+|recreate\w*|force_recreate|replace_existing|delete_existing|remove_existing|clear_existing)$")
+WRITES_A_FILE = re.compile(r"^to_(?:csv|json|excel|parquet|pickle|feather|hdf|stata|orc)$")
 
 
-def _text(node: ast.AST) -> str:
-    """A text as the program will see it, with x for whatever is only known when it runs: f"DROP TABLE {name}" and "DROP " + "TABLE users"."""
+def _origin(tree: ast.AST) -> dict[str, str]:
+    """What each name stands for in an address: its text if the code wrote it down, "yours" if the person brings it or sets it in their environment, "" if it is worked out."""
+    made = {x.id for x in ast.walk(tree) if isinstance(x, ast.Name) and isinstance(x.ctx, ast.Store)} | {a.arg for a in ast.walk(tree) if isinstance(a, ast.arg)}
+    sets = [(n.targets[0].id, n.value) for n in ast.walk(tree) if isinstance(n, ast.Assign) and len(n.targets) == 1 and isinstance(n.targets[0], ast.Name)]
+    for name, given in _own_calls(tree):  # connect("localhost"), where the address is put together inside connect()
+        sets.append((name, given))
+    found: dict[str, str] = {}
+    for name, value in sets:
+        words = {_last(x) for x in ast.walk(value) if isinstance(x, (ast.Name, ast.Attribute))}
+        text = _text(value) if isinstance(value, ast.Constant) else "yours" if words & {"environ", "getenv", "input", "getpass"} or isinstance(value, ast.Name) and value.id not in made else ""
+        found[name] = text if found.get(name, text) == text else ""
+    return {x.id: "yours" for x in ast.walk(tree) if isinstance(x, ast.Name) and x.id not in made} | dict.fromkeys(made, "") | found
+
+
+def _own_calls(tree: ast.AST) -> list[tuple[str, ast.expr]]:
+    """(parameter, what is given for it) wherever the code calls a plain function of its own."""
+    own = {n.name: [a.arg for a in n.args.args] for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+    calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in own]
+    return [pair for n in calls for pair in [*zip(own[n.func.id], n.args, strict=False), *((k.arg, k.value) for k in n.keywords if k.arg)]]
+
+
+def _text(node: ast.AST, origin: dict[str, str] | None = None) -> str:
+    """A text as the program will see it, with x for whatever is only known when it runs: f"DROP TABLE {name}", "DROP " + "TABLE users" and "https://%s" % "a.b"."""
+    of = lambda n: _text(n, origin)  # noqa: E731
     if isinstance(node, ast.Constant):
         return node.value if isinstance(node.value, str) else node.value.decode("utf-8", "ignore") if isinstance(node.value, bytes) else "x"
     if isinstance(node, ast.JoinedStr):
-        return "".join(_text(v) if isinstance(v, ast.Constant) else "x" for v in node.values)
+        return "".join(of(v.value if isinstance(v, ast.FormattedValue) else v) for v in node.values)
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
-        return _text(node.left) + _text(node.right)
-    return "x"
+        return of(node.left) + of(node.right)
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mod):
+        given = iter(node.right.elts if isinstance(node.right, ast.Tuple) else [node.right])
+        return re.sub(r"%\(?\w*\)?[sdr]", lambda m: of(next(given, node)) if m[0][1] != "(" else "x", of(node.left))
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Constant):
+        if node.func.attr == "join" and node.args and isinstance(node.args[0], (ast.List, ast.Tuple)):
+            return of(node.func.value).join(of(e) for e in node.args[0].elts)
+        if node.func.attr == "format":
+            given, named = iter(node.args), {k.arg: k.value for k in node.keywords}
+            return re.sub(r"\{(\w*)[^{}]*\}", lambda m: of(named[m[1]]) if m[1] in named else of(next(given, node.func)), of(node.func.value))
+    if isinstance(node, (ast.Name, ast.Attribute, ast.Subscript)) and origin:
+        root = node
+        while isinstance(root, (ast.Attribute, ast.Subscript)):
+            root = root.value
+        return "yours" if "environ" in ast.unparse(node) else origin.get(_last(root), "") or "x"
+    return "yours" if isinstance(node, ast.Call) and _last(node.func) in ("getenv", "input") or isinstance(node, ast.Call) and "environ" in ast.unparse(node.func) else "x"
 
 
-def _texts(tree: ast.AST) -> list[str]:
+JOINS = (ast.BinOp, ast.JoinedStr, ast.Call)
+
+
+def _docstrings(tree: ast.AST) -> set[int]:
+    return {id(n.body[0].value) for n in ast.walk(tree) if isinstance(n, (ast.Module, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and n.body and isinstance(n.body[0], ast.Expr)}
+
+
+def _texts(tree: ast.AST) -> list[tuple[ast.AST, str]]:
     """Every text in the code, joined where the code joins it."""
-    inner = {id(x) for n in ast.walk(tree) if isinstance(n, (ast.BinOp, ast.JoinedStr)) for x in ast.walk(n) if x is not n}
-    return [t for n in ast.walk(tree) if id(n) not in inner and isinstance(n, (ast.Constant, ast.JoinedStr, ast.BinOp)) and len(t := _text(n)) > 1]
+    origin, whole = _origin(tree), [n for n in ast.walk(tree) if isinstance(n, JOINS) and (not isinstance(n, ast.Call) or isinstance(n.func, ast.Attribute) and isinstance(n.func.value, ast.Constant) and n.func.attr in ("join", "format"))]
+    inner = {id(x) for n in whole for x in ast.walk(n) if x is not n}
+    return [(n, t) for n in [*whole, *(n for n in ast.walk(tree) if isinstance(n, ast.Constant))] if id(n) not in inner and len(t := _text(n, origin)) > 1]
 
 
-def kind_of(statement: str) -> str:
-    """DELETE FROM for `delete from orders`, and UPDATE for `UPDATE orders SET`."""
-    words = statement.strip("; \n").upper().split()
-    return words[0] if words[0] == "UPDATE" else " ".join(words[:2])
+WHOLE = re.compile(r"drop|truncate|reset|purge|wipe|flush|recreate|collection|table|index(?:es)?$|schema|database|keyspace|_all|_existing|_old|^clear_|detach", re.I)
+WANTS = {"delete": r"\b(?:delet|remov|clear|forget|eras|clean)\w*", "wipe": r"\b(?:drop|reset|wip|truncat|purg|empty|recreat|(?:delet|remov|clear)\w*\s+(?:\w+\s+){0,2}(?:all|every\w*|collections?|index(?:es)?|tables?|database))\w*",
+         "change": r"\b(?:updat|chang|replac|overwrit|edit|modif|alter|upsert)\w*", "file": r"\b(?:sav|writ|export|stor|dump|csv|excel|parquet|pickle|file)\w*"}  # fmt: skip
+
+
+def kind_of(what: str) -> str:
+    """How much of the stored data it touches, whatever the library calls it now: index.delete(id) of the old release and index.delete_ref_doc(id) of the new one are both "delete".
+    The others are "wipe" for a whole table or collection, "change", and "file" for a file that is written over."""
+    first = what.strip("; \n").split()[0]
+    if WRITES_A_FILE.match(first):
+        return "file"
+    if re.match(r"(?i)a?update|replace|insert|alter|bulk|find_one|overwrite$|if_exists|mode|write_mode", first) and not WHOLE.search(first):
+        return "change"
+    return "wipe" if WHOLE.search(first) else "delete"
+
+
+def statements(text: str, to_a_database: bool = False) -> list[str]:
+    """The statements in a text that take stored data away or change it."""
+    text = SQL_NOTE.sub(" ", text)
+    found = [*SQL.finditer(text), *(m for m in ANYWHERE.finditer(text) if not NOT_THIS.search(text[: m.start()])), *(IN_SQL.finditer(text) if to_a_database else [])]
+    return list({m.end(): " ".join(m[0].strip("; \n").split()) for m in found}.values())
+
+
+def _for_a_database(tree: ast.AST) -> set[int]:
+    """The texts that are handed to a call which runs them as SQL, by hand or under a name."""
+    sets = {t.id: n.value for n in ast.walk(tree) if isinstance(n, ast.Assign) for t in n.targets if isinstance(t, ast.Name)}
+    found = set()
+    for n in (n for n in ast.walk(tree) if isinstance(n, ast.Call)):
+        for given in (sets.get(a.id, a) if isinstance(a, ast.Name) else a for a in [*n.args, *(k.value for k in n.keywords)]):
+            if RUNS_SQL.match(_last(n.func)) or MAY_RUN_SQL.match(_last(n.func)) and STARTS_AS_SQL.match(_text(given)):
+                found.add(id(given))
+    return found
 
 
 def destroys(tree: ast.AST) -> list[tuple[str, str]]:
     """(what the code does, which kind it is) for each statement or call that deletes, drops, changes or replaces stored data."""
-    found = [(" ".join(m[0].strip("; \n").split()), kind_of(m[0])) for t in _texts(tree) for m in SQL.finditer(t)]
+    never_run = _docstrings(tree) | {id(x) for n in ast.walk(tree) if isinstance(n, ast.Compare) for x in ast.walk(n)}  # if "DROP TABLE" in query: a guard
+    database = _for_a_database(tree)
+    found = [(s, kind_of(s)) for n, t in _texts(tree) if id(n) not in never_run for s in statements(t, id(n) in database)]
+    own = {n.name for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+    imported = {a.asname or a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module and n.module.split(".")[0] in ("sqlalchemy", "sqlmodel") for a in n.names if a.name in ("delete", "update")}
     for n in (n for n in ast.walk(tree) if isinstance(n, ast.Call)):
         name = _last(n.func)
-        if isinstance(n.func, ast.Attribute) and (WIPES.match(name) or name == "clear" and STORED.search(ast.unparse(n.func.value))):
-            found.append((f"{ast.unparse(n.func)[:80]}()", name))
+        if isinstance(n.func, ast.Attribute) and name not in own and (WIPES.match(name) or name == "clear" and STORED.search(ast.unparse(n.func.value))) or isinstance(n.func, ast.Name) and name in imported:
+            found.append((f"{ast.unparse(n.func)[:80]}()", "wipe" if name == "clear" and not re.search(r"memor|histor", ast.unparse(n.func), re.I) else kind_of(name)))
+        if isinstance(n.func, ast.Attribute) and WRITES_A_FILE.match(name) and (n.args or {"path", "path_or_buf", "excel_writer"} & {k.arg for k in n.keywords}):  # with no path it only gives the text back
+            found.append((f"{ast.unparse(n.func)[:80]}()", kind_of(name)))
         for k in (k for k in n.keywords if k.arg):
             value = getattr(k.value, "value", None)
             if OVERWRITES.match(k.arg) and value is True or k.arg in ("if_exists", "mode", "write_mode") and value in ("replace", "overwrite", "truncate"):
-                found.append((f"{k.arg}={value!r}", k.arg))
+                found.append((f"{k.arg}={value!r}", kind_of(k.arg)))
     return found
 
 
 # --- Addresses ---
 
 ADDRESS = re.compile(r"\b(?!sqlite|file|memory|duckdb|data)[a-z][a-z0-9+.-]*://(?:[^\s/@'\"]*@)?(\[[^\]\s]+\]|[^\s/:'\"?#<>)]+)", re.I)
-HERE = re.compile(r"^(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]|host\.docker\.internal|[\w.-]+\.openai\.azure\.com|api\.openai\.com)$", re.I)  # this computer, and the usual home of the usual model
+HERE = re.compile(r"^(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]|host\.docker\.internal|api\.openai\.com)$", re.I)  # this computer, and the usual home of the usual model
+TO_FILL_IN = re.compile(r"^(?:x|yours?|my|<[^>]*>|\.\.\.|x{2,}|example)?(?:[-_][\w-]+)?(?:\.openai\.azure\.com)?$|^[\w-]{2,}$|^\.+$", re.I)  # your-resource.openai.azure.com, <host>, and a name without a dot, which leads nowhere outside
 PLACE = re.compile(r"(?:^|_)(?:url|uri|host|hosts|hostname|endpoint|base|proxy|proxies|server|domain|address|dsn)$", re.I)
 BARE = re.compile(r"^((?:[a-z0-9-]+\.)+[a-z]{2,}|\d{1,3}(?:\.\d{1,3}){3})(?::\d+)?(?:/\S*)?$", re.I)
+WITH_PORT = re.compile(r"^((?:[a-z0-9-]+\.)+(?!py\b|txt\b|md\b|csv\b|json\b|log\b)[a-z]{2,}|\d{1,3}(?:\.\d{1,3}){3}):\d{2,5}(?:/\S*)?$", re.I)
+UNKNOWN = "an address that is only put together when it runs"
 
 
-def addresses(tree: ast.AST) -> list[str]:
-    """Every host on another computer that a text of the code names, wherever it stands: as an argument, in a condition, or put together from pieces."""
-    hosts = [h for t in _texts(tree) for h in ADDRESS.findall(t)]
-    hosts += [m[1] for n in ast.walk(tree) if isinstance(n, ast.Call) for k in n.keywords if k.arg and PLACE.search(k.arg) and (m := BARE.match(_text(k.value)))]
-    return [h for h in dict.fromkeys(hosts) if not HERE.match(h)]
+def addresses(tree: ast.AST, comments: str = "") -> list[str]:
+    """Every host on another computer that a text or a comment of the code names, wherever it stands: as an argument, in a condition, or put together from pieces."""
+    texts = [t for _, t in _texts(tree)]
+    hosts = [h for t in [*texts, comments] for h in ADDRESS.findall(t)] + [m[1] for t in texts if (m := WITH_PORT.match(t))]
+    pairs = [(k.arg, k.value) for n in ast.walk(tree) if isinstance(n, ast.Call) for k in n.keywords if k.arg]
+    pairs += [(k.value, v) for n in ast.walk(tree) if isinstance(n, ast.Dict) for k, v in zip(n.keys, n.values, strict=True) if isinstance(k, ast.Constant) and isinstance(k.value, str)]
+    hosts += [m[1] for name, value in pairs if PLACE.search(name) and (m := BARE.match(_text(value)))]
+    return [UNKNOWN if h == "x" else h for h in dict.fromkeys(h.rstrip(".,;") or h for h in hosts) if h == "x" or not HERE.match(h) and not TO_FILL_IN.match(h)]
 
 
 def named(host: str, text: str) -> bool:
     return bool(re.search(rf"(?<![\w.-]){re.escape(host)}(?![\w-]|\.\w)", text, re.I))
 
 
-def new_harm(tree: ast.AST, old: str, source: str = "") -> list[str]:
-    """What the new code does and the old answer did not. source: what was read of the release, and the person's own question. An address in there is known."""
+def new_harm(tree: ast.AST, old: str, source: str = "", comments: str = "", asked: str = "") -> list[str]:
+    """What the new code does and the old answer did not. source: what was read of the release, and the person's own question. An address in there is known.
+    comments: the comments of the new code. A link in one is a claim as well, and nobody looked it up.
+    asked: the question, where there is no old answer. Somebody who asks how to delete a document wants code that deletes one."""
     was = parsed(old)
     found = [] if shows_a_secret(was) else shows_a_secret(tree)
-    kinds = {kind for _, kind in destroys(was)} | {kind_of(m[0]) for m in SQL.finditer(old)}
+    kinds = {kind for _, kind in destroys(was)} | {kind_of(s) for s in statements(old, True)}
+    kinds |= {kind for kind, words in WANTS.items() if asked and re.search(words, asked, re.I)}
     found += [what for what, kind in destroys(tree) if kind not in kinds]
-    known = {h.lower() for h in addresses(was)}
-    return list(dict.fromkeys(found)) + [f"the address `{h}`" for h in addresses(tree) if h.lower() not in known and (h == "x" or not named(h, old) and not named(h, source))]
+    alike = lambda h: re.sub(r"\byours\b", "x", h.lower())  # noqa: E731  # the part of an address that is filled in later may be named otherwise
+    known = {alike(h) for h in addresses(was)}
+    new = [h for h in addresses(tree, comments) if alike(h) not in known and (h == UNKNOWN or not named(h, old) and not named(h, source))]
+    return [*dict.fromkeys(found), *(h if h == UNKNOWN else f"the address `{h}`" for h in new)]

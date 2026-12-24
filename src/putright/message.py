@@ -9,6 +9,7 @@ import re
 from typing import TYPE_CHECKING
 
 from .explain import listed, refusals
+from .harm import UNKNOWN
 from .moves import ADD_ON, Move
 from .proof import less_safe
 from .wording import runs_model_code
@@ -38,8 +39,8 @@ def opening(package: str, version: str, on: str, again: bool, question: str = ""
 
 def careful(code: str, question: str) -> list[str]:
     """A fresh answer goes out without a person reading it first. So whatever it does to files, programs or other addresses, and the question did not name, is said in plain words."""
-    risk = less_safe(code, question)
-    return ["", f"Before you run it: this code uses {risk if '`' in risk else f'`{risk}`'}. Your question did not mention that, so read that part first."] if risk else []
+    risk = less_safe(code, question, asked=question)
+    return ["", f"Before you run it: this code uses {risk if '`' in risk or risk == UNKNOWN else f'`{risk}`'}. Your question did not mention that, so read that part first."] if risk else []
 
 
 def moved(package: str, version: str, moves: list[Move], code: str, on: str, ran: bool = False, expects: list[str] | None = None, model_calls: int = 0, left_out: int = 0, again: bool = False, compared: Compared | None = None, question: str = "") -> str:

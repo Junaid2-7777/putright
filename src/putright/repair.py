@@ -64,10 +64,10 @@ Keep what is theirs: the model provider and model name, server address, temperat
 in `lost` that it is gone and what to do instead. Never send code that is riskier than the old answer, such as running commands or
 model-written code without the limits it had. Return CannotRepair instead.
 The program itself tells the person which names are gone, since which release, and which ones the code uses now. `explanation` is one short sentence to add to
-that: what they have to do differently. Name the class, the argument or the method. It is only sent if every name and number in it stands in the source you read with
-the tools, or in your code. Nothing about the cause of their problem, speed, memory, quality or safety, nothing about what is gone, and nothing about other versions, packages or services.
+that: what they have to do differently, such as "Pass your instructions as `system_prompt`." It is only sent if it starts with what to do and every name in it stands in your code.
+Nothing about what the library then does, the cause of their problem, speed, memory, quality or safety, nothing about what is gone, and nothing about other versions, packages or services.
 Use their own model, prompt, tools and data store as plain names. Do not rebuild them from something simpler, and do not ask for a name they never used.
-Say in `lost`, in one short sentence, what the person could do before and cannot do now. The same rules hold for it. Leave it empty if nothing was lost."""
+Say in `lost`, in one short sentence, what the person could do before and cannot do now. Every name in it has to stand in the source you read or in the old answer's imports. Leave it empty if nothing was lost."""
 
 HOW_IT_RUNS = """How your proof is run: setup + code + check, as one file, in a sealed container with the new release and no network. First a stand-in for
 OpenAI, Anthropic and Ollama models asks for each tool once and then replies "stub reply". Then the same file runs again with replies from a real model.
@@ -370,7 +370,7 @@ def build(lab: Lab, model_name: str = "", answering: bool = False) -> Agent:
         with span("proof gate", "GUARDRAIL", {"code": output.code, "setup": output.setup, "check": output.check}) as s:
             try:
                 rehearsal = Rehearsal(case.after, case.loop) if case.loop else None
-                case.proof = prove(output.code, output.setup, output.check, case.after, case.gone, case.answer, rehearse=rehearsal, said=f"{output.explanation}\n{getattr(output, 'lost', '')}", source="\n".join([case.question, *case.read]))
+                case.proof = prove(output.code, output.setup, output.check, case.after, case.gone, case.answer, rehearse=rehearsal, said=f"{output.explanation}\n{getattr(output, 'lost', '')}", source="\n".join([case.question, *case.read]), asked="" if case.answer else case.question)
                 read_the_words(case, output)
             except Rejected as why:
                 if why.failed_test and why.failed_test not in case.failed_tests:
@@ -449,7 +449,7 @@ def read_the_words(case: Case, output: Repaired | Answered) -> None:
 def put_in_words(case: Case, output: Repaired | Answered) -> list[str]:
     """Replace the agent's sentences with what the lab can vouch for, and keep of its own only what can be checked. Returns what was left out."""
     read, own = "\n".join([*case.read, output.code]), isinstance(output, Repaired)
-    kept, out = explain.sift(output.explanation, read, case.gone, 1 if own else 3)
+    kept, out = explain.sift(output.explanation, read, case.gone, 1 if own else 3, output.code if own else "")
     facts = explain.what_changed(case.gone, output.code, case.answer, case.before, case.after, case.fails)
     output.explanation = f"{facts} {kept}".strip() if own or not kept else kept
     if own:

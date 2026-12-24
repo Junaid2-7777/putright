@@ -111,8 +111,9 @@ def _reaches_out(tree: ast.Module) -> set[str]:
     return found
 
 
-def less_safe(code: str, old: str, source: str = "") -> str | None:
-    """Something risky the new code does and the old answer did not. A correction must never be more dangerous than what it corrects. source: where else an address may come from."""
+def less_safe(code: str, old: str, source: str = "", asked: str = "") -> str | None:
+    """Something risky the new code does and the old answer did not. A correction must never be more dangerous than what it corrects.
+    source: where else an address may come from. asked: the question, if this is a first answer and no old one exists."""
     tree = _tree(code, "code")
     brought = {a.name.split(".")[0] for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
     brought |= {n.module.split(".")[0] for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module and not n.level}
@@ -126,7 +127,7 @@ def less_safe(code: str, old: str, source: str = "") -> str | None:
     had = "\n".join(code_blocks(old)) or old  # its code, not its words: "code" is in almost every answer
     known = lambda r: re.search(rf"\b{re.escape(re.split(r'[=(]', r.strip('.'))[0].split('.')[-1])}\b", had)  # noqa: E731
     new = sorted(r for r in risky if not known(r))
-    new += harm.new_harm(tree, old, source)
+    new += harm.new_harm(tree, old, source, "\n".join(re.findall(r"#[^\n]*", code)), asked)
     return ", ".join(new) or None
 
 
@@ -458,13 +459,14 @@ def model_names(tree: ast.Module, old: str) -> list[str]:
 KNOWN_MODELS = {"gpt-4o", "gpt-4o-mini", "text-embedding-3-small", "text-embedding-3-large"}
 
 
-def prove(code: str, setup: str, check: str, lab: Lab, gone: list[tuple[str, str]], old: str | None = None, fresh: bool = True, rehearse: Callable[[str, dict], dict | None] | None = None, said: str = "", source: str = "") -> Proof:
+def prove(code: str, setup: str, check: str, lab: Lab, gone: list[tuple[str, str]], old: str | None = None, fresh: bool = True, rehearse: Callable[[str, dict], dict | None] | None = None, said: str = "", source: str = "", asked: str = "") -> Proof:
     """Run setup + code + check in the sealed lab and refuse every shortcut we know of.
 
     rehearse runs the same program once more with a real model's replies. The lab stays sealed: the replies are fetched outside it.
 
     said is what the message tells the person, so that a loss they are told about is not held against the repair.
     source is what was read of the release, and the question: an address that stands in there, or in the old answer, is no new one.
+    asked is the question of a first answer: it has no old one to be held against, so what the person asked for decides.
     fresh=False repeats a check that was accepted before. Rules about what may be sent do not apply then: a rule we added since must not
     make an old answer look broken by a release.
     """
@@ -490,8 +492,8 @@ def prove(code: str, setup: str, check: str, lab: Lab, gone: list[tuple[str, str
     missing = needs(code) - set(dir(builtins)) - {"__name__", "__file__", "__doc__"}
     if fresh and (nowhere := sorted(missing - bound(before) - bound(body))):
         raise Rejected(f"code uses {nowhere}, which nothing defines. If the person brings it, use a plain name for it and create a stand-in in setup.")
-    if old is not None and (risk := less_safe(code, old, source)):
-        raise Rejected(f"code uses {risk}, which the old answer did not. A correction may not be riskier than what it corrects. If the job needs it, return the case to a person.")
+    if old is not None and (risk := less_safe(code, old, source, asked)):
+        raise Rejected(f"code uses {risk}, {"which the question did not ask for. Leave it out" if asked else "which the old answer did not. A correction may not be riskier than what it corrects. If the job needs it, return the case to a person"}.")
 
     library = _imported(body, set(lab.roots))
     # Setup may import from the library too. It may not put something else behind the same name.
