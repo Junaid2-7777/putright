@@ -56,8 +56,10 @@ def ask(name: str, limit: float = 20, **given: str) -> Verdict:
         raise _pause(60, f"no reply came within {limit:g} seconds") from None
     except (httpx.HTTPError, httpx.InvalidURL, ValueError) as problem:  # the last two: an address or a key that nobody can send
         raise _pause(60, f"it could not be reached ({type(problem).__name__})") from None
-    if reply.status_code in (401, 403):
+    if reply.status_code == 401:
         raise _pause(3600, "it refused the keys")
+    if reply.status_code == 403:  # the keys, or a firewall that dislikes the words of one question. No visitor may switch this check off for an hour
+        raise _pause(60, "it refused the request, which may be because of the keys")
     if reply.status_code in (402, 429):
         raise _pause(_wait(reply), "the limit of the plan is reached")
     if reply.status_code != 200:
