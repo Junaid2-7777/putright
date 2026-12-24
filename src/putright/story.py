@@ -31,7 +31,7 @@ DAYS = {
 WHAT = {
     "page": {"line gone", "says something else"},
     "agent": {"search", "read", "look up", "list", "add", "draft", "gives up"},
-    "code": {"refused", "passed", "look again", "taken back", "disputed", "left out", "starts over", "calls", "goes on"},
+    "code": {"look up", "refused", "passed", "look again", "taken back", "disputed", "left out", "starts over", "calls", "goes on"},
     "second model": {"still says it", "no longer says it", "no objection", "objects", "no reply", "it matters", "it does not matter"},
     "Future AGI": {"grounded", "not grounded", "not asked", "rightly taken back", "still on the page"},
     "person": {"question", "note", "waiting", "approved", "declined", "needed"},
@@ -77,7 +77,7 @@ class Run:
         return next((self.start(s) for s in self.named("page agent")), None)
 
     def tools(self, pages: Pages) -> list[dict]:
-        """What the agent looked up, and what the gate said about its drafts. Of a repair the ledger tells more than that, see _of_the_agent()."""
+        """What the agent looked up, and what the gate said about its drafts. Of a repair the ledger tells more than that, see of_the_agent()."""
         out, every = [], pages.statements()
         for s in self.spans:
             given, gave, ok = str(s["attributes"].get("input.value", "")), str(s["attributes"].get("output.value", "")), s["status"]["status_code"] != "ERROR"
@@ -106,7 +106,7 @@ def load_spans(spans: list[dict]) -> dict[str, Run]:
     return {name: Run(some) for name, some in runs.items()}
 
 
-def _of_the_agent(steps: list[dict], offset: float) -> list[dict]:
+def of_the_agent(steps: list[dict], offset: float) -> list[dict]:
     """The steps that the program wrote down while the agent worked. Its clock began with the agent."""
     out = []
     for s in steps:
@@ -132,6 +132,11 @@ def _of_the_agent(steps: list[dict], offset: float) -> list[dict]:
             case "cloud check" if "no part in this answer" in about or "gave no verdict" in about:
                 out.append(step(at, "Future AGI", "not asked", about, None if ok else False))
     return out
+
+
+def looked_up(steps: list[dict]) -> list[dict]:
+    """The same for code that was put right without an agent: the program looked up by itself where each import went."""
+    return [s | {"who": "code"} for s in of_the_agent(steps, 0.0)]
 
 
 def _of_the_models(run: Run) -> list[dict]:
@@ -196,7 +201,7 @@ def steps(repair: dict, answer: dict, found: dict, pages: Pages, run: Run) -> li
     """Everything that happened to one answer, from the page that changed to the person who decides."""
     proof = json.loads(repair["proof"])
     drafts = run.drafts()
-    noted = _of_the_agent(json.loads(repair["steps"]), run.agent or run.seconds)
+    noted = of_the_agent(json.loads(repair["steps"]), run.agent or run.seconds)
     judged = [s for s in noted if s["what"] in ("passed", "refused")]
     if len(judged) == len(drafts):  # the two clocks differ by a hundredth, and a draft comes before what the gate says about it
         for draft, verdict in zip(drafts, judged, strict=True):
@@ -332,7 +337,7 @@ def one_question(store: Store, about: Library, runs: dict[str, Run], key: str) -
 
 
 def tell(store: Store, runs: dict[str, Run], about: Library, prepared: dict | None = None, code: list[dict] | None = None) -> dict:
-    """The whole story. runs: see load(). about: the service and its pages. prepared: what a visitor can press in the recording, see played.py. code: see scripts/make_demo_code.py."""
+    """The whole story. runs: see load(). about: the service and its pages. prepared: what a visitor can press in the recording, see make_demo.py. code: see scripts/make_demo_code.py."""
     recording = json.loads(store.get("recording") or "{}")
     releases = dict(list(about.releases.items())[: list(about.releases).index(store.get("release")) + 1])
     answers = {a["id"]: a | {"was": a["original_body"] or a["body"]} for a in store.rows("select * from answers order by answered, rowid")}
