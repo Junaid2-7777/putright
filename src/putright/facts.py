@@ -607,7 +607,7 @@ async def _still(question: str, part: str, how_many: int, before: list[dict], af
 async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on: str, published: str, watch=None, note: str = "", last_told: str = "", before: Pages | None = None, lessons: tuple[str, ...] = ()) -> dict:
     """The repair of one stored answer, in the form the ledger keeps. last_told: the last correction of it that reached the person. before: the pages it was right on."""
     earlier = ("told" if last_told == answer["body"] else "both") if last_told else "quiet" if answer.get("original_body") else ""
-    old, was_wrong = answer_in(answer["body"]), check.get("standing") == "already broken"
+    old, was_wrong = answer_in(answer["body"]) or answer.get("original_body") or "", check.get("standing") == "already broken"
     received = answer_in(last_told) if last_told else answer["original_body"] if earlier == "quiet" else ""
     received = "" if _flat(received) == _flat(old) else received  # what the person holds, if it is not the text we keep today
     if reason := not_english(answer["question"], old):

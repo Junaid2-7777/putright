@@ -207,6 +207,8 @@ def answer_in(body: str) -> str:
     parts = parts[: next((i for i, p in enumerate(parts) if i and p.startswith(OURS)), len(parts))]  # a letter that quotes no page ends in them as well
     if begins := TOLD.match(parts[0]):
         return begins[1] if NOT_ANY_MORE in parts[0] else "\n\n".join(p for p in parts[1:] if not p.startswith(NOTES))
+    if parts[0].startswith("On ") and NOT_ANY_MORE in parts[0]:
+        return ""  # taken back, and the old answer held nothing that we may repeat
     # Older letters. They are in the ledgers people have
     if parts[0].startswith("On ") and parts[0].endswith(("is out of date.", "is no longer borne out by the page.", "was wrong.", "does not match the page.", "was not good enough.", "about that now.", "now says more about it.", "and I am sorry.")):
         parts = [p for p in parts[1:] if not p.startswith(NOTES)]
@@ -216,5 +218,12 @@ def answer_in(body: str) -> str:
 
 
 def quotes(message: str) -> list[str]:
-    """What a message quotes from a page, in pieces: a mark in a line says that cells of a row were left out."""
-    return [x.strip() for line in message.split("\n") if line.startswith("> ") for x in line[2:].split("…") if x.strip()]
+    """What a message quotes from the page of its day, in pieces: a mark in a line says that cells of a row were left out.
+    Older letters also show what the page or the answer said before, under a line that ends in "said:"."""
+    found, before = [], False
+    for line in message.split("\n"):
+        if line.startswith("> ") and not before:
+            found += [x.strip() for x in line[2:].split("…") if x.strip()]
+        elif line.strip() and not line.startswith(">"):
+            before = line.rstrip().endswith("said:")
+    return found

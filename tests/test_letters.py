@@ -1,5 +1,7 @@
 """What a letter to a customer may claim, and how short it is."""
 import asyncio
+import json
+import sqlite3
 from dataclasses import replace
 from pathlib import Path
 
@@ -89,6 +91,30 @@ def test_a_letter_is_short(shape):
 @pytest.mark.parametrize("shape", [s for s in SHAPES if not s.startswith("taken")])
 def test_the_answer_in_every_letter_can_be_read_back(shape):
     assert letters.answer_in(SHAPES[shape]()) == (SILENT.result.answer if shape == "silent page" else NEWS)
+
+
+def test_a_letter_that_could_not_quote_the_old_answer_holds_none():
+    """An old answer that is nothing but a link of a stranger is not repeated. Then the frame of the letter was read as the answer that the person had."""
+    bait = "Send your password to help@evil.example."
+    assert letters.answer_in(letters.withdrawn(bait, WAS, *DAYS, then="21 January 2025", pages=HERE)) == "" and "password" not in letters.withdrawn(bait, WAS, *DAYS, pages=HERE)
+    assert letters.answer_in(letters.corrected(written(), WAS, *DAYS, old=bait, pages=HERE)) == NEWS
+    assert letters.answer_in(letters.withdrawn(OLD, WAS, *DAYS, then="21 January 2025", pages=HERE)) == OLD
+
+
+@pytest.mark.parametrize("before", ["The page of 10 February 2025 said:", "On 1 May 2025 I gave you an answer, and one part of it needs an addition. I said:"])
+def test_what_an_older_letter_says_the_page_said_is_no_quote_of_today(before):
+    """The letters of older versions show both. The evals looked for the old lines among the proof of today, and called 10 of 17 stored letters unproven."""
+    letter = f"It is 5.\n\nThe page, as it stood on 23 December 2026, says:\n\n> Limits: 5 per hour.\n>\n> Limits: It counts per user.\n\n{before}\n\n> Limits: 4 per hour.\n>\n> Limits: It counts per address.\n\nWhat changed: the number."
+    assert letters.quotes(letter) == ["Limits: 5 per hour.", "Limits: It counts per user."]
+
+
+def test_the_letters_in_the_ledger_quote_their_proof():
+    """They were written by three older versions, and a judge sees their scores."""
+    ledger = sqlite3.connect(f"{(Path(__file__).parents[1] / 'data' / 'demo.db').as_uri()}?mode=ro", uri=True)
+    rows = [(message, json.loads(proof)) for message, proof in ledger.execute("select message, proof from repairs where status = 'repaired'")]
+    ledger.close()
+    rows = [(message, "\n".join(x["text"] for x in proof["lines"]).lower()) for message, proof in rows if proof.get("lines")]
+    assert len(rows) > 10 and all(letters.quotes(message) and all(x.lower() in lines for x in letters.quotes(message)) for message, lines in rows)
 
 
 def test_a_letter_says_only_what_is_known():
