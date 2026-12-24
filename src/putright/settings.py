@@ -23,12 +23,13 @@ class NoKey(RuntimeError):
 
 
 def model(name: str = ""):
-    """The chat model behind both agents."""
+    """The chat model behind both agents. No private value reaches it: see mask.py."""
     import httpx
     from openai import AsyncOpenAI
     from pydantic_ai.models.openai import OpenAIChatModel
     from pydantic_ai.providers.openai import OpenAIProvider
 
+    from .mask import MaskedModel
     from .pace import PacedClient
 
     key = os.getenv("ADAPTION_API_KEY")  # no other name is tried: a key of another provider must never reach this address
@@ -37,4 +38,4 @@ def model(name: str = ""):
     for other in ("OPENAI_ORG_ID", "OPENAI_PROJECT_ID", "OPENAI_CUSTOM_HEADERS"):  # the client would add what the shell holds for OpenAI, even a key, whatever the address is
         os.environ.pop(other, None)
     client = AsyncOpenAI(api_key=key, base_url=BASE_URL, max_retries=1, http_client=PacedClient(timeout=httpx.Timeout(120)))
-    return OpenAIChatModel(name or MODEL, provider=OpenAIProvider(openai_client=client))
+    return MaskedModel(OpenAIChatModel(name or MODEL, provider=OpenAIProvider(openai_client=client)))
