@@ -393,3 +393,9 @@ def test_the_file_for_machines_names_every_page_and_day():
     assert re.findall(r"\]\((/\w*)\)", said) == ["/", "/watch", "/desk", "/record", "/connect"] and "three calls" in said
     days = {date.fromisoformat(f"{y}-{int(m):02}-{int(d):02}") for y, m, d in (v.split(".") for v in from_pages(ROOT / "data" / "pages" / "docker-hub").releases)}
     assert all(f"{d.day} {d:%B}" in said for d in days if d.year == 2025), "each day on which we hold Docker's pages"
+
+
+def test_no_name_out_of_the_program_reaches_a_reader():
+    """facts.py writes the kind of an error behind the reason. It helps whoever runs the program, and nobody who reads a page."""
+    said = "plainly('The agent stopped before it had an answer the page supports (OutputRetriesExceeded).') + plainly('it is 5 GB (Docker Pro) and 2 GB (free)')"
+    assert read("missing.html", {}, said)["value"] == "The agent stopped before it had an answer the page supports.It is 5 GB (Docker Pro) and 2 GB (free)."

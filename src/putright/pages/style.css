@@ -392,6 +392,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
 .record #beside :is(h2,p){color:var(--ink)}
 .record #pages table{max-width:1000px}
 .record #pages table:has(#releases-told){max-width:none}
+.record #releases-told td:nth-child(-n+2){white-space:nowrap}
 .record .table>p:not(.note){max-width:46em;margin-bottom:16px}
 .record .table>.cells+.legend+p{margin-top:16px}
 .record .table>.note+p{margin-top:18px}
@@ -524,6 +525,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
   .stage .his .print{font-size:23px}
 }
 @media(max-width:900px){
+  .walk.who li{grid-template-columns:minmax(0,150px) minmax(0,1fr)}.walk.who li>:nth-child(3){grid-column:2}
   .theatre{grid-template-columns:minmax(0,1fr)}
   .asked-all{display:none}
   #strokes{display:flex;padding:14px 0;border-bottom:1px solid var(--line)}
@@ -578,6 +580,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
   .record .cells{--w:18px;--h:16px;gap:3px}
   .run li summary,.run li .bar{grid-template-columns:minmax(0,1fr) 72px 44px}
   .walk.who li{grid-template-columns:minmax(0,1fr)}.walk.who li>:nth-child(3){grid-column:1}
+  .kinds{gap:0 13px;font-size:15.5px}
   .sums{grid-template-columns:minmax(0,1fr)}.sums dt{border:0;padding-bottom:0}.sums dd{padding:4px 0 16px}
   .run .used{display:none}
   .actions{gap:8px}.actions button:not(.link){flex:1 1 auto;padding-inline:12px;font-size:15.5px;text-align:center}

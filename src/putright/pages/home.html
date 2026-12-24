@@ -148,7 +148,7 @@ async function four(story) {
     if (end === 'corrected') text.append(struck(found.before, found.after, found.lines || ''), written(found.after, found.before))
     else if (end === 'confirmed') text.append(all(found.before, 'span', 'stet'))
     else if (end === 'taken back') text.append(all(found.before, 'del'))
-    else { const open = all(found.before); open.prepend(el('span', 'query')); text.append(open); if (found.why) p.append(el('span', 'why', brief(curly(found.why), 170))) }
+    else { const open = all(found.before); open.prepend(el('span', 'query')); text.append(open); if (found.why) p.append(el('span', 'why', brief(plainly(found.why), 170))) }
   }
 }
 /* One real example of each end: the one the story names, or else the first answer that ended this way and is not shown above. Short ones are read faster. */

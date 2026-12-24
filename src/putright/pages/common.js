@@ -204,7 +204,7 @@ function brief(text, most = 220) {
   return out || text.slice(0, most).replace(/[\s,;:]+\S*$/, '') + ' …'
 }
 const ended = text => /[.!?…]["”)]?$/.test(text) ? text : text + '.'
-const plainly = text => ended(curly(brief(text.replace(/^in `changed`, /, 'its note on what changed: ').replace(/^`changed` /, 'its note on what changed ').replace(/`([^`]*)`/g, '“$1”')))).replace(/^[a-z]/, c => c.toUpperCase())
+const plainly = text => ended(curly(brief(text.replace(/^in `changed`, /, 'its note on what changed: ').replace(/^`changed` /, 'its note on what changed ').replace(/`([^`]*)`/g, '“$1”').replace(/ \((?:[A-Z][a-z]+){2,}\)/g, '')))).replace(/^[a-z]/, c => c.toUpperCase())
 const LOOKS = ['search', 'read', 'look up', 'list', 'add'], NO = ['refused', 'look again', 'disputed', 'objects', 'not grounded', 'still on the page']
 /* Lookups that follow each other are one row. A draft stands before what was said about it, and knows which of its words were refused. */
 function stepsOf(list) {
