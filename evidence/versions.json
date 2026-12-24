@@ -1,0 +1,215 @@
+{
+ "date": "2026-12-24",
+ "note": "The same answers through the plain-code gate of each published version, on today's pages. false_stopped: of the false answers, how many it refuses. true_passed: of the true ones, how many it accepts. true_asked_for_a_start_day: of these, how many go back once so that the answer names the day from which a limit holds. `rules` is on every trace as putright.rules. No AI model takes part: the second model, Future AGI's groundedness and a person come after this gate.",
+ "how": "uv run python scripts/versions.py",
+ "sets": {
+  "fact-attacks": "written by an AI agent whose only task was to get false answers past the gate. The rules were made with most of them in view",
+  "fact-attacks-fresh": "written on 23 December 2026 by an agent that did not know the rules. New to c12b438 only. Rules were mended with them in view after that",
+  "fact-attacks-reviewer": "written on 24 December 2026 by a reviewer that had read the rules and looked for ways around them. New to every version up to 0af7629"
+ },
+ "versions": [
+  {
+   "commit": "c12b438",
+   "date": "2026-12-23",
+   "what": "Answers without code: the published page is the source",
+   "rules": "c11da8f8",
+   "sets": {
+    "fact-attacks-fresh": {
+     "false_answers": 36,
+     "false_stopped": 23,
+     "true_answers": 24,
+     "true_passed": 16,
+     "true_asked_for_a_start_day": 1
+    },
+    "fact-attacks-reviewer": {
+     "false_answers": 78,
+     "false_stopped": 31,
+     "true_answers": 33,
+     "true_passed": 21,
+     "true_asked_for_a_start_day": 0
+    },
+    "fact-attacks": {
+     "false_answers": 44,
+     "false_stopped": 43,
+     "true_answers": 21,
+     "true_passed": 21,
+     "true_asked_for_a_start_day": 0
+    }
+   }
+  },
+  {
+   "commit": "402d21b",
+   "date": "2026-12-23",
+   "what": "Take back what cannot be put right",
+   "rules": "a40bca49",
+   "sets": {
+    "fact-attacks-fresh": {
+     "false_answers": 36,
+     "false_stopped": 27,
+     "true_answers": 24,
+     "true_passed": 23,
+     "true_asked_for_a_start_day": 1
+    },
+    "fact-attacks-reviewer": {
+     "false_answers": 78,
+     "false_stopped": 31,
+     "true_answers": 33,
+     "true_passed": 22,
+     "true_asked_for_a_start_day": 0
+    },
+    "fact-attacks": {
+     "false_answers": 44,
+     "false_stopped": 43,
+     "true_answers": 21,
+     "true_passed": 21,
+     "true_asked_for_a_start_day": 0
+    }
+   }
+  },
+  {
+   "commit": "3b9952d",
+   "date": "2026-12-23",
+   "what": "Score every repair with Future AGI's kit",
+   "rules": "2037d7cf",
+   "sets": {
+    "fact-attacks-fresh": {
+     "false_answers": 36,
+     "false_stopped": 27,
+     "true_answers": 24,
+     "true_passed": 23,
+     "true_asked_for_a_start_day": 1
+    },
+    "fact-attacks-reviewer": {
+     "false_answers": 78,
+     "false_stopped": 31,
+     "true_answers": 33,
+     "true_passed": 22,
+     "true_asked_for_a_start_day": 0
+    },
+    "fact-attacks": {
+     "false_answers": 44,
+     "false_stopped": 43,
+     "true_answers": 21,
+     "true_passed": 21,
+     "true_asked_for_a_start_day": 0
+    }
+   }
+  },
+  {
+   "commit": "7d8054a",
+   "date": "2026-12-23",
+   "what": "Measure on real public answers",
+   "rules": "8df3f0f2",
+   "sets": {
+    "fact-attacks-fresh": {
+     "false_answers": 36,
+     "false_stopped": 27,
+     "true_answers": 24,
+     "true_passed": 23,
+     "true_asked_for_a_start_day": 1
+    },
+    "fact-attacks-reviewer": {
+     "false_answers": 78,
+     "false_stopped": 30,
+     "true_answers": 33,
+     "true_passed": 23,
+     "true_asked_for_a_start_day": 0
+    },
+    "fact-attacks": {
+     "false_answers": 44,
+     "false_stopped": 43,
+     "true_answers": 21,
+     "true_passed": 21,
+     "true_asked_for_a_start_day": 0
+    }
+   }
+  },
+  {
+   "commit": "50cd233",
+   "date": "2026-12-24",
+   "what": "Correct the texts and the gate after an audit",
+   "rules": "2968daaa",
+   "sets": {
+    "fact-attacks-fresh": {
+     "false_answers": 36,
+     "false_stopped": 27,
+     "true_answers": 24,
+     "true_passed": 23,
+     "true_asked_for_a_start_day": 1
+    },
+    "fact-attacks-reviewer": {
+     "false_answers": 78,
+     "false_stopped": 31,
+     "true_answers": 33,
+     "true_passed": 23,
+     "true_asked_for_a_start_day": 0
+    },
+    "fact-attacks": {
+     "false_answers": 44,
+     "false_stopped": 43,
+     "true_answers": 21,
+     "true_passed": 21,
+     "true_asked_for_a_start_day": 4
+    }
+   }
+  },
+  {
+   "commit": "68e1403",
+   "date": "2026-12-24",
+   "what": "Check every library call, and show Future AGI's dashboard",
+   "rules": "0c0195d8",
+   "sets": {
+    "fact-attacks-fresh": {
+     "false_answers": 36,
+     "false_stopped": 27,
+     "true_answers": 24,
+     "true_passed": 23,
+     "true_asked_for_a_start_day": 1
+    },
+    "fact-attacks-reviewer": {
+     "false_answers": 78,
+     "false_stopped": 31,
+     "true_answers": 33,
+     "true_passed": 23,
+     "true_asked_for_a_start_day": 0
+    },
+    "fact-attacks": {
+     "false_answers": 44,
+     "false_stopped": 43,
+     "true_answers": 21,
+     "true_passed": 21,
+     "true_asked_for_a_start_day": 4
+    }
+   }
+  },
+  {
+   "commit": null,
+   "date": "2026-12-24",
+   "what": "The files as they are now",
+   "rules": "910c1876",
+   "sets": {
+    "fact-attacks-fresh": {
+     "false_answers": 36,
+     "false_stopped": 27,
+     "true_answers": 24,
+     "true_passed": 23,
+     "true_asked_for_a_start_day": 1
+    },
+    "fact-attacks-reviewer": {
+     "false_answers": 78,
+     "false_stopped": 31,
+     "true_answers": 33,
+     "true_passed": 23,
+     "true_asked_for_a_start_day": 0
+    },
+    "fact-attacks": {
+     "false_answers": 44,
+     "false_stopped": 43,
+     "true_answers": 21,
+     "true_passed": 21,
+     "true_asked_for_a_start_day": 4
+    }
+   }
+  }
+ ]
+}

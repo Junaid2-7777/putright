@@ -12,12 +12,13 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from opentelemetry import trace
-from opentelemetry.sdk.trace import ReadableSpan
+from opentelemetry.sdk.trace import ReadableSpan, SpanProcessor
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor, SpanExporter, SpanExportResult
 from opentelemetry.trace import Status, StatusCode
 
 from .runs import FORK_STEP, FORK_TRACE, record
 from .settings import ROOT
+from .version import stamp
 
 KIND, INPUT, OUTPUT, SESSION = "gen_ai.span.kind", "input.value", "output.value", "session.id"
 TRACES = ROOT / ".cache" / "traces.jsonl"
@@ -40,6 +41,13 @@ class FileExporter(SpanExporter):
         return SpanExportResult.SUCCESS
 
 
+class Stamped(SpanProcessor):
+    """Every span says which version made it, also those of the model calls. In the dashboard a filter on putright.rules then sets two versions side by side."""
+
+    def on_start(self, span, parent_context=None) -> None:
+        span.set_attributes(stamp())
+
+
 def start(path: Path = TRACES) -> str:
     """Turn tracing on once. Returns where traces go."""
     global _started
@@ -57,6 +65,7 @@ def start(path: Path = TRACES) -> str:
     provider = register(project_name="putright", project_type=ProjectType.OBSERVE, set_global_tracer_provider=True, verbose=False, batch=cloud, **own)
     if cloud:
         provider.add_span_processor(SimpleSpanProcessor(FileExporter(path)))
+    provider.add_span_processor(Stamped())
     where += " and TrajectDB" if record(provider) else ""
     OpenAIInstrumentor().instrument(tracer_provider=provider)
     _started = True
