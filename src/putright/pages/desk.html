@@ -332,8 +332,8 @@ function drawPage(a, r, {facts, parts, check, detail, p, fixed, taken, again, ac
     else {
       add('Checked by plain code.', p.same_for_them ? 'Every number, unit and name was compared with the page and the question. A second model says that the change does not matter to this person.' : p.still_true ? 'Every amount in it was compared with the page. It stays as it was, and stands on new lines.' : 'Every number, unit and name was compared with the page and the question.')
       add('Second opinion.', m ? (m.supported ? 'Another AI model finds it supported by the page.' : `Another AI model objects: ${m.problem}`) : 'None. The second model did not answer, so read this one closely.')
-      if (p.evals) add('Scores.', ...evals(p.evals))
     }
+    if (p.evals) add('Scores.', ...evals(p.evals))
     parts.push(galley([el('h3', '', heading(r, sent)), box, ...change(r, box, waits, 18, 'Change any words you like. The numbers and the quoted lines have to stay.')], [...(waits ? [el('p', '', verdict), el('p', '', reasons)] : []), checks]))
     if (waits) parts.push(...(r.blocked ? [] : careful(p, r)), decide(r, sent))
   }

@@ -167,6 +167,14 @@ def test_scores_of_different_judges_are_never_added_up(demo):
     assert "Future AGI: 0 of 1 passed. Groundedness gave 0.0: The page says 200. Putright's own checks: 0 of 1 passed. Second opinion gave 0.5: A condition is missing." in said
 
 
+def test_a_doubt_about_taking_an_answer_back_is_shown_before_the_decision(demo):
+    r = of(demo, "visitor-17")
+    assert "Scores." not in on_the_desk(demo, r["answer"])["panel"]
+    scores = [{"name": "rightly_taken_back", "by": "Future AGI", "score": 0, "why": "Future AGI finds the old answer on the page of today, so look before you send this."}]
+    demo.app.state.store.write("update repairs set proof=json_set(proof, '$.evals', json(?)) where id=?", json.dumps(scores), r["id"])
+    assert "Future AGI: 0 of 1 passed. Rightly taken back gave 0.0: Future AGI finds the old answer on the page of today, so look before you send this." in on_the_desk(demo, r["answer"])["panel"]
+
+
 def test_only_a_link_that_is_not_ours_gets_a_warning(demo):
     r = of(demo, "visitor-17")
     said = on_the_desk(demo, r["answer"])["panel"]
