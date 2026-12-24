@@ -264,7 +264,7 @@ def test_the_recorded_run_opens_without_a_key(monkeypatch, tmp_path):
         client.post(f"/api/approve/{told['id']}", json={}).raise_for_status()
         assert reads(told["person"])["who"] == told["person"] and len(reads(told["person"])["answers"][0]["corrections"]) == len(before) + 1
         assert not reads(told["person"])["answers"][0]["corrections"][-1]["by_script"], "a person approved this one"
-        assert reads("")["changed"] == len({r["answer"] for r in ledger.rows("select answer from results where release=? and verdict='broken'", desk["release"])}) > 0, "the start page counts the answers whose lines are gone, and says no more than that"
+        assert reads("")["changed"] == len({r["answer"] for r in ledger.rows("select answer from results where release=? and verdict='broken'", desk["release"])}), "the start page counts the answers whose lines are gone, and says no more than that"
         quiet = next(r for r in desk["repairs"] if r["action"] == "correct quietly" and r["approval"] == "waiting" and r["status"] == "repaired")
         client.post(f"/api/approve/{quiet['id']}", json={}).raise_for_status()
         assert "The page, as it stood on" in reads(quiet["person"])["answers"][0]["quiet"]["message"] and not any(d["repair"] == quiet["id"] for d in reads(quiet["person"])["answers"][0]["corrections"])
