@@ -120,7 +120,7 @@ async def main() -> None:
     ledgers[0].parent.mkdir(parents=True, exist_ok=True)
     out, about = measuring.result_file(given, OUT), measuring.made_with(given) | {"command": measuring.command("measure_real")}
     if given.step != "score":
-        measuring.announce(requests(given.step, ledgers), f"{given.step}, {given.repeat} times")
+        measuring.announce(requests(given.step, ledgers), f"{given.step}, {measuring.times(given.repeat)}")
     runs = [await one_run(given.step, ledger) for ledger in ledgers]
     if given.repeat > 1:
         spread = {name: measuring.spread([r["counts"].get(name, 0) for r in runs]) for name in sorted({k for r in runs for k in r["counts"] if k.startswith("result: ")})}

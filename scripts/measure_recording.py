@@ -27,6 +27,7 @@ import measuring
 from putright import store as ledgers
 from putright.letters import answer_in
 from putright.libraries import LIBRARIES
+from putright.store import how_many
 
 ROOT = Path(__file__).resolve().parents[1]
 RECORDING, TRACES = ROOT / "data" / "demo.db", ROOT / "data" / "demo-traces.jsonl"
@@ -47,11 +48,13 @@ def rows(ledger: Path, words: str) -> list[dict]:
 
 
 def rounds(recording: Path = RECORDING) -> list[tuple[str, str, bool]]:
-    """Each version of the pages that the recording met, its day, and whether its script approved what waited then. All of it is read from the recording, so a new one needs no change here."""
+    """Each version of the pages that the recording met, the day on which it worked on it, and whether its script approved what waited then.
+    All of it is read from the recording, so a new one needs no change here."""
     last = rows(recording, "select value from settings where key='release'")[0]["value"]
     approved = {r["after_release"] for r in rows(recording, "select * from repairs where approval='approved'") if r.get("decided_by", ledgers.SCRIPT) == ledgers.SCRIPT}  # an older recording does not say who approved
-    every = LIBRARIES["demo"].releases
-    return [(version, day, version in approved) for version, day in list(every.items())[: list(every).index(last) + 1]]
+    events, every = rows(recording, "select at, kind, text from events order by id"), list(LIBRARIES["demo"].releases)
+    came = {e["text"]: e["at"][:10] for e in events if e["kind"] == "release"}
+    return [(version, came.get(f"Release {version} arrived.", events[0]["at"][:10]), version in approved) for version in every[: every.index(last) + 1]]
 
 
 # What became of an answer
@@ -205,7 +208,7 @@ def main() -> None:
     todo = [f for f in folders if not (f / "ends.json").exists()]
     if len(todo) < len(folders):
         print(f"{len(folders) - len(todo)} of {len(folders)} runs are there already, from this commit and with these rules.")
-    measuring.announce(len(todo) * requests_of_the_recording(), f"{len(todo)} runs over {len(rounds())} versions of the pages")
+    measuring.announce(len(todo) * requests_of_the_recording(), f"{how_many(len(todo), 'run')} over {len(rounds())} versions of the pages")
     for folder in todo:
         folder.mkdir(parents=True, exist_ok=True)
         print(folder.name, flush=True)

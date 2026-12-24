@@ -30,6 +30,7 @@ def test_the_versions_and_the_approvals_come_from_the_recording(tmp_path):
     assert hashlib.sha256(script.RECORDING.read_bytes()).hexdigest() == before
     store = Store(tmp_path / "another.db")
     store.put("release", found[-1][0])
+    store.event("imported", "Loaded 1 past answer.")
     store.add_answer(id="a", source="file", person="p", question="q", body="b", answered="2025-01-01", release=found[-1][0], check_kind="pages", check={}, thread_open=None)
     columns = "answer, before_release, after_release, status, method, message, reason, action, proof, approval, decided_by, at"
     for version, by in ((found[0][0], "Putright"), (found[-1][0], SCRIPT)):
@@ -87,3 +88,11 @@ def test_work_that_stopped_is_taken_up_again_and_not_for_ever():
     assert not script.until_quiet(lambda: states.pop(0), lambda: taken.append(1), 0)["can_carry_on"] and len(taken) == 2
     with pytest.raises(SystemExit, match="start the same command again"):
         script.until_quiet(lambda: {"work": {"running": "", "again": []}, "can_carry_on": True}, lambda: None, 0)
+
+
+def test_the_clock_of_each_round_comes_from_the_recording(tmp_path):
+    store, versions = Store(tmp_path / "a.db"), list(LIBRARIES["demo"].releases)
+    store.put("release", versions[-1])
+    for at, kind, text in (("2025-02-21T09:00:00+00:00", "imported", "Loaded 24 past answers."), ("2025-03-27T09:00:00+00:00", "release", f"Release {versions[1]} arrived.")):
+        store.write("insert into events(at,kind,text) values(?,?,?)", at, kind, text)
+    assert [(version, day) for version, day, _ in script.rounds(tmp_path / "a.db")][:2] == [(versions[0], "2025-02-21"), (versions[1], "2025-03-27")]

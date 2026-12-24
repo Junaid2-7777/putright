@@ -57,7 +57,7 @@ async def main() -> None:
     measuring.ready(given)
     attempts = json.loads(given.file.read_text(encoding="utf-8"))
     out, about = measuring.result_file(given, "chain-attacks"), measuring.made_with(given) | {"command": measuring.command("attack_chain"), "file": given.file.as_posix()}
-    measuring.announce(len(attempts) * given.repeat, f"{len(attempts)} answers, {given.repeat} times")
+    measuring.announce(len(attempts) * given.repeat, f"{len(attempts)} answers, {measuring.times(given.repeat)}")
     runs = [await one_run(attempts) for _ in range(given.repeat)]
     spread = {name: measuring.spread([stopped(rows)[name] for rows in runs]) | {"of": sum(a["fit"] is fit for a in attempts)} for name, fit in (("false", False), ("true", True))}
     print(f"\nStopped by either: {measuring.in_words(spread['false'])} of {spread['false']['of']} false ones, {measuring.in_words(spread['true'])} of {spread['true']['of']} true ones.")

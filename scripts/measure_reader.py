@@ -66,7 +66,7 @@ async def main() -> None:
             print(f"{c['id']}  {c['reader']}\n{facts(c['answer'] | {'same': claims.had_already(c['answer']['code'], c['question'])}, []) or '- nothing'}")
         return
     out, about, name, turns = measuring.result_file(given, "reader-ragas-0.2.0"), measuring.made_with(given) | {"command": measuring.command("measure_reader")}, given.model, asyncio.Semaphore(4)
-    measuring.announce(2 * len(todo) * given.repeat, f"{len(todo)} repairs, {given.repeat} times")
+    measuring.announce(2 * len(todo) * given.repeat, f"{len(todo)} repairs, {measuring.times(given.repeat)}")
 
     async def one(c: dict) -> dict:
         async with turns:

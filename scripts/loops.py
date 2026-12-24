@@ -168,7 +168,7 @@ def main() -> None:
         ask.error(f"There is no stored version {stored}. There are {', '.join(sorted(p.name for p in PAGES.iterdir() if p.is_dir()))}.")
     out, about, found = measuring.result_file(given, "loops"), measuring.made_with(given), []
     todo = [QUESTIONS[(given.first - 1 + n) % len(QUESTIONS)] for n in range(given.loops)] * given.repeat
-    measuring.announce(REQUESTS * len(todo), f"{len(todo)} loops")
+    measuring.announce(REQUESTS * len(todo), f"{len(todo)} loop{'s' if len(todo) > 1 else ''}")
     if given.loops > len(QUESTIONS):
         print(f"There are {len(QUESTIONS)} pairs of questions, so some are asked twice.")
     for n, (asked, not_there) in enumerate(todo, 1):

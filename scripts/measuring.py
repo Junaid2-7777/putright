@@ -71,6 +71,10 @@ def minutes(calls: float) -> tuple[int, int]:
     return tuple(max(1, round(calls / rate)) for rate in (max(fastest(), SLOWEST), SLOWEST))
 
 
+def times(count: int) -> str:
+    return "once" if count == 1 else f"{count} times"
+
+
 def announce(calls: float, what: str) -> None:
     """Printed before the start, so that whoever starts it can still choose a smaller part."""
     least, most = minutes(calls)

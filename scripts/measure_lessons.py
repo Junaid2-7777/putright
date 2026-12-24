@@ -191,7 +191,7 @@ async def main() -> None:
     measuring.ready(given)
     chosen, turns = given.parts or list(PARTS), asyncio.Semaphore(4)
     out, about = measuring.result_file(given, "lessons"), measuring.made_with(given) | {"command": measuring.command("measure_lessons")}
-    measuring.announce(sum(PARTS[p][1] * PARTS[p][2] for p in chosen) * 2 * given.repeat, f"{' and '.join(f'{PARTS[p][1]} {p}' for p in chosen)}, without and with earlier decisions, {given.repeat} times")
+    measuring.announce(sum(PARTS[p][1] * PARTS[p][2] for p in chosen) * 2 * given.repeat, f"{' and '.join(f'{PARTS[p][1]} {p}' for p in chosen)}, without and with earlier decisions, {measuring.times(given.repeat)}")
     result, each = {}, {}
     for part in chosen:
         runs = []

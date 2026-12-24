@@ -94,7 +94,7 @@ async def main() -> None:
     measuring.ready(given)
     out, about = measuring.result_file(given, f"pages-{given.service}"), measuring.made_with(given) | {"command": measuring.command("measure_pages")}
     changes = sum(step["is"] != "untouched" for q in todo for step in q.get("then", []))
-    measuring.announce(given.repeat * (len(todo) * measuring.EACH["question"] + changes * measuring.EACH["repair"]), f"{len(todo)} questions, {given.repeat} times")
+    measuring.announce(given.repeat * (len(todo) * measuring.EACH["question"] + changes * measuring.EACH["repair"]), f"{len(todo)} questions, {measuring.times(given.repeat)}")
     ledgers = measuring.REHEARSALS if given.stand_in else Path(".cache")
     ledgers.mkdir(parents=True, exist_ok=True)
     measuring.traces_here(ledgers / f"pages-{given.service}-traces.jsonl")

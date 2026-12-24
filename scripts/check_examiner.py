@@ -42,7 +42,7 @@ async def main() -> None:
     labels, threads = [v for v in json.loads(given.verdicts.read_text(encoding="utf-8")) if v["verdict"] in ("FIT", "WEAK", "UNFIT")], public_threads()
     cases, slots = [case(v, threads) for v in labels], asyncio.Semaphore(6)
     names = [model if run == 1 else f"{model}, run {run}" for run in range(1, given.repeat + 1) for model in given.models]
-    measuring.announce(2 * len(cases) * len(names), f"{len(cases)} repairs, {len(names)} times")
+    measuring.announce(2 * len(cases) * len(names), f"{len(cases)} repairs, {measuring.times(len(names))}")
     kept = (measuring.REHEARSALS if given.stand_in else Path(".cache/runs")) / "examiner.json"
     kept.parent.mkdir(parents=True, exist_ok=True)
     done = json.loads(kept.read_text(encoding="utf-8")) if kept.exists() else {}

@@ -85,7 +85,7 @@ async def main() -> None:
     out, about = measuring.result_file(given, f"past-{given.service}"), measuring.made_with(given) | {"command": measuring.command("measure_past")}
     many = len(read(PAGES / given.service / "past-answers.csv"))
     # Almost every answer gets one repair in the whole run: it was wrong from the start, or the new page breaks it
-    measuring.announce(given.repeat * many * (measuring.EACH["reading"] + measuring.EACH["repair"]), f"{many} past answers, {given.repeat} times")
+    measuring.announce(given.repeat * many * (measuring.EACH["reading"] + measuring.EACH["repair"]), f"{many} past answers, {measuring.times(given.repeat)}")
     ledgers = measuring.REHEARSALS if given.stand_in else Path(".cache")
     ledgers.mkdir(parents=True, exist_ok=True)
     runs = [await one_run(given.service, ledgers / f"past-{given.service}-{n + 1}.db") for n in range(given.repeat)]
