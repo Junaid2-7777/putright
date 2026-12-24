@@ -20,11 +20,13 @@ OVERTAKEN = "overtaken"  # a repair that nobody had decided on when a newer vers
 CHANGES = ("body", "release", "status", "check_kind", "check_data", "original_body", "original_release")  # what an approval changes in an answer
 
 # round: 1, and one more each time a person writes an answer of their own after a decision about the same version
+# same_as: the repair this one is a copy of, for another person who had got the same answer. alike: a key of all that it was made from
 REPAIRS = """
   id integer primary key, answer text not null references answers(id), before_release text not null, after_release text not null,
   method text not null, status text not null, code text not null default '', message text not null default '', reason text not null default '',
   proof text not null default '{}', steps text not null default '[]', action text not null default '', action_reason text not null default '',
-  approval text not null default 'waiting', at text not null, round integer not null default 1, unique(answer, after_release, round)"""
+  approval text not null default 'waiting', at text not null, round integer not null default 1,
+  same_as integer, alike text not null default '', unique(answer, after_release, round)"""
 SCHEMA = f"""
 create table if not exists answers(
   id text primary key, source text not null, person text not null, question text not null, body text not null, answered text not null,
@@ -40,7 +42,13 @@ create table if not exists settings(key text primary key, value text not null);
 create table if not exists questions(
   id text primary key, kind text not null default 'question', person text not null, question text not null, asked text not null, version text not null, why text not null default '', reason text not null default '',
   said text not null default '', steps text not null default '[]', state text not null default 'working', reply text, replied text, answer text, repair integer);
+create table if not exists readings(key text primary key, answer text not null, found text not null);
 create table if not exists before_approval(repair integer primary key references repairs(id), kept text not null);
+"""
+INDEXES = """
+create index if not exists results_answer on results(answer, release);
+create index if not exists repairs_same_as on repairs(same_as);
+create index if not exists repairs_alike on repairs(alike) where alike!='';
 """
 
 
@@ -85,6 +93,11 @@ class Store:
                 self.db.execute("update deliveries set collected=''")  # nobody wrote down whether these were
         if "round" not in {c["name"] for c in self.db.execute("pragma table_info(repairs)")}:
             self._allow_a_second_round()
+        if "same_as" not in {c["name"] for c in self.db.execute("pragma table_info(repairs)")}:
+            with self.db:
+                self.db.execute("alter table repairs add column same_as integer")
+                self.db.execute("alter table repairs add column alike text not null default ''")
+        self.db.executescript(INDEXES)  # after the columns of an old ledger are there
         if "send" not in {c["name"] for c in self.db.execute("pragma table_info(deliveries)")}:
             with self.db:
                 self.db.execute("alter table deliveries add column send integer not null default 1")
@@ -129,64 +142,90 @@ class Store:
                    id, source, person, question, body, answered, release, check_kind, json.dumps(check), int(bool(thread_open)), url, status, closed, int(thread_open is not None))  # fmt: skip
 
     def approve(self, repair: int, message: str | None = None) -> dict:
-        """The only way anything reaches a person or a bot. One delivery per repair, however often the button is pressed. send says whether a person gets the letter, or only the bot learns of it."""
+        return self.approve_all([(repair, message)])[0]
+
+    def approve_all(self, letters: list[tuple[int, str | None]]) -> list[dict]:
+        """One decision about a repair and its twins, each with the words of its own letter, or None if nobody changed them. All of it happens, or nothing."""
         with self.lock, self.db:
-            row = self.db.execute("select r.*, a.person, a.source, a.stays_on_old, a.release as now_on, a.original_body is not null as mended from repairs r join answers a on a.id=r.answer where r.id=?", (repair,)).fetchone()
-            if row is None:
-                raise KeyError(repair)
-            if row["status"] not in ("repaired", "taken back"):
-                raise ValueError("only a proven repair can be approved, or taking the answer back")
-            if row["approval"] == OVERTAKEN:
-                raise ValueError("A newer version came before anybody decided on this one, and the answer was tested again on it")
-            if row["approval"] == "waiting" and (why := overtaken(row)):
+            done = [self._approve(repair, message) for repair, message in letters]
+            if said := [(r["answer"], text) for r, text in done if text]:
+                many = f" It holds for {len(said)} answers with the same words." if len(said) > 1 else ""
+                self.db.execute("insert into events(at,kind,answer,text) values(?,?,?,?)", (now(), "approved", *(said[0][0], said[0][1] + many)))
+            return [r for r, _ in done]
+
+    def _approve(self, repair: int, message: str | None) -> tuple[dict, str]:
+        """The only way anything reaches a person or a bot. One delivery per repair, however often the button is pressed. send says whether a person gets the letter, or only the bot learns of it.
+        Returns the repair, and what to write down about it. Nothing if it was decided before."""
+        row = self.db.execute("select r.*, a.person, a.source, a.stays_on_old, a.release as now_on, a.original_body is not null as mended from repairs r join answers a on a.id=r.answer where r.id=?", (repair,)).fetchone()
+        if row is None:
+            raise KeyError(repair)
+        if row["status"] not in ("repaired", "taken back"):
+            raise ValueError("only a proven repair can be approved, or taking the answer back")
+        if row["approval"] == OVERTAKEN:
+            raise ValueError("A newer version came before anybody decided on this one, and the answer was tested again on it")
+        if row["approval"] == "waiting" and (why := overtaken(row)):
+            raise ValueError(why)
+        if row["approval"] != "waiting":
+            return dict(row), ""
+        proof, text = json.loads(row["proof"]), (message if message is not None else row["message"]).replace("\r\n", "\n")
+        edited = text != row["message"].replace("\r\n", "\n")
+        if row["code"] not in text:
+            raise ValueError(f"The wording may be changed, but the {'lines from the page must stay exactly as they were published' if 'lines' in proof else 'code must stay exactly as it was proven'}.")
+        if edited and "lines" in proof:
+            if why := moved(row["message"], text):
                 raise ValueError(why)
-            if row["approval"] != "waiting":
-                return dict(row)
-            proof, text = json.loads(row["proof"]), (message if message is not None else row["message"]).replace("\r\n", "\n")
-            edited = text != row["message"].replace("\r\n", "\n")
-            if row["code"] not in text:
-                raise ValueError(f"The wording may be changed, but the {'lines from the page must stay exactly as they were published' if 'lines' in proof else 'code must stay exactly as it was proven'}.")
-            if edited and "lines" in proof:
-                if why := moved(row["message"], text):
-                    raise ValueError(why)
-            if edited:
-                text, proof["edited"] = signed(text), True
-            stood = dict(self.db.execute(f"select {', '.join(CHANGES)} from answers where id=?", (row["answer"],)).fetchone())
-            self.db.execute("insert or replace into before_approval values(?,?)", (repair, json.dumps({"answer": stood, "repair": {k: row[k] for k in ("message", "proof", "action", "action_reason")}})))
-            self.db.execute("update repairs set approval='approved', message=?, proof=? where id=?", (text, json.dumps(proof), repair))
-            self.db.execute("update answers set status='corrected', original_body=coalesce(original_body, body), original_release=coalesce(original_release, release), body=?, release=? where id=?", (text, row["after_release"], row["answer"]))
-            # The proof becomes the answer's new check, so the next release tests the correction and not the answer it replaced.
-            if "check" in proof:
-                self.db.execute("update answers set check_kind='proof', check_data=? where id=?", (json.dumps({"code": row["code"], "setup": proof["setup"], "check": proof["check"], "added": proof.get("added") or []}), row["answer"]))
-            elif "lines" in proof:
-                self.db.execute("update answers set check_kind='pages', check_data=? where id=?", (json.dumps({"lines": proof.get("watched", proof["lines"])} | {k: proof[k] for k in ("taken_back", "parts", "unchecked", "standing", "by_hand", "by_person") if proof.get(k)} | ({"why": ""} if proof.get("by_person") else {})), row["answer"]))
-            elif "imports" in proof:
-                self.db.execute("update answers set check_kind='imports', check_data=? where id=?", (json.dumps({"imports": proof["imports"]} | ({"by_person": True} if proof.get("by_person") else {})), row["answer"]))
-            if row["action"] == "tell" and row["source"] != "history" and row["stays_on_old"]:  # they said so after this was written
-                self.db.execute("update repairs set action=?, action_reason=? where id=?", (QUIET, STAYS, repair))
-            elif row["source"] == "file" or row["action"] == "tell" and row["source"] != "history":
-                self.db.execute("insert or ignore into deliveries(repair,person,message,sent,send) values(?,?,?,?,?)", (repair, row["person"], text, now(), int(row["action"] == "tell")))
-            self.db.execute("insert into events(at,kind,answer,text) values(?,?,?,?)", (now(), "approved", row["answer"], "A person approved taking an answer back." if row["status"] == "taken back" else "A person confirmed an answer." if proof.get("still_true") else "A person approved the correction."))
-            return dict(self.db.execute("select * from repairs where id=?", (repair,)).fetchone())
+        if edited:
+            text, proof["edited"] = signed(text), True
+        stood = dict(self.db.execute(f"select {', '.join(CHANGES)} from answers where id=?", (row["answer"],)).fetchone())
+        self.db.execute("insert or replace into before_approval values(?,?)", (repair, json.dumps({"answer": stood, "repair": {k: row[k] for k in ("message", "proof", "action", "action_reason")}})))
+        self.db.execute("update repairs set approval='approved', message=?, proof=? where id=?", (text, json.dumps(proof), repair))
+        self.db.execute("update answers set status='corrected', original_body=coalesce(original_body, body), original_release=coalesce(original_release, release), body=?, release=? where id=?", (text, row["after_release"], row["answer"]))
+        # The proof becomes the answer's new check, so the next release tests the correction and not the answer it replaced.
+        if "check" in proof:
+            self.db.execute("update answers set check_kind='proof', check_data=? where id=?", (json.dumps({"code": row["code"], "setup": proof["setup"], "check": proof["check"], "added": proof.get("added") or []}), row["answer"]))
+        elif "lines" in proof:
+            self.db.execute("update answers set check_kind='pages', check_data=? where id=?", (json.dumps({"lines": proof.get("watched", proof["lines"])} | {k: proof[k] for k in ("taken_back", "parts", "unchecked", "standing", "by_hand", "by_person") if proof.get(k)} | ({"why": ""} if proof.get("by_person") else {})), row["answer"]))
+        elif "imports" in proof:
+            self.db.execute("update answers set check_kind='imports', check_data=? where id=?", (json.dumps({"imports": proof["imports"]} | ({"by_person": True} if proof.get("by_person") else {})), row["answer"]))
+        if row["action"] == "tell" and row["source"] != "history" and row["stays_on_old"]:  # they said so after this was written
+            self.db.execute("update repairs set action=?, action_reason=? where id=?", (QUIET, STAYS, repair))
+        elif row["source"] == "file" or row["action"] == "tell" and row["source"] != "history":
+            self.db.execute("insert or ignore into deliveries(repair,person,message,sent,send) values(?,?,?,?,?)", (repair, row["person"], text, now(), int(row["action"] == "tell")))
+        said = "A person approved taking an answer back." if row["status"] == "taken back" else "A person confirmed an answer." if proof.get("still_true") else "A person approved the correction."
+        return dict(self.db.execute("select * from repairs where id=?", (repair,)).fetchone()), said
 
-    def decline(self, repair: int) -> None:
-        self.write("update repairs set approval='declined' where id=? and approval='waiting'", repair)
-
-    def take_back(self, repair: int) -> bool:
-        """After an approval by mistake, as long as neither the bot nor the file has taken the message along. A visitor of our own page may have read it, so theirs stays."""
+    def decline(self, *repairs: int) -> None:
         with self.lock, self.db:
-            row = self.db.execute("""select b.kept, r.answer from before_approval b join repairs r on r.id=b.repair join answers a on a.id=r.answer left join deliveries d on d.repair=r.id
-              where r.id=? and r.approval='approved' and a.source='file' and d.collected is null and r.after_release=(select value from settings where key='release')
-                and not exists (select 1 from repairs later where later.answer=r.answer and later.id>r.id)""", (repair,)).fetchone()  # fmt: skip
-            if row is None:
-                return False
-            kept = json.loads(row["kept"])
-            self.db.execute(f"update answers set {', '.join(f'{k}=?' for k in CHANGES)} where id=?", (*(kept["answer"][k] for k in CHANGES), row["answer"]))
-            self.db.execute("update repairs set approval='waiting', message=?, proof=?, action=?, action_reason=? where id=?", (*(kept["repair"][k] for k in ("message", "proof", "action", "action_reason")), repair))
-            self.db.execute("delete from deliveries where repair=?", (repair,))
-            self.db.execute("delete from before_approval where repair=?", (repair,))
-            self.db.execute("insert into events(at,kind,answer,text) values(?,?,?,?)", (now(), "undone", row["answer"], "A person took an approval back. No bot and no file had collected it."))
-            return True
+            self.db.executemany("update repairs set approval='declined' where id=? and approval='waiting'", [(r,) for r in repairs])
+
+    def twins(self, repair: int) -> list[dict]:
+        """A repair and its copies for other people, as long as they are in the same state. One decision is about all of them. The one asked for comes first."""
+        if not (this := self.one("select id, coalesce(same_as, id) as first, approval, after_release from repairs where id=?", repair)):
+            return []
+        return self.rows("""select r.*, a.person, a.source, a.answered, a.release as now_on, a.original_body is not null as mended from repairs r join answers a on a.id=r.answer
+          where (r.id=? or r.same_as=?) and r.approval=? and r.after_release=? order by r.id!=?, r.id""", this["first"], this["first"], this["approval"], this["after_release"], repair)  # fmt: skip
+
+    def take_back(self, *repairs: int) -> int:
+        """After an approval by mistake, as long as neither the bot nor the file has taken the message along. A visitor of our own page may have read it, so theirs stays. Returns how many could be undone."""
+        with self.lock, self.db:
+            done = [answer for repair in repairs if (answer := self._take_back(repair))]
+            if done:
+                self.db.execute("insert into events(at,kind,answer,text) values(?,?,?,?)", (now(), "undone", done[0], "A person took an approval back. No bot and no file had collected it." + (f" It was about {len(done)} answers with the same words." if len(done) > 1 else "")))
+            return len(done)
+
+    def _take_back(self, repair: int) -> str:
+        """The answer that stands as it did before, or nothing."""
+        row = self.db.execute("""select b.kept, r.answer from before_approval b join repairs r on r.id=b.repair join answers a on a.id=r.answer left join deliveries d on d.repair=r.id
+          where r.id=? and r.approval='approved' and a.source='file' and d.collected is null and r.after_release=(select value from settings where key='release')
+            and not exists (select 1 from repairs later where later.answer=r.answer and later.id>r.id)""", (repair,)).fetchone()  # fmt: skip
+        if row is None:
+            return ""
+        kept = json.loads(row["kept"])
+        self.db.execute(f"update answers set {', '.join(f'{k}=?' for k in CHANGES)} where id=?", (*(kept["answer"][k] for k in CHANGES), row["answer"]))
+        self.db.execute("update repairs set approval='waiting', message=?, proof=?, action=?, action_reason=? where id=?", (*(kept["repair"][k] for k in ("message", "proof", "action", "action_reason")), repair))
+        self.db.execute("delete from deliveries where repair=?", (repair,))
+        self.db.execute("delete from before_approval where repair=?", (repair,))
+        return row["answer"]
 
     def wait_again(self, repair: int) -> bool:
         """After a decline by mistake. Only the last thing that happened to an answer can wait again, and a person may have read the answer and called it right since."""

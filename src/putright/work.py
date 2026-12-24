@@ -11,11 +11,14 @@ from pydantic import BaseModel, Field
 
 from .engine import (
     Release,
+    alike,
     compare_ahead,
     first_check,
     first_reading,
     look_up_moves,
     mend,
+    pass_on,
+    repaired_before,
     reported,
     retest,
     undecided,
@@ -26,6 +29,7 @@ from .pages import service
 from .questions import start_question
 from .shared import Shared, Text
 from .store import today
+from .twins import grouped
 from .watch import NoPage, look
 
 
@@ -112,25 +116,35 @@ async def run_release(here: Shared, old: str, new: str, retested: bool = False) 
             broken.sort(key=lambda b: (b["source"] != "live", not all(known.get(tuple(p)) for p in details[b["id"]]["gone"])))
         work["running"] = f"Repairing {len(broken)} answers"
 
-        async def one(row: dict) -> None:
+        def when(row: dict) -> Release:
+            """What it broke against is the last release it was fine on, which may be older than the one before this."""
+            fine = store.one("select release from results where answer=? and verdict='fine' order by id desc", row["id"])
+            return Release(lab(fine["release"] if fine and fine["release"] in here.releases else old), after, release.published, here.calendar(row["source"], new, arriving=not retested))
+
+        async def one(same: list[dict]) -> None:
+            """An answer that broke, and the others like it."""
+            row, notes = same[0], [here.note_left(r["id"]) for r in same]
             async with here.repairing:
                 URGENT.set(row["source"] == "live")
                 steps = work["steps"].setdefault(row["id"], [])
                 try:
-                    # What it broke against is the last release it was fine on, which may be older than the one before this.
-                    fine = store.one("select release from results where answer=? and verdict='fine' order by id desc", row["id"])
-                    origin = lab(fine["release"] if fine and fine["release"] in here.releases else old)
-                    await asyncio.to_thread(origin.ready)
-                    when = Release(origin, after, release.published, here.calendar(row["source"], new, arriving=not retested))
-                    last, note = here.note_left(row["id"])
-                    await mend(store, row, details[row["id"]], when, known, watch=steps.append, note=note)
-                    here.mind_who_stays(row["id"])
-                    if last:
-                        store.put(f"again {last}", "")
+                    release, detail, note = when(row), details[row["id"]], notes[0][1]
+                    await asyncio.to_thread(release.before.ready)
+                    made, others = repaired_before(store, row, detail, release, note), same
+                    if not made:
+                        await mend(store, row, detail, release, known, watch=steps.append, note=note)
+                        made, others = store.one("select * from repairs where answer=? and after_release=? order by round desc", row["id"], new), same[1:]
+                    if made and others:
+                        await asyncio.to_thread(pass_on, store, made, others, release)
+                    for r, (last, _) in zip(same, notes, strict=True):
+                        here.mind_who_stays(r["id"])
+                        if last:
+                            store.put(f"again {last}", "")
                 finally:
                     work["steps"].pop(row["id"], None)  # what is listed here is being worked on now
 
-        for result in await asyncio.gather(*(one(b) for b in broken), return_exceptions=True):
+        groups = await asyncio.to_thread(grouped, broken, lambda row: alike(store, row, details[row["id"]], when(row), here.note_left(row["id"])[1]))
+        for result in await asyncio.gather(*(one(same) for same in groups), return_exceptions=True):
             if isinstance(result, BaseException):
                 store.event("error", f"{type(result).__name__}: {str(result)[:200]}")
     except Exception as error:
@@ -225,7 +239,11 @@ async def run_again(here: Shared, found: dict, note: str) -> None:
             before, after = here.lab(found["before_release"]), here.lab(found["after_release"])
             await asyncio.gather(asyncio.to_thread(before.ready), asyncio.to_thread(after.ready))
             when = Release(before, after, here.releases[found["after_release"]], here.calendar(found["source"], found["after_release"], arriving=True))
+            others = [r["answer"] for r in here.store.twins(found["id"]) if r["id"] != found["id"]]
             await mend(here.store, row, detail, when, watch=here.work["steps"][found["answer"]].append, note=note)
+            made = here.one_repair(found["id"])
+            if others and made["approval"] == "waiting":  # they got the same answer, so they get the new repair as well
+                await asyncio.to_thread(pass_on, here.store, made, [here.store.one("select * from answers where id=?", i) for i in others], when)
             here.mind_who_stays(found["answer"])
             here.store.put(f"again {found['id']}", "")
     except Exception as error:

@@ -21,6 +21,7 @@ from .questions import CLOSED, STAYS_AS_IT_IS, WITH_A_PERSON
 from .shared import Shared, Text
 from .store import OVERTAKEN, now
 from .tie import FINE as STANDS
+from .twins import for_day, grouped, said
 from .watch import NoPage
 from .waterfall import waterfall
 from .work import ask_again, carry_on, look_now, new_release, read_new_ones, start_again
@@ -70,7 +71,11 @@ def routes(here: Shared) -> APIRouter:
     def desk(request: Request) -> dict:
         guest, release = not here.holds_key(request), store.get("release")
         doing = work | {"checked": dict(work["checked"]), "steps": {k: list(v) for k, v in dict(work["steps"]).items()}}  # read first, so the desk is never shown as idle beside answers that look untested
-        repairs, read, pending, approved = here.repairs_shown(), here.to_read(), here.unfinished(), store.outbox(holds=here.newest_says_so)
+        (repairs, spoken_for), approved = here.one_of_each(here.repairs_shown()), store.outbox(holds=here.newest_says_so)
+        read, pending = here.read_together(), grouped(here.unfinished(), lambda a: (said(a), a["tested_on"], a["verdict"]))  # one of each is shown, and speaks for the others
+        for same in (*read, *pending):
+            spoken_for |= {a["id"]: same[0]["id"] for a in same[1:]}
+        read, pending = ([same[0] | {"answers": len(same), "people": len({a["person"] for a in same})} for same in groups] for groups in (read, pending))
         file = [row for row in approved if row["holds"]]
         events = store.rows("select * from events order by id desc limit 12")
         numbers: dict[str, int] = {}
@@ -79,10 +84,10 @@ def routes(here: Shared) -> APIRouter:
             events = [e | {"text": e["text"].split(":")[0]} if e["kind"] == "error" else e for e in events]
             repairs, read, pending = ([r | {"person": "Somebody"} if r["source"] == "file" else r for r in rows] for rows in (repairs, read, pending))
         return {"package": about.package, "pages": bool(about.pages), "live": about.live and not recorded, "recorded": recorded, "own_copy": getattr(here.app.state, "own_copy", False), "looking_only": guest, "unread": len(here.unreadable), "no_key": bool(here.unreadable) and not os.getenv("ADAPTION_API_KEY"), "release": release, "releases": list(here.releases), "addresses": here.where_to_read(release), "work": doing, "repairs": repairs,
-                "pending": [{k: b[k] for k in ("id", "person", "source", "answered", "verdict", "tested_on")} | {"question": b["question"][:140]} for b in pending],
-                "to_read": [{"answer": a["id"], "partly": a["status"] == "fine"} | {k: a[k] for k in ("person", "source", "answered")} | {"question": a["question"][:140]} for a in read],
+                "pending": [{k: b[k] for k in ("id", "person", "source", "answered", "verdict", "tested_on", "answers", "people")} | {"question": b["question"][:140]} for b in pending],
+                "to_read": [{"answer": a["id"], "partly": a["status"] == "fine"} | {k: a[k] for k in ("person", "source", "answered", "answers", "people")} | {"question": a["question"][:140]} for a in read],
                 "file": len(file), "file_new": sum(row["collected"] is None for row in file), "questions": here.open_questions(guest), "held_back": len(approved) - len(file),  # approved, but the newest pages say something else
-                "cells": store.rows("select id,status,source,answered,json_extract(check_data,'$.by_hand') is null and coalesce(json_array_length(check_data,'$.unchecked'),0) as partly,json_extract(check_data,'$.by_hand') is not null as by_hand, (select case when r.status='taken back' then 'taken' when json_extract(r.proof,'$.still_true') then 'kept' else 'done' end from repairs r where r.answer=answers.id and r.approval='approved' order by r.id desc limit 1) as decided from answers order by answered,rowid"), "events": events}  # fmt: skip
+                "cells": [c | {"same_as": spoken_for[c["id"]]} if c["id"] in spoken_for else c for c in store.rows("select id,status,source,answered,json_extract(check_data,'$.by_hand') is null and coalesce(json_array_length(check_data,'$.unchecked'),0) as partly,json_extract(check_data,'$.by_hand') is not null as by_hand, (select case when r.status='taken back' then 'taken' when json_extract(r.proof,'$.still_true') then 'kept' else 'done' end from repairs r where r.answer=answers.id and r.approval='approved' order by r.id desc limit 1) as decided from answers order by answered,rowid")], "events": events}  # fmt: skip
 
     @api.get("/api/answer/{answer_id}")
     def detail(request: Request, answer_id: str) -> dict:
@@ -97,6 +102,15 @@ def routes(here: Shared) -> APIRouter:
         found["repairs"] = [r | {"proof": json.loads(r["proof"]), "steps": json.loads(r["steps"]), "blocked": here.too_late(r | now_on)} for r in store.rows("select r.*, d.seen, case when d.send then d.sent end as sent, d.collected, exists (select 1 from before_approval b where b.repair=r.id) as kept from repairs r left join deliveries d on d.repair=r.id where r.answer=? order by r.id", answer_id)]
         return found
 
+    @api.get("/api/twins/{repair_id}")
+    def twins(request: Request, repair_id: int) -> list[dict]:
+        """Everybody whom one card is about, with the day of each answer and whether they get a letter. The words of each letter stand in /api/answer."""
+        same = store.twins(repair_id)
+        if not same:
+            raise HTTPException(404)
+        hide = not here.holds_key(request) and same[0]["source"] == "file"
+        return [{k: r[k] for k in ("id", "answer", "person", "answered", "action", "action_reason")} | ({"person": "Somebody"} if hide else {}) for r in same[:1000]]
+
     @api.get("/api/question/{question_id}")
     def question(question_id: str) -> dict:
         if not (found := store.one("select * from questions where id=?", question_id)):
@@ -105,9 +119,11 @@ def routes(here: Shared) -> APIRouter:
 
     @api.get("/api/trace/{answer_id}")
     def trace(answer_id: str) -> list[dict]:
-        if not store.one("select 1 from answers where id=?", answer_id):  # the file is long, so it is read only for an answer that is there
+        if not (found := store.one("select json_extract(check_data, '$.read_with') as read_with from answers where id=?", answer_id)):  # the file is long, so it is read only for an answer that is there
             raise HTTPException(404)
-        return waterfall(answer_id, here.traces)
+        copied = store.one("select first.answer from repairs r join repairs first on first.id=r.same_as where r.answer=? order by r.id desc", answer_id)
+        with_it = dict.fromkeys(filter(None, (found["read_with"], copied and copied["answer"])))  # the work was done on the same answer to somebody else
+        return sorted([*waterfall(answer_id, here.traces), *(run for other in with_it for run in waterfall(other, here.traces))], key=lambda run: run["began"])
 
     @api.get("/api/outbox.csv")
     def outbox(confirmed: bool = False) -> Response:
@@ -154,17 +170,22 @@ def routes(here: Shared) -> APIRouter:
         if work["running"].startswith("Re-testing"):  # whatever is decided now would be about the old version only
             raise HTTPException(409, "The answers are being tested on a newer version. Decide when that is done.")
 
-    def not_sent_back(repair_id: int) -> None:
-        if (found := store.one("select answer from repairs where id=?", repair_id)) and found["answer"] in work["again"]:
+    def not_sent_back(repair_id: int) -> list[dict]:
+        """The repair and its twins, about which one decision is made."""
+        same = store.twins(repair_id)
+        if any(r["answer"] in work["again"] for r in same):
             raise HTTPException(409, "The agent is still working on your note for this one.")
         not_while_testing()
+        return same
 
     @api.post("/api/approve/{repair_id}")
     def approve(repair_id: int, body: Approval) -> dict:
-        not_sent_back(repair_id)
+        """One click is about this repair and its twins. A changed wording goes to all of them, each with their own day."""
+        same = not_sent_back(repair_id)
         if recorded and len(body.message or "") > 6000:
             raise HTTPException(400, "Please keep it under 6,000 letters.")
-        if (found := here.one_repair(repair_id)) and found["approval"] == OVERTAKEN:
+        found = same[0] if same else None
+        if found and found["approval"] == OVERTAKEN:
             raise HTTPException(409, f"{here.too_late(found)} The answer was tested again.")
         if found and (why := here.too_late(found)):
             raise HTTPException(400, f"{why} So it can only be declined.")
@@ -174,8 +195,10 @@ def routes(here: Shared) -> APIRouter:
             wrong = [loose(answer_within(text), [str(Statement(x["page"], x["under"], x["text"])) for x in lines], asked, names) for text in (found["message"], body.message.replace("\r\n", "\n"))]
             if new := [w for w in wrong[1] if w not in wrong[0]]:
                 raise HTTPException(400, f"The check says about your wording: {'. '.join(new)}.")
+        changed = found and body.message is not None and body.message.replace("\r\n", "\n") != found["message"].replace("\r\n", "\n")
+        letters = [(r["id"], for_day(body.message, found["message"], found["answered"], r["answered"]) if changed else None) for r in same if not here.too_late(r)]
         try:
-            return {"approval": store.approve(repair_id, body.message)["approval"]}
+            return {"approval": store.approve_all(letters or [(repair_id, body.message)])[0]["approval"], "answers": len(letters)}
         except (KeyError, ValueError) as error:
             raise HTTPException(400, str(error)) from error
 
@@ -197,7 +220,7 @@ def routes(here: Shared) -> APIRouter:
             raise HTTPException(409, "This repair is not open for another try.")
         if found["method"] == "person":
             raise HTTPException(409, "You wrote this one yourself. Write it anew, or decline it.")
-        if found["answer"] in work["again"] or found["answer"] in here.reporting:
+        if any(r["answer"] in work["again"] or r["answer"] in here.reporting for r in store.twins(repair_id)):
             raise HTTPException(409, "The agent is already working on this one.")
         if work["running"].startswith("Re-testing"):
             raise HTTPException(409, "The answers are being tested on a newer version. Look at this one again when that is done.")
@@ -208,22 +231,22 @@ def routes(here: Shared) -> APIRouter:
 
     @api.post("/api/by-hand/{answer_id}")
     async def by_hand(answer_id: str, body: ByHand) -> dict:
-        """The operator read an answer that no line of the pages settles, or only in part, and says whether it is right."""
-        row, version = next((a for a in here.to_read() if a["id"] == answer_id), None), store.get("release")
-        if not row:
+        """The operator read an answer that no line of the pages settles, or only in part, and says whether it is right. That holds for everybody who got the same answer."""
+        same, version = next((same for same in here.read_together() if any(a["id"] == answer_id for a in same)), []), store.get("release")
+        if not same:
             raise HTTPException(409, "This answer is not waiting for you to read it.")
         if work["running"].startswith("Re-testing"):
             raise HTTPException(409, "The answers are being tested on a newer version. Read it again when that is done.")
         if body.right:
-            read_by_hand(store, row | {"check_data": json.dumps({"standing": STANDS} | json.loads(row["check_data"]))}, version)  # an answer of our own keeps no standing: it was given from the page
-            return {"ok": True}
+            read_by_hand(store, [row | {"check_data": json.dumps({"standing": STANDS} | json.loads(row["check_data"]))} for row in same], version)  # an answer of our own keeps no standing: it was given from the page
+            return {"ok": True, "answers": len(same)}
         here.live_run()
         if len(body.note) < 3:
             raise HTTPException(422, "Write what is wrong with it, so the agent knows what to look for.")
-        repair = doubted_by_hand(store, row, version, body.note)
+        repair = doubted_by_hand(store, same, version, body.note)
         store.put(f"again {repair}", body.note)  # so a restart does not lose it
         start_again(here, here.waiting_repair(repair), body.note)
-        return {"ok": True}
+        return {"ok": True, "answers": len(same)}
 
     def look_again(text: str, question: str, version: str) -> JSONResponse | None:
         """What stands against a text that a person wrote. They may send it all the same."""
@@ -232,14 +255,17 @@ def routes(here: Shared) -> APIRouter:
 
     @api.post("/api/write/{answer_id}", response_model=None)
     def write(answer_id: str, body: Written) -> dict | JSONResponse:
-        """The operator gives the right answer themselves, for anything that is open about an answer. Writing it is the decision, so nothing waits after it. It can be undone like any other approval."""
+        """The operator gives the right answer themselves, for anything that is open about an answer. Writing it is the decision, so nothing waits after it. It can be undone like any other approval.
+        Everybody whom the card is about gets it. If a customer had objected, only that one."""
         row, version, order = store.one("select * from answers where id=?", answer_id), store.get("release"), list(here.releases)
         if not row:
             raise HTTPException(404)
         waits = store.one("select id, after_release from repairs where answer=? and approval='waiting' order by id desc", answer_id)
-        if not (waits or any(a["id"] == answer_id for a in [*here.to_read(), *here.unfinished()]) or here.objected_to(answer_id)):
+        alike = [r["answer"] for r in store.twins(waits["id"])] if waits else next(([a["id"] for a in same] for same in here.read_together() if any(a["id"] == answer_id for a in same)), [])
+        if not (alike or any(a["id"] == answer_id for a in here.unfinished()) or here.objected_to(answer_id)):
             raise HTTPException(409, "Nothing is open about this answer.")
-        if answer_id in work["again"] or answer_id in here.reporting or answer_id in work["steps"]:
+        same = [row, *(store.one("select * from answers where id=?", i) for i in alike if i != answer_id)]
+        if any(a["id"] in some for a in same for some in (work["again"], here.reporting, work["steps"])):
             raise HTTPException(409, "The agent is working on this one. Write your answer when it is done.")
         not_while_testing()
         if waits and order.index(version) < (order.index(waits["after_release"]) if waits["after_release"] in order else -1):
@@ -248,15 +274,17 @@ def routes(here: Shared) -> APIRouter:
             return stop
         if here.objected_to(answer_id):
             store.write("update answers set thread_open=1, open_known=1 where id=?", answer_id)  # somebody who has just complained is there, however long ago they asked
-        found = doubts(body.text, row["question"], here.lab(version), here.roots) if body.anyway else []
-        when = Release(here.lab(row["release"]), here.lab(version), here.releases[version], here.calendar(row["source"], version, arriving=False))
-        repair = written_by_hand(store, row, body.text, when, here.roots, found)
-        here.mind_who_stays(answer_id)
-        store.approve(repair)
-        store.write("update repairs set approval=? where answer=? and approval='waiting' and method='none'", OVERTAKEN, answer_id)  # what a person had reported about an earlier version is settled by this
-        store.write("update questions set state='corrected', replied=?, said='' where kind='objection' and answer=? and state='open'", now(), answer_id)
+        found, repairs = doubts(body.text, row["question"], here.lab(version), here.roots) if body.anyway else [], []
+        for a in same:
+            when = Release(here.lab(a["release"]), here.lab(version), here.releases[version], here.calendar(a["source"], version, arriving=False))
+            repairs.append(written_by_hand(store, a, body.text, when, here.roots, found, same_as=repairs[0] if repairs else None))
+            here.mind_who_stays(a["id"])
+        store.approve_all([(r, None) for r in repairs])
+        for a in same:
+            store.write("update repairs set approval=? where answer=? and approval='waiting' and method='none'", OVERTAKEN, a["id"])  # what a person had reported about an earlier version is settled by this
+            store.write("update questions set state='corrected', replied=?, said='' where kind='objection' and answer=? and state='open'", now(), a["id"])
         store.event("written", "A person wrote the answer themselves.", answer_id)
-        return {"ok": True, "repair": repair, "action": store.one("select action from repairs where id=?", repair)["action"]}
+        return {"ok": True, "repair": repairs[0], "answers": len(same), "action": store.one("select action from repairs where id=?", repairs[0])["action"]}
 
     @api.post("/api/reply/{question_id}", response_model=None)
     def reply(question_id: str, body: Written) -> dict | JSONResponse:
@@ -287,22 +315,28 @@ def routes(here: Shared) -> APIRouter:
     @api.post("/api/undo/{repair_id}")
     async def undo(repair_id: int) -> dict:
         """Declined or approved by mistake. An approval can be undone until the message was taken along. One for a visitor of our own page is final, because it can be read at once."""
-        found = here.one_repair(repair_id)
-        if found and (work["running"].startswith("Re-testing") or found["answer"] in work["again"] or found["answer"] in here.reporting):
+        same = store.twins(repair_id)
+        if same and (work["running"].startswith("Re-testing") or any(r["answer"] in work["again"] or r["answer"] in here.reporting for r in same)):
             raise HTTPException(409, "This answer is being tested right now. Try again when that is done.")
-        if found and found["approval"] == "approved" and not here.decision(found["answer"]) and store.take_back(repair_id):
-            return {"approval": "waiting"}
-        if not found or found["approval"] != "declined" or here.too_late(found | {"approval": "waiting"}) or here.decision(found["answer"]) or not store.wait_again(repair_id):
+        free = [r for r in same if not here.decision(r["answer"])]
+        if free and free[0]["approval"] == "approved" and (n := store.take_back(*(r["id"] for r in free))):
+            return {"approval": "waiting", "answers": n}
+        n = sum(store.wait_again(r["id"]) for r in free if r["approval"] == "declined" and not here.too_late(r | {"approval": "waiting"}))
+        if not n:
             raise HTTPException(409, "This can no longer be undone.")
-        here.mind_who_stays(found["answer"])  # they may have ticked or cleared the box since
-        return {"approval": "waiting"}
+        for r in free:  # they may have ticked or cleared the box since, or closed the conversation
+            here.mind_who_stays(r["answer"])
+        return {"approval": "waiting", "answers": n}
 
     @api.post("/api/decline/{repair_id}")
     def decline(repair_id: int) -> dict:
-        not_sent_back(repair_id)
-        store.decline(repair_id)
-        if about.pages and (found := here.one_repair(repair_id)):  # it may have been about other pages than those in use, which still say what the answer says
-            store.write("update answers set status='fine' where id=? and status='broken' and (select verdict from results where answer=answers.id and release=? order by id desc limit 1)='fine'", found["answer"], store.get("release"))
-        return {"ok": True}
+        same = not_sent_back(repair_id)
+        store.decline(*(r["id"] for r in same))
+        for r in same if about.pages else []:  # it may have been about other pages than those in use, which still say what the answer says
+            store.write("update answers set status='fine' where id=? and status='broken' and (select verdict from results where answer=answers.id and release=? order by id desc limit 1)='fine'", r["answer"], store.get("release"))
+        for r in same:
+            if r["source"] == "file":
+                here.who_hears_now(r["answer"])  # another letter to this person may have waited behind this one
+        return {"ok": True, "answers": len(same)}
 
     return api

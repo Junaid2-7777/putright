@@ -191,7 +191,7 @@ def test_a_doubt_on_the_first_version_does_not_blame_the_pages(desk, monkeypatch
 
     monkeypatch.setattr(engine, "reading", reading)
     with desk() as client:
-        client.post("/api/answers", json=[given(10, name) for name in ("ann", "bob", "cy")]).raise_for_status()
+        client.post("/api/answers", json=[given(10, name, question=f"How many exports, asks {name}?") for name in ("ann", "bob", "cy")]).raise_for_status()
         quiet(client)
         key = client.store.one("select id from answers where person='ann'")["id"]
         client.post(f"/api/by-hand/{key}", json={"right": False, "note": "It is per week."}).raise_for_status()
@@ -209,6 +209,17 @@ def test_a_person_with_two_answers_is_one_person(desk):  # noqa: F811
         quiet(client)
         seen = on_the_desk(client)
         assert "1 person will get a message." in seen["under"]
+
+
+def test_the_desk_counts_everybody_behind_one_card(desk):  # noqa: F811
+    """Three people have the same answer, one of them twice. A fourth asked something else."""
+    with desk(on="2026.6.1") as client:
+        same = [given(77, "ann", "2026-01-06"), given(77, "ann", "2026-01-07"), given(77, "bob"), given(77, "cy")]
+        client.post("/api/answers", json=[*same, given(77, "dan", question="How many a day?")]).raise_for_status()
+        assert len(quiet(client)["repairs"]) == 2
+        seen = on_the_desk(client)
+        assert seen["headline"] == "5 of 5 stored answers were wrong from the start" and seen["under"] == "4 people will get a message."
+        assert "and 3 more with the same answer" in seen["queue"]
 
 
 def test_the_public_page_warns_before_a_report(desk):  # noqa: F811

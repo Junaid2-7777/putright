@@ -23,6 +23,7 @@ from .engine import decide_again, in_words
 from .libraries import LIBRARIES
 from .pages import addresses, day_of
 from .store import OVERTAKEN, STAYS, Store, overtaken, today
+from .twins import grouped, state
 
 QUESTIONS_PER_HOUR, QUESTIONS_PER_HOUR_FROM_ALL = 8, 60
 
@@ -164,8 +165,8 @@ class Shared:
 
     def note_left(self, answer_id: str) -> tuple[int, str]:
         """What the operator wrote about the last repair of this answer, if a newer version came before the decision. The next repair is made with it. Also the number of that repair."""
-        last = self.store.one("select id, approval, json_extract(proof, '$.note') as note from repairs where answer=? and method!='none' order by id desc", answer_id)
-        return (last["id"], self.store.get(f"again {last['id']}") or last["note"] or "") if last and last["approval"] == OVERTAKEN else (0, "")
+        last = self.store.one("select id, coalesce(same_as, id) as first, approval, json_extract(proof, '$.note') as note from repairs where answer=? and method!='none' order by id desc", answer_id)
+        return (last["id"], self.store.get(f"again {last['id']}") or self.store.get(f"again {last['first']}") or last["note"] or "") if last and last["approval"] == OVERTAKEN else (0, "")
 
     def decision(self, answer_id: str, but_not: int = 0) -> bool:
         """Does a finished repair of this answer wait for a decision? A second one beside it would stand in its way."""
@@ -178,10 +179,25 @@ class Shared:
     def repairs_shown(self) -> list[dict]:
         """What the desk lists: the repairs for the release in use, those for the release an answer was last tested on, and whatever waits for a decision or came from a person."""
         found = self.store.rows("""select (select verdict from results t where t.answer=r.answer and t.release=r.after_release order by t.id desc limit 1) as verdict, json_extract(a.check_data, '$.standing') as standing, json_extract(r.proof, '$.still_true') as still_true, coalesce(json_extract(r.proof, '$.changed'), '') as changed,
-          r.id,r.answer,r.method,r.status,r.action,r.action_reason,r.approval,r.reason,r.after_release,a.person,a.source,a.answered,substr(a.question,1,140) as question,a.release as now_on,a.original_body is not null as mended, d.seen, case when d.send then d.sent end as sent, d.collected
+          r.id,coalesce(r.same_as, r.id) as same_as,r.answer,r.method,r.status,r.action,r.action_reason,r.approval,r.reason,r.after_release,a.person,a.source,a.answered,substr(a.question,1,140) as question,a.release as now_on,a.original_body is not null as mended, d.seen, case when d.send then d.sent end as sent, d.collected
           from repairs r join answers a on a.id=r.answer left join deliveries d on d.repair=r.id where r.after_release=? or r.method='none'
           or r.approval='waiting' and (r.status in ('repaired','taken back') or r.after_release=(select release from results t where t.answer=r.answer order by t.id desc limit 1)) order by a.source desc, r.id""", self.store.get("release"))  # fmt: skip
         return [r | {"blocked": self.too_late(r)} for r in found]
+
+    def one_of_each(self, repairs: list[dict]) -> tuple[list[dict], dict[str, str]]:
+        """Of a repair and its twins, one that somebody will hear about, with the number of answers and people it stands for and of letters that go out.
+        Also, for every answer that is not shown, the one that speaks for it."""
+        out, spoken_for = [], {}
+        for same in grouped(repairs, lambda r: (r["same_as"], r["approval"], r["after_release"])):
+            shown = next((r for r in same if r["action"] == TELL), same[0])
+            letters = {r["person"] for r in same if r["action"] == TELL} if shown["source"] != "history" else ()
+            out.append({k: v for k, v in shown.items() if k != "same_as"} | {"answers": len(same), "people": len({r["person"] for r in same}), "letters": len(letters)})
+            spoken_for |= {r["answer"]: shown["answer"] for r in same if r is not shown}
+        return out, spoken_for
+
+    def read_together(self) -> list[list[dict]]:
+        """What to_read() lists, with twins together. Whoever reads one of them has read them all."""
+        return grouped(self.to_read(), state)
 
     def to_read(self) -> list[dict]:
         """Answers that no line of the pages settles, or only in part, and nobody has read since the pages said something new about them. The operator says whether they are right."""

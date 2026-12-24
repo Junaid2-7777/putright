@@ -103,11 +103,11 @@ call = async (url, options) => {
     case 'record': return file(`record-${asked.get('library') || 'langchain'}.json`)
   }
   else switch (name) {
-    case 'approve': await decide('approved', +rest, body.message); return {approval: 'approved'}
-    case 'decline': await decide('declined', +rest); return {ok: true}
-    case 'undo': await decide('waiting', +rest); return {approval: 'waiting'}
+    case 'approve': await decide('approved', +rest, body.message); return {approval: 'approved', answers: 1}
+    case 'decline': await decide('declined', +rest); return {ok: true, answers: 1}
+    case 'undo': await decide('waiting', +rest); return {approval: 'waiting', answers: 1}
     case 'approve-quiet': return {approved: 0}  // nothing in this recording was repaired by lookup
-    case 'by-hand': if (!body.right) refuse(LIVE); recall(all); decided[rest] = {what: 'right', at: new Date().toISOString()}; past.push({id: rest, ...decided[rest]}); keep(all); return {ok: true}
+    case 'by-hand': if (!body.right) refuse(LIVE); recall(all); decided[rest] = {what: 'right', at: new Date().toISOString()}; past.push({id: rest, ...decided[rest]}); keep(all); return {ok: true, answers: 1}
     case 'start-over': decided = {}; past = []; seen = {}; collected = {}; keep(all); return {ok: true}
   }
   refuse(LIVE)

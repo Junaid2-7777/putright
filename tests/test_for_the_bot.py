@@ -17,9 +17,9 @@ def approve_all(client):
 
 @pytest.fixture
 def two(desk):  # noqa: F811
-    """Ann's conversation is open and Bob's is closed. Both read 10 exports, and the page now says 5."""
+    """Ann's conversation is open and Bob's is closed. Both read 10 exports, and the page now says 5. They asked in different words, so each has a card."""
     with desk(on="2026.6.1") as client:
-        client.post("/api/answers", json=[given(10, "ann", open=True), given(10, "bob", open=False)]).raise_for_status()
+        client.post("/api/answers", json=[given(10, "ann", open=True), given(10, "bob", open=False, question="How many exports a day?")]).raise_for_status()
         quiet(client)
         yield client
 
@@ -137,9 +137,9 @@ def test_a_question_that_was_corrected_before_starts_from_the_corrected_lines(tw
     for _ in range(300):
         if len(two.get("/api/me").json()["answers"]) == 2:
             break
-    assert sorted(len(x) for x in given_to) == [0, 2] and "ann" not in str(given_to)
+    assert sorted(len(x) for x in given_to) == [0, 1] and "ann" not in str(given_to), "both corrections stand on the same line, so it is named once"
     kept = [json.loads(r["check_data"])["started_from"] for r in two.store.rows("select check_data from answers where source='live' order by question")]
-    assert sorted(len(k) for k in kept) == [0, 2]
+    assert sorted(len(k) for k in kept) == [0, 1]
 
 
 def test_a_corrected_answer_whose_line_is_gone_is_no_start(two):

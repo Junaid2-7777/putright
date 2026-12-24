@@ -58,7 +58,8 @@ const undecided = r => r?.approval === 'waiting' && ready(r)
 const did = r => r.status === 'taken back' ? 'Taken back' : (r.proof || r).still_true ? 'Confirmed' : 'Corrected'
 const quietly = r => ({'Taken back': 'Nobody is messaged. If you approve, the old answer is taken back.', Confirmed: 'Nobody is messaged. The page still says it, in other lines.'})[did(r)]
   || `Nobody is messaged. If you approve, the stored answer is corrected${data.pages ? '' : ', and new questions about the same thing can use it'}.`
-const people = rows => new Set(rows.map(r => r.who)).size  // one person may have several answers
+const total = rows => rows.reduce((n, r) => n + (r.answers || 1), 0)  // one card may stand for the same answer to many people
+const people = rows => new Set(rows.map(r => r.who)).size + rows.reduce((n, r) => n + Math.max(0, (r.letters || 1) - 1), 0)  // one person may have several answers
 
 /* The top of the page: what happened, and what waits */
 function kind(cell) {
@@ -72,20 +73,20 @@ function drawTop() {
   document.body.classList.toggle('guest', data.looking_only); $('guest').hidden = !data.looking_only; $('release').hidden = data.recorded
   const busy = data.work.running, later = data.releases.slice(data.releases.indexOf(data.release) + 1), all = data.cells.length
   // What this release broke is counted apart from what was wrong when it was said, and from what broke earlier and still has no repair.
-  const mine = every.filter(r => r.after_release === data.release && r.method !== 'none'), found = [...mine, ...data.pending.filter(p => p.tested_on === data.release)], those = verdict => found.filter(r => r.verdict === verdict).length
+  const mine = every.filter(r => r.after_release === data.release && r.method !== 'none'), found = [...mine, ...data.pending.filter(p => p.tested_on === data.release)], those = verdict => total(found.filter(r => r.verdict === verdict))
   const wrong = those('already broken'), still = those('still broken'), broke = those('broken')  // the rest was called wrong by a person
-  const wait = data.repairs.filter(r => r.approval === 'waiting'), tell = wait.filter(told).length, person = wait.filter(r => !ready(r)).length, quiet = wait.length - tell - person, left = data.pending.length, read = data.to_read.length
-  const tested = Object.values(data.work.checked), easy = mine.filter(r => r.method === 'lookup').length, bar = $('bar')
+  const wait = data.repairs.filter(r => r.approval === 'waiting'), tell = total(wait.filter(told)), person = total(wait.filter(r => !ready(r))), waits = total(wait), quiet = waits - tell - person, left = total(data.pending), read = total(data.to_read)
+  const tested = Object.values(data.work.checked), easy = total(mine.filter(r => r.method === 'lookup')), bar = $('bar')
   const now = named(data.release)
   $('release').replaceChildren(el('b', '', data.package), data.pages ? `, on the pages of ${now}` : ` ${now}`)
   $('headline').textContent = (data.pages ? busy.replace(/ on ([\d.]+)$/, (_, v) => ' against the pages of ' + dated(v)) : busy)
-    || (!broke && wrong ? `${wrong} of ${count(all, 'stored answer')} ${wrong === 1 ? 'was' : 'were'} wrong from the start` : broke ? (data.pages ? wait.length ? `${wait.length} of ${count(all, 'stored answer')} ${wait.length === 1 ? 'needs' : 'need'} your decision` : `Nothing waits for you among ${count(all, 'stored answer')}` : `${data.package} ${now} broke ${broke} of ${count(all, 'stored answer')}`) : `${count(all, 'answer')} on record for ${now}`)
+    || (!broke && wrong ? `${wrong} of ${count(all, 'stored answer')} ${wrong === 1 ? 'was' : 'were'} wrong from the start` : broke ? (data.pages ? waits ? `${waits} of ${count(all, 'stored answer')} ${waits === 1 ? 'needs' : 'need'} your decision` : `Nothing waits for you among ${count(all, 'stored answer')}` : `${data.package} ${now} broke ${broke} of ${count(all, 'stored answer')}`) : `${count(all, 'answer')} on record for ${now}`)
   $('under').textContent = busy.startsWith('Re-testing') ? `${tested.length.toLocaleString('en')} of ${all.toLocaleString('en')} tested. ${tested.filter(v => v === 'broken').length} broken so far.`
-    : busy.startsWith('Repairing') ? `${mine.length} done, ${found.length - mine.length} to go.${easy ? ` ${easy} needed no AI.` : ''}`
+    : busy.startsWith('Repairing') ? `${total(mine)} done, ${total(found) - total(mine)} to go.${easy ? ` ${easy} needed no AI.` : ''}`
     : busy ? '' : [broke && data.pages && wait.length && `The lines under ${broke} ${broke === 1 ? 'answer' : 'answers'} are gone from the pages of ${now} or have moved.`, broke && wrong && `${wrong} more ${wrong === 1 ? 'was' : 'were'} wrong from the start.`, still && `${still} broke earlier and still had no repair.`, tell && `${count(people(wait.filter(told)), 'person', 'people')} will get a message.`, quiet && `${quiet}${tell ? ' more' : ''} ${quiet === 1 ? 'changes' : 'change'} only the stored answer.`, person && `${person} ${person === 1 ? 'needs' : 'need'} a person.`, left && `${left} ${left === 1 ? 'has' : 'have'} no repair yet.`].filter(Boolean).join(' ')
       || (found.length ? 'You have decided on every repair.' : later.length ? 'Load the next release to see which ones stop working.' : 'This is the newest release.')
   if (!busy && read) $('under').textContent += ` ${count(read, 'answer')} ${read === 1 ? 'is' : 'are'} for you to read.`
-  const [did, of] = busy.startsWith('Re-testing') ? [tested.length, all] : [mine.length, found.length]
+  const [did, of] = busy.startsWith('Re-testing') ? [tested.length, all] : [total(mine), total(found)]
   bar.hidden = !/^(Re-testing|Repairing)/.test(busy); bar.max = of || 1; bar.value = did
   if ($('next').dataset.for !== data.release + later.length) { $('next').replaceChildren(...later.map(v => { const o = el('option', '', named(v)); o.value = v; return o })); $('next').dataset.for = data.release + later.length }
   if (data.pages) { states.unsure = 'For you to read'; states[''] = 'Still on the page' }
@@ -104,9 +105,10 @@ function drawTop() {
     totals[k] = (totals[k] || 0) + 1
     let node = cells.get(cell.id)
     if (!node) {
-      node = el('button'); node.type = 'button'; node.tabIndex = cells.size ? -1 : 0; node.onclick = () => pick(cell.id)
+      node = el('button'); node.type = 'button'; node.tabIndex = cells.size ? -1 : 0
       $('cells').append(node); cells.set(cell.id, node)
     }
+    node.onclick = () => pick(cell.same_as || cell.id)  // the same answer to other people is shown once
     if (node.className !== cls) node.className = cls
     if (node.title !== about) { node.title = about; node.setAttribute('aria-label', about) }
   }
@@ -170,7 +172,7 @@ function drawQueue() {
   if (!box) { box = el('div', 'list'); $('queue').append(box) }
   only(box, [about, ...rows.map(r => [r.answer, r.text])], () => [...(about && rows.length ? [el('p', 'note', about)] : []), ...rows.map(r => {
     const node = el('button', 'item'); node.type = 'button'; node.dataset.id = r.answer; node.onclick = () => pick(r.answer)
-    node.append(el('b', '', title(r.question)), el('span', '', `${r.source === 'live' ? 'Live visitor' : r.person}, ${day(r.answered)}`))
+    node.append(el('b', '', title(r.question)), el('span', '', `${r.source === 'live' ? 'Live visitor' : r.person}${r.answers > 1 ? ` and ${r.answers - 1} more with the same answer` : ''}, ${day(r.answered)}`))
     if (r.text) node.append(el('span', r.live ? 'going' : '', r.text))
     return node
   })])
@@ -218,7 +220,7 @@ function draw(a, live) {
     : pending ? 'Nobody is messaged. The repair stopped before it was done.'
     : !r ? {fine: a.check_data?.by_hand ? 'Putright could not settle this. You read it and said it is right.' : data.pages ? `The page of ${named(check?.release)} still says this.` : `Still passes its check on ${check?.release}.`, broken: data.pages ? `No longer on the page of ${named(check?.release)}.` : `Stopped working on ${check?.release}.`, 'already broken': data.pages ? (unlike ? 'It does not match the page, and is not corrected yet.' : 'Wrong from the start, and not corrected yet.') : 'Already failing before this release, so it is not repaired here.', unknown: data.pages ? 'Putright could not settle this. A person should read it.' : 'Could not be checked.'}[check?.verdict] || 'Not tested yet.'
     : !waits ? outcome({...r, source: a.source}) + '.'
-    : !fixed ? 'Nobody is messaged. This one needs you.' : r.blocked ? 'Nobody is messaged. This one can only be declined.' : sent ? '1 person will be told, if you approve.' : quietly(r)
+    : !fixed ? 'Nobody is messaged. This one needs you.' : r.blocked ? 'Nobody is messaged. This one can only be declined.' : sent ? `${byAnswer.get(a.id)?.letters > 1 ? byAnswer.get(a.id).letters + ' people' : '1 person'} will be told, if you approve.` : quietly(r)
   const top = el('div', 'case'), back = el('button', 'link back', 'Back to the list'), news = el('div', 'news'), verdictLine = el('p', 'verdict', verdict)
   back.type = 'button'; back.onclick = () => { if (history.state?.list) return history.back(); history.replaceState({}, '', location.pathname); leave() }
   top.append(back, el('h2', '', title(a.question)))

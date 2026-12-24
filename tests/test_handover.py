@@ -305,7 +305,7 @@ def test_a_long_answer_can_still_be_taken_back(desk):
         quiet(client)
         repair = client.store.one("select id from repairs")["id"]
         client.store.write("update repairs set message=code || ?", "x" * 15_000)
-        assert client.post(f"/api/approve/{repair}", json={"message": None}).json() == {"approval": "approved"}
+        assert client.post(f"/api/approve/{repair}", json={"message": None}).json() == {"approval": "approved", "answers": 1}
 
 
 def test_a_correction_nobody_got_is_not_mistaken_for_the_answer(desk):
@@ -366,7 +366,7 @@ def test_the_file_is_read_again_on_every_start(desk, tmp_path):
 def test_a_restart_reads_nothing_twice(desk, asked):
     asked.silent = True
     with desk() as client:
-        client.post("/api/answers", json=[given(10, f"p{n}") for n in range(6)]).raise_for_status()
+        client.post("/api/answers", json=[given(10, f"p{n}", question=f"How many exports for team {n}?") for n in range(6)]).raise_for_status()
         quiet(client)
         store = client.store
         store.add_answer(id="wrong", source="file", person="w", question=HOW, body="The Free plan allows 77 exports per day.", answered="2026-01-06", release="2026.1.5", check_kind="pages", check={"lines": [LINE], "standing": tie.WRONG, "why": ""}, thread_open=True, status="broken")

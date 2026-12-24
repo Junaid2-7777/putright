@@ -13,10 +13,11 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import date
 
-from . import by_person, evals
+from . import by_person, evals, twins
 from .by_person import plain
 from .calls import calls, compare, verdicts
 from .decide import QUIET, TELL, Decision, decide
+from .fact_gate import too_early
 from .facts import correct, in_words
 from .lab import Lab, LabDown, LabError
 from .message import around, moved, rewritten, withdrawn
@@ -218,46 +219,70 @@ def hand_over(store: Store, rows: list[dict], releases: dict[str, str], roots: t
 
 
 async def first_reading(store: Store, lab: Callable[[str], Pages], releases: dict[str, str], current: str, watch: Callable[[dict, str], None] | None = None) -> tuple[dict[str, int], list[str]]:
-    """Find the lines each past answer stands on, in the pages of the day it was given, and see whether today's pages still hold them.
+    """Find the lines each past answer stands on, in the pages of the day it was given, and see whether today's pages still hold them. The same answer to many people is read once.
     An answer that contradicted its own page counts as wrong only if today's page contradicts it too, and one that its own page did not settle is held against today's. Returns what it found, and the answers it could not read."""
     counts: dict[str, int] = {}
     turns, declined = asyncio.Semaphore(8), _declined(store)
 
-    async def one(answer: dict) -> None:
+    async def one(same: list[dict]) -> None:
         async with turns:
-            then = lab(answer["release"])
-            with span("read a past answer", "AGENT", {"question": answer["question"], "answer": answer["body"], "pages": then.version}, session=answer["id"]) as s:
-                answer = answer | {"body": plain(answer["body"])}  # what a person wrote, without the sentence that says so
-                found = await reading(answer["question"], answer["body"], then, date.fromisoformat(answer["answered"][:10]))
-                own_day = found["standing"]
-                if own_day != STANDS and then.version != current:  # today's page may bear it out, contradict it, or say something where the page of that day said nothing
-                    today = await reading(answer["question"], answer["body"], lab(current))
-                    if own_day == WRONG or today["standing"] != UNKNOWN:
-                        found = today
-                    if own_day == UNKNOWN and today["standing"] == WRONG:
-                        found["before_the_pages"] = True  # nobody can say that it was wrong on that day
-                s.output(found)
-            verdict, lines, why = found["standing"], found["lines"], found["why"]
-            check = {"own_day": own_day} | json.loads(answer["check_data"]) | {"unchecked": []} | found  # read again on a later page, it keeps what the page of its own day said of it
-            detail = {"gone": [], "lines": lines if verdict == WRONG else [], "error": why}
-            if verdict == STANDS and own_day == STANDS and then.version != current:
-                _record(store, answer, then.version, verdict, detail)
-                verdict, detail = check_answer(answer | {"check_data": json.dumps(check)}, lab(current))
-            if check.get("doubted") and (verdict == UNKNOWN or check["unchecked"]) and answer["id"] not in declined:
-                verdict = STILL  # the operator said that it is wrong, and this page does not say otherwise
-            _record(store, answer, current, verdict, detail)  # before the status, so a crash in between only means reading it once more
-            store.write("update answers set status=?, check_data=? where id=?", BROKEN if verdict in (WRONG, STILL) else verdict, json.dumps(check), answer["id"])
-            counts[verdict] = counts.get(verdict, 0) + 1
-            if watch:
-                watch(answer, verdict)
+            then, now_there = lab(same[0]["release"]), lab(current)
+            by_day = await asyncio.to_thread(twins.grouped, same, lambda a: _too_soon(a, then)) if len({a["answered"][:10] for a in same}) > 1 else [same]
+            for some in by_day:
+                found, own_day, read_with = await _read_once(store, some[0], then, now_there)
+                for answer in some:
+                    settle(answer, dict(found), own_day, {"read_with": read_with} if read_with != answer["id"] else {})
 
-    todo = [a for a in unread(store, releases, current) if a["check_kind"] == "pages"]
-    ended = await asyncio.gather(*(one(a) for a in todo), return_exceptions=True)
+    def settle(answer: dict, found: dict, own_day: str, more: dict) -> None:
+        verdict, lines, why = found["standing"], found["lines"], found["why"]
+        check = {"own_day": own_day} | json.loads(answer["check_data"]) | {"unchecked": []} | found | more  # read again on a later page, it keeps what the page of its own day said of it
+        detail = {"gone": [], "lines": lines if verdict == WRONG else [], "error": why}
+        if verdict == STANDS and own_day == STANDS and answer["release"] != current:
+            _record(store, answer, answer["release"], verdict, detail)
+            verdict, detail = check_answer(answer | {"check_data": json.dumps(check)}, lab(current))
+        if check.get("doubted") and (verdict == UNKNOWN or check["unchecked"]) and answer["id"] not in declined:
+            verdict = STILL  # the operator said that it is wrong, and this page does not say otherwise
+        _record(store, answer, current, verdict, detail)  # before the status, so a crash in between only means reading it once more
+        store.write("update answers set status=?, check_data=? where id=?", BROKEN if verdict in (WRONG, STILL) else verdict, json.dumps(check), answer["id"])
+        counts[verdict] = counts.get(verdict, 0) + 1
+        if watch:
+            watch(answer, verdict)
+
+    groups = twins.grouped([a for a in unread(store, releases, current) if a["check_kind"] == "pages"], lambda a: (*twins.said(a), a["release"]))
+    ended = await asyncio.gather(*(one(same) for same in groups), return_exceptions=True)
     if counts:
         store.event("checked", f"Read {sum(counts.values())} past answers against the pages: " + ", ".join(f"{n} {v}" for v, n in counts.items()))
     for problem in {f"{type(e).__name__}: {str(e)[:200]}" for e in ended if isinstance(e, Exception) and not isinstance(e, NoReply)}:
         store.event("error", f"A past answer could not be read. {problem}")
-    return counts, [a["id"] for a, e in zip(todo, ended, strict=True) if e is not None]
+    left = {a["id"] for a in store.rows("select id from answers where status='unchecked'")}
+    return counts, [a["id"] for same, e in zip(groups, ended, strict=True) if e is not None for a in same if a["id"] in left]
+
+
+def _too_soon(answer: dict, pages: Pages) -> str:
+    """What the page of that day says about a later day. It is the only thing in a reading that the day of the answer changes."""
+    day = max(date.fromisoformat(answer["answered"][:10]), pages.day)
+    return "; ".join(too_early(plain(answer["body"]), list(pages.statements()), day, answer["question"], pages.names))
+
+
+async def _read_once(store: Store, answer: dict, then: Pages, now_there: Pages) -> tuple[dict, str, str]:
+    """What the pages say of an answer, how it stood on its own day, and which answer was read for it. Kept, because a bot goes on giving the same answer, and because a restart must not ask twice."""
+    key = await asyncio.to_thread(lambda: twins.reading(answer, then, now_there, _too_soon(answer, then)))
+    if kept := store.one("select answer, found from readings where key=?", key):
+        found = json.loads(kept["found"])
+        return found["found"], found["own_day"], kept["answer"]
+    with span("read a past answer", "AGENT", {"question": answer["question"], "answer": answer["body"], "pages": then.version}, session=answer["id"]) as s:
+        body = plain(answer["body"])  # what a person wrote, without the sentence that says so
+        found = await reading(answer["question"], body, then, date.fromisoformat(answer["answered"][:10]))
+        own_day = found["standing"]
+        if own_day != STANDS and then.version != now_there.version:  # today's page may bear it out, contradict it, or say something where the page of that day said nothing
+            today = await reading(answer["question"], body, now_there)
+            if own_day == WRONG or today["standing"] != UNKNOWN:
+                found = today
+            if own_day == UNKNOWN and today["standing"] == WRONG:
+                found["before_the_pages"] = True  # nobody can say that it was wrong on that day
+        s.output(found)
+    store.write("insert or replace into readings values(?,?,?)", key, answer["id"], json.dumps({"found": found, "own_day": own_day}))
+    return found, own_day, answer["id"]
 
 
 def look_up_moves(gone: list[tuple[str, str]], release: Release, known: dict | None = None) -> dict[tuple[str, str], Move | None]:
@@ -297,6 +322,7 @@ async def mend(store: Store, answer: dict, detail: dict, release: Release, known
 
 
 async def _mend(store: Store, answer: dict, detail: dict, release: Release, known: dict | None, watch, use_agent: bool, note: str) -> dict:
+    key = alike(store, answer, detail, release, note)
     if answer["check_kind"] == "pages":
         on, published, check = in_words(date.fromisoformat(answer["answered"][:10])), in_words(date.fromisoformat(release.published)), json.loads(answer["check_data"])
         lines = detail.get("lines") or []
@@ -308,7 +334,31 @@ async def _mend(store: Store, answer: dict, detail: dict, release: Release, know
         row["proof"]["evals"] = scores
     if note:
         row["proof"]["note"] = note  # if a newer version comes before a decision, the next repair is made with these words as well
-    return _keep(store, answer, release, row, bool(detail.get("lines")))
+    return _keep(store, answer, release, row, bool(detail.get("lines")), alike=key)
+
+
+def alike(store: Store, answer: dict, detail: dict, release: Release, note: str = "") -> str:
+    """Two broken answers with the same one get the same repair, so it is made once."""
+    return twins.to_repair(answer, detail, release.before.version, release.after.version, note, _last_told(store, answer, release))
+
+
+def repaired_before(store: Store, answer: dict, detail: dict, release: Release, note: str = "") -> dict | None:
+    """The repair of the same answer to somebody else, if there is one that nobody turned down. A bot may go on giving an old answer for weeks after it was repaired."""
+    return store.one("select * from repairs where alike=? and answer!=? and status in ('repaired', 'taken back') and approval in ('waiting', 'approved') order by approval='approved', id", alike(store, answer, detail, release, note), answer["id"])
+
+
+def pass_on(store: Store, made: dict, same: list[dict], release: Release) -> None:
+    """The others who got the same answer get the same repair, each with the day of their own answer. The contact rules are asked for each of them. made: the repair."""
+    theirs = store.one("select answered from answers where id=?", made["answer"])["answered"]
+    first = made["same_as"] or made["id"] if made["approval"] == "waiting" else None  # one that is decided already takes nobody else along: whoever is new gets a decision of their own
+    proof = {k: v for k, v in json.loads(made["proof"]).items() if k not in ("lines_gone", "edited")}
+    written = made["message"]
+    if made["approval"] == "approved" and (kept := store.one("select kept from before_approval where repair=?", made["id"])):
+        written = json.loads(kept["kept"])["repair"]["message"]  # as the program wrote it, without what a person changed for the others
+    for answer in same:
+        row = {k: made[k] for k in ("method", "status", "code", "reason")} | {"message": twins.for_day(written, written, theirs, answer["answered"]), "proof": dict(proof), "steps": json.loads(made["steps"])}
+        kept_as = _keep(store, answer, release, row, bool(json.loads(made["proof"]).get("lines_gone")), alike=made["alike"], same_as=first)
+        first = first or kept_as["id"]
 
 
 def _last_told(store: Store, answer: dict, release: Release) -> str:
@@ -412,51 +462,77 @@ def who_hears(store: Store, answer: dict, row: dict, version: str, published: st
 
 
 def decide_again(store: Store, answer: str, releases: dict[str, str], day: Callable[[str], date]) -> None:
-    """The conversation was closed or opened again. The card that waits says who will hear about it, so the rules are asked once more. day: the one they go by, for a version."""
-    row = store.one("select * from answers where id=?", answer)
-    for r in store.rows("select * from repairs where answer=? and approval='waiting' and status in ('repaired', 'taken back')", answer):
+    """The conversation was closed or opened again. The card that waits says who will hear about it, so the rules are asked once more. day: the one they go by, for a version.
+    The letter about another time this person asked the same may depend on it, so those are asked about too."""
+    person, versions = store.one("select person from answers where id=?", answer)["person"], set()
+    for r in store.rows("select r.* from repairs r join answers a on a.id=r.answer where (a.id=? or a.person=? and r.action_reason=?) and r.approval='waiting' and r.status in ('repaired', 'taken back')", answer, person, ONE_LETTER):
         if (version := r["after_release"]) in releases:
             proof = json.loads(r["proof"])
-            choice = who_hears(store, row, r | {"proof": proof}, version, releases[version], day(version), bool(proof.get("lines_gone")), r["round"])
+            choice = who_hears(store, store.one("select * from answers where id=?", r["answer"]), r | {"proof": proof}, version, releases[version], day(version), bool(proof.get("lines_gone")), r["round"])
             store.write("update repairs set action=?, action_reason=? where id=? and approval='waiting'", choice.action, choice.reason, r["id"])
+            versions.add(version)
+    for version in versions:
+        one_letter(store, person, version)
 
 
-def _keep(store: Store, answer: dict, release: Release, row: dict, lines_gone: bool, round: int = 1) -> dict:
-    """Write the result down for the operator, with who will hear about it."""
+ONE_LETTER = "This person asked the same more than once and got the same answer. They get one letter, about the last time."
+
+
+def one_letter(store: Store, person: str, version: str) -> None:
+    """Whoever asked the same thing five times, and got the same answer five times, hears of it once. A visitor of our own page reads each correction under its answer, so there every one is shown."""
+    told, asked = set(), store.rows("""select r.id, r.approval, a.question, coalesce(a.original_body, a.body) as body, a.answered, a.check_kind from repairs r join answers a on a.id=r.answer
+      where a.person=? and a.source='file' and r.after_release=? and r.action=? and r.status in ('repaired', 'taken back') and r.approval in ('waiting', 'approved')
+      order by r.approval, a.answered desc, a.rowid desc""", person, version, TELL)  # fmt: skip
+    for r in asked:  # what is approved comes first
+        if twins.said(r) in told and r["approval"] == "waiting":
+            store.write("update repairs set action=?, action_reason=? where id=? and approval='waiting'", QUIET, ONE_LETTER, r["id"])
+        told.add(twins.said(r))
+
+
+def _keep(store: Store, answer: dict, release: Release, row: dict, lines_gone: bool, round: int = 1, alike: str = "", same_as: int | None = None) -> dict:
+    """Write the result down for the operator, with who will hear about it. alike and same_as: see store.py."""
     version = release.after.version
     choice = who_hears(store, answer, row, version, release.published, release.today, lines_gone, round)
     if lines_gone:
         row["proof"]["lines_gone"] = True  # the rules may be asked again, and they name what happened
-    row["id"] = store.write(
-        "insert into repairs(answer,before_release,after_release,method,status,code,message,reason,proof,steps,action,action_reason,at,round) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
-        "on conflict(answer,after_release,round) do update set method=excluded.method,status=excluded.status,code=excluded.code,message=excluded.message,reason=excluded.reason,proof=excluded.proof,steps=excluded.steps,action=excluded.action,action_reason=excluded.action_reason,at=excluded.at where approval='waiting'",
-        answer["id"], release.before.version, version, row["method"], row["status"], row["code"], row["message"], row["reason"], json.dumps(row["proof"]), json.dumps(row["steps"]), choice.action, choice.reason, now(), round,
+    store.write(
+        "insert into repairs(answer,before_release,after_release,method,status,code,message,reason,proof,steps,action,action_reason,at,round,alike,same_as) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
+        "on conflict(answer,after_release,round) do update set method=excluded.method,status=excluded.status,code=excluded.code,message=excluded.message,reason=excluded.reason,proof=excluded.proof,steps=excluded.steps,action=excluded.action,action_reason=excluded.action_reason,at=excluded.at,alike=excluded.alike,same_as=excluded.same_as where approval='waiting'",
+        answer["id"], release.before.version, version, row["method"], row["status"], row["code"], row["message"], row["reason"], json.dumps(row["proof"]), json.dumps(row["steps"]), choice.action, choice.reason, now(), round, alike, same_as,
     )  # fmt: skip
-    if store.one("select approval from repairs where answer=? and after_release=? and round=?", answer["id"], version, round)["approval"] == "waiting":  # else a person decided meanwhile, and nothing was written
-        store.event("repair", f"{row['status']} by {row['method']}; {choice.action}: {choice.reason}", answer["id"])
-    return row | {"action": choice.action, "action_reason": choice.reason}
+    kept = store.one("select id, approval from repairs where answer=? and after_release=? and round=?", answer["id"], version, round)
+    if kept["approval"] == "waiting":  # else a person decided meanwhile, and nothing was written
+        if not same_as:
+            store.event("repair", f"{row['status']} by {row['method']}; {choice.action}: {choice.reason}", answer["id"])
+        if choice.action == TELL and answer["source"] == "file":
+            one_letter(store, answer["person"], version)
+    return row | {"id": kept["id"], "action": choice.action, "action_reason": choice.reason}
 
 
-def read_by_hand(store: Store, answer: dict, version: str) -> None:
-    """A person read an answer that no line settles, and says it is right. It is read again as soon as the pages say something new about it."""
-    check = json.loads(answer["check_data"])
-    check.pop("doubted", None)
-    check |= {"by_hand": version} | ({} if check["standing"] == STANDS else {"standing": STANDS, "lines": [], "why": ""})
-    _record(store, answer, version, FINE, {"gone": [], "lines": []})
-    store.write("update answers set status=?, check_data=? where id=?", FINE, json.dumps(check), answer["id"])
-    store.event("read", "The operator read an answer that the pages do not settle, and says it is right.", answer["id"])
+def read_by_hand(store: Store, same: list[dict], version: str) -> None:
+    """A person read an answer that no line settles, and says it is right. It is read again as soon as the pages say something new about it. same: it, and the same answer to others."""
+    for answer in same:
+        check = json.loads(answer["check_data"])
+        check.pop("doubted", None)
+        check |= {"by_hand": version} | ({} if check["standing"] == STANDS else {"standing": STANDS, "lines": [], "why": ""})
+        _record(store, answer, version, FINE, {"gone": [], "lines": []})
+        store.write("update answers set status=?, check_data=? where id=?", FINE, json.dumps(check), answer["id"])
+    store.event("read", "The operator read an answer that the pages do not settle, and says it is right.", same[0]["id"])
 
 
-def doubted_by_hand(store: Store, answer: dict, version: str, note: str) -> int:
-    """The person says it is wrong. The agent gets the note, and what it writes passes the same gate and waits for approval like every other correction."""
-    store.write("insert into repairs(answer,before_release,after_release,method,status,reason,action,action_reason,at) values(?,?,?,'none','needs a person',?,'needs a person','You said that this answer is wrong.',?) "
-                "on conflict(answer,after_release,round) do update set reason=excluded.reason, approval='waiting', at=excluded.at where approval='declined'", answer["id"], answer["release"], version, f"You wrote: {note}", now())  # fmt: skip
-    store.write("update answers set check_data=json_set(check_data, '$.doubted', ?) where id=?", note, answer["id"])
-    store.event("read", f"The operator says an answer is wrong: {note}", answer["id"])
-    return store.one("select id from repairs where answer=? and after_release=?", answer["id"], version)["id"]
+def doubted_by_hand(store: Store, same: list[dict], version: str, note: str) -> int:
+    """The person says it is wrong. The agent gets the note, and what it writes passes the same gate and waits for approval like every other correction. Returns the repair that the agent works on."""
+    first = None
+    for answer in same:
+        store.write("insert into repairs(answer,before_release,after_release,method,status,reason,action,action_reason,at,same_as) values(?,?,?,'none','needs a person',?,'needs a person','You said that this answer is wrong.',?,?) "
+                    "on conflict(answer,after_release,round) do update set reason=excluded.reason, approval='waiting', at=excluded.at, same_as=excluded.same_as where approval='declined'", answer["id"], answer["release"], version, f"You wrote: {note}", now(), first)  # fmt: skip
+        store.write("update answers set check_data=json_set(check_data, '$.doubted', ?) where id=?", note, answer["id"])
+        first = first or store.one("select id from repairs where answer=? and after_release=?", answer["id"], version)["id"]
+    store.event("read", f"The operator says an answer is wrong: {note}", same[0]["id"])
+    return first
 
 
-def written_by_hand(store: Store, answer: dict, text: str, release: Release, roots: tuple[str, ...], doubts: list[str]) -> int:
+def written_by_hand(store: Store, answer: dict, text: str, release: Release, roots: tuple[str, ...], doubts: list[str], same_as: int | None = None) -> int:
     """A person at the desk gives the answer themselves. The contact rules decide who gets it as a letter. What the agent had proposed is kept beside it. Returns the number of the repair, which still has to be approved."""
     version = release.after.version
     last = store.one("select round, approval, method, status, message, reason from repairs where answer=? and after_release=? order by round desc", answer["id"], version)
@@ -466,7 +542,7 @@ def written_by_hand(store: Store, answer: dict, text: str, release: Release, roo
         proof["instead_of"] = {k: last[k] for k in ("method", "status", "message", "reason")}
     row = {"method": "person", "status": "repaired", "code": "", "message": by_person.letter(text, in_words(date.fromisoformat(answer["answered"][:10]))), "reason": "", "proof": proof, "steps": []}
     round = 1 if not last else last["round"] if last["approval"] == "waiting" else last["round"] + 1
-    _keep(store, answer, release, row, False, round)
+    _keep(store, answer, release, row, False, round, same_as=same_as)
     return store.one("select id from repairs where answer=? and after_release=? and round=?", answer["id"], version, round)["id"]
 
 
@@ -559,7 +635,10 @@ def remembered(store: Store, question: str, version: str, most: int = 2) -> list
         ran = row["check_kind"] == "proof"
         if code := json.loads(row["check_data"])["code"] if ran else "\n\n".join(code_blocks(row["body"])):  # one that ran counts for more than one whose imports were checked
             found.append((score * (1.5 if ran else 1), row["id"], f"{'Asked before' if row['source'] == 'history' else 'A corrected answer'} ({'this ran' if ran else 'its imports were checked, it was not run'})", bare(code)))
-    return [{"id": i, "removed": about, "code": code} for _, i, about, code in sorted(found, reverse=True)[:most]]
+    once: dict[str, dict] = {}
+    for _, i, about, code in sorted(found, reverse=True):  # the same answer to somebody else teaches nothing more
+        once.setdefault(code, {"id": i, "removed": about, "code": code})
+    return list(once.values())[:most]
 
 
 def remembered_lines(store: Store, question: str, pages: Pages, most: int = 2) -> list[dict]:
@@ -573,7 +652,10 @@ def remembered_lines(store: Store, question: str, pages: Pages, most: int = 2) -
         lines = [(x["under"], x["text"]) for x in json.loads(row["check_data"])["lines"]]
         if lines and all(x in number for x in lines):
             found.append((score, row["id"], list(dict.fromkeys(number[x] for x in lines))))
-    return [{"id": i, "because": because} for _, i, because in sorted(found, reverse=True)[:most]]
+    once: dict[tuple, dict] = {}
+    for _, i, because in sorted(found, reverse=True):
+        once.setdefault(tuple(because), {"id": i, "because": because})
+    return list(once.values())[:most]
 
 
 def bare(code: str) -> str:
