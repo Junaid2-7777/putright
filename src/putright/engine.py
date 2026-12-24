@@ -103,7 +103,7 @@ def hold_calls(answers: list[dict], before: Lab, after: Lab) -> dict[str, Compar
     return {i: compare(c, c, before, after) for i, c in code.items()}
 
 
-def _calls_a_stranger(code: str) -> bool:
+def calls_a_stranger(code: str) -> bool:
     """Does the code call something it neither defines nor imports? Nobody can say then whether that is the library's: some answers use ReActAgent.from_tools() without its import."""
     tree = ast.parse(code)  # read, never compiled: a snippet may hold an `await` or a `return` with no function around it
     called = [n.func.value if isinstance(n.func, ast.Attribute) else n.func for n in ast.walk(tree) if isinstance(n, ast.Call)]
@@ -116,7 +116,7 @@ def with_calls(detail: dict, answer: dict, compared: Compared, version: str) -> 
     if compared.fails:
         return (BROKEN if compared.broke else ALREADY), detail | {"calls": compared.fails, "about": list(compared.about), "error": f"The imports still work. {version} refuses: {'; '.join(compared.fails)}"}
     code, broken_off = _whole_code(answer, json.loads(answer["check_data"]))
-    read_all = not compared.unread and not broken_off and not _calls_a_stranger(code)
+    read_all = not compared.unread and not broken_off and not calls_a_stranger(code)
     checked = CALLS_FIT if compared.fit and read_all else SOME_READ if compared.fit else NOT_READ
     return FINE, detail | {"level": "imports", "checked": checked, "calls_fit": compared.fit, "calls_not_checked": list(compared.unread)[:12]}
 

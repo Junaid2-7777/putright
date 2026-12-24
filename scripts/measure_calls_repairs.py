@@ -14,7 +14,7 @@ import warnings
 from pathlib import Path
 
 from putright.calls import calls, compare, verdicts
-from putright.engine import _parses, clean
+from putright.engine import _parses, calls_a_stranger, clean
 from putright.lab import Lab
 from putright.libraries import LIBRARIES
 from putright.moves import find_move
@@ -51,10 +51,11 @@ def measure(replay: str, about, old: str, new: str, day: str) -> dict:
         ids = [a["id"] for a in mine if a["id"] in moved]
         fails = {i: found[i] for i in ids if found[i].fails}
         clean_ones = [i for i in ids if i not in fails]
+        open_ends = {i for i in clean_ones if found[i].unread or moved[i][2] or calls_a_stranger(moved[i][1])}  # a call on a name the answer never defines may be the library's too
         out[half] = {
             "answers": len(mine), "every_import_has_a_new_home": len(ids), "of_those_a_call_still_fails": len(fails), "repaired_by_lookup": len(clean_ones),
-            "of_the_repaired": {"every_call_read_and_fits": sum(found[i].fit > 0 and not found[i].unread and not moved[i][2] for i in clean_ones), "some_calls_could_not_be_read": sum(bool(found[i].unread) or bool(moved[i][2]) for i in clean_ones),
-                                "no_call_to_the_library_found": sum(not found[i].fit and not found[i].unread and not moved[i][2] for i in clean_ones)},
+            "of_the_repaired": {"every_call_read_and_fits": sum(found[i].fit > 0 and i not in open_ends for i in clean_ones), "some_calls_could_not_be_read": len(open_ends),
+                                "no_call_to_the_library_found": sum(not found[i].fit and i not in open_ends for i in clean_ones)},
             "newly_broken_calls": {i: list(c.broke) for i, c in fails.items() if c.broke}, "calls_that_failed_before_too": {i: list(c.never) for i, c in fails.items() if c.never and not c.broke},
         }  # fmt: skip
     return out
