@@ -80,11 +80,11 @@ def test_the_start_page_shows_what_really_happened(demo):
         assert re.sub(r"\s+([.,])", r"\1", as_marked(marked, "del")).replace("  ", " ") == before, question
         message = " ".join(r["message"] for r in store.rows("select message from repairs where answer=?", said[question]["id"]))
         for figure in as_marked(marked, "ins"):
-            assert figure in message, figure
+            assert re.search(re.escape(figure).replace(r"\ per\ ", r"(?: \w+)? per ").replace("\\ ", " "), message), figure  # "200 per 6 hours" of a page that counts pulls
     waits = store.rows("select r.status, json_extract(r.proof, '$.still_true') as same from repairs r where approval='waiting'")
     taken, same = sum(r["status"] == "taken back" for r in waits), sum(bool(r["same"]) for r in waits)
     left = len(demo.get("/api/desk").json()["to_read"])
-    for claim in (f"{len(waits) - taken - same} corrected", f"{same} still true", f"{taken} taken back", f"{left} left to a person", "took 24 answers", f"lines under {len(waits)} of them were gone"):
+    for claim in (f"{len(waits) - taken - same} corrected", f"{same + len(said) - len(waits) - left} still true", f"for {('two', 'three', 'four')[same - 2]} of them in other words", f"{taken} taken back", f"{left} left to a person", "took 24 answers", f"lines under {len(waits)} of them were gone"):
         assert claim in words(page), claim
     assert len(said) == 24 == len(waits) + left + 1
 
@@ -113,13 +113,16 @@ def test_the_page_changed_under_the_three_corrections_as_well(demo):
     gone = {r["answer"] for r in store.rows("select answer from results where release=? and verdict='broken'", store.get("release"))}
     wrong = {a for a, verdict in first.items() if verdict == "already broken"}
     assert len(gone) == 19 and len(wrong) == 3 and wrong < gone and {first[a] for a in gone - wrong} == {"fine"}
-    assert "The page then changed under them as well." in words((PAGES / "desk.html").read_text(encoding="utf-8")).split("More about it")[1]
+    assert "Three answers had been corrected once before, and then the page changed under those corrections as well." in words((PAGES / "desk.html").read_text(encoding="utf-8")).split("More about it")[1]
 
 
 def test_the_desk_counts_decisions_and_not_corrections(demo):
     seen = on_the_desk(demo)
-    assert seen["headline"].endswith("changed under 19 of 24 stored answers")
-    assert seen["under"] == "8 people will be told if you approve. 11 more decisions message nobody. 4 answers are for you to read."
+    assert seen["headline"] == "19 of 24 stored answers need your decision"
+    assert seen["under"] == "The lines under 19 answers are gone from the pages of 23 December 2026. 8 people will get a message. 11 more change only the stored answer. 4 answers are for you to read."
+    assert all(f"{n}{what}" in seen["legend"].replace("\n", "") for n, what in ((11, "To correct"), (5, "To take back"), (3, "To confirm"), (4, "For you to read")))
+    unsettled = on_the_desk(demo, demo.get("/api/desk").json()["to_read"][0]["answer"])["panel"]
+    assert "Why it is open. No line states the price of Docker Pro" in unsettled and "[object" not in unsettled
 
 
 def test_open_answers_are_in_the_queue(demo):
@@ -127,7 +130,7 @@ def test_open_answers_are_in_the_queue(demo):
     seen = on_the_desk(demo)
     assert seen["under"] == "You have decided on every repair. 4 answers are for you to read."
     assert "Nothing waits for you." not in seen["queue"] and seen["queue"].count("Putright could not settle it") == 4
-    assert re.sub(r"\s", "", seen["legend"]) == "11Corrected3Confirmed5Takenback1Thepagestillsaysit4Notsettled,foryoutoread"
+    assert re.sub(r"\s", "", seen["legend"]) == "11Corrected3Confirmed5Takenback1Stillonthepage4Foryoutoread"
     for a in demo.get("/api/desk").json()["to_read"]:
         demo.post(f"/api/by-hand/{a['answer']}", json={"right": True}).raise_for_status()
     seen = on_the_desk(demo)
@@ -196,7 +199,7 @@ def test_a_doubt_on_the_first_version_does_not_blame_the_pages(desk, monkeypatch
                 break
             time.sleep(0.02)
         seen = on_the_desk(client)
-        assert seen["headline"] == "3 answers on record for 5 January 2026" and seen["under"] == "1 person will be told if you approve. 2 answers are for you to read."
+        assert seen["headline"] == "3 answers on record for 5 January 2026" and seen["under"] == "1 person will get a message. 2 answers are for you to read."
 
 
 def test_a_person_with_two_answers_is_one_person(desk):  # noqa: F811
@@ -204,7 +207,7 @@ def test_a_person_with_two_answers_is_one_person(desk):  # noqa: F811
         client.post("/api/answers", json=[given(77), given(78)]).raise_for_status()
         quiet(client)
         seen = on_the_desk(client)
-        assert "1 person will be told if you approve." in seen["under"] and "1 person will be told if you approve" in seen["queue"]
+        assert "1 person will get a message." in seen["under"]
 
 
 def test_the_public_page_warns_before_a_report(desk):  # noqa: F811
@@ -227,7 +230,7 @@ def test_a_stuck_ledger_can_be_freed_on_the_desk(desk):  # noqa: F811
         key = client.store.one("select id from answers")["id"]
         client.store.write("insert into repairs(answer,before_release,after_release,method,status,reason,action,action_reason,at) values(?,'2026.1.5','2026.1.5','none','needs a person','They wrote: no.','needs a person','','2026')", key)
         seen = on_the_desk(client, key)
-        assert "1 person will be told, if you approve." in seen["panel"] and seen["under"].startswith("1 person will be told if you approve.") and "Approve" in seen["panel"]
+        assert "1 person will be told, if you approve." in seen["panel"] and "1 person will get a message." in seen["under"] and "Approve" in seen["panel"]
         first = client.store.one("select id from repairs where status='repaired'")["id"]
         client.post(f"/api/approve/{first}", json={}).raise_for_status()
         seen = on_the_desk(client, key)
@@ -260,7 +263,7 @@ def test_a_report_comes_back_into_the_queue_after_a_later_decision(desk, reworde
         assert "It stops after 3" in seen["panel"].split("Also waiting")[1].split("What the bot said")[0], "whoever decides has to see it"
         client.post("/api/approve/2", json={}).raise_for_status()
         seen = on_the_desk(client, "mine")
-        assert seen["under"] == "1 needs a person." and "Nothing waits for you." not in seen["queue"] and "It stops after 3" in seen["panel"] and "Close it" in seen["panel"]
+        assert seen["under"].endswith("1 needs a person.") and "Nothing waits for you." not in seen["queue"] and "It stops after 3" in seen["panel"] and "Close it" in seen["panel"]
         assert "Your report went to the operator." in for_the_person(client)["thread"]
         client.post("/api/decline/1").raise_for_status()
         assert on_the_desk(client)["under"] == "You have decided on every repair."
@@ -305,7 +308,7 @@ def test_a_repair_about_other_pages_offers_no_approval(desk):  # noqa: F811
         c.store.put("release", "2026.1.5")
         can_only_be_declined(c, key, 1, "This is about the pages of 1 June 2026, and the desk works with the pages of 5 January 2026.")
         seen = on_the_desk(c, key)
-        assert "Declined. Nothing was sent or changed." in seen["panel"] and "The page still says it" in seen["legend"]
+        assert "Declined. Nothing was sent or changed." in seen["panel"] and "Still on the page" in seen["legend"]
 
 
 def test_a_repair_for_an_older_release_than_the_approved_one_offers_no_approval(monkeypatch, tmp_path):
@@ -355,7 +358,7 @@ def test_a_declined_answer_is_called_broken_and_nothing_else(desk, folder, monke
         client.post("/api/answers", json=[given(77, day="2025-11-01"), given(10, "bob")]).raise_for_status()
         quiet(client)
         client.post("/api/decline/1").raise_for_status()
-        assert legend(client) == "1Broken, not corrected 1The page still says it"
+        assert legend(client) == "1Broken, not corrected 1Still on the page"
         load(client, "2026.6.1")
         for r in client.store.rows("select id from repairs where approval='waiting'"):
             client.post(f"/api/decline/{r['id']}").raise_for_status()
@@ -404,7 +407,7 @@ def test_a_guest_reads_the_same_number_of_people(desk):  # noqa: F811
         operator = on_the_desk(client)
         del client.headers["x-desk-key"]
         guest = on_the_desk(client)
-        assert guest["under"] == operator["under"] == "2 people will be told if you approve." and "Somebody" in guest["queue"] and "ann" not in guest["queue"]
+        assert guest["under"] == operator["under"] == "2 people will get a message." and "Somebody" in guest["queue"] and "ann" not in guest["queue"]
 
 
 def test_a_declined_proposal_is_not_called_stored_or_read(demo):

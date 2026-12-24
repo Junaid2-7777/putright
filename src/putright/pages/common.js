@@ -104,6 +104,9 @@ function slip(message, before, family, note, label = 'Correction', stays = false
     const now = told.opens ? written(lead.textContent, said(before).answer) : all(lead.textContent)
     now.className = 'print lead'; lead.replaceWith(now)
   }
+  // What the page said before is there for whoever wants to look. The new lines stay in sight.
+  const then = [...text.children].find(p => p.tagName === 'P' && /^(The page of .* said|Before that, it said):$/.test(p.textContent)), lines = then?.nextElementSibling
+  if (lines?.tagName === 'BLOCKQUOTE') { const old = el('details'); old.append(el('summary', '', then.textContent.replace(/^Before that, it said:$/, 'What the page said before').replace(/:$/, ''))); then.replaceWith(old); old.append(lines) }
   const {out, put} = swap(before, codeOf(message), family), list = el('dl', 'swap')
   // Code can also stop using a name that still works. If the message names what broke, only that is struck.
   const words = message.split('```')[0], named = out.filter(n => words.includes(n.replace('()', '')))

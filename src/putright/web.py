@@ -1,4 +1,4 @@
-"""Two pages: / where people ask and receive corrections, and /desk where an operator approves them."""
+"""The website: / where people ask and receive corrections, /desk where an operator approves them, and the pages around them."""
 from __future__ import annotations
 
 import asyncio
@@ -27,6 +27,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, BeforeValidator, Field
 
 from .decide import QUIET, TELL
+from .edited import GREETING
 from .engine import (
     Release,
     compare_ahead,
@@ -45,12 +46,13 @@ from .engine import (
     unread,
 )
 from .evals import material
-from .facts import CannotSay, state, told
+from .fact_gate import loose
+from .facts import CannotSay, answer_in, state, told
 from .lab import LabDown
 from .libraries import LIBRARIES
 from .message import around, careful
 from .pace import URGENT
-from .pages import addresses, day_of, service
+from .pages import Statement, addresses, day_of, service
 from .record import RECORDS, record
 from .repair import Answered, CannotAnswer, answer
 from .replay import load
@@ -778,6 +780,12 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
             raise HTTPException(400, "Please keep it under 6,000 letters.")
         if (found := one_repair(repair_id)) and (why := too_late(found)):
             raise HTTPException(400, f"{why} So it can only be declined.")
+        if body.message and found and about.pages and not recorded and (lines := json.loads(found["proof"]).get("lines")):
+            # Words can be wrong without a new figure: another plan, another day. So the gate reads them too, and says only what it did not say before the change.
+            asked, names = store.one("select question from answers where id=?", found["answer"])["question"], lab(found["after_release"]).names
+            wrong = [loose(GREETING.sub("", answer_in(text)), [str(Statement(x["page"], x["under"], x["text"])) for x in lines], asked, names) for text in (found["message"], body.message.replace("\r\n", "\n"))]
+            if new := [w for w in wrong[1] if w not in wrong[0]]:
+                raise HTTPException(400, f"The check says about your wording: {'. '.join(new)}.")
         try:
             return {"approval": store.approve(repair_id, body.message)["approval"]}
         except (KeyError, ValueError) as error:
@@ -848,8 +856,10 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
 
     @app.post("/api/undo/{repair_id}", dependencies=[Depends(operator)])
     def undo(repair_id: int) -> dict:
-        """Declined by mistake. An approval cannot be undone, because the message may be with the person already."""
+        """Declined or approved by mistake. An approval can be undone until the message was taken along."""
         found = one_repair(repair_id)
+        if found and found["approval"] == "approved" and not decision(found["answer"]) and store.take_back(repair_id):
+            return {"approval": "waiting"}
         if not found or found["approval"] != "declined" or too_late(found | {"approval": "waiting"}) or decision(found["answer"]) or not store.wait_again(repair_id):
             raise HTTPException(409, "This can no longer be undone.")
         return {"approval": "waiting"}

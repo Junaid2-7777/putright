@@ -37,7 +37,7 @@ Of the 598, 131 already failed on the version before 1.0, 462 broke with it, and
 4. **A gate without a model decides.** It names its reasons, and the agent may try again.
 5. **A model from another maker may object.** It can stop a repair and never approve one.
 6. **Rules decide who hears about it, with one exception.** If the page gives no other number or day for the same thing, the second model is asked whether the change matters to this person. If it says no, the answer is corrected quietly, and the desk says who said so. Without its reply the correction is written as one to send. Each decision comes with its reason in one sentence, and the operator sees it. Somebody who is still on the old release can say so and is left alone.
-7. **A person decides.** They approve, decline, or send it back with a note. They may change the wording, but not the code or the quoted lines. One correction is sent once, to one person. At most one correction waits per answer.
+7. **A person decides.** They approve, decline, or send it back with a note. They may change the wording, but not the code, the quoted lines or a figure of the checked answer. On a live desk the gate reads the new words too, and the message no longer claims that every word was compared. An approval can be undone until the bot or the helpdesk has taken the message along. One correction is sent once, to one person. At most one correction waits per answer.
 8. **The proof becomes the new check,** so the next release tests the correction too.
 
 A person can also press "this did not work for me". That starts the same loop for one answer, and it survives a restart.

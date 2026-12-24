@@ -10,9 +10,11 @@ from pathlib import Path
 from packaging.version import Version
 
 from .decide import QUIET
+from .edited import moved, signed
 from .fact_gate import numbers
 
 STAYS = "This person said they stay on the old release."  # the same words as in decide.py
+CHANGES = ("body", "release", "status", "check_kind", "check_data", "original_body", "original_release")  # what an approval changes in an answer
 COLUMNS = ("number", "person", "question", "message", "approved", "repair", "collected")  # of the file for the helpdesk, and of the list for a bot
 
 SCHEMA = """
@@ -31,6 +33,7 @@ create table if not exists deliveries(
   id integer primary key, repair integer not null unique references repairs(id), person text not null, message text not null, sent text not null, seen text, reply text, collected text);
 create table if not exists events(id integer primary key, at text not null, kind text not null, answer text, text text not null);
 create table if not exists settings(key text primary key, value text not null);
+create table if not exists before_approval(repair integer primary key references repairs(id), kept text not null);
 """
 
 
@@ -110,15 +113,21 @@ class Store:
                 raise ValueError(why)
             if row["approval"] != "waiting":
                 return dict(row)
-            text = message if message is not None else row["message"]
-            if row["code"] not in text.replace("\r\n", "\n"):
-                raise ValueError(f"The wording may be changed, but the {'lines from the page must stay exactly as they were published' if 'lines' in json.loads(row['proof']) else 'code must stay exactly as it was proven'}.")
-            if message is not None and message.replace("\r\n", "\n") != row["message"] and (extra := numbers(message) - numbers(row["message"])) and "lines" in json.loads(row["proof"]):
-                raise ValueError(f"{', '.join(sorted(extra))} stands neither in the checked answer nor in the lines from the page.")
-            self.db.execute("update repairs set approval='approved', message=? where id=?", (text, repair))
+            proof, text = json.loads(row["proof"]), (message if message is not None else row["message"]).replace("\r\n", "\n")
+            edited = text != row["message"].replace("\r\n", "\n")
+            if row["code"] not in text:
+                raise ValueError(f"The wording may be changed, but the {'lines from the page must stay exactly as they were published' if 'lines' in proof else 'code must stay exactly as it was proven'}.")
+            if edited and "lines" in proof:
+                if extra := numbers(text) - numbers(row["message"]):
+                    raise ValueError(f"{', '.join(sorted(extra))} stands neither in the checked answer nor in the lines from the page.")
+                if why := moved(row["message"], text):
+                    raise ValueError(why)
+                text, proof["edited"] = signed(text), True
+            stood = dict(self.db.execute(f"select {', '.join(CHANGES)} from answers where id=?", (row["answer"],)).fetchone())
+            self.db.execute("insert or replace into before_approval values(?,?)", (repair, json.dumps({"answer": stood, "repair": {k: row[k] for k in ("message", "proof", "action", "action_reason")}})))
+            self.db.execute("update repairs set approval='approved', message=?, proof=? where id=?", (text, json.dumps(proof), repair))
             self.db.execute("update answers set status='corrected', original_body=coalesce(original_body, body), original_release=coalesce(original_release, release), body=?, release=? where id=?", (text, row["after_release"], row["answer"]))
             # The proof becomes the answer's new check, so the next release tests the correction and not the answer it replaced.
-            proof = json.loads(row["proof"])
             if "check" in proof:
                 self.db.execute("update answers set check_kind='proof', check_data=? where id=?", (json.dumps({"code": row["code"], "setup": proof["setup"], "check": proof["check"], "added": proof.get("added") or []}), row["answer"]))
             elif "lines" in proof:
@@ -134,6 +143,22 @@ class Store:
 
     def decline(self, repair: int) -> None:
         self.write("update repairs set approval='declined' where id=? and approval='waiting'", repair)
+
+    def take_back(self, repair: int) -> bool:
+        """After an approval by mistake, as long as neither the bot nor the file has taken the message along. A visitor of our own page may have read it, so theirs stays."""
+        with self.lock, self.db:
+            row = self.db.execute("""select b.kept, r.answer from before_approval b join repairs r on r.id=b.repair join answers a on a.id=r.answer left join deliveries d on d.repair=r.id
+              where r.id=? and r.approval='approved' and a.source='file' and d.collected is null and r.after_release=(select value from settings where key='release')
+                and not exists (select 1 from repairs later where later.answer=r.answer and later.id>r.id)""", (repair,)).fetchone()  # fmt: skip
+            if row is None:
+                return False
+            kept = json.loads(row["kept"])
+            self.db.execute(f"update answers set {', '.join(f'{k}=?' for k in CHANGES)} where id=?", (*(kept["answer"][k] for k in CHANGES), row["answer"]))
+            self.db.execute("update repairs set approval='waiting', message=?, proof=?, action=?, action_reason=? where id=?", (*(kept["repair"][k] for k in ("message", "proof", "action", "action_reason")), repair))
+            self.db.execute("delete from deliveries where repair=?", (repair,))
+            self.db.execute("delete from before_approval where repair=?", (repair,))
+            self.db.execute("insert into events(at,kind,answer,text) values(?,?,?,?)", (now(), "undone", row["answer"], "A person took an approval back. Nothing had gone out."))
+            return True
 
     def wait_again(self, repair: int) -> bool:
         """After a decline by mistake. Only the last thing that happened to an answer can wait again."""

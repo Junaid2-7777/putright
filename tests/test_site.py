@@ -78,12 +78,14 @@ def test_it_says_what_the_program_says(built, program, seed):
     waits, read, people = [r for r in desk["repairs"] if r["approval"] == "waiting"], [r["answer"] for r in desk["to_read"]], [p["person"] for p in program.get("/api/me").json()["people"]]
     calls = [("/api/desk", None), ("/api/me", None)]
     for r in chance.sample(waits, 12):
-        what = chance.choice(["approve", "approve", "decline", "decline and undo", "other words", "another number"])
+        what = chance.choice(["approve", "approve", "decline", "decline and undo", "approve and undo", "other words", "another number", "another figure"])
         words = program.get(f"/api/answer/{r['answer']}").json()["repairs"][-1]["message"]
         if what in ("approve", "decline"):
             calls.append((f"/api/{what}/{r['id']}", {}))
-        elif what == "decline and undo":
-            calls += [(f"/api/decline/{r['id']}", {}), (f"/api/answer/{r['answer']}", None), (f"/api/undo/{r['id']}", {})]
+        elif what.endswith("and undo"):
+            calls += [(f"/api/{what.split()[0]}/{r['id']}", {}), (f"/api/answer/{r['answer']}", None), (f"/api/me?as={r['person']}", None), (f"/api/undo/{r['id']}", {})]
+        elif what == "another figure":
+            calls.append((f"/api/approve/{r['id']}", {"message": words.replace("\n\n", "\n\nIt is unlimited.\n\n", 1).replace(" per 6 hours", " per hour", 1)}))
         else:
             calls.append((f"/api/approve/{r['id']}", {"message": words + ("\n\nBest wishes" if what == "other words" else "\n\nIt is 77 a day.")}))
         calls += [("/api/desk", None), (f"/api/answer/{r['answer']}", None), (f"/api/me?as={r['person']}", None), (f"/api/answer/{r['answer']}", None)]
@@ -110,7 +112,7 @@ def test_a_visitor_reads_the_same_on_both(built, program):
     theirs = read("desk.html", files, more=["recording.js"])
     program.post("/api/start-over")
     ours = on_the_desk(program)
-    assert theirs["headline"].startswith("The pages of 23 December 2026") and {k: v for k, v in theirs.items() if ours[k] != v} == {}
+    assert theirs["headline"].startswith("19 of 24") and {k: v for k, v in theirs.items() if ours[k] != v} == {}
     for person in ("visitor-15", "visitor-01"):
         assert read("ask.html", files, search=f"?as={person}", more=["recording.js"])["thread"] == for_the_person(program, person)["thread"] != ""
 

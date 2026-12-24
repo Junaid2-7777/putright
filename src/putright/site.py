@@ -78,7 +78,8 @@ def export(to: Path, ledger: Path, traces: Path, address: str = "") -> int:
         states = {what: _after(what, Path(work), ledger, traces, decide) for what, decide in (("waiting", None), ("approved", _decision("approve")), ("declined", _decision("decline")), ("right", _right))}
     base = states["waiting"]
     shutil.rmtree(to, ignore_errors=True)
-    shutil.copytree(PAGES, to / "pages", ignore=shutil.ignore_patterns("*.html"))
+    shutil.copytree(PAGES, to / "pages", ignore=shutil.ignore_patterns("*.html", "llms.txt"))
+    shutil.copyfile(PAGES / "llms.txt", to / "llms.txt")
     data = to / "data"
     data.mkdir()
 

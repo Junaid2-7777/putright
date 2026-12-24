@@ -17,7 +17,7 @@
       <p id="under"></p>
     </section>
     <div>
-      <p><b>These answers are real.</b> One support bot gave them in public, on GitHub. We tested what each of them imports against every later release.</p>
+      <p>These answers are real. A support bot gave them in public, on GitHub, and we tested what each of them imports against every later release. Nobody knows who still used the old code.</p>
       <p>To correct answers yourself, <a href="/desk">go to the desk</a>. It has the same problem on Docker’s pages, with made-up people.</p>
     </div>
   </div>
@@ -31,7 +31,7 @@
   <section class="table" id="table" hidden>
     <h2>Every release in numbers</h2>
     <table>
-      <thead><tr><th>Release</th><th>Came out</th><th>Answers it broke</th><th>People given them</th><th>Threads</th><th>Threads the bot corrected</th><th>Threads a person corrected</th></tr></thead>
+      <thead><tr><th>Release</th><th>Released</th><th>Answers it broke</th><th>People given them</th><th>Threads</th><th>Threads the bot corrected</th><th>Threads a person corrected</th></tr></thead>
       <tbody id="rows"></tbody>
     </table>
     <p class="note">“Broke” means a name the answer imports was removed, or was kept only to raise an error. It does not show that the person was still using the code. A thread counts as corrected if any later comment names the replacement or the new release, which is generous. One person can appear under several releases.</p>
@@ -44,7 +44,7 @@ const library = new URLSearchParams(location.search).get('library') || ''
 const month = (date, long) => new Date(date + 'T12:00').toLocaleDateString('en-GB', {month: long ? 'long' : 'short', year: 'numeric'})
 const states = {now: 'Broken by this release', earlier: 'Broken by an earlier release', before: 'Already failing when tested', unsure: 'Could not be checked', fine: 'Imports still work', later: 'Not given yet'}
 const looks = {now: 'broken', earlier: 'spent', before: 'before', unsure: 'unsure', fine: '', later: 'waiting'}
-const touch = matchMedia('(hover: none)').matches  // no pointing without opening, so the thread gets a link of its own
+const touch = innerWidth < 700 || matchMedia('(hover: none)').matches  // no pointing without opening, so the thread gets a link of its own
 if (touch) $('how').textContent = 'Tap a stroke to see what broke.'
 let data, nodes = [], step = 0
 function show(to) {
@@ -84,8 +84,8 @@ get('/api/record?library=' + encodeURIComponent(library)).then(found => {
     b.append(el('span', '', s.release), el('small', '', `${month(s.day)}, ${s.broke ? `broke ${s.broke}` : 'broke nothing'}`)); return b
   }))
   const heads = ['', '', 'Answers it broke', 'People given them', 'Threads', 'Threads the bot corrected', 'Threads a person corrected']
-  const line = cells => { const tr = el('tr'); tr.append(...cells.map((v, i) => { const td = el('td', i > 1 ? 'n' : '', v); td.dataset.name = heads[i]; return td })); return tr }, t = data.total
-  $('rows').append(...data.steps.map(s => line([s.release, month(s.day, true), s.broke, s.people, s.threads, s.bot, s.person])), line(['Together', '', t.broken_answers, t.people, t.threads, t.bot_corrected_threads, t.person_corrected_threads]))
+  const line = cells => { const tr = el('tr', cells[0] === 'Total' ? 'total' : ''); tr.append(...cells.map((v, i) => { const td = el('td', i > 1 ? 'n' : '', v); td.dataset.name = heads[i]; return td })); return tr }, t = data.total
+  $('rows').append(...data.steps.map(s => line([s.release, month(s.day, true), s.broke, s.people, s.threads, s.bot, s.person])), ...(data.steps.filter(s => s.broke).length > 1 ? [line(['Total', '', t.broken_answers, t.people, t.threads, t.bot_corrected_threads, t.person_corrected_threads])] : []))
   $('table').hidden = false
   // Open on the release in the address, or on the one that broke the most.
   const asked = data.steps.findIndex(s => '#' + s.release === location.hash)

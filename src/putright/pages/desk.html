@@ -15,7 +15,6 @@
       <h1 id="headline">Opening the desk</h1>
       <p id="under"></p>
       <p id="unread" hidden><span></span><button class="link" type="button">Read them now</button></p>
-      <p id="file" hidden><a href="/api/outbox.csv">Download the approved corrections</a> for your helpdesk to send.<span></span></p>
       <progress id="bar" aria-label="Progress" hidden></progress>
       <p id="said" role="status"></p>
       <p class="problem" id="problem" role="alert"></p>
@@ -24,7 +23,9 @@
     </div>
     <div>
       <div id="recorded" hidden><p><b>This is a recording, and you are the operator.</b> The people and their old answers are made up. Docker’s pages and the agent’s work are real.</p>
-        <details><summary>More about it</summary><p>Nothing you press here reaches anybody. The pages are those of January 2025 and of 23 December 2026. Three answers were wrong from the start, and our script approved those corrections. The page then changed under them as well. Sending back and reading the live pages need a model, so they are off. <span id="yours" hidden>This copy is yours alone. <button class="link" id="over" type="button">Start over</button></span></p></details></div>
+        <details><summary>More about it</summary><p>Nothing you press here reaches anybody. The pages are those of January 2025 and of 23 December 2026. Three answers had been corrected once before, and then the page changed under those corrections as well. Sending back and reading the live pages need a model, so they are off.</p></details>
+      </div>
+      <div class="after-that"><p id="file" hidden><a href="/api/outbox.csv">Download what you approved</a><span></span></p><p id="yours" hidden><button class="link" id="over" type="button">Start over</button></p></div>
       <p id="release"></p>
       <form id="load" hidden>
         <label for="next" id="which">Next release</label>
@@ -50,7 +51,7 @@
 <script>
 let data, every = [], byAnswer = new Map(), chosen = null, shown = '', order = [], pile = '', marked = new Set()
 const cells = new Map()
-const states = {broken: 'Broken, not corrected', mended: 'Waits for your decision', person: 'Needs a person', done: 'Corrected', kept: 'Confirmed', taken: 'Taken back', '': 'Passes its check', read: 'You read it and said it is right', partly: 'Holds, but it names an amount that no line settles', before: 'Already failing before', unsure: 'Could not be checked', waiting: 'Not tested yet'}
+const states = {broken: 'Broken, not corrected', mended: 'To correct', take: 'To take back', keep: 'To confirm', person: 'Needs a person', done: 'Corrected', kept: 'Confirmed', taken: 'Taken back', '': 'Passes its check', read: 'You read it and said it is right', partly: 'Holds, but it names an amount that no line settles', before: 'Already failing before', unsure: 'Could not be checked', waiting: 'Not tested yet'}
 const ready = r => r?.status === 'repaired' || r?.status === 'taken back'
 const undecided = r => r?.approval === 'waiting' && ready(r)
 const did = r => r.status === 'taken back' ? 'Taken back' : (r.proof || r).still_true ? 'Confirmed' : 'Corrected'
@@ -61,7 +62,7 @@ const people = rows => new Set(rows.map(r => r.who)).size  // one person may hav
 /* The top of the page: what happened, and what waits */
 function kind(cell) {
   const r = byAnswer.get(cell.id)
-  if (r && r.approval !== 'declined') return r.approval === 'approved' ? cell.decided : ready(r) ? 'mended' : 'person'
+  if (r && r.approval !== 'declined') return r.approval === 'approved' ? cell.decided : ready(r) ? {'Taken back': 'take', Confirmed: 'keep'}[did(r)] || 'mended' : 'person'
   if (data.work.running.startsWith('Re-testing') && !data.work.checked[cell.id]) return 'waiting'
   return {broken: 'broken', 'already broken': data.pages ? 'broken' : 'before', unknown: 'unsure', corrected: cell.decided || 'done', unchecked: 'waiting'}[cell.status] || (cell.by_hand ? 'read' : cell.partly ? 'partly' : '')
 }
@@ -77,16 +78,16 @@ function drawTop() {
   const now = named(data.release)
   $('release').replaceChildren(el('b', '', data.package), data.pages ? `, on the pages of ${now}` : ` ${now}`)
   $('headline').textContent = (data.pages ? busy.replace(/ on ([\d.]+)$/, (_, v) => ' against the pages of ' + dated(v)) : busy)
-    || (!broke && wrong ? `${wrong} of ${count(all, 'stored answer')} ${wrong === 1 ? 'was' : 'were'} wrong from the start` : broke ? (data.pages ? `The pages of ${now} changed under ${broke} of ${count(all, 'stored answer')}` : `${data.package} ${now} broke ${broke} of ${count(all, 'stored answer')}`) : `${count(all, 'answer')} on record for ${now}`)
+    || (!broke && wrong ? `${wrong} of ${count(all, 'stored answer')} ${wrong === 1 ? 'was' : 'were'} wrong from the start` : broke ? (data.pages ? wait.length ? `${wait.length} of ${count(all, 'stored answer')} ${wait.length === 1 ? 'needs' : 'need'} your decision` : `Nothing waits for you among ${count(all, 'stored answer')}` : `${data.package} ${now} broke ${broke} of ${count(all, 'stored answer')}`) : `${count(all, 'answer')} on record for ${now}`)
   $('under').textContent = busy.startsWith('Re-testing') ? `${tested.length.toLocaleString('en')} of ${all.toLocaleString('en')} tested. ${tested.filter(v => v === 'broken').length} broken so far.`
     : busy.startsWith('Repairing') ? `${mine.length} done, ${found.length - mine.length} to go.${easy ? ` ${easy} needed no AI.` : ''}`
-    : busy ? '' : [broke && wrong && `${wrong} more ${wrong === 1 ? 'was' : 'were'} wrong from the start.`, still && `${still} broke earlier and still had no repair.`, tell && `${count(people(wait.filter(told)), 'person', 'people')} will be told if you approve.`, quiet && `${quiet}${tell ? ' more' : ''} ${quiet === 1 ? 'decision messages' : 'decisions message'} nobody.`, person && `${person} ${person === 1 ? 'needs' : 'need'} a person.`, left && `${left} ${left === 1 ? 'has' : 'have'} no repair yet.`].filter(Boolean).join(' ')
+    : busy ? '' : [broke && data.pages && wait.length && `The lines under ${broke} ${broke === 1 ? 'answer' : 'answers'} are gone from the pages of ${now}.`, broke && wrong && `${wrong} more ${wrong === 1 ? 'was' : 'were'} wrong from the start.`, still && `${still} broke earlier and still had no repair.`, tell && `${count(people(wait.filter(told)), 'person', 'people')} will get a message.`, quiet && `${quiet}${tell ? ' more' : ''} ${quiet === 1 ? 'changes' : 'change'} only the stored answer.`, person && `${person} ${person === 1 ? 'needs' : 'need'} a person.`, left && `${left} ${left === 1 ? 'has' : 'have'} no repair yet.`].filter(Boolean).join(' ')
       || (found.length ? 'You have decided on every repair.' : later.length ? 'Load the next release to see which ones stop working.' : 'This is the newest release.')
   if (!busy && read) $('under').textContent += ` ${count(read, 'answer')} ${read === 1 ? 'is' : 'are'} for you to read.`
   const [did, of] = busy.startsWith('Re-testing') ? [tested.length, all] : [mine.length, found.length]
   bar.hidden = !/^(Re-testing|Repairing)/.test(busy); bar.max = of || 1; bar.value = did
   if ($('next').dataset.for !== data.release + later.length) { $('next').replaceChildren(...later.map(v => { const o = el('option', '', named(v)); o.value = v; return o })); $('next').dataset.for = data.release + later.length }
-  if (data.pages) { states.unsure = 'Not settled, for you to read'; states[''] = 'The page still says it' }
+  if (data.pages) { states.unsure = 'For you to read'; states[''] = 'Still on the page' }
   $('unread').hidden = !data.unread || !!busy; $('unread').firstChild.textContent = `${count(data.unread, 'past answer')} could not be read, because ${data.no_key ? 'no key for an AI model is set. Copy .env.example to .env, put the key there and start again.' : 'the AI model gave no reply.'} `
   $('file').hidden = !data.file || data.looking_only
   $('file').lastChild.textContent = data.file_new < data.file ? ` ${data.file - data.file_new} of the ${data.file} may have gone out before: see the column "collected".` : ''
@@ -129,7 +130,7 @@ const title = q => q.split('\n')[0].replace(/\[(question|bug|documentation|featu
 function outcome(r) {
   if (r.approval === 'declined') return `${r.method === 'none' ? 'Closed' : 'Declined'}. Nothing was sent or changed`
   if (!r.sent) return `${did(r)}. ${r.action === 'tell' && r.source === 'history' ? 'Not sent: this person is from public history' : 'Nobody was messaged'}`
-  if (r.source === 'file' && data.recorded) return r.seen ? 'Approved, and this person has seen it' : 'Approved. This person can read it now'
+  if (r.source === 'file' && data.recorded) return r.seen ? 'Approved. You have read it as this person' : 'Approved. Your helpdesk or your bot can send it now'
   if (r.source === 'file') return r.collected ? 'Approved, and collected for sending' : r.collected === '' ? 'Approved for sending' : 'Approved. Neither your bot nor a download has collected it yet'
   return r.seen ? 'Sent, and the person has seen it' : 'Sent. The person has not opened the page yet'
 }
@@ -143,17 +144,17 @@ function drawQueue() {
     .sort((a, b) => !!data.work.steps[b.answer] - !!data.work.steps[a.answer])
   const tell = fixed.filter(told).sort((a, b) => telling(b) - telling(a))
   const list = [
-    ['tell', 'To send', `${count(people(tell), 'person', 'people')} will be told if you approve.`, tell],
+    ['tell', 'To send', '', tell],
     ['work', 'In work', 'The agent is working on these.', work.filter(r => r.live)],
     ['person', 'Needs a person', 'No repair could be proven for these.', [...wait.filter(r => !ready(r)), ...work.filter(r => !r.live)]],
     ['read', 'To read', 'No line on the page settles these. Say whether they are right.', data.to_read.map(r => ({...r, text: r.partly ? 'Names an amount that no line settles' : 'Putright could not settle it'}))],
-    ['quiet', 'No message', 'The conversation is over or the answer still holds, so nobody is messaged. Only the stored answer changes.', fixed.filter(r => !told(r) && !bulk(r))],
+    ['quiet', 'Quiet', 'The conversation is over or the answer still holds, so nobody is messaged. Only the stored answer changes.', fixed.filter(r => !told(r) && !bulk(r))],
     ['quick', 'By lookup', 'Repaired by lookup, with no AI. Nobody is messaged.', quick],
-    ['done', 'Decided', '', data.repairs.filter(r => r.approval !== 'waiting').map(r => ({...r, text: outcome(r)}))],
+    ['done', 'Done', '', data.repairs.filter(r => r.approval !== 'waiting').map(r => ({...r, text: outcome(r)}))],
   ]
   const waits = list.slice(0, 6)
   order = waits.flatMap(g => g[3])
-  if (!chosen && !data.work.running.startsWith('Re-testing')) chosen = order[0]?.answer || data.repairs[0]?.answer || null
+  if (!chosen && !data.work.running.startsWith('Re-testing')) { const there = cells.has(asked()); if (there && small()) document.body.classList.add('reading'); chosen = first = there ? asked() : order[0]?.answer || data.repairs[0]?.answer || null }
   // The pile of the chosen answer is open. It moves to another pile once it is decided, and then its old pile stays open while anything is left in it.
   if (!list.some(g => g[0] === pile && g[3].length)) pile = (list.find(g => g[3].some(r => r.answer === chosen)) || waits.find(g => g[3].length) || list[6])[0]
   const [, , about, rows] = list.find(g => g[0] === pile)
@@ -176,13 +177,23 @@ function drawQueue() {
 }
 /* What shows best what this program does comes first: a figure that became another figure. What only takes an answer back comes last. */
 const telling = r => { if (r.status === 'taken back') return -1; const n = figures(r.changed).length; return n > 1 && /now|instead|rather/.test(r.changed) ? 2 : n ? 1 : 0 }
-let box
+let box, first = null, moved = 0
+const asked = () => decodeURIComponent(location.hash.slice(1))  // an answer has an address of its own: /desk#its-number
 const small = () => innerWidth <= 900
 async function pick(id, stay) {
+  // Whoever runs through the list with the arrow keys leaves one step for the Back button, not twenty.
+  // On a phone the list and the answer are two screens, and the Back button leads to the list.
+  const to = '#' + encodeURIComponent(id)
+  if (small()) { history[reading() ? 'replaceState' : 'pushState']({list: true}, '', to); document.body.classList.add('reading') }
+  else if (id !== chosen) { history[Date.now() - moved > 800 ? 'pushState' : 'replaceState']({}, '', to); moved = Date.now() }
+  await turnTo(id, stay)
+}
+let held = null  // the answer that the panel shows
+async function turnTo(id, stay) {
   chosen = id; shown = ''; if (!stay) pile = ''
+  // What stands there still belongs to another answer, so nothing on it can be pressed until this one has arrived.
+  if (id !== held) { $('panel').inert = true; $('panel').classList.add('stale') }
   drawQueue(); mark(cells.values(), node => node === cells.get(id))
-  // On a phone the list and the answer are two screens, and the Back button of the browser leads to the list.
-  if (small() && !reading()) { document.body.classList.add('reading'); history.pushState({reading: true}, '') }
   await show(); toTop()
 }
 const reading = () => document.body.classList.contains('reading')
@@ -207,7 +218,7 @@ function draw(a, live) {
     : !waits ? outcome({...r, source: a.source}) + '.'
     : !fixed ? 'Nobody is messaged. This one needs you.' : r.blocked ? 'Nobody is messaged. This one can only be declined.' : sent ? '1 person will be told, if you approve.' : quietly(r)
   const top = el('div', 'case'), back = el('button', 'link back', 'Back to the list'), news = el('div', 'news'), verdictLine = el('p', 'verdict', verdict)
-  back.type = 'button'; back.onclick = () => history.back()
+  back.type = 'button'; back.onclick = () => { if (history.state?.list) return history.back(); history.replaceState({}, '', location.pathname); leave() }
   top.append(back, el('h2', '', title(a.question)))
   const about = el('p', 'note', `${a.source === 'live' ? 'A live visitor' : a.person} asked, and was answered on ${day(a.answered)}`)
   if (a.url) { const link = el('a', '', 'Open the public thread'); link.href = a.url; link.rel = 'noreferrer'; link.target = '_blank'; about.append('. ', link) } else about.append('.')
@@ -226,6 +237,7 @@ function draw(a, live) {
       news.append(el('p', 'note', `${a.source === 'live' ? 'The visitor' : a.person} still has the old answer, and it stays marked as broken.`))
       if (a.repairs.at(-1).id === r.id && !r.blocked) row.append(undo(r, news))
     }
+    if (r.approval === 'approved' && a.source === 'file' && !r.collected && r.after_release === data.release && a.repairs.at(-1).id === r.id) row.append(undo(r, news))
     if (data.recorded && sent && r.approval === 'approved') { const see = el('a', '', `Read it as ${a.person}`); see.href = '/read?as=' + encodeURIComponent(a.person); row.append(see) }
     row.prepend(...nextButton()); if (row.children.length) news.append(row)
   }
@@ -275,7 +287,9 @@ function change(r, text, waits, rows, rule) {
   const edit = el('button', 'link', 'Change the wording'); edit.type = 'button'
   edit.onclick = () => {
     const area = el('textarea'); area.id = 'message'; area.defaultValue = r.message; area.rows = rows; area.setAttribute('aria-label', 'Message')
-    text.replaceWith(area); edit.replaceWith(el('p', 'note', rule)); area.focus()
+    const note = el('p', 'note', rule + ' '), stop = el('button', 'link', 'Leave it as it was'); stop.type = 'button'; note.append(stop)
+    stop.onclick = () => { area.replaceWith(text); note.replaceWith(edit); edit.focus() }
+    text.replaceWith(area); edit.replaceWith(note); area.focus()
   }
   return [edit]
 }
@@ -305,7 +319,7 @@ function drawPage(a, r, {facts, parts, check, detail, p, fixed, taken, again, ac
   else if (any) margin.push(el('p', '', always ? 'Struck out: figures that the page does not give.' : 'Struck out: figures that the page does not give any more.'))
   if (first) { const before = el('details'); before.append(el('summary', '', 'What the bot said at first'), all(a.original_body)); margin.push(el('p', '', `First answered ${day(a.answered)}, and corrected since.`), before) }
   const open = !shows && check?.verdict === 'unknown' && detail.error
-  if (open) margin.push(el('p', '', el('b', '', 'Why it is open. '), detail.error))
+  if (open) { const reason = el('p'); reason.append(el('b', '', 'Why it is open. '), detail.error); margin.push(reason) }
   parts.push(galley([el('h3', '', first ? 'What is stored now' : 'What the bot said'), text], margin))
 
   if (shows) {
@@ -313,11 +327,12 @@ function drawPage(a, r, {facts, parts, check, detail, p, fixed, taken, again, ac
     const checks = el('ul', 'checks'), add = (name, ...text) => { const li = el('li'); li.append(el('b', '', name + ' '), ...text); checks.append(li) }
     if (taken) add('Fixed text.', 'No AI wrote it.')
     else {
+      if (p.edited) add('Changed by a person.', 'Every figure is the checked one. The two checks below read the words as they were before.')
       add('Checked by plain code.', p.same_for_them ? 'Every number, unit and name was compared with the page and the question. A second model says that the change does not matter to this person.' : p.still_true ? 'Every amount in it was compared with the page. It stays as it was, and stands on new lines.' : 'Every number, unit and name was compared with the page and the question.')
       add('Second opinion.', m ? (m.supported ? 'Another AI model finds it supported by the page.' : `Another AI model objects: ${m.problem}`) : 'None. The second model did not answer, so read this one closely.')
       if (p.evals) add('Future AGI evals.', ...evals(p.evals))
     }
-    parts.push(galley([el('h3', '', heading(r, sent)), box, ...change(r, box, waits, 18, `Change any words you like. ${taken ? 'No' : 'The lines from the page must stay, and no'} new number may be added.`)], [...(waits ? [el('p', '', verdict), el('p', '', reasons)] : []), checks]))
+    parts.push(galley([el('h3', '', heading(r, sent)), box, ...change(r, box, waits, 18, `Change any words you like. ${taken ? 'No new number may be added.' : 'The figures and the lines from the page have to stay.'}`)], [...(waits ? [el('p', '', verdict), el('p', '', reasons)] : []), checks]))
     if (waits) parts.push(...(r.blocked ? [] : careful(p, r)), decide(r, sent))
   }
   if (!active && !pending && !data.looking_only && data.to_read.some(x => x.answer === a.id)) parts.push(byHand(a))
@@ -325,7 +340,7 @@ function drawPage(a, r, {facts, parts, check, detail, p, fixed, taken, again, ac
 
   // Real answers hold more than facts. Only what the page speaks of was tested, and the rest is named.
   if (stood.parts?.length) {
-    const said = el('blockquote'); stood.parts.forEach(x => said.append(el('p', '', x.said)))
+    const said = el('blockquote', 'print'); stood.parts.forEach(x => said.append(el('p', '', x.said)))
     fact(facts, 'The part the page speaks of', said)
     if (stood.unchecked?.length && !stood.by_hand) fact(facts, 'Look at this yourself', el('span', '', `The answer also says ${stood.unchecked.join(', ')}. I found no line about that.`))
     if (stood.rest) fact(facts, 'Not checked', el('span', 'note', stood.rest.replace(/^./, c => c.toUpperCase()).replace(/\.?$/, '.')))
@@ -545,7 +560,7 @@ async function update() {
   const rank = r => !r ? 0 : undecided(r) ? 3 : r.approval === 'waiting' ? 2 : 1  // the last one, but what waits is never hidden behind what is decided, nor a finished repair behind a report
   for (const r of every) if (rank(r) >= rank(byAnswer.get(r.answer))) byAnswer.set(r.answer, r)
   data.repairs = [...byAnswer.values()]
-  $('recorded').hidden = !data.recorded; $('yours').hidden = !data.own_copy
+  $('recorded').hidden = !data.recorded; $('yours').hidden = !data.own_copy || !(data.repairs.some(r => r.approval !== 'waiting') || data.cells.some(c => c.by_hand))
   drawTop(); drawQueue(); mark(cells.values(), node => node === cells.get(chosen))
   only($('log'), data.events[0]?.id, () => data.events.map(e => el('p', e.kind === 'error' ? 'problem' : '', `${new Date(e.at).toLocaleString('en-GB', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})}  ${e.text}`)))
   $('split').hidden = !data.repairs.length && !data.pending.length && !data.to_read.length && !chosen
@@ -556,7 +571,7 @@ async function show() {
   // A redraw would throw away what the operator is typing.
   if (key === shown || (shown && [...$('panel').querySelectorAll('textarea')].some(t => t.value !== t.defaultValue || t === document.activeElement))) return
   const found = await get('/api/answer/' + id)
-  if (id === chosen && key !== shown) { shown = key; draw(found, steps) }
+  if (id === chosen && key !== shown) { shown = key; draw(found, steps); held = id; $('panel').inert = false; $('panel').classList.remove('stale') }
 }
 $('load').onsubmit = async event => {
   event.preventDefault(); $('problem').textContent = ''; $('go').disabled = true
@@ -588,7 +603,12 @@ $('bulk').lastChild.onclick = async event => {
 }
 roam($('cells'), '.cell', true)
 roam($('queue'), '.item', false, node => node.click())
-addEventListener('popstate', leave)
+addEventListener('popstate', () => {
+  const there = cells.has(asked())
+  if (small() && !there) return leave()
+  if (small()) document.body.classList.add('reading')
+  const id = there ? asked() : first; if (id && id !== chosen) turnTo(id)
+})
 loop(refresh, 1000)
 </script>
 </body>

@@ -13,7 +13,7 @@
   <div class="lede">
     <div>
       <h1>Your bot stays as it is. Putright needs your pages and what the bot has said.</h1>
-      <p>It never writes to your customers itself. It hands you what you approved, and your bot or helpdesk sends it.</p>
+      <p>It never writes to your customers itself. It hands you what you approved, and your bot or helpdesk sends it. Setting it up takes a developer. For your own service you also need our permission: see <a href="https://github.com/Junaid2-7777/putright/blob/main/LICENSE">the licence</a>.</p>
     </div>
   </div>
   <section>
@@ -24,22 +24,22 @@
         <pre tabindex="0" aria-label="Commands"><code>uv run putright new my-service --name "My service" \
     https://example.com/pricing https://example.com/limits</code></pre>
       </div>
-      <div><p><b>A model proposes the words</b> the check needs to know, such as the names of your plans. You read them over once.</p></div>
+      <div><p>The check needs to know some words, such as the names of your plans. A model proposes them, and you read them over once.</p></div>
     </div>
     <div class="galley">
       <div>
         <h2>2. Hand over past answers</h2>
         <p>Export them from your helpdesk as a CSV file. Three columns are enough.</p>
         <div class="scroll" tabindex="0" role="region" aria-label="Example of the file"><table>
-          <thead><tr><th>date</th><th>question</th><th>answer</th><th>person</th><th>open</th></tr></thead>
+          <thead><tr><th>question</th><th>answer</th><th>date</th><th>person</th><th>open</th></tr></thead>
           <tbody>
-            <tr><td class="day">2025-01-23</td><td>We are 6 people on Docker Team. How many pulls are included?</td><td>From March 1, 2025, Docker Team includes 100,000 Docker Hub pulls per month, and there is no hourly rate limit.</td><td>visitor-03</td><td>yes</td></tr>
-            <tr><td class="day">2025-01-22</td><td>How big can my private repo get on the free plan?</td><td>On Docker Personal you get 1 private repository with up to 2 GB of storage.</td><td>visitor-02</td><td>no</td></tr>
+            <tr><td>We are 6 people on Docker Team. How many pulls are included?</td><td>From March 1, 2025, Docker Team includes 100,000 Docker Hub pulls per month, and there is no hourly rate limit.</td><td class="day">2025-01-23</td><td>visitor-03</td><td>yes</td></tr>
+            <tr><td>How big can my private repo get on the free plan?</td><td>On Docker Personal you get 1 private repository with up to 2 GB of storage.</td><td class="day">2025-01-22</td><td>visitor-02</td><td>no</td></tr>
           </tbody>
         </table></div>
         <pre tabindex="0" aria-label="Command"><code>uv run putright serve --pages my-service --answers past-answers.csv --look-every 6</code></pre>
       </div>
-      <div><p><b>“person” and “open” are optional.</b> They decide who is told: somebody whose conversation is still open gets a message. For the others only the stored answer changes.</p><p><b>“--look-every 6”</b> reads your pages every six hours.</p></div>
+      <div><p><b>“person” and “open” are optional.</b> They decide who is told: somebody whose conversation is still open gets a message. For the others only the stored answer changes.</p><p>With “--look-every 6” it reads your pages every six hours.</p></div>
     </div>
     <div class="galley">
       <div>
@@ -51,7 +51,7 @@
     "answer": "Signed in with a free account, you can pull 40 images per hour.",
 }])</code></pre>
       </div>
-      <div><p><b>The bot has a key of its own.</b> <code>putright serve</code> prints it. It can report and collect. It cannot approve.</p></div>
+      <div><p><code>putright serve</code> prints a key for the bot. With it the bot can report and collect, but not approve.</p></div>
     </div>
     <div class="galley">
       <div>
@@ -65,8 +65,9 @@
     </div>
   </section>
   <section class="last">
-    <h2>Before you run it on your own service</h2>
-    <p>The judges of Future AGI Hacks may run it as it is. Everybody may read the code and learn from it. To run or reuse it for anything else you need our permission: see <a href="https://github.com/Junaid2-7777/putright/blob/main/LICENSE">the licence</a>.</p>
+    <h2>Where your data goes</h2>
+    <p>Answers, messages and page copies stay in files on the computer that runs Putright. Questions and answers also go to the AI provider that you set, and to Future AGI if you set its keys. Nothing is masked before that.</p>
+    <p>The judges of Future AGI Hacks may run it as it is, and everybody may read the code and learn from it.</p>
     <p class="act"><a class="button" href="/desk">Try it on the recorded run</a></p>
   </section>
 </main>

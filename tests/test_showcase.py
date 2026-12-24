@@ -70,9 +70,9 @@ def test_who_fills_the_room_loses_only_their_own(show):
     assert len(list(show.folder.glob("*.db"))) == 5, "the files of dropped copies are gone too"
 
 
-def test_a_decline_by_mistake_can_be_undone(show):
+def test_a_mistake_can_be_undone_until_the_message_is_taken_along(show):
     browser = visit(show)
-    waiting = next(r for r in browser.get("/api/desk").json()["repairs"] if r["approval"] == "waiting")
+    waiting = next(r for r in browser.get("/api/desk").json()["repairs"] if r["approval"] == "waiting" and r["action"] == "tell")
     state = lambda: next(r for r in browser.get("/api/desk").json()["repairs"] if r["id"] == waiting["id"])["approval"]  # noqa: E731
     assert browser.post(f"/api/undo/{waiting['id']}").status_code == 409, "it still waits"
     browser.post(f"/api/decline/{waiting['id']}").raise_for_status()
@@ -80,7 +80,11 @@ def test_a_decline_by_mistake_can_be_undone(show):
     browser.post(f"/api/undo/{waiting['id']}").raise_for_status()
     assert state() == "waiting"
     browser.post(f"/api/approve/{waiting['id']}", json={}).raise_for_status()
-    assert browser.post(f"/api/undo/{waiting['id']}").status_code == 409 and state() == "approved", "the message may be with the person"
+    browser.post(f"/api/undo/{waiting['id']}").raise_for_status()
+    assert state() == "waiting"
+    browser.post(f"/api/approve/{waiting['id']}", json={}).raise_for_status()
+    browser.get("/api/outbox.csv").raise_for_status()
+    assert browser.post(f"/api/undo/{waiting['id']}").status_code == 409 and state() == "approved", "the message was taken along"
     assert browser.post("/api/undo/1").status_code == 409, "a later repair took its place"
 
 
