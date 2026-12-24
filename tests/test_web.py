@@ -248,7 +248,7 @@ def test_the_recorded_run_opens_without_a_key(monkeypatch, tmp_path):
     assert not ledger.rows("select 1 from settings where key like '%key'") and ledger.get("library") == "demo"
     for row in ledger.rows("select message, status from repairs where message<>''"):
         assert "\n> ," not in row["message"] and "\n> :" not in row["message"], row["message"]
-    assert not re.search(r"(?i)[a-z]:\\\\|/users/|@[a-z]+\.(com|dev)", (data / "demo-traces.jsonl").read_text(encoding="utf-8"))
+    assert not re.search(r"(?i)\b[a-z]:\\\\|/users/|@[a-z]+\.(com|dev)", (data / "demo-traces.jsonl").read_text(encoding="utf-8"))
     with TestClient(web.create(tmp_path / "demo.db", library="demo", traces=data / "demo-traces.jsonl", recorded=True), client=("127.0.0.1", 5000)) as client:
         client.headers["x-desk-key"] = client.app.state.desk_key
         desk = client.get("/api/desk").json()

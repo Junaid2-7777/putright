@@ -226,6 +226,7 @@ def test_a_correction_is_compared_with_the_version_it_was_written_for(monkeypatc
 def test_the_old_answer_in_a_letter_that_took_it_back():
     """As it stands in a ledger. The whole letter was taken for the answer."""
     ledger = sqlite3.connect(f"{(Path(__file__).parents[1] / 'data' / 'demo.db').as_uri()}?mode=ro", uri=True)
-    rows = ledger.execute("select a.body, r.message from repairs r join answers a on a.id = r.answer where r.status = 'taken back'").fetchall()
+    rows = ledger.execute("select r.id, r.answer, coalesce(a.original_body, a.body), r.message from repairs r join answers a on a.id = r.answer where r.status = 'taken back'").fetchall()
+    earlier = {id: [letters.answer_in(m) for (m,) in ledger.execute("select message from repairs where answer = ? and id < ? and approval = 'approved'", (answer, id))] for id, answer, _, _ in rows}
     ledger.close()
-    assert rows and all(letters.answer_in(message) == body for body, message in rows)
+    assert rows and all(letters.answer_in(message) in (body, *earlier[id]) for id, _, body, message in rows), "it is the answer, or the correction that was sent in its place"
