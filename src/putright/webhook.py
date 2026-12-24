@@ -20,9 +20,9 @@ def address() -> str:
 
 
 def waiting(here: Shared) -> dict[str, int]:
-    """decisions: cards on the desk that a person can decide on. questions: customers who wait for a person. unreadable_pages: the last look at the live pages could not read them."""
+    """decisions: cards on the desk that a person can decide on, and answers whose repair stopped, until somebody lets it go on. questions: customers who wait for a person. unreadable_pages: the last look at the live pages could not read them."""
     cards, _ = here.one_of_each(here.repairs_shown())
-    return {"decisions": sum(r["approval"] == "waiting" and not r["blocked"] for r in cards) + len(here.read_together()), "questions": len(here.open_questions(guest=True)), "unreadable_pages": here.unreadable_pages}
+    return {"decisions": sum(r["approval"] == "waiting" and not r["blocked"] for r in cards) + len(here.read_together()) + len(here.broken_together()), "questions": len(here.open_questions(guest=True)), "unreadable_pages": here.unreadable_pages}
 
 
 async def tell(here: Shared, to: str, told: dict[str, int]) -> dict[str, int]:

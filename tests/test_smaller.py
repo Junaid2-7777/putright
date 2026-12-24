@@ -149,6 +149,13 @@ def test_the_webhook_gets_counts_and_nothing_else(three, heard):
     assert heard[-1]["decisions"] == 2
 
 
+def test_the_webhook_also_rings_for_repairs_that_stopped(three, heard):
+    three.store.write("update repairs set status='needs a person', proof='{\"why\": \"no model\"}'")
+    assert len(three.get("/api/desk").json()["pending"]) == 2
+    asyncio.run(webhook.tell(here_of(three), "https://example.test", {}))
+    assert heard == [{"decisions": 2, "questions": 0, "unreadable_pages": 0}], "nobody else would press Carry on"
+
+
 def test_a_webhook_that_fails_is_named_without_its_address(three, heard):
     here, to = here_of(three), "https://example.test/hook?token=abc"
     heard.append("fail")
