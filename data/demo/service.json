@@ -2,6 +2,7 @@
  "name": "Docker Hub limits",
  "example": "How many images can I pull without signing in?",
  "sources": {"usage.md": "https://docs.docker.com/docker-hub/usage.md", "pulls.md": "https://docs.docker.com/docker-hub/usage/pulls.md", "subscription.md": "https://docs.docker.com/subscription-billing/plans/docker.md"},
+ "contact": "A person can help at https://www.docker.com/support/",
  "words": {
   "brand": ["Docker", "Hub"],
   "plans": ["Personal", "Pro", "Team", "Business"],
