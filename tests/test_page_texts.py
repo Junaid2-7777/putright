@@ -21,13 +21,13 @@ pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js"
 
 
 def read(name, replies, then="", search="", more=()):
-    """{id: what can be read there}, and what `then` gave."""
+    """{id: what can be read there}, what `then` gave, and what was sent."""
     html = (PAGES / name).read_text(encoding="utf-8")
     scripts = [(PAGES / script).read_text(encoding="utf-8") for script in ("common.js", *more)] + [*re.findall(r"(?s)<script>(.*?)</script>", html)]
     found = subprocess.run(["node", str(HERE / "browser.js")], input=json.dumps({"html": html, "scripts": scripts, "replies": replies, "then": then, "search": search}), capture_output=True, text=True, encoding="utf-8")
     assert found.returncode == 0 and not found.stderr, found.stderr[-1500:]
     out = json.loads(found.stdout)
-    return out["text"] | {"value": out["value"]}
+    return out["text"] | {"value": out["value"], "sent": out["sent"]}
 
 
 def on_the_desk(client, open_answer=""):

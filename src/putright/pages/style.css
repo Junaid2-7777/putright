@@ -422,6 +422,14 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
 .said{font-size:19px}
 .after{border-top:1px solid var(--line);padding-top:16px;display:grid;gap:12px;font-size:16px}
 .after form{margin-top:12px}
+.exchange>.after{border:0;padding:0;justify-items:start}
+.exchange>.after details{width:100%}
+.exchange>.after button{justify-self:start}
+.theirs{padding:2px 0 2px 18px;border-left:3px solid var(--ink);display:grid;gap:4px;max-width:46em}
+.next{padding:14px 0;border-block:1px solid var(--ink);max-width:860px}
+.known{display:grid;gap:12px;padding-top:26px;border-top:1px solid var(--ink);margin-top:20px}
+.known .picks{margin-top:8px}
+.exchange>button{justify-self:start}
 .after form textarea{margin-top:6px}
 .after .row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 16px}
 .stay{display:flex;gap:10px;align-items:flex-start}
@@ -429,8 +437,8 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
 @media(min-width:1101px){
   .beside{grid-template-columns:minmax(0,860px) minmax(320px,1fr);column-gap:0}
   .beside>.question,.beside>.note{grid-column:1/-1}
-  .beside>.past{border-top:0;border-left:1px solid var(--ink);margin-left:40px;padding:4px 0 0 22px}
-  .beside>details{grid-column:1}
+  .beside>.past{grid-area:2/2/span 2;border-top:0;border-left:1px solid var(--ink);margin-left:40px;padding:4px 0 0 22px}
+  .beside>details,.beside>.after,.beside>.next{grid-column:1}
 }
 @media(prefers-reduced-motion:no-preference){.new .slip{animation:arrive .45s ease-out}}
 @keyframes arrive{from{translate:0 -18px;opacity:0}}

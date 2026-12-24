@@ -194,3 +194,71 @@ def test_code_has_the_same_loop_and_is_left_out_if_none_was_recorded():
            "steps": [step(1, "agent", "list", "langchain", True), step(3, "code", "refused", "it does not run", False)]}  # fmt: skip
     seen = watch(a_story(code=[one, one | {"how": "given up", "new": "", "steps": []}]))["code"]
     assert "An agent wrote the new code in 41.0 s, and was sent back once." in seen and "The agent gave up, and nothing is sent." in seen
+
+
+LETTER = f'On 10 February 2025 I told you: "{OLD}" That is out of date, and I am sorry.\n\n{SECOND}\n\nThe page, as it stood on 22 February 2025, says:\n\n> Authenticated users with a free account: 100 pulls/hour\n\nA person can help at https://www.docker.com/support/'
+
+
+def correction(**more):
+    return {"id": 3, "repair": 7, "answer": "past-visitor-15", "status": "repaired", "sent": "2025-02-22", "message": LETTER, "seen": "2025-02-23", "by_script": True, "objection": None} | more
+
+
+def asked_questions():
+    steps = [step(0, "person", "question", "Is Pro unlimited?"), step(3, "agent", "read", "Docker Hub usage"), step(9, "agent", "draft", "Yes, with fair use."), step(9.1, "code", "passed", "", True)]
+    answer = {"id": "new1", "question": "Is Pro unlimited?", "body": "Yes, with fair use.\n\nThe page, as it stood on 2 April 2025, says:\n\n> Pro: Unlimited", "answered": "2025-04-02", "corrections": [], "quiet": None}
+    left = {"id": "new2", "question": "What does it cost?", "state": "failed", "reason": "No line of the pages speaks of it. A person can help at https://www.docker.com/support/", "why": "silent", "with_a_person": True, "steps": [], "seconds": 0}
+    return [{"question": "Is Pro unlimited?", "seconds": 14.2, "kind": "answered", "steps": steps, "answer": answer, "waiting": None}, {"question": "What does it cost?", "seconds": 21.0, "kind": "not on the page", "steps": [step(0, "person", "question", "What does it cost?")], "answer": None, "waiting": left}]
+
+
+def reader(corrections=(), waiting=(), answers=(), desk=None, then="", **more):
+    """What visitor-15 reads."""
+    first = {"id": "past-visitor-15", "question": ASKED, "body": OLD, "answered": "2025-02-10", "release": "2025.1.21", "corrections": list(corrections), "quiet": None, "still_works_on": ""} | more
+    me = {"library": "Docker Hub limits", "pages": True, "package": "Docker Hub limits, pages of", "recorded": True, "people": [{"person": "visitor-15", "question": ASKED}], "who": "visitor-15", "answers": [first, *answers], "waiting": list(waiting), "public": False, "release": "2025.4.2", "releases": ["2025.4.2"], "example": ""}
+    story = a_story(prepared={"notes": {}, "wrong": {}, "questions": asked_questions()})
+    return read("ask.html", {"/api/me": me, "/api/desk": desk or {"repairs": [], "to_read": []}, "/api/story": story}, then)
+
+
+def test_the_customer_reads_the_correction_and_can_say_that_it_is_not_right():
+    seen = reader([correction()], then="[...$('thread').querySelectorAll('del')].map(n => n.textContent).concat([...$('thread').querySelectorAll('ins')].map(n => n.textContent))")
+    assert seen["value"] == ["From March 1, 2025,", "40 images per hour", "April 1, 2025", "100 images per hour"]
+    assert "This is not right" in seen["thread"] and "Approved by the script that made this recording, 22 February 2025" in seen["thread"]
+
+
+def test_an_objection_goes_to_the_repair_and_not_to_the_delivery():
+    then = "(() => { const form = $('thread').querySelector('form'); form.querySelector('textarea').value = 'It still stops.'; return form.onsubmit({preventDefault() {}}) })()"
+    assert reader([correction()], then=then)["sent"] == [["/api/object/7", '{"note":"It still stops."}']]
+
+
+def test_our_words_and_those_of_the_person_are_kept_apart():
+    note = {"note": "It still stops at 40.", "asked": "2026-12-25", "said": "A person at the desk will read your note.", "reply": None, "replied": None, "state": "open"}
+    seen = reader([correction(objection=note)])["thread"]
+    assert "You said on 25 December 2026: “It still stops at 40.”" in seen and "A person at the desk will read your note." in seen and "This is not right" not in seen
+    seen = reader([correction(objection=note | {"state": "replied", "said": "", "reply": "Please log in again.", "replied": "2026-12-26"})])["thread"]
+    assert "A person at the desk answered on 26 December 2026\nPlease log in again." in seen and "This is still not right" in seen
+
+
+def test_the_customer_page_leads_to_what_waits_on_the_desk():
+    row = {"id": 9, "answer": "past-visitor-15", "approval": "waiting", "action": "tell"}
+    assert "The page changed again. The next correction for visitor-15 waits for a person. Approve it, and it appears here. Decide it on the desk" in reader([correction()], desk={"repairs": [row], "to_read": []})["thread"]
+    assert "It changes the stored answer only, and visitor-15 gets no message." in reader(desk={"repairs": [row | {"action": "correct quietly"}], "to_read": []})["thread"]
+    assert "The pages do not settle this one" in reader(desk={"repairs": [], "to_read": [{"answer": "past-visitor-15"}]})["thread"]
+    assert "Nothing had to be written to visitor-15 so far." in reader()["thread"]
+
+
+def test_a_recording_says_that_it_knows_only_its_own_questions():
+    seen = reader()
+    assert "it knows these questions only" in seen["known"] and "Is Pro unlimited?\nAnswered in 14.2 s" in seen["questions"] and "What does it cost?\nLeft to a person after 21.0 s" in seen["questions"]
+
+
+def test_a_new_question_shows_its_answer_and_how_it_went():
+    first, second = asked_questions()
+    seen = reader(answers=[first["answer"]], waiting=[second["waiting"]])
+    assert "Yes, with fair use." in seen["thread"] and "How it went, step by step, in 14.2 s" in seen["thread"]
+    assert "No answer yet. A person has your question." in seen["thread"] and "No line of the pages speaks of it." in seen["thread"] and "Answer it on the desk" in seen["thread"]
+    assert not seen["known"], "both have been asked, so there is nothing left to press"
+    theirs = reader(answers=[first["answer"] | {"question": "Anything else?", "body": "Call us.\n\nA person wrote this answer. No program has checked it.", "by_person": True}])["thread"]
+    assert "A person answered this on 2 April 2025." in theirs and "Call us." in theirs
+
+
+def test_a_question_is_played_back_with_its_real_times():
+    assert reader(then="[took(known[0]), steps(known[0]).length, walk(steps(known[0]), {}).children.length]")["value"] == ["Answered in 14.2 s", 3, 3]

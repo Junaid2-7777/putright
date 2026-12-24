@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Your answers, Putright</title>
+<meta name="description" content="What the customer sees: the answer they were given, struck where it is wrong now, and the correction a person approved. They can say that it is not right.">
+<meta property="og:title" content="What a customer reads when an answer is corrected">
+<meta property="og:description" content="The old answer, struck where it is wrong now, and the correction a person approved.">
+<meta property="og:image" content="/pages/social.png">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/pages/icon.svg">
 <link rel="stylesheet" href="/pages/style.css">
 </head>
@@ -12,7 +17,7 @@
 <main>
   <section class="reader" id="recorded" hidden>
     <p><b>You are reading as <span id="as"></span>.</b> This is what the person who asked gets to see.</p>
-    <p class="act"><a href="/desk">Back to the desk</a><label for="who">Read as</label><select id="who"></select></p>
+    <p class="act"><a href="/desk">To the desk</a><label for="who">Read as</label><select id="who"></select></p>
   </section>
   <section class="opening" id="opening">
     <h1>Ask about <span id="library">this library</span>. If the answer stops being true, you will hear from us.</h1>
@@ -31,11 +36,17 @@
   </ol>
   <p class="unseen" id="news" role="status"></p>
   <div id="thread"></div>
+  <section class="known" id="known" hidden>
+    <h2>Ask something new.</h2>
+    <p>This is a recording, so it knows these questions only. The agent answered each of them once, and you see how it went.</p>
+    <div class="picks" id="questions"></div>
+    <p class="problem" id="not-asked" role="alert"></p>
+  </section>
 </main>
 <!--foot-->
 <script src="/pages/common.js"></script>
 <script>
-let me, moves = 0, loaded = false
+let me, moves = 0, loaded = false, last = '', waits = null, known = [], playing = ''
 const drawn = new Map()
 
 function answerCard(a, isNew) {
@@ -50,11 +61,13 @@ function answerCard(a, isNew) {
     const box = el('section', 'past'); if (plain) card.className += ' beside'; if (isNew) past.className += ' drawn'
     box.append(el('h3', '', `What I told you on ${day(a.answered)}`), past)
     for (const d of a.corrections.slice(0, -1)) box.append(el('p', 'note', `Then I ${d.status === 'taken back' ? 'took it back' : 'corrected it'} on ${day(d.sent)}`), prose(d.message, codeOf(last.message), 'gone'))
-    card.append(slip(last.message, plain ? older : codeOf(older), family, last.by_script ? `Approved by the script that made this recording, ${day(last.sent)}` : `Approved by a person, ${day(last.sent)}`, last.status === 'taken back' ? 'Taken back' : 'Correction'), ...(a.quiet?.id > last.repair ? since(a.quiet) : []), box)
+    for (const o of a.corrections.slice(0, -1).map(d => d.objection).filter(Boolean)) box.append(el('p', 'note', `On ${day(o.asked)} you said about it: “${o.note}”`))
+    const letter = slip(last.message, plain ? older : codeOf(older), family, `${byHand(last.message) ? 'Written' : 'Approved'} by ${last.by_script ? 'the script that made this recording' : 'a person'}, ${day(last.sent)}`, last.status === 'taken back' ? 'Taken back' : byHand(last.message) ? 'New answer' : 'Correction')
+    card.append(letter, objection(last), box, ...(a.quiet?.id > last.repair ? since(a.quiet) : []), ...(next(a) ? [next(a)] : []))
     return card
   }
-  const box = el('section', 'answer'), text = prose(a.body), foot = el('div', 'after')
-  if (a.by_person) text.classList.add('by-person'); else if (!me.pages) text.append(el('p', '', `Ran on ${me.package} ${a.release} with test data${a.real_replies ? ' and real replies from an AI model' : ' and a stand-in for the AI model'}.${a.still_works_on ? ` Tested again: it still works on ${a.still_works_on}.` : ''}`)); else if (a.still_works_on) text.append(el('p', '', `I checked again: the page of ${dated(a.still_works_on)} still says this.`))
+  const box = el('section', 'answer'), text = a.body.includes('\n\nThe page, as it stood on ') ? linked(prose(a.body)) : prose(a.body), foot = el('div', 'after')
+  if (a.by_person) box.append(el('p', 'note', `A person answered this on ${day(a.answered)}.`)); else if (!me.pages) text.append(el('p', '', `Ran on ${me.package} ${a.release} with test data${a.real_replies ? ' and real replies from an AI model' : ' and a stand-in for the AI model'}.${a.still_works_on ? ` Tested again: it still works on ${a.still_works_on}.` : ''}`)); else if (a.still_works_on) text.append(el('p', '', `I checked again: the page of ${dated(a.still_works_on)} still says this.`))
   if (!me.pages && !a.by_person) tested(text, text.lastElementChild)
   const label = el('label', 'stay'), stay = el('input'), problem = el('p', 'problem')
   stay.type = 'checkbox'; stay.checked = !!a.stays_on_old
@@ -62,9 +75,37 @@ function answerCard(a, isNew) {
   label.append(stay, `I am staying on ${a.release}. Do not message me when a newer release breaks this.`)
   foot.append(...(me.pages ? [] : [label]), problem, me.recorded ? '' : a.reported ? el('p', 'note', a.testing ? 'You said this did not work. We are testing it again, and a person will look at the result.' : 'You said this did not work. Your report went to the operator.') : a.looked_into ? el('p', 'note', `We have already looked into this answer on the pages of ${dated(me.release)}.`) : reportForm(a))
   box.append(text, ...(me.recorded ? [] : [foot])); card.append(box)
+  const how = known.find(q => q.question === a.question)
+  if (how) { box.append(howItWent(how)); return card }
   if (a.quiet) card.append(...since(a.quiet))
-  else if (me.recorded) card.append(margin(el('p', 'note', me.forgets ? `Nothing has reached ${me.who} so far. This browser keeps no data for this site, so what you approve on the desk cannot appear here.` : `Nothing has reached ${me.who} so far. If a correction for ${me.who} waits on the desk, approve it there, and it appears here.`)))
+  if (next(a)) card.append(next(a))
+  else if (me.recorded && !a.quiet) card.append(el('p', 'note', `Nothing had to be written to ${me.who} so far.`))
   return card
+}
+const byHand = message => message.trimEnd().split('\n\n').some(p => p.startsWith('A person wrote this answer'))
+/* In a recording: what waits on the desk for this person. It is the visitor who approves it */
+function next(a) {
+  const card = waits?.repairs.find(r => r.answer === a.id && r.approval === 'waiting'), open = waits?.to_read?.some(r => r.answer === a.id)
+  if (!card && !open) return null
+  const p = el('p', 'next'), go = el('a', '', card ? 'Decide it on the desk' : 'Read it on the desk'), again = a.corrections.length ? 'The page changed again. ' : ''
+  go.href = '/desk#' + a.id
+  p.append(!card ? `${again}The pages do not settle this one, so it waits for a person. ` : card.action === 'tell' ? `${again}${a.corrections.length ? 'The next' : 'A'} correction for ${me.who} waits for a person. ${me.forgets ? 'This browser keeps no data for this site, so it cannot appear here. ' : 'Approve it, and it appears here. '}` : `${again}A new text for this answer waits for a person. It changes the stored answer only, and ${me.who} gets no message. `, go)
+  return p
+}
+/* A customer can disagree with a correction. Our words and those of the person at the desk are kept apart */
+function objection(c) {
+  const box = el('div', 'after'), o = c.objection
+  if (o) {
+    box.append(el('p', '', `You said on ${day(o.asked)}: “${o.note}”`))
+    if (o.reply) { const theirs = el('div', 'theirs'); theirs.append(el('p', 'note', `A person at the desk answered on ${day(o.replied)}`), ...prose(o.reply).children); box.append(theirs) }
+    else if (o.said) box.append(el('p', '', o.said))
+    if (o.state === 'open') { if (me.recorded) { const p = el('p'), go = el('a', '', 'See it on the desk'); go.href = '/desk'; p.append(go); box.append(p) } return box }
+  }
+  const form = el('form'), note = el('textarea'), problem = el('p', 'problem'), go = el('button', 'plain', 'Send it to the desk'), label = el('label', '', 'What is wrong with it?'), more = el('details')
+  note.required = true; note.minLength = 3; note.maxLength = 1000; note.rows = 2; label.append(note); problem.setAttribute('role', 'alert')
+  form.append(label, el('p', 'note', `A person reads it. The correction stays as it is until they have decided.${me.public ? ' This is a public demonstration: anyone can read what you write here.' : ''}`), go, problem)
+  form.onsubmit = async event => { event.preventDefault(); go.disabled = true; problem.textContent = ''; try { await send('/api/object/' + c.repair, {note: note.value}); await refresh() } catch (e) { problem.textContent = e.message } go.disabled = false }
+  more.append(el('summary', '', o ? 'This is still not right' : 'This is not right'), form); box.append(more); return box
 }
 /* What was decided on the desk without a message to this person */
 function since(quiet) {
@@ -84,23 +125,56 @@ function reportForm(a) {
   box.append(el('summary', '', me.pages ? 'This is not right' : 'This did not work for me'), form)
   return box
 }
+/* A question that was not answered. The first line says where it is now, then the program gives its reason */
 function waitingCard(j) {
-  const card = el('article', 'exchange'), box = el('section', 'answer')
+  const card = el('article', 'exchange'), box = el('section', 'answer'), how = known.find(q => q.question === j.question), words = doingWords()
   card.append(el('h2', 'question', j.question), box)
   if (j.state === 'failed') {
-    const again = el('button', 'plain', 'Change the question')
+    const again = el('button', 'plain', 'Change the question'), head = el('p', 'said'), reason = el('p')
+    if (j.with_a_person) head.append(el('span', 'query'))
+    head.append(j.with_a_person ? 'No answer yet. A person has your question.' : 'There is no answer to this question.')
+    j.reason.split(/(https?:\/\/[^\s<>]*[^\s<>.,;:!?)])/).forEach((part, i) => { if (i % 2 === 0) return reason.append(part); const a = el('a', '', part); a.href = part; a.rel = 'noreferrer'; a.target = '_blank'; reason.append(a) })
     again.type = 'button'; again.onclick = () => { $('q').value = j.question; $('q').focus() }
-    box.append(el('p', 'said', j.reason), again)
+    box.append(head, reason)
+    if (me.recorded) { const p = el('p'), go = el('a', '', 'Answer it on the desk'); go.href = '/desk'; p.append(go); if (j.with_a_person) box.append(p); if (how) box.append(howItWent(how)) } else box.append(again)
     return card
   }
   const trail = el('div', 'trail')
   for (const s of j.steps) trail.append(el('span', s === 'proof' ? 'cell mended' : 'cell'))
   trail.append(el('span', 'cell now'))
-  box.append(el('p', 'said', j.steps.length ? doing[j.steps.at(-1)] || 'Working' : 'Starting'), trail, el('p', 'note', `${count(j.steps.length, 'step')}, ${count(j.seconds, 'second')} so far. You can leave this page and come back.`))
+  box.append(el('p', 'said', j.steps.length ? words[j.steps.at(-1)] || 'Working' : 'Starting'), trail, el('p', 'note', `${count(j.steps.length, 'step')}, ${count(j.seconds, 'second')} so far. You can leave this page and come back.`))
   return card
+}
+const doingWords = () => me.pages ? doingOnPages : doing
+/* The questions that a recording can answer. Each is asked for real, as in a live copy, and its steps are played back before the answer appears */
+const steps = q => q.steps.filter(s => s.who !== 'person'), took = q => `${q.answer ? 'Answered in' : 'Left to a person after'} ${seconds(q.seconds)}`
+function howItWent(q) {
+  const box = el('details'); box.append(el('summary', '', `How it went, step by step, in ${seconds(q.seconds)}`), steps(q).length ? walk(steps(q), {}) : el('p', 'note', 'The agent stopped before it had written anything.')); return box
+}
+function offer() {
+  const asked = [...me.answers, ...me.waiting].map(x => x.question), left = known.filter(q => !asked.includes(q.question) && q.question !== playing)
+  $('known').hidden = !me.recorded || !left.length
+  if ($('questions').dataset.left === left.map(q => q.question).join('|')) return
+  $('questions').dataset.left = left.map(q => q.question).join('|')
+  $('questions').replaceChildren(...left.map(q => { const b = el('button', 'item'); b.type = 'button'; b.append(el('b', '', q.question), el('span', '', took(q))); b.onclick = () => play(q, b); return b }))
+}
+async function play(q, button) {
+  $('not-asked').textContent = ''; button.disabled = true; playing = q.question
+  try { await send('/api/ask', {question: q.question}) } catch (e) { $('not-asked').textContent = e.message; playing = ''; button.disabled = false; return }
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches, rows = [...walk(steps(q), {}).children], at = stepsOf(steps(q)).map(s => s.at), shown = Math.min(q.seconds, 9), faster = q.seconds / shown
+  const card = el('article', 'exchange'), list = el('ol', 'walk'), now = el('p', 'note'), skip = el('button', 'plain', 'Show the answer'); let on = true
+  skip.type = 'button'; skip.onclick = () => { on = false }
+  now.textContent = `This took ${seconds(q.seconds)} when it was recorded.${faster > 1.1 ? ` It is shown ${faster.toFixed(faster < 10 ? 1 : 0)} times faster, with the real times beside it.` : ''}`
+  card.append(el('h2', 'question', q.question), now, list, skip); $('thread').prepend(card); offer(); card.scrollIntoView({behavior: still ? 'auto' : 'smooth', block: 'start'}); skip.focus({preventScroll: true})
+  for (let i = 0, before = 0; i < rows.length && on && !still; before = at[i++]) { for (let ms = (at[i] - before) / faster * 1000; ms > 0 && on; ms -= 100) await sleep(Math.min(100, ms)); list.append(rows[i]); $('news').textContent = rows[i].textContent }
+  if (on && !still) await sleep(700)
+  playing = ''; await refresh().catch(() => {}); card.remove()
 }
 async function refresh() {
   me = await get('/api/me' + location.search)
+  if (me.recorded && last !== JSON.stringify(me)) {  // what waits on the desk changes only when something here has changed too
+    last = JSON.stringify(me); waits = await get('/api/desk').catch(() => null); if (!known.length) known = (await get('/api/story').catch(() => null))?.prepared?.questions || []
+  }
   if (me.recorded) {
     $('recorded').hidden = false; $('form').hidden = true; $('as').textContent = me.who
     if (!$('who').children.length) $('who').append(...me.people.map(p => { const o = el('option', '', `${p.person}: ${p.question}`); o.value = p.person; o.selected = p.person === me.who; return o }))
@@ -117,11 +191,11 @@ async function refresh() {
   $('public').hidden = !me.public
   const some = me.answers.length + me.waiting.length > 0
   $('opening').hidden = $('promise').hidden = some; $('ask').textContent = some ? 'Ask another question' : 'Your question'
-  const items = [...me.answers.map((a, n) => ({...a, n})), ...me.waiting.map((j, n) => ({...j, n: 1e6 + n}))]
+  const items = [...me.answers.map((a, n) => ({...a, n})), ...me.waiting.map((j, n) => ({...j, n: 1e6 + n}))].filter(i => i.question !== playing)
   for (const [id, d] of drawn) if (d.waits && !items.some(i => i.id === id)) items.push({id, question: d.question, state: 'failed', reason: 'The app restarted and lost this question. Please ask it again.', steps: [], n: d.n})
   for (const i of items) {
     const had = drawn.get(i.id), corrected = i.corrections?.length || 0, isNew = i.corrections?.some(d => !d.seen)
-    const key = JSON.stringify({...i, corrections: corrected})
+    const key = JSON.stringify({...i, corrections: i.corrections?.map(d => [d.repair, d.objection]), next: waits?.repairs.some(r => r.answer === i.id && r.approval === 'waiting')})
     if (had?.key === key) continue
     const node = i.state ? waitingCard(i) : answerCard(i, isNew), news = loaded && (!had || corrected > had.corrected)
     had ? had.node.replaceWith(node) : $('thread').append(node)
@@ -133,7 +207,7 @@ async function refresh() {
   // The latest news is on top: what changed while the page was open, then corrections, then other answers.
   const order = [...drawn.values()].sort((a, b) => b.moved - a.moved || b.sent.localeCompare(a.sent) || b.n - a.n)
   order.forEach((d, i) => { if ($('thread').children[i] !== d.node) $('thread').insertBefore(d.node, $('thread').children[i]) })
-  loaded = true
+  offer(); loaded = true
 }
 $('form').onsubmit = async event => {
   event.preventDefault()
