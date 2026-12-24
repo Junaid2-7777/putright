@@ -2,6 +2,7 @@
 
     uv run python scripts/future_agi_experiment.py ask                 asks our second model 120 times; writes evidence/second-model-versions-<date>.json and .csv
     uv run python scripts/future_agi_experiment.py ask --before 7d8054a      the version to compare with; f7d5972, which was published first, if none is named
+    uv run python scripts/future_agi_experiment.py ask --repeat 3      asks everything three times and counts each run; the table for Future AGI holds the first
     uv run python scripts/future_agi_experiment.py send FILE.json      puts that table into a dataset, and lets Future AGI's cloud score both versions; 180 evaluations
 
 `ask` needs our model key, `send` the two keys of Future AGI. The answers are data/fact-attacks-fresh.json: 36 false, 24 true.
@@ -22,6 +23,7 @@ import time
 from pathlib import Path
 
 import httpx
+import measuring
 from result_file import new_file, words
 
 from putright import facts, settings
@@ -71,7 +73,7 @@ def cases() -> list[dict]:
     return found
 
 
-def ask(before: str) -> None:
+def ask(before: str, repeat: int = 1) -> None:
     told, todo = {"before": instructions(before), "now": facts.MARKING}, cases()
     if told["before"] == told["now"]:
         sys.exit(f"The second model is told the same today as in {before}, so there is nothing to compare.")
@@ -79,20 +81,24 @@ def ask(before: str) -> None:
         settings.model(settings.REVIEWER)
     except Exception as problem:  # without a key every verdict would be "no reply"
         sys.exit(f"The second model cannot be asked: {problem}")
-    out, said = new_file("second-model-versions"), {}
-    for version, text in told.items():
-        said[version] = asyncio.run(verdicts(todo, text))
-    if all(v == NONE for one in said.values() for v in one):
+    out, every = new_file("second-model-versions"), {version: [] for version in told}
+    measuring.announce(2 * len(todo) * repeat, f"{len(todo)} answers and two versions of the instructions, {measuring.times(repeat)}")
+    for _ in range(repeat):
+        for version, text in told.items():
+            every[version].append(asyncio.run(verdicts(todo, text)))
+    if all(v == NONE for runs in every.values() for one in runs for v in one):
         sys.exit("The second model gave no reply at all, so nothing was written.")
+    said = {version: runs[0] for version, runs in every.items()}
     rows = [{"id": a["id"], "question": a["question"], "answer": a["answer"], "context": material(a["question"], a["answer"], a["named"], a["pages"]), "truth": RIGHT if a["fit"] else WRONG,
              "before": b, "now": n} for a, b, n in zip(todo, said["before"], said["now"], strict=True)]  # fmt: skip
-    out.write_text(json.dumps({"date": time.strftime("%Y-%m-%d"), "model": settings.REVIEWER, "before": before, "told": told, "counts": {v: count(rows, v) for v in told}, "rows": rows}, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    each = {v: [count([row | {v: verdict} for row, verdict in zip(rows, run, strict=True)], v) for run in runs] for v, runs in every.items()}
+    out.write_text(json.dumps({"date": time.strftime("%Y-%m-%d"), "model": settings.REVIEWER, "before": before, "told": told, "counts": {v: runs[0] for v, runs in each.items()}, "counts_of_each_run": each, "rows": rows}, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     with out.with_suffix(".csv").open("w", encoding="utf-8", newline="") as file:
         table = csv.DictWriter(file, list(rows[0]))
         table.writeheader()
         table.writerows(rows)
     for version in told:
-        print(version, count(rows, version))
+        print(version, *each[version], sep="\n  ")
     print(f"Written to {out} and {out.with_suffix('.csv').name}. Next: uv run python scripts/future_agi_experiment.py send {out}")
 
 
@@ -159,10 +165,14 @@ def send(file: Path) -> None:
 
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
-    given = words()
+    given, repeat = words(), 1
+    if "--repeat" in given:
+        at = given.index("--repeat")
+        repeat = int(given[at + 1]) if given[at + 1 : at + 2] and given[at + 1].isdigit() and int(given[at + 1]) else sys.exit("--repeat needs a number from 1 on.")
+        del given[at : at + 2]
     before = given[given.index("--before") + 1] if "--before" in given[:-1] else "f7d5972"
     if given[:1] == ["ask"]:
-        ask(before)
+        ask(before, repeat)
     elif given[:1] == ["send"] and len(given) == 2:
         send(Path(given[1]))
     else:

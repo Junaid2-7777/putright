@@ -43,6 +43,23 @@ def test_each_version_is_asked_with_its_own_words(monkeypatch, tmp_path):
     assert (tmp_path / "said.csv").read_text(encoding="utf-8").startswith("id,question,answer,context,truth,before,now")
 
 
+def test_each_run_is_counted_and_the_table_holds_the_first(monkeypatch, tmp_path):
+    asked = []
+
+    async def mark(question, answer, pages, because):
+        asked.append(answer)
+        return facts.Marks(supported=len(asked) > 120, answers_it=True)  # the first run finds every answer wrong, the second every answer right
+
+    monkeypatch.setattr(facts, "mark", mark)
+    monkeypatch.setattr(script.settings, "model", lambda name: None)
+    monkeypatch.setattr(script, "instructions", lambda commit: "the old words")
+    monkeypatch.setattr(sys, "argv", ["script.py", "ask", "--repeat", "2", "--out", str(tmp_path / "said.json")])
+    script.main()
+    kept = json.loads((tmp_path / "said.json").read_text(encoding="utf-8"))
+    assert len(asked) == 240 and [run["false_stopped"] for run in kept["counts_of_each_run"]["now"]] == [36, 0] and kept["counts"]["now"]["false_stopped"] == 36
+    assert {row["now"] for row in kept["rows"]} == {"wrong"}
+
+
 def test_no_reply_at_all_is_no_result(monkeypatch, tmp_path):
     monkeypatch.setattr(facts, "mark", lambda *_: asyncio.sleep(0))
     monkeypatch.setattr(script.settings, "model", lambda name: None)
