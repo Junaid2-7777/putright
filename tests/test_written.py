@@ -145,3 +145,31 @@ def test_an_old_ledger_learns_of_a_second_round_and_loses_nothing(tmp_path):
     with pytest.raises(sqlite3.IntegrityError):
         a_repair(store, "mine")
     store.write("insert into repairs(answer,before_release,after_release,method,status,at,round) values('mine','1','0.13.0','person','repaired','',2)")
+
+
+def test_it_settles_what_a_person_had_reported_about_an_earlier_version(card):
+    key = answer(card)["id"]
+    card.store.write("insert into repairs(answer,before_release,after_release,method,status,reason,action,at) values(?,'2026.1.5','2026.1.5','none','needs a person','They say it is wrong.','needs a person','2026')", key)
+    assert len(card.get("/api/desk").json()["repairs"]) == 2
+    card.post(f"/api/write/{key}", json={"text": OWN}).raise_for_status()
+    assert card.store.rows("select 1 from repairs where approval='waiting'") == []
+
+
+def test_the_operator_of_the_recorded_run_can_write_as_well(monkeypatch, tmp_path):
+    """No AI is needed for it. The waiting repairs of the recording are real ones."""
+    import shutil
+
+    from fastapi.testclient import TestClient
+
+    from putright import web
+
+    monkeypatch.setattr(web, "start_tracing", lambda: "nowhere")
+    shutil.copyfile(web.ROOT / "data" / "demo.db", tmp_path / "demo.db")
+    with TestClient(web.create(tmp_path / "demo.db", library="demo", recorded=True)) as client:
+        client.headers["x-desk-key"] = client.app.state.desk_key
+        found = next(r for r in client.get("/api/desk").json()["repairs"] if r["approval"] == "waiting" and r["action"] == "tell")
+        warned = client.post(f"/api/write/{found['answer']}", json={"text": "You get 9,999 pulls per hour."})
+        assert warned.status_code == 409 and warned.json()["warnings"]
+        client.post(f"/api/write/{found['answer']}", json={"text": "You get 9,999 pulls per hour.", "anyway": True}).raise_for_status()
+        mine = client.get(f"/api/me?as={found['person']}").json()["answers"][0]
+        assert "You get 9,999 pulls per hour." in mine["corrections"][-1]["message"]

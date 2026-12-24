@@ -211,14 +211,20 @@ class Store:
           r.answer, r.status, r.code, r.proof, r.after_release, a.check_data, coalesce(a.original_body, a.body) as first from deliveries d join repairs r on r.id=d.repair join answers a on a.id=r.answer
           where a.source='file' and a.status not in ('broken', 'already broken') order by d.id"""), self.get("release")  # fmt: skip
         out: list[dict] = []
+        gets: set[int] = set()
+        repairs: dict[str, list[dict]] = {}
+        for r in self.rows("select r.id, r.answer, r.status, r.approval, r.after_release, r.message, r.code, r.proof, d.collected from repairs r left join deliveries d on d.repair=r.id join answers a on a.id=r.answer where a.source='file' order by r.id") if rows else []:
+            repairs.setdefault(r["answer"], []).append(r)
         for row in rows:
-            every = self.rows("select id, status, approval, after_release, message, code, proof, (select collected from deliveries d where d.repair=repairs.id) as collected from repairs where answer=? order by id", row["answer"])
+            every = repairs[row["answer"]]
             later = [r for r in every if r["id"] > row["repair"] and (r["approval"] == "approved" or r["approval"] == "waiting" and r["after_release"] == here)]
             if any(replaces(json.loads(r["proof"]), json.loads(row["proof"])) for r in later):
                 continue
             approved = [r for r in every if r["approval"] == "approved"]
-            gets = {o["repair"] for o in out}
-            out.append(taken.row(row, approved, [r for r in approved if r["id"] < row["repair"] and (r["collected"] or r["id"] in gets)]) | {"holds": holds(row)})
+            goes = holds(row)
+            out.append(taken.row(row, approved, [r for r in approved if r["id"] < row["repair"] and (r["collected"] or r["id"] in gets)]) | {"holds": goes})
+            if goes:
+                gets.add(row["repair"])
         return [row for row in out if confirmed or row["kind"] != taken.CONFIRMED]
 
     def hand_out(self, after: int = 0, confirmed: bool = False, holds: Callable[[dict], bool] = lambda row: True) -> list[dict]:

@@ -253,6 +253,7 @@ def routes(here: Shared) -> APIRouter:
         repair = written_by_hand(store, row, body.text, when, here.roots, found)
         here.mind_who_stays(answer_id)
         store.approve(repair)
+        store.write("update repairs set approval=? where answer=? and approval='waiting' and method='none'", OVERTAKEN, answer_id)  # what a person had reported about an earlier version is settled by this
         store.write("update questions set state='corrected', replied=?, said='' where kind='objection' and answer=? and state='open'", now(), answer_id)
         store.event("written", "A person wrote the answer themselves.", answer_id)
         return {"ok": True, "repair": repair, "action": store.one("select action from repairs where id=?", repair)["action"]}
