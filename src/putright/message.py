@@ -19,6 +19,10 @@ if TYPE_CHECKING:
     from .repair import Outcome
 
 
+FORM = re.compile(r"(?:checked other resources|example code|describe the (?:bug|issue|problem)|question validation|bug description|system info|expected behaviou?r|steps to reproduce|i (?:have )?(?:searched|added a very))\b", re.I)  # a heading of an issue form is no question
+PRIVATE = re.compile(r"\S@\S|(?=\w*\d)(?=\w*[A-Za-z])\w{16,}|\{['\"]")  # an address, something like a key, or a piece of a reply: a letter may be read by others than the one who asked
+
+
 def topic(question: str) -> str:
     """What the person asked, in one short line, so that they know which answer is meant. Nothing if the first line is no sentence."""
     line = next((x.strip() for x in question.replace("\r", "").split("\n") if x.strip()), "")
@@ -26,6 +30,8 @@ def topic(question: str) -> str:
         return ""
     words = re.sub(r"\s+", " ", re.sub(r"[`*#\[\]<>]", "", line)).replace('"', "'").strip(" .,:;")
     words = re.sub(r"^(?:bug|question|issue|feature(?: request)?|documentation|docs?)\s*:\s*", "", words, flags=re.I)  # the label of an issue form
+    if FORM.match(words) or PRIVATE.search(words) or len(re.findall(r"[^\W\d_]{2,}", words)) < 2:
+        return ""
     return words if len(words) <= 48 else f"{re.sub(r"\s'[^']*$", '', words[:46].rsplit(' ', 1)[0]).rstrip(' .,:;')}..."
 
 

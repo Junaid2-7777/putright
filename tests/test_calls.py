@@ -433,3 +433,14 @@ def test_a_call_that_reading_cannot_follow_is_named_and_never_counted_as_checked
 def test_calls_that_are_surely_not_the_librarys_are_not_listed():
     code = "import json\nllm = Chat()\nout = []\nfor part in 'a,b'.split(','):\n    out.append(llm.ask(part))\nprint(len(out), json.dumps(out), os.getenv('A'))\ndef add(a, b):\n    return a + b\nprint(add(1, 2))"
     assert unseen(CHAT + code, ("lib",)) == []
+
+
+@pytest.mark.parametrize("question", ["my key is sk-proj-abcdef1234567890 and it fails", "write to someone@example.com when it works", "### Checked other resources\n\n- I searched", "Question: Validation", "Error code: 401 - {'error': {'message': 'no'}}"])
+def test_a_key_an_address_and_a_form_heading_are_no_topic(question):
+    """The first line of a question goes into the letter, and a helpdesk may show that letter to others."""
+    assert topic(question) == "" and opening("lib", "2", "1 May 2025", False, question).startswith("On 1 May 2025 I gave you code. It fails")
+
+
+@pytest.mark.parametrize("question", ["How do I use ConversationalRetrievalChain with Milvus?", "Why does llama-index-vector-stores-milvus fail?", "What does gpt-4o-mini cost here?", "Is text-embedding-ada-002 still offered?", "[Bug]: the agent does not stop"])
+def test_an_ordinary_question_is_named(question):
+    assert topic(question)
