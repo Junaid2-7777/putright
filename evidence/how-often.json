@@ -1,0 +1,1859 @@
+{
+ "what": "Changes on the published branch that took away or brought a statement with an amount, as Putright's reader sees the pages. another_amount: the changed lines do not hold the same numbers on both sides, so it was not only the words. Texts that Cloudflare keeps in other files and shows on these pages are not counted.",
+ "from": "2024-12-24",
+ "to": "2026-12-24",
+ "services": [
+  {
+   "name": "Docker",
+   "source": "https://github.com/docker/docs",
+   "licence": "Apache 2.0",
+   "folders": [
+    "content/manuals/docker-hub/usage",
+    "content/manuals/subscription",
+    "content/manuals/subscription-billing"
+   ],
+   "only": [],
+   "changes_looked_at": 96,
+   "changed_a_statement_with_an_amount": {
+    "changes": 29,
+    "with_another_amount": 19,
+    "days": 28
+   },
+   "per_year": {
+    "2025": {
+     "changes": 15,
+     "with_another_amount": 9,
+     "days": 15
+    },
+    "2026": {
+     "changes": 14,
+     "with_another_amount": 10,
+     "days": 13
+    }
+   },
+   "per_page": {
+    "subscription/details.md": {
+     "changes": 11,
+     "with_another_amount": 6
+    },
+    "subscription/scale.md": {
+     "changes": 6,
+     "with_another_amount": 2
+    },
+    "usage/pulls.md": {
+     "changes": 5,
+     "with_another_amount": 4
+    },
+    "subscription/change.md": {
+     "changes": 4,
+     "with_another_amount": 2
+    },
+    "usage/_index.md": {
+     "changes": 4,
+     "with_another_amount": 3
+    },
+    "plans/docker.md": {
+     "changes": 3,
+     "with_another_amount": 2
+    },
+    "plans/docker-verified-publisher.md": {
+     "changes": 3,
+     "with_another_amount": 1
+    },
+    "usage/storage.md": {
+     "changes": 3,
+     "with_another_amount": 3
+    },
+    "plans/gordon.md": {
+     "changes": 2,
+     "with_another_amount": 2
+    },
+    "subscription-billing/_index.md": {
+     "changes": 2,
+     "with_another_amount": 1
+    },
+    "subscription/faq.md": {
+     "changes": 2,
+     "with_another_amount": 1
+    },
+    "subscription/_index.md": {
+     "changes": 2,
+     "with_another_amount": 1
+    },
+    "subscription/manage-seats.md": {
+     "changes": 2,
+     "with_another_amount": 1
+    },
+    "usage/repositories.md": {
+     "changes": 2,
+     "with_another_amount": 2
+    },
+    "plans/docker-sandboxes.md": {
+     "changes": 1,
+     "with_another_amount": 1
+    },
+    "manage/payment-method.md": {
+     "changes": 1,
+     "with_another_amount": 1
+    },
+    "manage/tax-certificate.md": {
+     "changes": 1,
+     "with_another_amount": 1
+    },
+    "plans/docker-agentic-platform.md": {
+     "changes": 1,
+     "with_another_amount": 1
+    },
+    "subscription/desktop-license.md": {
+     "changes": 1,
+     "with_another_amount": 0
+    }
+   },
+   "changes": [
+    {
+     "day": "2026-12-17",
+     "commit": "45430eb07ceb",
+     "pull_request": 26989,
+     "pages": [
+      "plans/docker-sandboxes.md"
+     ],
+     "another_amount": true,
+     "lines_changed": 1,
+     "lines": [
+      {
+       "before": "",
+       "after": "The monthly inference on sbx + is valid for 31 days from payment and inference top-ups are valid for 365 days from payment. The one-time promotional compute credit expires after six months on both pl…"
+      }
+     ]
+    },
+    {
+     "day": "2026-11-30",
+     "commit": "523f14f52d64",
+     "pull_request": 26774,
+     "pages": [
+      "plans/gordon.md"
+     ],
+     "another_amount": true,
+     "lines_changed": 4,
+     "lines": [
+      {
+       "before": "Gordon usage is measured in questions. When you upgrade from Gordon Base to a paid plan, your usage multiplies the Base allowance. Usage is capped across three time windows: 4-hour, daily, and monthl…",
+       "after": ""
+      },
+      {
+       "before": "When you downgrade a Gordon plan, the change takes effect on the 1st of the following month. Disabling auto-renewal for a Gordon plan returns your paid Gordon plan to Gordon Base in the same pattern.…",
+       "after": ""
+      },
+      {
+       "before": "When you downgrade a Gordon plan, the change takes effect on the 1st of the following month. Disabling auto-renewal for a Gordon plan returns your paid Gordon plan to Gordon Base in the same pattern.…",
+       "after": ""
+      },
+      {
+       "before": "When you downgrade a Gordon plan, the change takes effect on the 1st of the following month. Disabling auto-renewal for a Gordon plan returns your paid Gordon plan to Gordon Base in the same pattern.…",
+       "after": ""
+      }
+     ]
+    },
+    {
+     "day": "2026-10-23",
+     "commit": "7c82035bcbec",
+     "pull_request": 26417,
+     "pages": [
+      "subscription-billing/_index.md"
+     ],
+     "another_amount": true,
+     "lines_changed": 1,
+     "lines": [
+      {
+       "before": "Unit: Consuming domains. Description: Additional consuming domains tracked in publisher analytics, sold in blocks of 25. Examples: DVP Growth.",
+       "after": ""
+      }
+     ]
+    },
+    {
+     "day": "2026-10-21",
+     "commit": "f33d8e3c80cb",
+     "pull_request": 26395,
+     "pages": [
+      "subscription-billing/_index.md",
+      "plans/docker.md"
+     ],
+     "another_amount": false,
+     "lines_changed": 5,
+     "lines": [
+      {
+       "before": "You can cancel at any time before your renewal date, but you can't pause or delay a plan. If an invoice isn't paid by the due date, there's a 15-day grace period starting from the due date. While the…",
+       "after": ""
+      },
+      {
+       "before": "",
+       "after": "Plans: Docker Verified Publisher (DVP). Billing model: Flat-rate annual plans. DVP Growth lets you add consuming domains in blocks of 25. Types: DVP Starter, DVP Growth."
+      },
+      {
+       "before": "",
+       "after": "You can cancel at any time before your renewal date, but you can't pause or delay a plan. The unused portion of your plan isn't refundable, but you keep access to paid features until the end of the c…"
+      },
+      {
+       "before": "Billing periods are calculated in UTC (Coordinated Universal Time). If you're in a timezone behind UTC, for example US Pacific Time is UTC−7/−8, canceling or making changes late in your local day may…",
+       "after": "Billing periods are calculated in UTC. If your time zone is behind UTC, for example US Pacific Time at UTC−7 or UTC−8, canceling or making changes late in your local day can fall into the next billin…"
+      },
+      {
+       "before": "Unit: Consuming domains. Description: Additional consuming domains tracked in publisher analytics, sold in blocks of 25. Examples: DVP Starter, DVP Growth.",
+       "after": "Unit: Consuming domains. Description: Additional consuming domains tracked in publisher analytics, sold in blocks of 25. Examples: DVP Growth."
+      }
+     ]
+    },
+    {
+     "day": "2026-09-03",
+     "commit": "b744dd31039e",
+     "pull_request": 25982,
+     "pages": [
+      "manage/payment-method.md",
+      "manage/tax-certificate.md",
+      "subscription/faq.md"
+     ],
+     "another_amount": true,
+     "lines_changed": 6,
+     "lines": [
+      {
+       "before": "You can't pause or delay a subscription, but you can downgrade your subscription. If a subscription invoice isn't paid by the due date, there's a 15-day grace period starting from the due date.",
+       "after": ""
+      },
+      {
+       "before": "",
+       "after": "Docker, Inc. 3790 El Camino Real #1052 Palo Alto, CA 94306 (415) 941-0376"
+      },
+      {
+       "before": "",
+       "after": "You have a grace period of 15 days, including the due date, when your payment fails. Docker attempts to collect the payment three times using the following schedule:"
+      },
+      {
+       "before": "",
+       "after": "You have a grace period of 15 days, including the due date, when your payment fails. Docker attempts to collect the payment three times using the following schedule: 3 days after the due date"
+      },
+      {
+       "before": "",
+       "after": "You have a grace period of 15 days, including the due date, when your payment fails. Docker attempts to collect the payment three times using the following schedule: 5 days after the previous attempt"
+      },
+      {
+       "before": "",
+       "after": "You have a grace period of 15 days, including the due date, when your payment fails. Docker attempts to collect the payment three times using the following schedule: 7 days after the previous attempt"
+      }
+     ]
+    },
+    {
+     "day": "2026-08-26",
+     "commit": "4d295a786801",
+     "pull_request": 25940,
+     "pages": [
+      "plans/docker-agentic-platform.md"
+     ],
+     "another_amount": true,
+     "lines_changed": 3,
+     "lines": [
+      {
+       "before": "",
+       "after": "If you subscribed on September 10, you are billed on October 10."
+      },
+      {
+       "before": "",
+       "after": "Your invoice can take up to 24 hours after your billing date to appear."
+      },
+      {
+       "before": "",
+       "after": "Your invoice from October 10 reflects accrued usage from September 10 through October 9."
+      }
+     ]
+    },
+    {
+     "day": "2026-08-25",
+     "commit": "3ea2c4fd4879",
+     "pull_request": 25930,
+     "pages": [
+      "subscription/_index.md",
+      "plans/docker-verified-publisher.md"
+     ],
+     "another_amount": false,
+     "lines_changed": 3,
+     "lines": [
+      {
+       "before": "DVP Growth includes everything in DVP Starter, plus trends, tracked companies, technographic companies, and benchmark reports, with 25 tracked companies included.",
+       "after": "DVP Growth includes everything in DVP Starter, plus trends, domain-level reports, and benchmark reports, with 25 consuming domains included."
+      },
+      {
+       "before": "Tracked companies are unique company domains that pull your images. On DVP Growth, you can add more tracked companies in increments of 25 from the billing portal. For steps, see Add tracked companies.",
+       "after": "Consuming domains are unique company domains that pull your images. On DVP Growth, you can add more consuming domains in increments of 25 from the billing portal. For steps, see Add consuming domains."
+      },
+      {
+       "before": "Unit: Tracked companies. Description: Additional companies tracked in publisher analytics, sold in blocks of 25. Examples: DVP Starter, DVP Growth.",
+       "after": "Unit: Consuming domains. Description: Additional consuming domains tracked in publisher analytics, sold in blocks of 25. Examples: DVP Starter, DVP Growth."
+      }
+     ]
+    },
+    {
+     "day": "2026-08-20",
+     "commit": "158b823dc4fb",
+     "pull_request": 25905,
+     "pages": [
+      "plans/docker-verified-publisher.md"
+     ],
+     "another_amount": false,
+     "lines_changed": 3,
+     "lines": [
+      {
+       "before": "DVP Growth extends Starter with a trends report, tracked company reports, and 25 included tracked companies.",
+       "after": ""
+      },
+      {
+       "before": "",
+       "after": "DVP Growth includes everything in DVP Starter, plus trends, tracked companies, technographic companies, and benchmark reports, with 25 tracked companies included."
+      },
+      {
+       "before": "Tracked companies represent the unique companies that pull your images over a period. You can add more tracked companies to a DVP Growth plan in increments of 25 from the billing portal. For steps, s…",
+       "after": "Tracked companies are unique company domains that pull your images. On DVP Growth, you can add more tracked companies in increments of 25 from the billing portal. For steps, see Add tracked companies."
+      }
+     ]
+    },
+    {
+     "day": "2026-08-20",
+     "commit": "9f3855ad86be",
+     "pull_request": 25903,
+     "pages": [
+      "subscription/_index.md",
+      "plans/docker-verified-publisher.md"
+     ],
+     "another_amount": true,
+     "lines_changed": 3,
+     "lines": [
+      {
+       "before": "",
+       "after": "DVP Growth extends Starter with a trends report, tracked company reports, and 25 included tracked companies."
+      },
+      {
+       "before": "",
+       "after": "Tracked companies represent the unique companies that pull your images over a period. You can add more tracked companies to a DVP Growth plan in increments of 25 from the billing portal. For steps, s…"
+      },
+      {
+       "before": "",
+       "after": "Unit: Tracked companies. Description: Additional companies tracked in publisher analytics, sold in blocks of 25. Examples: DVP Starter, DVP Growth."
+      }
+     ]
+    },
+    {
+     "day": "2026-07-06",
+     "commit": "faf4f4e5e608",
+     "pull_request": 25496,
+     "pages": [
+      "plans/docker.md"
+     ],
+     "another_amount": true,
+     "lines_changed": 5,
+     "lines": [
+      {
+       "before": "You can cancel at any time before your renewal date, but you can't pause or delay a plan. If an invoice isn't paid by the due date, there's a 15-day grace period starting from the due date. While the…",
+       "after": ""
+      },
+      {
+       "before": "You can cancel at any time before your renewal date, but you can't pause or delay a plan. If an invoice isn't paid by the due date, there's a 15-day grace period starting from the due date. While the…",
+       "after": ""
+      },
+      {
+       "before": "You can cancel at any time before your renewal date, but you can't pause or delay a plan. If an invoice isn't paid by the due date, there's a 15-day grace period starting from the due date. While the…",
+       "after": ""
+      },
+      {
+       "before": "",
+       "after": "Billing periods are calculated in UTC (Coordinated Universal Time). If you're in a timezone behind UTC, for example US Pacific Time is UTC−7/−8, canceling or making changes late in your local day may…"
+      },
+      {
+       "before": "You can cancel at any time before your renewal date, but you can't pause or delay a plan. If an invoice isn't paid by the due date, there's a 15-day grace period starting from the due date. While the…",
+       "after": "You can cancel at any time before your renewal date, but you can't pause or delay a plan. If an invoice isn't paid by the due date, there's a 15-day grace period starting from the due date. While the…"
+      }
+     ]
+    },
+    {
+     "day": "2026-07-02",
+     "commit": "9955a341f172",
+     "pull_request": 25458,
+     "pages": [
+      "subscription/change.md",
+      "plans/docker.md",
+      "plans/gordon.md",
+      "subscription/scale.md"
+     ],
+     "another_amount": true,
+     "lines_changed": 12,
+     "lines": [
+      {
+       "before": "For example, with an annual Docker Team subscription (500 included minutes), if you purchase 500 additional minutes, the 500 base minutes reset monthly while the 500 additional minutes remain availab…",
+       "after": ""
+      },
+      {
+       "before": "You can't pause or delay a subscription. If a subscription invoice isn't paid by the due date, there's a 15-day grace period starting from the due date.",
+       "after": ""
+      },
+      {
+       "before": "",
+       "after": "Contact sales to pre-purchase runtime minutes at $3 per 100 minutes. Pre-purchased minutes expire at the end of your billing period."
+      },
+      {
+       "before": "",
+       "after": "Gordon usage is measured in questions. When you upgrade from Gordon Base to a paid plan, your usage multiplies the Base allowance. Usage is capped across three time windows: 4-hour, daily, and monthl…"
+      },
+      {
+       "before": "",
+       "after": "Use on-demand runtime minutes at $4 per 100 minutes, billed at the end of each monthly cycle."
+      },
+      {
+       "before": "",
+       "after": "When you downgrade a Gordon plan, the change takes effect on the 1st of the following month. Disabling auto-renewal for a Gordon plan returns your paid Gordon plan to Gordon Base in the same pattern.…"
+      }
+     ]
+    },
+    {
+     "day": "2026-06-23",
+     "commit": "2e38548a1585",
+     "pull_request": 25415,
+     "pages": [
+      "subscription/scale.md"
+     ],
+     "another_amount": false,
+     "lines_changed": 1,
+     "lines": [
+      {
+       "before": "For example, with an annual Docker Team subscription (500 included minutes), if you purchase 500 additional minutes, only the additional 500 minutes roll over until your annual renewal.",
+       "after": "For example, with an annual Docker Team subscription (500 included minutes), if you purchase 500 additional minutes, the 500 base minutes reset monthly while the 500 additional minutes remain availab…"
+      }
+     ]
+    },
+    {
+     "day": "2026-06-02",
+     "commit": "e1781eaec5fd",
+     "pull_request": 25181,
+     "pages": [
+      "subscription/manage-seats.md",
+      "subscription/scale.md"
+     ],
+     "another_amount": true,
+     "lines_changed": 3,
+     "lines": [
+      {
+       "before": "Docker offers volume pricing for Docker Business subscriptions starting at 25 seats. Contact the Docker Sales Team for more information.",
+       "after": ""
+      },
+      {
+       "before": "For example, if you're billed on the 8th of every month for 10 seats and remove 2 seats on the 15th, the 2 seats remain available until your next billing cycle. Your payment for 8 seats begins on the…",
+       "after": ""
+      },
+      {
+       "before": "Legacy Docker subscribers must upgrade to new Docker subscriptions to access scaling options. Legacy subscriptions apply to subscribers who last purchased or renewed before December 10, 2024. For det…",
+       "after": ""
+      }
+     ]
+    },
+    {
+     "day": "2026-03-04",
+     "commit": "5f9216ccc3d7",
+     "pull_request": 24238,
+     "pages": [
+      "subscription/change.md"
+     ],
+     "another_amount": true,
+     "lines_changed": 1,
+     "lines": [
+      {
+       "before": "Legacy Docker subscribers have different interfaces for subscription changes. Legacy subscriptions apply to subscribers who last purchased or renewed before December 10, 2024. For details, see Announ…",
+       "after": ""
+      }
+     ]
+    },
+    {
+     "day": "2025-12-18",
+     "commit": "be96ffbc1016",
+     "pull_request": 23843,
+     "pages": [
+      "subscription/details.md"
+     ],
+     "another_amount": true,
+     "lines_changed": 45,
+     "lines": [
+      {
+       "before": "1 Docker Scout repository with vulnerability analysis",
+       "after": ""
+      },
+      {
+       "before": "100 Testcontainers Cloud runtime minutes per month, Testcontainers Cloud runtime minutes do not rollover month to month",
+       "after": ""
+      },
+      {
+       "before": "100 build minutes every month",
+       "after": ""
+      },
+      {
+       "before": "1500 Docker Build Cloud minutes per month, Docker Build Cloud minutes do not rollover month to month",
+       "after": ""
+      },
+      {
+       "before": "1500 Testcontainers Cloud runtime minutes per month, Testcontainers Cloud runtime minutes do not rollover month to month",
+       "after": ""
+      },
+      {
+       "before": "2 Docker Scout repositories with vulnerability analysis",
+       "after": ""
+      }
+     ]
+    },
+    {
+     "day": "2025-11-12",
+     "commit": "f2ffd8945823",
+     "pull_request": 23657,
+     "pages": [
+      "subscription/details.md"
+     ],
+     "another_amount": true,
+     "lines_changed": 4,
+     "lines": [
+      {
+       "before": "Docker Business: 1 business day response, 24×5 availability",
+       "after": ""
+      },
+      {
+       "before": "Docker Pro: 3 business day response",
+       "after": ""
+      },
+      {
+       "before": "Docker Team: 2 business day response, 24×5 availability",
+       "after": ""
+      },
+      {
+       "before": "Premium Support with faster response times and 24×7 availability is available as an add-on for Docker Business subscribers.",
+       "after": ""
+      }
+     ]
+    },
+    {
+     "day": "2025-10-28",
+     "commit": "9c23032b1682",
+     "pull_request": 23619,
+     "pages": [
+      "subscription/details.md"
+     ],
+     "another_amount": true,
+     "lines_changed": 4,
+     "lines": [
+      {
+       "before": "",
+       "after": "Docker Business: 1 business day response, 24×5 availability"
+      },
+      {
+       "before": "",
+       "after": "Docker Pro: 3 business day response"
+      },
+      {
+       "before": "",
+       "after": "Docker Team: 2 business day response, 24×5 availability"
+      },
+      {
+       "before": "",
+       "after": "Premium Support with faster response times and 24×7 availability is available as an add-on for Docker Business subscribers."
+      }
+     ]
+    },
+    {
+     "day": "2025-08-15",
+     "commit": "f77ddf372865",
+     "pull_request": 23230,
+     "pages": [
+      "subscription/change.md",
+      "subscription/desktop-license.md",
+      "subscription/details.md",
+      "subscription/faq.md",
+      "subscription/manage-seats.md",
+      "subscription/scale.md"
+     ],
+     "another_amount": false,
+     "lines_changed": 25,
+     "lines": [
+      {
+       "before": "7-day Testcontainers Cloud trial",
+       "after": ""
+      },
+      {
+       "before": "As of December 10, 2024, Docker Core, Docker Build Cloud, and Docker Scout subscriptions are no longer available and have been replaced by Docker subscription plans that provide access to all tools.…",
+       "after": ""
+      },
+      {
+       "before": "For example, if you receive your billing on the 8th of every month for 10 seats and you want to remove 2 seats on the 15th of the month, the 2 seats will be removed from your subscription the next mo…",
+       "after": ""
+      },
+      {
+       "before": "Legacy Docker plans apply to Docker subscribers who last purchased or renewed their subscription before December 10, 2024. These subscribers will keep their current subscription and pricing until the…",
+       "after": ""
+      },
+      {
+       "before": "Legacy Docker plans apply to Docker subscribers who last purchased or renewed their subscription before December 10, 2024. These subscribers will keep their current subscription and pricing until the…",
+       "after": ""
+      },
+      {
+       "before": "Legacy Docker subscriptions apply to Docker subscribers who last purchased or renewed their subscription before December 10, 2024. These subscribers will keep their current subscription and pricing u…",
+       "after": ""
+      }
+     ]
+    },
+    {
+     "day": "2025-06-06",
+     "commit": "677533d16968",
+     "pull_request": 22775,
+     "pages": [
+      "subscription/change.md",
+      "subscription/details.md",
+      "subscription/scale.md"
+     ],
+     "another_amount": false,
+     "lines_changed": 20,
+     "lines": [
+      {
+       "before": "As of December 10, 2024, Docker Build Cloud is only available with the new Docker Pro, Team, and Business plans. When your plan renews on or after December 10, 2024, you will see an increase in your…",
+       "after": "As of December 10, 2024, Docker Build Cloud is only available with the new Docker Pro, Team, and Business plans. When your subscription renews on or after December 10, 2024, you will see an increase…"
+      },
+      {
+       "before": "As of December 10, 2024, Docker Core, Docker Build Cloud, and Docker Scout subscription plans are no longer available and have been replaced by Docker subscription plans that provide access to all to…",
+       "after": "As of December 10, 2024, Docker Core, Docker Build Cloud, and Docker Scout subscriptions are no longer available and have been replaced by Docker subscription plans that provide access to all tools.…"
+      },
+      {
+       "before": "As of December 10, 2024, Docker Scout subscriptions are no longer available and have been replaced by Docker subscription plans that provide access to all tools. If you subscribed or renewed your sub…",
+       "after": "As of December 10, 2024, Docker Scout subscriptions are no longer available and have been replaced by Docker subscriptions that provide access to all tools. If you subscribed or renewed your subscrip…"
+      },
+      {
+       "before": "Legacy Docker plans apply to Docker subscribers who last purchased or renewed their subscription before December 10, 2024. These subscribers will keep their current plan and pricing until their next…",
+       "after": "Legacy Docker plans apply to Docker subscribers who last purchased or renewed their subscription before December 10, 2024. These subscribers will keep their current subscription and pricing until the…"
+      },
+      {
+       "before": "Legacy Docker plans apply to Docker subscribers who last purchased or renewed their subscription before December 10, 2024. These subscribers will keep their current plan and pricing until their next…",
+       "after": "Legacy Docker subscriptions apply to Docker subscribers who last purchased or renewed their subscription before December 10, 2024. These subscribers will keep their current subscription and pricing u…"
+      },
+      {
+       "before": "Legacy Docker plans apply to Docker subscribers who last purchased or renewed their subscription before December 10, 2024. These subscribers will keep their current plan and pricing until their next…",
+       "after": "Legacy Docker plans apply to Docker subscribers who last purchased or renewed their subscription before December 10, 2024. These subscribers will keep their current subscription and pricing until the…"
+      }
+     ]
+    },
+    {
+     "day": "2025-04-02",
+     "commit": "477ecdaacebb",
+     "pull_request": 22351,
+     "pages": [
+      "subscription/details.md"
+     ],
+     "another_amount": true,
+     "lines_changed": 1,
+     "lines": [
+      {
+       "before": "100 pulls per 6 hours Docker Hub image pull rate limit for authenticated users",
+       "after": "200 pulls per 6 hours Docker Hub image pull rate limit for authenticated users"
+      }
+     ]
+    },
+    {
+     "day": "2025-03-27",
+     "commit": "17c998c2da9a",
+     "pull_request": 22326,
+     "pages": [
+      "usage/_index.md",
+      "usage/pulls.md",
+      "subscription/details.md"
+     ],
+     "another_amount": true,
+     "lines_changed": 16,
+     "lines": [
+      {
+       "before": "100 pulls per hour Docker Hub image pull rate limit for authenticated users",
+       "after": "100 pulls per 6 hours Docker Hub image pull rate limit for authenticated users"
+      },
+      {
+       "before": "All unauthenticated users, including unauthenticated Docker Personal users, get 10 pulls per hour per IP address.",
+       "after": "All unauthenticated users, including unauthenticated Docker Personal users, get 100 pulls per 6 hours per IPv4 address or IPv6 /64 subnet."
+      },
+      {
+       "before": "Examine the headers. In the previous example, the pull limit is 100 pulls per 3600 seconds (1 hour), and there are 20 pulls remaining.",
+       "after": "Examine the headers. In the previous example, the pull limit is 100 pulls per 21600 seconds (6 hours), and there are 20 pulls remaining."
+      },
+      {
+       "before": "Examine the headers. ratelimit-limit: 100;w=3600 ratelimit-remaining: 20;w=3600 docker-ratelimit-source: 192.0.2.1",
+       "after": "Examine the headers. ratelimit-limit: 100;w=21600 ratelimit-remaining: 20;w=21600 docker-ratelimit-source: 192.0.2.1"
+      },
+      {
+       "before": "User type: Personal (authenticated). Pull rate limit per hour: 100.",
+       "after": "User type: Personal (authenticated). Pull rate limit per 6 hours: 200."
+      },
+      {
+       "before": "User type: Personal (authenticated). Pull rate limit per hour: 100. Number of public repositories: Unlimited. Number of private repositories: Up to 1.",
+       "after": "User type: Personal (authenticated). Pull rate limit per 6 hours: 200. Number of public repositories: Unlimited. Number of private repositories: Up to 1."
+      }
+     ]
+    },
+    {
+     "day": "2025-03-05",
+     "commit": "79d037dc5a17",
+     "pull_request": 22160,
+     "pages": [
+      "subscription/details.md",
+      "subscription/scale.md"
+     ],
+     "another_amount": false,
+     "lines_changed": 13,
+     "lines": [
+      {
+       "before": "",
+       "after": "The number of Docker Build Cloud and Testcontainers minutes included in your subscription do not rollover. Additional minutes expire at the end of your subscription period (monthly or annually). For…"
+      },
+      {
+       "before": "100 Testcontainers Cloud runtime minutes per month for use either in Docker Desktop or for CI.",
+       "after": "100 Testcontainers Cloud runtime minutes per month for use either in Docker Desktop or for CI. Testcontainers Cloud runtime minutes do not rollover month to month."
+      },
+      {
+       "before": "1500 Docker Build Cloud build minutes per month.",
+       "after": "1500 Docker Build Cloud build minutes per month. Docker Build Cloud minutes do not rollover month to month."
+      },
+      {
+       "before": "1500 Testcontainers Cloud runtime minutes per month for use either in Docker Desktop or for CI.",
+       "after": "1500 Testcontainers Cloud runtime minutes per month for use either in Docker Desktop or for CI. Testcontainers Cloud runtime minutes do not rollover month to month."
+      },
+      {
+       "before": "200 Docker Build Cloud build minutes per month.",
+       "after": "200 Docker Build Cloud build minutes per month. Docker Build Cloud minutes do not rollover month to month."
+      },
+      {
+       "before": "500 Docker Build Cloud build minutes per month.",
+       "after": "500 Docker Build Cloud build minutes per month. Docker Build Cloud minutes do not rollover month to month."
+      }
+     ]
+    },
+    {
+     "day": "2025-02-28",
+     "commit": "1f684b9b92b5",
+     "pull_request": 22133,
+     "pages": [
+      "usage/pulls.md",
+      "usage/repositories.md"
+     ],
+     "another_amount": true,
+     "lines_changed": 3,
+     "lines": [
+      {
+       "before": "Examine the headers. In the previous example, the pull limit is 100 pulls per 21600 seconds (6 hours), and there are 76 pulls remaining.",
+       "after": "Examine the headers. In the previous example, the pull limit is 100 pulls per 3600 seconds (1 hour), and there are 20 pulls remaining."
+      },
+      {
+       "before": "Examine the headers. ratelimit-limit: 100;w=21600 ratelimit-remaining: 76;w=21600 docker-ratelimit-source: 192.0.2.1",
+       "after": "Examine the headers. ratelimit-limit: 100;w=3600 ratelimit-remaining: 20;w=3600 docker-ratelimit-source: 192.0.2.1"
+      },
+      {
+       "before": "Plan: Personal. Number of public repositories: Unlimited. Number of private repositories: Up to 1 private repository.",
+       "after": ""
+      }
+     ]
+    },
+    {
+     "day": "2025-02-27",
+     "commit": "6343de803b76",
+     "pull_request": 22119,
+     "pages": [
+      "subscription/details.md"
+     ],
+     "another_amount": false,
+     "lines_changed": 1,
+     "lines": [
+      {
+       "before": "Legacy Docker plans apply to Docker subscribers who last purchased or renewed their subscription before December 10, 2024. These subscribers will keep their current plan and pricing until their next…",
+       "after": "Legacy Docker plans apply to Docker subscribers who last purchased or renewed their subscription before December 10, 2024. These subscribers will keep their current plan and pricing until their next…"
+      }
+     ]
+    },
+    {
+     "day": "2025-02-22",
+     "commit": "d9eb2332f958",
+     "pull_request": 22081,
+     "pages": [
+      "usage/_index.md",
+      "usage/pulls.md",
+      "usage/repositories.md",
+      "usage/storage.md",
+      "subscription/details.md"
+     ],
+     "another_amount": true,
+     "lines_changed": 15,
+     "lines": [
+      {
+       "before": "1 private Docker Hub repository with 2GB storage",
+       "after": ""
+      },
+      {
+       "before": "40 pulls per hour Docker Hub image pull rate limit",
+       "after": "100 pulls per hour Docker Hub image pull rate limit for authenticated users"
+      },
+      {
+       "before": "Personal plans exceeding 2 GB of storage will be blocked from pushing and pulling content from their private repository. To unblock, delete unused content to stay within the 2 GB limit or upgrade to…",
+       "after": ""
+      },
+      {
+       "before": "Plan: Business. Public repositories: Unlimited. Public repository storage: Unlimited. Private repositories: Unlimited. Private repository storage: Up to 500 GB.",
+       "after": "Plan: Personal. Number of public repositories: Unlimited. Number of private repositories: Up to 1 private repository."
+      },
+      {
+       "before": "Plan: Personal. Public repositories: Unlimited. Public repository storage: Unlimited. Private repositories: Up to 1 private repository. Private repository storage: Up to 2 GB.",
+       "after": ""
+      },
+      {
+       "before": "Plan: Pro. Public repositories: Unlimited. Public repository storage: Unlimited. Private repositories: Unlimited. Private repository storage: Up to 5 GB.",
+       "after": ""
+      }
+     ]
+    },
+    {
+     "day": "2025-02-11",
+     "commit": "70ed8a7ca759",
+     "pull_request": 21984,
+     "pages": [
+      "usage/storage.md"
+     ],
+     "another_amount": true,
+     "lines_changed": 1,
+     "lines": [
+      {
+       "before": "",
+       "after": "Personal plans exceeding 2 GB of storage will be blocked from pushing and pulling content from their private repository. To unblock, delete unused content to stay within the 2 GB limit or upgrade to…"
+      }
+     ]
+    },
+    {
+     "day": "2025-02-03",
+     "commit": "f2f023a8e3ff",
+     "pull_request": 21905,
+     "pages": [
+      "usage/_index.md",
+      "usage/pulls.md"
+     ],
+     "another_amount": false,
+     "lines_changed": 2,
+     "lines": [
+      {
+       "before": "User type: Unauthenticated Users. Pulls per month: Not applicable. Pull rate limit per hour: 10 per IP address.",
+       "after": "User type: Unauthenticated Users. Pulls per month: Not applicable. Pull rate limit per hour: 10 per IPv4 address or IPv6 /64 subnet."
+      },
+      {
+       "before": "User type: Unauthenticated users. Pulls per month: Not applicable. Pull rate limit per hour: 10 per IP address. Public repositories: Not applicable. Public repository storage: Not applicable. Private…",
+       "after": "User type: Unauthenticated users. Pulls per month: Not applicable. Pull rate limit per hour: 10 per IPv4 address or IPv6 /64 subnet. Public repositories: Not applicable. Public repository storage: No…"
+      }
+     ]
+    },
+    {
+     "day": "2025-01-24",
+     "commit": "9e3da3629858",
+     "pull_request": 21892,
+     "pages": [
+      "subscription/details.md"
+     ],
+     "another_amount": false,
+     "lines_changed": 5,
+     "lines": [
+      {
+       "before": "1500 Docker Build Cloud minutes per month.",
+       "after": "1500 Docker Build Cloud build minutes per month."
+      },
+      {
+       "before": "200 Docker Build Cloud minutes per month.",
+       "after": "200 Docker Build Cloud build minutes per month."
+      },
+      {
+       "before": "500 Docker Build Cloud minutes per month.",
+       "after": "500 Docker Build Cloud build minutes per month."
+      },
+      {
+       "before": "When you upgrade your Legacy Docker Pro plan to a Docker Pro subscription plan, your plan includes the following changes: Docker Build Cloud minutes increased from 100/month to 200/month and no month…",
+       "after": "When you upgrade your Legacy Docker Pro plan to a Docker Pro subscription plan, your plan includes the following changes: Docker Build Cloud build minutes increased from 100/month to 200/month and no…"
+      },
+      {
+       "before": "When you upgrade your Legacy Docker Team plan to a Docker Team subscription plan, your plan includes the following changes: Docker Build Cloud minutes increase from 400/mo to 500/mo.",
+       "after": "When you upgrade your Legacy Docker Team plan to a Docker Team subscription plan, your plan includes the following changes: Docker Build Cloud build minutes increase from 400/mo to 500/mo."
+      }
+     ]
+    },
+    {
+     "day": "2025-01-21",
+     "commit": "cd6b6e66f0ff",
+     "pull_request": 21782,
+     "pages": [
+      "usage/_index.md",
+      "usage/pulls.md",
+      "usage/storage.md"
+     ],
+     "another_amount": true,
+     "lines_changed": 15,
+     "lines": [
+      {
+       "before": "",
+       "after": "Examine the headers. In the previous example, the pull limit is 100 pulls per 21600 seconds (6 hours), and there are 76 pulls remaining."
+      },
+      {
+       "before": "",
+       "after": "Examine the headers. ratelimit-limit: 100;w=21600 ratelimit-remaining: 76;w=21600 docker-ratelimit-source: 192.0.2.1"
+      },
+      {
+       "before": "",
+       "after": "Plan: Business. Public repositories: Unlimited. Public repository storage: Unlimited. Private repositories: Unlimited. Private repository storage: Up to 500 GB."
+      },
+      {
+       "before": "",
+       "after": "Plan: Personal. Public repositories: Unlimited. Public repository storage: Unlimited. Private repositories: Up to 1 private repository. Private repository storage: Up to 2 GB."
+      },
+      {
+       "before": "",
+       "after": "Plan: Pro. Public repositories: Unlimited. Public repository storage: Unlimited. Private repositories: Unlimited. Private repository storage: Up to 5 GB."
+      },
+      {
+       "before": "",
+       "after": "Plan: Team. Public repositories: Unlimited. Public repository storage: Unlimited. Private repositories: Unlimited. Private repository storage: Up to 50 GB."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Cloudflare Workers",
+   "source": "https://github.com/cloudflare/cloudflare-docs",
+   "licence": "CC BY 4.0",
+   "folders": [
+    "src/content/docs/workers/platform"
+   ],
+   "only": [
+    "limits.mdx",
+    "pricing.mdx"
+   ],
+   "changes_looked_at": 131,
+   "changed_a_statement_with_an_amount": {
+    "changes": 39,
+    "with_another_amount": 28,
+    "days": 35
+   },
+   "per_year": {
+    "2025": {
+     "changes": 18,
+     "with_another_amount": 11,
+     "days": 18
+    },
+    "2026": {
+     "changes": 21,
+     "with_another_amount": 17,
+     "days": 17
+    }
+   },
+   "per_page": {
+    "platform/limits.mdx": {
+     "changes": 33,
+     "with_another_amount": 24
+    },
+    "platform/pricing.mdx": {
+     "changes": 8,
+     "with_another_amount": 6
+    }
+   },
+   "changes": [
+    {
+     "day": "2026-12-22",
+     "commit": "b5b9d83f9529",
+     "pull_request": 36665,
+     "pages": [
+      "platform/limits.mdx"
+     ],
+     "another_amount": true,
+     "lines_changed": 2,
+     "lines": [
+      {
+       "before": "Cloudflare does not enforce response body size limits. CDN cache limits apply: 512 MB for Free, Pro, and Business plans, and 5 GB for Enterprise.",
+       "after": ""
+      },
+      {
+       "before": "",
+       "after": "Cloudflare does not enforce response body size limits. CDN cache limits apply: 512 MB for Free, Pro, and Business plans, and 5 GB for Enterprise. On Enterprise, requests that use Origin Range Request…"
+      }
+     ]
+    },
+    {
+     "day": "2026-12-22",
+     "commit": "a442b8ebeefc",
+     "pull_request": 35928,
+     "pages": [
+      "platform/limits.mdx"
+     ],
+     "another_amount": true,
+     "lines_changed": 3,
+     "lines": [
+      {
+       "before": "Increase the CPU time limit — On the Workers Paid plan, you can raise the limit from the default 30 seconds up to 5 minutes (300,000 ms). Set this in your Wrangler configuration or in the dashboard.",
+       "after": ""
+      },
+      {
+       "before": "On the Workers Paid plan, you can increase the maximum CPU time from the default 30 seconds to 5 minutes (300,000 ms).",
+       "after": ""
+      },
+      {
+       "before": "",
+       "after": "On Workers Paid, HTTP requests and Cron Triggers with intervals under one hour default to 30 seconds of CPU time. You can raise this limit to 5 minutes (300,000 ms). Cron Triggers with intervals of o…"
+      }
+     ]
+    },
+    {
+     "day": "2026-12-17",
+     "commit": "f5f01b59f1c7",
+     "pull_request": 36555,
+     "pages": [
+      "platform/limits.mdx"
+     ],
+     "another_amount": false,
+     "lines_changed": 2,
+     "lines": [
+      {
+       "before": "When a Worker exceeds its CPU time limit, Cloudflare returns Error 1102 to the client with the message Worker exceeded resource limits. In the dashboard, this appears as Exceeded CPU Time Limits unde…",
+       "after": "When a Worker exceeds its memory limit, Cloudflare returns Error 1102 to the client with the message Worker exceeded resource limits. In the dashboard, this appears as Exceeded memory limit in the Er…"
+      },
+      {
+       "before": "When a Worker exceeds its memory limit, Cloudflare returns Error 1102 to the client with the message Worker exceeded resource limits. In the dashboard, this appears as Exceeded Memory under Metrics >…",
+       "after": "When a Worker exceeds its CPU time limit, Cloudflare returns Error 1102 to the client with the message Worker exceeded resource limits. In the dashboard, this appears as Exceeded CPU limit in the Err…"
+      }
+     ]
+    },
+    {
+     "day": "2026-12-08",
+     "commit": "04701229ade7",
+     "pull_request": 36193,
+     "pages": [
+      "platform/pricing.mdx"
+     ],
+     "another_amount": true,
+     "lines_changed": 2,
+     "lines": [
+      {
+       "before": "Storage. Free: 10 GB-month / month. Standard storage: $0.015 / GB-month. Infrequent Access storage: $0.01 / GB-month.",
+       "after": "Storage. Free: 10 GB-month / month. Standard storage: $0.0185 / GB-month. Infrequent Access storage: $0.01 / GB-month."
+      },
+      {
+       "before": "",
+       "after": "R2 Standard storage pricing is increasing to $0.0185 / GB-month on January 1, 2027. Existing pay-as-you-go subscriptions move to the new rate on March 15, 2027."
+      }
+     ]
+    },
+    {
+     "day": "2026-11-19",
+     "commit": "39e21a52374c",
+     "pull_request": 35464,
+     "pages": [
+      "platform/limits.mdx"
+     ],
+     "another_amount": true,
+     "lines_changed": 6,
+     "lines": [
+      {
+       "before": "",
+       "after": "Feature: Version retention. Workers Free: 30 days. Workers Paid: 30 days."
+      },
+      {
+       "before": "",
+       "after": "Limit: Version retention. Value: 30 days."
+      },
+      {
+       "before": "",
+       "after": "Limit: Versions always kept. Value: 100 most recent, plus any deployed version."
+      },
+      {
+       "before": "",
+       "after": "Limit: Versions available to deploy or roll back to. Value: 100 most recent."
+      },
+      {
+       "before": "",
+       "after": "Versions older than 30 days are deleted, unless they are one of the Worker's 100 most recent versions or are currently deployed."
+      },
+      {
+       "before": "",
+       "after": "You can only deploy, create a gradual deployment with, or roll back to the 100 most recent versions of a Worker."
+      }
+     ]
+    },
+    {
+     "day": "2026-11-18",
+     "commit": "489e479cf1b5",
+     "pull_request": 35399,
+     "pages": [
+      "platform/limits.mdx",
+      "platform/pricing.mdx"
+     ],
+     "another_amount": true,
+     "lines_changed": 3,
+     "lines": [
+      {
+       "before": "Feature: Number of Cron Triggers per account. Workers Free: 5. Workers Paid: 250.",
+       "after": "Feature: Number of Cron Triggers per account. Workers Free: 5. Workers Paid: 1,000."
+      },
+      {
+       "before": "Limit: CPU time per Cron Trigger. Workers Free: 10 ms. Workers Paid: 30 seconds (< 1 hour interval); 15 min (>= 1 hour interval).",
+       "after": "Limit: CPU time per Cron Trigger. Workers Free: 10 ms. Workers Paid: 5 min (default: 30 seconds) for intervals under 1 hour; 15 min for intervals of 1 hour or more."
+      },
+      {
+       "before": "Standard. Requests: 10 million included per month +$0.30 per additional million. Duration: No charge or limit for duration. CPU time: 30 million CPU milliseconds included per month +$0.02 per additio…",
+       "after": "Standard. Requests: 10 million included per month +$0.30 per additional million. Duration: No charge or limit for duration. CPU time: 30 million CPU milliseconds included per month +$0.02 per additio…"
+      }
+     ]
+    },
+    {
+     "day": "2026-11-18",
+     "commit": "7e4f7b808c44",
+     "pull_request": 35422,
+     "pages": [
+      "platform/limits.mdx"
+     ],
+     "another_amount": true,
+     "lines_changed": 6,
+     "lines": [
+      {
+       "before": "Cloudflare keeps each Worker's 100 most recent versions and any version that is currently deployed. Versions outside the 100 most recent are deleted unless they are deployed.",
+       "after": ""
+      },
+      {
+       "before": "Feature: Stored versions per Worker. Workers Free: 100. Workers Paid: 100.",
+       "after": ""
+      },
+      {
+       "before": "Limit: Stored versions per Worker. Value: 100 most recent.",
+       "after": ""
+      },
+      {
+       "before": "Limit: Versions available to deploy or roll back to. Value: 100 most recent.",
+       "after": ""
+      },
+      {
+       "before": "When a Worker reaches 100 stored versions, uploading a new version automatically deletes the oldest version that is not deployed.",
+       "after": ""
+      },
+      {
+       "before": "You can only deploy, create a gradual deployment with, or roll back to the 100 most recent versions of a Worker.",
+       "after": ""
+      }
+     ]
+    },
+    {
+     "day": "2026-11-18",
+     "commit": "dbae2003b423",
+     "pull_request": 35412,
+     "pages": [
+      "platform/limits.mdx"
+     ],
+     "another_amount": true,
+     "lines_changed": 6,
+     "lines": [
+      {
+       "before": "",
+       "after": "Cloudflare keeps each Worker's 100 most recent versions and any version that is currently deployed. Versions outside the 100 most recent are deleted unless they are deployed."
+      },
+      {
+       "before": "",
+       "after": "Feature: Stored versions per Worker. Workers Free: 100. Workers Paid: 100."
+      },
+      {
+       "before": "",
+       "after": "Limit: Stored versions per Worker. Value: 100 most recent."
+      },
+      {
+       "before": "",
+       "after": "Limit: Versions available to deploy or roll back to. Value: 100 most recent."
+      },
+      {
+       "before": "",
+       "after": "When a Worker reaches 100 stored versions, uploading a new version automatically deletes the oldest version that is not deployed."
+      },
+      {
+       "before": "",
+       "after": "You can only deploy, create a gradual deployment with, or roll back to the 100 most recent versions of a Worker."
+      }
+     ]
+    },
+    {
+     "day": "2026-10-29",
+     "commit": "1983890da161",
+     "pull_request": 34703,
+     "pages": [
+      "platform/limits.mdx"
+     ],
+     "another_amount": true,
+     "lines_changed": 2,
+     "lines": [
+      {
+       "before": "",
+       "after": "Cloudflare limits each HTTP request body sent to an external service by a Durable Object or through a Container outbound handler to 100 MiB by default. Increasing Maximum Upload Size for your domain…"
+      },
+      {
+       "before": "Request body size limits depend on your Cloudflare account plan, not your Workers plan. Requests exceeding these limits return a 413 Request entity too large error.",
+       "after": "For incoming requests to a Worker on your domain, request body size limits depend on the domain's Cloudflare plan, not your Workers plan. Requests exceeding these limits return a 413 Request entity t…"
+      }
+     ]
+    },
+    {
+     "day": "2026-10-12",
+     "commit": "da69fa833be0",
+     "pull_request": 34224,
+     "pages": [
+      "platform/limits.mdx"
+     ],
+     "another_amount": false,
+     "lines_changed": 1,
+     "lines": [
+      {
+       "before": "Cloudflare regularly updates the Workers runtime. During routine updates, existing requests and connections to stateless Workers have a grace period of up to 20 minutes to finish before the old runti…",
+       "after": "Cloudflare regularly updates the Workers runtime. During routine updates, processes running the previous version of the Workers runtime give existing Workers requests and connections up to 20 minutes…"
+      }
+     ]
+    },
+    {
+     "day": "2026-10-12",
+     "commit": "9bd9526a07d9",
+     "pull_request": 34217,
+     "pages": [
+      "platform/limits.mdx"
+     ],
+     "another_amount": true,
+     "lines_changed": 2,
+     "lines": [
+      {
+       "before": "Cloudflare updates the Workers runtime a few times per week. The runtime gives in-flight requests a 30-second grace period to finish. If a request does not finish within this time, the runtime termin…",
+       "after": ""
+      },
+      {
+       "before": "",
+       "after": "Cloudflare regularly updates the Workers runtime. During routine updates, existing requests and connections to stateless Workers have a grace period of up to 20 minutes to finish before the old runti…"
+      }
+     ]
+    },
+    {
+     "day": "2026-09-05",
+     "commit": "198c7b5193ad",
+     "pull_request": 33051,
+     "pages": [
+      "platform/limits.mdx"
+     ],
+     "another_amount": true,
+     "lines_changed": 1,
+     "lines": [
+      {
+       "before": "If you need more than 500 Workers, consider using Workers for Platforms.",
+       "after": ""
+      }
+     ]
+    },
+    {
+     "day": "2026-09-04",
+     "commit": "8f9c77fd3fbd",
+     "pull_request": 33241,
+     "pages": [
+      "platform/limits.mdx"
+     ],
+     "another_amount": true,
+     "lines_changed": 4,
+     "lines": [
+      {
+       "before": "Feature: Worker size. Workers Free: 3 MB. Workers Paid: 10 MB.",
+       "after": "Feature: Worker size. Workers Free: 64 MiB. Workers Paid: 64 MiB."
+      },
+      {
+       "before": "Limit: After compression (gzip). Workers Free: 3 MB. Workers Paid: 10 MB.",
+       "after": "Limit: Worker size (uncompressed). Workers Free: 64 MiB. Workers Paid: 64 MiB."
+      },
+      {
+       "before": "Limit: Before compression. Workers Free: 64 MB. Workers Paid: 64 MB.",
+       "after": ""
+      },
+      {
+       "before": "# Output will resemble the below: Total Upload: 259.61 KiB / gzip: 47.23 KiB",
+       "after": "Total Upload: 259.61 KiB / gzip: 47.23 KiB"
+      }
+     ]
+    },
+    {
+     "day": "2026-09-03",
+     "commit": "a9454f339b19",
+     "pull_request": 33186,
+     "pages": [
+      "platform/limits.mdx"
+     ],
+     "another_amount": true,
+     "lines_changed": 2,
+     "lines": [
+      {
+       "before": "Cloudflare Plan: Enterprise. Maximum request body size: 500 MB (by default).",
+       "after": "Cloudflare Plan: Enterprise. Maximum request body size: Up to 5 GB (self-serve)."
+      },
+      {
+       "before": "",
+       "after": "Enterprise customers can adjust the maximum request body size up to 5 GB themselves from the zone's Network page (Maximum Upload Size). For limits above 5 GB, contact your account team or Cloudflare…"
+      }
+     ]
+    },
+    {
+     "day": "2026-08-25",
+     "commit": "98e2a2e8476c",
+     "pull_request": 32998,
+     "pages": [
+      "platform/pricing.mdx"
+     ],
+     "another_amount": true,
+     "lines_changed": 1,
+     "lines": [
+      {
+       "before": "",
+       "after": "<Render file=\"durable-objects-pricing\" product=\"durable-objects\" params={{ computeDepth: 3, storageDepth: 3, backendDepth: 4 }} />"
+      }
+     ]
+    },
+    {
+     "day": "2026-07-06",
+     "commit": "c1dcdd60f1e6",
+     "pull_request": 30018,
+     "pages": [
+      "platform/pricing.mdx"
+     ],
+     "another_amount": true,
+     "lines_changed": 4,
+     "lines": [
+      {
+       "before": "",
+       "after": "CPU time. Monthly Costs: $2.20. Formula: ((7 ms of CPU time per request * 20,000,000 requests) - 30,000,000 included CPU ms) / 1,000,000 * $0.02."
+      },
+      {
+       "before": "",
+       "after": "Requests. Monthly Costs: $27.00. Formula: (100,000,000 requests - 10,000,000 included requests) / 1,000,000 * $0.30."
+      },
+      {
+       "before": "",
+       "after": "The same Worker as Example 4, but with Workers Caching enabled and an 80% cache hit rate. 80 million requests are served from cache and 20 million invoke the Worker. Cache hits count as requests but…"
+      },
+      {
+       "before": "",
+       "after": "Total. Monthly Costs: $34.20."
+      }
+     ]
+    },
+    {
+     "day": "2026-06-03",
+     "commit": "ce57594cba37",
+     "pull_request": 30871,
+     "pages": [
+      "platform/limits.mdx"
+     ],
+     "another_amount": false,
+     "lines_changed": 3,
+     "lines": [
+      {
+       "before": "When the client disconnects, all tasks associated with that request are canceled. Use event.waitUntil() to delay cancellation for another 30 seconds or until the promise you pass to waitUntil() compl…",
+       "after": ""
+      },
+      {
+       "before": "",
+       "after": "There is no hard limit on duration for HTTP-triggered Workers. As long as the client remains connected, the Worker can continue processing, making subrequests, and streaming a response body. When the…"
+      },
+      {
+       "before": "There is no set time limit on individual subrequests. As long as the client remains connected, the Worker can continue making subrequests. When the client disconnects, all tasks are canceled. Use eve…",
+       "after": "There is no set time limit on individual subrequests. As long as the client remains connected, the Worker can continue making subrequests. When the client disconnects or the response is complete, out…"
+      }
+     ]
+    },
+    {
+     "day": "2026-04-10",
+     "commit": "1fd4e734a05a",
+     "pull_request": 29722,
+     "pages": [
+      "platform/limits.mdx"
+     ],
+     "another_amount": false,
+     "lines_changed": 1,
+     "lines": [
+      {
+       "before": "const response = await fetch(url); // Only read the response body for successful responses if (response.statusCode <= 299) { // Call response.json(), response.text() or otherwise process the body } e…",
+       "after": "const response = await fetch(url); // Only read the response body for successful responses if (response.status <= 299) { // Call response.json(), response.text() or otherwise process the body } else…"
+      }
+     ]
+    },
+    {
+     "day": "2026-02-27",
+     "commit": "8a7f8097e3e1",
+     "pull_request": 27483,
+     "pages": [
+      "platform/pricing.mdx"
+     ],
+     "another_amount": true,
+     "lines_changed": 10,
+     "lines": [
+      {
+       "before": "",
+       "after": "Class A Operations. Free: 1 million requests / month. Standard storage: $4.50 / million requests. Infrequent Access storage: $9.00 / million requests."
+      },
+      {
+       "before": "",
+       "after": "Class B Operations. Free: 10 million requests / month. Standard storage: $0.36 / million requests. Infrequent Access storage: $0.90 / million requests."
+      },
+      {
+       "before": "",
+       "after": "Containers are billed for every 10ms that they are actively running at the following rates, with included monthly usage as part of the $5 USD per month Workers Paid plan:"
+      },
+      {
+       "before": "",
+       "after": "Containers are billed for every 10ms that they are actively running at the following rates, with included monthly usage as part of the $5 USD per month Workers Paid plan: Free. Memory: N/A. CPU: N/A.…"
+      },
+      {
+       "before": "",
+       "after": "Containers are billed for every 10ms that they are actively running at the following rates, with included monthly usage as part of the $5 USD per month Workers Paid plan: Workers Paid. Memory: 25 GiB…"
+      },
+      {
+       "before": "",
+       "after": "Data Retrieval (processing). Free: None. Standard storage: None. Infrequent Access storage: $0.01 / GB."
+      }
+     ]
+    },
+    {
+     "day": "2026-02-17",
+     "commit": "e436863592c8",
+     "pull_request": 28182,
+     "pages": [
+      "platform/limits.mdx"
+     ],
+     "another_amount": true,
+     "lines_changed": 90,
+     "lines": [
+      {
+       "before": "A Worker can be up to 10 MB in size after compression on the Workers Paid plan, and up to 3 MB on the Workers Free plan. On either plan, a Worker can be up to 64 MB before compression.",
+       "after": ""
+      },
+      {
+       "before": "A _headers file may contain up to 100 rules and each line may contain up to 2,000 characters. The entire line, including spacing, header name, and value, counts towards this limit.",
+       "after": ""
+      },
+      {
+       "before": "A _redirects file may contain up to 2,000 static redirects and 100 dynamic redirects, for a combined total of 2,100 redirects. Each redirect declaration has a 1,000-character limit.",
+       "after": ""
+      },
+      {
+       "before": "Accounts using the Workers Free plan are subject to a daily request limit of 100,000 requests. Free plan daily requests counts reset at midnight UTC. A Worker that fails as a result of daily request…",
+       "after": ""
+      },
+      {
+       "before": "Cloudflare Enterprise customers may contact their account team or Cloudflare Support to have a request body limit beyond 500 MB.",
+       "after": ""
+      },
+      {
+       "before": "Cloudflare updates the Workers runtime a few times per week. When this happens, any in-flight requests are given a grace period of 30 seconds to finish. If a request does not finish within this time,…",
+       "after": ""
+      }
+     ]
+    },
+    {
+     "day": "2026-02-11",
+     "commit": "8de2357c1519",
+     "pull_request": 28021,
+     "pages": [
+      "platform/limits.mdx"
+     ],
+     "another_amount": true,
+     "lines_changed": 3,
+     "lines": [
+      {
+       "before": "Feature: Subrequests. Workers Free: 50/request. Workers Paid: 1000/request.",
+       "after": "Feature: Subrequests. Workers Free: 50/request. Workers Paid: 10,000/request."
+      },
+      {
+       "before": "For subrequests to internal services like Workers KV and Durable Objects, the subrequest limit is 1,000 per request, regardless of the usage model configured for the Worker.",
+       "after": "For subrequests to internal services like Workers KV and Durable Objects, the subrequest limit is 1,000 per invocation on free plans, and will match your configured subrequest limit on paid plans (de…"
+      },
+      {
+       "before": "You can make 50 subrequests per request on Workers Free, and 1,000 subrequests per request on Workers Paid. Each subrequest in a redirect chain counts against this limit. This means that the number o…",
+       "after": "You can make 50 subrequests per invocation on Workers Free, and 10,000 subrequests per invocation on Workers Paid by default. Workers Paid users can increase this limit up to 10 Million. Each subrequ…"
+      }
+     ]
+    },
+    {
+     "day": "2025-11-05",
+     "commit": "95d3580b6995",
+     "pull_request": 26287,
+     "pages": [
+      "platform/limits.mdx"
+     ],
+     "another_amount": false,
+     "lines_changed": 1,
+     "lines": [
+      {
+       "before": "Scheduled Workers (Cron Triggers) have different limits on CPU time based on the schedule interval. When the schedule interval is less than 1 hour, a Scheduled Worker may run for up to 30 seconds. Wh…",
+       "after": "Scheduled Workers (Cron Triggers) have different limits on CPU time based on the schedule interval. When the schedule interval is less than 1 hour, a Scheduled Worker may run for up to 30 seconds. Wh…"
+      }
+     ]
+    },
+    {
+     "day": "2025-10-28",
+     "commit": "d0e24ea5ae4a",
+     "pull_request": 26127,
+     "pages": [
+      "platform/limits.mdx"
+     ],
+     "another_amount": true,
+     "lines_changed": 2,
+     "lines": [
+      {
+       "before": "Accounts using the Workers Free plan are subject to a burst rate limit of 1,000 requests per minute. Users visiting a rate limited site will receive a Cloudflare 1015 error page. However if you are c…",
+       "after": ""
+      },
+      {
+       "before": "Cloudflare’s abuse protection methods do not affect well-intentioned traffic. However, if you send many thousands of requests per second from a small number of client IP addresses, you can inadverten…",
+       "after": ""
+      }
+     ]
+    },
+    {
+     "day": "2025-10-16",
+     "commit": "97b060720f6a",
+     "pull_request": 25873,
+     "pages": [
+      "platform/limits.mdx"
+     ],
+     "another_amount": true,
+     "lines_changed": 2,
+     "lines": [
+      {
+       "before": "Request headers observe a total limit of 32 KB, but each header is limited to 16 KB.",
+       "after": "Request headers observe a total limit of 128 KB."
+      },
+      {
+       "before": "Response headers observe a total limit of 32 KB, but each header is limited to 16 KB.",
+       "after": "Response headers observe a total limit of 128 KB."
+      }
+     ]
+    },
+    {
+     "day": "2025-10-10",
+     "commit": "857af7062c07",
+     "pull_request": 25748,
+     "pages": [
+      "platform/limits.mdx"
+     ],
+     "another_amount": true,
+     "lines_changed": 2,
+     "lines": [
+      {
+       "before": "A Worker must be able to be parsed and execute its global scope (top-level code outside of any handlers) within 400 ms. Worker size can impact startup because there is more code to parse and evaluate…",
+       "after": "A Worker must be able to be parsed and execute its global scope (top-level code outside of any handlers) within 1 second. Worker size can impact startup because there is more code to parse and evalua…"
+      },
+      {
+       "before": "Feature: Worker startup time. Workers Free: 400 ms. Workers Paid: 400 ms.",
+       "after": "Feature: Worker startup time. Workers Free: 1 second. Workers Paid: 1 second."
+      }
+     ]
+    },
+    {
+     "day": "2025-09-04",
+     "commit": "099850a237af",
+     "pull_request": 24842,
+     "pages": [
+      "platform/limits.mdx"
+     ],
+     "another_amount": true,
+     "lines_changed": 5,
+     "lines": [
+      {
+       "before": "Feature: Number of Static Asset files per Worker version. Workers Free: 20000. Workers Paid: 20000.",
+       "after": "Feature: Number of Static Asset files per Worker version. Workers Free: 20,000. Workers Paid: 100,000."
+      },
+      {
+       "before": "There is a 20,000 file count limit per Worker version, and a 25 MiB individual file size limit. This matches the limits in Cloudflare Pages today.",
+       "after": ""
+      },
+      {
+       "before": "",
+       "after": "There is a 20,000 file count limit per Worker version for free users, and a 100,000 file count limit for paid users."
+      },
+      {
+       "before": "",
+       "after": "There is a 25 MiB individual file size limit for all users."
+      },
+      {
+       "before": "",
+       "after": "To use the increased limits in Wrangler you must use version 4.34.0 or higher."
+      }
+     ]
+    },
+    {
+     "day": "2025-08-11",
+     "commit": "681d31a359ad",
+     "pull_request": 18866,
+     "pages": [
+      "platform/limits.mdx"
+     ],
+     "another_amount": false,
+     "lines_changed": 3,
+     "lines": [
+      {
+       "before": "Each zone has a limit of 1,000 routes. If you require more than 1,000 routes on your zone, consider using Workers for Platforms or request an increase to this limit.",
+       "after": "Each zone has a limit of 1,000 routes. If you require more than 1,000 routes on your zone, consider using Workers for Platforms."
+      },
+      {
+       "before": "Each zone has a limit of 100 custom domains. If you require more than 100 custom domains on your zone, consider using a wildcard route or request an increase to this limit.",
+       "after": "Each zone has a limit of 100 custom domains. If you require more than 100 custom domains on your zone, consider using a wildcard route."
+      },
+      {
+       "before": "When configuring routing, the maximum number of zones that can be referenced by a Worker is 1,000. If you require more than 1,000 zones on your Worker, consider using Workers for Platforms or request…",
+       "after": "When configuring routing, the maximum number of zones that can be referenced by a Worker is 1,000. If you require more than 1,000 zones on your Worker, consider using Workers for Platforms."
+      }
+     ]
+    },
+    {
+     "day": "2025-07-16",
+     "commit": "4db44e92e208",
+     "pull_request": 19049,
+     "pages": [
+      "platform/limits.mdx"
+     ],
+     "another_amount": false,
+     "lines_changed": 7,
+     "lines": [
+      {
+       "before": "If a Worker processes a request that pushes the Worker over the 128 MB limit, the Cloudflare Workers runtime may cancel one or more requests. To view these errors, as well as CPU limit overages:",
+       "after": ""
+      },
+      {
+       "before": "If a Worker processes a request that pushes the Worker over the 128 MB limit, the Cloudflare Workers runtime may cancel one or more requests. To view these errors, as well as CPU limit overages: Log…",
+       "after": ""
+      },
+      {
+       "before": "If a Worker processes a request that pushes the Worker over the 128 MB limit, the Cloudflare Workers runtime may cancel one or more requests. To view these errors, as well as CPU limit overages: Sele…",
+       "after": ""
+      },
+      {
+       "before": "If a Worker processes a request that pushes the Worker over the 128 MB limit, the Cloudflare Workers runtime may cancel one or more requests. To view these errors, as well as CPU limit overages: Unde…",
+       "after": ""
+      },
+      {
+       "before": "Only one Workers instance runs on each of the many global Cloudflare global network servers. Each Workers instance can consume up to 128 MB of memory. Use global variables to persist data between req…",
+       "after": ""
+      },
+      {
+       "before": "",
+       "after": "Each isolate of your Worker's code runs in can consume up to 128 MB of memory. This includes both memory used by the JavaScript heap, and memory explicitly allocated in WebAssembly. Note that this li…"
+      }
+     ]
+    },
+    {
+     "day": "2025-07-15",
+     "commit": "fe7ad0244149",
+     "pull_request": 23661,
+     "pages": [
+      "platform/limits.mdx"
+     ],
+     "another_amount": false,
+     "lines_changed": 1,
+     "lines": [
+      {
+       "before": "let resp = await fetch(url); // Only read the response body for successful responses if (resp.statusCode <= 299) { // Call resp.json(), resp.text() or otherwise process the body } else { // Explicitl…",
+       "after": "const response = await fetch(url); // Only read the response body for successful responses if (response.statusCode <= 299) { // Call response.json(), response.text() or otherwise process the body } e…"
+      }
+     ]
+    },
+    {
+     "day": "2025-07-08",
+     "commit": "1a47b67f18c6",
+     "pull_request": 23506,
+     "pages": [
+      "platform/limits.mdx"
+     ],
+     "another_amount": false,
+     "lines_changed": 1,
+     "lines": [
+      {
+       "before": "Feature: Number of Static Asset files. Workers Free: 20000. Workers Paid: 20000.",
+       "after": "Feature: Number of Static Asset files per Worker version. Workers Free: 20000. Workers Paid: 20000."
+      }
+     ]
+    },
+    {
+     "day": "2025-05-23",
+     "commit": "6833339f2d15",
+     "pull_request": 22642,
+     "pages": [
+      "platform/limits.mdx"
+     ],
+     "another_amount": true,
+     "lines_changed": 1,
+     "lines": [
+      {
+       "before": "A Worker can be up to 10 MB in size after compression on the Workers Paid plan, and up to 3 MB on the Workers Free plan.",
+       "after": "A Worker can be up to 10 MB in size after compression on the Workers Paid plan, and up to 3 MB on the Workers Free plan. On either plan, a Worker can be up to 64 MB before compression."
+      }
+     ]
+    },
+    {
+     "day": "2025-05-06",
+     "commit": "bc2785497a61",
+     "pull_request": 22236,
+     "pages": [
+      "platform/limits.mdx"
+     ],
+     "another_amount": true,
+     "lines_changed": 5,
+     "lines": [
+      {
+       "before": "",
+       "after": "A _headers file may contain up to 100 rules and each line may contain up to 2,000 characters. The entire line, including spacing, header name, and value, counts towards this limit."
+      },
+      {
+       "before": "",
+       "after": "A _redirects file may contain up to 2,000 static redirects and 100 dynamic redirects, for a combined total of 2,100 redirects. Each redirect declaration has a 1,000-character limit."
+      },
+      {
+       "before": "",
+       "after": "Feature: Individual Static Asset file size. Workers Free: 25 MiB. Workers Paid: 25 MiB."
+      },
+      {
+       "before": "",
+       "after": "Feature: Number of Static Asset files. Workers Free: 20000. Workers Paid: 20000."
+      },
+      {
+       "before": "",
+       "after": "There is a 20,000 file count limit per Worker version, and a 25 MiB individual file size limit. This matches the limits in Cloudflare Pages today."
+      }
+     ]
+    },
+    {
+     "day": "2025-04-21",
+     "commit": "98a2ac1aff1f",
+     "pull_request": 21851,
+     "pages": [
+      "platform/pricing.mdx"
+     ],
+     "another_amount": false,
+     "lines_changed": 1,
+     "lines": [
+      {
+       "before": "The Workers Paid plan includes Workers, Pages Functions, Workers KV, Hyperdrive, and Durable Objects usage for a minimum charge of $5 USD per month for an account. The plan includes increased initial…",
+       "after": "The Workers Paid plan includes Workers, Pages Functions, Workers KV, Hyperdrive, and Durable Objects usage for a minimum charge of $5 USD per month for an account. The plan includes increased initial…"
+      }
+     ]
+    },
+    {
+     "day": "2025-04-10",
+     "commit": "019245012f32",
+     "pull_request": 21598,
+     "pages": [
+      "platform/limits.mdx",
+      "platform/pricing.mdx"
+     ],
+     "another_amount": true,
+     "lines_changed": 4,
+     "lines": [
+      {
+       "before": "Standard. Requests: 10 million included per month +$0.30 per additional million. Duration: No charge or limit for duration. CPU time: 30 million CPU milliseconds included per month +$0.02 per additio…",
+       "after": "Standard. Requests: 10 million included per month +$0.30 per additional million. Duration: No charge or limit for duration. CPU time: 30 million CPU milliseconds included per month +$0.02 per additio…"
+      },
+      {
+       "before": "",
+       "after": "Most Workers requests consume less than 1-2 milliseconds of CPU time, but you can increase the maximum CPU time from the default 30 seconds to 5 minutes (300,000 milliseconds) if you have CPU-bound t…"
+      },
+      {
+       "before": "",
+       "after": "{ // ...rest of your configuration... \"limits\": { \"cpu_ms\": 300000, // default is 30000 (30 seconds) }, // ...rest of your configuration... }"
+      },
+      {
+       "before": "A project that serves 15 million requests per month, with 80% (12 million) requests serving static assets and the remaining invoking dynamic Worker code. The Worker uses an average of 7 milliseconds…",
+       "after": "A project that serves 15 million requests per month, with 80% (12 million) requests serving static assets and the remaining invoking dynamic Worker code. The Worker uses an average of 7 milliseconds…"
+      }
+     ]
+    },
+    {
+     "day": "2025-04-08",
+     "commit": "34d8eda10cca",
+     "pull_request": 21353,
+     "pages": [
+      "platform/pricing.mdx"
+     ],
+     "another_amount": false,
+     "lines_changed": 1,
+     "lines": [
+      {
+       "before": "The Workers Paid plan includes Workers, Pages Functions, Workers KV, and Durable Objects usage for a minimum charge of $5 USD per month for an account. The plan includes increased initial usage allot…",
+       "after": "The Workers Paid plan includes Workers, Pages Functions, Workers KV, Hyperdrive, and Durable Objects usage for a minimum charge of $5 USD per month for an account. The plan includes increased initial…"
+      }
+     ]
+    },
+    {
+     "day": "2025-04-07",
+     "commit": "556742ff85f4",
+     "pull_request": 21376,
+     "pages": [
+      "platform/limits.mdx"
+     ],
+     "another_amount": true,
+     "lines_changed": 1,
+     "lines": [
+      {
+       "before": "You can emit a maximum of 128 KB of data (across console.log() statements, exceptions, request metadata and headers) to the console for a single request. After you exceed this limit, further context…",
+       "after": "You can emit a maximum of 256 KB of data (across console.log() statements, exceptions, request metadata and headers) to the console for a single request. After you exceed this limit, further context…"
+      }
+     ]
+    },
+    {
+     "day": "2025-03-26",
+     "commit": "6edd7e709263",
+     "pull_request": 21152,
+     "pages": [
+      "platform/limits.mdx"
+     ],
+     "another_amount": true,
+     "lines_changed": 1,
+     "lines": [
+      {
+       "before": "",
+       "after": "When you run a remote development session using the --remote flag, a limit of 50 routes per zone is enforced. The Quick Editor in the Cloudflare Dashboard also uses wrangler dev --remote, so any chan…"
+      }
+     ]
+    },
+    {
+     "day": "2025-03-25",
+     "commit": "bf77f14f810c",
+     "pull_request": 21112,
+     "pages": [
+      "platform/limits.mdx"
+     ],
+     "another_amount": true,
+     "lines_changed": 1,
+     "lines": [
+      {
+       "before": "Feature: CPU time. Workers Free: 10 ms. Workers Paid: 30 s HTTP request; 15 min Cron Trigger.",
+       "after": "Feature: CPU time. Workers Free: 10 ms. Workers Paid: 5 min HTTP request; 15 min Cron Trigger."
+      }
+     ]
+    },
+    {
+     "day": "2025-02-10",
+     "commit": "9e99007929c9",
+     "pull_request": 17896,
+     "pages": [
+      "platform/limits.mdx"
+     ],
+     "another_amount": true,
+     "lines_changed": 2,
+     "lines": [
+      {
+       "before": "",
+       "after": "Response headers observe a total limit of 32 KB, but each header is limited to 16 KB."
+      },
+      {
+       "before": "Cloudflare does not enforce response limits, but cache limits for Cloudflare's CDN are observed. Maximum file size is 512 MB for Free, Pro, and Business customers and 5 GB for Enterprise customers.",
+       "after": "Cloudflare does not enforce response limits on response body sizes, but cache limits for our CDN are observed. Maximum file size is 512 MB for Free, Pro, and Business customers and 5 GB for Enterpris…"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

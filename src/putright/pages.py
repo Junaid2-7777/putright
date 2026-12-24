@@ -141,7 +141,7 @@ def _read(folder: Path) -> tuple[Statement, ...]:
     return tuple(found)
 
 
-HEAD = re.compile(r"---\n(.*?)\n?---\n", re.S)  # the title and other notes above a Markdown page
+HEAD = re.compile(r"---\n(.*?)\n?---(?:\n|\Z)", re.S)  # the title and other notes above a Markdown page
 
 
 def _cut(text: str, folder: Path) -> list[Statement]:
