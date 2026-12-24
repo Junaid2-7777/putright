@@ -318,14 +318,15 @@ async def state(question: str, pages: Pages, watch: Callable[[dict], None] | Non
             continue
         if not marks:
             break
-        if marks.supported and marks.answers_it:  # Future AGI's cloud has the last word against an answer, and none for it
-            if not (theirs := await stopped(question, result.answer, result.because, pages, case.note, theirs, UNSEEN.format(" and ".join(gone)) if gone else "")):
-                break
-            marks = marks.model_copy(update={"supported": False, "problem": theirs})
-        if not left:
-            result = CannotSay(off_topic=False, reason=marks.problem if marks.problem == theirs else f"A second model does not find the answer supported: {marks.problem}")
+        passed = marks.supported and marks.answers_it
+        if passed and not (theirs := await stopped(question, result.answer, result.because, pages, case.note, theirs, UNSEEN.format(" and ".join(gone)) if gone else "")):
             break
+        if passed:  # Future AGI's cloud has the last word against an answer, and none for it
+            marks = marks.model_copy(update={"supported": False, "problem": theirs})
         objection = marks.problem or "this does not settle what the person asked"
+        if not left:
+            result = CannotSay(off_topic=False, reason=objection if passed else f"A second model does not find the answer supported: {objection}")
+            break
         history, prompt = run.all_messages(), f"Another reader objects: {objection}\n" + (
             "Put it right from the pages. If the objection is only that the pages no longer give something the old answer said, keep what they do say and add in plain words that they no longer state the rest. Return CannotSay only if the pages say nothing any more about any of it."
             if replaced else "Put it right from the pages, or return CannotSay.")

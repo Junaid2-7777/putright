@@ -56,7 +56,10 @@ def test_an_old_answer_that_stays_is_read_by_the_whole_gate():
     assert named(evals.score(ANSWER, kept, Page()))["stands_on_the_page"] == ("Putright", 0)
 
 
-@pytest.mark.parametrize(("problem", "points"), [("", 1), ("None.", 1), ("No problem", 1), ("It leaves out that this is for signed-in users.", 0.5)])
+@pytest.mark.parametrize(("problem", "points"), [
+    ("", 1), ("None.", 1), ("No problem", 1), ("No issues found.", 1), ("Nothing is missing.", 1), ("There are no unsupported sentences.", 1), ("-", 1),
+    ("It leaves out that this is for signed-in users.", 0.5), ("No start date is given.", 0.5), ("Nothing says that this holds for teams.", 0.5), ("Missing: per IP address.", 0.5),
+])  # fmt: skip
 def test_a_yes_with_a_written_remark_is_half_a_yes(problem, points):
     [said] = evals.score(ANSWER, row(problem=problem), Page())
     assert (said["name"], said["score"]) == ("second_opinion", points) and (points == 1 or said["why"] == problem)
@@ -164,10 +167,34 @@ def test_nobody_waits_for_a_kit_that_is_still_loading(every_judge, monkeypatch):
     assert list(named(evals.score(ANSWER, row(), Page()))) == ["groundedness", "second_opinion"]
 
 
+OLD_LINE = {"page": "Limits", "under": "", "text": "User type: Personal (authenticated). Pull rate limit per hour: 900."}
+
+
 @pytest.mark.parametrize(("found", "points"), [(1, 0), (0, 1)])
 def test_an_answer_that_still_stands_on_the_page_was_taken_back_without_need(every_judge, monkeypatch, found, points):
+    """Only the words that are taken back are judged. A stored answer also quotes the old lines and says what was compared, and with those no answer would ever be found on the new page."""
     asked = []
     monkeypatch.setattr(evals, "ask", verdict(found, "Line 1.", asked))
-    [said] = evals.score(ANSWER | {"body": OLD}, row() | {"status": "taken back"}, Page())
+    stored = facts.told(OLD, [OLD_LINE], "1 May 2025")
+    back = {"status": "taken back", "message": facts.withdrawn(facts.answer_in(stored), [OLD_LINE], "1 May 2025", "1 June 2025")}
+    [said] = evals.score(ANSWER | {"body": stored}, row() | back, Page())
     assert (said["name"], said["by"], said["score"]) == ("rightly_taken_back", "Future AGI", points) and ("look before you send" in said["why"]) == bool(found)
     assert asked[0]["output"] == OLD and LINE in asked[0]["context"]
+
+
+def test_only_the_part_that_is_taken_back_is_judged(every_judge, monkeypatch):
+    asked = []
+    monkeypatch.setattr(evals, "ask", verdict(0, "", asked))
+    lost = "You can pull 900 images per 6 hours.\n\nThat is per user."
+    message = facts.withdrawn(lost, [OLD_LINE], "1 May 2025", "1 June 2025", part=True)
+    evals.score(ANSWER | {"body": f"Hello! Try a mirror first. {lost} Good luck."}, row() | {"status": "taken back", "message": message}, Page())
+    assert asked[0]["output"] == lost
+
+
+def test_the_heading_of_a_line_counts_as_part_of_it(monkeypatch):
+    """"300 pulls per hour" under the heading "Docker Pro" bears out "Docker Pro allows 300". The gate read it so, and its score must not fail what it let through."""
+    seen = []
+    monkeypatch.setattr(evals, "reads", lambda: True)
+    monkeypatch.setattr(evals, "kit", lambda: lambda metric, **given: seen.append(given) or SimpleNamespace(score=1, reason=""))
+    kept = row("With Docker Pro you can pull 300 images per hour.", still_true=True, tokens=0, lines=[{"page": "Limits", "under": "Docker Pro", "text": "300 pulls per hour"}])
+    assert named(evals.score(ANSWER, kept, Page()))["stands_on_the_page"] == ("Putright", 1) and seen[0]["context"] == "Docker Pro: 300 pulls per hour"

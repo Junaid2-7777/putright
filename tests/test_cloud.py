@@ -1,6 +1,8 @@
 """Future AGI's cloud, played by a small server on this computer. Its verdict may stop an answer, and nothing it does or fails to do lets one pass."""
 import asyncio
 import json
+import socket
+import sys
 import threading
 import time
 from datetime import UTC, datetime, timedelta
@@ -117,6 +119,46 @@ def test_without_a_key_it_says_which(monkeypatch):
         cloud.ask("groundedness", **GIVEN)
 
 
+@pytest.mark.parametrize("setting", [("FI_API_KEY", "schl\u00fcssel"), ("FI_API_KEY", "two\nlines"), ("FI_BASE_URL", "http://[half"), ("FI_BASE_URL", "no address")])
+def test_a_setting_that_cannot_be_sent_is_no_verdict(theirs, monkeypatch, setting):
+    """A key copied with a wrong character must not end every answer in an error."""
+    monkeypatch.setenv(*setting)
+    with pytest.raises(cloud.NotAsked, match="could not be reached"):
+        cloud.ask("groundedness", **GIVEN)
+
+
+def test_a_reply_that_drips_does_not_hold_an_answer_up(theirs, monkeypatch):
+    door = socket.create_server(("127.0.0.1", 0))
+
+    def drip():
+        line, _ = door.accept()
+        line.recv(65536)
+        line.sendall(b"HTTP/1.1 200 OK\r\ncontent-length: 1000\r\n\r\n")
+        try:
+            for _ in range(60):
+                line.sendall(b" ")
+                time.sleep(0.1)
+        except OSError:
+            pass  # they hung up, as they should
+
+    threading.Thread(target=drip, daemon=True).start()
+    monkeypatch.setenv("FI_BASE_URL", f"http://127.0.0.1:{door.getsockname()[1]}")
+    began = time.monotonic()
+    with pytest.raises(cloud.NotAsked, match="no reply came within"):
+        cloud.ask("groundedness", limit=0.5, **GIVEN)
+    assert time.monotonic() - began < 3
+
+
+def test_while_nothing_is_sent_the_reason_says_so(theirs):
+    """The next answer was never asked about, so it must not read "no reply came"."""
+    theirs.replies[:] = [("slow", {}, {})]
+    with pytest.raises(cloud.NotAsked, match="^no reply came"):
+        cloud.ask("groundedness", limit=0.4, **GIVEN)
+    with pytest.raises(cloud.NotAsked, match=r"^nothing is sent before \d\d:\d\d, because no reply came"):
+        cloud.ask("groundedness", limit=0.4, **GIVEN)
+    assert len(theirs.asked) == 1
+
+
 def answered(monkeypatch, pages, *calls, marks=None):  # noqa: F811
     script(monkeypatch, ("search", {"words": "free pulls"}), *calls, marks=marks or Marks(supported=True, answers_it=True))
     return asyncio.run(state("How many pulls are free?", pages[0]))
@@ -155,7 +197,7 @@ def test_without_a_reply_the_answer_leaves_and_the_steps_say_so(monkeypatch, pag
 
 
 def test_without_keys_the_steps_say_so_too(monkeypatch, pages):  # noqa: F811
-    monkeypatch.setattr(cloud.httpx, "post", lambda *_, **__: pytest.fail("nothing may be sent"))
+    monkeypatch.setattr(cloud.httpx, "stream", lambda *_, **__: pytest.fail("nothing may be sent"))
     assert cloud_steps(answered(monkeypatch, pages, ("stated", FREE))) == [("Future AGI has no part in this answer: no keys for it are set", True)]
 
 
@@ -180,3 +222,61 @@ def test_a_verdict_is_paid_for_once(monkeypatch, pages, theirs):  # noqa: F811
     assert scores["groundedness"]["score"] == 1 and scores["groundedness"]["why"] == "Line 1 says so." and len(theirs.asked) == 1
     evals.score({"id": "a", "question": "How many pulls are free?"}, done, pages[1])
     assert len(theirs.asked) == 2, "another version of the page is another question"
+
+
+def test_a_page_that_lost_a_line_is_asked_about_anew(theirs):
+    """The lines before the lost one are still the same. The verdict may have stood on the lost one."""
+    evals.grounded("q", "a", "[0] one\n[1] two\n[2] three")
+    evals.grounded("q", "a", "[0] one\n[1] two")
+    assert len(theirs.asked) == 2
+
+
+def test_what_a_rule_found_out_goes_along_and_the_verdict_is_still_found(theirs):
+    evals.grounded("q", "a", "the lines", known="\n(No line gives 40 any more.)")
+    assert theirs.asked[0].body["inputs"]["context"] == "the lines\n(No line gives 40 any more.)"
+    evals.grounded("q", "a", "the lines")
+    assert len(theirs.asked) == 1
+
+
+def test_many_answers_at_once_do_not_trip_over_the_kept_verdicts(monkeypatch):
+    monkeypatch.setattr(evals, "ask", lambda *_, **__: cloud.Verdict(1, ""))
+    monkeypatch.setattr(evals, "_told", {})
+    trouble, pause = [], sys.getswitchinterval()
+
+    def work(n):
+        try:
+            for i in range(2000):
+                evals.grounded(f"{n} {i}", "a", "c")
+        except Exception as problem:
+            trouble.append(problem)
+
+    sys.setswitchinterval(1e-6)
+    try:
+        threads = [threading.Thread(target=work, args=(n,)) for n in range(8)]
+        for step in (threading.Thread.start, threading.Thread.join):
+            for thread in threads:
+                step(thread)
+    finally:
+        sys.setswitchinterval(pause)
+    assert not trouble and len(evals._told) <= 501
+
+
+def test_a_second_model_that_gives_no_reason_leaves_no_empty_one(monkeypatch, pages):  # noqa: F811
+    """The operator reads this sentence. Without keys and with them."""
+    said = answered(monkeypatch, pages, ("stated", FREE), marks=Marks(supported=True, answers_it=False))
+    assert said.result.reason == "A second model does not find the answer supported: this does not settle what the person asked"
+
+
+def test_a_correction_that_it_does_not_find_on_the_page_goes_to_a_person(monkeypatch, pages, theirs):  # noqa: F811
+    theirs.replies[:] = [says("Failed", "The page says 200 per 6 hours.")]
+    script(monkeypatch, ("stated", {"answer": "The Free plan allows 200 pulls per 6 hours.", "because": [1], "changed": "It was 40 pulls per hour."}), marks=Marks(supported=True, answers_it=True))
+    gone = [{"page": "Limits", "under": "Pulls", "text": "Plan: Free. Pulls per hour: 40."}]
+    row = asyncio.run(facts.correct({"question": "How many pulls are free?", "body": FREE["answer"]}, {"lines": gone}, gone, pages[1], "1 May 2025", "1 June 2025"))
+    assert (row["status"], row["message"]) == ("needs a person", "") and row["reason"].startswith("Future AGI's groundedness does not find it")
+    assert any(s["step"] == "cloud check" and not s["ok"] for s in row["steps"])
+
+
+def test_an_objection_that_stands_is_not_called_no_part(monkeypatch, pages, theirs):  # noqa: F811
+    theirs.replies[:] = [says("Failed", "The page says 40."), (500, {}, {})]
+    said = answered(monkeypatch, pages, ("stated", FREE), ("stated", FREE | {"answer": "On the Free plan you get 40 pulls per hour."}))
+    assert cloud_steps(said)[-1] == ("Future AGI gave no verdict on this try, so its objection to the last one stands: it answered with the error 500", False)

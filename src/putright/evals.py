@@ -29,11 +29,11 @@ from typing import Any
 from .cloud import PASS, NotAsked, Verdict, ask, missing_keys
 from .fact_gate import Names, loose
 from .facts import answer_in, closest, meaning, shown
-from .pages import Pages
+from .pages import Pages, Statement
 from .tracing import span
 
 CLOUD, KIT, OURS = "Future AGI", "Future AGI kit", "Putright"
-NO_REMARK = re.compile(r"\W*(?:none|nothing|no (?:problems?|issues?|objections?)|n/?a|empty)?\W*", re.I)
+NO_REMARK = re.compile(r"\W*(?:n/?a|empty|(?:there (?:is|are) )?(?:none|nothing|no|not any)(?: (?:other|unsupported|missing|wrong|problems?|issues?|objections?|contradictions?|sentences?|conditions?|is|are|was|were|found|seen|here|at all))*)?\W*", re.I)
 
 
 def reads() -> bool:
@@ -110,25 +110,28 @@ def nearby(question: str, answer: str, pages: Pages) -> str:
 
 
 GUARDS = ("groundedness", "context_adherence")  # the evaluations that may stop an answer. On our 60 blind answers the first let 1 false one pass and refused no true one, the second 0 and 1
-_told: dict[tuple[str, str], tuple[str, Verdict]] = {}  # {(question, answer): (what it went by, verdict)}, so that a verdict is paid for once
+_told: dict[tuple[str, str, str, str], Verdict] = {}  # {(evaluation, question, answer, lines): verdict}, so that a verdict is paid for once
+_telling = threading.Lock()  # several answers are checked at the same time
 
 
-def grounded(question: str, written: str, context: str, name: str = "groundedness") -> Verdict:
-    """A verdict of Future AGI's cloud. NotAsked if there is none, and nobody guesses one. What was asked while the answer was made is not asked again."""
-    key = (question, written.strip())
-    if key in _told and name == GUARDS[0] and _told[key][0].startswith(context):
-        return _told[key][1]
-    verdict = ask(name, input=question, output=written, context=context)
-    if name == GUARDS[0]:
-        _told[key] = (context, verdict)
+def grounded(question: str, written: str, context: str, name: str = "groundedness", known: str = "") -> Verdict:
+    """A verdict of Future AGI's cloud. NotAsked if there is none, and nobody guesses one. What was asked while the answer was made is not asked again.
+    known: what a rule has found out about the whole page. It is sent behind the lines."""
+    key = (name, question, written.strip(), context)
+    with _telling:
+        if key in _told:
+            return _told[key]
+    verdict = ask(name, input=question, output=written, context=context + known)
+    with _telling:
+        _told[key] = verdict
         if len(_told) > 500:
-            _told.pop(next(iter(_told)))
+            del _told[next(iter(_told))]
     return verdict
 
 
-def objection(question: str, answer: str, lines: str | list[str], note: Callable[..., None] | None = None, standing: str = "") -> str:
+def objection(question: str, answer: str, lines: str | list[str], note: Callable[..., None] | None = None, standing: str = "", known: str = "") -> str:
     """What Future AGI's cloud holds against an answer that is about to leave, or nothing. It can stop an answer and never approve one: no keys, no reply and a passed
-    check all give "", and note(step, words, ok) says which of them it was. standing: its objection to the try before, which no missing reply takes back.
+    check all give "", and note(step, words, ok) says which of them it was. standing: its objection to the try before, which no missing reply takes back. known: see grounded().
     PUTRIGHT_CLOUD_CHECK=off switches it off, and PUTRIGHT_CLOUD_CHECK=context_adherence asks the stricter evaluation."""
     name = os.getenv("PUTRIGHT_CLOUD_CHECK", "").strip().lower()
     if name in ("off", "no", "false", "0"):
@@ -139,14 +142,14 @@ def objection(question: str, answer: str, lines: str | list[str], note: Callable
             raise NotAsked("no keys for it are set")
         with span(f"eval.{name}", "GUARDRAIL", {"question": question, "answer": answer}) as s:
             try:
-                verdict = grounded(question, answer, lines if isinstance(lines, str) else "\n".join(lines), name)
+                verdict = grounded(question, answer, lines if isinstance(lines, str) else "\n".join(lines), name, known)
             except NotAsked as problem:
                 s.output(f"not asked: {problem}")
                 raise
             s.output(verdict.why or ("passed" if verdict.passed else "failed"))
             s.score(name, verdict.passed, f"{verdict.why} Judged by {CLOUD}.")
     except NotAsked as problem:
-        note("cloud check", f"Future AGI has no part in this answer: {problem}", not standing)
+        note("cloud check", f"Future AGI gave no verdict on this try, so its objection to the last one stands: {problem}" if standing else f"Future AGI has no part in this answer: {problem}", not standing)
         return f"{standing} It gave no reply to the next try." if standing else ""
     if verdict.passed:
         note("cloud check", f"Future AGI's {name} finds the answer in the lines of the page", True)
@@ -156,8 +159,15 @@ def objection(question: str, answer: str, lines: str | list[str], note: Callable
 
 
 async def stopped(question: str, answer: str, because: list[int], pages: Pages, note: Callable[..., None], standing: str = "", known: str = "") -> str:
-    """objection() to an answer of the page agent, without holding up anybody else. It sees what it saw in our tests: material(). known: what a rule has found out about the whole page."""
-    return await asyncio.to_thread(lambda: objection(question, answer, material(question, answer, because, pages) + known, note, standing))
+    """objection() to an answer of the page agent, without holding up anybody else. It sees what it saw in our tests: material()."""
+    return await asyncio.to_thread(lambda: objection(question, answer, material(question, answer, because, pages), note, standing, known))
+
+
+def withdrawn_words(message: str) -> str:
+    """What a message takes back: the first words it quotes. That is the answer as the person last read it, or the one part of it that is lost, without the lines and the frame
+    around it. Those old lines are not on the page any more, so with them every answer would seem rightly taken back."""
+    quoted = next((p for p in message.split("\n\n") if p.startswith(">")), "")
+    return "\n".join(line.removeprefix(">").strip() for line in quoted.splitlines()).strip()
 
 
 def gone(question: str, old: str, pages: Pages) -> tuple[float, str]:
@@ -169,11 +179,11 @@ def gone(question: str, old: str, pages: Pages) -> tuple[float, str]:
 def score(answer: dict, row: dict, pages: Pages | None = None) -> list[dict]:
     """[{name, metric, by, score, why}] of one finished repair, and the same in the trace. A score in a ledger from before 24 December 2026 has no `by`."""
     proof, question = row["proof"], answer["question"]
-    if row["status"] == "taken back" and pages and answer.get("body") and not missing_keys():
-        return _scores(answer, [("rightly_taken_back", CLOUD, lambda: gone(question, answer["body"], pages))], question=question, answer=answer["body"])
+    if row["status"] == "taken back" and pages and not missing_keys() and (old := withdrawn_words(row["message"])):
+        return _scores(answer, [("rightly_taken_back", CLOUD, lambda: gone(question, old, pages))], question=question, answer=old)
     if row["status"] != "repaired":
         return []
-    lines = [line["text"] for line in proof.get("lines", [])]
+    lines = [str(Statement(x["page"], x["under"], x["text"])) for x in proof.get("lines", [])]  # with its heading, which may be all that names the plan
     said = row["message"].split("\n\n")
     if lines:  # the new answer without the old words it quotes, or the part of an old one that was checked
         written = proof.get("part") if proof.get("still_true") and proof.get("part") else answer_in(row["message"])

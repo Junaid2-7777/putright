@@ -51,10 +51,10 @@ def ask(name: str, limit: float = 20, **given: str) -> Verdict:
     base = (os.getenv("FI_BASE_URL") or "https://api.futureagi.com").rstrip("/")
     body = {"eval_name": name, "model": MODEL, "inputs": {field: given[field] for field in TAKES[name]}}
     try:
-        reply = httpx.post(f"{base}/sdk/api/v1/new-eval/", json=body, headers={"X-Api-Key": os.environ["FI_API_KEY"], "X-Secret-Key": os.environ["FI_SECRET_KEY"]}, timeout=httpx.Timeout(limit, connect=5))
+        reply = _post(f"{base}/sdk/api/v1/new-eval/", body, {"X-Api-Key": os.environ["FI_API_KEY"], "X-Secret-Key": os.environ["FI_SECRET_KEY"]}, limit)
     except httpx.TimeoutException:
         raise _pause(60, f"no reply came within {limit:g} seconds") from None
-    except httpx.HTTPError as problem:
+    except (httpx.HTTPError, httpx.InvalidURL, ValueError) as problem:  # the last two: an address or a key that nobody can send
         raise _pause(60, f"it could not be reached ({type(problem).__name__})") from None
     if reply.status_code in (401, 403):
         raise _pause(3600, "it refused the keys")
@@ -65,8 +65,21 @@ def ask(name: str, limit: float = 20, **given: str) -> Verdict:
     return _read(reply)
 
 
+def _post(address: str, body: dict, keys: dict[str, str], limit: float) -> httpx.Response:
+    """httpx limits the wait for each piece of a reply, so one that drips would hold an answer up for ever. Here all pieces together have the limit."""
+    end, pieces = time.monotonic() + limit, []
+    with httpx.stream("POST", address, json=body, headers=keys, timeout=httpx.Timeout(limit, connect=5)) as reply:
+        for piece in reply.iter_bytes():
+            pieces.append(piece)
+            if time.monotonic() > end:
+                raise httpx.ReadTimeout("it came too slowly")
+        return httpx.Response(reply.status_code, headers={k: v for k, v in reply.headers.items() if k == "retry-after"}, content=b"".join(pieces))
+
+
 def _pause(seconds: float, why: str) -> NotAsked:
-    _rest.update(until=time.time() + seconds, why=why)
+    """Later callers are told that nothing was sent for them, and why."""
+    until = time.time() + seconds
+    _rest.update(until=until, why=f"nothing is sent before {time.strftime('%H:%M', time.localtime(until + 59))}, because {why}")
     return NotAsked(why)
 
 
