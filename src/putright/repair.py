@@ -370,7 +370,7 @@ def build(lab: Lab, model_name: str = "", answering: bool = False) -> Agent:
         with span("proof gate", "GUARDRAIL", {"code": output.code, "setup": output.setup, "check": output.check}) as s:
             try:
                 rehearsal = Rehearsal(case.after, case.loop) if case.loop else None
-                case.proof = prove(output.code, output.setup, output.check, case.after, case.gone, case.answer, rehearse=rehearsal, said=f"{output.explanation}\n{getattr(output, 'lost', '')}")
+                case.proof = prove(output.code, output.setup, output.check, case.after, case.gone, case.answer, rehearse=rehearsal, said=f"{output.explanation}\n{getattr(output, 'lost', '')}", source="\n".join([case.question, *case.read]))
                 read_the_words(case, output)
             except Rejected as why:
                 if why.failed_test and why.failed_test not in case.failed_tests:

@@ -241,7 +241,8 @@ def less_work(code: str, old: str, said: str = "") -> list[str]:
     return [what for what, (looks_like, own_up) in WORK.items() if looks_like.search(before) and not looks_like.search(code) and not own_up.search(said)]
 
 
-def _parsed(text: str) -> ast.Module:
+def parsed(text: str) -> ast.Module:
+    """All the Python in an answer, block by block. What does not parse is left out."""
     parts = []
     for block in code_blocks(text) or [text]:
         try:
@@ -263,7 +264,7 @@ NOT_A_SETTING = {"name", "description", "content", "text", "input", "query", "qu
 
 def changed(code: str, old: str, said: str = "") -> list[str]:
     """Settings that both have, with different values. A release rarely forces that, so the person must hear of it. What said names already is left out."""
-    before, after = _settings(_parsed(old)), _settings(_parsed(code))
+    before, after = _settings(parsed(old)), _settings(parsed(code))
     if len(after.get("model", ())) > 1 and not any("embed" in str(m) for m in before.get("model", ())):
         after["model"] = {m for m in after["model"] if "embed" not in str(m)}
     same = lambda name: name not in after or name in NOT_A_SETTING or before[name] & after[name] or any(re.match(r"(?i)<|your|\.\.\.", str(v)) for v in before[name])  # noqa: E731
@@ -272,13 +273,13 @@ def changed(code: str, old: str, said: str = "") -> list[str]:
 
 def had_already(code: str, question: str) -> list[str]:
     """Settings of the new code that the person's own code in the question has with the same value. Whatever fixes their problem, it is not these."""
-    pairs = [(n, v) for n, values in _settings(_parsed(code)).items() if n not in NOT_A_SETTING | {"model"} for v in values]
+    pairs = [(n, v) for n, values in _settings(parsed(code)).items() if n not in NOT_A_SETTING | {"model"} for v in values]
     return [f"{n}={v!r}" for n, v in pairs if re.search(rf"\b{re.escape(n)}\s*=\s*{re.escape(repr(v))}(?![\w.])", question.replace('"', "'"))][:6]
 
 
 def reworded(code: str, old: str) -> list[str]:
     """Long texts of theirs, such as a prompt, that the new code does not hold word for word. Often this is right, so a person looks at it and no rule refuses it."""
-    was, now = _parsed(old), _parsed(code)
+    was, now = parsed(old), parsed(code)
     texts = lambda tree: [" ".join(n.value.split()) for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)]  # noqa: E731
     told = {" ".join((ast.get_docstring(n) or "").split()) for n in ast.walk(was) if isinstance(n, (*Functions, ast.ClassDef))}
     whole = " ".join(texts(now))

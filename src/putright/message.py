@@ -22,7 +22,7 @@ def opening(package: str, version: str, on: str, again: bool) -> str:
 def careful(code: str, question: str) -> list[str]:
     """A fresh answer goes out without a person reading it first. So whatever it does to files, programs or other addresses, and the question did not name, is said in plain words."""
     risk = less_safe(code, question)
-    return ["", f"Before you run it: this code uses `{risk}`, which your question did not mention. Read that part first."] if risk else []
+    return ["", f"Before you run it: this code uses {risk if '`' in risk else f'`{risk}`'}. Your question did not mention that, so read that part first."] if risk else []
 
 
 def moved(package: str, version: str, moves: list[Move], code: str, on: str, ran: bool = False, expects: list[str] | None = None, model_calls: int = 0, left_out: int = 0, again: bool = False, compared: Compared | None = None) -> str:

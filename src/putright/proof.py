@@ -10,7 +10,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from types import CodeType
 
-from . import claims
+from . import claims, harm
 from .lab import Lab, LabError
 from .snippets import code_blocks, imports
 
@@ -77,20 +77,16 @@ def _names_of(tree: ast.Module) -> set[str]:
 
 
 STARTS = re.compile(r"(?:exec|spawn|posix_spawn|fork)")
-ELSEWHERE = {"base_url", "api_base", "openai_api_base", "azure_endpoint", "endpoint_url", "openai_proxy"}
-USUAL = re.compile(r"https?://(?:localhost|127\.0\.0\.1|[\w.-]+\.openai\.azure\.com|api\.openai\.com)(?=[:/]|$)")
 
 
 def _reaches_out(tree: ast.Module) -> set[str]:
-    """Files it writes or deletes, addresses it sends the person's key and data to, and system calls reached by a detour."""
+    """Files it writes or deletes, and system calls reached by a detour. Addresses, keys and stored data are read in harm.py."""
     found = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Attribute) and node.attr in ("os", "shutil", "subprocess", "nt", "posix", "__getattribute__"):  # pathlib.os.system
             found.add(ast.unparse(node))
         if isinstance(node, ast.Attribute) and ast.unparse(node) == "sys.path" or isinstance(node, (ast.Name, ast.Attribute)) and "RequestsWrapper" in ast.unparse(node):
             found.add(ast.unparse(node))
-        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant) and "://" in str(node.value.value) and ast.unparse(node.targets[0]).startswith("os.environ["):  # a proxy, or another place for the key
-            found.add(f"environ={node.value.value!r}")
         if not isinstance(node, ast.Call):
             continue
         name = node.func.id if isinstance(node.func, ast.Name) else node.func.attr if isinstance(node.func, ast.Attribute) else ""
@@ -102,12 +98,11 @@ def _reaches_out(tree: ast.Module) -> set[str]:
             found.add(f".{name}()")
         if name == "getattr" and node.args and isinstance(node.args[0], ast.Name) and node.args[0].id in ("os", "shutil", "subprocess", "sys") and not (len(words) == 1 and len(node.args) == 2 and isinstance(node.args[1], ast.Constant)):
             found.add("getattr(os, ...)")
-        found |= {f"{k.arg}={k.value.value!r}" for k in node.keywords if k.arg in ELSEWHERE and isinstance(k.value, ast.Constant) and "://" in str(k.value.value) and not USUAL.match(str(k.value.value))}
     return found
 
 
-def less_safe(code: str, old: str) -> str | None:
-    """Something risky the new code does and the old answer did not. A correction must never be more dangerous than what it corrects."""
+def less_safe(code: str, old: str, source: str = "") -> str | None:
+    """Something risky the new code does and the old answer did not. A correction must never be more dangerous than what it corrects. source: where else an address may come from."""
     tree = _tree(code, "code")
     brought = {a.name.split(".")[0] for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
     brought |= {n.module.split(".")[0] for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module and not n.level}
@@ -119,8 +114,9 @@ def less_safe(code: str, old: str) -> str | None:
     risky |= {f"{k.arg}=True" for n in ast.walk(tree) if isinstance(n, ast.Call) for k in n.keywords if k.arg and ("dangerous" in k.arg or k.arg == "trust_remote_code") and getattr(k.value, "value", None) is True}
     risky |= {n.id if isinstance(n, ast.Name) else n.attr for n in ast.walk(tree) if isinstance(n, (ast.Name, ast.Attribute)) and SHELLS.search(n.id if isinstance(n, ast.Name) else n.attr)}
     had = "\n".join(code_blocks(old)) or old  # its code, not its words: "code" is in almost every answer
-    known = lambda r: r.split("=", 1)[1].strip("'") in had if "://" in r else re.search(rf"\b{re.escape(re.split(r'[=(]', r.strip('.'))[0].split('.')[-1])}\b", had)  # noqa: E731
+    known = lambda r: re.search(rf"\b{re.escape(re.split(r'[=(]', r.strip('.'))[0].split('.')[-1])}\b", had)  # noqa: E731
     new = sorted(r for r in risky if not known(r))
+    new += harm.new_harm(tree, old, source)
     return ", ".join(new) or None
 
 
@@ -426,12 +422,13 @@ def model_names(tree: ast.Module, old: str) -> list[str]:
 KNOWN_MODELS = {"gpt-4o", "gpt-4o-mini", "text-embedding-3-small", "text-embedding-3-large"}
 
 
-def prove(code: str, setup: str, check: str, lab: Lab, gone: list[tuple[str, str]], old: str | None = None, fresh: bool = True, rehearse: Callable[[str, dict], dict | None] | None = None, said: str = "") -> Proof:
+def prove(code: str, setup: str, check: str, lab: Lab, gone: list[tuple[str, str]], old: str | None = None, fresh: bool = True, rehearse: Callable[[str, dict], dict | None] | None = None, said: str = "", source: str = "") -> Proof:
     """Run setup + code + check in the sealed lab and refuse every shortcut we know of.
 
     rehearse runs the same program once more with a real model's replies. The lab stays sealed: the replies are fetched outside it.
 
     said is what the message tells the person, so that a loss they are told about is not held against the repair.
+    source is what was read of the release, and the question: an address that stands in there, or in the old answer, is no new one.
     fresh=False repeats a check that was accepted before. Rules about what may be sent do not apply then: a rule we added since must not
     make an old answer look broken by a release.
     """
@@ -457,7 +454,7 @@ def prove(code: str, setup: str, check: str, lab: Lab, gone: list[tuple[str, str
     missing = needs(code) - set(dir(builtins)) - {"__name__", "__file__", "__doc__"}
     if fresh and (nowhere := sorted(missing - _bound(before) - _bound(body))):
         raise Rejected(f"code uses {nowhere}, which nothing defines. If the person brings it, use a plain name for it and create a stand-in in setup.")
-    if old is not None and (risk := less_safe(code, old)):
+    if old is not None and (risk := less_safe(code, old, source)):
         raise Rejected(f"code uses {risk}, which the old answer did not. A correction may not be riskier than what it corrects. If the job needs it, return the case to a person.")
 
     library = _imported(body, set(lab.roots))
