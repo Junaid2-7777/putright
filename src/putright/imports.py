@@ -111,7 +111,8 @@ def _rows(name: str, names: list[str], rows: list[tuple[str, dict]], order: str)
         raise ValueError(f"{name} needs the columns {', '.join(NEEDED)}; missing: {', '.join(lacking)}. It has: {', '.join(n for n in names if n)[:300] or 'nothing'}.")
     if not rows:
         raise ValueError(f"{name} needs the columns {', '.join(NEEDED)}; it is empty")
-    notes = [f'Columns taken: {", ".join(f"{need} from {column!r}" for need, column in columns.items())}.'] if any(need != column.strip().lower() for need, column in columns.items()) else []
+    guessed = any(need != column.strip().lower() for need, column in columns.items())
+    notes = [f'Columns taken: {", ".join(f"{need} from {column!r}" for need, column in columns.items())}.'] if guessed else []
     order, note = _order(name, [(where, _plain(row.get(columns["date"]))) for where, row in rows], order)
     found, skipped = [], []
     for where, row in rows:
@@ -214,7 +215,7 @@ def _json(name: str, objects: list, broken: list[str], order: str) -> Answers:
     elif any("title" in o and isinstance(o.get("comments"), list) for o in objects):
         found = _conversations(github(objects), "issue")
     elif any("title" in o and "comments_url" in o for o in objects):
-        raise ValueError(f"{name} holds issues without their comments. Export them with: gh issue list --state all --limit 1000 --json number,title,body,author,comments,createdAt,state")
+        raise ValueError(f"{name} holds issues without their comments. Export them with: {ISSUES}")
     elif any("ts" in o for o in objects):
         raise ValueError(f"{name} looks like one day of a Slack channel. Give the folder of the channel, because an answer may stand in the file of another day.")
     else:
@@ -238,7 +239,8 @@ NOBODY = "no public reply to the customer"
 
 
 def zendesk(objects: list[dict]) -> Iterator[tuple[str, dict | str]]:
-    """The full JSON export: {"ticket": {…}} on each line, or the same in a list called tickets. A ticket has a requester, and comments with an author. A comment that is not public is a note among colleagues.
+    """The full JSON export: {"ticket": {…}} on each line, or the same in a list called tickets.
+    A ticket has a requester, and comments with an author. A comment that is not public is a note among colleagues.
     A ticket of more than 1 MB comes without its comments. Zendesk leaves out the tickets of its own AI agents, so the answers of that bot need another way."""
     for one in objects:
         ticket = one.get("ticket", one)
@@ -271,11 +273,12 @@ def _body(comment: dict) -> str:
     return str(comment.get("plain_body") or comment.get("body") or html.unescape(re.sub(r"<[^>]+>", " ", str(comment.get("html_body") or ""))))
 
 
+ISSUES = "gh issue list --state all --limit 1000 --json number,title,body,author,comments,createdAt,state"
 STAFF = {"OWNER", "MEMBER", "COLLABORATOR"}
 
 
 def github(objects: list[dict]) -> Iterator[tuple[str, dict | str]]:
-    """gh issue list --state all --json number,title,body,author,comments,createdAt,state. Each comment says whether its author belongs to the project."""
+    """What the command in ISSUES writes. Each comment says whether its author belongs to the project."""
     for issue in objects:
         number = str(issue.get("number", "?"))
         if "pull_request" in issue:
@@ -288,7 +291,8 @@ def github(objects: list[dict]) -> Iterator[tuple[str, dict | str]]:
             yield number, "no reply by a bot or by somebody who belongs to the project"
             continue
         clean = lambda text: re.sub(r"<!--.*?-->", "", str(text or ""), flags=re.S).strip()  # noqa: E731
-        yield number, _row(issue.get("title"), clean(issue.get("body")), clean(reply.get("body")), reply.get("createdAt") or reply.get("created_at"), asker, str(issue.get("state", "")).lower() in OPEN)
+        day, still_open = reply.get("createdAt") or reply.get("created_at"), str(issue.get("state", "")).lower() in OPEN
+        yield number, _row(issue.get("title"), clean(issue.get("body")), clean(reply.get("body")), day, asker, still_open)
 
 
 def _answers(comment: dict, asker: str) -> bool:
@@ -299,7 +303,8 @@ def _answers(comment: dict, asker: str) -> bool:
 
 
 def slack(folder: Path) -> Iterator[tuple[str, dict | str]]:
-    """The folder of one channel, with a file for each day, or the whole export with a folder for each channel. A thread is a message with a thread_ts of its own, and its replies carry the same one.
+    """The folder of one channel, with a file for each day, or the whole export with a folder for each channel.
+    A thread is a message with a thread_ts of its own, and its replies carry the same one.
     Messages outside a thread are left alone, because nothing says what they reply to."""
     days = sorted(f for f in folder.rglob("*.json") if re.fullmatch(r"\d{4}-\d\d-\d\d", f.stem))
     if not days:

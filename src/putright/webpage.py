@@ -1,7 +1,8 @@
 """A web page before it is read as text: its boxes, switches, icons and struck-out prices are put into words, and what nobody can see is taken out.
 
 A pricing page says who a price is for by its place: in the box of a plan, behind a switch, in the column of a table without a <table>. As text alone all of that is lost.
-This goes over the tags once and writes it down, so that the reader in pages.py needs to know nothing about boxes. ":::card Pro" begins the box of the plan Pro, and ":::" ends it.
+This goes over the tags once and writes it down, so that the reader in pages.py needs to know nothing about boxes.
+":::card Pro" begins the box of the plan Pro, and ":::" ends it.
 """
 from __future__ import annotations
 
@@ -16,20 +17,30 @@ from .amounts import ASKS, MONEY, NAME, SIGNS, amounts, kind_of, lines, old_pric
 EMPTY = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
 BLOCKS = {"p", "div", "section", "ul", "ol", "li", "table", "tr", "td", "th", "thead", "tbody", "tfoot", "caption", "blockquote", "figure", "main", "article", "aside", "header", "footer", "details", "summary",
           "dl", "dt", "dd", "pre", "form", "fieldset", "legend", "label", "nav", "h1", "h2", "h3", "h4", "h5", "h6"}  # fmt: skip
+PIECES = {"li", "tr", "td", "p", "table", "section", "h1", "h2", "h3", "h4", "h5", "h6"}  # what stands in two of these is not one text
 UNSEEN = {"script", "style", "template", "noscript", "iframe", "head", "svg", "select", "textarea", "datalist", "object", "video", "audio"}
-ENDS = {"li": ({"li"}, {"ul", "ol"}), "dt": ({"dt", "dd"}, {"dl"}), "dd": ({"dt", "dd"}, {"dl"}), "td": ({"td", "th"}, {"tr", "table"}), "th": ({"td", "th"}, {"tr", "table"}), "tr": ({"tr"}, {"table"}), "option": ({"option"}, {"select"})}  # what an opening tag closes, up to where
+ENDS = {  # {opening tag: (what it closes, up to where)}
+    "li": ({"li"}, {"ul", "ol"}), "dt": ({"dt", "dd"}, {"dl"}), "dd": ({"dt", "dd"}, {"dl"}), "option": ({"option"}, {"select"}),
+    "td": ({"td", "th"}, {"tr", "table"}), "th": ({"td", "th"}, {"tr", "table"}), "tr": ({"tr"}, {"table"}),
+}  # fmt: skip
+MAY_BE_CARDS = {"div", "li", "section", "article", "aside", "header", "footer", "main", "figure", "blockquote", "details", "dl", "form", "fieldset", "label", "a"}
 ROLES = {"table": "table", "grid": "table", "treegrid": "table", "row": "tr", "cell": "td", "gridcell": "td", "columnheader": "th", "rowheader": "th"}
-STRUCK = re.compile(r"(?i)(?:^|[\s_-])(?:strike(?:d|out|through|price)?|striked|line-through|crossed(?:-?out)?|(?:old|was|before|original|regular|compare-at)[_-]?price|price[_-]{1,2}(?:old|was|before|original|regular|compare))(?=$|[\s_-])")
+STRUCK = re.compile(  # the names that sites give to a price with a line through it
+    r"(?i)(?:^|[\s_-])(?:strike(?:d|out|through|price)?|striked|line-through|crossed(?:-?out)?"
+    r"|(?:old|was|before|original|regular|compare-at)[_-]?price|price[_-]{1,2}(?:old|was|before|original|regular|compare))(?=$|[\s_-])")  # fmt: skip
 COOKIES = re.compile(r"(?i)cookie|consent|gdpr|onetrust")
 GREY = re.compile(r"(?i)(?:^|[\s_-])(?:greyed|grayed|disabled|excluded|unavailable|not-included|is-off|crossed)(?=$|[\s_-])")
 YES = re.compile(r"(?i)\b(?:check(?:mark|ed)?|tick|yes|true|included|available|supported)\b")  # what the label of an icon says
 NO = re.compile(r"(?i)\b(?:cross|close|x|no|not|false|minus|dash|excluded|unavailable|none|missing|unsupported)\b")
 YES_MARK = re.compile(r"(?i)(?:^|[\s_#/.-])(?:check(?:mark|ed)?|tick|yes|included)(?=$|[\s_.-])")  # what its name in the code says
-NO_MARK = re.compile(r"(?i)(?:^|[\s_#/.-])(?:cross|close|x-?mark|times|minus|dash|excluded|unavailable|not-included)(?=$|[\s_.-])|(?:icon|lucide|fa|feather|bi)-x(?=$|[\s_-])|(?:^|\s)x-icon")
+NO_MARK = re.compile(
+    r"(?i)(?:^|[\s_#/.-])(?:cross|close|x-?mark|times|minus|dash|excluded|unavailable|not-included)(?=$|[\s_.-])"
+    r"|(?:icon|lucide|fa|feather|bi)-x(?=$|[\s_-])|(?:^|\s)x-icon")  # fmt: skip
 BADGE = re.compile(r"(?i)(?:most popular|popular|recommended|best (?:value|deal|choice)|limited[- ]time.*|save .*|.*% off|new|beta|sale|current plan)$")
 YEARLY, MONTHLY = re.compile(r"(?i)(?:^|[^a-z])(?:annual(?:ly)?|year(?:ly)?)(?:$|[^a-z])"), re.compile(r"(?i)(?:^|[^a-z])month(?:ly)?(?:$|[^a-z])")
 SMALL, LINE, CARD = 300, 12, 600  # letters of a box whose text is kept, words of a box that may be one line, and words of a card
 FEW_WORDS, NOTHING = 80, 12  # a page with fewer may be nothing but a form or a notice, and one with less than 12 says nothing
+ELSEWHERE = "Look for the same text in the documentation of the service, or for a version of the page in Markdown."
 SIGN_IN = re.compile(r"(?i)(?:sign|log)[ -]?in\b|login\b|single sign-on\b|authenticat")
 DEEP = 40  # how far up a closing tag looks for its opening one
 
@@ -186,9 +197,9 @@ class Read:
         if self.password and self.words < 2 * FEW_WORDS or SIGN_IN.match(self.title) and self.words < FEW_WORDS:
             return "This is a page to sign in on. Putright reads public pages only, so give the address of a page that everybody can open."
         if self.banner and self.words < NOTHING or COOKIES.search(self.title) and self.words < FEW_WORDS:
-            return "Only the question about cookies came back, and not the page. Look for the same text in the documentation of the service, or for a version of the page in Markdown."
+            return f"Only the question about cookies came back, and not the page. {ELSEWHERE}"
         if self.scripts and self.words < NOTHING or self.asks_for_scripts and self.words < FEW_WORDS:
-            return "The page is put together by scripts in the browser, so there was nothing to read. Look for the same text in the documentation of the service, or for a version of the page in Markdown."
+            return f"The page is put together by scripts in the browser, so there was nothing to read. {ELSEWHERE}"
         return ""
 
 
@@ -220,7 +231,8 @@ class _Shape:
         self.cards_there: set[Box] = set()
         self.old: list[str] = []
         self.ids = {b.has["id"]: b for b in self.boxes if b.has.get("id")}
-        for step in (self.furniture, self.gaps, self.struck, self.badges, self.icons, self.copies, self.buttons, self.tables, self.variants, self.switch, self.labelled, self.cards, self.one_line):
+        steps = [self.furniture, self.gaps, self.struck, self.badges, self.icons, self.copies, self.buttons]
+        for step in (*steps, self.tables, self.variants, self.switch, self.labelled, self.cards, self.one_line):
             _measure(page, self.gone)
             step()
 
@@ -256,7 +268,8 @@ class _Shape:
         for box in self.left():
             role, marks = box.has.get("role", ""), " ".join(box.has.get(k, "") for k in ("class", "id", "aria-label"))
             asks = box.tag == "dialog" or role in ("dialog", "alertdialog") or COOKIES.search(marks)
-            if box.tag == "nav" or role in ("navigation", "banner", "contentinfo", "search", "menu", "menubar") or box.tag in ("header", "footer") and not box.within("main", "article", "section", "li"):
+            frame = box.tag in ("header", "footer") and not box.within("main", "article", "section", "li")
+            if frame or box.tag == "nav" or role in ("navigation", "banner", "contentinfo", "search", "menu", "menubar"):
                 self.gone.add(box)
             elif asks and box.tag not in ("html", "body", "main", "article") and box.words < CARD and COOKIES.search(self.told(box)):
                 self.gone.add(box)
@@ -266,7 +279,12 @@ class _Shape:
             self.rename(whole, "main")
         articles = [b for b in self.boxes if b.tag == "article"]
         body = next((b for b in self.boxes if b.tag == "body"), self.page.all)
-        self.inside = "main" if any(b.tag == "main" and b.words for b in self.boxes) else "article" if len(articles) == 1 and articles[0].words * 2 > body.words else "body" if body.tag else "html" if any(b.tag == "html" for b in self.boxes) else ""
+        if any(b.tag == "main" and b.words for b in self.boxes):
+            self.inside = "main"
+        elif len(articles) == 1 and articles[0].words * 2 > body.words:
+            self.inside = "article"
+        else:
+            self.inside = "body" if body.tag else "html" if any(b.tag == "html" for b in self.boxes) else ""
 
     def gaps(self) -> None:
         """Words in boxes of their own do not run together, whatever the text says: <span>Included</span><span>with the plan</span>."""
@@ -275,7 +293,9 @@ class _Shape:
             if kind == "text":
                 if last and value and not still and (closed or opened) and not last[-1].isspace() and not value[0].isspace():
                     whole, next_one = last.strip(), value.strip()
-                    if closed and opened and re.search(r"[a-z\d+%)]$", whole) and re.match(rf"[A-Z{SIGNS}]", next_one) or opened and BADGE.match(next_one) or closed and (MONEY.fullmatch(whole) or kind_of(whole) == "count" and not whole.isdigit()) and re.match(r"[a-z]{2}", next_one):
+                    two = closed and opened and re.search(r"[a-z\d+%)]$", whole) and re.match(rf"[A-Z{SIGNS}]", next_one)
+                    amount = closed and (MONEY.fullmatch(whole) or kind_of(whole) == "count" and not whole.isdigit())
+                    if two or opened and BADGE.match(next_one) or amount and re.match(r"[a-z]{2}", next_one):
                         self.add(i, ("text", " ", None))
                 last, closed, opened = value or last, False, False
             else:
@@ -287,7 +307,8 @@ class _Shape:
     def struck(self) -> None:
         for box in self.left():
             classes = " ".join(c for c in box.has.get("class", "").split() if ":" not in c)  # "hover:line-through" is not struck out now
-            if box.text and box.prices and len(box.text.split()) <= 6 and (box.tag in ("s", "del", "strike") or STRUCK.search(classes) or "line-through" in box.has.get("style", "")):
+            line_through = box.tag in ("s", "del", "strike") or STRUCK.search(classes) or "line-through" in box.has.get("style", "")
+            if line_through and box.text and box.prices and len(box.text.split()) <= 6:
                 self.gone.add(box)
                 self.old += [m[0].strip() for m in MONEY.finditer(tidy(" ".join(box.text.split())))]
 
@@ -313,17 +334,20 @@ class _Shape:
                     while table and table.tag != "table" and ROLES.get(table.has.get("role", "")) != "table":
                         table = table.above
                     unnamed.setdefault(table, []).append((box, look))
-            elif box.text and box.text.strip() and not cell and not box.prices and box.words <= LINE and box.tag not in ("a", "button", "label") and not box.within("label", "button", "fieldset"):  # a switch in grey is off, not left out
-                off = box.has.get("aria-disabled") == "true" or GREY.search(box.has.get("class", "")) or box.tag == "li" and self.icon(box)[0] == "not included"
-                above = box.above
-                while off and above and above.start not in self.put:
-                    above = above.above
-                if off and re.search(r"\w", box.text) and not (above and above.words <= LINE and any(e[1] == "Not included: " for e in self.put[above.start])) and not re.match(r"(?i)\s*(?:not|no) ", box.text):
-                    self.add(box.start + 1, ("text", "Not included: ", None))
+            elif box.text and not cell and self.is_grey(box):
+                self.add(box.start + 1, ("text", "Not included: ", None))
         for cells in unnamed.values():
             if len({look for _, look in cells}) == 1:  # two kinds of icon without a name could be a tick and a cross, and nobody can tell which is which
                 for box, _ in cells:
                     self.add(box.start + 1, ("text", "included", None))
+
+    def is_grey(self, box: Box) -> bool:
+        """Is this a feature that is shown as left out? A switch in grey is off, which is another matter."""
+        if not re.search(r"\w", box.text) or re.match(r"(?i)\s*(?:not|no) ", box.text) or box.prices or box.words > LINE:
+            return False
+        if box.tag in ("a", "button", "label") or box.within("label", "button", "fieldset"):
+            return False
+        return box.has.get("aria-disabled") == "true" or bool(GREY.search(box.has.get("class", ""))) or box.tag == "li" and self.icon(box)[0] == "not included"
 
     def icon(self, box: Box) -> tuple[str, str]:
         """What an icon in this box says, and how it looks if it says nothing."""
@@ -348,7 +372,8 @@ class _Shape:
         return "", look
 
     def copies(self) -> None:
-        """What is hidden from screen readers is decoration, or stands there a second time to hold a place. It is read only if it says something that nothing else says."""
+        """What is hidden from screen readers is decoration, or stands there a second time to hold a place.
+        It is read only if it says something that nothing else says."""
         hidden = [b for b in self.left() if b.has.get("aria-hidden") == "true"]
         if not hidden:
             return
@@ -375,10 +400,12 @@ class _Shape:
                     self.gone.add(box)
                 else:
                     self.rename(box, "span" if heads else "div")
-            elif box.tag == "a" and 0 < box.words <= NAME and ASKS.match(box.text.strip()) and (re.search(r"(?i)btn|button|cta", box.has.get("class", "")) or box.above.prices and box.above.words <= 2 * LINE):
-                self.gone.add(box)
-            elif box.tag == "label" and box.within("th") and any(b.tag == "input" for b in (*_in(box.above), *_in(box))):  # "Show differences only" is no name of a column
-                self.gone.add(box)
+            elif box.tag == "a" and 0 < box.words <= NAME and ASKS.match(box.text.strip()):
+                if re.search(r"(?i)btn|button|cta", box.has.get("class", "")) or box.above.prices and box.above.words <= 2 * LINE:
+                    self.gone.add(box)
+            elif box.tag == "label":
+                if box.within("th") and any(b.tag == "input" for b in (*_in(box.above), *_in(box))):  # "Show differences only" is no name of a column
+                    self.gone.add(box)
             elif box.tag == "form" and not box.prices and box.words < 30:
                 self.gone.add(box)
             elif box.tag in ("form", "aside", "header", "footer"):
@@ -400,8 +427,10 @@ class _Shape:
                 line.append(" ")
             elif value in BLOCKS or value == "br":
                 line.append(" ")
-                if value in ("li", "tr", "td", "p", "table", "section", "h1", "h2", "h3", "h4", "h5", "h6") and (said := " ".join("".join(line).split())) and said[-1] not in SIGNS:
-                    out, line = [*out, said], []
+                said = " ".join("".join(line).split()) if value in PIECES else ""
+                if said and said[-1] not in SIGNS:
+                    out.append(said)
+                    line = []
         return [x for x in [*out, " ".join("".join(line).split())] if x]
 
     # What its place says about a text
@@ -414,11 +443,13 @@ class _Shape:
         for box in self.left():
             cell = box.within("td", "th") if box.tag == "table" else None
             row = cell.above if cell else None
-            if row and row.tag == "tr" and row.within("table") and [b for b in row.inside if isinstance(b, Box)] == [cell] and not any(b.tag in ("thead", "table") for b in _in(box)):
+            alone = row and row.tag == "tr" and row.within("table") and [b for b in row.inside if isinstance(b, Box)] == [cell]
+            if alone and not any(b.tag in ("thead", "table") for b in _in(box)):
                 self.unfold(box)
 
     def unfold(self, inner: Box) -> None:
-        """A long comparison is often one table per section, each in a row of its own that is as wide as the whole table. The names of the columns stand only in the outer one, so the rows move there."""
+        """A long comparison is often one table per section, each in a row of its own that is as wide as the whole table.
+        The names of the columns stand only in the outer one, so the rows move there."""
         nothing = ("text", "", None)
         for box in (inner, *(b for b in inner.inside if isinstance(b, Box) and b.tag in ("tbody", "tfoot"))):
             self.other[box.start] = nothing
@@ -450,7 +481,9 @@ class _Shape:
         chosen = re.sub(r"(?i)[\s(,.-]*(?:save|\d+ ?%).*$", "", next(iter(sides[True])))
         done = -1
         for box in reversed(self.left()):  # from the inside out: the smallest box that holds the price and the month
-            if box.start > place and not (box.start <= done <= box.end) and box.prices == 1 and box.words <= LINE and box.end > box.start and re.search(r"(?i)\b(?:mo|month)\b", box.text or "") and not re.search(r"(?i)year|annual|billed|paid|paying", box.text):
+            if box.start <= place or box.start <= done <= box.end or box.end == box.start or box.prices != 1 or box.words > LINE:
+                continue
+            if re.search(r"(?i)\b(?:mo|month)\b", box.text or "") and not re.search(r"(?i)year|annual|billed|paid|paying", box.text):
                 self.add(box.end, ("text", f', with "{chosen}" chosen', None))
                 done = box.start
 
@@ -476,7 +509,9 @@ class _Shape:
         """The page itself says what a box is called: the panel of a tab, the features of a plan, the answer to a question."""
         for box in self.left():
             by = [self.ids[i] for i in box.has.get("aria-labelledby", "").split() if i in self.ids]
-            if len(by) == 1 and box.tag not in ("main", "body", "table", "a", "input", "tr", "td", "th", "span", "svg") and by[0].tag != "h1" and box.words > 1 and not box.start <= by[0].start <= box.end:
+            if len(by) != 1 or by[0].tag == "h1" or box.words < 2 or box.start <= by[0].start <= box.end:
+                continue
+            if box.tag not in ("main", "body", "table", "a", "input", "tr", "td", "th", "span", "svg"):
                 if 0 < len((said := self.told(by[0])).split()) <= LINE:
                     self.mark(box, said)
 
@@ -490,13 +525,14 @@ class _Shape:
     def cards(self) -> None:
         """Boxes of one kind beside each other, with a price in one of them: each is a plan, and what stands in it holds for that plan alone."""
         for above in (*reversed(self.left()), self.page.all):  # from the inside out, so a section is not called after the first plan in it
-            kids = [b for b in above.inside if isinstance(b, Box) and b not in self.gone and b.tag in BLOCKS | {"a"} and b.tag not in ("p", "tr", "td", "th", "table", "thead", "tbody", "dt", "dd", "summary", "ul", "ol") and 2 < b.words <= CARD]
+            kids = [b for b in above.inside if isinstance(b, Box) and b not in self.gone and b.tag in MAY_BE_CARDS and 2 < b.words <= CARD]
             for alike in _alike(kids):
-                parts = {b: self.pieces(b) for b in alike}
-                parts = {b: some for b, some in parts.items() if b not in self.cards_there and (len(some) > 1 or some and any(inner in self.cards_there for inner in _in(b)))}
+                parts = {b: self.pieces(b) for b in alike if b not in self.cards_there}
+                parts = {b: some for b, some in parts.items() if len(some) > 1 or some and any(inner in self.cards_there for inner in _in(b))}
                 if len(parts) < 2 or not any(b.prices for b in parts):
                     continue
-                for box, name in _names(parts, all(b.tag == "li" for b in parts) or bool(set.intersection(*(set(b.has.get("class", "").split()) for b in parts)))).items():
+                one_kind = all(b.tag == "li" for b in parts) or bool(set.intersection(*(set(b.has.get("class", "").split()) for b in parts)))
+                for box, name in _names(parts, one_kind).items():
                     self.mark(box, self.name(name), int(name.tag[1]) if re.fullmatch(r"h[1-6]", name.tag) else 0)
                     self.gone.add(name)
                     self.names.add(name)
@@ -520,7 +556,8 @@ class _Shape:
             at, rest = stack[-1]
             for one in rest:
                 if isinstance(one, Box) and one not in self.gone and one not in self.cards_there:
-                    if one.text is not None and one.text.strip() and not any(isinstance(b, Box) and (b.tag in BLOCKS or b.names) for b in one.inside) and (one.tag in BLOCKS or at is box or not any(isinstance(x, int) for x in at.inside)):
+                    whole = one.text is not None and one.text.strip() and not any(isinstance(b, Box) and (b.tag in BLOCKS or b.names) for b in one.inside)
+                    if whole and (one.tag in BLOCKS or at is box or not any(isinstance(x, int) for x in at.inside)):
                         out.append((one, " ".join(one.text.split())))
                     elif one.words:
                         stack.append((one, iter(one.inside)))
@@ -557,7 +594,8 @@ class _Shape:
                 blocks[box] = None
                 continue
             found = [x for x in (" ".join(x.split()) for x in [*found, line]) if x]
-            if len(found) > 1 and box not in self.cards_there and box.tag in BLOCKS and box.tag not in ("td", "th", "tr", "pre") and sum(kind_of(tidy(x)) in ("price", "count") for x in found) == 1 and len(told := lines(found, every=True)[0]) == 1:
+            may_be_one = len(found) > 1 and box not in self.cards_there and box.tag in BLOCKS - {"td", "th", "tr", "pre"}
+            if may_be_one and sum(kind_of(tidy(x)) in ("price", "count") for x in found) == 1 and len(told := lines(found, every=True)[0]) == 1:
                 found = [told[0][0]]
                 self.line[box.start] = (box.end, found[0])
             blocks[box] = found if box not in self.cards_there else None
@@ -618,7 +656,9 @@ def _names(parts: dict[Box, list[tuple[Box, str]]], alike: bool) -> dict[Box, Bo
         return {card: b for card, b in named.items() if levels[b.tag] == max(levels.values())}
     if named or not alike:  # one heading among boxes without one: these are the parts of one card, not several cards
         return {}
-    can = {card: [b for b, words in some if len(words.split()) <= NAME and kind_of(tidy(words)) in ("label", "count") and not re.search(r"\d", words) and not BADGE.match(words) and b.tag != "a" and often[words.lower()] == 1 and [w for _, w in some].count(words) == 1] for card, some in parts.items() if card not in named}
+    said_once = lambda words, some: often[words.lower()] == 1 and [w for _, w in some].count(words) == 1  # noqa: E731
+    may_name = lambda words: len(words.split()) <= NAME and kind_of(tidy(words)) in ("label", "count") and not re.search(r"\d", words) and not BADGE.match(words)  # noqa: E731
+    can = {card: [b for b, words in some if b.tag != "a" and may_name(words) and said_once(words, some)] for card, some in parts.items()}
     looks = Counter(look for some in can.values() for look in {(b.tag, b.has.get("class", "")) for b in some})
     for card, some in can.items():
         if some:

@@ -64,7 +64,8 @@ class Pages:
     def read_on(self, lines: Iterable[dict]) -> date:
         """The day on which the pages of these lines were read. It is earlier than the day of this version if one of them was down then, and its last copy was kept."""
         there = folder_of(self.folder, self.version)
-        titles = {said[0].page: day for file, day in carried(there).items() if (there / file).is_file() and (said := _cut((there / file).read_text(encoding="utf-8"), there))}
+        copies = {there / file: day for file, day in carried(there).items() if (there / file).is_file()}
+        titles = {said[0].page: day for file, day in copies.items() if (said := _cut(file.read_text(encoding="utf-8"), there))}
         return min([self.day, *(date.fromisoformat(titles[line["page"]]) for line in lines if line["page"] in titles)])
 
     def missing(self, lines: list[dict]) -> list[dict]:
@@ -219,7 +220,8 @@ def _prepared(text: str) -> str:
             before = line[: len(line) - len(bare)]
             if re.fullmatch(r"\{\{[<%][^\n]{0,300}[>%]\}\}\s*", bare) or bare.startswith(":::"):
                 tab = re.search(r"\{\{< *tab name=\"([^\"]+)\"", bare)
-                sign = f"tab {tab[1]}" if tab else f"card {card[1]}" if (card := re.match(r":::card (.{1,200})", bare)) else "tabs" if re.match(r"\{\{< */ *tabs", bare) else "end" if bare.startswith(":::") else ""
+                card = re.match(r":::card (.{1,200})", bare)
+                sign = f"tab {tab[1]}" if tab else f"card {card[1]}" if card else "tabs" if re.match(r"\{\{< */ *tabs", bare) else "end" if bare.startswith(":::") else ""
                 out += [before.rstrip(), f"{before}{MARK}{sign}" if sign else before.rstrip(), before.rstrip()]
                 continue
             line = re.sub(r"\{\{[<%][^{}]{0,300}[>%]\}\}", "", line)
@@ -703,7 +705,8 @@ class Amounts:
         if not self.lost:
             return ""
         named = ", ".join(self.lost[:8]) + (f" and {len(self.lost) - 8} more" if len(self.lost) > 8 else "")
-        return f"{len(self.lost)} of the {self.seen} different amounts on the page {'stands' if len(self.lost) == 1 else 'stand'} in no statement: {named}. No answer can be checked against {'it' if len(self.lost) == 1 else 'them'}."
+        stand, them = ("stands", "it") if len(self.lost) == 1 else ("stand", "them")
+        return f"{len(self.lost)} of the {self.seen} different amounts on the page {stand} in no statement: {named}. No answer can be checked against {them}."
 
 
 def counted(text: str, folder: Path = Path()) -> Amounts:

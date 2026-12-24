@@ -2,8 +2,9 @@
 
   uv run python scripts/how_often.py          (needs the GitHub command line, signed in. It only reads, and takes about five minutes)
 
-The pages come from the public Git history of Docker's docs (Apache 2.0) and Cloudflare's docs (CC BY 4.0). Each change that reached the published branch is looked at once, whatever number of commits it was made of.
-Both sides of it are read by our own reader. A statement went or came if its words are not on any of the watched pages on the other side, so moving a text to another page or under another heading does not count.
+The pages come from the public Git history of Docker's docs (Apache 2.0) and Cloudflare's docs (CC BY 4.0).
+Each change that reached the published branch is looked at once, whatever number of commits it was made of. Both sides of it are read by our own reader.
+A statement went or came if its words are not on any of the watched pages on the other side, so moving a text to another page or heading does not count.
 Written to evidence/how-often.json: the counts, and the changed lines, shortened.
 """
 from __future__ import annotations

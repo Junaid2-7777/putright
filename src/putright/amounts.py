@@ -78,10 +78,12 @@ def short(said: str) -> bool:
 def lines(blocks: list[str], period: str = "", every: bool = False, label_words: int = NAME) -> tuple[list[tuple[str, bool]], str]:
     """Short blocks that follow each other, as lines that can be read alone: a price with its label before it and its period behind it.
     Returns (line, does it hold an amount) and the period that holds for what comes next. period: the one said above them. every: keep labels of one or two words as well.
-    label_words: the longest label of a price. Under the name of a plan it is short, "Full seat", for "Made for small teams" says something about the plan and nothing about the price."""
+    label_words: the longest label of a price. Under the name of a plan it is short, "Full seat", for "Made for small teams" says something about the plan
+    and nothing about the price."""
     blocks, found = _whole(blocks), []
     kinds = [kind_of(b) for b in blocks]
-    if len({b.lower() for b, k in zip(blocks, kinds, strict=True) if k == "period"}) > 1:  # "Monthly" and "Annually" are the two sides of a switch, and nobody can tell which one is on
+    # "Monthly" and "Annually" are the two sides of a switch, and nobody can tell which one is on
+    if len({b.lower() for b, k in zip(blocks, kinds, strict=True) if k == "period"}) > 1:
         blocks, kinds, period = [b for b, k in zip(blocks, kinds, strict=True) if k != "period"], [k for k in kinds if k != "period"], ""
     if _mixed(kinds):  # nobody can tell whether "10 GB" belongs to the words before it or behind it, so they stay together in their order
         return [("; ".join(b for b, k in zip(blocks, kinds, strict=True) if k not in ("ask", "period")), True)], period
@@ -113,7 +115,9 @@ def lines(blocks: list[str], period: str = "", every: bool = False, label_words:
 
 def _by_the_month(price: str) -> bool:
     """A price that a period can belong to, and that does not name one itself. $0.99 per outcome is the same in every period, and so is nothing."""
-    return not re.search(r"(?i)\b(?:annual|year|yr|one[- ]time)|(?:billed|paid|paying|when) .*month|month.* (?:billed|paid)|^\D*0(?![\d.,])", price) and bool(re.search(r"(?i)\b(?:mo|months?|users?|seats?|agents?|members?)\b", price) or not re.search(r"(?i)/|\bper\b", price))
+    if re.search(r"(?i)\b(?:annual|year|yr|one[- ]time)|(?:billed|paid|paying|when) .*month|month.* (?:billed|paid)|^\D*0(?![\d.,])", price):
+        return False
+    return bool(re.search(r"(?i)\b(?:mo|months?|users?|seats?|agents?|members?)\b", price)) or not re.search(r"(?i)/|\bper\b", price)
 
 
 def _billed(period: str) -> str:
@@ -124,9 +128,13 @@ def _whole(blocks: list[str]) -> list[str]:
     """ "$", "16", "/mo" is one price, and "From", "$16" as well."""
     out: list[str] = []
     for block in blocks:
-        if out and PART.match(out[-1]) and re.search(rf"[{SIGNS}]$", out[-1]) and re.match(NUMBER, block) or out and LEADS.match(out[-1]) and (MONEY.match(block) or re.match(rf"\d|[{SIGNS}]", block)):
+        last = out[-1] if out else ""
+        sign_first = PART.match(last) and re.search(rf"[{SIGNS}]$", last) and re.match(NUMBER, block)
+        lead_first = LEADS.match(last) and (MONEY.match(block) or re.match(rf"\d|[{SIGNS}]", block))
+        ends_open = len(last.split()) <= 4 and re.fullmatch(rf".*\d (?:[{SIGNS}]|{CODES})|.*\d", last)
+        if sign_first or lead_first:
             out[-1] = f"{out[-1]} {block}"
-        elif out and re.fullmatch(rf".*\d (?:[{SIGNS}]|{CODES})|.*\d", out[-1]) and re.fullmatch(rf"[{SIGNS[1:]}]|{CODES}|/ ?[a-z].*|[.,]\d\d", block) and len(out[-1].split()) <= 4:
+        elif ends_open and re.fullmatch(rf"[{SIGNS[1:]}]|{CODES}|/ ?[a-z].*|[.,]\d\d", block):
             out[-1] = f"{out[-1]}{'' if block[0] in '/.,' else ' '}{block}"
         else:
             out.append(block)
@@ -148,13 +156,17 @@ def kind_of(block: str) -> str:
         return "count"
     if ASKS.match(block):
         return "ask"
-    return "label" if words <= NAME and not re.search(r"\d", block) and not LIMIT.search(block) else "own" if words <= OWN_WORDS and (re.search(r"\d", block) or LIMIT.search(block)) else "text"
+    if re.search(r"\d", block) or LIMIT.search(block):
+        return "own" if words <= OWN_WORDS else "text"
+    return "label" if words <= NAME else "text"
 
 
 def _mixed(kinds: list[str]) -> bool:
     """Words, count, words, count, words: with words at both ends, each count has two neighbours."""
     told = [k for k in kinds if k in ("label", "price", "count", "text")]
-    return "count" in told and "price" not in told and told[0] != "count" and told[-1] != "count" and any(a == "count" and b == "label" for a, b in zip(told, told[1:], strict=False))
+    if "count" not in told or "price" in told or told[0] == "count" or told[-1] == "count":
+        return False
+    return any(a == "count" and b == "label" for a, b in zip(told, told[1:], strict=False))
 
 
 def _joined(price: str, more: list[str]) -> str:
