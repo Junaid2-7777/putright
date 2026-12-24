@@ -9,7 +9,7 @@ from collections import Counter
 from collections.abc import Iterable
 from pathlib import Path
 
-from .fact_gate import rival
+from .fact_gate import numbers, rival
 from .facts import cut_short, nothing_wrong
 from .letters import answer_in, deciding, excerpt
 from .levels import PASS
@@ -192,9 +192,18 @@ def _began(answer: dict, repair: dict, found: dict, pages: Pages) -> dict:
     """Why this answer had to be looked at: a line under it is gone, the page says something else, or a person said so."""
     if note := json.loads(repair["proof"]).get("note"):
         return step(0, "person", "note", note)
-    lines = deciding(answer["was"], found.get("lines") or [], answer["question"], pages, most=1)
-    text = str(Statement(**excerpt(lines[0], answer["was"]))) if lines else ""
-    return step(0, "page", "says something else" if found["verdict"] == "already broken" else "line gone", text, False)
+    line = _line(answer["was"], found.get("lines") or [], found["verdict"] == "already broken", answer["question"], pages)
+    return step(0, "page", "says something else" if found["verdict"] == "already broken" else "line gone", str(Statement(**line)) if line else "", False)
+
+
+def _line(was: str, lines: list[dict], never_said: bool, question: str, pages: Pages) -> dict | None:
+    """The sentence that a reader looks for: the one with the limit that the old answer gave, and not the one with the day it began."""
+    if never_said and lines:  # no figure of the answer leads to what the page says instead
+        return min(lines, key=lambda x: len(x["text"]))
+    limit = amount(was)
+    if (figure := numbers(limit)) and (held := [excerpt(x, limit) for x in lines if figure <= numbers(x["text"])]):
+        return min(held, key=lambda x: len(x["text"]))
+    return next((excerpt(x, was) for x in deciding(was, lines, question, pages, most=1)), None)
 
 
 def steps(repair: dict, answer: dict, found: dict, pages: Pages, run: Run) -> list[dict]:

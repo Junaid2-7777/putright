@@ -32,6 +32,13 @@ def test_the_customer_of_the_home_page_has_the_whole_way(told):
     assert [(t["day"], t["amount"], t["state"]) for t in mine["texts"]] == [("2025-02-10", "40 images per hour", "told"), ("2025-02-22", "100 images per hour", "told"), ("2025-04-02", "200 pulls per 6 hours", "waiting")]
 
 
+def test_a_run_begins_with_the_line_that_held_the_old_limit(told):
+    """Another line that is gone as well begins with the day and with the paid plans. A reader looks for the figure of the old answer."""
+    begins = {r["day"]: r["steps"][0] for r in runs_about(told, LAPTOP)}
+    assert [(day, s["what"], re.search(r"\b(?:40|100)\b", s["text"])[0]) for day, s in begins.items()] == [("2025-02-22", "line gone", "40"), ("2025-03-27", "line gone", "100"), ("2025-04-02", "line gone", "100")]
+    assert not any("Team" in s["text"] for s in begins.values()), "nothing about the plans of others"
+
+
 def test_the_numbers_of_a_day_are_those_of_the_ledger(told, ledger):
     days = {d["version"]: d for d in told["days"]}
     assert list(days) == ["2025.1.21", "2025.2.22", "2025.3.27", "2025.4.2", "2026.12.23"] and [d["day"] for d in told["days"]] == ["2025-01-21", "2025-02-22", "2025-03-27", "2025-04-02", "2026-12-23"]
