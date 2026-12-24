@@ -209,7 +209,7 @@ function why(text) {
 }
 function draw(a, live) {
   // The queue decides which repair this is about. One from an earlier release that never got a decision is history.
-  const r = a.repairs.find(x => x.id === byAnswer.get(a.id)?.id) || a.repairs.findLast(x => x.approval !== 'waiting'), fixed = ready(r), taken = r?.status === 'taken back', again = data.work.again.includes(a.id), family = data.package.split('-')[0], parts = [], facts = el('dl', 'facts')
+  const r = a.repairs.find(x => x.id === byAnswer.get(a.id)?.id) || a.repairs.findLast(x => x.approval !== 'waiting' && x.approval !== 'overtaken'), fixed = ready(r), taken = r?.status === 'taken back', again = data.work.again.includes(a.id), family = data.package.split('-')[0], parts = [], facts = el('dl', 'facts')
   const there = a.results.filter(x => x.release === r?.after_release), check = (fixed && there.filter(x => x.verdict === 'broken').at(-1)) || there.at(-1) || a.results.at(-1), detail = JSON.parse(check?.detail || '{}'), gone = detail.gone || []
   const unlike = a.check_data?.before_the_pages  // no page of that day speaks of it, so nobody can say that it was wrong then
   const waits = r?.approval === 'waiting' && !again, p = r?.proof || {}, sent = r && (r.approval === 'approved' ? !!r.sent : told({...r, source: a.source}))

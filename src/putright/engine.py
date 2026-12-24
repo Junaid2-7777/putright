@@ -105,6 +105,22 @@ def something_new(answer: dict, release: Release) -> bool:
     return any(s.text not in old for s in every) and any(every[i].text not in old for i in lines_near(answer["question"], answer["body"], release.after))
 
 
+def undecided(store: Store, release: Release) -> dict[int, str]:
+    """Corrections that wait for a decision and that this version does not touch: their lines are still there, whatever was gone is still gone, and nothing new stands near the question.
+    They wait on, now for this version. Any other one is overtaken. Returns the number of the repair, and its answer."""
+    found, after, before = {}, release.after, release.before
+    for r in store.rows("select r.id, r.answer, r.proof, a.question, a.body, a.check_data from repairs r join answers a on a.id=r.answer where a.check_kind='pages' and r.approval='waiting' and r.status in ('repaired', 'taken back') and r.after_release=?", before.version):
+        proof, stood = json.loads(r["proof"]), json.loads(r["check_data"])["lines"]
+        if not after.missing([*proof.get("lines", []), *proof.get("watched", [])]) and after.missing(stood) == before.missing(stood) and not something_new(r, release):
+            found[r["id"]] = r["answer"]
+    return found
+
+
+def _declined(store: Store) -> set[str]:
+    """Answers whose last repair a person turned down. They are not repaired again by themselves."""
+    return {r["answer"] for r in store.rows("select answer, approval, max(id) from repairs group by answer") if r["approval"] == "declined"}
+
+
 def _record(store: Store, answer: dict, version: str, verdict: str, detail: dict) -> None:
     store.write("insert into results(answer,release,verdict,detail,at) values(?,?,?,?,?)", answer["id"], version, verdict, json.dumps(detail), now())
 
@@ -113,14 +129,14 @@ def retest(store: Store, release: Release, watch: Callable[[dict, str], None] | 
     """Run every stored check on the new release. Answers this release broke are kept apart from ones that were wrong before it.
     One that broke earlier and never got a repair stays in line for one: a new release is a new chance."""
     answers = store.rows("select * from answers where status!='unchecked' order by answered, id")  # the others are read after this
-    declined = {r["answer"] for r in store.rows("select answer, approval, max(id) from repairs group by answer") if r["approval"] == "declined"}
+    declined, settled = _declined(store), set(undecided(store, release).values())
     pairs = sorted({tuple(p) for a in answers if a["check_kind"] == "imports" for p in json.loads(a["check_data"])["imports"]})
     old, new = release.before.probe(pairs), release.after.probe(pairs)
     counts: dict[str, int] = {}
     for answer in answers:
         waits = answer["status"] == BROKEN and answer["id"] not in declined
         check = json.loads(answer["check_data"])
-        if waits and check.get("standing") == WRONG:  # the new page may agree with it, so it is read again there, and its lines are then from a later page than the answer
+        if waits and check.get("standing") == WRONG and answer["id"] not in settled:  # the new page may agree with it, so it is read again there, and its lines are then from a later page than the answer
             store.write("update answers set status='unchecked', release=?, check_data=? where id=?", release.after.version, json.dumps(check | {"before_the_pages": True}), answer["id"])
             continue
         if answer["check_kind"] == "pages" and answer["status"] in (UNKNOWN, FINE) and (check.get("standing") == UNKNOWN or check.get("unchecked") or check.get("by_hand")) and not release.after.missing(check["lines"]) and something_new(answer, release):
@@ -140,7 +156,7 @@ def retest(store: Store, release: Release, watch: Callable[[dict, str], None] | 
             except Exception as error:  # one answer nobody can test must not keep a release from everybody
                 verdict, detail = UNKNOWN, {"error": f"It could not be tested: {type(error).__name__}: {str(error)[:300]}", "gone": []}
                 store.event("error", f"One answer could not be tested on {release.after.version}: {type(error).__name__}", answer["id"])
-        if verdict == "already broken" and waits:
+        if verdict == "already broken" and waits or verdict in (UNKNOWN, FINE) and check.get("doubted") and answer["id"] not in declined:  # a person said that it is wrong, and the pages do not say otherwise
             verdict = STILL
         _record(store, answer, release.after.version, verdict, detail)
         if verdict != FINE or answer["status"] in (BROKEN, "already broken", UNKNOWN):
@@ -200,7 +216,7 @@ async def first_reading(store: Store, lab: Callable[[str], Pages], releases: dic
     """Find the lines each past answer stands on, in the pages of the day it was given, and see whether today's pages still hold them.
     An answer that contradicted its own page counts as wrong only if today's page contradicts it too, and one that its own page did not settle is held against today's. Returns what it found, and the answers it could not read."""
     counts: dict[str, int] = {}
-    turns = asyncio.Semaphore(8)
+    turns, declined = asyncio.Semaphore(8), _declined(store)
 
     async def one(answer: dict) -> None:
         async with turns:
@@ -221,8 +237,10 @@ async def first_reading(store: Store, lab: Callable[[str], Pages], releases: dic
             if verdict == STANDS and own_day == STANDS and then.version != current:
                 _record(store, answer, then.version, verdict, detail)
                 verdict, detail = check_answer(answer | {"check_data": json.dumps(check)}, lab(current))
+            if check.get("doubted") and (verdict == UNKNOWN or check["unchecked"]) and answer["id"] not in declined:
+                verdict = STILL  # the operator said that it is wrong, and this page does not say otherwise
             _record(store, answer, current, verdict, detail)  # before the status, so a crash in between only means reading it once more
-            store.write("update answers set status=?, check_data=? where id=?", BROKEN if verdict == WRONG else verdict, json.dumps(check), answer["id"])
+            store.write("update answers set status=?, check_data=? where id=?", BROKEN if verdict in (WRONG, STILL) else verdict, json.dumps(check), answer["id"])
             counts[verdict] = counts.get(verdict, 0) + 1
             if watch:
                 watch(answer, verdict)
@@ -282,6 +300,8 @@ async def _mend(store: Store, answer: dict, detail: dict, release: Release, know
         row = await _mend_code(store, answer, detail, release, known, watch, use_agent, note)
     if scores := await asyncio.to_thread(evals.score, answer, row, release.after if answer["check_kind"] == "pages" else None):
         row["proof"]["evals"] = scores
+    if note:
+        row["proof"]["note"] = note  # if a newer version comes before a decision, the next repair is made with these words as well
     return _keep(store, answer, release, row, bool(detail.get("lines")))
 
 
@@ -393,6 +413,7 @@ def _keep(store: Store, answer: dict, release: Release, row: dict, lines_gone: b
 def read_by_hand(store: Store, answer: dict, version: str) -> None:
     """A person read an answer that no line settles, and says it is right. It is read again as soon as the pages say something new about it."""
     check = json.loads(answer["check_data"])
+    check.pop("doubted", None)
     check |= {"by_hand": version} | ({} if check["standing"] == STANDS else {"standing": STANDS, "lines": [], "why": ""})
     _record(store, answer, version, FINE, {"gone": [], "lines": []})
     store.write("update answers set status=?, check_data=? where id=?", FINE, json.dumps(check), answer["id"])
@@ -403,6 +424,7 @@ def doubted_by_hand(store: Store, answer: dict, version: str, note: str) -> int:
     """The person says it is wrong. The agent gets the note, and what it writes passes the same gate and waits for approval like every other correction."""
     store.write("insert into repairs(answer,before_release,after_release,method,status,reason,action,action_reason,at) values(?,?,?,'none','needs a person',?,'needs a person','You said that this answer is wrong.',?) "
                 "on conflict(answer,after_release) do update set reason=excluded.reason, approval='waiting', at=excluded.at where approval='declined'", answer["id"], answer["release"], version, f"You wrote: {note}", now())  # fmt: skip
+    store.write("update answers set check_data=json_set(check_data, '$.doubted', ?) where id=?", note, answer["id"])
     store.event("read", f"The operator says an answer is wrong: {note}", answer["id"])
     return store.one("select id from repairs where answer=? and after_release=?", answer["id"], version)["id"]
 

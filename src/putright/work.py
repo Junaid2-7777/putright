@@ -18,6 +18,7 @@ from .engine import (
     mend,
     reported,
     retest,
+    undecided,
     unread,
 )
 from .pace import URGENT
@@ -70,20 +71,14 @@ async def run_first_check(here: Shared) -> None:
 
 
 def new_release(here: Shared, version: str) -> None:
-    """Begin the re-test on a newer version, or say why it cannot begin now."""
-    store, work, current = here.store, here.work, here.store.get("release")
+    """Begin the re-test on a newer version, or say why it cannot begin now. What waits for a decision does not hold it up."""
+    work, current = here.work, here.store.get("release")
     if work["running"]:
         raise HTTPException(409, "A re-test is already running.")
     if work["looking"]:
         raise HTTPException(409, "The live pages are being read. This takes a few seconds.")
-    if work["again"]:
-        raise HTTPException(409, "The agent is still working on a repair you sent back.")
-    if here.reporting:
-        raise HTTPException(409, "A person's report is being tested. This takes a minute or two.")
     if version not in here.releases or list(here.releases).index(version) <= list(here.releases).index(current):
         raise HTTPException(400, "Choose a later release.")
-    if waiting := store.one("select count(*) as n from repairs where approval='waiting' and status in ('repaired','taken back')")["n"]:
-        raise HTTPException(409, f"{waiting} {'repair still waits' if waiting == 1 else 'repairs still wait'} for your decision. Approve or decline {'it' if waiting == 1 else 'them'} first.")
     work.update(running=f"Re-testing on {version}", checked={}, steps={})
     here.background(run_release(here, current, version))
 
@@ -91,16 +86,20 @@ def new_release(here: Shared, version: str) -> None:
 async def run_release(here: Shared, old: str, new: str, retested: bool = False) -> None:
     store, lab, work = here.store, here.lab, here.work
     try:
+        if not retested:
+            store.put("retesting", new)  # first of all, so a restart goes on with it
+            while work["again"] or here.reporting:  # what a person asked for on the old version is finished first. Nothing new of that kind begins meanwhile
+                await asyncio.sleep(0.1)
         before, after = lab(old), lab(new)
         await asyncio.gather(asyncio.to_thread(before.ready), asyncio.to_thread(after.ready))
         release = Release(before, after, here.releases[new], date.fromisoformat(here.releases[new]))
         if not retested:
             store.event("release", f"Release {new} arrived.")
-            store.put("retesting", new)
             await asyncio.to_thread(retest, store, release, lambda a, v: work["checked"].__setitem__(a["id"], v))
-            store.put("release_before", old)
-            store.put("release", new)
-            store.put("retesting", "")
+            later = list(here.releases)[list(here.releases).index(new) + 1 :]
+            if gone := store.next_version(old, new, later, list(undecided(store, release))):
+                store.event("overtaken", f"{gone} {'repair' if gone == 1 else 'repairs'} still waited for a decision when {new} came. {'Its answer was' if gone == 1 else 'Their answers were'} tested again.")
+            take_up(here)
         broken = [b for b in here.unfinished() if b["tested_on"] == new]
         known: dict = {}
         details = {b["id"]: here.last_detail(b["id"]) for b in broken}
@@ -122,8 +121,11 @@ async def run_release(here: Shared, old: str, new: str, retested: bool = False) 
                     origin = lab(fine["release"] if fine and fine["release"] in here.releases else old)
                     await asyncio.to_thread(origin.ready)
                     when = Release(origin, after, release.published, here.calendar(row["source"], new, arriving=not retested))
-                    await mend(store, row, details[row["id"]], when, known, watch=steps.append)
+                    last, note = here.note_left(row["id"])
+                    await mend(store, row, details[row["id"]], when, known, watch=steps.append, note=note)
                     here.mind_who_stays(row["id"])
+                    if last:
+                        store.put(f"again {last}", "")
                 finally:
                     work["steps"].pop(row["id"], None)  # what is listed here is being worked on now
 
@@ -149,11 +151,16 @@ def carry_on(here: Shared) -> None:
         store.event("resumed", f"Some repairs for {version} were not finished. Carrying on.")
         work["running"] = "Carrying on with the repairs"
         here.background(run_release(here, store.get("release_before") or here.before_this(version), version, retested=True))
+    if not cut:
+        take_up(here)
+
+
+def take_up(here: Shared) -> None:
+    """What people had asked for when the program was stopped: repairs that were sent back, and reports."""
+    store, version, left = here.store, here.store.get("release"), here.unfinished()
     for note in store.rows("select key, value from settings where key like 'again %' and value!=''"):
-        if (found := here.waiting_repair(int(note["key"].split()[1]))) and not cut:
+        if found := here.waiting_repair(int(note["key"].split()[1])):
             start_again(here, found, note["value"])
-    if cut:
-        return
     in_use = {"version": version} if here.about.pages else {}
     reports = {note["key"].split(" ", 1)[1]: Report(**json.loads(note["value"]) | in_use) for note in store.rows("select key, value from settings where key like 'report %' and value!=''")}
     for b in left:
@@ -231,6 +238,7 @@ async def look_now(here: Shared, accept: tuple[str, ...] = ()) -> dict:
     releases.update(now_there)
     gone_versions(here)
     if seen.version:
+        store.put("found", seen.version)  # from now on no correction goes out that these pages contradict
         store.event("looked", f"The live pages have changed: {seen.gone} statements are gone, {seen.new} are new.")
     for name, why in seen.failed.items():
         store.event("error", f"The last copy of {name} is kept. {why}")
@@ -249,11 +257,13 @@ async def keep_looking(here: Shared, every_hours: float) -> None:
     store = here.store
     while True:
         try:
+            while here.work["running"] or here.work["again"] or here.reporting or here.work["looking"]:  # a look in the middle of the work would have to be put off until the next one
+                await asyncio.sleep(1)
             try:
                 await look_now(here)
             except NoPage as why:
                 store.event("looked", f"Looked at the live pages. {why}")
-            if store.get("release") != (newest := list(here.releases)[-1]):  # it may have had to wait the last time
+            if store.get("release") != (newest := list(here.releases)[-1]):
                 new_release(here, newest)
         except HTTPException as why:
             store.event("looked", f"The live pages changed, but the re-test has to wait. {why.detail}")

@@ -114,7 +114,7 @@ def test_a_report_survives_a_release(quiet, monkeypatch, tmp_path):
         who = visitor(c)
         stored(c.app.state.store, person=who)
         c.post("/api/failed/mine", json={"note": "it broke", "version": "0.13.0"}).raise_for_status()
-        c.post("/api/release", json={"version": "0.13.0"})  # may be refused with "wait", but the report must not be lost
+        c.post("/api/release", json={"version": "0.13.0"}).raise_for_status()  # it begins once the report is done
         go.set()
         wait(lambda: handled or [e for e in c.app.state.store.rows("select text from events where kind='error'")])
         assert handled, c.app.state.store.rows("select text from events where kind='error'")
@@ -215,7 +215,7 @@ def test_a_visitor_is_not_told_they_reported_something(quiet, monkeypatch, tmp_p
         store.write("update answers set status='broken'")
         store.write("insert into results(answer,release,verdict,detail,at) values('mine',?,'broken','{\"gone\": []}','')", release.after.version)
 
-    async def mend(store, row, detail, release, known=None, watch=None):
+    async def mend(store, row, detail, release, known=None, watch=None, note=""):
         started.set()
         await asyncio.to_thread(go.wait, 5)
         a_repair(store, row["id"], status="needs a person", action="needs a person")
@@ -243,7 +243,7 @@ def test_a_report_and_a_release_do_not_repair_the_same_answer_twice(quiet, monke
         store.write("update answers set status='broken'")
         store.write("insert into results(answer,release,verdict,detail,at) values('mine',?,'broken','{\"gone\": []}','')", release.after.version)
 
-    async def mend(store, row, detail, release, known=None, watch=None):
+    async def mend(store, row, detail, release, known=None, watch=None, note=""):
         working.append(("release", row["id"], release.after.version))
         await asyncio.to_thread(go.wait, 5)
 

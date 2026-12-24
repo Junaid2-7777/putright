@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import threading
+from collections.abc import Callable
 from datetime import UTC, date, datetime
 from pathlib import Path
 
@@ -14,6 +15,7 @@ from .decide import QUIET
 from .edited import moved, signed
 
 STAYS = "This person said they stay on the old release."  # the same words as in decide.py
+OVERTAKEN = "overtaken"  # a repair that nobody had decided on when a newer version came. It stays in the history
 CHANGES = ("body", "release", "status", "check_kind", "check_data", "original_body", "original_release")  # what an approval changes in an answer
 
 SCHEMA = """
@@ -113,6 +115,8 @@ class Store:
                 raise KeyError(repair)
             if row["status"] not in ("repaired", "taken back"):
                 raise ValueError("only a proven repair can be approved, or taking the answer back")
+            if row["approval"] == OVERTAKEN:
+                raise ValueError("A newer version came before anybody decided on this one, and the answer was tested again on it")
             if row["approval"] == "waiting" and (why := overtaken(row)):
                 raise ValueError(why)
             if row["approval"] != "waiting":
@@ -168,11 +172,22 @@ class Store:
         with self.lock, self.db:
             return self.db.execute("update repairs set approval='waiting' where id=? and approval='declined' and method!='none' and not exists (select 1 from repairs later where later.answer=repairs.answer and later.id>repairs.id) and not exists (select 1 from answers a where a.id=repairs.answer and json_extract(a.check_data, '$.by_hand')=(select value from settings where key='release'))", (repair,)).rowcount == 1
 
-    def outbox(self, confirmed: bool = False) -> list[dict]:
+    def next_version(self, old: str, new: str, later: list[str], still_right: list[int]) -> int:
+        """The re-test on a new version is over. later: the versions after it. A person's report may have led to a repair for one of those.
+        still_right: undecided corrections that hold on it as they are. Any other undecided one is overtaken. All in one go, so a crash leaves either the old state or the new one."""
+        with self.lock, self.db:
+            self.db.executemany("update repairs set after_release=? where id=?", [(new, r) for r in still_right])
+            beyond = [new, *later]
+            gone = self.db.execute(f"update repairs set approval=? where approval='waiting' and method!='none' and after_release not in ({', '.join('?' * len(beyond))})", (OVERTAKEN, *beyond)).rowcount
+            self.db.executemany("insert into settings values(?,?) on conflict(key) do update set value=excluded.value", [("release_before", old), ("release", new), ("retesting", "")])
+            return gone
+
+    def outbox(self, confirmed: bool = False, holds: Callable[[dict], bool] = lambda row: True) -> list[dict]:
         """Approved changes for people this program has no page for, as long as they hold. One that a later page broke waits for the next decision, and one that was replaced or taken back is gone.
-        collected: when the bot or the file first took it along. None if neither did yet. confirmed: also list answers that were only confirmed, which changes nothing for the bot."""
+        collected: when the bot or the file first took it along. None if neither did yet. confirmed: also list answers that were only confirmed, which changes nothing for the bot.
+        holds: what the caller knows about versions that were not tested yet. Its reply stands in the row."""
         rows, here = self.rows("""select d.id as number, d.person, d.send, a.question, d.message, d.sent as approved, r.id as repair, case d.collected when '' then 'unknown' else d.collected end as collected,
-          r.answer, r.status, r.code, r.proof, r.after_release, coalesce(a.original_body, a.body) as first from deliveries d join repairs r on r.id=d.repair join answers a on a.id=r.answer
+          r.answer, r.status, r.code, r.proof, r.after_release, a.check_data, coalesce(a.original_body, a.body) as first from deliveries d join repairs r on r.id=d.repair join answers a on a.id=r.answer
           where a.source='file' and a.status not in ('broken', 'already broken') order by d.id"""), self.get("release")  # fmt: skip
         out: list[dict] = []
         for row in rows:
@@ -182,17 +197,17 @@ class Store:
                 continue
             approved = [r for r in every if r["approval"] == "approved"]
             gets = {o["repair"] for o in out}
-            out.append(taken.row(row, approved, [r for r in approved if r["id"] < row["repair"] and (r["collected"] or r["id"] in gets)]))
+            out.append(taken.row(row, approved, [r for r in approved if r["id"] < row["repair"] and (r["collected"] or r["id"] in gets)]) | {"holds": holds(row)})
         return [row for row in out if confirmed or row["kind"] != taken.CONFIRMED]
 
-    def hand_out(self, after: int = 0, confirmed: bool = False) -> list[dict]:
+    def hand_out(self, after: int = 0, confirmed: bool = False, holds: Callable[[dict], bool] = lambda row: True) -> list[dict]:
         """What a bot or a helpdesk takes along. It is written down, because only then may a later message say "later I corrected it".
         In what it returns, collected is from before this call: None says that a row goes out for the first time."""
         with self.lock, self.db:
-            for row in self.outbox(confirmed):  # one that was held back while the bot moved on. The bot asks for higher numbers only, so it gets one
-                if row["collected"] is None and row["number"] <= after:
+            for row in self.outbox(confirmed, holds):  # one that was held back while the bot moved on. The bot asks for higher numbers only, so it gets one
+                if row["holds"] and row["collected"] is None and row["number"] <= after:
                     self.db.execute("update deliveries set id=(select max(max(id), ?)+1 from deliveries) where id=?", (after, row["number"]))
-            rows = [row for row in self.outbox(confirmed) if row["number"] > after]
+            rows = [row for row in self.outbox(confirmed, holds) if row["holds"] and row["number"] > after]
             self.db.executemany("update deliveries set collected=? where id=? and coalesce(collected, '')=''", [(now(), row["number"]) for row in rows])
         return [{k: row[k] for k in taken.COLUMNS} for row in rows]
 

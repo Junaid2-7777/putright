@@ -22,7 +22,7 @@ from .decide import QUIET, TELL
 from .engine import in_words
 from .libraries import LIBRARIES
 from .pages import addresses, day_of
-from .store import STAYS, Store, overtaken, today
+from .store import OVERTAKEN, STAYS, Store, overtaken, today
 
 QUESTIONS_PER_HOUR, QUESTIONS_PER_HOUR_FROM_ALL = 8, 60
 
@@ -139,11 +139,33 @@ class Shared:
 
     def too_late(self, repair: dict) -> str:
         """Why a waiting repair can neither be approved nor tried again, or nothing."""
+        if repair["approval"] == OVERTAKEN:
+            newer = self.in_name(self.store.get("release"))
+            return f"{newer[0].upper()}{newer[1:]} came before anybody decided on this one."
         if repair["approval"] != "waiting":
             return ""
         if self.about.pages and repair["after_release"] != self.store.get("release"):
             return f"This is about {self.in_name(repair['after_release'])}, and the desk works with {self.in_name(self.store.get('release'))}."
         return overtaken(repair)
+
+    def coming(self) -> str:
+        """A version that is known to be out and not in use yet: one that a look at the live pages found, or the one being tested now. One that merely lies in the folder is for the operator to load."""
+        order, found = list(self.releases), self.store.get("found")
+        return found if found in order and order.index(found) > order.index(self.store.get("release")) else self.store.get("retesting")
+
+    def newest_says_so(self, row: dict) -> bool:
+        """May this approved correction go out? Nobody should be sent what a version that is out already contradicts, even if the re-test on it has not begun or not ended."""
+        if not (coming := self.coming()):
+            return True
+        if self.about.pages:
+            proof, stored = json.loads(row["proof"]), json.loads(row["check_data"])
+            return not self.lab(coming).missing([*proof.get("watched", proof.get("lines", [])), *stored.get("lines", [])])
+        return bool(self.store.one("select 1 from results where answer=? and release=? and verdict='fine'", row["answer"], coming))
+
+    def note_left(self, answer_id: str) -> tuple[int, str]:
+        """What the operator wrote about the last repair of this answer, if a newer version came before the decision. The next repair is made with it. Also the number of that repair."""
+        last = self.store.one("select id, approval, json_extract(proof, '$.note') as note from repairs where answer=? and method!='none' order by id desc", answer_id)
+        return (last["id"], self.store.get(f"again {last['id']}") or last["note"] or "") if last and last["approval"] == OVERTAKEN else (0, "")
 
     def decision(self, answer_id: str, but_not: int = 0) -> bool:
         """Does a finished repair of this answer wait for a decision? A second one beside it would stand in its way."""

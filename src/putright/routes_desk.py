@@ -16,6 +16,7 @@ from .fact_gate import loose
 from .outbox import COLUMNS
 from .pages import Statement
 from .shared import Shared, Text
+from .store import OVERTAKEN
 from .tie import FINE as STANDS
 from .watch import NoPage
 from .waterfall import waterfall
@@ -59,7 +60,8 @@ def routes(here: Shared) -> APIRouter:
     def desk(request: Request) -> dict:
         guest, release = not here.holds_key(request), store.get("release")
         doing = work | {"checked": dict(work["checked"]), "steps": {k: list(v) for k, v in dict(work["steps"]).items()}}  # read first, so the desk is never shown as idle beside answers that look untested
-        repairs, read, pending, file = here.repairs_shown(), here.to_read(), here.unfinished(), store.outbox()
+        repairs, read, pending, approved = here.repairs_shown(), here.to_read(), here.unfinished(), store.outbox(holds=here.newest_says_so)
+        file = [row for row in approved if row["holds"]]
         events = store.rows("select * from events order by id desc limit 12")
         numbers: dict[str, int] = {}
         repairs = [r | {"who": numbers.setdefault(r["person"], len(numbers))} for r in repairs]  # a guest sees no names, and one person may have several answers
@@ -69,7 +71,7 @@ def routes(here: Shared) -> APIRouter:
         return {"package": about.package, "pages": bool(about.pages), "live": about.live and not recorded, "recorded": recorded, "own_copy": getattr(here.app.state, "own_copy", False), "looking_only": guest, "unread": len(here.unreadable), "no_key": bool(here.unreadable) and not os.getenv("ADAPTION_API_KEY"), "release": release, "releases": list(here.releases), "addresses": here.where_to_read(release), "work": doing, "repairs": repairs,
                 "pending": [{k: b[k] for k in ("id", "person", "source", "answered", "verdict", "tested_on")} | {"question": b["question"][:140]} for b in pending],
                 "to_read": [{"answer": a["id"], "partly": a["status"] == "fine"} | {k: a[k] for k in ("person", "source", "answered")} | {"question": a["question"][:140]} for a in read],
-                "file": len(file), "file_new": sum(row["collected"] is None for row in file),
+                "file": len(file), "file_new": sum(row["collected"] is None for row in file), "held_back": len(approved) - len(file),  # approved, but the newest pages say something else
                 "cells": store.rows("select id,status,source,answered,json_extract(check_data,'$.by_hand') is null and coalesce(json_array_length(check_data,'$.unchecked'),0) as partly,json_extract(check_data,'$.by_hand') is not null as by_hand, (select case when r.status='taken back' then 'taken' when json_extract(r.proof,'$.still_true') then 'kept' else 'done' end from repairs r where r.answer=answers.id and r.approval='approved' order by r.id desc limit 1) as decided from answers order by answered,rowid"), "events": events}  # fmt: skip
 
     @api.get("/api/answer/{answer_id}")
@@ -97,7 +99,7 @@ def routes(here: Shared) -> APIRouter:
         text = io.StringIO(newline="")
         rows = csv.DictWriter(text, COLUMNS)
         rows.writeheader()
-        for row in store.hand_out(confirmed=confirmed):
+        for row in store.hand_out(confirmed=confirmed, holds=here.newest_says_so):
             rows.writerow({k: for_a_sheet(v) for k, v in row.items()} | {"send": "yes" if row["send"] else "no", "lines": for_a_sheet("\n".join(row["lines"]))})
         return Response("\ufeff" + text.getvalue(), media_type="text/csv", headers={"content-disposition": 'attachment; filename="corrections.csv"'})
 
@@ -120,7 +122,7 @@ def routes(here: Shared) -> APIRouter:
     @api.post("/api/carry-on", dependencies=live)
     async def carry_on_now() -> dict:
         """Take up repairs that stopped, for example because the model provider was down."""
-        if work["running"] or work["again"] or here.reporting or not (here.unfinished() or here.unreadable):
+        if work["running"] or work["again"] or here.reporting or not (here.unfinished() or here.unreadable or store.get("retesting")):
             raise HTTPException(409, "There is nothing to carry on with, or work is already running.")
         here.unreadable.clear()
         carry_on(here)
@@ -132,13 +134,17 @@ def routes(here: Shared) -> APIRouter:
     def not_sent_back(repair_id: int) -> None:
         if (found := store.one("select answer from repairs where id=?", repair_id)) and found["answer"] in work["again"]:
             raise HTTPException(409, "The agent is still working on your note for this one.")
+        if work["running"].startswith("Re-testing"):  # whatever is decided now would be about the old version only
+            raise HTTPException(409, "The answers are being tested on a newer version. Decide when that is done.")
 
     @api.post("/api/approve/{repair_id}")
     def approve(repair_id: int, body: Approval) -> dict:
         not_sent_back(repair_id)
         if recorded and len(body.message or "") > 6000:
             raise HTTPException(400, "Please keep it under 6,000 letters.")
-        if (found := here.one_repair(repair_id)) and (why := here.too_late(found)):
+        if (found := here.one_repair(repair_id)) and found["approval"] == OVERTAKEN:
+            raise HTTPException(409, f"{here.too_late(found)} The answer was tested again.")
+        if found and (why := here.too_late(found)):
             raise HTTPException(400, f"{why} So it can only be declined.")
         if body.message and found and about.pages and not recorded and (lines := json.loads(found["proof"]).get("lines")):
             # Words can be wrong without a new figure: another plan, another day. So the gate reads them too, and says only what it did not say before the change.
@@ -154,6 +160,8 @@ def routes(here: Shared) -> APIRouter:
     @api.post("/api/approve-quiet")
     def approve_quiet() -> dict:
         """Approve in one go the corrections that message nobody and used no AI. Everything else is decided one at a time."""
+        if work["running"].startswith("Re-testing"):
+            raise HTTPException(409, "The answers are being tested on a newer version. Decide when that is done.")
         ready, done = [r for r in store.rows("select id, answer from repairs where approval='waiting' and status='repaired' and method='lookup' and action='correct quietly'") if r["answer"] not in work["again"]], 0
         for row in ready:
             if not here.too_late(here.one_repair(row["id"])):  # asked one by one, because each approval may overtake another

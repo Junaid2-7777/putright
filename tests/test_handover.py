@@ -435,26 +435,25 @@ def test_what_needs_a_person_gets_another_try_with_the_next_version(desk, folder
         assert "allows 10 exports" in client.store.one("select message from repairs where after_release='2026.9.1' and message like '%out of date%'")["message"].split("The page of 5 January 2026 said:")[1]
 
 
-def test_a_version_that_had_to_wait_is_loaded_after_the_decision(desk, folder, monkeypatch):
+def test_a_change_that_a_look_finds_is_tested_although_a_decision_waits(desk, folder, monkeypatch):
+    """It looks by itself. Bob's correction for 10 exports waits, and nobody presses anything when the page goes to 5."""
     (folder / "2026-06-01" / "prices.md").unlink()
     (folder / "2026-06-01").rmdir()
-    days = [date(2026, 12, 23)]
-    monkeypatch.setattr(work, "look", lambda where, _, **more: look(where, days[0], lambda url: page(5), **more))
+    now_there = [page(10)]
+    monkeypatch.setattr(work, "look", lambda where, _, **more: look(where, date(2026, 12, 23), lambda url: now_there[0], **more))
     with desk(look_every=0.3 / 3600) as client:
         client.post("/api/answers", json=[given(77)]).raise_for_status()
-        for _ in range(200):
-            if (waits := client.store.one("select id from repairs where approval='waiting'")) and client.get("/api/desk").json()["release"] == "2026.1.5" and len(client.get("/api/desk").json()["releases"]) == 2:
+        for _ in range(500):
+            if client.store.one("select id from repairs where approval='waiting' and message like '%10 exports%'"):
                 break
-            if waits and client.get("/api/desk").json()["release"] != "2026.1.5":
-                pytest.skip("the look came before the reading, so nothing had to wait")
             time.sleep(0.02)
-        days[0] += timedelta(days=1)  # from now on the page and the newest folder say the same
-        client.post(f"/api/approve/{waits['id']}", json={}).raise_for_status()
-        for _ in range(200):
-            if client.get("/api/desk").json()["release"] == "2026.12.23":
-                return
+        now_there[0] = page(5)
+        for _ in range(500):
+            found = client.store.rows("select approval, after_release, message from repairs order by id")
+            if len(found) == 2:
+                break
             time.sleep(0.02)
-        raise AssertionError(client.store.rows("select text from events"))
+        assert [(r["approval"], r["after_release"]) for r in found] == [("overtaken", "2026.1.5"), ("waiting", "2026.12.23")] and "5 exports" in found[1]["message"]
 
 
 def test_a_look_and_a_release_never_run_together(desk, folder, monkeypatch):

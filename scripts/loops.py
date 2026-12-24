@@ -67,7 +67,7 @@ def loop(n: int) -> dict:
             done("24 past answers read")
 
             def approve_all() -> list[dict]:
-                """The operator's part. A new version is not loaded while corrections wait for a decision."""
+                """The operator's part."""
                 ready = [r for r in desk()["repairs"] if r["approval"] == "waiting" and r["status"] in ("repaired", "taken back")]
                 for r in ready:
                     call(operator, f"/api/approve/{r['id']}", {})

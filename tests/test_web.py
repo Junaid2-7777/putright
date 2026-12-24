@@ -89,11 +89,7 @@ def test_a_huge_request_is_refused_before_it_is_read(app):
     assert "frame-ancestors 'none'" in app.get("/").headers["content-security-policy"]
 
 
-def test_a_new_release_waits_for_open_decisions(app):
-    mine = ask(app)["answers"][0]["id"]
-    app.app.state.store.write("insert into repairs(answer,before_release,after_release,method,status,code,message,reason,proof,steps,action,action_reason,at) values(?,'0','0.3.27','agent','repaired','x','m','','{}','[]','tell','','2026')", mine)
-    found = app.post("/api/release", json={"version": "1.0.0"})
-    assert found.status_code == 409 and found.json()["detail"] == "1 repair still waits for your decision. Approve or decline it first."
+def test_only_a_later_release_can_be_loaded(app):
     assert app.post("/api/release", json={"version": "0.3.27"}).status_code == 400
 
 
@@ -125,7 +121,7 @@ def test_a_restart_carries_on_where_it_stopped(app, monkeypatch, tmp_path, teste
         def ready(self):
             return self
 
-    async def mend(store, row, detail, release, known, watch=None):
+    async def mend(store, row, detail, release, known, watch=None, note=""):
         did.append(("mend", release.before.version, release.after.version))
 
     monkeypatch.setattr(Library, "lab", lambda self, version: Ready(version))
