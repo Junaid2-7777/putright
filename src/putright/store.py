@@ -298,7 +298,7 @@ class Store:
         holds: what the caller knows about versions that were not tested yet. Its reply stands in the row. numbers: only these."""
         some, these = ("", ()) if numbers is None else (f" and {{}} in ({', '.join('?' * len(numbers))})", tuple(numbers))
         rows, here = self.rows(f"""select d.id as number, d.person, d.send, d.sent_by, a.question, a.answered, d.message, d.sent as approved, r.id as repair, case d.collected when '' then 'unknown' else d.collected end as collected,
-          r.answer, r.status, r.code, r.proof, r.after_release, a.check_data, coalesce(a.original_body, a.body) as first from deliveries d join repairs r on r.id=d.repair join answers a on a.id=r.answer
+          r.answer, r.status, r.code, r.proof, r.after_release, a.check_data, coalesce(a.original_body, a.body) as first, (select value from settings where key='release') as in_use from deliveries d join repairs r on r.id=d.repair join answers a on a.id=r.answer
           where a.source='file' and a.status not in ('broken', 'already broken'){some.format('d.id')} order by d.id""", *these), self.get("release")  # fmt: skip
         out: list[dict] = []
         gets: set[int] = set()

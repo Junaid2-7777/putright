@@ -72,6 +72,7 @@ class Shared:
         self.reporting: set[str] = set()  # answers a person reported and we are testing now
         self.unreadable: set[str] = set()  # past answers for which the model gave no reply. They wait for "Carry on" or a restart
         self.unreadable_pages = 0  # how many live pages the last look could not read
+        self.said_again = lru_cache(maxsize=10_000)(self._said_again)  # the desk asks for every letter each time it is read, and a stored version never changes
         # People who are waiting on the page never queue behind a long run of repairs.
         self.repairing, self.visiting = asyncio.Semaphore(3), asyncio.Semaphore(2)
         self.where_to_read = lru_cache(maxsize=8)(lambda version: addresses(self.about.pages, version) if self.about.pages else {})
@@ -177,12 +178,15 @@ class Shared:
         order, found = list(self.releases), self.store.get("found")
         return found if found in order and order.index(found) > order.index(self.store.get("release")) else self.store.get("retesting")
 
+    def _said_again(self, before: str, now: str, lines: str) -> bool:
+        """Has a page dropped these lines in one version, and does it hold all of them in a later one? Then an answer that was taken back for that reason is right again."""
+        return {before, now} <= self.releases.keys() and bool(self.lab(before).missing(json.loads(lines))) and not self.lab(now).missing(json.loads(lines))
+
     def newest_says_so(self, row: dict) -> bool:
         """May this approved correction go out? Nobody should be sent what a version that is out already contradicts, even if the re-test on it has not begun or not ended."""
         coming, proof = self.coming(), json.loads(row["proof"])
-        if self.about.pages and proof.get("taken_back") and (was := proof.get("was")):  # it may have been taken back only because the page had dropped what it says, and the page says it again
-            if self.lab(row["after_release"]).missing(was) and not self.lab(coming or self.store.get("release")).missing(was):
-                return False
+        if self.about.pages and proof.get("taken_back") and self.said_again(row["after_release"], coming or row["in_use"], json.dumps(proof.get("was") or [])):
+            return False
         if not coming:
             return True
         if self.about.pages:
