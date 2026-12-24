@@ -511,6 +511,12 @@ async def _still(question: str, part: str, how_many: int, before: list[dict], af
     return (lines, marks) if marks and marks.supported and not marks.contradiction.strip() else ([], None)
 
 
+def day_they_were_read(lines: list[dict], pages: Pages, published: str) -> str:
+    """A page that was down when this version was made stands there as its last copy, and a letter names the day of that copy."""
+    read = pages.read_on(lines)
+    return published if read == pages.day else in_words(read)
+
+
 async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on: str, published: str, watch=None, note: str = "", last_told: str = "", before: Pages | None = None, lessons: tuple[str, ...] = ()) -> dict:
     """The repair of one stored answer, in the form the ledger keeps. last_told: the last correction of it that reached the person. before: the pages it was right on."""
     earlier = ("told" if last_told == answer["body"] else "both") if last_told else "quiet" if answer.get("original_body") else ""
@@ -526,7 +532,7 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
     unread = "" if not part or " ".join(part.split()) == " ".join(old.split()) else part  # what the message may not claim to have checked
     part = "" if len(part) > 0.7 * len(old) and all(_flat(p["said"]) in _flat(old) for p in lost) else part  # then it is the answer
     if same:  # the page was only written anew
-        return {"method": "agent", "status": "repaired", "code": quoted(same), "message": told(old, same, published, unread, AMOUNTS), "reason": "", "steps": [{"step": "proof", "about": f"the page still says it, in {len(same)} other line{'s' if len(same) > 1 else ''}", "ok": True, "at": 0}],
+        return {"method": "agent", "status": "repaired", "code": quoted(same), "message": told(old, same, day_they_were_read(same, after, published), unread, AMOUNTS), "reason": "", "steps": [{"step": "proof", "about": f"the page still says it, in {len(same)} other line{'s' if len(same) > 1 else ''}", "ok": True, "at": 0}],
                 "proof": {"seconds": 0, "tokens": 0, "was": check["lines"], "marks": marks.model_dump(), "kind": "pages", "release": after.version, "lines": [*(x for x in check["lines"] if x not in gone), *same], "still_true": True, "changed": "", "unchecked": check.get("unchecked") or []} | keep(part or old, same, False) | ({"part": part} if part else {})}  # fmt: skip
     old = part or old
     said = await state(answer["question"], after, watch, old, gone, note, was_wrong, bool(part), before if gone and not was_wrong else None, lessons)
@@ -540,7 +546,7 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
             row["proof"]["only_a_past_day"] = names_only_past_days(old, after.day)
         return row
     row["proof"] |= {"kind": "pages", "release": after.version, "lines": said.lines, "still_true": said.result.still_true, "changed": said.result.changed} | (keep(said.result.answer.strip(), said.lines) if part else {}) | ({"part": part} if part else {})
-    now = [str(Statement(x["page"], x["under"], x["text"])) for x in said.lines]
+    now, published = [str(Statement(x["page"], x["under"], x["text"])) for x in said.lines], day_they_were_read(said.lines, after, published)
     figures_stand = bool(gone) and not was_wrong and has_amount(old, after.names) and bears(old, now, answer["question"], after.names) and not narrower(old, [str(Statement(x["page"], x["under"], x["text"])) for x in gone], now, answer["question"], after.names) and not clash(old, [said.result.answer], answer["question"], after.names)  # "$25 (was $20)" still holds the 20
     if not said.result.still_true and not was_wrong:
         if same := await nothing_changes(answer["question"], old, said.result.answer, said.lines, after):

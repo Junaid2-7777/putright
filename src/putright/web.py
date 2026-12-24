@@ -52,7 +52,7 @@ from .lab import LabDown
 from .libraries import LIBRARIES
 from .message import around, careful
 from .pace import URGENT
-from .pages import Statement, addresses, day_of, service
+from .pages import Statement, addresses, day_of, service, time_of
 from .record import RECORDS, record
 from .repair import Answered, CannotAnswer, answer
 from .replay import load
@@ -62,7 +62,7 @@ from .tie import FINE as STANDS
 from .tie import read
 from .tracing import TRACES, span
 from .tracing import start as start_tracing
-from .watch import NoPage, look
+from .watch import NoPage, keep_looking, look
 from .waterfall import waterfall
 
 PAGES = Path(__file__).parent / "pages"
@@ -162,7 +162,7 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
         carry_on()
         read_new_ones()  # nothing happens if a re-test is being carried on. It is followed by this anyway
         if look_every and about.live:
-            background(keep_looking())
+            background(keep_looking(look_and_load, lambda: bool(work["running"] or work["looking"]), store.event, look_every))
         yield
 
     app = FastAPI(title="Putright", docs_url=None, redoc_url=None, openapi_url=None, lifespan=life)
@@ -380,7 +380,7 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
             job.update(state="failed", reason=f"I only answer questions about {about.name}." if said.result.off_topic else f"The pages of {in_words(date.fromisoformat(releases[version]))} do not settle this, so I am not giving you an answer. The operator can see why.")
             store.event("declined", "A question was about something else." if said.result.off_topic else f"The pages do not settle a question. The agent said: {said.result.reason[:300]}")
             return
-        store.add_answer(id=job["id"], source="live", person=job["person"], question=job["question"], body=told(said.result.answer.strip(), said.lines, in_words(date.fromisoformat(releases[version]))), answered=now()[:10], release=version,
+        store.add_answer(id=job["id"], source="live", person=job["person"], question=job["question"], body=told(said.result.answer.strip(), said.lines, in_words(lab(version).read_on(said.lines))), answered=now()[:10], release=version,
                          check_kind="pages", check={"lines": said.lines, "marks": said.marks and said.marks.model_dump(), "seconds": said.seconds}, thread_open=True)  # fmt: skip
         store.event("answered", f"Answered a live question from {len(said.lines)} lines of the pages.", job["id"])
         job["state"] = "answered"
@@ -458,7 +458,7 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
         store.write("update repairs set action=?, action_reason=? where answer=? and approval='waiting' and action=? and (action='tell' or action_reason=?)", action, why, answer_id, was, STAYS)
 
     def in_name(version: str) -> str:
-        return f"the pages of {in_words(date.fromisoformat(day_of(version)))}" if about.pages else version
+        return f"the pages of {in_words(date.fromisoformat(day_of(version)))}{f', {at} UTC' if (at := time_of(version)) else ''}" if about.pages else version
 
     @app.post("/api/failed/{answer_id}", dependencies=[Depends(live_run)])
     async def failed(request: Request, answer_id: str, body: Report, who: str = Depends(person)) -> dict:
@@ -602,12 +602,10 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
         releases.clear()  # in the order of their days. A version made anew today may be gone again
         releases.update(now_there)
         gone_versions()
-        if seen.version:
-            store.event("looked", f"The live pages have changed: {seen.gone} statements are gone, {seen.new} are new.")
         for note in seen.notes:
             store.event("looked", note)
-        for name, why in seen.failed.items():
-            store.event("error", f"The last copy of {name} is kept. {why}")
+        for problem in seen.problems:
+            store.event("error", problem)
         return vars(seen)
 
     def gone_versions() -> None:
@@ -616,21 +614,14 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
             if row["release"] not in releases:
                 store.write("update answers set release=? where release=?", list(releases)[-1], row["release"])
 
-    async def keep_looking() -> None:
+    async def look_and_load() -> None:
         """On its own: look, and if something changed, re-test and repair. Approving stays with a person."""
-        while True:
+        await look_now()
+        if store.get("release") != (newest := list(releases)[-1]):  # it may have had to wait the last time
             try:
-                try:
-                    await look_now()
-                except NoPage as why:
-                    store.event("looked", f"Looked at the live pages. {why}")
-                if store.get("release") != (newest := list(releases)[-1]):  # it may have had to wait the last time
-                    await new_release(Version(version=newest))
+                await new_release(Version(version=newest))
             except HTTPException as why:
-                store.event("looked", f"The live pages changed, but the re-test has to wait. {why.detail}")
-            except Exception as error:  # the next look must still happen
-                store.event("error", f"The look at the live pages failed: {type(error).__name__}: {str(error)[:200]}")
-            await asyncio.sleep(look_every * 3600)
+                store.event("looked", f"The re-test on {in_name(newest)} has to wait. {why.detail}")
 
     @app.post("/api/look", dependencies=[Depends(operator), Depends(live_run)])
     async def look_at_the_pages(body: Shorter | None = None) -> dict:

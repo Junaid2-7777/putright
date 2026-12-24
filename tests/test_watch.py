@@ -1,4 +1,5 @@
 """Reading the live pages: what counts as a change, and what must never look like one."""
+import asyncio
 import json
 import re
 import time
@@ -10,8 +11,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from putright import watch, web
+from putright.facts import day_they_were_read
 from putright.libraries import LIBRARIES, from_pages
-from putright.pages import _cut, counted, markdown
+from putright.pages import Pages, _cut, addresses, counted, markdown, service
 from putright.watch import NoPage, look
 
 PRICES = "# Prices\n\nThe Free plan allows 10 exports per day.\n\nThe Pro plan costs $12 per month.\n\nAsk us for a longer trial of any plan.\n"
@@ -39,7 +41,28 @@ def test_a_changed_page_is(folder):
     seen = look(folder, TODAY, lambda _: PRICES.replace("10 exports", "5 exports"))
     assert (seen.version, seen.gone, seen.new, seen.failed) == ("2026.12.23", 1, 1, {})
     assert days(folder) == ["2026-01-05", "2026-12-23"]
-    with pytest.raises(NoPage, match="one version"):
+
+
+def test_a_day_can_have_more_than_one_version(folder):
+    """A price that changes at noon is news at noon."""
+    prices = lambda n: lambda _: PRICES.replace("10 exports", f"{n} exports")  # noqa: E731
+    assert look(folder, TODAY, prices(5)).version == "2026.12.23"
+    assert look(folder, TODAY, prices(6), at="0905").version == "2026.12.23.0905"
+    assert look(folder, TODAY, prices(7), at="0905").version == "2026.12.23.0906", "two in one minute"
+    assert look(folder, TODAY, prices(8), at="1530").version == "2026.12.23.1530"
+    assert look(folder, TODAY, prices(9), again=True, at="1600").version == "2026.12.23.1530", "nobody uses that one yet, so it is made anew"
+    assert look(folder, TODAY, prices(9), at="1700").version == ""
+    assert look(folder, date(2026, 12, 24), prices(4)).version == "2026.12.24"
+    assert days(folder) == ["2026-01-05", "2026-12-23", "2026-12-23-0905", "2026-12-23-0906", "2026-12-23-1530", "2026-12-24"]
+    releases = service(folder)["releases"]
+    assert list(releases) == ["2026.1.5", "2026.12.23", "2026.12.23.0905", "2026.12.23.0906", "2026.12.23.1530", "2026.12.24"] and releases["2026.12.23.1530"] == "2026-12-23"
+    assert [next(s.text for s in Pages("", folder, v).statements())[21:29] for v in releases] == ["10 expor", "5 export", "6 export", "7 export", "9 export", "4 export"]
+    assert Pages("", folder, "2026.12.23.1530").day == TODAY and list(addresses(folder, "2026.12.23.1530")) == ["Prices"]
+
+
+def test_a_version_of_tomorrow_is_a_fault_of_a_clock(folder):
+    look(folder, date(2026, 12, 24), lambda _: PRICES.replace("10 exports", "5 exports"))
+    with pytest.raises(NoPage, match="still to come"):
         look(folder, TODAY, lambda _: PRICES)
 
 
@@ -82,8 +105,8 @@ def test_a_page_nobody_reads_is_not_in_the_version_of_today(folder):
     assert [f.name for f in (folder / "2026-12-23").glob("*.md")] == ["prices.md"] and (folder / "2026-01-05" / "storage.md").exists()
 
 
-def test_a_new_version_waits_for_a_page_that_is_down(folder):
-    """Its last copy is of another day, and a message says "the page, as it stood on"."""
+def test_a_page_that_is_down_does_not_hold_back_the_others(folder):
+    """Its last copy goes along, and the version says from which day that is, because a letter says "the page, as it stood on"."""
     two_pages(folder)
     changed, up = PRICES.replace("10 exports", "5 exports"), []
 
@@ -94,21 +117,60 @@ def test_a_new_version_waits_for_a_page_that_is_down(folder):
             raise NoPage("The page answered with 503.")
         return "# Limits\n\nA file may be 5 MB in size.\n"
 
-    with pytest.raises(NoPage, match="limits.md could not be read. The page answered with 503."):
-        look(folder, TODAY, get)
-    assert days(folder) == ["2026-01-05"]
+    seen = look(folder, TODAY, get)
+    assert (seen.version, seen.gone, seen.new, seen.kept) == ("2026.12.23", 1, 1, {"limits.md": "2026-01-05"})
+    assert seen.problems == ("limits.md: The page answered with 503. Its copy of 5 January 2026 is kept.",)
+    pages = Pages("", folder, "2026.12.23")
+    line = {s.page: vars(s) for s in pages.statements()}
+    assert pages.read_on([line["Prices"]]) == TODAY and pages.read_on([line["Prices"], line["Limits"]]) == date(2026, 1, 5)
+    later = look(folder, date(2026, 12, 24), lambda url: get(url).replace("5 exports", "4 exports"))
+    assert later.kept == {"limits.md": "2026-01-05"}, "a copy of a copy is as old as the first one"
     up.append(1)
-    assert look(folder, TODAY, get).version == "2026.12.23"
+    seen = look(folder, date(2026, 12, 24), lambda url: get(url).replace("5 exports", "4 exports"), again=True)
+    assert seen.version == "2026.12.24" and not seen.kept and not (folder / "2026-12-24" / "carried.json").exists()
     up.clear()
-    assert look(folder, TODAY, get, again=True).version == "2026.12.23", "the copy is of today"
+    assert not Pages("", folder, "2026.12.24").read_on([line["Limits"]]) < date(2026, 12, 24)
+    assert look(folder, date(2026, 12, 24), get, again=True).kept == {"limits.md": "2026-12-24"}, "that copy is of today"
 
 
-def test_a_new_version_waits_for_a_person_who_looks_at_a_short_page(folder):
+def test_a_short_page_waits_for_a_person_and_the_others_do_not(folder):
     two_pages(folder)
     get = lambda url: "# Limits\n\nA file may be 9 MB in size.\n" if "limits" in url else "# Prices\n\nThe Free plan allows 5 exports per day.\n"  # noqa: E731
     seen = look(folder, TODAY, get, accept=("limits.md",))
-    assert seen.version == "" and seen.short == ("prices.md",) and (seen.gone, seen.new) == (1, 1) and days(folder) == ["2026-01-05"]
-    assert look(folder, TODAY, get, accept=("limits.md", "prices.md")).version == "2026.12.23"
+    assert seen.version == "2026.12.23" and seen.short == ("prices.md",) and (seen.gone, seen.new) == (1, 1) and seen.kept == {"prices.md": "2026-01-05"}
+    seen = look(folder, TODAY, get, again=True, accept=("limits.md", "prices.md"))
+    assert seen.version == "2026.12.23" and (seen.gone, seen.new) == (4, 2) and not seen.kept
+
+
+def test_a_page_that_is_new_among_the_sources_is_no_change_of_the_others(folder):
+    """The older versions hold no copy of it, so nobody can say that it has changed."""
+    about = json.loads((folder / "service.json").read_text(encoding="utf-8"))
+    about["sources"]["pricing.md"] = "https://example.com/pricing"
+    (folder / "service.json").write_text(json.dumps(about), encoding="utf-8")
+    assert Pages("", folder, "2026.1.5").ready() and list(addresses(folder, "2026.1.5")) == ["Prices"]
+
+    def down(url):
+        if "pricing" in url:
+            raise NoPage("The page answered with 503.")
+        return PRICES
+
+    seen = look(folder, TODAY, down)
+    assert seen.version == "" and seen.problems == ("pricing.md: The page answered with 503. There is no older copy of it.",) and seen.notes[0] == "The live pages that could be read say the same as before."
+    seen = look(folder, TODAY, lambda url: "# Plans\n\nThe Firm plan costs $99 per month.\n" if "pricing" in url else PRICES)
+    assert (seen.version, seen.gone, seen.new) == ("2026.12.23", 0, 0) and seen.notes[:2] == ("The live pages say the same as before.", "pricing.md was read for the first time. Its statements (1) do not count as a change.")
+    assert "The Firm plan costs $99 per month." in [s.text for s in Pages("", folder, seen.version).statements()]
+
+
+def test_the_log_says_that_pages_changed_only_if_one_was_read(folder):
+    def down(_):
+        raise NoPage("The page answered with 503.")
+
+    nobody_knows = "None of the live pages could be read, so nobody knows whether they say something else now."
+    assert look(folder, TODAY, down).notes == (nobody_knows,)
+    changed = lambda _: PRICES.replace("10 exports", "5 exports")  # noqa: E731
+    assert look(folder, TODAY, changed).notes[0] == "The live pages have changed. Statements gone: 1, new: 1."
+    assert look(folder, TODAY, down, again=True).notes == (nobody_knows,), "the version of this morning is still there, and that is no news"
+    assert look(folder, TODAY, changed, again=True).notes[0] == "The live pages say the same as at the last look."
 
 
 def test_a_page_that_got_much_shorter_waits_for_a_person(folder):
@@ -309,6 +371,39 @@ def test_a_page_that_lost_most_of_its_amounts_waits_for_a_person(folder):
 
 
 def test_every_look_says_which_amounts_were_read(folder):
-    assert look(folder, TODAY, lambda _: PRICES).notes == ("Different amounts read: prices.md 2 of 2.",)
+    assert look(folder, TODAY, lambda _: PRICES).notes[1:] == ("Different amounts read: prices.md 2 of 2.",)
     seen = look(folder, TODAY, lambda _: PRICES + "\n<!-- putright saw these amounts: 10 | $12 | $15 -->\n")
-    assert seen.notes == ("prices.md: 1 of the 3 different amounts on the page stands in no statement: $15. No answer can be checked against it.",)
+    assert seen.notes[1:] == ("prices.md: 1 of the 3 different amounts on the page stands in no statement: $15. No answer can be checked against it.",)
+
+
+def test_the_first_look_comes_as_soon_as_the_past_answers_are_read():
+    """Not after the first pause of six hours, and it writes down what went wrong instead of a change."""
+    log, busy, looks = [], [True, True, False], []
+
+    async def look_now():
+        looks.append(len(busy))
+        if len(looks) == 1:
+            raise NoPage("The page answered with 503.")
+        if len(looks) == 2:
+            raise ValueError("odd")
+        raise asyncio.CancelledError
+
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(asyncio.wait_for(watch.keep_looking(look_now, lambda: busy.pop(0) if busy else False, lambda *said: log.append(said), hours=0, pause=0), 5))
+    assert looks == [0, 0, 0], "it waited until nothing was being tested"
+    assert log == [("looked", "The live pages were not read. The page answered with 503."), ("error", "The look at the live pages failed: ValueError: odd")]
+
+
+def test_a_letter_names_the_day_on_which_that_page_was_read(folder):
+    two_pages(folder)
+
+    def get(url):
+        if "limits" in url:
+            raise NoPage("The page answered with 503.")
+        return PRICES.replace("10 exports", "5 exports")
+
+    look(folder, TODAY, get)
+    pages = Pages("", folder, "2026.12.23")
+    line = {s.page: vars(s) for s in pages.statements()}
+    assert day_they_were_read([line["Prices"]], pages, "23 December 2026") == "23 December 2026"
+    assert day_they_were_read([line["Limits"]], pages, "23 December 2026") == "5 January 2026"

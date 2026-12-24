@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date
 from functools import lru_cache
@@ -58,7 +59,13 @@ class Pages:
         return {}
 
     def statements(self) -> tuple[Statement, ...]:
-        return _read(next((d for d in (self.folder / self.version, self.folder / day_of(self.version)) if d.is_dir()), self.folder / self.version))
+        return _read(folder_of(self.folder, self.version))
+
+    def read_on(self, lines: Iterable[dict]) -> date:
+        """The day on which the pages of these lines were read. It is earlier than the day of this version if one of them was down then, and its last copy was kept."""
+        there = folder_of(self.folder, self.version)
+        titles = {said[0].page: day for file, day in carried(there).items() if (there / file).is_file() and (said := _cut((there / file).read_text(encoding="utf-8"), there))}
+        return min([self.day, *(date.fromisoformat(titles[line["page"]]) for line in lines if line["page"] in titles)])
 
     def missing(self, lines: list[dict]) -> list[dict]:
         """The statements among these that this version no longer makes. The page may have been renamed, so only heading and text count."""
@@ -66,17 +73,40 @@ class Pages:
         return [line for line in lines if (line["under"], line["text"]) not in here]
 
 
+CARRIED = "carried.json"  # in the folder of a version: {"limits.md": "2026-01-05"}, the pages that could not be read that day, and from which day their copy is
+FOLDER = re.compile(r"\d{4}-\d\d-\d\d(?:-\d{4})?|\d{4}\.\d{1,2}\.\d{1,2}")
+
+
 def day_of(version: str) -> str:
-    """2025.1.21 is 2025-01-21."""
+    """2025.1.21 is 2025-01-21, and so is 2025.1.21.1530, the version of half past three."""
     parts = version.split(".")
-    return "{}-{:0>2}-{:0>2}".format(*parts) if len(parts) == 3 else version
+    return "{}-{:0>2}-{:0>2}".format(*parts) if len(parts) in (3, 4) else version
+
+
+def time_of(version: str) -> str:
+    """15:30, or nothing for the first version of a day."""
+    at = version.split(".")[3:]
+    return f"{at[0][:2]}:{at[0][2:]}" if at else ""
+
+
+def folder_of(folder: Path, version: str) -> Path:
+    """Where the pages of a version are. The folder is called 2025.1.21, 2025-01-21 or, if it is not the first one of its day, 2025-01-21-1530."""
+    return next((d for name in (version, "-".join([day_of(version), *version.split(".")[3:]])) if (d := folder / name).is_dir()), folder / version)
+
+
+def carried(folder: Path) -> dict[str, str]:
+    return json.loads(file.read_text(encoding="utf-8")) if (file := folder / CARRIED).is_file() else {}
+
+
+def _version(name: str) -> str:
+    year, month, day, *time = re.split(r"[.-]", name)
+    return ".".join([str(int(year)), str(int(month)), str(int(day)), *time])
 
 
 def service(folder: Path) -> dict:
     """What service.json says, and the versions of the pages, oldest first."""
     about = json.loads((folder / "service.json").read_text(encoding="utf-8"))
-    days = {".".join(str(int(n)) for n in re.split(r"[.-]", d.name)): d for d in folder.iterdir() if d.is_dir() and re.fullmatch(r"\d{4}-\d\d-\d\d|\d{4}\.\d{1,2}\.\d{1,2}", d.name)}
-    versions = sorted(days, key=day_of)
+    versions = sorted((_version(d.name) for d in folder.iterdir() if d.is_dir() and FOLDER.fullmatch(d.name)), key=lambda v: (day_of(v), v.split(".")[3:]))
     if not versions:
         raise ValueError(f"{folder} holds no folder named after a day, such as 2025-01-21")
     return {"name": about["name"], "example": about.get("example", ""), "releases": {v: day_of(v) for v in versions}, "names": Names.of(about.get("words", {})), "contact": str(about.get("contact", "")).strip(), "live": bool(about.get("sources")),
@@ -87,8 +117,8 @@ def addresses(folder: Path, version: str) -> dict[str, str]:
     """{title of a page: where a person can read it today}"""
     about, found = folder / "service.json", {}
     sources = json.loads(about.read_text(encoding="utf-8")).get("sources", {}) if about.is_file() else {}
-    of = next((d for d in (folder / version, folder / day_of(version)) if d.is_dir()), None)
-    for name, url in sources.items() if of else ():
+    of = folder_of(folder, version)
+    for name, url in sources.items():
         if (of / name).is_file() and (lines := _cut((of / name).read_text(encoding="utf-8"), of)):
             found[lines[0].page] = re.sub(r"(?:/index)?\.md$", "/", url)
     return found

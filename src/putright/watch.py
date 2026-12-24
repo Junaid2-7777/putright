@@ -1,19 +1,21 @@
 """Look at the live pages of a service, and keep a new version when what they say has changed.
 
-service.json may hold "sources": {"pulls.md": "https://docs.docker.com/docker-hub/usage/pulls.md"}. Every look starts from a copy of the newest version.
-Only the pages that came back are replaced, so a page that is down for an hour never looks like a page that says nothing.
-A new version says how the pages stood on its day, so it holds only pages that were read on that day. If another page has changed while one is down, the new version waits.
+service.json may hold "sources": {"pulls.md": "https://docs.docker.com/docker-hub/usage/pulls.md"}.
+A page that is down for an hour never looks like a page that says nothing: its last copy is carried over into the new version, and carried.json there says from which day it is.
+So one dead page does not hold back the news from the others, and a letter can still say on which day each page was read.
 """
 from __future__ import annotations
 
+import asyncio
 import ipaddress
 import json
 import re
 import shutil
 import socket
 import time
-from dataclasses import dataclass
-from datetime import date
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime
 from pathlib import Path
 from threading import Thread
 
@@ -21,7 +23,21 @@ import httpx
 
 from . import webpage
 from .amounts import amounts
-from .pages import CROSSED_OUT, SEEN, Amounts, Unreadable, _cut, _read, counted, day_of, service, written
+from .pages import (
+    CARRIED,
+    CROSSED_OUT,
+    SEEN,
+    Amounts,
+    Unreadable,
+    _cut,
+    _read,
+    carried,
+    counted,
+    day_of,
+    folder_of,
+    service,
+    written,
+)
 
 LARGEST, SECONDS, HOPS = 5_000_000, 30, 5  # what one page may take: bytes, time in all, and addresses it may send us on to
 NAT64 = ipaddress.ip_network("64:ff9b::/96")
@@ -43,11 +59,13 @@ class NoPage(Exception):
 @dataclass(frozen=True)
 class Look:
     version: str  # the new version, or "" if none was kept
-    gone: int  # without a new version: 0 and 0 if the pages still say the same, and more if one of them has to be read first
+    gone: int
     new: int
     failed: dict[str, str]  # {file: why its page could not be read}
     short: tuple[str, ...] = ()  # those that came back much shorter, or with almost nothing they said before. A person may say that this is right
-    notes: tuple[str, ...] = ()  # what happened, in sentences for the log
+    notes: tuple[str, ...] = ()  # what happened, in sentences for the log. The first one says whether the pages have changed
+    problems: tuple[str, ...] = ()  # and what went wrong
+    kept: dict[str, str] = field(default_factory=dict)  # {file: the day of the copy that stands in for a page that was not read}
 
 
 def fetch(url: str) -> str:
@@ -129,65 +147,132 @@ def _public(host: str, port: int) -> str:
     return min(numbers, key=lambda number: ":" in number)  # not every network carries IPv6
 
 
-def look(folder: Path, today: date, get=fetch, again: bool = False, accept: tuple[str, ...] = ()) -> Look:
-    """Read every source once. Keeps a folder named after today only if a statement went or came.
-    again: today's version is not in use yet, so it may be made anew. accept: files that a person says are right although they got much shorter or say other things."""
+def look(folder: Path, today: date, get=fetch, again: bool = False, accept: tuple[str, ...] = (), at: str = "") -> Look:
+    """Read every source once. Keeps a new version only if a statement went or came, or if a page was read for the first time.
+    again: the newest version is of today and not in use yet, so it may be made anew. accept: files that a person says are right although they got much shorter or say other things.
+    at: the time as "1530", for the name of a second version on one day."""
     sources = json.loads((folder / "service.json").read_text(encoding="utf-8")).get("sources", {})
     if not sources:
         raise NoPage("service.json names no sources.")
+    if wrong := next((name for name in sources if not re.fullmatch(r"[\w-]+\.md", name)), ""):
+        raise NoPage(f"{wrong!r} is not a plain file name that ends in .md.")
     versions = list(service(folder)["releases"])
-    if again and len(versions) > 1 and day_of(versions[-1]) == today.isoformat():
-        versions.pop()
-    newest = versions[-1]
-    if day_of(newest) >= today.isoformat():
-        raise NoPage(f"There is a version of {day_of(newest)} already. A day has one version.")
-    old_folder = next(d for d in (folder / newest, folder / day_of(newest)) if d.is_dir())
-    new_folder, draft = folder / today.isoformat(), folder / f".{today.isoformat()}"
-    kept = new_folder if new_folder.is_dir() else old_folder  # what a look earlier today brought is not lost when a page is down now
+    unused = versions.pop() if again and len(versions) > 1 and day_of(versions[-1]) == today.isoformat() else ""
+    old_folder = folder_of(folder, versions[-1])
+    new_folder = folder_of(folder, unused) if unused else folder / _named(versions[-1], today, at)
+    draft = folder / f".{new_folder.name}"
     shutil.rmtree(draft, ignore_errors=True)
-    shutil.copytree(old_folder, draft)
-    failed, short, stale, counts = {}, [], [], {}
+    draft.mkdir()
+    page = _Reading(draft, old_folder, new_folder if unused else old_folder, today.isoformat())
     try:
-        for file in draft.glob("*.md"):
-            if file.name not in sources:  # nobody reads it any more, so nobody can say how it stands today
-                file.unlink()
-        _read.cache_clear()
-        old = {(s.under, s.text) for s in _read(draft)}
         for name, url in sources.items():
-            if not re.fullmatch(r"[\w-]+\.md", name):
-                raise NoPage(f"{name!r} is not a plain file name that ends in .md.")
-            try:
-                text = get(url)
-                had = _said(draft / name)
-                (draft / name).write_text(text, encoding="utf-8", newline="\n")
-                _read.cache_clear()
-                if not (has := _said(draft / name)):
-                    raise NoPage("The page came back with nothing on it.")
-                counts[name] = counted(text, draft)
-                if (odd := _odd(had, has, counts[name])) and name not in accept:
-                    short.append(name)
-                    raise TooShort(f"{odd} That can be a fault, so a person has to say that it is right.")
-            except (NoPage, TooShort, Unreadable) as problem:
-                failed[name] = str(problem)
-                if last := next((f for f in (kept / name, old_folder / name) if f.exists()), None):
-                    shutil.copyfile(last, draft / name)
-                    stale += [name] if last.parent == old_folder else []
-                else:
-                    (draft / name).unlink(missing_ok=True)
-        _read.cache_clear()
-        new = {(s.under, s.text) for s in _read(draft)}
-        if stale and old != new:  # what we have of these is of an older day
-            if short:
-                return Look("", len(old - new), len(new - old), failed, tuple(short), _told(counts))
-            raise NoPage("The live pages have changed, but no new version was kept, because a version holds the pages of one day. " + " ".join(f"{name} could not be read. {failed[name]}" for name in stale) + " Take a page that is gone for good out of service.json.")
-        shutil.rmtree(new_folder, ignore_errors=True)  # there is one only if it is made anew
-        if old == new:
-            return Look("", 0, 0, failed, tuple(short), _told(counts))
-        draft.rename(new_folder)
-        return Look(list(service(folder)["releases"])[-1], len(old - new), len(new - old), failed, tuple(short), _told(counts))
+            page.read(name, lambda url=url: get(url), name in accept)
+        return page.done(new_folder, unused)
     finally:
         shutil.rmtree(draft, ignore_errors=True)
         _read.cache_clear()
+
+
+async def keep_looking(look_now: Callable[[], Awaitable[None]], busy: Callable[[], bool], log: Callable[[str, str], None], hours: float, pause: float = 2) -> None:
+    """The first look comes as soon as the past answers have been read, for a page may have changed while nobody was looking. Every other one waits for its turn in the same way."""
+    while True:
+        while busy():
+            await asyncio.sleep(pause)
+        try:
+            await look_now()
+        except NoPage as why:
+            log("looked", f"The live pages were not read. {why}")
+        except Exception as error:  # the next look must still happen
+            log("error", f"The look at the live pages failed: {type(error).__name__}: {str(error)[:200]}")
+        await asyncio.sleep(hours * 3600)
+
+
+def _named(newest: str, today: date, at: str) -> str:
+    """The first version of a day is called after the day, and a later one after the time as well."""
+    if day_of(newest) < today.isoformat():
+        return today.isoformat()
+    if day_of(newest) > today.isoformat():
+        raise NoPage(f"There is a version of {day_of(newest)} already, and that day is still to come. Look at the clock of this computer, or at the name of that folder.")
+    last = (newest.split(".") + ["0000"])[3]
+    hour, minute = divmod(int(last[:2]) * 60 + int(last[2:]) + 1, 60)
+    if hour > 23:
+        raise NoPage("The last version of this day is there already. Look again in a minute.")
+    return f"{today.isoformat()}-{max(at or f'{datetime.now(UTC):%H%M}', f'{hour:02}{minute:02}')}"
+
+
+class _Reading:
+    """One look, page by page. A page that cannot be read says nothing about the others: its last copy stands in for it, together with the day on which that was read."""
+
+    def __init__(self, draft: Path, old: Path, last: Path, today: str):
+        self.draft, self.old, self.last, self.today = draft, old, last, today  # last: what a look earlier today brought is not lost when a page is down now
+        self.before: set[tuple[str, str]] = set()  # the statements of the pages that have an older copy, as they were and as they are
+        self.after: set[tuple[str, str]] = set()
+        self.first: dict[str, int] = {}  # pages without an older copy, and how many statements they make. They say nothing about a change
+        self.counts: dict[str, Amounts] = {}
+        self.failed: dict[str, str] = {}
+        self.short: list[str] = []
+        self.kept: dict[str, str] = {}  # {file: the day of the copy that stands in for it}
+
+    def read(self, name: str, get: Callable[[], str], accepted: bool) -> None:
+        old = self.lines(self.old / name)
+        try:
+            text = get()
+            (self.draft / name).write_text(text, encoding="utf-8", newline="\n")
+            lines = self.lines(self.draft / name)
+            if not lines:
+                raise NoPage("The page came back with nothing on it.")
+            count = counted(text, self.draft)
+            if (odd := _odd({s for _, s in old}, {s for _, s in lines}, count)) and not accepted:
+                self.short.append(name)
+                raise TooShort(f"{odd} That can be a fault, so a person has to say that it is right.")
+            self.counts[name] = count
+        except (NoPage, TooShort, Unreadable) as problem:
+            self.failed[name] = str(problem)
+            (self.draft / name).unlink(missing_ok=True)
+            if not (copy := next((f for f in (self.last / name, self.old / name) if f.exists()), None)):
+                return
+            shutil.copyfile(copy, self.draft / name)
+            self.kept[name] = carried(copy.parent).get(name) or day_of(copy.parent.name.replace("-", "."))
+            lines = self.lines(self.draft / name)
+        if (self.old / name).exists():
+            self.before |= old
+            self.after |= lines
+        else:
+            self.first[name] = len(lines)
+
+    def lines(self, file: Path) -> set[tuple[str, str]]:
+        """A notice that is included from another file is left out: nobody reads that file any more."""
+        return {(s.under, s.text) for s in _cut(file.read_text(encoding="utf-8"), self.draft)} if file.exists() else set()
+
+    def done(self, new_folder: Path, unused: str) -> Look:
+        older = {name: day for name, day in self.kept.items() if day != self.today}
+        if older:
+            (self.draft / CARRIED).write_text(json.dumps(older, indent=1) + "\n", encoding="utf-8", newline="\n")
+        _read.cache_clear()
+        now = {(s.under, s.text) for s in _read(self.draft)}
+        gone, new = len(self.before - now), len(self.after - self.before)
+        same = bool(unused) and now == {(s.under, s.text) for s in _read(new_folder)}  # as at the last look, which nobody has acted on yet
+        shutil.rmtree(new_folder, ignore_errors=True)  # there is one only if it is made anew
+        version = ""
+        if gone or new or self.first:
+            self.draft.rename(new_folder)
+            version = list(service(new_folder.parent)["releases"])[-1]
+        return Look(version, gone, new, self.failed, tuple(self.short), (self.said(gone, new, same), *self.news(), *_told(self.counts)), self.problems(), self.kept)
+
+    def said(self, gone: int, new: int, same: bool) -> str:
+        """The log says that the pages have changed only if one was read, and only once."""
+        if not self.counts:
+            return "None of the live pages could be read, so nobody knows whether they say something else now."
+        if (gone or new) and not same:
+            return f"The live pages have changed. Statements gone: {gone}, new: {new}."
+        return f"The live pages{' that could be read' if self.failed else ''} say the same as {'at the last look' if same else 'before'}."
+
+    def news(self) -> list[str]:
+        return [f"{name} was read for the first time. Its statements ({n}) do not count as a change." for name, n in self.first.items() if name in self.counts]
+
+    def problems(self) -> tuple[str, ...]:
+        kept = {name: f"Its copy of {date.fromisoformat(day).day} {date.fromisoformat(day):%B %Y} is kept." for name, day in self.kept.items()}
+        return tuple(f"{name}: {why} {kept.get(name, 'There is no older copy of it.')}" for name, why in self.failed.items())
 
 
 def _odd(had: set[str], has: set[str], count: Amounts) -> str:
@@ -208,8 +293,3 @@ def _told(counts: dict[str, Amounts]) -> tuple[str, ...]:
     """Whether each page was read whole. A price that the reader lost would look like a price that is not there."""
     whole = [f"{name} {c.kept} of {c.seen}" for name, c in counts.items() if not c.lost]
     return (*([f"Different amounts read: {', '.join(whole)}."] if whole else []), *(f"{name}: {warning}" for name, c in counts.items() if (warning := c.warning())))
-
-
-def _said(file: Path) -> set[str]:
-    """What a page says, whatever its headings are called."""
-    return {s.text for s in _cut(file.read_text(encoding="utf-8"), file.parent)} if file.exists() else set()

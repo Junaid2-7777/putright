@@ -582,8 +582,8 @@ $('load').onsubmit = async event => {
 const readLive = accept => async () => {
   $('problem').textContent = ''; $('said').textContent = ''; $('look').disabled = true
   try {
-    const seen = await send('/api/look', {accept}), kept = Object.keys(seen.failed).length - seen.short.length
-    $('said').textContent = (seen.version ? `The live pages say something else now: ${count(seen.gone, 'statement')} gone, ${seen.new} new. Load that version to see which answers it breaks.` : seen.gone || seen.new ? 'The live pages say something else now, but no new version was kept yet.' : 'The live pages still say the same.') + (kept ? ` ${count(kept, 'page')} could not be read, so the last copy is kept.` : '')
+    const seen = await send('/api/look', {accept}), kept = Object.keys(seen.kept).filter(f => !seen.short.includes(f)).length
+    $('said').textContent = seen.notes.join(' ') + (seen.version ? ' Load that version to see which answers it breaks.' : '') + (kept ? ` ${count(kept, 'page')} could not be read, so the last copy is kept.` : '')
     if (seen.short.length) {
       const use = el('button', 'link', 'Use what is there now'); use.type = 'button'; use.onclick = readLive(seen.short)
       $('said').append(` ${seen.short.join(' and ')} came back very different. That can be a fault, so the last copy is kept until you say otherwise. `, use)

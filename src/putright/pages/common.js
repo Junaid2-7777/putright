@@ -20,7 +20,7 @@ async function loop(work, every) {
 }
 const day = date => new Date(date.length === 10 ? date + 'T12:00' : date).toLocaleDateString('en-GB', {day: 'numeric', month: 'long', year: 'numeric'})
 // A version of a page is its date: 2025.1.21
-const dated = version => day(version.split('.').map(x => x.padStart(2, '0')).join('-'))
+const dated = version => { const [y, m, d, at] = version.split('.'); return day([y, m, d].map(x => (x ?? '').padStart(2, '0')).join('-')) + (at ? `, ${at.slice(0, 2)}:${at.slice(2)} UTC` : '') }  // at: the time, if it is not the first version of its day
 const count = (n, one, many = one + 's') => `${n.toLocaleString('en')} ${n === 1 ? one : many}`
 const doing = {search: 'Searching the release', list: 'Reading what a module offers', read: 'Reading the source', add: 'Adding a separate package', proof: 'Checking the answer', 'look up': 'Looking up where the import went'}
 
