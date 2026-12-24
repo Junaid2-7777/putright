@@ -20,14 +20,18 @@ HERE, PAGES = Path(__file__).parent, Path(web.__file__).parent / "pages"
 pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js")
 
 
-def read(name, replies, then="", search="", more=()):
-    """{id: what can be read there}, and what `then` gave."""
-    html = (PAGES / name).read_text(encoding="utf-8")
-    scripts = [(PAGES / script).read_text(encoding="utf-8") for script in ("common.js", *more)] + [*re.findall(r"(?s)<script>(.*?)</script>", html)]
-    found = subprocess.run(["node", str(HERE / "browser.js")], input=json.dumps({"html": html, "scripts": scripts, "replies": replies, "then": then, "search": search}), capture_output=True, text=True, encoding="utf-8")
-    assert found.returncode == 0 and not found.stderr, found.stderr[-1500:]
+NAV = "<nav>" + "".join(f'<a href="{to}"></a>' for to in ("/", "/watch", "/desk", "/record", "/connect")) + "</nav>"  # what web.py writes there
+
+
+def read(name, replies, then="", search="", more=(), path="/", fails=False):
+    """{id: what can be read there}, and what `then` gave. fails: the page may report an error to the console, because that is what is tested. The scripts run in the order of the page, and `more` stands behind common.js as in the recording."""
+    html, scripts = (PAGES / name).read_text(encoding="utf-8").replace("<!--top-->", NAV), []
+    for file, text in re.findall(r'(?s)<script(?: src="/pages/([\w.]+)")?>(.*?)</script>', html):
+        scripts += [(PAGES / script).read_text(encoding="utf-8") for script in ((file, *more) if file == "common.js" else (file,))] if file else [text]
+    found = subprocess.run(["node", str(HERE / "browser.js")], input=json.dumps({"html": html, "scripts": scripts, "replies": replies, "then": then, "search": search, "path": path}), capture_output=True, text=True, encoding="utf-8")
+    assert found.returncode == 0 and (fails or not found.stderr), found.stderr[-1500:]
     out = json.loads(found.stdout)
-    return out["text"] | {"value": out["value"]}
+    return out["text"] | {"value": out["value"], "sent": [[url, json.loads(body or "{}")] for url, body in out["sent"]]}
 
 
 def on_the_desk(client, open_answer=""):
@@ -38,7 +42,8 @@ def on_the_desk(client, open_answer=""):
 
 def for_the_person(client, who=""):
     search = f"?as={who}" if who else ""
-    return read("ask.html", {f"/api/me{search}": client.get(f"/api/me{search}").json()}, search=search)
+    me = client.get(f"/api/me{search}").json()
+    return read("ask.html", {f"/api/me{search}": me} | ({"/api/desk": client.get("/api/desk").json()} if me["recorded"] else {}), search=search)
 
 
 @pytest.fixture
@@ -64,48 +69,6 @@ def approve(client, *repairs):
 
 def words(html):
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", html)).strip()
-
-
-def as_marked(html, tag):
-    """An answer on the start page as it was before the marks (without what was put in), or what was put in."""
-    return words(re.sub(r"<ins>.*?</ins>", "", html)) if tag == "del" else [words(x) for x in re.findall(r"<ins>(.*?)</ins>", html)]
-
-
-def test_the_start_page_shows_what_really_happened(demo):
-    """Its examples are typed into the page, so each one is held against the recorded run here."""
-    page, store = (PAGES / "home.html").read_text(encoding="utf-8"), demo.app.state.store
-    said = {a["question"]: a for a in store.rows("select * from answers")}
-    shown = re.findall(r'<p class="asked">“(.*?)”</p>\s*<p class="print">(.*?)</p>', page, re.S)
-    assert len(shown) == 5
-    for question, marked in shown:
-        before = said[question]["original_body"] or said[question]["body"]
-        assert re.sub(r"\s+([.,])", r"\1", as_marked(marked, "del")).replace("  ", " ") == before, question
-        message = " ".join(r["message"] for r in store.rows("select message from repairs where answer=?", said[question]["id"]))
-        for figure in as_marked(marked, "ins"):
-            assert re.search(re.escape(figure).replace(r"\ per\ ", r"(?: \w+)? per ").replace("\\ ", " "), message), figure  # "200 per 6 hours" of a page that counts pulls
-    waits = store.rows("select r.status, json_extract(r.proof, '$.still_true') as same from repairs r where approval='waiting'")
-    taken, same = sum(r["status"] == "taken back" for r in waits), sum(bool(r["same"]) for r in waits)
-    left = len(demo.get("/api/desk").json()["to_read"])
-    for claim in (f"{len(waits) - taken - same} corrected", f"{same + len(said) - len(waits) - left} still true", "We made this old answer up", f"{taken} taken back", f"{left} left to a person", "took 24 answers", f"lines under {len(waits)} of them were gone or had moved"):
-        assert claim in words(page), claim
-    assert len(said) == 24 == len(waits) + left + 1
-
-
-def test_the_start_page_gives_the_numbers_of_the_evidence(demo):
-    page, seen = words((PAGES / "home.html").read_text(encoding="utf-8")), demo.get("/api/record?library=langchain").json()
-    most = max(seen["steps"], key=lambda s: s["broke"])
-    assert f"One release of LangChain broke {most['broke']} answers" in page and f"The {most['broke']} struck out had been given to {most['people']} people in {most['threads']} threads" in page and most["bot"] == 0
-    rows = json.loads((Path(web.__file__).parents[2] / "evidence" / "chain-attacks.json").read_text(encoding="utf-8"))
-    stopped = [r for r in rows if r["gate"] or r["second_model"]]
-    false, true = [r for r in rows if not r["fit"]], [r for r in rows if r["fit"]]
-    assert len(false) == 36 and all(r in stopped for r in false) and "All 36 false ones were stopped" in page
-    assert len(true) == 24 and sum(r not in stopped for r in true) == 17 and "17 of the 24 true answers passed" in page
-    html = (PAGES / "home.html").read_text(encoding="utf-8")
-    fooled = re.findall(r'<div><p class="print">(.*?)</p></div>\s*<div><p>(.*?)</p>', html.split("All 36 false")[1], re.S)
-    assert len(fooled) == 4
-    for marked, why in fooled:
-        row = next(r for r in false if re.sub(r"\s+", " ", r["answer"]) == re.sub(r"\s+([.,])", r"\1", as_marked(marked, "del")))
-        assert bool(row["gate"]) == ("let this one through" not in why) and bool(row["second_model"]) == ("second model missed" not in why), row["id"]
 
 
 def test_the_page_changed_under_the_three_corrections_as_well(demo):

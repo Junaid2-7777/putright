@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>No page at this address, Putright</title>
+<meta name="description" content="There is no page at this address. The other pages of Putright are listed at the top.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/pages/icon.svg">
+<link rel="stylesheet" href="/pages/style.css">
+</head>
+<body class="missing">
+<!--top-->
+<main>
+  <div class="lede">
+    <div>
+      <h1>There is no page at this address.</h1>
+      <p class="print" id="address"></p>
+      <p id="way">All pages are listed at the top. Or begin at the <a href="/">start</a>.</p>
+    </div>
+  </div>
+</main>
+<!--foot-->
+<script src="/pages/common.js"></script>
+<script>
+// The address is struck out like any other wrong word. If it is nearly one of ours, the right one is written behind it.
+const steps = (a, b) => { // how many letters have to change to make one word of the other
+  let row = [...Array(b.length + 1).keys()]
+  for (let i = 1; i <= a.length; i++) row = row.reduce((next, _, j) => [...next, j ? Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] !== b[j - 1])) : i], [])
+  return row[b.length]
+}
+let typed = location.pathname
+try { typed = decodeURIComponent(typed) } catch {} // an address may hold a lone % sign
+const word = typed.toLowerCase().replace(/^\/+|\/+$|\.html?$/g, '')
+const also = { evidence: '/record', results: '/record', bot: '/connect', docs: '/connect', demo: '/watch', replay: '/watch' } // what a person might type for them
+const pages = [...document.querySelector('nav').querySelectorAll('a')].map(a => a.getAttribute('href')).filter(to => to !== '/')
+const near = pages.find(to => also[word] === to) || pages.map(to => [steps(word, to.slice(1)), to]).sort((a, b) => a[0] - b[0]).filter(([n, to]) => n <= Math.min(2, to.length - 3))[0]?.[1]
+$('address').append(el('del', '', typed.length > 60 ? `${typed.slice(0, 60)}…` : typed))
+if (near) {
+  const right = el('a', '', near), written = el('ins')
+  right.href = near
+  written.append(right)
+  $('address').append(' ', written)
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Watch a run, Putright</title>
+<meta name="description" content="A recorded run of Putright, replayed in a minute: a page changes, old answers break, and an agent puts one of them right while three checks and a person can stop it.">
+<meta property="og:title" content="Watch Putright correct a support bot">
+<meta property="og:description" content="A page changes, old answers break, and an agent puts them right. A recorded run, replayed in a minute.">
+<meta property="og:image" content="/pages/social.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/pages/icon.svg">
+<link rel="stylesheet" href="/pages/style.css">
+</head>
+<body class="watch">
+<!--top-->
+<main>
+  <div class="arrival">
+    <h1 id="headline">A recorded run</h1>
+    <p class="note" id="speed">Docker’s pages are real, the customers are made up. The agent’s work was recorded, and this page plays it back.</p>
+    <div class="controls" id="controls" hidden>
+      <button type="button" id="play">Play</button>
+      <button type="button" class="plain" id="next">Next step</button>
+      <button type="button" class="plain" id="end">Show all</button>
+      <button type="button" class="link" id="again">Start again</button>
+    </div>
+  </div>
+  <ol class="days" id="days" aria-label="The days on which the pages changed"></ol>
+  <div class="theatre">
+    <ol class="asked-all" id="list" aria-label="Every question that was answered"></ol>
+    <div class="cells" id="strokes" aria-hidden="true"></div>
+    <section class="stage" id="stage" tabindex="0" aria-label="What happens now"><h2>A support bot gave its answers early in 2025. Then the pages changed.</h2></section>
+  </div>
+  <p class="unseen" id="news" role="status"></p>
+  <section class="more" id="others" hidden>
+    <h2>Watch another answer</h2>
+    <p>Each of them is played back as it was recorded, with its own times.</p>
+    <div class="picks" id="picks"></div>
+    <details><summary id="rest-of"></summary><div class="picks" id="rest"></div></details>
+  </section>
+  <section class="more" id="code" hidden>
+    <h2>The same loop for code</h2>
+    <p>If a bot answers with code, a release breaks it in the same way. Then the check is to run it: the old code on the new release, and the new code before anybody gets it. These answers are real and public, and nobody was written to.</p>
+    <div id="code-runs"></div>
+  </section>
+</main>
+<!--foot-->
+<script src="/pages/common.js"></script>
+<script>
+const LENGTH = 60_000, still = matchMedia('(prefers-reduced-motion: reduce)').matches, stage = $('stage')
+const ENDED = {corrected: 'corrected', 'taken back': 'taken back', confirmed: 'still true', 'left to a person': 'to a person'}, STROKE = {corrected: 'mended', 'taken back': 'take', confirmed: 'keep', 'left to a person': 'person'}
+const ABOUT = $('speed').textContent
+const often = n => n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`
+let story, versions, people = [], rows = new Map(), queue = [], place = 0, timer, clock, playing = false, due = 0, left = null, chosen = null
+
+/* The player: moments with a wait before each of them. A step does not wait. */
+function play() {
+  if (place >= queue.length) restart()
+  playing = true; $('play').textContent = 'Pause'; turn()
+}
+function turn() {
+  if (place >= queue.length) return rest()
+  const wait = left ?? queue[place].wait; left = null; due = performance.now() + wait; queue[place].while?.(wait)
+  timer = setTimeout(() => { if (document.hidden) { left = 400; return turn() } step(); if (playing) turn() }, wait)
+}
+function step() { clearInterval(clock); const moment = queue[place++]; moment?.act() }
+function pause() { clearTimeout(timer); clearInterval(clock); left = Math.max(0, due - performance.now()); playing = false; $('play').textContent = 'Play' }
+function rest() { clearTimeout(timer); playing = false; left = null; $('play').textContent = 'Play' }
+function next() { clearTimeout(timer); left = null; if (place < queue.length) step(); if (place >= queue.length) rest(); else if (playing) turn() }
+/* Everything at once: every day with its count, every answer with its end, and the run as a list */
+function toTheEnd() {
+  clearTimeout(timer); left = null; document.querySelector('.theatre').classList.add('all')
+  while (place < queue.length) step()
+  const run = shown()
+  if (!chosen && run) { const [closing] = [...stage.children].slice(1, 2); for (const moment of oneRun(run, 0)) moment.act(); if (closing) stage.append(ending(closing)) }
+  rest(); stage.scrollTop = 0
+}
+function ending(words) { const box = el('div', 'his'); box.append(words); return box }
+function restart() { clearTimeout(timer); clearInterval(clock); left = null; place = 0; playing = false; $('play').textContent = 'Play'; build() }
+
+/* What stands on the page before anything has happened, and everything that will */
+function build() {
+  document.querySelector('.theatre').classList.remove('all'); $('speed').textContent = ABOUT
+  rows = new Map(people.map(p => { const li = el('li'), q = el('span', 'q'); q.append(el('span', '', p.question)); q.title = p.question; li.append(q, el('b')); return [p.person, {li, stroke: el('span', 'cell')}] }))
+  $('list').replaceChildren(...[...rows.values()].map(r => r.li)); $('strokes').replaceChildren(...[...rows.values()].map(r => r.stroke))
+  $('days').replaceChildren(...story.days.map((d, i) => { const li = el('li'), box = el('div', 'later'); box.append(el('b', '', shortDay(d.day, story.days[i - 1]?.day)), el('span')); li.append(box); return li }))
+  const {question} = story
+  stage.replaceChildren(el('h2', '', `${people.length ? count(people.length, 'answer') : 'The answers'} of a support bot, held against Docker’s pages each time they changed.`), his(story.days[0]?.day || ''))
+  queue = chosen ? oneRun(chosen, budget(chosen, 30_000)) : everything()
+}
+function everything() {
+  const run = shown(), forRun = run ? budget(run, 31_000) : 0, moments = []
+  const days = versions.flatMap(d => [...oneDay(d), ...(run?.day === d.day ? [null] : [])]), last = story.days.filter(d => d.check).flatMap(checkDay)
+  const others = [...days, ...last].filter(Boolean), sum = others.reduce((n, m) => n + m.wait, 0), by = Math.min(1.5, (LENGTH - forRun) / sum)
+  for (const m of others) m.wait *= by
+  for (const m of [...days, ...last]) m ? moments.push(m) : moments.push(...oneRun(run, forRun))
+  return moments
+}
+const shown = () => story.runs.filter(r => r.answer === story.show).at(-1) || story.runs.at(-1)
+/* How long a run is shown: never longer than it took if that leaves time to read it */
+const budget = (run, most) => Math.min(most, Math.max(run.seconds * 1000, stepsOf(run.steps).length * 1700))
+
+/* What the customer of the start page had been told by that day */
+function his(date) {
+  const box = el('div', 'his'), texts = story.question.texts.filter((t, i) => !i || t.day <= date)
+  if (!texts.length) return box
+  box.append(el('p', 'asked', `One of them: “${story.question.question}”`), stacked(texts)); return box
+}
+function mark(person, cls, stroke, word) { const r = rows.get(person); if (!r) return; r.li.className = cls; r.stroke.className = 'cell ' + stroke; if (word !== undefined) r.li.lastChild.textContent = word }
+function enter(d) {
+  const at = story.days.indexOf(d)
+  ;[...$('days').children].forEach((li, i) => { li.className = i === at ? 'now' : ''; const box = li.firstChild; i === at ? box.setAttribute('aria-current', 'date') : box.removeAttribute('aria-current'); if (i <= at) box.className = '' })
+  $('days').children[at].firstChild.lastChild.textContent = d.check ? 'The live pages, read again' : at ? 'The pages changed' : 'The pages the bot answered from'
+  if (!chosen) $('speed').textContent = ABOUT
+  rows.forEach(r => r.li.classList.remove('live')); stage.scrollTop = 0; $('news').textContent = `${day(d.day)}. ${d.note || ''}`
+}
+const summed = d => Object.entries(d.ends || {}).filter(([, n]) => n).map(([end, n]) => `${n} ${ENDED[end]}`)
+function oneDay(d) {
+  const here = story.runs.filter(r => r.day === d.day), first = d === versions[0], told = story.question.texts.some((t, i) => i && t.day === d.day), out = []
+  const add = (wait, act) => out.push({wait, act})
+  add(first ? 1200 : 1700, () => {
+    enter(d)
+    const p = el('p', 'day'); p.append(el('b', '', day(d.day))); stage.replaceChildren(p, el('h2', '', d.note ? curly(d.note) : first ? 'The pages the bot answered from.' : 'The pages changed.'))
+    const counted = el('p', 'counted', d.lines.gone + d.lines.new ? `${count(d.lines.gone, 'line')} of the pages ${d.lines.gone === 1 ? 'is' : 'are'} gone, ${d.lines.new} ${d.lines.new === 1 ? 'is' : 'are'} new. ` : '')
+    if (d.source) { const a = el('a', '', first ? 'The page of that day' : 'The change at Docker'); a.href = d.source; a.rel = 'noreferrer'; counted.append(a) }
+    stage.append(counted, his(story.days[story.days.indexOf(d) - 1]?.day || ''))
+  })
+  if (!here.length) { add(1000, () => { stage.querySelector('.counted').append(' No answer broke.') }); return out }
+  here.forEach((r, n) => add(n ? 1300 / here.length : 1300, () => { mark(r.person, 'gone', 'broken'); if (n === here.length - 1) $('days').children[story.days.indexOf(d)].firstChild.lastChild.textContent = `${count(here.length, 'answer')} broke` }))
+  here.forEach((r, n) => add(n ? 1500 / here.length : 900, () => mark(r.person, '', STROKE[r.ended] || '', ENDED[r.ended] || '')))
+  add(300, () => {
+    $('days').children[story.days.indexOf(d)].firstChild.lastChild.textContent = `${here.length} broke: ${summed(d).join(', ')}`
+    stage.querySelector('.counted').after(el('p', 'counted', `${count(here.length, 'answer')} ${first ? 'had said something else than the page' : 'stood on a line that is gone, or said something else'}. ${d.seconds ? `Checking all of them took ${seconds(d.seconds)}.` : ''}`))
+    if (told) { const now = his(d.day); now.classList.add('drawn'); stage.querySelector('.his')?.replaceWith(now) }
+  })
+  if (d.disputed.length) add(1500, () => {
+    const {question, lines} = d.disputed[0]
+    stage.querySelector('.his')?.replaceWith(...pair(question, lines))
+  }), out.push({wait: 2600, act() {}})
+  return out
+}
+function pair(question, lines) {
+  const box = el('div', 'pair')
+  if (lines.length < 2) return [el('p', 'counted', 'The pages do not agree with each other. Putright does not choose. A person gets the question.')]
+  box.append(...lines.slice(0, 2).map(l => { const one = el('div'); one.append(el('p', '', `The page “${l.page}” says`), el('p', '', l.text)); return one }))
+  const head = el('p', 'asked', `“${question}”`); head.style.marginTop = '22px'
+  const said = el('p'); said.append(el('span', 'query'), 'Putright does not choose between two lines of the same day. It shows both to a person and sends nothing.')
+  return [head, box, said]
+}
+function checkDay(d) {
+  return [{wait: 2200, act() {
+    enter(d); $('days').children[story.days.indexOf(d)].firstChild.lastChild.textContent = d.of ? `${d.still} of ${d.of} stand on the same words` : 'The live pages, read again'
+    const p = el('p', 'day'), more = el('p', 'counted'); p.append(el('b', '', day(d.day)))
+    more.append('No model was asked. Plain code looked for the lines under the final answers on ', Object.assign(el('a', '', 'the live pages'), {href: d.source || '#', rel: 'noreferrer'}), '. A line that Docker has put into other words since does not count as standing.')
+    const open = versions.some(v => v.decided?.waiting || v.ends?.['left to a person']), act = el('p', 'counted'), go = el('a', 'button', 'Decide one yourself'); go.href = '/desk'
+    if (open) act.append(go, el('span', 'note', 'What nobody has decided yet waits on the desk.'))
+    stage.replaceChildren(p, el('h2', '', !d.of ? 'The live pages were read again.' : d.of === 1 ? `The final answer ${d.still ? 'still stands' : 'stands no more'} on the same words of Docker’s live pages.` : `${d.still} of ${d.of} final answers still stand on the same words of Docker’s live pages.`), more, his(d.day), act)
+  }}, {wait: 2200, act() {}}]
+}
+
+/* One answer, step by step. The rows keep the times of the recording. Only the waiting between them is shortened. */
+function oneRun(run, length) {  // 0: all of it at once
+  const steps = stepsOf(run.steps), least = Math.min(1100, length / (steps.length + 1)), gaps = steps.map((s, i) => i ? Math.max(0, s.at - steps[i - 1].at) : 0), sum = gaps.reduce((a, b) => a + b, 0) || 1, spare = Math.max(0, length - least * (steps.length + 1))
+  const faster = run.seconds * 1000 / length, told = faster > 1.15 ? `${faster >= 10 ? Math.round(faster) : faster.toFixed(1)} times faster` : faster < .87 ? 'more slowly than it was, so that you can read it' : 'about as fast as it was'
+  let about = {run, link: true, before: ''}, list
+  const found = get('/api/answer/' + run.answer).then(a => ({...around(a, run.repair)}), () => null)
+  const drawOld = async () => { const box = stage.querySelector('.was'), f = await found; if (!f || !box?.isConnected) return; about.before = f.before; box.append(run.ended === 'taken back' || run.ended === 'left to a person' ? all(f.before) : struck(f.before, f.after || f.before, f.lines)); if (!still) box.classList.add('drawn') }
+  const working = (from, to, wait) => {
+    if (still || !list) return
+    const li = el('li', 'going'), time = el('span', 'time', seconds(from)), began = performance.now(); li.append(time, el('span', '', ''), el('span', '', to.who === 'agent' ? 'The agent works' : to.who === 'person' ? '' : 'Now it is checked')); list.append(li); scrollDown()
+    clock = setInterval(() => { time.textContent = seconds(from + (to.at - from) * Math.min(1, (performance.now() - began) / wait)) }, 90)
+  }
+  const scrollDown = () => { if (still || !length) return; if (innerWidth > 900) stage.scrollTo({top: stage.scrollHeight, behavior: 'smooth'}); else if (playing) list.lastChild.scrollIntoView({block: 'nearest', behavior: 'smooth'}) }
+  return [{wait: least, act() {
+    if (chosen) enter(story.days.find(d => d.day === run.day) || story.days[0])
+    ;[...rows.values()].forEach(r => r.li.classList.remove('live')); rows.get(run.person)?.li.classList.add('live')
+    const was = el('div', 'was'); was.append(el('p', 'asked', `“${run.question}”`)); list = el('ol', 'walk'); stage.replaceChildren(was, list); stage.scrollTop = 0; drawOld()
+    $('speed').textContent = `This run took ${seconds(run.seconds)}. ${length ? `It is shown ${told}, and the` : 'The'} times beside it are the real ones.`
+  }}, ...steps.map((s, i) => ({wait: least + spare * gaps[i] / sum, while: wait => { if (i && gaps[i] > .5) working(steps[i - 1].at, s, wait) }, act() {
+    list.querySelector('.going')?.remove()
+    const li = walk(run.steps, about).children[i]; if (['waiting', 'needed'].includes(s.what)) li.classList.add('person'); list.append(li); scrollDown()
+  }}))]
+}
+
+/* The runs to choose from: first the ones that were sent back, then two pages that disagree, then one that was taken back and one that held */
+const sentBack = run => run.refused ? `sent back ${often(run.refused)}, then ` : ''
+const told = run => `${sentBack(run)}${ENDED[run.ended] || run.status}`.replace(/^./, c => c.toUpperCase()).replace(/to a person$/, 'left to a person')
+function short() {
+  const disputed = story.days.flatMap(d => (d.disputed || []).map(x => story.runs.find(r => r.answer === x.answer && r.day === d.day))), by = (end, n = 1) => story.runs.filter(r => r.ended === end).slice(0, n)
+  return [...new Set([shown(), ...story.runs.filter(r => r.refused).sort((a, b) => b.refused - a.refused).slice(0, 3), disputed[0], ...by('taken back'), ...by('left to a person'), ...by('corrected'), ...by('confirmed')].filter(Boolean))].slice(0, 7)
+}
+function offer(run) {
+  const b = el('button', 'item'); b.type = 'button'; b.dataset.repair = run.repair
+  b.append(el('b', '', run.question), el('span', '', told(run)), el('span', '', shortDay(run.day))); b.onclick = () => choose(run); return b
+}
+function choose(run, first) {
+  chosen = run; history.replaceState(null, '', '#run-' + run.repair); document.querySelectorAll('.picks .item').forEach(b => b.setAttribute('aria-pressed', +b.dataset.repair === run.repair))
+  $('again').textContent = 'Play the whole recording'
+  restart(); if (!first) scrollTo({top: 0, behavior: still ? 'auto' : 'smooth'}); still ? toTheEnd() : play()
+}
+/* Only the lines that changed, because a whole answer can be long. If there is no new code, the lines with the name that is gone */
+function changedLines(c) {
+  const lines = (code, other) => { const same = new Set(other.split('\n').map(l => l.trim())); return code.split('\n').map(l => l.trim()).filter(l => l && !same.has(l)) }
+  const gone = c.new ? lines(c.old, c.new) : c.old.split('\n').map(l => l.trim()).filter(l => l.includes((c.broke || '\n').split(' ')[0]))
+  const box = el('div', 'code'), pre = el('pre'), inner = el('code'), few = (some, cls) => { inner.append(...some.slice(0, 6).map(l => el('span', cls, l))); if (some.length > 6) inner.append(el('span', '', `and ${count(some.length - 6, 'more line')}`)) }
+  few(gone, 'gone'); few(c.new ? lines(c.new, c.old) : [], 'fresh')
+  pre.tabIndex = 0; pre.setAttribute('aria-label', 'What changed in the code'); pre.append(inner); box.append(pre)
+  return inner.childNodes.length ? box : ''
+}
+function codeRun(c) {
+  const box = el('div', 'galley'), text = el('div', 'prose'), margin = el('div', 'prose'), link = el('a', '', 'The original thread'); link.href = c.url; link.rel = 'noreferrer'
+  const whole = el('details'); whole.append(el('summary', '', c.new ? 'The whole code, before and after' : 'The whole code'), codeBox(c.old, c.new || undefined, 'gone')); if (c.new) whole.append(codeBox(c.new, c.old, 'fresh'))
+  text.append(el('h3', '', c.question), changedLines(c))
+  if (c.steps?.length > 1) { const steps = el('details'); steps.append(el('summary', '', c.new ? 'How it was put right, step by step' : 'What the agent tried, step by step'), walk(c.steps, {before: c.old})); text.append(steps) }
+  text.append(whole)
+  margin.append(el('p', '', `${c.library} ${c.release} broke it. ${c.broke || ''}`), el('p', '', c.new ? c.how === 'looked up' ? 'The new place of the import was looked up, without a model.' : `An agent wrote the new code in ${seconds(c.seconds)}${c.refused ? `, and was sent back ${often(c.refused)}` : ''}.` : c.status === 'taken back' ? 'Nothing in this release takes its place, so the answer is taken back.' : 'The agent gave up, and nothing is sent.'))
+  if (!c.new && c.reason) margin.append(el('p', '', plainly(c.reason)))
+  if (c.level_says) margin.append(el('p', '', c.level_says))
+  const p = el('p'); p.append(link); margin.append(p); box.append(text, margin); return box
+}
+
+$('play').onclick = () => playing ? pause() : play()
+$('next').onclick = next; $('end').onclick = toTheEnd
+$('again').onclick = () => { chosen = null; history.replaceState(null, '', location.pathname); $('again').textContent = 'Start again'; document.querySelectorAll('.picks .item').forEach(b => b.setAttribute('aria-pressed', false)); restart(); still ? toTheEnd() : play() }
+document.addEventListener('keydown', e => {
+  if (e.target.closest('a,button,summary,input,textarea') || e.ctrlKey || e.metaKey || e.altKey || !story) return
+  if (e.key === ' ') { e.preventDefault(); $('play').click() } else if (e.key === 'ArrowRight') { e.preventDefault(); next() }
+})
+Promise.all([get('/api/story'), get('/api/me').catch(() => ({people: []}))]).then(([found, me]) => {
+  story = found; versions = story.days.filter(d => !d.check)
+  people = me.people?.length ? me.people : [...new Map(story.runs.map(r => [r.person, {person: r.person, question: r.question}])).values()]
+  if (!story.runs.length) { stage.replaceChildren(el('h2', '', 'There is no run in this recording.')); return }
+  $('controls').hidden = false
+  const some = short(), others = story.runs.filter(r => !some.includes(r))
+  $('picks').append(...some.map(offer)); $('rest').append(...others.map(offer)); $('rest-of').textContent = `The other ${count(others.length, 'run')}`; $('rest').parentNode.hidden = !others.length; $('others').hidden = false
+  if (story.code?.length) { $('code-runs').append(...story.code.map(codeRun)); $('code').hidden = false }
+  const asked = story.runs.find(r => '#run-' + r.repair === location.hash)
+  if (asked) return choose(asked, true)
+  build()
+  if (still) toTheEnd(); else if (new URLSearchParams(location.search).has('play')) play()
+}).catch(e => { $('headline').textContent = 'The recording could not be opened.'; $('speed').textContent = whatNow(e); document.querySelector('.theatre').hidden = true })
+</script>
+</body>
+</html>

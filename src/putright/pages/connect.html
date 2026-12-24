@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Use it with your bot, Putright</title>
+<meta name="description" content="How a support bot you already have connects to Putright: name your pages, hand over past answers, and make three calls. What leaves your computer, and what is hidden first.">
+<meta property="og:title" content="Your bot stays as it is, and three calls connect it">
+<meta property="og:description" content="Name your pages, hand over what the bot has said, and collect what a person approved.">
+<meta property="og:image" content="/pages/social.png">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/pages/icon.svg">
 <link rel="stylesheet" href="/pages/style.css">
 </head>
@@ -12,24 +17,23 @@
 <main>
   <div class="lede">
     <div>
-      <h1>Your bot stays as it is. Putright needs your pages and what the bot has said.</h1>
-      <p>It never writes to your customers itself. It hands you what you approved, and your bot or helpdesk sends it. Setting it up takes a developer. For your own service you also need our permission: see <a href="https://github.com/Junaid2-7777/putright/blob/main/LICENSE">the licence</a>.</p>
+      <h1>Your bot stays as it is. Three calls connect it.</h1>
+      <p>Putright needs your pages and what the bot has said. It never writes to your customers itself: your bot or your helpdesk sends what a person approved.</p>
     </div>
   </div>
   <section>
     <div class="galley">
       <div>
-        <h2>1. Name your pages</h2>
-        <p>Give it the addresses of the pages your answers rest on, such as prices and limits. It keeps a copy of each version, so it can tell what changed.</p>
-        <pre tabindex="0" aria-label="Commands"><code>uv run putright new my-service --name "My service" \
-    https://example.com/pricing https://example.com/limits</code></pre>
+        <h2>Name your pages</h2>
+        <p>Give it the addresses of the pages your answers rest on, such as prices and limits. It keeps a copy of every version, so it knows what changed and when.</p>
+        <pre tabindex="0" aria-label="Command"><code>uv run putright new my-service --name "My service" https://example.com/pricing https://example.com/limits</code></pre>
       </div>
-      <div><p>The check needs to know some words, such as the names of your plans. A model proposes them, and you read them over once.</p></div>
+      <div><p>You need <a href="https://github.com/Junaid2-7777/putright#readme">the code</a>, Python with uv, and the key of one AI provider.</p><p>The checks need some of your words, such as the names of your plans. A model proposes them, and you read them once.</p></div>
     </div>
     <div class="galley">
       <div>
-        <h2>2. Hand over past answers</h2>
-        <p>Export them from your helpdesk as a CSV file. Three columns are enough.</p>
+        <h2>Hand over past answers</h2>
+        <p>A CSV or JSON file with question, answer and date is enough. It also reads the full JSON export of Zendesk, GitHub issues as JSON, and the exported folder of a Slack channel.</p>
         <div class="scroll" tabindex="0" role="region" aria-label="Example of the file"><table>
           <thead><tr><th>question</th><th>answer</th><th>date</th><th>person</th><th>open</th></tr></thead>
           <tbody>
@@ -39,40 +43,67 @@
         </table></div>
         <pre tabindex="0" aria-label="Command"><code>uv run putright serve --pages my-service --answers past-answers.csv --look-every 6</code></pre>
       </div>
-      <div><p><b>“person” and “open” are optional.</b> They decide who is told: somebody whose conversation is still open, or who was answered in the last 30 days, gets a message. For the others only the stored answer changes.</p><p>With “--look-every 6” it reads your pages every six hours.</p></div>
+      <div><p><b>“person” and “open” may be missing.</b> They decide who is told: somebody whose conversation is still open, or who asked in the last 30 days. If nobody says whether a conversation is open, only the 30 days count.</p><p>With “--look-every 6” it reads your pages every six hours.</p><p>We tested the exports of Zendesk, GitHub and Slack with files built from their public descriptions, not with real ones.</p></div>
     </div>
     <div class="galley">
       <div>
-        <h2>3. Let the bot report new answers</h2>
-        <p>One call after each answer it gives. From then on Putright watches over that answer.</p>
-        <pre tabindex="0" aria-label="Code"><code>putright.post("/api/answers", json=[{
+        <h2>First call: report each new answer</h2>
+        <p>From then on Putright watches over it.</p>
+        <pre tabindex="0" aria-label="Code"><code>putright = httpx.Client(base_url="http://127.0.0.1:8017", headers={"x-bot-key": KEY})
+
+putright.post("/api/answers", json=[{
     "person": "user-42",
     "question": "How many images can I pull with a free account?",
     "answer": "Signed in with a free account, you can pull 40 images per hour.",
+    "open": True,
 }])</code></pre>
       </div>
-      <div><p><code>putright serve</code> prints a key for the bot. With it the bot can report and collect, but not approve.</p></div>
+      <div><p><code>putright serve</code> prints the key of the bot. With it the bot can report and collect, but not approve.</p><p>When the conversation is over, report the same answer once more with “open” set to false.</p></div>
     </div>
     <div class="galley">
       <div>
-        <h2>4. Collect what you approved</h2>
-        <p>A second call, every few minutes. Or download the same list from the desk as a CSV file.</p>
-        <pre tabindex="0" aria-label="Code"><code>for change in putright.get("/api/corrections", params={"after": last}).json():
+        <h2>Second and third call: collect, and ask just before sending</h2>
+        <p>Every few minutes, the bot asks for what was approved since the last time.</p>
+        <pre tabindex="0" aria-label="Code"><code>def mine(number):
+    reply = putright.post("/api/sent", json={"numbers": [number], "channel": "chat"})
+    return number in reply.json()["yours"]
+
+for change in putright.get("/api/corrections", params={"after": last}).json():
     replace(change["question"], change["old_answer"], change["new_answer"])
-    if change["send"]:
+    if change["send"] and mine(change["number"]):
         send(change["person"], change["message"])
     last = change["number"]</code></pre>
       </div>
-      <div><p><b>Nobody is written to twice.</b> Every correction has a number, and your bot asks for the ones after the last it took. Only those with “send” go to a person. The others correct what your bot says from now on. One that was replaced or taken back since is left out.</p><p>The CSV file always holds the whole list. Skip the rows with a date under “collected”.</p><p><a href="https://github.com/Junaid2-7777/putright/blob/main/examples/your_bot.py">The whole example</a> is 44 lines.</p></div>
+      <div><p><b>“send” is false for most changes.</b> They correct what your bot says from now on, and nobody is written to.</p><p><b>“new_answer” is empty</b> if the old answer was taken back. Then the bot has no answer to this question, and a person should give one.</p><p><b>Nobody gets a letter twice,</b> also if your helpdesk sends some of them from the CSV file of the desk. And a letter is not sent if the page has changed again since you collected it.</p><p><a href="https://github.com/Junaid2-7777/putright/blob/main/examples/your_bot.py">The whole example</a> also gives a letter back if sending fails.</p></div>
+    </div>
+    <div class="galley">
+      <div>
+        <h2>Hear about it when a person is needed</h2>
+        <p>Set an address, and it gets three numbers as soon as one of them grows. No question and no name is in it.</p>
+        <pre tabindex="0" aria-label="Setting and what arrives"><code>PUTRIGHT_WEBHOOK=https://example.com/hook
+
+{"decisions": 2, "questions": 0, "unreadable_pages": 0}</code></pre>
+      </div>
+      <div><p>If a customer tells your bot that a correction is not right, the bot can pass it on with POST /api/objections. It waits on the desk, and nothing changes until a person decides.</p></div>
     </div>
   </section>
   <section class="last">
-    <h2>Where your data goes</h2>
-    <p>Putright keeps its files on the computer it runs on. Questions, answers, new messages and lines of your pages also go to the AI provider that you set and, if you set its keys, to Future AGI. Nothing is masked before that.</p>
-    <p>The judges of Future AGI Hacks may run it as it is, and everybody may read the code and learn from it.</p>
-    <p class="act"><a class="button" href="/desk">Try it on the recorded run</a></p>
+    <h2>What leaves your computer</h2>
+    <p>Putright keeps its files on the computer it runs on. Questions, answers, new messages and lines of your pages go to the AI provider you choose and, if you set its keys, to Future AGI.</p>
+    <dl class="words">
+      <dt>Hidden first</dt><dd>E-mail addresses, phone numbers, cards, bank accounts, order and ID numbers, and keys. The model sees a word such as [email], and the letter gets the real value back.</dd>
+      <dt>Not hidden</dt><dd>Names, streets, illnesses, and a short number with no word before it that says what it is. The mask goes by the form of a value, not by its meaning.</dd>
+      <dt>Deleted on request</dt><dd><code>uv run putright forget user-42 --pages my-service</code> removes everything about one person from the files of Putright. What went to the AI provider or to Future AGI has to be deleted there.</dd>
+      <dt>Language</dt><dd>English only. An answer or a page in another language is left to a person.</dd>
+      <dt>Licence</dt><dd>The judges of Future AGI Hacks may run it as it is, and everybody may read the code. For your own service you need our permission: <a href="https://github.com/Junaid2-7777/putright/blob/main/LICENSE">read the licence</a>.</dd>
+    </dl>
+    <p class="act"><a class="button" href="/desk">Open the desk</a></p>
   </section>
 </main>
 <!--foot-->
+<script>
+// A program that runs for a real bot shows its desk only to the operator, and then there is nothing to open here
+if (![...document.querySelector('nav').querySelectorAll('a')].some(a => a.getAttribute('href') === '/desk')) document.querySelector('.act').remove()
+</script>
 </body>
 </html>

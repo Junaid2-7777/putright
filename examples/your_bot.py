@@ -1,4 +1,4 @@
-"""Connect a bot you already have. It makes two calls: one after each answer it gives, one to collect what an operator approved.
+"""Connect a bot you already have. It makes three calls: one after each answer it gives, one to collect what a person approved, and one just before it sends a letter.
 
     PUTRIGHT_BOT_KEY=... uv run python examples/your_bot.py        `uv run putright serve` prints the key when it starts
 """
