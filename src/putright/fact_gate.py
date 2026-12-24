@@ -1221,6 +1221,8 @@ def written_day(written: tuple[str, str, str], today: date) -> date | None:
 def _amounts(text: str, claim: Claim) -> tuple[list[float], bool]:
     """The amounts in a cell of the same kind as the claim's, in one base unit, and whether the cell says "unlimited" of them."""
     units, table = NAMES.get().units, next((t for t in (SECONDS, KILOBYTES) if claim.unit in t), {claim.unit: 1})
+    if table is SECONDS and len(re.findall(r"\d+(?:\.\d+)?", text)) == 1:  # with no other number, "within 14 days" is a deadline and not a rate
+        text = re.sub(r"\bwithin (?=\d)", "", text, flags=re.I)
     bare, there = RATE.sub(" ", text), []
     for unit in table:
         there += [float(m[0]) * table[unit] for m in re.finditer(rf"(?<![\w.])\d+(?:\.\d+)?(?=[ -]?(?:{units[unit]})\b)", bare, re.I)]

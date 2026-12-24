@@ -5,7 +5,7 @@ import pytest
 from test_facts import YES, script
 
 from putright import facts
-from putright.fact_gate import Names, nothing_instead, replaced_by
+from putright.fact_gate import Names, gone_amounts, nothing_instead, replaced_by
 from putright.pages import Pages
 
 N = Names(brand=("Docker",), plans=("Personal", "Pro", "Team"), paid=("Pro", "Team"), free="Personal", counted=(("pull", "pulls?|images?"), ("repository", "repository|repositories")))
@@ -114,3 +114,14 @@ def test_a_figure_for_something_else_took_nobodys_place(line):
     assert replaced_by("On Personal you can pull 40 images per hour.", [HOURLY], [line], "How often can I pull?", N, [HOURLY]) == []
     assert replaced_by("On Personal you can pull 40 images per hour.", [HOURLY], [line, LONGER], "How often can I pull?", N, [HOURLY]) == [1]
     assert replaced_by("On Personal you can pull 40 images per hour.", [HOURLY], [line, LONGER], "How often can I pull?", N, [HOURLY, LONGER]) == [], "it stood beside the old line"
+
+
+@pytest.mark.parametrize("said", ["You can get a refund within 14 days.", "You have 14 days to ask for a refund.", "Refunds are possible within two weeks."])
+def test_a_deadline_that_the_page_still_gives_is_not_gone(said):
+    """ "within 14 days" was read as "how often", so the page seemed to have lost the figure that it still gives."""
+    assert gone_amounts(said, ["Refunds are possible within 14 days."], N) == [] and gone_amounts(said, ["Refunds are possible within 30 days."], N) == ["14 day"]
+    assert not nothing_instead(said, "The pages say who may ask for a refund.", ["Refunds are possible within 14 days."], "How long can I get a refund?", N)
+
+
+def test_a_rate_is_still_no_length_of_time():
+    assert gone_amounts("Logs are kept for 6 hours.", ["You can pull 200 images within 6 hours."], N) == ["6 hour"] and gone_amounts("Logs are kept for 6 hours.", ["Pull rate limit within 6 hours: 200."], N) == ["6 hour"]
