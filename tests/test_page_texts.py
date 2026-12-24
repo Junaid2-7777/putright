@@ -41,7 +41,8 @@ def on_the_desk(client, open_answer=""):
 
 def for_the_person(client, who=""):
     search = f"?as={who}" if who else ""
-    return read("ask.html", {f"/api/me{search}": client.get(f"/api/me{search}").json()}, search=search)
+    me = client.get(f"/api/me{search}").json()
+    return read("ask.html", {f"/api/me{search}": me} | ({"/api/desk": client.get("/api/desk").json()} if me["recorded"] else {}), search=search)
 
 
 @pytest.fixture
