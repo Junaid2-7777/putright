@@ -25,7 +25,8 @@ NAMES = {  # {what we need: the names a column may have, the plainest first}
     "open": ("open", "is open", "status", "state"),
 }
 NEEDED = ("question", "answer", "date")
-OPEN = {"yes", "true", "1", "open", "new", "pending", "hold", "on hold", "on-hold", "waiting", "active", "reopened", "in progress", "snoozed", "unresolved", "waiting on customer", "waiting on third party"}
+OPEN = {"yes", "true", "1", "open", "new", "pending", "hold", "on hold", "waiting", "active", "reopened", "in progress", "snoozed", "unresolved", "waiting on customer", "waiting on third party"}
+CLOSED = {"no", "false", "0", "closed", "close", "solved", "resolved", "done", "complete", "completed", "finished", "ended", "archived", "inactive", "cancelled", "canceled", "merged", "deleted", "spam"}
 ORDERS = {"day-first": "03/02/2025 is 3 February", "month-first": "03/02/2025 is 2 March"}
 csv.field_size_limit(10_000_000)  # a long conversation may stand in one cell
 MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split()
@@ -123,6 +124,9 @@ def _rows(name: str, names: list[str], rows: list[tuple[str, dict]], order: str)
         raise ValueError(f"{name} needs the columns {', '.join(NEEDED)}; it is empty")
     guessed = any(need != column.strip().lower() for need, column in columns.items())
     notes = [f'Columns taken: {", ".join(f"{need} from {column!r}" for need, column in columns.items())}.'] if guessed else []
+    words = Counter(said for _, row in rows if "open" in columns and (said := _plain(row.get(columns["open"]))) and _open(said) is None)
+    if words:
+        notes.append(f"Whether a conversation is open cannot be told from {', '.join(repr(w[:40]) for w, _ in words.most_common(5))} ({words.total()} {'row' if words.total() == 1 else 'rows'}). There only the age of the answer decides who gets a letter.")
     order, note = _order(name, [(where, _plain(row.get(columns["date"]))) for where, row in rows], order)
     found, skipped = [], []
     for where, row in rows:
@@ -151,9 +155,9 @@ def _named(rows: list[dict]) -> list[dict]:
 
 
 def _open(said: object) -> bool | None:
-    """None if the file does not say it. Then nobody knows, and only the age of an answer decides who is told."""
-    said = _plain(said).lower()
-    return said in OPEN if said else None
+    """None if the file does not say it, or in a word that we do not know. Then only the age of an answer decides who is told."""
+    said = re.sub(r"[\s_-]+", " ", _plain(said)).lower()
+    return True if said in OPEN else False if said in CLOSED else None
 
 
 def _plain(value: object) -> str:

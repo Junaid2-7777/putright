@@ -93,6 +93,13 @@ def test_a_file_may_leave_the_column_out_or_empty(tmp_path):
     assert [r["open"] for r in read(file)] == [None, True, False]
 
 
+def test_a_word_for_the_state_that_nobody_knows_is_named_and_not_taken_for_closed(tmp_path):
+    file = tmp_path / "a.csv"
+    file.write_text("question,answer,date,status\nHow many?,Five a day.,2026-01-06,Awaiting reply\nHow much?,Six a day.,2026-01-06,in_progress\nHow long?,A day at most.,2026-01-06,Resolved\n", encoding="utf-8")
+    found = read(file)
+    assert [r["open"] for r in found] == [None, True, False] and any("'Awaiting reply' (1 row)" in note for note in found.told())
+
+
 def test_a_file_that_says_so_later_closes_the_conversation(desk, tmp_path):  # noqa: F811
     file = tmp_path / "past.csv"
     for word, expected in (("yes", TELL), ("no", QUIET)):
