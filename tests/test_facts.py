@@ -377,8 +377,11 @@ def test_a_line_from_a_page_without_a_name_starts_with_its_heading():
     assert facts.quoted([{"page": "", "under": "Pulls", "text": "Ten."}, {"page": "", "under": "", "text": "Two."}]) == "> Pulls: Ten.\n>\n> Two."
 
 
-def script(monkeypatch, *calls, marks=None):
-    """The page agent replies with these calls, in order, and the last one repeats. The second model gives these marks, or in order if it is a list."""
+YES = Marks(supported=True, answers_it=True)
+
+
+def script(monkeypatch, *calls, marks=YES):
+    """The page agent replies with these calls, in order, and the last one repeats. The second model gives these marks, or in order if it is a list, and says nothing after the last one."""
     asked = []
 
     def respond(messages, info):
@@ -389,8 +392,9 @@ def script(monkeypatch, *calls, marks=None):
         return ModelResponse(parts=[ToolCallPart(name, arguments)])
 
     async def second(*_):
-        return marks.pop(0) if isinstance(marks, list) else marks
+        return (marks.pop(0) if marks else None) if isinstance(marks, list) else marks
 
+    monkeypatch.setattr(facts, "PAUSE", 0)
     monkeypatch.setattr(facts, "model", lambda _="": FunctionModel(respond))
     monkeypatch.setattr(facts, "mark", second)
     return asked

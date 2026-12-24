@@ -6,6 +6,7 @@ whose statement is gone goes back to the agent.
 """
 from __future__ import annotations
 
+import asyncio
 import math
 import re
 import time
@@ -267,6 +268,17 @@ async def mark(question: str, answer: str, pages: Pages, because: list[int]) -> 
     return await _ask("check the answer against the page", MARKING, f"{meaning(pages)}\n\n<question>\n{question[:2000]}\n</question>\n\n<answer>\n{answer}\n</answer>\n\n<statements>\n{shown(pages, because)}\n</statements>\n\n<other_lines>\n{shown(pages, near)}\n</other_lines>", Marks, "")
 
 
+PAUSE = 2.0  # seconds before a second model that said nothing is asked once more
+
+
+async def second_look(question: str, answer: str, pages: Pages, because: list[int]) -> Marks | None:
+    """What the second model says. If it says nothing, it is asked once more after a short pause. None after that is not a yes: the caller must not let the answer leave."""
+    if found := await mark(question, answer, pages, because):
+        return found
+    await asyncio.sleep(PAUSE)
+    return await mark(question, answer, pages, because)
+
+
 async def state(question: str, pages: Pages, watch: Callable[[dict], None] | None = None, old: str = "", old_lines: list[dict] = (), note: str = "", was_wrong: bool = False, only_part: bool = False, before: Pages | None = None, lessons: tuple[str, ...] = ()) -> Said:
     """Answer from the pages, or say that they do not settle it. With old, correct an answer that stood on statements that are gone.
     only_part: old is the part of a longer answer that the pages speak of. The rest was advice, and nobody corrects it here. before: the pages that held those statements.
@@ -303,18 +315,19 @@ async def state(question: str, pages: Pages, watch: Callable[[dict], None] | Non
             settled = not result.off_topic and not disputed  # two lines that disagree are for a person to settle
             break
         gone = gone_amounts(old, [str(s) for s in pages.statements()], pages.names) if replaced and DROPPED.search(result.answer) else []
-        marks = await mark(asked + (UNSEEN.format(" and ".join(gone)) if gone else ""), result.answer, pages, result.because)
-        if objection and not marks:  # no reply is not a yes, so the objection still stands
-            result = CannotSay(off_topic=False, reason=f"A second model objected, and gave no opinion on the next try: {objection}")
+        marks = await second_look(asked + (UNSEEN.format(" and ".join(gone)) if gone else ""), result.answer, pages, result.because)
+        if not marks:  # no reply is not a yes. After an objection it still stands, and without one nobody has read the answer for its meaning
+            case.note("second model", "it gave no reply, twice, so this answer was not checked", False)
+            result = CannotSay(off_topic=False, reason=f"A second model objected, and gave no opinion on the next try: {objection}" if objection else f'The second model gave no reply, twice, so nobody checked this answer and it was not sent: "{result.answer[:300]}"')
             break
-        if marks and (disputed := marks.contradiction.strip()):
+        if disputed := marks.contradiction.strip():
             if not left:
                 result = CannotSay(off_topic=False, reason=f"The pages disagree with each other: {disputed}")
                 break
             objection = disputed
             history, prompt = run.all_messages(), f"Another reader sees lines that disagree: {disputed}\nIf that is about something the person did not ask, leave it out of the answer. If it is about what they asked, return CannotSay and name both lines."
             continue
-        if not marks or (marks.supported and marks.answers_it):
+        if marks.supported and marks.answers_it:
             break
         if not left:
             result = CannotSay(off_topic=False, reason=f"A second model does not find the answer supported: {marks.problem}")
