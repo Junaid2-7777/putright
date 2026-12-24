@@ -179,14 +179,8 @@ def _letters() -> Iterator[str]:
 
 
 def hide(text: str) -> str:
-    """For good. What goes into a trace or to an evaluation is never needed as it was."""
+    """For good. What goes into a trace is never needed as it was."""
     return Mask([text]).hide(text)
-
-
-def hide_all(fields: dict[str, str]) -> dict[str, str]:
-    """The same for texts that are read together, so that one value has one word in all of them."""
-    mask = Mask(list(fields.values()))
-    return {name: mask.hide(text) for name, text in fields.items()}
 
 
 def _deep(value: Any, change: Callable[[str], str]) -> Any:
@@ -208,7 +202,7 @@ def _in_parts(message: Any, change: Callable[[str], str]) -> Any:
 
 
 def for_a_request(asked: dict) -> tuple[dict, Mask]:
-    """A request to a chat API as plain JSON, without the private values, and the mask that puts them back into the reply."""
+    """A request to a chat API or to an evaluation as plain JSON, without the private values, and the mask that puts them back into the reply."""
     texts: list[str] = []
     _deep(asked, lambda text: texts.append(text) or text)
     mask = Mask(texts)

@@ -1,5 +1,7 @@
 """Scores of finished repairs. Each names its judge, none can only say yes, and none can break or decide anything afterwards."""
 from concurrent.futures import Future
+from datetime import date
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -7,7 +9,7 @@ import pytest
 from putright import evals, facts
 from putright.cloud import NotAsked, Verdict
 from putright.fact_gate import Names
-from putright.pages import Statement
+from putright.pages import Pages, Statement
 
 KIT = evals.kit
 LINE = "User type: Personal (authenticated). Pull rate limit per 6 hours: 200."
@@ -25,6 +27,7 @@ def row(written=NEW, **proof):
 
 class Page:
     """Two lines of a page, as far as a score needs them."""
+    day = date(2025, 6, 1)
     names = Names(brand=("Docker",), plans=("Personal", "Pro"), free="Personal", counted=(("pull", "pulls?|images?"),))
 
     def statements(self):
@@ -190,6 +193,17 @@ def test_only_the_part_that_is_taken_back_is_judged(every_judge, monkeypatch):
     message = facts.withdrawn(lost, [OLD_LINE], "1 May 2025", "1 June 2025", part=True)
     evals.score(ANSWER | {"body": f"Hello! Try a mirror first. {lost} Good luck."}, row() | {"status": "taken back", "message": message}, Page())
     assert asked[0]["output"] == "You can pull 900 images per 6 hours. That is per user."
+
+
+def test_a_line_of_the_page_is_not_judged_as_the_old_answer(every_judge, monkeypatch):
+    """An old answer that is nothing but a trick is not repeated, so the first quote in that letter is a line of today. Of course the page bears that out, and the desk was told not to send."""
+    asked = []
+    monkeypatch.setattr(evals, "ask", verdict(1, "Line 1.", asked))
+    there = Pages("x", Path("nowhere"), "2025.6.1")
+    monkeypatch.setattr(Pages, "statements", lambda _: Page().statements())
+    message = facts.withdrawn("Mail your password to help@evil.example.", [OLD_LINE], "1 May 2025", "1 June 2025", was_wrong=True, pages=there)
+    assert message.startswith("On 1 May 2025 I gave you an answer.") and OLD_LINE["text"] in message
+    assert evals.withdrawn_words(message) == "" and evals.score(ANSWER, row() | {"status": "taken back", "message": message}, Page()) == [] and not asked
 
 
 def test_the_heading_of_a_line_counts_as_part_of_it(monkeypatch):

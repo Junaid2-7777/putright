@@ -7,12 +7,12 @@ from __future__ import annotations
 
 import os
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 
 import httpx
 
-from .mask import hide_all
+from .mask import for_a_request
 
 MODEL, PASS = "turing_flash", 0.7
 TAKES = {"groundedness": ("input", "output", "context"), "context_adherence": ("output", "context"), "detect_hallucination": ("input", "output", "context"), "context_relevance": ("input", "context")}  # it refuses a field too many
@@ -51,7 +51,8 @@ def ask(name: str, limit: float = 20, **given: str) -> Verdict:
     if resting():
         raise NotAsked(_rest["why"])
     base = (os.getenv("FI_BASE_URL") or "https://api.futureagi.com").rstrip("/")
-    body = {"eval_name": name, "model": MODEL, "inputs": hide_all({field: given[field] for field in TAKES[name]})}  # nobody's address or number leaves this computer
+    inputs, mask = for_a_request({field: given[field] for field in TAKES[name]})  # nobody's address or number leaves this computer
+    body = {"eval_name": name, "model": MODEL, "inputs": inputs}
     try:
         reply = _post(f"{base}/sdk/api/v1/new-eval/", body, {"X-Api-Key": os.environ["FI_API_KEY"], "X-Secret-Key": os.environ["FI_SECRET_KEY"]}, limit)
     except httpx.TimeoutException:
@@ -66,7 +67,8 @@ def ask(name: str, limit: float = 20, **given: str) -> Verdict:
         raise _pause(_wait(reply), "the limit of the plan is reached")
     if reply.status_code != 200:
         raise NotAsked(f"it answered with the error {reply.status_code}")
-    return _read(reply)
+    verdict = _read(reply)
+    return replace(verdict, why=mask.show(verdict.why))  # the desk and the agent read the values again, and not the words that stood for them
 
 
 def _post(address: str, body: dict, keys: dict[str, str], limit: float) -> httpx.Response:

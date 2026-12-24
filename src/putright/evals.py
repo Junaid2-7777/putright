@@ -21,15 +21,14 @@ import warnings
 from collections.abc import Callable
 from concurrent.futures import Future
 from concurrent.futures import TimeoutError as TooSlow
-from dataclasses import astuple
 from functools import cache
 from importlib.util import find_spec
 from typing import Any
 
 from .cloud import PASS, NotAsked, Verdict, ask, missing_keys
 from .fact_gate import Names, loose
-from .facts import answer_in, closest, meaning, shown
-from .letters import TOLD
+from .facts import answer_in, closest, cut_short, in_the_open, meaning, shown
+from .letters import NOT_ANY_MORE, TOLD
 from .pages import Pages, Statement
 from .tracing import span
 
@@ -152,7 +151,7 @@ def objection(question: str, answer: str, lines: str | list[str], note: Callable
         note("cloud check", f"Future AGI's {name} finds the answer in the lines of the page", True)
         return ""
     note("cloud check", f"Future AGI's {name} objects: {verdict.why}", False)
-    return f"Future AGI's {name} does not find it in the lines of the page: {verdict.why[:600] or 'it gave no reason'}"
+    return f"Future AGI's {name} does not find it in the lines of the page: {cut_short(verdict.why, 600) or 'it gave no reason'}"
 
 
 async def stopped(question: str, answer: str, because: list[int], pages: Pages, note: Callable[..., None], standing: str = "", known: str = "") -> str:
@@ -162,9 +161,12 @@ async def stopped(question: str, answer: str, because: list[int], pages: Pages, 
 
 def withdrawn_words(message: str) -> str:
     """What a message takes back: the answer as the person last read it, or the one part of it that is lost, without the lines and the frame around it.
-    Those old lines are not on the page any more, so with them every answer would seem rightly taken back. Older letters show it as a quote."""
+    Those old lines are not on the page any more, so with them every answer would seem rightly taken back. Older letters show it as a quote.
+    Nothing if the letter could not repeat the old answer: then its first quote is a line of the page of today."""
     if told := TOLD.search(message):
         return told[1].replace("…", " ").strip()  # a mark says that words were left out
+    if NOT_ANY_MORE in message.split("\n\n")[0]:
+        return ""
     quoted = next((p for p in message.split("\n\n") if p.startswith(">")), "")
     return "\n".join(line.removeprefix(">").strip() for line in quoted.splitlines()).strip()
 
@@ -172,7 +174,8 @@ def withdrawn_words(message: str) -> str:
 def gone(question: str, old: str, pages: Pages) -> tuple[float, str]:
     """Was an answer rightly taken back? Not if Future AGI's groundedness finds it on the page of today. A person should look then, before the message leaves."""
     found = grounded(question, old, nearby(question, old, pages))
-    return float(not found.passed), found.why if not found.passed else f"Future AGI finds the old answer on the page of today, so look before you send this. {found.why}"
+    why = in_the_open(found.why, pages)
+    return float(not found.passed), why if not found.passed else f"Future AGI finds the old answer on the page of today, so look before you send this. {why}"
 
 
 def score(answer: dict, row: dict, pages: Pages | None = None) -> list[dict]:
@@ -190,9 +193,8 @@ def score(answer: dict, row: dict, pages: Pages | None = None) -> list[dict]:
         written = said[1] if len(said) > 1 else said[0]
     context, asked = "\n".join(lines), []
     if lines and pages and not missing_keys():
-        here = {(line["under"], line["text"]) for line in proof["lines"]}
-        context = material(question, written, [i for i, s in enumerate(pages.statements()) if (s.under, s.text) in here], pages)
-        asked.append(("groundedness", CLOUD, lambda: astuple(grounded(question, written, context))[:2]))
+        context = material(question, written, _numbers(proof["lines"], pages), pages)
+        asked.append(("groundedness", CLOUD, lambda: _in_words(grounded(question, written, context), pages)))
     if lines and reads():
         asked.append(("faithfulness", KIT, lambda: faithful(question, written, lines)))
     if lines and proof.get("still_true") and not proof.get("tokens"):  # an old answer that stays, on other lines. Only its amounts were compared, so here the gate reads all of it
@@ -200,6 +202,19 @@ def score(answer: dict, row: dict, pages: Pages | None = None) -> list[dict]:
     if row["method"] == "agent" and not lines:
         asked.append(("second_opinion", OURS, lambda: opinion(proof)))
     return _scores(answer, asked, question=question, answer=written, proof="\n".join(lines) or row["code"], context=context, proven_by="the page" if lines else "the code")
+
+
+def _numbers(lines: list[dict], pages: Pages) -> list[int]:
+    """Where these lines stand on the pages of today. Two pages may hold the same line, and the answer named one of them."""
+    every, named = pages.statements(), {(x["page"], x["under"], x["text"]) for x in lines}
+    there = [i for i, s in enumerate(every) if (s.page, s.under, s.text) in named]
+    renamed = {line[1:] for line in named} - {(every[i].under, every[i].text) for i in there}  # the page has another name since
+    return [*there, *(i for i, s in enumerate(every) if (s.under, s.text) in renamed)]
+
+
+def _in_words(verdict: Verdict, pages: Pages) -> tuple[float, str]:
+    """It was given the lines with their numbers. The person at the desk sees none."""
+    return verdict.score, in_the_open(verdict.why, pages)
 
 
 def _scores(case: dict, asked: list[tuple[str, str, Callable]], /, **fields: str) -> list[dict]:
@@ -218,4 +233,4 @@ def _judged(name: str, by: str, judge: Callable[[], tuple[float, str]]) -> dict 
     except Exception as problem:  # one judge that fails costs only its own score
         logging.getLogger("putright").warning("%s could not be scored: %s", name, problem)
         return None
-    return {"name": name, "metric": name, "by": by, "score": round(points, 2), "why": why[:300]}
+    return {"name": name, "metric": name, "by": by, "score": round(points, 2), "why": cut_short(why, 300)}

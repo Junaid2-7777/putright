@@ -10,10 +10,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
 
 import pytest
+from pydantic_ai.messages import ModelResponse, ToolCallPart
+from pydantic_ai.models.function import FunctionModel
 from test_facts import FREE, Marks, pages, script  # noqa: F401  (the page and the stand-in for the page agent)
 
-from putright import cloud, evals, facts
+from putright import cloud, evals, facts, levels
 from putright.facts import state
+from putright.pages import Pages
 
 GIVEN = {"input": "How many pulls are free?", "output": FREE["answer"], "context": "Plan: Free. Pulls per hour: 40."}
 
@@ -220,7 +223,7 @@ def test_a_verdict_is_paid_for_once(monkeypatch, pages, theirs):  # noqa: F811
     said = answered(monkeypatch, pages, ("stated", FREE))
     done = {"status": "repaired", "method": "agent", "code": "", "message": facts.told(said.result.answer, said.lines, "1 June 2025"), "proof": {"tokens": 1, "lines": said.lines, "marks": said.marks.model_dump()}}
     scores = {s["name"]: s for s in evals.score({"id": "a", "question": "How many pulls are free?"}, done, pages[0])}
-    assert scores["groundedness"]["score"] == 1 and scores["groundedness"]["why"] == "Line 1 says so." and len(theirs.asked) == 1
+    assert scores["groundedness"]["score"] == 1 and scores["groundedness"]["why"] == "A line on the page of 1 May 2025 says so." and len(theirs.asked) == 1
     evals.score({"id": "a", "question": "How many pulls are free?"}, done, pages[1])
     assert len(theirs.asked) == 2, "another version of the page is another question"
 
@@ -281,3 +284,58 @@ def test_an_objection_that_stands_is_not_called_no_part(monkeypatch, pages, thei
     theirs.replies[:] = [says("Failed", "The page says 40."), (500, {}, {})]
     said = answered(monkeypatch, pages, ("stated", FREE), ("stated", FREE | {"answer": "On the Free plan you get 40 pulls per hour."}))
     assert cloud_steps(said)[-1] == ("Future AGI gave no verdict on this try, so its objection to the last one stands: it answered with the error 500", False)
+
+
+def test_its_objection_is_not_put_into_the_mouth_of_the_second_model(monkeypatch, pages, theirs):  # noqa: F811
+    """The desk read "The second model remarked: Future AGI's groundedness does not find it", and the second model had said yes."""
+    theirs.replies[:] = [says("Failed", "The page says 40.")]
+    said = answered(monkeypatch, pages, ("stated", FREE))
+    assert said.result.reason.startswith("Future AGI's groundedness") and (said.marks.supported, said.marks.problem) == (True, "")
+    assert not levels.flags({"marks": said.marks.model_dump()}, {})
+
+
+def test_the_numbers_of_the_lines_stay_with_the_models(monkeypatch, pages, theirs):  # noqa: F811
+    """It is given the lines with their numbers, and names them. The desk shows its words in the steps and beside the score, and no number of a line anywhere."""
+    theirs.replies[:] = [says("Failed", "Line [1] says 40, and [2] is about Pro.")]
+    heard = []
+    script(monkeypatch)
+    monkeypatch.setattr(facts, "model", lambda _="": FunctionModel(lambda messages, info: heard.append(str(messages[-1])) or ModelResponse(parts=[ToolCallPart("stated", FREE)])))
+    said = asyncio.run(state("How many pulls are free?", pages[0]))
+    here = "A line on the page of 1 May 2025 says 40, and a line on the page of 1 May 2025 is about Pro."
+    assert "Line [1] says 40" in heard[-1], "the agent looks them up by number"
+    assert here in said.result.reason and cloud_steps(said)[-1] == (f"Future AGI's groundedness objects: {here}", False)
+    done = {"status": "repaired", "method": "agent", "code": "", "message": facts.told(FREE["answer"], LINES, "1 May 2025"), "proof": {"tokens": 1, "lines": LINES}}
+    assert [s["why"] for s in evals.score({"id": "a", "question": "How many pulls are free?"}, done, pages[0])] == [here]
+
+
+LINES = [{"page": "Limits", "under": "Pulls", "text": "Plan: Free. Pulls per hour: 40. Private repositories: Up to 1."}]
+
+
+def test_a_reason_about_a_private_value_comes_back_with_the_value(theirs):
+    """It never sees the address, so it writes [email]. The agent took that for a word of the customer, and could write it into the answer."""
+    theirs.replies[:] = [says("Failed", "The lines do not say that a letter goes to [email].")]
+    said = cloud.ask("groundedness", input="Do you write to ann@example.org?", output="Yes, we write to ann@example.org.", context="We write to nobody.")
+    assert "example.org" not in json.dumps(theirs.asked[0].body) and said.why == "The lines do not say that a letter goes to ann@example.org."
+
+
+def test_a_long_reason_is_not_cut_inside_a_word(theirs):
+    theirs.replies[:] = [says("Failed", "Unsupported claims. " * 60)]
+    why = evals.objection("q", "a", "[0] one")
+    assert why.endswith((" Unsupported …", " claims. …")) and len(why) < 700
+
+
+def test_a_line_that_stands_on_two_pages_costs_no_second_verdict(monkeypatch, tmp_path, theirs):
+    """The answer named one of the two. Its score was asked for with both, which is another question and was paid for again."""
+    for name in ("prices", "limits"):
+        (tmp_path / "2025.5.1").mkdir(exist_ok=True)
+        (tmp_path / "2025.5.1" / f"{name}.md").write_text(f"---\ntitle: {name}\n---\n## Plans\n\nThe Free plan allows 10 exports per day.\n\nMore about {name} and exports.\n", encoding="utf-8")
+    both, answer = Pages("x", tmp_path, "2025.5.1"), "The Free plan allows 10 exports per day."
+    [first, second] = [i for i, s in enumerate(both.statements()) if s.text == answer]
+    script(monkeypatch, ("search", {"words": "exports"}), ("stated", {"answer": answer, "because": [second]}), marks=Marks(supported=True, answers_it=True))
+    said = asyncio.run(state("How many exports are free?", both))
+    done = {"status": "repaired", "method": "agent", "code": "", "message": facts.told(answer, said.lines, "1 May 2025"), "proof": {"tokens": 1, "lines": said.lines}}
+    [score] = evals.score({"id": "a", "question": "How many exports are free?"}, done, both)
+    assert score["score"] == 1 and len(theirs.asked) == 1
+    done["proof"]["lines"] = [said.lines[0] | {"page": "a name it had before"}]
+    evals.score({"id": "a", "question": "How many exports are free?"}, done, both)
+    assert "names:\n[" in theirs.asked[-1].body["inputs"]["context"], "a page with a new name still holds the line"

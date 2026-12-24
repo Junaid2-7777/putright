@@ -189,6 +189,7 @@ class Asked:
     instead: str = ""  # a line with another figure for the same thing, although the agent says that the pages leave it open
 
     def note(self, step: str, about: str, ok: bool = True) -> None:
+        about = about if step in ("search", "read") else in_the_open(about, self.pages)  # those two are words of the agent and of the page
         entry = {"step": step, "about": about[:300], "ok": ok, "at": round(time.time() - self.began, 1)}
         self.log.append(entry)
         if self.watch:
@@ -354,7 +355,7 @@ def _agent() -> Agent:
             s.score("facts_on_the_page", not wrong, "; ".join(wrong) or "The gate passed.")
         if wrong:
             case.refused += 1
-            case.note("proof", in_the_open("refused: " + "; ".join(wrong), case.pages), False)
+            case.note("proof", "refused: " + "; ".join(wrong), False)
             raise ModelRetry("Refused: " + "; ".join(wrong) + ".")
         case.note("proof", f"every number, unit and name was compared with {len(out.because)} statement{'s' if len(out.because) > 1 else ''} and the question, without an objection")
         return out
@@ -407,10 +408,10 @@ def two_figures(question: str, answer: str, because: list[int], pages: Pages) ->
     other = every[found[0]]
     mine = max((every[i] for i in because), key=lambda s: (bool(numbers(DATE.sub(" ", s.text)) & numbers(DATE.sub(" ", answer))), len(_stems(s.text) & _stems(other.text))))
     where = lambda s: f'the page "{s.page}"' if s.page != other.page or mine.page != other.page else "one line"  # noqa: E731
-    return f'{where(mine)} says "{_cut_short(mine.text)}", and {where(other).replace("one line", "another line")} says "{_cut_short(other.text)}"'
+    return f'{where(mine)} says "{cut_short(mine.text)}", and {where(other).replace("one line", "another line")} says "{cut_short(other.text)}"'
 
 
-def _cut_short(text: str, most: int = 160) -> str:
+def cut_short(text: str, most: int = 160) -> str:
     return text if len(text) <= most else text[:most].rsplit(" ", 1)[0] + " …"
 
 
@@ -488,9 +489,8 @@ async def state(question: str, pages: Pages, watch: Callable[[dict], None] | Non
         passed = marks.supported and marks.answers_it and not marks.problem
         if passed and not (theirs := await stopped(question, result.answer, result.because, pages, case.note, theirs, UNSEEN.format(" and ".join(gone)) if gone else "")):
             break
-        if passed:  # Future AGI's cloud has the last word against an answer, and none for it
-            marks = marks.model_copy(update={"supported": False, "problem": theirs})
-        objection = marks.problem or ("this does not settle what the person asked" if marks.supported else "not every sentence of it follows from the statements")
+        # Future AGI's cloud has the last word against an answer, and none for it. What the second model marked stays its own
+        objection = (theirs if passed else marks.problem) or ("this does not settle what the person asked" if marks.supported else "not every sentence of it follows from the statements")
         if not left:
             why, result = "disputed", CannotSay(off_topic=False, reason=objection if passed else f"A second model still objects to the answer: {objection}")
             break
