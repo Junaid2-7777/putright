@@ -30,4 +30,4 @@ jobs:
           set -o pipefail
           uv run --frozen --group evals pytest -q -rs tests/test_evals.py tests/test_cloud.py | tee result.txt
           ! grep "skipped" result.txt
-      - run: uv run --frozen --group evals pytest -q -rs tests/test_amounts.py tests/test_scoring_scripts.py tests/test_versions.py
+      - run: uv run --frozen --group evals pytest -q -rs tests/test_amounts.py tests/test_scoring_scripts.py tests/test_experiment.py tests/test_versions.py
