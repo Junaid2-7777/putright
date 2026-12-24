@@ -11,7 +11,6 @@ from packaging.version import Version
 
 from .decide import QUIET
 from .edited import moved, signed
-from .fact_gate import numbers
 
 STAYS = "This person said they stay on the old release."  # the same words as in decide.py
 CHANGES = ("body", "release", "status", "check_kind", "check_data", "original_body", "original_release")  # what an approval changes in an answer
@@ -118,10 +117,9 @@ class Store:
             if row["code"] not in text:
                 raise ValueError(f"The wording may be changed, but the {'lines from the page must stay exactly as they were published' if 'lines' in proof else 'code must stay exactly as it was proven'}.")
             if edited and "lines" in proof:
-                if extra := numbers(text) - numbers(row["message"]):
-                    raise ValueError(f"{', '.join(sorted(extra))} stands neither in the checked answer nor in the lines from the page.")
                 if why := moved(row["message"], text):
                     raise ValueError(why)
+            if edited:
                 text, proof["edited"] = signed(text), True
             stood = dict(self.db.execute(f"select {', '.join(CHANGES)} from answers where id=?", (row["answer"],)).fetchone())
             self.db.execute("insert or replace into before_approval values(?,?)", (repair, json.dumps({"answer": stood, "repair": {k: row[k] for k in ("message", "proof", "action", "action_reason")}})))
@@ -157,13 +155,13 @@ class Store:
             self.db.execute("update repairs set approval='waiting', message=?, proof=?, action=?, action_reason=? where id=?", (*(kept["repair"][k] for k in ("message", "proof", "action", "action_reason")), repair))
             self.db.execute("delete from deliveries where repair=?", (repair,))
             self.db.execute("delete from before_approval where repair=?", (repair,))
-            self.db.execute("insert into events(at,kind,answer,text) values(?,?,?,?)", (now(), "undone", row["answer"], "A person took an approval back. Nothing had gone out."))
+            self.db.execute("insert into events(at,kind,answer,text) values(?,?,?,?)", (now(), "undone", row["answer"], "A person took an approval back. No bot and no file had collected it."))
             return True
 
     def wait_again(self, repair: int) -> bool:
-        """After a decline by mistake. Only the last thing that happened to an answer can wait again."""
+        """After a decline by mistake. Only the last thing that happened to an answer can wait again, and a person may have read the answer and called it right since."""
         with self.lock, self.db:
-            return self.db.execute("update repairs set approval='waiting' where id=? and approval='declined' and method!='none' and not exists (select 1 from repairs later where later.answer=repairs.answer and later.id>repairs.id)", (repair,)).rowcount == 1
+            return self.db.execute("update repairs set approval='waiting' where id=? and approval='declined' and method!='none' and not exists (select 1 from repairs later where later.answer=repairs.answer and later.id>repairs.id) and not exists (select 1 from answers a where a.id=repairs.answer and json_extract(a.check_data, '$.by_hand')=(select value from settings where key='release'))", (repair,)).rowcount == 1
 
     def outbox(self) -> list[dict]:
         """Approved corrections for people this program has no page for, as long as they hold. One that a later page broke waits for the next decision, and one that was replaced or taken back is gone.

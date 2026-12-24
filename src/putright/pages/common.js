@@ -159,9 +159,11 @@ function struck(before, after, lines) {
   return marks(before, f => !there.has(f.number) || (f.rate && said.some(s => s.number === f.number && s.rate) && !said.some(s => s.number === f.number && s.rate === f.rate)), 'del')
 }
 const written = (after, before) => { const old = figures(before); return marks(after, f => !old.some(o => o.number === f.number && (!f.rate || !o.rate || o.rate === f.rate)), 'ins') }
-/* The answer inside a message of this program, without the greeting, the note on what changed and the proof */
+/* The answer inside a message of this program, without the greeting, the note on what changed and the proof. The same rules as in edited.py */
+const GREETING = /^(?:Hi|Hello|Hey|Dear|Good (?:morning|afternoon|evening))(?: [A-Z][\w'’-]*){0,3}[.,!]\s*/gm, OPENS = /^On \d{1,2} \w+ \d{4} (?:I|we) gave you /
 function said(message) {
-  const parts = message.split('\n\n'), proof = parts.findIndex(p => p.startsWith('The page, as it stood on ')), head = proof < 0 ? parts : parts.slice(0, proof)
+  const parts = message.replace(GREETING, '').split('\n\n'), proof = parts.findIndex(p => p.startsWith('The page, as it stood on ')), head = proof < 0 ? parts : parts.slice(0, proof)
   const note = head.find(p => /^What (changed|was wrong|differs|is different): /.test(p))
-  return {opens: /^On \d{1,2} \w+ \d{4} I gave you /.test(head[0]) ? head[0] : '', answer: head.filter((p, i) => p !== note && !(i === 0 && /^On \d{1,2} \w+ \d{4} I gave you /.test(p))).join('\n\n'), note: note?.replace(/^What [\w ]+: /, '') || ''}
+  const opens = head.find(p => OPENS.test(p))
+  return {opens: opens || '', answer: head.filter(p => p !== note && p !== opens).join('\n\n'), note: note?.replace(/^What [\w ]+: /, '') || ''}
 }

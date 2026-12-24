@@ -27,7 +27,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, BeforeValidator, Field
 
 from .decide import QUIET, TELL
-from .edited import GREETING
+from .edited import answer as answer_within
 from .engine import (
     Release,
     compare_ahead,
@@ -47,7 +47,7 @@ from .engine import (
 )
 from .evals import material
 from .fact_gate import loose
-from .facts import CannotSay, answer_in, state, told
+from .facts import CannotSay, state, told
 from .lab import LabDown
 from .libraries import LIBRARIES
 from .message import around, careful
@@ -551,7 +551,7 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
         found["check_data"] = json.loads(found["check_data"])
         found["results"] = store.rows("select release,verdict,detail,at from results where answer=? order by id", answer_id)
         now_on = {"now_on": found["release"], "mended": found["original_body"] is not None}
-        found["repairs"] = [r | {"proof": json.loads(r["proof"]), "steps": json.loads(r["steps"]), "blocked": too_late(r | now_on)} for r in store.rows("select r.*, d.seen, d.sent, d.collected from repairs r left join deliveries d on d.repair=r.id where r.answer=? order by r.id", answer_id)]
+        found["repairs"] = [r | {"proof": json.loads(r["proof"]), "steps": json.loads(r["steps"]), "blocked": too_late(r | now_on)} for r in store.rows("select r.*, d.seen, d.sent, d.collected, exists (select 1 from before_approval b where b.repair=r.id) as kept from repairs r left join deliveries d on d.repair=r.id where r.answer=? order by r.id", answer_id)]
         return found
 
     @app.get("/api/trace/{answer_id}", dependencies=[Depends(operator)])
@@ -783,7 +783,7 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
         if body.message and found and about.pages and not recorded and (lines := json.loads(found["proof"]).get("lines")):
             # Words can be wrong without a new figure: another plan, another day. So the gate reads them too, and says only what it did not say before the change.
             asked, names = store.one("select question from answers where id=?", found["answer"])["question"], lab(found["after_release"]).names
-            wrong = [loose(GREETING.sub("", answer_in(text)), [str(Statement(x["page"], x["under"], x["text"])) for x in lines], asked, names) for text in (found["message"], body.message.replace("\r\n", "\n"))]
+            wrong = [loose(answer_within(text), [str(Statement(x["page"], x["under"], x["text"])) for x in lines], asked, names) for text in (found["message"], body.message.replace("\r\n", "\n"))]
             if new := [w for w in wrong[1] if w not in wrong[0]]:
                 raise HTTPException(400, f"The check says about your wording: {'. '.join(new)}.")
         try:
@@ -855,13 +855,16 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
             work["again"].remove(found["answer"])
 
     @app.post("/api/undo/{repair_id}", dependencies=[Depends(operator)])
-    def undo(repair_id: int) -> dict:
-        """Declined or approved by mistake. An approval can be undone until the message was taken along."""
+    async def undo(repair_id: int) -> dict:
+        """Declined or approved by mistake. An approval can be undone until the message was taken along. One for a visitor of our own page is final, because it can be read at once."""
         found = one_repair(repair_id)
+        if found and (work["running"].startswith("Re-testing") or found["answer"] in work["again"] or found["answer"] in reporting):
+            raise HTTPException(409, "This answer is being tested right now. Try again when that is done.")
         if found and found["approval"] == "approved" and not decision(found["answer"]) and store.take_back(repair_id):
             return {"approval": "waiting"}
         if not found or found["approval"] != "declined" or too_late(found | {"approval": "waiting"}) or decision(found["answer"]) or not store.wait_again(repair_id):
             raise HTTPException(409, "This can no longer be undone.")
+        mind_who_stays(found["answer"])  # they may have ticked or cleared the box since
         return {"approval": "waiting"}
 
     @app.post("/api/decline/{repair_id}", dependencies=[Depends(operator)])

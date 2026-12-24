@@ -4,6 +4,7 @@ What the program would answer after each possible decision is worked out here, b
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import shutil
@@ -87,7 +88,8 @@ def export(to: Path, ledger: Path, traces: Path, address: str = "") -> int:
         (data / name).write_text(json.dumps(value, ensure_ascii=False, separators=(",", ":")), encoding="utf-8", newline="\n")
 
     small = {answer: {what: {k: v for k, v in s["answers"][answer].items() if k not in ("detail", "mine")} for what, s in states.items() if answer in s["answers"]} for answer in base["answers"]}
-    put("desk.json", {"desk": base["desk"], "me": base["me"], "order": list(base["answers"]), "states": small, "people": {a["detail"]["person"]: answer for answer, a in base["answers"].items()}, "first": base["first"], "reading": base["reading"], "number": base["number"]})
+    of = hashlib.sha256(json.dumps(states["waiting"]["answers"], sort_keys=True).encode()).hexdigest()[:12]  # decisions belong to one recording
+    put("desk.json", {"of": of, "desk": base["desk"], "me": base["me"], "order": list(base["answers"]), "states": small, "people": {a["detail"]["person"]: answer for answer, a in base["answers"].items()}, "first": base["first"], "reading": base["reading"], "number": base["number"]})
     for answer in base["answers"]:
         put(f"{answer}.json", {what: {k: s["answers"][answer][k] for k in ("detail", "mine")} for what, s in states.items() if answer in s["answers"]})
         put(f"{answer}-trace.json", base["traces"][answer])

@@ -18,12 +18,15 @@ LEDGER, TRACES = ROOT / "data" / "demo.db", ROOT / "data" / "demo-traces.jsonl"
 
 RUN = """
 const fs = require('node:fs'), vm = require('node:vm'), given = JSON.parse(fs.readFileSync(0, 'utf8')), kept = {}
-const page = vm.createContext({console, URLSearchParams, URL, Blob, document: {addEventListener() {}, getElementById() {}, createElement() {}}, localStorage: {getItem: k => kept[k] ?? null, setItem: (k, v) => { kept[k] = v }},
+const storage = given.blocked ? {getItem() { throw new Error('blocked') }, setItem() { throw new Error('blocked') }} : {getItem: k => kept[k] ?? null, setItem: (k, v) => { kept[k] = v }}
+if (given.kept) kept['putright-recording'] = given.kept
+const tab = () => { const page = vm.createContext({console, URLSearchParams, URL, Blob, document: {addEventListener() {}, getElementById() {}, createElement() {}}, localStorage: storage,
   fetch: async url => { const file = given.site + url; return {ok: fs.existsSync(file), json: async () => JSON.parse(fs.readFileSync(file, 'utf8'))} }})
-for (const name of ['common.js', 'recording.js']) vm.runInContext(fs.readFileSync(given.pages + '/' + name, 'utf8'), page)
+for (const name of ['common.js', 'recording.js']) vm.runInContext(fs.readFileSync(given.pages + '/' + name, 'utf8'), page); return page }
+const tabs = [tab(), tab()]
 ;(async () => {
   const out = []
-  for (const [url, body] of given.calls) out.push(await vm.runInContext('call', page)(url, body === null ? undefined : {method: 'POST', body: JSON.stringify(body)}).catch(e => ({refused: e.message})))
+  for (const [url, body, at = 0] of given.calls) out.push(await vm.runInContext('call', tabs[at])(url, body === null ? undefined : {method: 'POST', body: JSON.stringify(body)}).catch(e => ({refused: e.message})))
   console.log(JSON.stringify(out))
 })()
 """
@@ -36,8 +39,8 @@ def built(tmp_path_factory):
     return to
 
 
-def in_the_browser(built, calls):
-    done = subprocess.run(["node", "-e", RUN], input=json.dumps({"site": str(built), "pages": str(PAGES), "calls": calls}), capture_output=True, text=True, encoding="utf-8")
+def in_the_browser(built, calls, **browser):
+    done = subprocess.run(["node", "-e", RUN], input=json.dumps({"site": str(built), "pages": str(PAGES), "calls": calls, **browser}), capture_output=True, text=True, encoding="utf-8")
     assert done.returncode == 0, done.stderr[-1500:]
     return json.loads(done.stdout)
 
@@ -103,6 +106,29 @@ def test_it_can_be_started_over(built):
     repair = next(r["id"] for r in first["repairs"] if r["approval"] == "waiting")
     seen = in_the_browser(built, [(f"/api/approve/{repair}", {}), ("/api/desk", None), ("/api/start-over", {}), ("/api/desk", None)])
     assert seen[1] != first and seen[3] == first
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js")
+def test_two_tabs_do_not_undo_each_other(built):
+    first = in_the_browser(built, [("/api/desk", None)])[0]
+    one, two = [r for r in first["repairs"] if r["approval"] == "waiting" and r["status"] == "repaired" and r["action"] == "tell"][:2]
+    reading = f"/api/me?as={one['person']}"
+    before, _, _, after, _, _, desk = in_the_browser(built, [(reading, None, 1), ("/api/desk", None), (f"/api/approve/{one['id']}", {}), (reading, None, 1), (f"/api/approve/{two['id']}", {}, 1), (reading, None), ("/api/desk", None)])
+    assert [len(x["answers"][0]["corrections"]) for x in (before, after)] == [0, 1]
+    assert {r["id"] for r in desk["repairs"] if r["approval"] == "approved"} >= {one["id"], two["id"]}
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js")
+def test_what_a_browser_kept_cannot_break_the_desk(built):
+    calls = [("/api/desk", None), ("/api/approve/12", {}), ("/api/desk", None), ("/api/me", None)]
+    fresh = in_the_browser(built, calls)
+    for kept in ("{", "null", '{"decided":{"past-2add2755af7e":{"what":"approved"}}}', '{"of":"an older recording","decided":{"gone":{"what":"right"}},"past":[{"id":"gone","what":"right"}]}'):
+        assert different(timeless(in_the_browser(built, calls, kept=kept)), timeless(fresh)) == [], kept
+    first, _, then, me = in_the_browser(built, calls, blocked=True)
+    assert first["forgets"] and me["forgets"] and "forgets" not in fresh[0]
+    assert next(r for r in then["repairs"] if r["id"] == 12)["approval"] == "approved", "it lasts until the page is left"
+    seen = read("desk.html", {f"/data/{f.name}": json.loads(f.read_text(encoding="utf-8")) for f in (built / "data").iterdir()}, more=["recording.js"])
+    assert "keeps no data" not in seen["recorded"]
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js")

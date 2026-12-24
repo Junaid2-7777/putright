@@ -39,7 +39,7 @@
         </table></div>
         <pre tabindex="0" aria-label="Command"><code>uv run putright serve --pages my-service --answers past-answers.csv --look-every 6</code></pre>
       </div>
-      <div><p><b>“person” and “open” are optional.</b> They decide who is told: somebody whose conversation is still open gets a message. For the others only the stored answer changes.</p><p>With “--look-every 6” it reads your pages every six hours.</p></div>
+      <div><p><b>“person” and “open” are optional.</b> They decide who is told: somebody whose conversation is still open, or who was answered in the last 30 days, gets a message. For the others only the stored answer changes.</p><p>With “--look-every 6” it reads your pages every six hours.</p></div>
     </div>
     <div class="galley">
       <div>
@@ -61,12 +61,12 @@
     send(correction["person"], correction["message"])
     last = correction["number"]</code></pre>
       </div>
-      <div><p><b>Nobody is written to twice.</b> Every correction has a number, and one that was replaced or taken back since is left out.</p><p><a href="https://github.com/Junaid2-7777/putright/blob/main/examples/your_bot.py">The whole example</a> is 31 lines.</p></div>
+      <div><p><b>Nobody is written to twice.</b> Every correction has a number, and your bot asks for the ones after the last it sent. One that was replaced or taken back since is left out.</p><p>The CSV file always holds the whole list. Skip the rows with a date under “collected”.</p><p><a href="https://github.com/Junaid2-7777/putright/blob/main/examples/your_bot.py">The whole example</a> is 31 lines.</p></div>
     </div>
   </section>
   <section class="last">
     <h2>Where your data goes</h2>
-    <p>Answers, messages and page copies stay in files on the computer that runs Putright. Questions and answers also go to the AI provider that you set, and to Future AGI if you set its keys. Nothing is masked before that.</p>
+    <p>Putright keeps its files on the computer it runs on. Questions, answers, new messages and lines of your pages also go to the AI provider that you set and, if you set its keys, to Future AGI. Nothing is masked before that.</p>
     <p>The judges of Future AGI Hacks may run it as it is, and everybody may read the code and learn from it.</p>
     <p class="act"><a class="button" href="/desk">Try it on the recorded run</a></p>
   </section>

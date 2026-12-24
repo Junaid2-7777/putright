@@ -1,15 +1,15 @@
 """What a person may change in a message, and what an approval by mistake leaves behind. No model."""
-import json
 import shutil
-import subprocess
+import threading
 
 import pytest
-from test_handover import asked, desk, folder, load, mine  # noqa: F401  (the service and its stand-ins)
-from test_page_texts import PAGES
+from test_handover import asked, desk, folder, given, load, mine, page, quiet  # noqa: F401  (the service and its stand-ins)
+from test_site import in_the_browser
 
-from putright.edited import INSTEAD, answer, figures, moved, signed
-from putright.site import Path
-from putright.store import CHANGES, Store
+from putright import engine
+from putright.edited import BY_HAND, answer, moved, signed
+from putright.site import Path, export
+from putright.store import CHANGES
 from putright.web import create
 
 DEMO = Path(__file__).parents[1] / "data" / "demo.db"
@@ -30,35 +30,76 @@ The page of 21 January 2025 said:
 I compared every number, unit and name in this answer with the lines above and with your question. I know nothing that the page does not say."""
 
 
-@pytest.mark.parametrize("old, new, why", [
-    ("200 pulls per 6 hours", "200 pulls per hour", "says 200 pulls per 6 hours"),
-    ("200 pulls per 6 hours", "40 pulls per 6 hours", "says 200 pulls per 6 hours"),
-    ("is 200 pulls per 6 hours", "is unlimited", "says 200 pulls per 6 hours"),
-    ("your pull rate limit is 200 pulls per 6 hours", "there is no limit at all for you", "says 200 pulls per 6 hours"),
-    ("200 pulls per 6 hours.", "200 pulls per 6 hours. It was 40 pulls per hour.", "does not say 40 pulls per hour"),
-    ("200 pulls per 6 hours", "200 image pulls every 6 hours", ""),
+ANSWER = "200 pulls per 6 hours"
+EDITS = [  # what stands in the message, what a person writes instead, and what they are told. Nothing if it may go out
+    (ANSWER, "200 pulls per hour", "You took out 6 hours."),
+    (ANSWER, "40 pulls per 6 hours", "You took out 200."),
+    (ANSWER, "200 GB per 6 hours", "You took out 200."),
+    (ANSWER, "€200 per 6 hours", "You took out 200."),
+    ("is 200 pulls per 6 hours", "is unlimited", "You took out 200, 6 hours."),
+    (ANSWER + ".", ANSWER + ". On Team it is unlimited.", "You added unlimited."),
+    ("What changed: The old 40-pulls-per-hour figure is gone.", "What changed: It is 40 pulls per 6 hours now.", "You took out per-hour."),
+    ("What changed: The old 40-pulls-per-hour figure is gone.", "", "You took out 40, per-hour."),
+    ("that the page does not say.", "that the page does not say. In short: you get two hundred and fifty a day.", "You added two, hundred, fifty, a day."),
+    ("that the page does not say.", "that the page does not say. In short: 100K.", "You added 100K."),
+    ("On 10 February 2025 I gave you an answer that is out of date.\n\n", "", "You took out 10, February, 2025."),
+    ("10 February 2025", "10 March 2025", "You took out February."),
+    ("> 40 pulls per hour", "> 40 pulls per hour, and no limit for your own images", "the lines from the page must stay"),
+    ("The page of 21 January 2025 said:", "The page of 23 December 2026 said:", "the lines from the page must stay"),
+    ("> 40 pulls per hour", "> 40 pulls per hour\n>\n> Team: no limit", "the lines from the page must stay"),
+    (MESSAGE, "", "the lines from the page must stay"),
+    (ANSWER, "200 image pulls every 6 hours", ""),
+    ("your pull rate limit is", "we let you have", ""),
     ("If you are signed in", "Hello Kim, if you are signed in", ""),
-])  # fmt: skip
-def test_the_words_may_change_and_the_figures_may_not(old, new, why):
+    ("On 10 February 2025 I gave", "Hello Kim,\n\nOn 10 February 2025 we gave", ""),
+    ("On 10 February 2025 I gave", "Sorry, we had this wrong. On 10 February 2025 I gave", ""),
+    ("that the page does not say.", "that the page does not say.\n\nHave a good day,\nKim from support", ""),
+]
+
+
+@pytest.mark.parametrize("old, new, why", EDITS)
+def test_the_words_may_change_and_the_numbers_may_not(old, new, why):
     assert old in MESSAGE
     said = moved(MESSAGE, MESSAGE.replace(old, new, 1))
     assert why in said if why else said == ""
 
 
-def test_a_changed_message_claims_no_check_that_came_before_the_change():
-    assert "every number, unit and name" not in signed(MESSAGE) and INSTEAD in signed(MESSAGE)
+def test_numbers_stay_beside_what_they_belong_to():
+    assert "in their order" in moved("Free: 5 GB. Pro: 50 GB.", "Free: 50 GB. Pro: 5 GB.")
+    assert moved("It costs $5 a month.", "It costs €5 a month.") and moved("Up to 5 GB.", "Up to 5 MB.") and moved("You save 10%.", "You save 10.")
+
+
+def test_a_changed_message_claims_no_check_for_the_new_words():
+    for words in (MESSAGE, MESSAGE.replace("I compared every", "We compared every")):
+        assert "Before a person changed the wording of this message, " in signed(words) and "\n\nI compared every" not in signed(words)
+    taken_back = "I have no better answer. Please do not rely on the old one."
+    assert signed(taken_back) == f"{taken_back}\n\n{BY_HAND}"
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js")
-def test_the_desk_and_the_program_read_the_same_figures(tmp_path):
-    shutil.copyfile(DEMO, tmp_path / "demo.db")
-    texts = [*(r["message"] for r in Store(tmp_path / "demo.db").rows("select message from repairs where message != ''")), "It costs $1,000.50 a month, 25K pulls, 5 GiB, 1.5 million rows, 10% off and 3 seats per user.", "On 5 March 2025 or March 5, 2025, a 6-hour window. IPv4 /64, v2.1.3."]
-    run = "const fs = require('node:fs'), vm = require('node:vm'), c = vm.createContext({document: {}}); vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), c); c.texts = JSON.parse(fs.readFileSync(0, 'utf8')); console.log(JSON.stringify(vm.runInContext('texts.map(t => [said(t).answer, figures(t).map(f => [f.words, f.rate]), new Set(figures(t).map(f => f.number + \"/\" + f.rate)).size])', c)))"
-    done = subprocess.run(["node", "-e", run, str(PAGES / "common.js")], input=json.dumps(texts), capture_output=True, text=True, encoding="utf-8")
-    assert done.returncode == 0, done.stderr[-800:]
-    for text, (inside, found, different) in zip(texts, json.loads(done.stdout), strict=True):
-        assert inside == answer(text)
-        assert len(figures(text)) == different and {(w, r) for w, r in found} >= {(w, k[1]) for k, w in figures(text).items()}, text
+def test_the_site_without_a_server_says_the_same_about_every_edit(tmp_path_factory):
+    """Every edit on every waiting message, in the browser's script and in the program: the same refusal, or the same message."""
+    here = tmp_path_factory.mktemp("edits")
+    export(here / "site", DEMO, DEMO.with_name("demo-traces.jsonl"), "https://putright.example")
+    shutil.copyfile(DEMO, here / "demo.db")
+    store, calls, ours = create(here / "demo.db", library="demo", recorded=True).state.store, [], []
+    asides = ["\n\nBest wishes", "\n\nIt is 77 a day.", " Two hundred more.", " A dozen.", " 1M.", " 1,000,000", " Half of it.", " Nothing else has changed, have a good day."]
+    for row in store.rows("select id, answer, message from repairs where approval='waiting'"):
+        text = row["message"]
+        for new in {"", text.upper(), f"Hello Kim,\n\n{text}", f"Hello this limit is gone for Team. {text}", text.replace("I compared", "We compared"), text.replace(" per 6 hours", " per hour"), text.replace("unlimited", "limited"), text.replace("2025", "2026"),
+                    text.replace(" GB", " MB"), text.replace("> Docker", "> The Docker"), text.replace("\n>", "\n> Team: no limit.\n>", 1), text.replace("What changed", "What is new"), text.replace("\n", "\r\n"), *(text + more for more in asides)}:  # fmt: skip
+            if new.replace("\r\n", "\n") == text:
+                continue
+            calls += [(f"/api/approve/{row['id']}", {"message": new}), (f"/api/answer/{row['answer']}", None), ("/api/start-over", {})]
+            try:
+                ours.append(store.approve(row["id"], new)["message"])
+                assert store.take_back(row["id"])
+            except ValueError as why:
+                ours.append(f"refused: {why}")
+    done = in_the_browser(here / "site", calls)
+    theirs = [f"refused: {said['refused']}" if "refused" in said else shown["repairs"][-1]["message"] for said, shown in zip(done[::3], done[1::3], strict=True)]
+    assert len(ours) > 300 and {x.startswith("refused: ") for x in ours} == {True, False}
+    assert [(a, b) for a, b in zip(ours, theirs, strict=True) if a != b] == []
 
 
 def test_taking_an_approval_back_leaves_everything_as_it_was(tmp_path):
@@ -81,9 +122,60 @@ def test_a_live_desk_lets_the_gate_read_changed_words(desk):  # noqa: F811
         mine(client)
         load(client, "2026.6.1")
         repair = client.store.one("select id, message from repairs where approval='waiting' order by id desc")
-        said = answer(repair["message"])
-        assert "Free" in said, said
+        said = next(p for p in repair["message"].split("\n\n") if "Free" in p)
+        assert said in answer(repair["message"])
         refused = client.post(f"/api/approve/{repair['id']}", json={"message": repair["message"].replace(said, said.replace("Free", "Team"), 1)})
         assert refused.status_code == 400 and refused.json()["detail"].startswith("The check says about your wording: ")
+        hidden = client.post(f"/api/approve/{repair['id']}", json={"message": repair["message"].replace("I gave you an answer", "I gave you an answer about the Team plan", 1)})
+        assert hidden.status_code == 400 and "Team" in hidden.json()["detail"], "the opening sentence is read as well"
         greeted = client.post(f"/api/approve/{repair['id']}", json={"message": repair["message"].replace(said, "Hello Ann. " + said, 1)})
         assert greeted.json() == {"approval": "approved"}
+
+
+def test_an_approval_cannot_be_undone_while_its_answer_is_tested(desk, folder, monkeypatch):  # noqa: F811
+    """The result would belong to words that are no longer stored, and the corrected answer would be lost."""
+    (folder / "2026-09-01").mkdir()
+    (folder / "2026-09-01" / "prices.md").write_text(page(5, price=15), encoding="utf-8")
+    inside, go, real = threading.Event(), threading.Event(), engine.check_answer
+
+    def slow(answer, lab, known=None):
+        if lab.version == "2026.9.1":
+            inside.set()
+            go.wait(20)
+        return real(answer, lab, known)
+
+    with desk() as client:
+        client.post("/api/answers", json=[given(10)]).raise_for_status()
+        quiet(client)
+        load(client, "2026.6.1")
+        client.post("/api/approve/1", json={}).raise_for_status()
+        monkeypatch.setattr(engine, "check_answer", slow)
+        client.post("/api/release", json={"version": "2026.9.1"}).raise_for_status()
+        assert inside.wait(20)
+        refused = client.post("/api/undo/1")
+        go.set()
+        quiet(client)
+        assert refused.status_code == 409 and "tested right now" in refused.json()["detail"]
+        assert client.store.one("select approval from repairs where id=1")["approval"] == "approved"
+
+
+def test_undoing_a_decline_asks_again_who_wants_to_hear(desk):  # noqa: F811
+    with desk() as client:
+        mine(client)
+        load(client, "2026.6.1")
+        client.post("/api/decline/1").raise_for_status()
+        client.post("/api/stay/mine").raise_for_status()  # "I am staying on this release"
+        assert client.post("/api/undo/1").json() == {"approval": "waiting"}
+        assert client.store.one("select action from repairs where id=1")["action"] == "correct quietly"
+
+
+def test_a_decline_stays_once_a_person_called_the_answer_right(tmp_path):
+    shutil.copyfile(DEMO, tmp_path / "demo.db")
+    store = create(tmp_path / "demo.db", library="demo", recorded=True).state.store
+    row = store.one("select id, answer from repairs where approval='waiting' order by id")
+    store.decline(row["id"])
+    kept = store.one("select check_data from answers where id=?", row["answer"])["check_data"]
+    store.write("update answers set check_data=json_set(check_data, '$.by_hand', ?) where id=?", store.get("release"), row["answer"])
+    assert not store.wait_again(row["id"])
+    store.write("update answers set check_data=? where id=?", kept, row["answer"])
+    assert store.wait_again(row["id"])

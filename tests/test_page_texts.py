@@ -84,7 +84,7 @@ def test_the_start_page_shows_what_really_happened(demo):
     waits = store.rows("select r.status, json_extract(r.proof, '$.still_true') as same from repairs r where approval='waiting'")
     taken, same = sum(r["status"] == "taken back" for r in waits), sum(bool(r["same"]) for r in waits)
     left = len(demo.get("/api/desk").json()["to_read"])
-    for claim in (f"{len(waits) - taken - same} corrected", f"{same + len(said) - len(waits) - left} still true", f"for {('two', 'three', 'four')[same - 2]} of them in other words", f"{taken} taken back", f"{left} left to a person", "took 24 answers", f"lines under {len(waits)} of them were gone"):
+    for claim in (f"{len(waits) - taken - same} corrected", f"{same + len(said) - len(waits) - left} still true", "We made this old answer up", f"{taken} taken back", f"{left} left to a person", "took 24 answers", f"lines under {len(waits)} of them were gone or had moved"):
         assert claim in words(page), claim
     assert len(said) == 24 == len(waits) + left + 1
 
@@ -92,7 +92,7 @@ def test_the_start_page_shows_what_really_happened(demo):
 def test_the_start_page_gives_the_numbers_of_the_evidence(demo):
     page, seen = words((PAGES / "home.html").read_text(encoding="utf-8")), demo.get("/api/record?library=langchain").json()
     most = max(seen["steps"], key=lambda s: s["broke"])
-    assert f"One release of LangChain broke {most['broke']} answers" in page and f"one of {most['people']} people" in page and f"sit in {most['threads']} threads" in page and most["bot"] == 0
+    assert f"One release of LangChain broke {most['broke']} answers" in page and f"The {most['broke']} struck out had been given to {most['people']} people in {most['threads']} threads" in page and most["bot"] == 0
     rows = json.loads((Path(web.__file__).parents[2] / "evidence" / "chain-attacks.json").read_text(encoding="utf-8"))
     stopped = [r for r in rows if r["gate"] or r["second_model"]]
     false, true = [r for r in rows if not r["fit"]], [r for r in rows if r["fit"]]

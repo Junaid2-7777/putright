@@ -1,53 +1,62 @@
-"""What a person may change in a message before it goes out: any words, but no figure. No AI model is called.
+"""What a person may change in a message before it goes out: the words, but no number and no quoted line. No AI model is called.
 
-The recorded run without a server keeps the same rules in pages/recording.js, and tests/test_site.py holds the two together."""
+It catches slips and does not judge the new words, so a changed message says that a person changed it.
+The recorded run without a server keeps the same rules in pages/recording.js, and tests/test_edited.py holds the two together."""
 from __future__ import annotations
 
 import re
 
-MONTHS = "(?:January|February|March|April|May|June|July|August|September|October|November|December)"
-EVERY = r"(?:second|minute|hour|day|week|month|year"
-# The same figures that the desk marks in red and blue: FIGURE in pages/common.js
-FIGURE = re.compile(rf"{MONTHS} \d{{1,2}}(?:, \d{{4}})?|\d{{1,2}} {MONTHS}(?: \d{{4}})?|(?<![\w./])[$€£]?\d[\d,.]*(?:-{EVERY})\b)?(?:\s?(?:million|[KMGT]i?B|%|[KM]\b))?(?:(?: [A-Za-z][\w-]*){{0,6}}? (?:per|an?|every) (?:\d+ )?{EVERY}|user|seat)s?\b)?|\bunlimited\b", re.I | re.A)
-RATE = re.compile(r" (?:per|an?|every) ((?:\d+ )?[a-z]+?)s?$", re.I | re.A)
-SIZE = re.compile(r"[$€£]?([\d.,]*\d)\s?(million|K\b|M\b)?", re.I | re.A)
-TIMES = {"million": 10**6, "m": 10**6, "k": 1000}
-OPENS = re.compile(r"On \d{1,2} \w+ \d{4} I gave you ")
+MONTH = "(?:January|February|March|April|May|June|July|August|September|October|November|December)"
+SPAN = "(?:second|minute|hour|day|week|month|year)"
+IN_WORDS = "two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|(?:twen|thir|for|fif|six|seven|eigh|nine)ty|hundred|thousand|million|billion|dozen|half|twice|double|unlimited"
+# The month of a date, a number with its currency, unit and span, "per hour", or a number in words
+NUMBER = re.compile(rf"{MONTH}(?= \d)|(?<=\d ){MONTH}\b|[$€£]?\d[\d,.]*(?:\s?(?:%|million|billion|thousand|[KMGT]i?B|[KM])(?!\w))?(?:[ -]{SPAN}s?\b)?|\b(?:per|an?|every|each)[ -]{SPAN}\b|\b(?:{IN_WORDS})\b", re.I | re.A)
+QUOTED = re.compile(r">|(?:The page|Before that)\b.*:$")
+OPENS = re.compile(r"On \d{1,2} \w+ \d{4} (?:I|we) gave you ")
 NOTE = re.compile(r"What (?:changed|was wrong|differs|is different): ")
-CLAIM = re.compile(r"I compared every (?:number, unit and name|amount) in this answer with the lines above and with your question\.")
-GREETING = re.compile(r"\A\s*(?:Hi|Hello|Hey|Dear|Good (?:morning|afternoon|evening))\b[^.,!\n\d]{0,40}[.,!]\s*")  # the name of the person is on no page
-INSTEAD = "I compared the figures in this answer with the lines above. After that, a person changed the wording of this message."
+GREETING = re.compile(r"^(?:Hi|Hello|Hey|Dear|Good (?:morning|afternoon|evening))(?: [A-Z][\w'’-]*){0,3}[.,!]\s*", re.M)  # the name of the person is on no page
+CLAIM = re.compile(r"\b(I|[Ww]e) compared every\b")
+BY_HAND = "A person changed the wording of this message."
 
 
-def figures(text: str) -> dict[tuple, str]:
-    """{(number, rate): the words}"""
-    out = {}
-    for found in FIGURE.findall(text):
-        words = re.sub(r"[.,]+$", "", found)
-        rate, size = RATE.search(words), SIZE.match(words)
-        number = words.lower() if not size or re.search(MONTHS, words, re.I) or size[1].count(".") > 1 else float(size[1].replace(",", "")) * TIMES.get((size[2] or "").lower(), 1)
-        out.setdefault((number, rate[1].lower() if rate else ""), words)
+def quoted(message: str) -> list[str]:
+    """The lines of the pages, and the lines that say which page they are from."""
+    return [line.strip() for line in message.split("\n") if QUOTED.match(line)]
+
+
+def numbers(message: str) -> list[tuple[str, str]]:
+    """Every number outside the quoted lines, in its order: (what is compared, how it is written)."""
+    text, out = "\n".join(line for line in message.split("\n") if not QUOTED.match(line)), []
+    for found in NUMBER.findall(text):
+        words = re.sub(r"[.,\s]+$", "", found)
+        key = re.sub(r"^(?:per|an?|every|each)[ -]|[,\s-]", "", words.lower())
+        out.append((re.sub(rf"({SPAN})s$", r"\1", key), words))
     return out
 
 
 def answer(message: str) -> str:
-    """The answer inside a message, without the greeting, the note on what changed and the lines of the page."""
-    parts = message.split("\n\n")
+    """What a message says before the lines of the page, without the greeting, "On 5 March 2025 I gave you" and the note on what changed."""
+    parts = GREETING.sub("", message).split("\n\n")
     head = parts[: next((i for i, p in enumerate(parts) if p.startswith("The page, as it stood on ")), len(parts))]
-    note = next((p for p in head if NOTE.match(p)), None)
-    return "\n\n".join(p for i, p in enumerate(head) if p != note and not (i == 0 and OPENS.match(p)))
+    return OPENS.sub("", "\n\n".join(p for p in head if not NOTE.match(p)), count=1)
 
 
 def moved(before: str, now: str) -> str:
-    """Why these words cannot go out: a figure of the checked answer is gone, or there is one that it did not have. Nothing if they can."""
-    had, has = figures(answer(before)), figures(answer(now))
-    if gone := [words for figure, words in had.items() if figure not in has]:
-        return f"The checked answer says {', '.join(gone)}. You may change the words around a figure, but the figure has to stay."
-    if new := [words for figure, words in has.items() if figure not in had]:
-        return f"The checked answer does not say {', '.join(new)}. You may change the words, but no figure may be added."
-    return ""
+    """Why these words cannot go out: a quoted line or a number is not what it was. Nothing if they can."""
+    if quoted(before) != quoted(now):
+        return "The wording may be changed, but the lines from the page must stay exactly as they were published."
+    had, has = numbers(before), numbers(now)
+    keys, more = lambda these: [key for key, _ in these], lambda a, b: ", ".join({key: words for key, words in a if keys(a).count(key) > keys(b).count(key)}.values())
+    if keys(had) == keys(has):
+        return ""
+    if gone := more(had, has):
+        return f"You took out {gone}. You may change the words around a number, but the number has to stay."
+    if new := more(has, had):
+        return f"You added {new}. You may change the words, but no number may be added."
+    return "The numbers have to stay in their order, or one may end up beside the wrong thing."
 
 
 def signed(message: str) -> str:
-    """The message no longer claims a check that was made before a person changed it."""
-    return CLAIM.sub(INSTEAD, message)
+    """A check that came before the change is not claimed for the new words."""
+    said = CLAIM.sub(r"Before a person changed the wording of this message, \1 compared every", message)
+    return said if said != message else f"{message.rstrip()}\n\n{BY_HAND}"

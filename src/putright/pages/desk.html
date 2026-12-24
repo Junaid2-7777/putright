@@ -24,6 +24,7 @@
     <div>
       <div id="recorded" hidden><p><b>This is a recording, and you are the operator.</b> The people and their old answers are made up. Docker’s pages and the agent’s work are real.</p>
         <details><summary>More about it</summary><p>Nothing you press here reaches anybody. The pages are those of January 2025 and of 23 December 2026. Three answers had been corrected once before, and then the page changed under those corrections as well. Sending back and reading the live pages need a model, so they are off.</p></details>
+        <p id="forgets" hidden>This browser keeps no data for this site, so your decisions last only until you leave this page.</p>
       </div>
       <div class="after-that"><p id="file" hidden><a href="/api/outbox.csv">Download what you approved</a><span></span></p><p id="yours" hidden><button class="link" id="over" type="button">Start over</button></p></div>
       <p id="release"></p>
@@ -178,7 +179,7 @@ function drawQueue() {
 /* What shows best what this program does comes first: a figure that became another figure. What only takes an answer back comes last. */
 const telling = r => { if (r.status === 'taken back') return -1; const n = figures(r.changed).length; return n > 1 && /now|instead|rather/.test(r.changed) ? 2 : n ? 1 : 0 }
 let box, first = null, moved = 0
-const asked = () => decodeURIComponent(location.hash.slice(1))  // an answer has an address of its own: /desk#its-number
+const asked = () => { try { return decodeURIComponent(location.hash.slice(1)) } catch { return '' } }  // an answer has an address of its own: /desk#its-number
 const small = () => innerWidth <= 900
 async function pick(id, stay) {
   // Whoever runs through the list with the arrow keys leaves one step for the Back button, not twenty.
@@ -195,9 +196,10 @@ async function turnTo(id, stay) {
   if (id !== held) { $('panel').inert = true; $('panel').classList.add('stale') }
   drawQueue(); mark(cells.values(), node => node === cells.get(id))
   await show(); toTop()
+  if (small()) $('panel').focus({preventScroll: true})  // the list with the pressed row is out of sight now
 }
 const reading = () => document.body.classList.contains('reading')
-const leave = () => { document.body.classList.remove('reading'); $('queue').scrollIntoView() }
+const leave = () => { document.body.classList.remove('reading'); $('queue').scrollIntoView(); ($('queue').querySelector(`[data-id="${CSS.escape(chosen)}"]`) || $('piles').querySelector('button'))?.focus() }
 const toTop = () => { if (small() || $('panel').getBoundingClientRect().top < 0) $(small() ? 'panel' : 'split').scrollIntoView() }
 
 /* One answer: who hears, what broke, what replaced it, how it was tested */
@@ -234,11 +236,11 @@ function draw(a, live) {
   else if (r && !waits) {
     const row = el('div', 'actions'); news.append(verdictLine)
     if (r.approval === 'declined' && r.method !== 'none') {
-      news.append(el('p', 'note', `${a.source === 'live' ? 'The visitor' : a.person} still has the old answer, and it stays marked as broken.`))
-      if (a.repairs.at(-1).id === r.id && !r.blocked) row.append(undo(r, news))
+      news.append(el('p', 'note', `${a.source === 'live' ? 'The visitor' : a.person} still has the old answer${/broken/.test(a.status) ? ', and it stays marked as broken' : ''}.`))
+      if (a.repairs.at(-1).id === r.id && !r.blocked && a.check_data?.by_hand !== data.release) row.append(undo(r, news))
     }
-    if (r.approval === 'approved' && a.source === 'file' && !r.collected && r.after_release === data.release && a.repairs.at(-1).id === r.id) row.append(undo(r, news))
-    if (data.recorded && sent && r.approval === 'approved') { const see = el('a', '', `Read it as ${a.person}`); see.href = '/read?as=' + encodeURIComponent(a.person); row.append(see) }
+    if (r.approval === 'approved' && a.source === 'file' && r.kept && !r.collected && r.after_release === data.release && a.repairs.at(-1).id === r.id && !data.work.running.startsWith('Re-testing')) row.append(undo(r, news))
+    if (data.recorded && !data.forgets && sent && r.approval === 'approved') { const see = el('a', '', `Read it as ${a.person}`); see.href = '/read?as=' + encodeURIComponent(a.person); row.append(see) }
     row.prepend(...nextButton()); if (row.children.length) news.append(row)
   }
   else if (r && !fixed) news.append(verdictLine, el('p', 'note', reasons))
@@ -269,7 +271,7 @@ function draw(a, live) {
     [el('p', '', `${earlier ? 'First answered ' : 'Answered '}${day(a.answered)}, last tested on ${last}.`)]))
   if (fixed && !again) {
     const text = slip(r.message, was, family, stage(r, waits), label(r), !sent)
-    const how = el('p', '', taken ? 'Fixed text. No AI wrote it.' : p.kind !== 'ran' ? 'Imports checked, not run.' : p.real_replies ? `Ran on ${p.release} with real AI replies.` : p.model_calls ? `Ran on ${p.release} with a stand-in model.` : `Ran on ${p.release}.`)
+    const how = el('p', '', taken ? p.edited ? 'Changed by a person.' : 'Fixed text. No AI wrote it.' : p.kind !== 'ran' ? 'Imports checked, not run.' : p.real_replies ? `Ran on ${p.release} with real AI replies.` : p.model_calls ? `Ran on ${p.release} with a stand-in model.` : `Ran on ${p.release}.`)
     const words = change(r, text, waits, 22, `Change any words you like.${taken ? '' : ' The code must stay exactly as it was tested.'}`)
     parts.push(galley([el('h3', '', heading(r, sent)), text, ...words], [...(waits ? [el('p', '', verdict), el('p', '', reasons)] : []), how]))
     if (waits) parts.push(...(r.blocked ? [] : careful(p, r)), decide(r, sent))
@@ -315,7 +317,7 @@ function drawPage(a, r, {facts, parts, check, detail, p, fixed, taken, again, ac
   if (!marked.has(a.id)) { text.className += ' drawn'; marked.add(a.id) }
   const margin = []
   if (whole) margin.push(el('p', '', 'Struck out as a whole. The page does not say it any more, and nothing took its place.'))
-  else if (kept) margin.push(el('p', '', 'Dotted underneath: let it stand. The page was rewritten and still says this.'))
+  else if (kept) margin.push(el('p', '', 'Dotted underneath: let it stand. The page has changed and still says this.'))
   else if (any) margin.push(el('p', '', always ? 'Struck out: figures that the page does not give.' : 'Struck out: figures that the page does not give any more.'))
   if (first) { const before = el('details'); before.append(el('summary', '', 'What the bot said at first'), all(a.original_body)); margin.push(el('p', '', `First answered ${day(a.answered)}, and corrected since.`), before) }
   const open = !shows && check?.verdict === 'unknown' && detail.error
@@ -325,14 +327,14 @@ function drawPage(a, r, {facts, parts, check, detail, p, fixed, taken, again, ac
   if (shows) {
     const box = slip(r.message, was, '-', stage(r, waits), label(r), !sent)
     const checks = el('ul', 'checks'), add = (name, ...text) => { const li = el('li'); li.append(el('b', '', name + ' '), ...text); checks.append(li) }
-    if (taken) add('Fixed text.', 'No AI wrote it.')
+    if (p.edited) add('Changed by a person.', `The numbers and the quoted lines are as they were. ${taken ? 'Nobody checked the other words.' : 'The checks below read the words before that.'}`)
+    if (taken) p.edited || add('Fixed text.', 'No AI wrote it.')
     else {
-      if (p.edited) add('Changed by a person.', 'Every figure is the checked one. The two checks below read the words as they were before.')
       add('Checked by plain code.', p.same_for_them ? 'Every number, unit and name was compared with the page and the question. A second model says that the change does not matter to this person.' : p.still_true ? 'Every amount in it was compared with the page. It stays as it was, and stands on new lines.' : 'Every number, unit and name was compared with the page and the question.')
       add('Second opinion.', m ? (m.supported ? 'Another AI model finds it supported by the page.' : `Another AI model objects: ${m.problem}`) : 'None. The second model did not answer, so read this one closely.')
       if (p.evals) add('Future AGI evals.', ...evals(p.evals))
     }
-    parts.push(galley([el('h3', '', heading(r, sent)), box, ...change(r, box, waits, 18, `Change any words you like. ${taken ? 'No new number may be added.' : 'The figures and the lines from the page have to stay.'}`)], [...(waits ? [el('p', '', verdict), el('p', '', reasons)] : []), checks]))
+    parts.push(galley([el('h3', '', heading(r, sent)), box, ...change(r, box, waits, 18, 'Change any words you like. The numbers and the quoted lines have to stay.')], [...(waits ? [el('p', '', verdict), el('p', '', reasons)] : []), checks]))
     if (waits) parts.push(...(r.blocked ? [] : careful(p, r)), decide(r, sent))
   }
   if (!active && !pending && !data.looking_only && data.to_read.some(x => x.answer === a.id)) parts.push(byHand(a))
@@ -512,7 +514,7 @@ function oneRun(run) {
 function pressed(button, problem, work) {
   return async event => {
     event?.preventDefault(); button.disabled = true; problem.textContent = ''
-    try { await work(); shown = ''; await refresh(); toTop(); $('next-one')?.focus({preventScroll: true}) } catch (e) { problem.textContent = e.message; button.disabled = false; button.focus() }
+    try { await work(); shown = ''; await refresh(); toTop(); ($('next-one') || $('panel')).focus({preventScroll: true}) } catch (e) { problem.textContent = e.message; button.disabled = false; button.focus() }
     button.disabled = false
   }
 }
@@ -560,7 +562,7 @@ async function update() {
   const rank = r => !r ? 0 : undecided(r) ? 3 : r.approval === 'waiting' ? 2 : 1  // the last one, but what waits is never hidden behind what is decided, nor a finished repair behind a report
   for (const r of every) if (rank(r) >= rank(byAnswer.get(r.answer))) byAnswer.set(r.answer, r)
   data.repairs = [...byAnswer.values()]
-  $('recorded').hidden = !data.recorded; $('yours').hidden = !data.own_copy || !(data.repairs.some(r => r.approval !== 'waiting') || data.cells.some(c => c.by_hand))
+  $('recorded').hidden = !data.recorded; $('forgets').hidden = !data.forgets; $('yours').hidden = !data.own_copy || !(data.repairs.some(r => r.approval !== 'waiting') || data.cells.some(c => c.by_hand))
   drawTop(); drawQueue(); mark(cells.values(), node => node === cells.get(chosen))
   only($('log'), data.events[0]?.id, () => data.events.map(e => el('p', e.kind === 'error' ? 'problem' : '', `${new Date(e.at).toLocaleString('en-GB', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})}  ${e.text}`)))
   $('split').hidden = !data.repairs.length && !data.pending.length && !data.to_read.length && !chosen
@@ -602,7 +604,7 @@ $('bulk').lastChild.onclick = async event => {
   event.target.disabled = false
 }
 roam($('cells'), '.cell', true)
-roam($('queue'), '.item', false, node => node.click())
+roam($('queue'), '.item', false, node => small() || node.click())
 addEventListener('popstate', () => {
   const there = cells.has(asked())
   if (small() && !there) return leave()

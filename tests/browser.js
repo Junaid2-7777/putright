@@ -42,9 +42,10 @@ function parse(html) {
   }
   return root
 }
-const given = JSON.parse(require('node:fs').readFileSync(0, 'utf8')), root = parse(given.html.replace(/<!doctype[^>]*>|<script[\s\S]*?<\/script>/gi, '')), sent = []
+const given = JSON.parse(require('node:fs').readFileSync(0, 'utf8')), root = parse(given.html.replace(/<!doctype[^>]*>|<script[\s\S]*?<\/script>/gi, '')), sent = [], kept = {}
 const byId = id => root.all().find(n => n.id === id)
 const page = vm.createContext({
+  localStorage: {getItem: k => kept[k] ?? null, setItem: (k, v) => { kept[k] = String(v) }},
   console, URLSearchParams, innerWidth: 1280, addEventListener() {}, location: {search: given.search || '', hash: ''}, navigator: {}, history: {pushState() {}, replaceState() {}}, setTimeout() {}, requestAnimationFrame() {}, scrollTo() {}, matchMedia: () => ({matches: false}), CSS: {escape: x => x},
   document: Object.assign(root, {getElementById: byId, createElement: tag => new El(tag), body: root.all().find(n => n.tagName === 'BODY'), activeElement: {matches: () => false, dataset: {}}}),
   fetch: async (url, options) => { if (options) sent.push([url, options.body]); return {ok: url in given.replies || !!options, json: async () => structuredClone(given.replies[url] ?? {})} },

@@ -63,7 +63,7 @@ function answerCard(a, isNew) {
   foot.append(...(me.pages ? [] : [label]), problem, me.recorded ? '' : a.reported ? el('p', 'note', a.testing ? 'You said this did not work. We are testing it again, and a person will look at the result.' : 'You said this did not work. Your report went to the operator.') : a.looked_into ? el('p', 'note', `We have already looked into this answer on the pages of ${dated(me.release)}.`) : reportForm(a))
   box.append(text, ...(me.recorded ? [] : [foot])); card.append(box)
   if (a.quiet) card.append(...since(a.quiet))
-  else if (me.recorded) card.append(margin(el('p', 'note', `Nothing has reached ${me.who} so far. If a correction for ${me.who} waits on the desk, approve it there, and it appears here.`)))
+  else if (me.recorded) card.append(margin(el('p', 'note', me.forgets ? `Nothing has reached ${me.who} so far. This browser keeps no data for this site, so what you approve on the desk cannot appear here.` : `Nothing has reached ${me.who} so far. If a correction for ${me.who} waits on the desk, approve it there, and it appears here.`)))
   return card
 }
 /* What was decided on the desk without a message to this person */
