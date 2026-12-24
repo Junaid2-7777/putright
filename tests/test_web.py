@@ -156,7 +156,7 @@ def test_a_ledger_belongs_to_one_library(tmp_path):
 
 def test_every_operator_address_needs_the_key(app):
     """Read from the program itself, so that a new address cannot be forgotten here."""
-    mine = {"/", "/desk", "/record", "/connect", "/api/record", "/api/me", "/api/ask", "/api/job/{job_id}", "/api/stay/{answer_id}", "/api/failed/{answer_id}", "/api/object/{repair_id}"}
+    mine = {"/", "/desk", "/record", "/connect", "/health", "/api/record", "/api/me", "/api/ask", "/api/job/{job_id}", "/api/stay/{answer_id}", "/api/failed/{answer_id}", "/api/object/{repair_id}"}
     app.headers.pop("x-desk-key")
     others = [r for r in app.app.routes if hasattr(r, "methods") and r.path not in mine]
     assert len(others) > 8
