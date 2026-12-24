@@ -36,8 +36,8 @@ function told(reply, id, sent) {
 }
 /* What a person may change in a message. These are the rules of edited.py: the words, but no number and no quoted line */
 const MONTH = '(?:January|February|March|April|May|June|July|August|September|October|November|December)', SPAN = '(?:second|minute|hour|day|week|month|year)'
-const IN_WORDS = 'two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|(?:twen|thir|for|fif|six|seven|eigh|nine)ty|hundred|thousand|million|billion|dozen|half|twice|double|unlimited'
-const NUMBER = new RegExp(`${MONTH}(?= \\d)|(?<=\\d )${MONTH}\\b|[$€£]?\\d[\\d,.]*(?:\\s?(?:%|million|billion|thousand|[KMGT]i?B|[KM])(?!\\w))?(?:[ -]${SPAN}s?\\b)?|\\b(?:per|an?|every|each)[ -]${SPAN}\\b|\\b(?:${IN_WORDS})\\b`, 'gi')
+const IN_WORDS = 'two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|(?:twen|thir|for|fif|six|seven|eigh|nine)ty|hundred|thousand|lakh|million|crore|billion|dozen|half|twice|double|unlimited'
+const NUMBER = new RegExp(`${MONTH}(?= \\d)|(?<=\\d )${MONTH}\\b|(?:[$€£₹]|\\bRs\\.? ?)?\\d[\\d,.]*(?:\\s?(?:%|million|billion|thousand|lakhs?|crores?|[KMGT]i?B|[KM])(?!\\w))?(?:[ -]${SPAN}s?\\b)?|\\b(?:per|an?|every|each)[ -]${SPAN}\\b|\\b(?:${IN_WORDS})\\b`, 'gi')
 const QUOTED = /^(?:>|(?:The page|Before that)\b.*:$)/
 const quoted = message => message.split('\n').filter(line => QUOTED.test(line)).map(line => line.trim()).join('\n')
 const numbers = message => (message.split('\n').filter(line => !QUOTED.test(line)).join('\n').match(NUMBER) || []).map(found => {

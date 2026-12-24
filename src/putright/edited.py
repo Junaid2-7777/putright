@@ -8,9 +8,9 @@ import re
 
 MONTH = "(?:January|February|March|April|May|June|July|August|September|October|November|December)"
 SPAN = "(?:second|minute|hour|day|week|month|year)"
-IN_WORDS = "two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|(?:twen|thir|for|fif|six|seven|eigh|nine)ty|hundred|thousand|million|billion|dozen|half|twice|double|unlimited"
+IN_WORDS = "two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|(?:twen|thir|for|fif|six|seven|eigh|nine)ty|hundred|thousand|lakh|million|crore|billion|dozen|half|twice|double|unlimited"
 # The month of a date, a number with its currency, unit and span, "per hour", or a number in words
-NUMBER = re.compile(rf"{MONTH}(?= \d)|(?<=\d ){MONTH}\b|[$€£]?\d[\d,.]*(?:\s?(?:%|million|billion|thousand|[KMGT]i?B|[KM])(?!\w))?(?:[ -]{SPAN}s?\b)?|\b(?:per|an?|every|each)[ -]{SPAN}\b|\b(?:{IN_WORDS})\b", re.I | re.A)
+NUMBER = re.compile(rf"{MONTH}(?= \d)|(?<=\d ){MONTH}\b|(?:[$€£₹]|\bRs\.? ?)?\d[\d,.]*(?:\s?(?:%|million|billion|thousand|lakhs?|crores?|[KMGT]i?B|[KM])(?!\w))?(?:[ -]{SPAN}s?\b)?|\b(?:per|an?|every|each)[ -]{SPAN}\b|\b(?:{IN_WORDS})\b", re.I | re.A)
 QUOTED = re.compile(r">|(?:The page|Before that)\b.*:$")
 OPENS = re.compile(r"On \d{1,2} \w+ \d{4} (?:I|we) gave you ")
 NOTE = re.compile(r"What (?:changed|was wrong|differs|is different): ")

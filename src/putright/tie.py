@@ -33,7 +33,7 @@ from .fact_gate import (
     too_early,
     unchecked,
 )
-from .facts import _flat, closest, in_the_open, mark, shown
+from .facts import _flat, closest, in_the_open, mark, not_english, shown
 from .pages import Pages
 from .review import _ask
 
@@ -221,6 +221,8 @@ def left_out(question: str, answer: str, parts: list[dict], pages: Pages) -> lis
 async def reading(question: str, answer: str, pages: Pages, day: date | None = None) -> dict:
     """How an answer stands on the page, in the form the ledger keeps. day: when it was given, if that is later than the page.
     "You can pull 40 an hour" is on a page that also says "from 1 March". Before that day a person has to read it, and nobody is told anything."""
+    if reason := not_english(question, answer):
+        return {"standing": UNSURE, "lines": [], "why": reason.replace("answer it", "read it"), "parts": [], "rest": "", "against": [], "harm": False}
     found = await _reading(question, answer, pages)
     if found["standing"] == FINE and (early := await asyncio.to_thread(too_early, answer, list(pages.statements()), max(day or pages.day, pages.day), question, pages.names)):
         found |= {"standing": UNSURE, "why": _plainly(early[0])}

@@ -16,8 +16,8 @@ from itertools import combinations
 
 ONES = {w: n for n, w in enumerate("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(), 1)}
 TENS = {w: n * 10 for n, w in enumerate("twenty thirty forty fifty sixty seventy eighty ninety".split(), 2)}
-SIZES = {"dozen": 12, "hundred": 100, "thousand": 1000, "k": 1000, "million": 1000000, "m": 1000000}
-SPELLED = "|".join([*ONES, *TENS, "dozen", "hundred", "thousand", "million"])
+SIZES = {"dozen": 12, "hundred": 100, "thousand": 1000, "k": 1000, "lakh": 100000, "lac": 100000, "million": 1000000, "m": 1000000, "crore": 10000000}
+SPELLED = "|".join([*ONES, *TENS, "dozen", "hundred", "thousand", "lakh", "million", "crore"])
 VALUE = re.compile(r"(?<![\w.])\d+(?:\.\d+)?%?|\bunlimited\b", re.I)
 TIMES = "second|minute|hour|day|week|month|year"
 RATE = re.compile(rf"(?:\b(?:per|every|each|in|within|over)\b|/|\ban?\b(?! *\d))[ -]*(\d+)?[ -]*({TIMES})s?\b", re.I)
@@ -25,8 +25,9 @@ MONTHS = "January|February|March|April|May|June|July|August|September|October|No
 DATE = re.compile(rf"\b(?:(\d+)(?:st|nd|rd|th)? (?:of )?)?({MONTHS})\b(?: (\d{{1,2}})(?:st|nd|rd|th)?\b)?(?:,? (\d{{4}}))?")
 SECONDS = {"millisecond": 0.001, "second": 1, "minute": 60, "hour": 3600, "day": 86400, "week": 604800, "month": 2592000, "year": 31536000}
 KILOBYTES = {"KB": 1, "KiB": 1.024, "MB": 1e3, "MiB": 1048.576, "GB": 1e6, "GiB": 1073741.824, "TB": 1e9}
-UNITS = {"millisecond": "milliseconds?", "USD": "USD", "EUR": "euros?|EUR", "GBP": "pounds?|GBP", "INR": "rupees?|INR", "MiB": "MiB", "KiB": "KiB", "GiB": "GiB", "user": "users?|members?|seats?|people", **{x: x for x in ("KB", "MB", "GB", "TB")}, **{x: f"{x}s?" for x in TIMES.split("|")}}
-MONEY = {"$": "USD", "€": "EUR", "£": "GBP", "₹": "INR"}
+UNITS = {"millisecond": "milliseconds?", "USD": "USD", "EUR": "euros?|EUR", "GBP": "pounds?|GBP", "INR": "rupees?|INR", "JPY": "yen|JPY", **{x: x for x in ("CHF", "AUD", "CAD", "SGD", "AED")}, "MiB": "MiB", "KiB": "KiB", "GiB": "GiB", "user": "users?|members?|seats?|people", **{x: x for x in ("KB", "MB", "GB", "TB")}, **{x: f"{x}s?" for x in TIMES.split("|")}}
+MONEY = {"$": "USD", "€": "EUR", "£": "GBP", "₹": "INR", "¥": "JPY"}
+CODES = "USD|EUR|GBP|INR|JPY|CHF|AUD|CAD|SGD|AED"  # $20 in one of them is not $20 in another
 
 STEPS = {"millisecond": (1000, "second"), "second": (60, "minute"), "minute": (60, "hour"), "hour": (24, "day"), "month": (12, "year")}
 
@@ -66,8 +67,13 @@ SAME = [(re.compile(pattern, re.I), put) for pattern, put in [
     (r"\bgigabytes?\b", "GB"),
     (r"\bterabytes?\b", "TB"),
     (r"(?<=\d)[ -]?([kmgt])bytes?\b", lambda m: f" {m[1].upper()}B"),
-    (r"\$ ?(\d+(?:\.\d+)?)(?: ?(?:USD|dollars?)\b)?", r"\1 USD"),
+    (r"\b(?:A|AU)\$ ?(\d+(?:\.\d+)?)", r"\1 AUD"),
+    (r"\b(?:C|CA)\$ ?(\d+(?:\.\d+)?)", r"\1 CAD"),
+    (r"\bS\$ ?(\d+(?:\.\d+)?)", r"\1 SGD"),
+    (rf"(?<![\w.])({CODES}) ?(\d+(?:\.\d+)?)(?![\w.]*\d)", r"\2 \1"),
+    (r"(?:\bUS)?\$ ?(\d+(?:\.\d+)?)(?: ?(?:USD|dollars?)\b)?", r"\1 USD"),
     (r"(?<=\d) ?dollars?\b", " USD"),
+    (r"(?<=\d) ?Rs\b\.?", " INR"),
     *((rf"{sign} ?(\d+(?:\.\d+)?)|(?<![\w.])(\d+(?:\.\d+)?) ?{sign}", lambda m, code=code: f"{m[1] or m[2]} {code}") for sign, code in MONEY.items() if sign != "$"),
     (r"/mo\b", "/month"),
     (r"/mins?\b", "/minute"),
@@ -135,7 +141,7 @@ NAMES: ContextVar[Names] = ContextVar("the words of the service whose answer is 
 
 # Claims without a number. A sentence about the same plan has to say it in the second words, or in the same ones where those are empty.
 CLAIMS = [
-    (r"\b(?:costs?|charge[ds]?|bill(?:ed|s)?|fees?|pays?)\b", r"\b(?:cost|charge|bill|fee|pay)|\b(?:USD|EUR|GBP|INR)\b"),
+    (r"\b(?:costs?|charge[ds]?|bill(?:ed|s)?|fees?|pays?)\b", r"\b(?:cost|charge|bill|fee|pay)|\b(?:" + CODES + r")\b"),
     (r"\b(?:discontinued|retired|cancell?ed|no longer (?:available|offered|sold))\b", r"discontinued|retired|cancell?ed|no longer"),
     (r"\b(?:refund|reimburse|compensat|guarantee|promise)\w*", ""),
     (r"\b(?:twice|thrice|half|double|triple|quadruple)\w*|\btimes (?:as|more)\b|\w+fold\b|\bthe same (?=(?:as|for|on|with|amount|number|limit)\b)|\bthe same(?=[.,;]|$)", ""),
@@ -164,12 +170,12 @@ EURO = re.compile(r"(?<![\w.,])([1-9]\d{0,2}(?:\.\d{3})+|\d+)(,\d\d)?(?= ?(?:€
 
 
 def figures(text: str) -> str:
-    """The text with every number in one form: 1M, 1,000,000, "a million", 1e6 and full-width digits all become 1000000. $3.836 is no 3,836: one dot separates thousands only in 10.000."""
+    """The text with every number in one form: 1M, 1,000,000, 10,00,000, "10 lakh", "a million", 1e6 and full-width digits all become 1000000. $3.836 is no 3,836: one dot separates thousands only in 10.000."""
 
     def spelled(m: re.Match) -> str:
         whole = part = 0
         for word in re.findall(r"[a-z]+", m[0].lower()):
-            if word in ("thousand", "million"):
+            if word in ("thousand", "lakh", "million", "crore"):
                 whole, part = whole + (part or 1) * SIZES[word], 0
             else:
                 part = (part or 1) * SIZES[word] if word in SIZES else part + (ONES | TENS).get(word, 0)
@@ -178,12 +184,17 @@ def figures(text: str) -> str:
     def written(m: re.Match) -> str:
         if len(m[1]) > 25:
             return m[0]  # no price or limit is this long
-        value = float(re.sub(r"[.,_'](?=\d{3}(?!\d))", "", m[1]) + (m[2] or "")) * SIZES.get((m[3] or "").lower(), 1)
+        size = (m[3] or "").lower()
+        value = float(re.sub(r"[.,_'](?=\d{3}(?!\d))", "", m[1]) + (m[2] or "")) * (SIZES.get(size) or SIZES.get(size.rstrip("s"), 1))
+        value = round(value, 6)  # 1.15 lakh is 115000 and not 114999.99999999999
         return f"{value:g}" if value < 1e5 else str(int(value))
 
+    text = re.sub(r"\b(?:Rs\.? ?|INR ?)(?=\d)", "₹", text, flags=re.I)  # "Rs.500"
+    text = re.sub(r"(?<=₹)( ?\d[\d,.]*) ?cr\b", r"\1 crore", text, flags=re.I)
+    text = re.sub(r"(?<![\w.,])\d{1,2}(?:,\d\d)+,\d{3}(?![\d,]*\d)", lambda m: m[0].replace(",", ""), text)  # 1,20,000, as people in India write 120,000
     text = EURO.sub(lambda m: m[1].replace(".", "") + (m[2] or "").replace(",", "."), text)
     text = "".join(c if c.isascii() or not c.isnumeric() else f"{unicodedata.numeric(c):g}" if c.isdecimal() else f" {unicodedata.numeric(c):g}" for c in text)
-    text = re.sub(r"(?<![\w.])(0(?=\.)|\d{1,3}(?:\.\d{3}(?!\d)){2,}|\d{1,3}\.000(?!\d)|\d+(?:[,_']\d{3}(?!\d))*)(\.\d+|e\+?\d\b)?(?:[ -]?(k|m|thousand|million|hundred|dozen)\b)?", written, text, flags=re.I)
+    text = re.sub(r"(?<![\w.])(0(?=\.)|\d{1,3}(?:\.\d{3}(?!\d)){2,}|\d{1,3}\.000(?!\d)|\d+(?:[,_']\d{3}(?!\d))*)(\.\d+|e\+?\d\b)?(?:[ -]?(k|m|thousand|lakhs?|lacs?|million|crores?|hundred|dozen)\b)?", written, text, flags=re.I)
     text = re.sub(r"\b(?:no|any|each|every|this|that|the|more than) one\b|\bone\b(?: (?:of|more|thing|that|which|who|is|runs)\b|(?![ -]\w))", " ", text, flags=re.I)  # nothing is counted here
     return re.sub(rf"\b(?:{SPELLED})(?:(?:[ -]|(?<=hundred) and |(?<=thousand) and )(?:{SPELLED}))*\b", spelled, text, flags=re.I)
 
@@ -233,7 +244,7 @@ def dated(answer: str, text: str) -> bool:
 
 def shares(text: str) -> list[set[str]]:
     """What a limit counts for: the words after "per" or "for each", unless that is a time."""
-    return [set(re.findall(r"\w+", m[1].lower())) for m in re.finditer(r"(?:\b(?:per|for each|for every)[ -]|(?:(?<=\d)|(?<=USD|EUR|GBP|INR))/ ?)(?!\d)((?:\w+ ?){1,3})", RATE.sub(" ", wording(text)), re.I)]
+    return [set(re.findall(r"\w+", m[1].lower())) for m in re.finditer(r"(?:\b(?:per|for each|for every)[ -]|(?:(?<=\d)|(?<=" + CODES + r"))/ ?)(?!\d)((?:\w+ ?){1,3})", RATE.sub(" ", wording(text)), re.I)]
 
 
 def stems(text: str) -> set[str]:
@@ -622,8 +633,8 @@ def _loose(answer: str, lines: list[str], question: str) -> list[str]:
         out.append('"never" does not follow from the statements')
     if m := ABOUT_THE_PAGE.search(said):  # "100 appears only in an example" was untrue: another line of the page gave it to people who are not signed in
         out.append(f'"{m[0]}" is a claim about all of the pages, and a few statements cannot bear it out. Leave it out')
-    known = {w.lower().rstrip("s") for w in re.findall(r"[A-Za-z][\w-]*", ' '.join(lines))} | {"i", "a", "you", "ip", *map(str.lower, MONEY.values())} | {w.lower().rstrip("s") for w in NAMES.get().brand}
-    named = {w for w in re.findall(r"(?<![.!?:] )(?<!^)(?<!\n)\b([A-Z][\w-]*)", spelled_out(answer)) if w.lower().rstrip("s") not in known}
+    known = {w.lower().rstrip("s") for w in re.findall(r"[A-Za-z][\w-]*", ' '.join(lines))} | {"i", "a", "you", "ip", *CODES.lower().split("|")} | {w.lower().rstrip("s") for w in NAMES.get().brand}
+    named = {w for w in re.findall(r"(?<![.!?:] )(?<!^)(?<!\n)\b(?!(?:AU?|CA?|US|S)\$|Rs\b)([A-Z][\w-]*)", spelled_out(answer)) if w.lower().rstrip("s") not in known}
     if named:
         out.append(f"the answer names {', '.join(sorted(named))}, which the statements do not")
     if not stems(re.sub(r"^(?:yes|no)\b", "", said, flags=re.I)) - {"they", "do", "yes"}:
@@ -631,7 +642,7 @@ def _loose(answer: str, lines: list[str], question: str) -> list[str]:
     own = "|".join(re.escape(b) for b in NAMES.get().brand if LINK.search(b))  # GitLab.com is a name, and GitLab.com/login is a link
     if LINK.search(re.sub(rf"(?<![\w./@-])(?:{own})(?![\w/@:-]|\.\w)", "it", answer) if own else answer):
         out.append("the answer holds a link. The message shows the page by itself")
-    if code := [w for w in re.split(r"[\s,;]+", answer) if re.search(r"[|$=<>{}\\~]|^-\w|^--", w.strip("`.:()\"'*")) and w.strip("`.:()\"'*") not in given and not re.fullmatch(r"\$\d+(?:[.,]\d+)*[.,]?", w)]:
+    if code := [w for w in re.split(r"[\s,;]+", answer) if re.search(r"[|$=<>{}\\~]|^-\w|^--", w.strip("`.:()\"'*")) and w.strip("`.:()\"'*") not in given and not re.fullmatch(r"(?:AU?|CA?|US|S)?\$\d+(?:[.,]\d+)*[.,]?", w)]:
         out.append(f"the answer holds {', '.join(code)}, which looks like a command and is in none of the statements")
     if len(answer.split()) > 110:
         out.append("the answer is longer than 110 words")
@@ -727,7 +738,7 @@ def in_words(claim: Claim, cell: Cell | None = None) -> str:
     sign = next((s for s, code in MONEY.items() if code == claim.unit), "")
     value = claim.value if claim.value == "unlimited" else f"{sign}{_grouped(claim.value.rstrip('%'), claim.unit)}{'%' if claim.value.endswith('%') else ''}"
     one, unit = claim.value == "1", "" if sign else claim.unit or claim.noun
-    if unit and unit not in KILOBYTES and not one:
+    if unit and unit not in KILOBYTES and not one and unit not in CODES.split("|"):
         unit = f"{unit[:-1]}ies" if re.search(r"[^aeiou]y$", unit) else f"{unit}s"
     often = claim.direct or next(iter(rates(cell.text)), "") if cell and len(rates(cell.text)) < 2 else claim.direct
     count, _, length = often.partition(" ")

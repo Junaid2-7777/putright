@@ -42,6 +42,7 @@ from .fact_gate import (
     what_changed,
     written_day,
 )
+from .language import foreign
 from .pages import Pages, Statement
 from .review import _ask
 from .settings import NoKey, model
@@ -183,7 +184,8 @@ class Said:
     tokens: int
     settled: bool = False  # the agent looked and says that the pages leave it open. It did not merely stop
     # Why there is no answer: "silent" (the pages leave it open), "off topic", "disputed" (lines or readers disagree), "unchecked" (the second model gave no reply), "no model" (the provider failed)
-    # or "stopped" (the agent had used up its lookups or tokens, or the gate had refused it too often). Empty if there is one. Only "silent" says anything about the pages
+    # "language" (the question or the old answer is not English) or "stopped" (the agent had used up its lookups or tokens, or the gate had refused it too often). Empty if there is one.
+    # Only "silent" says anything about the pages
     why: str = ""
     changed_by: str = ""  # who wrote the sentence on what changed: "code" or "model"
 
@@ -221,6 +223,8 @@ def objections(case: Asked, out: Stated) -> tuple[list[str], list[str]]:
     corrects = bool(case.old) and not out.still_true
     if not out.still_true:  # an old answer that still holds is not written anew for its style, and nobody was steered by this question into writing it
         wrong += unreadable(out.answer) + steered(out.answer, given, [str(x) for x in every], _ours())
+        if other := foreign(out.answer) or next(filter(None, map(foreign, given)), ""):
+            wrong.append(f"the answer or a statement it stands on is not in English ({other}), and nobody could check it")
     if corrects and case.before and (known := called_new(out.answer, case.before)):
         wrong.append(f'"{known}" is called new, and the page said so before it changed. Say it without "now"')
     wrong += loose(out.answer, given, case.question, names) or too_early(out.answer, list(every), case.pages.day, case.question, names)
@@ -360,10 +364,18 @@ async def second_look(question: str, answer: str, pages: Pages, because: list[in
     return await mark(question, answer, pages, because)
 
 
+def not_english(question: str, old: str = "") -> str:
+    """Why this goes to a person unread, or nothing. The checks know how English writes a rate, a day and a "not"."""
+    what, other = next(((name, found) for name, text in (("question", question), ("old answer", old)) if (found := foreign(text))), ("", ""))
+    return f"The {what} is not in English ({other}). The checks read English only, so a person has to answer it." if what else ""
+
+
 async def state(question: str, pages: Pages, watch: Callable[[dict], None] | None = None, old: str = "", old_lines: list[dict] = (), note: str = "", was_wrong: bool = False, only_part: bool = False, before: Pages | None = None, lessons: tuple[str, ...] = ()) -> Said:
     """Answer from the pages, or say that they do not settle it. With old, correct an answer that stood on statements that are gone.
     only_part: old is the part of a longer answer that the pages speak of. The rest was advice, and nobody corrects it here. before: the pages that held those statements.
     lessons: what the person at the desk decided about answers like this one, newest first."""
+    if reason := not_english(question, old):
+        return Said(CannotSay(off_topic=False, reason=reason), [], None, [], 0.0, 0, why="language")
     case = Asked(question, pages, watch, old, list(old_lines), before, was_wrong)
     prompt = f"Service: {pages.package}. Pages as they stood on {pages.version}. {meaning(pages)}\n\n<question>\n{question[:2500]}\n</question>"
     if old:
@@ -633,6 +645,8 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
     """The repair of one stored answer, in the form the ledger keeps. last_told: the last correction of it that reached the person. before: the pages it was right on."""
     earlier = ("told" if last_told == answer["body"] else "both") if last_told else "quiet" if answer.get("original_body") else ""
     old, was_wrong = answer_in(answer["body"]), check.get("standing") == "already broken"
+    if reason := not_english(answer["question"], old):
+        return {"method": "agent", "status": "needs a person", "code": "", "message": "", "reason": reason, "steps": [], "proof": {"seconds": 0, "tokens": 0, "was": check["lines"], "marks": None, "why": "language"}}
     then = day_they_stood(gone, after, answer.get("release"), before and before.version)
     lost = [p for p in check.get("parts") or [] if was_wrong or any(x in p["lines"] for x in gone)]
     part = "\n".join(p["said"] for p in lost)
