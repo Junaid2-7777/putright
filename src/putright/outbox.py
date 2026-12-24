@@ -55,7 +55,7 @@ def clean(message: str, code: str, on_pages: bool, answered: str = "") -> str:
         found = answer_in("\n\n".join(parts)).strip()
         return _without_opening(found, in_words(date.fromisoformat(answered[:10]))) if answered and found.startswith(parts[0]) else found
     block = f"```python\n{code}\n```"
-    needs = [p for p in message.replace(block, "").split("\n\n") if "`pip install " in p]
+    needs = [line.removeprefix("- ") for line in message.replace(block, "").split("\n") if "`pip install " in line]  # one remark among others is a point of a list
     return "\n\n".join([*needs, block])
 
 

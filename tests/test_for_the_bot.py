@@ -2,11 +2,14 @@
 import csv
 import io
 import json
+from types import SimpleNamespace
 
 import pytest
 from test_handover import asked, desk, folder, given, load, more_versions, page, quiet, rows, stands_on  # noqa: F401
 
 from putright import engine, facts, outbox, questions
+from putright.message import around, rewritten
+from putright.proof import Proof
 from putright.store import Store
 
 
@@ -156,3 +159,12 @@ def test_the_recorded_site_writes_the_same_columns():
 
     text = (Path(outbox.__file__).parent / "pages" / "recording.js").read_text(encoding="utf-8")
     assert "heads = [" + ", ".join(f"'{c}'" for c in outbox.COLUMNS) + "]" in text
+
+
+def test_the_bot_gets_the_install_line_without_the_remarks_beside_it():
+    """A letter about code lists what the customer has to know. What was not carried over is about their old code, and nobody else has that."""
+    proof = Proof("ran", "2", 9, 2, [], changed=["`k` was 5 and is now 2"])
+    out = SimpleNamespace(proof=proof, result=SimpleNamespace(supply=[], code="x = 1"), install=["lib-extra==1.0"], left_out=[])
+    letter = rewritten("lib", "2", "Moved.", "", "x = 1", "1 May 2025", around(out))
+    assert "- Install first: `pip install lib-extra==1.0`\n- Changed: " in letter
+    assert outbox.clean(letter, "x = 1", False) == "Install first: `pip install lib-extra==1.0`\n\n```python\nx = 1\n```"
