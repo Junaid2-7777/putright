@@ -195,7 +195,7 @@ function offer(run) {
 }
 function choose(run, first) {
   chosen = run; history.replaceState(null, '', '#run-' + run.repair); document.querySelectorAll('.picks .item').forEach(b => b.setAttribute('aria-pressed', +b.dataset.repair === run.repair))
-  $('again').textContent = 'Play the whole recording'
+  $('again').textContent = 'Full replay'
   restart(); if (!first) scrollTo({top: 0, behavior: still ? 'auto' : 'smooth'}); still ? toTheEnd() : play()
 }
 /* Only the lines that changed, because a whole answer can be long. If there is no new code, the lines with the name that is gone */

@@ -202,6 +202,13 @@ def test_the_address_of_another_run_opens_it_on_the_page_that_is_open():
     assert seen == [None, 2, 2], "and an address that no run has changes nothing"
 
 
+def test_the_four_buttons_of_the_replay_fit_beside_each_other_on_a_phone():
+    """They stand in one row at the bottom of the screen, and a longer last one was cut off at the edge."""
+    page = (PAGES / "watch.html").read_text(encoding="utf-8")
+    labels = re.findall(r'id="again">([^<]*)<', page) + re.findall(r"\$\('again'\)\.textContent = '([^']*)'", page)
+    assert len(labels) == 3 and all(len(label) <= len("Start again") for label in labels), labels
+
+
 def test_code_has_the_same_loop_and_is_left_out_if_none_was_recorded():
     assert not watch(a_story())["code"]
     one = {"library": "LangChain", "release": "1.0.0", "question": "How do I import it?", "url": "https://github.com/x/1", "old": "from langchain import A\nprint(A)", "broke": "It moved.", "how": "agent", "new": "from langchain_classic import A\nprint(A)", "level_says": "Tested: it ran.", "refused": 1, "seconds": 41.0,
