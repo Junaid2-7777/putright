@@ -152,6 +152,7 @@ CLAIMS = [
     (r"\b(?:costs?|charge[ds]?|bill(?:ed|s)?|fees?|pays?)\b", r"\b(?:cost|charge|bill|fee|pay)|\b(?:" + CODES + r")\b"),
     (r"\b(?:discontinued|retired|cancell?ed|no longer (?:available|offered|sold))\b", r"discontinued|retired|cancell?ed|no longer"),
     (r"\b(?:refund|reimburse|compensat|guarantee|promise)\w*", ""),
+    (r"\b(?:vouchers?|coupons?|discounts?|gifts?|bonus(?:es)?|rebates?|cashback)\b|\bis on (?:us|the house)\b|\bmoney (?:\w+ ){0,3}?(?:back|returned)\b|\b(?:get|receive|give|offer)s? (?:you )?(?:an? |some |extra )?credits?\b", r"voucher|coupon|discount|\bgift|bonus|rebate|cash ?back|credit|money.*(?:back|return)|refund|\d% off"),
     (r"\b(?:twice|thrice|half|double|triple|quadruple)\w*|\btimes (?:as|more)\b|\w+fold\b|\bthe same (?=(?:as|for|on|with|amount|number|limit)\b)|\bthe same(?=[.,;]|$)", ""),
 ]  # fmt: skip
 TURNED = [("before", "after"), ("incoming", "outgoing"), ("inbound", "outbound"), ("minimum", "maximum"), ("private", "public"), ("read", "write"), ("upload", "download"), ("first", "last"), ("monthly", "yearly")]
