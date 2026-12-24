@@ -278,6 +278,22 @@ def test_four_questions_can_be_asked(built):
 
 
 @NODE
+def test_a_question_belongs_to_the_visitor_who_asked_it(built):
+    asked = next(q for q in json.loads((built / "data" / "asked.json").read_text(encoding="utf-8")) if q["desk"])
+    one, other = [name for name in ("visitor-05", "visitor-07", "visitor-09") if name != asked["whole"]["person"]][:2]
+    calls = [("/api/ask", {"question": asked["question"], "as": one}), ("/api/desk", None), ("/api/question/{0.id}", None), (f"/api/me?as={one}", None), (f"/api/me?as={other}", None)]
+    _, desk, whole, theirs, others = in_the_browser(built, calls)
+    assert [q["person"] for q in desk["questions"]] == [one] and whole["person"] == one, "it was recorded under another name"
+    assert [q["question"] for q in theirs["waiting"]] == [asked["question"]] and not others["waiting"]
+
+
+def test_a_letter_that_the_script_approved_does_not_speak_of_a_person(program):
+    """The page says above it who approved it, and the letter said something else."""
+    sent = [c for p in ("visitor-15", "visitor-05") for a in program.get(f"/api/me?as={p}").json()["answers"] for c in a["corrections"] if c["by_script"]]
+    assert sent and all("approved this message" not in c["message"] and "and the script that made this recording approved it." in c["message"] for c in sent)
+
+
+@NODE
 @pytest.mark.parametrize("change", [("is 200 pulls", "is not 200 pulls"), ("Docker Personal", "Docker Team"), ("200 pulls", "200 private repositories"), ("200 pulls", "2,000 pulls"), ("I am sorry", "I am not sorry")])
 def test_words_that_turn_a_sentence_around_are_refused(built, change):
     card = card_of(built, FREE)

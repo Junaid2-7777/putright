@@ -195,6 +195,8 @@ function send(all, id, kind, word, text, by) {
 /* Questions of the visitor, and what they object to */
 const question = async key => { const q = mine.asked.find(q => q.id === key); return q && {q, was: (await file('asked.json'))[q.n]} }
 const times = q => [{at: q.asked}, {at: q.replied, text: q.reply}]
+// Each question was recorded once, under one name. Here it belongs to the visitor as whom it was asked
+const theirs = (row, q) => ({...row, person: q.who})
 const place = (value, was, q) => JSON.parse(JSON.stringify(filled(value, times(q))).replaceAll(JSON.stringify(was.id), JSON.stringify(q.id)))
 async function settle(all, key, body, closes) {
   const asked = await question(key), o = Object.values(mine.objections).find(o => o.id === key), it = asked?.q || o
@@ -219,7 +221,7 @@ async function desk(all) {
   const made = Object.fromEntries(Object.values(mine.decided).flat().map(s => [s.repair, s.at])), when = r => r.id > all.repairs ? made[r.id] || '' : ''  // a new one has a number by its answer, and its place by its time
   const list = parts.flatMap(p => p.rows).sort((a, b) => when(a) < when(b) ? -1 : when(a) > when(b) ? 1 : a.id - b.id).map(r => ({...r, who: who[r.person] ??= Object.keys(who).length})), all_ = parts.flatMap(p => p.file), out = all_.filter(r => r.holds)
   const read = parts.flatMap(p => p.read).sort((a, b) => all.reading.indexOf(a.answer) - all.reading.indexOf(b.answer)), news = mine.log.map((e, n) => ({...e, id: last + n + 1})).reverse()
-  const asked = mine.asked.some(open) ? await file('asked.json') : [], questions = [...mine.asked.filter(q => open(q) && asked[q.n].desk).map(q => place(asked[q.n].desk, asked[q.n], q)), ...Object.values(mine.objections).filter(open).map(({was, said, state, reply, replied, ...row}) => row)]
+  const asked = mine.asked.some(open) ? await file('asked.json') : [], questions = [...mine.asked.filter(q => open(q) && asked[q.n].desk).map(q => theirs(place(asked[q.n].desk, asked[q.n], q), q)), ...Object.values(mine.objections).filter(open).map(({was, said, state, reply, replied, ...row}) => row)]
   return {...all.desk, events: [...news, ...all.desk.events].slice(0, 12), cells: parts.map(p => p.cell), repairs: list, to_read: read, pending: parts.flatMap(p => p.pending), questions: [...all.desk.questions, ...questions].sort((a, b) => a.asked < b.asked ? -1 : 1),
     file: out.length, file_new: out.filter(r => !r.collected).length, held_back: all_.length - out.length, ...(forgets ? {forgets} : {})}
 }
@@ -228,7 +230,7 @@ async function me(all, name) {
   const answers = told(all, id, states).mine, unread = answers.flatMap(a => a.corrections).filter(c => !c.seen)
   for (const c of unread) mine.seen[c.repair] = now()
   if (unread.length) keep(all)
-  const now_ = mine.asked.map(q => { const was = asked[q.n], part = q.state === 'replied' ? {answer: was.replied} : q.state === 'closed' && was.closed ? {waiting: was.closed} : was; return {answer: part.answer && place(part.answer, was, q), waiting: part.waiting && place(part.waiting, was, q)} })
+  const now_ = mine.asked.filter(q => q.who === who).map(q => { const was = asked[q.n], part = q.state === 'replied' ? {answer: was.replied} : q.state === 'closed' && was.closed ? {waiting: was.closed} : was; return {answer: part.answer && place(part.answer, was, q), waiting: part.waiting && place(part.waiting, was, q)} })
   return {...all.me, who, answers: [...answers, ...now_.map(q => q.answer).filter(Boolean)], waiting: [...all.me.waiting, ...now_.map(q => q.waiting).filter(Boolean)], ...(forgets ? {forgets} : {})}
 }
 const twins = (all, repair) => { const r = told(all, withCard(all, repair), all.states[withCard(all, repair)]).rows.find(r => r.id === repair); return [{id: r.id, answer: r.answer, person: r.person, answered: r.answered, action: r.action, action_reason: r.action_reason}] }
@@ -258,7 +260,7 @@ call = async (url, options) => {
     case 'lessons': return [...all.lessons, ...mine.lessons].filter(l => !mine.forgotten.includes(l.id)).reverse()
     case 'question': {
       const it = await question(rest), o = Object.values(mine.objections).find(o => o.id === rest)
-      if (it?.was.whole) return {...place(it.was.whole, it.was, it.q), state: it.q.state, reply: it.q.reply ?? null, replied: it.q.replied ?? null}
+      if (it?.was.whole) return {...theirs(place(it.was.whole, it.was, it.q), it.q), state: it.q.state, reply: it.q.reply ?? null, replied: it.q.replied ?? null}
       return o ? {...o, steps: []} : refuse('That was not found.', undefined, 404)
     }
   }
@@ -289,7 +291,7 @@ call = async (url, options) => {
     case 'ask': {
       const list = await file('asked.json'), n = list.findIndex(q => q.question === (body.question || '').trim())
       if (n < 0) refuse(ONLY_QUESTIONS)
-      const id = list[n].id + (mine.asked.filter(q => q.n === n).length || ''), q = {id, n, asked: now(), state: list[n].desk ? 'open' : 'answered'}
+      const id = list[n].id + (mine.asked.filter(q => q.n === n).length || ''), q = {id, n, who: Object.hasOwn(all.people, body.as) ? body.as : all.first, asked: now(), state: list[n].desk ? 'open' : 'answered'}
       mine.asked.push(q); for (const e of list[n].log) note(e.kind, e.text, id)
       keep(all); return {id}
     }

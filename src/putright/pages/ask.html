@@ -164,7 +164,7 @@ function offer() {
 }
 async function play(q, button) {
   $('not-asked').textContent = ''; button.disabled = true; playing = q.question
-  try { await send('/api/ask', {question: q.question}) } catch (e) { $('not-asked').textContent = e.message; playing = ''; button.disabled = false; return }
+  try { await send('/api/ask', {question: q.question, as: me.who}) } catch (e) { $('not-asked').textContent = e.message; playing = ''; button.disabled = false; return }
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches, rows = [...walk(steps(q), {}).children], at = stepsOf(steps(q)).map(s => s.at), shown = Math.min(q.seconds, 9), faster = q.seconds / shown
   const card = el('article', 'exchange'), list = el('ol', 'walk'), now = el('p', 'note'), skip = el('button', 'plain', 'Show the answer'); let on = true
   skip.type = 'button'; skip.onclick = () => { on = false }

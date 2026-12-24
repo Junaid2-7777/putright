@@ -50,6 +50,8 @@ def routes(here: Shared) -> APIRouter:
                 a["quiet"] = store.one("select id, status, json_extract(proof, '$.still_true') as still_true, message, action_reason as why from repairs where answer=? and approval='approved' and action=? order by id desc", a["id"], QUIET)
                 for d in a["corrections"]:
                     d["by_script"] = bool(store.one("select 1 from repairs where id=? and (decided_by=? or before_release=after_release)", d["repair"], SCRIPT))
+                    if d["by_script"]:  # the program closes every correction with this line, because outside a recording only a person can approve one
+                        d["message"] = d["message"].replace("and a person approved this message.", "and the script that made this recording approved it.")
             for d in a["corrections"]:
                 d["objection"] = store.one("select reason as note, asked, state, said, reply, replied from questions where kind='objection' and repair=? order by rowid desc", d["repair"])
                 if not getattr(flags, "shared", False):  # a ledger that many people read must not remember who has read what
