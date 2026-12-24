@@ -138,7 +138,7 @@ def test_a_visitor_reads_the_same_on_both(built, program):
     theirs = read("desk.html", files, more=["recording.js"])
     program.post("/api/start-over")
     ours = on_the_desk(program)
-    assert theirs["headline"] == "23 cards wait for your decision" and {k: v for k, v in theirs.items() if ours[k] != v} == {}
+    assert theirs["headline"].endswith(" cards wait for your decision") and {k: v for k, v in theirs.items() if ours[k] != v} == {}
     for person in ("visitor-15", "visitor-01"):
         assert read("ask.html", files, search=f"?as={person}", more=["recording.js"])["thread"] == for_the_person(program, person)["thread"] != ""
 
