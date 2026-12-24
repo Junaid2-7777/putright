@@ -87,12 +87,15 @@ function names(list, cls, most = 6) {
 function fact(list, label, ...values) {
   const value = el('dd'); value.append(...values); list.append(el('dt', '', label), value)
 }
-// Only the last sentence of a message gets links. This program wrote it. Old answers and lines of a page are other people's text.
+// Only the sentences on where to look and whom to ask get links. This program wrote them, below everything else. Old answers and lines of a page are other people's text.
+const CLOSING = /^(?:A program compared every |Only this part of the answer was checked: |A person approved this message\.|A person wrote this answer|Before a person changed the wording of this message, )/
 function linked(box) {
-  const last = box.lastElementChild, own = 'You can look for yourself: '
-  if (last?.tagName !== 'P' || !last.textContent.startsWith(own)) return box
-  const parts = last.textContent.slice(own.length).split(/(https?:\/\/\S+)/)
-  last.replaceChildren(own, ...parts.map((part, i) => { if (i % 2 === 0) return part; const a = el('a', '', part); a.href = part; a.rel = 'noreferrer'; a.target = '_blank'; return a }))
+  const all = [...box.children], own = 'You can look for yourself: ', end = all.findLastIndex(p => p.tagName === 'P' && CLOSING.test(p.textContent))
+  for (const p of [all.find((p, i) => p.textContent.startsWith(own) && (i === end - 1 || i === all.length - 1)), end > 0 && end === all.length - 2 ? all[end + 1] : null]) {
+    if (p?.tagName !== 'P') continue
+    const parts = p.textContent.split(/(https?:\/\/[^\s<>]*[^\s<>.,;:!?)])/)
+    p.replaceChildren(...parts.map((part, i) => { if (i % 2 === 0) return part; const a = el('a', '', part); a.href = part; a.rel = 'noreferrer'; a.target = '_blank'; return a }))
+  }
   return box
 }
 // The correction as the person receives it. The desk shows the same thing before it is sent. Yellow paper goes to a person, white stays here.
@@ -160,7 +163,7 @@ function struck(before, after, lines) {
 }
 const written = (after, before) => { const old = figures(before); return marks(after, f => !old.some(o => o.number === f.number && (!f.rate || !o.rate || o.rate === f.rate)), 'ins') }
 /* The answer inside a message of this program, without the greeting, the note on what changed and the proof. The same rules as in edited.py */
-const GREETING = /^(?:Hi|Hello|Hey|Dear|Good (?:morning|afternoon|evening))(?: [A-Z][\w'’-]*){0,3}[.,!]\s*/gm, OPENS = /^On \d{1,2} \w+ \d{4} (?:I|we) gave you /
+const GREETING = /^(?:Hi|Hello|Hey|Dear|Good (?:morning|afternoon|evening))(?: [A-Z][\w'’-]*){0,3}[.,!]\s*/gm, OPENS = /^On \d{1,2} \w+ \d{4} (?:I|we) (?:gave|told|answered) you\b/
 function said(message) {
   const parts = message.replace(GREETING, '').split('\n\n'), proof = parts.findIndex(p => p.startsWith('The page, as it stood on ')), head = proof < 0 ? parts : parts.slice(0, proof)
   const note = head.find(p => /^What (changed|was wrong|differs|is different): /.test(p))

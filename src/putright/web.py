@@ -380,7 +380,7 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
             job.update(state="failed", reason=f"I only answer questions about {about.name}." if said.result.off_topic else f"The pages of {in_words(date.fromisoformat(releases[version]))} do not settle this, so I am not giving you an answer. The operator can see why.")
             store.event("declined", "A question was about something else." if said.result.off_topic else f"The pages do not settle a question. The agent said: {said.result.reason[:300]}")
             return
-        store.add_answer(id=job["id"], source="live", person=job["person"], question=job["question"], body=told(said.result.answer.strip(), said.lines, in_words(date.fromisoformat(releases[version]))), answered=now()[:10], release=version,
+        store.add_answer(id=job["id"], source="live", person=job["person"], question=job["question"], body=told(said.result.answer.strip(), said.lines, in_words(date.fromisoformat(releases[version])), pages=lab(version), question=job["question"]), answered=now()[:10], release=version,
                          check_kind="pages", check={"lines": said.lines, "marks": said.marks and said.marks.model_dump(), "seconds": said.seconds}, thread_open=True)  # fmt: skip
         store.event("answered", f"Answered a live question from {len(said.lines)} lines of the pages.", job["id"])
         job["state"] = "answered"

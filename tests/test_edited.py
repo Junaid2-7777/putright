@@ -1,4 +1,5 @@
 """What a person may change in a message, and what an approval by mistake leaves behind. No model."""
+import json
 import shutil
 import threading
 
@@ -8,6 +9,8 @@ from test_site import in_the_browser
 
 from putright import engine
 from putright.edited import BY_HAND, answer, moved, signed
+from putright.facts import Said, Stated
+from putright.letters import APPROVED, answer_in, corrected, withdrawn
 from putright.site import Path, export
 from putright.store import CHANGES
 from putright.web import create
@@ -64,6 +67,39 @@ def test_the_words_may_change_and_the_numbers_may_not(old, new, why):
     assert why in said if why else said == ""
 
 
+NEW = f"""On 10 February 2025 I told you: "You get 40 pulls per hour on Free." That is out of date, and I am sorry.
+
+You get 200 pulls per 6 hours on Free.
+
+What changed: The page said 40 pulls per hour. It now says 200 pulls per 6 hours.
+
+The page, as it stood on 23 December 2026, says:
+
+> Plan: Free. Pull rate limit per 6 hours: 200.
+
+{APPROVED}"""
+
+
+@pytest.mark.parametrize("old, new, why", [
+    ("on Free.\" That", "on Team.\" That", "the old answer has to be quoted as it was"),
+    ("40 pulls per hour on Free.\"", "30 pulls per hour on Free.\"", "the old answer has to be quoted as it was"),
+    ("You get 200", "You get 300", "You took out 200"),
+    ("> Plan: Free", "> Plan: Team", "the lines from the page must stay"),
+    ("On 10 February 2025 I told", "Hello Kim,\n\nOn 10 February 2025 we told", ""),
+    ("and I am sorry.", "and we are very sorry about that.", ""),
+])  # fmt: skip
+def test_the_letter_of_today_keeps_its_quotes_too(old, new, why):
+    assert old in NEW
+    said = moved(NEW, NEW.replace(old, new, 1))
+    assert why in said if why else said == ""
+
+
+def test_the_answer_is_read_without_the_old_one():
+    """The gate reads changed words against the lines of today. The old answer does not stand there, and need not."""
+    assert answer(NEW) == "That is out of date, and I am sorry.\n\nYou get 200 pulls per 6 hours on Free."
+    assert answer(f"Hello Kim,\n\n{NEW}") == answer(NEW)
+
+
 def test_numbers_stay_beside_what_they_belong_to():
     assert "in their order" in moved("Free: 5 GB. Pro: 50 GB.", "Free: 50 GB. Pro: 5 GB.")
     assert moved("It costs $5 a month.", "It costs €5 a month.") and moved("Up to 5 GB.", "Up to 5 MB.") and moved("You save 10%.", "You save 10.")
@@ -72,6 +108,8 @@ def test_numbers_stay_beside_what_they_belong_to():
 def test_a_changed_message_claims_no_check_for_the_new_words():
     for words in (MESSAGE, MESSAGE.replace("I compared every", "We compared every")):
         assert "Before a person changed the wording of this message, " in signed(words) and "\n\nI compared every" not in signed(words)
+    now = signed(MESSAGE.split("\n\nI compared")[0] + "\n\n" + APPROVED)
+    assert now.endswith("Before a person changed the wording of this message, a program compared every number, unit and name in this answer with these lines, and a second AI model read it for missing conditions. The person who changed it approved it as it is now.")
     taken_back = "I have no better answer. Please do not rely on the old one."
     assert signed(taken_back) == f"{taken_back}\n\n{BY_HAND}"
 
@@ -80,13 +118,19 @@ def test_a_changed_message_claims_no_check_for_the_new_words():
 def test_the_site_without_a_server_says_the_same_about_every_edit(tmp_path_factory):
     """Every edit on every waiting message, in the browser's script and in the program: the same refusal, or the same message."""
     here = tmp_path_factory.mktemp("edits")
-    export(here / "site", DEMO, DEMO.with_name("demo-traces.jsonl"), "https://putright.example")
     shutil.copyfile(DEMO, here / "demo.db")
     store, calls, ours = create(here / "demo.db", library="demo", recorded=True).state.store, [], []
+    for row in store.rows("select r.id, r.status, r.message, r.proof, a.body from repairs r join answers a on a.id=r.answer where r.approval='waiting' and r.id % 2=0"):  # half of them as they are written today
+        proof, lines = json.loads(row["proof"]), json.loads(row["proof"])["lines"]
+        said = Said(Stated(answer=answer_in(row["message"]), because=[1], changed=proof.get("changed") or ""), lines, None, [], 1, 1)
+        now = withdrawn(answer_in(row["body"]), proof["was"], "10 February 2025", "23 December 2026") if row["status"] == "taken back" else corrected(said, proof["was"], "10 February 2025", "23 December 2026", old=answer_in(row["body"]))
+        store.write("update repairs set message=? where id=?", now, row["id"])
+    store.db.execute("pragma wal_checkpoint(truncate)")
+    export(here / "site", here / "demo.db", DEMO.with_name("demo-traces.jsonl"), "https://putright.example")
     asides = ["\n\nBest wishes", "\n\nIt is 77 a day.", " Two hundred more.", " A dozen.", " 1M.", " 1,000,000", " Half of it.", " Nothing else has changed, have a good day."]
     for row in store.rows("select id, answer, message from repairs where approval='waiting'"):
         text = row["message"]
-        for new in {"", text.upper(), f"Hello Kim,\n\n{text}", f"Hello this limit is gone for Team. {text}", text.replace("I compared", "We compared"), text.replace(" per 6 hours", " per hour"), text.replace("unlimited", "limited"), text.replace("2025", "2026"),
+        for new in {"", text.upper(), f"Hello Kim,\n\n{text}", f"Hello this limit is gone for Team. {text}", text.replace("I compared", "We compared"), text.replace("I told you", "we told you"), text.replace(' "', ' "By the way: ', 1), text.replace("I am sorry", "I am very sorry"), text.replace(" per 6 hours", " per hour"), text.replace("unlimited", "limited"), text.replace("2025", "2026"),
                     text.replace(" GB", " MB"), text.replace("> Docker", "> The Docker"), text.replace("\n>", "\n> Team: no limit.\n>", 1), text.replace("What changed", "What is new"), text.replace("\n", "\r\n"), *(text + more for more in asides)}:  # fmt: skip
             if new.replace("\r\n", "\n") == text:
                 continue
@@ -98,7 +142,7 @@ def test_the_site_without_a_server_says_the_same_about_every_edit(tmp_path_facto
                 ours.append(f"refused: {why}")
     done = in_the_browser(here / "site", calls)
     theirs = [f"refused: {said['refused']}" if "refused" in said else shown["repairs"][-1]["message"] for said, shown in zip(done[::3], done[1::3], strict=True)]
-    assert len(ours) > 300 and {x.startswith("refused: ") for x in ours} == {True, False}
+    assert any("a person approved this message" in r["message"] for r in store.rows("select message from repairs")) and len(ours) > 300 and {x.startswith("refused: ") for x in ours} == {True, False}
     assert [(a, b) for a, b in zip(ours, theirs, strict=True) if a != b] == []
 
 
@@ -122,11 +166,11 @@ def test_a_live_desk_lets_the_gate_read_changed_words(desk):  # noqa: F811
         mine(client)
         load(client, "2026.6.1")
         repair = client.store.one("select id, message from repairs where approval='waiting' order by id desc")
-        said = next(p for p in repair["message"].split("\n\n") if "Free" in p)
+        said = next(p for p in repair["message"].split("\n\n") if p.startswith("The Free"))
         assert said in answer(repair["message"])
         refused = client.post(f"/api/approve/{repair['id']}", json={"message": repair["message"].replace(said, said.replace("Free", "Team"), 1)})
         assert refused.status_code == 400 and refused.json()["detail"].startswith("The check says about your wording: ")
-        hidden = client.post(f"/api/approve/{repair['id']}", json={"message": repair["message"].replace("I gave you an answer", "I gave you an answer about the Team plan", 1)})
+        hidden = client.post(f"/api/approve/{repair['id']}", json={"message": repair["message"].replace("and I am sorry.", "and I am sorry. This is about the Team plan.", 1)})
         assert hidden.status_code == 400 and "Team" in hidden.json()["detail"], "the opening sentence is read as well"
         greeted = client.post(f"/api/approve/{repair['id']}", json={"message": repair["message"].replace(said, "Hello Ann. " + said, 1)})
         assert greeted.json() == {"approval": "approved"}

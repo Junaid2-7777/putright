@@ -16,10 +16,11 @@ from typing import Any
 
 from .fact_gate import Names, loose
 from .facts import answer_in, closest, meaning, shown
+from .letters import quotes
 from .pages import Pages
 from .tracing import span
 
-LIMITS = ("I did not run", "It has not been run with your data", "It has not run with your data", "I know nothing that the page does not say")
+LIMITS = ("I did not run", "It has not been run with your data", "It has not run with your data", "I know nothing that the page does not say", "A program compared every")
 _cases: dict[str, dict] = {}  # what a metric of ours needs and a string cannot hold
 _number = count()
 
@@ -119,7 +120,9 @@ def score(answer: dict, row: dict, pages: Pages | None = None, in_cloud: bool = 
     else:
         written = said[1] if len(said) > 1 else said[0]
     _cases[key] = {"question": answer["question"], "lines": lines, "names": pages.names if pages else Names(), "opinion": _opinion(proof)}
-    asked = [("contains_all", "message_quotes_its_proof", {"output": row["message"], "config": {"keywords": lines or [row["code"].strip()]}}),
+    # A letter shows one or two lines, so there every line it quotes has to be one of the proof. A message about code holds all of its proof.
+    quoted = {"output": "\n".join([*lines, row["code"]]), "config": {"keywords": quotes(row["message"]) or lines}} if lines else {"output": row["message"], "config": {"keywords": [row["code"].strip()]}}
+    asked = [("contains_all", "message_quotes_its_proof", quoted),
              ("contains_any", "message_names_its_limits", {"output": row["message"], "config": {"keywords": list(LIMITS)}})]  # fmt: skip
     if lines:
         asked += [("stands_on_the_page", "", {"output": written, "context": key, "input": answer["question"]}), ("faithfulness", "", {"output": written, "context": "\n".join(lines), "input": answer["question"]})]

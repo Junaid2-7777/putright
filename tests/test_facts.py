@@ -1,8 +1,10 @@
 """Answers without code: pages cut into statements, the gate that holds no model, and the loop from question to correction."""
 import asyncio
 import json
+import re
 import sys
 import time
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
@@ -12,7 +14,7 @@ from pydantic_ai.exceptions import ModelAPIError
 from pydantic_ai.messages import ModelResponse, ToolCallPart
 from pydantic_ai.models.function import FunctionModel
 
-from putright import facts, tie, web
+from putright import facts, letters, tie, web
 from putright.fact_gate import Names, clash, too_early
 from putright.fact_gate import loose as gate
 from putright.facts import Marks, answer_in, closest, state, told
@@ -163,21 +165,19 @@ def test_an_answer_whose_numbers_still_stand_is_not_called_out_of_date():
 def test_a_second_correction_does_not_blame_the_first_answer():
     lines = [{"page": "Limits", "under": "Limits", "text": ROW}]
     said = facts.Said(facts.Stated(answer="The limit is 200 per 6 hours.", because=[1], changed="It was 40 per hour."), lines, None, [], 1, 1)
-    told_before = facts.corrected(said, lines, "1 May 2025", "1 June 2025", earlier="told")
-    assert told_before.startswith("On 1 May 2025 I gave you an answer, and later I corrected it. That correction is out of date.")
-    assert "later I corrected it" in facts.withdrawn("Old.", lines, "1 May 2025", "1 June 2025", earlier="told")
+    told_before = facts.corrected(said, lines, "1 May 2025", "1 June 2025", earlier="told", old="The limit is 40 per hour.")
+    assert told_before.startswith('On 1 May 2025 I answered you. My correction said: "The limit is 40 per hour." That is out of date, and I am sorry.')
+    assert 'My correction said: "Old." I can no longer stand behind that' in facts.withdrawn("Old.", lines, "1 May 2025", "1 June 2025", earlier="told")
 
 
-def test_a_message_names_the_day_of_the_page_it_quotes():
+def test_an_answer_taken_back_names_the_day_of_the_page_that_bore_it():
     """What the page said on the day of the answer nobody knows, unless a stored page is of that day."""
     lines = [{"page": "Limits", "under": "Limits", "text": ROW}]
-    said = facts.Said(facts.Stated(answer="The limit is 200 per 6 hours.", because=[1], changed="It was 40 per hour."), lines, None, [], 1, 1)
-    for more in ({}, {"part": "40 pulls"}, {"earlier": "told"}, {"figures_stand": True}):
-        assert "The page of 21 January 2025 said:\n\n> " in facts.corrected(said, lines, "1 May 2025", "1 June 2025", then="21 January 2025", **more)
-        assert "Before that, it said:\n\n> " in facts.corrected(said, lines, "1 May 2025", "1 June 2025", **more)
-    for more in ({}, {"part": True}, {"earlier": "quiet"}):
-        assert "The page of 21 January 2025 said this about it, and I did not find it on the pages I have of 1 June 2025:\n\n> " in facts.withdrawn("Old.", lines, "1 May 2025", "1 June 2025", then="21 January 2025", **more)
-        assert "The page once said this about it, and I did not find it on the pages I have of 1 June 2025:\n\n> " in facts.withdrawn("Old.", lines, "1 May 2025", "1 June 2025", **more)
+    for more in ({}, {"part": True}, {"earlier": "told"}):
+        assert "The page of 21 January 2025 said so. The pages I have of 1 June 2025 no longer do, and I found nothing on them about what holds now." in facts.withdrawn("Old.", lines, "1 May 2025", "1 June 2025", then="21 January 2025", **more)
+        assert "The page once said so. The pages I have of 1 June 2025 no longer do" in facts.withdrawn("Old.", lines, "1 May 2025", "1 June 2025", **more)
+    for quiet in ("quiet", "both"):  # these lines bore a later answer, which this person never read
+        assert "said so" not in facts.withdrawn("Old.", lines, "1 May 2025", "1 June 2025", then="21 January 2025", earlier=quiet)
 
 
 def test_the_answer_is_found_in_messages_of_an_older_version_too():
@@ -224,14 +224,14 @@ def corrected_by_the_agent(monkeypatch, tmp_path, question, before, after, answe
 ])  # fmt: skip
 def test_an_old_price_that_is_still_printed_is_out_of_date(monkeypatch, tmp_path, before, after, now_it_is):
     row, _ = corrected_by_the_agent(monkeypatch, tmp_path, "What do I get?", before, after, now_it_is, "It is not what it was.")
-    assert row["message"].startswith("On 1 May 2025 I gave you an answer that is out of date.") and "The page of 21 January 2025 said:" in row["message"]
+    assert row["message"].startswith(f'On 1 May 2025 I told you: "{before}" That is out of date, and I am sorry.')
 
 
 def test_a_rule_without_a_number_that_turned_round_is_not_played_down(monkeypatch, tmp_path):
     """The gate sees that 10 GB still stands. It cannot see that backups are no longer free, so the message may not say that only something was added."""
     row, _ = corrected_by_the_agent(monkeypatch, tmp_path, "What about backups?", "The Pro plan has 10 GB of storage and daily backups for free.", "The Pro plan has 10 GB of storage and charges for daily backups.",
                                     "The Pro plan has 10 GB of storage and charges for daily backups.", "Backups are charged for.")  # fmt: skip
-    assert row["message"].startswith("On 1 May 2025 I gave you an answer. This is what the page says about that now.")
+    assert re.match(r'On 1 May 2025 I told you: "[^"]+" This is what the page says about that now\.', row["message"])
 
 
 SWAPPED = ("On Pro a request may run for 30 seconds and a cron job for 60 seconds.", "On Pro a request may run for 60 seconds and a cron job for 30 seconds.")
@@ -259,7 +259,7 @@ def test_a_message_does_not_say_that_every_number_stands_in_the_lines(monkeypatc
     script(monkeypatch, ("search", {"words": "requests"}), ("stated", {"answer": answer, "because": [0]}))
     said = asyncio.run(state("I need 60 requests per hour on Free. Is that fine?", Pages("Svc", tmp_path, "2026-12-23", PLANS)))
     message = told(said.result.answer, said.lines, "23 December 2026")
-    assert "60 an hour" in message and "with the lines above and with your question" in message and "I know nothing that the page does not say." in message
+    assert "60 an hour" in message and letters.CHECKED in message
     assert not any("stands in" in text for text in (message, told(answer, said.lines, "1 June 2025", "a part"), *(s["about"] for s in said.steps)))
 
 
@@ -276,7 +276,13 @@ def test_what_was_so_before_is_not_news(changed, news):
     assert bool(facts.no_news(changed, demo.lab("2025.1.21"))) is not news
 
 
-def test_a_note_that_calls_an_old_limit_new_is_sent_back(monkeypatch, tmp_path):
+@pytest.fixture
+def words_of_the_model(monkeypatch):
+    """As where the code finds no two amounts that belong together, and the sentence on what changed is the model's."""
+    monkeypatch.setattr(facts, "what_changed", lambda *_, **__: "")
+
+
+def test_a_note_that_calls_an_old_limit_new_is_sent_back(monkeypatch, tmp_path, words_of_the_model):
     before, after = "The Pro plan allows 90 requests per hour. The Pro plan costs $20 per month.", "The Pro plan allows 90 requests per hour. The Pro plan costs $25 per month."
     notes = ["The Pro plan now allows 90 requests per hour.", "The Pro plan now costs $25 per month."]
     row, _ = corrected_by_the_agent(monkeypatch, tmp_path, "What does Pro cost?", before, after, "The Pro plan costs $25 per month.", notes, old="The Pro plan costs $20 per month.")
@@ -285,7 +291,7 @@ def test_a_note_that_calls_an_old_limit_new_is_sent_back(monkeypatch, tmp_path):
     assert row["status"] == "repaired" and "What changed" not in row["message"], "refused twice, it is left out and the answer still goes"
 
 
-def test_our_own_words_do_not_reach_the_customer(monkeypatch, tmp_path):
+def test_our_own_words_do_not_reach_the_customer(monkeypatch, tmp_path, words_of_the_model):
     """A recorded message said: "The gone statement's 200 minutes is no longer stated"."""
     before, after = "The Pro plan costs $20 per month.", "The Pro plan costs $25 per month."
     notes = ["The gone statement's $20 per month is now $25 per month.", "The Pro plan now costs $25 per month."]
@@ -363,7 +369,7 @@ def test_a_day_that_has_passed_is_of_no_use_to_anyone():
         assert not facts.names_only_past_days(rule, on), rule
 
 
-def test_a_note_on_what_changed_never_holds_up_a_good_answer(monkeypatch, pages):
+def test_a_note_on_what_changed_never_holds_up_a_good_answer(monkeypatch, pages, words_of_the_model):
     """Refused once, then left out: the message shows the old lines and the new ones anyway."""
     good = {"answer": "The Free plan allows 200 pulls per 6 hours.", "because": [1], "changed": "It was 70 pulls per hour."}
     asked = script(monkeypatch, ("search", {"words": "free pulls"}), ("stated", good), marks=Marks(supported=True, answers_it=True))
@@ -377,8 +383,11 @@ def test_a_line_from_a_page_without_a_name_starts_with_its_heading():
     assert facts.quoted([{"page": "", "under": "Pulls", "text": "Ten."}, {"page": "", "under": "", "text": "Two."}]) == "> Pulls: Ten.\n>\n> Two."
 
 
-def script(monkeypatch, *calls, marks=None):
-    """The page agent replies with these calls, in order, and the last one repeats. The second model gives these marks, or in order if it is a list."""
+YES = Marks(supported=True, answers_it=True)
+
+
+def script(monkeypatch, *calls, marks=YES):
+    """The page agent replies with these calls, in order, and the last one repeats. The second model gives these marks, or in order if it is a list, and says nothing after the last one."""
     asked = []
 
     def respond(messages, info):
@@ -389,8 +398,9 @@ def script(monkeypatch, *calls, marks=None):
         return ModelResponse(parts=[ToolCallPart(name, arguments)])
 
     async def second(*_):
-        return marks.pop(0) if isinstance(marks, list) else marks
+        return (marks.pop(0) if marks else None) if isinstance(marks, list) else marks
 
+    monkeypatch.setattr(facts, "PAUSE", 0)
     monkeypatch.setattr(facts, "model", lambda _="": FunctionModel(respond))
     monkeypatch.setattr(facts, "mark", second)
     return asked
@@ -447,8 +457,8 @@ def test_a_message_only_speaks_of_what_the_person_received(monkeypatch, pages):
         script(monkeypatch, ("search", {"words": "free pulls"}), ("cannot_say", {"off_topic": False, "reason": "Gone."}))
         return asyncio.run(facts.correct(row, {"lines": gone}, gone, pages[1], "1 May 2025", "1 June 2025", last_told=told))["message"]
 
-    assert "later I corrected it" not in fix("") and "> The Free plan allows 9 pulls" in fix(""), "nothing had reached them, so they still hold the first answer"
-    assert "> The Free plan allows 20 pulls" in fix("On 1 May 2025 I gave you an answer that is out of date.\n\nThe Free plan allows 20 pulls per hour.\n\nThe page, as it stood on 1 May 2025, says:\n\n> x")
+    assert "My correction" not in fix("") and 'told you: "The Free plan allows 9 pulls' in fix(""), "nothing had reached them, so they still hold the first answer"
+    assert 'My correction said: "The Free plan allows 20 pulls' in fix("On 1 May 2025 I gave you an answer that is out of date.\n\nThe Free plan allows 20 pulls per hour.\n\nThe page, as it stood on 1 May 2025, says:\n\n> x")
     said = facts.Said(facts.Stated(answer="It is 40.", because=[1], changed=""), gone, None, [], 1, 1)
     assert "out of date" not in facts.corrected(said, [], "1 May 2025", "1 June 2025"), "without a line that is gone, nobody may say that the page changed"
 
@@ -461,9 +471,9 @@ def test_an_answer_the_page_no_longer_settles_is_taken_back(monkeypatch, pages):
     asked = script(monkeypatch, ("cannot_say", {"off_topic": False, "reason": "No idea."}), ("search", {"words": "free pulls"}), ("cannot_say", {"off_topic": False, "reason": "Ask 12 unicorns."}))
     row = fix()
     assert row["status"] == "taken back" and len(asked) == 3, "it has to look before it gives up"
-    assert "> The Free plan allows 40 pulls per hour." in row["message"] and "I have no better answer" in row["message"] and "unicorn" not in row["message"]
+    assert 'I told you: "The Free plan allows 40 pulls per hour." I can no longer stand behind that' in row["message"] and "Please do not rely on it." in row["message"] and "unicorn" not in row["message"]
     assert "You can look for yourself" not in row["message"], "service.json names no address here"
-    assert facts.withdrawn("Old.", gone, "1 May 2025", "1 June 2025", where=("https://a.example/b/",)).endswith("You can look for yourself: https://a.example/b/")
+    assert "\n\nYou can look for yourself: https://a.example/b/\n\n" in facts.withdrawn("Old.", gone, "1 May 2025", "1 June 2025", pages=replace(pages[1], where=("https://a.example/b/",)))
     assert row["reason"] == "Ask 12 unicorns." and row["proof"]["lines"] == []
     script(monkeypatch, ("search", {"words": "free pulls"}), ("stated", FREE), marks=Marks(supported=True, answers_it=True, contradiction="One line says 40, another says 50."))
     assert fix()["status"] == "needs a person", "two lines that disagree are for a person to settle"
@@ -491,11 +501,11 @@ def test_from_question_to_correction(monkeypatch, tmp_path, pages):
 
         client.post("/api/ask", json={"question": "How many pulls does the Free plan allow?"}).raise_for_status()
         first = until(lambda: client.get("/api/me").json()["answers"])[0]
-        assert "40 pulls per hour" in first["body"] and "> Limits, Pulls: Plan: Free." in first["body"]
+        assert "40 pulls per hour" in first["body"] and "> Pulls: Plan: Free." in first["body"]
         client.post("/api/release", json={"version": "2025.6.1"}).raise_for_status()
         fixed = until(lambda: client.get("/api/desk").json()["repairs"])[0]
         repair = client.get(f"/api/answer/{fixed['answer']}").json()["repairs"][0]
-        assert repair["status"] == "repaired" and repair["action"] == "tell" and "It was 40 pulls per hour." in repair["message"]
+        assert repair["status"] == "repaired" and repair["action"] == "tell" and "The page said 40 pulls per hour. It now says 200 pulls per 6 hours." in repair["message"]
         worse = repair["message"].replace("200 pulls per 6 hours.\n", "900 pulls per 6 hours.\n")
         refused = client.post(f"/api/approve/{repair['id']}", json={"message": worse})
         assert refused.status_code in (400, 409) and "900" in refused.text
@@ -551,12 +561,12 @@ def test_past_answers_from_a_file(monkeypatch, tmp_path, pages):
         ann, bo, cy = (c["id"] for c in desk["cells"])  # oldest first
         assert {c["id"]: c["status"] for c in desk["cells"]} == {ann: "fine", bo: "broken", cy: "unknown"}
         repair = client.get(f"/api/answer/{bo}").json()["repairs"][0]
-        assert repair["action"] == "tell" and "was wrong." in repair["message"] and "When I answered" not in repair["message"]
+        assert repair["action"] == "tell" and "That was wrong, and I am sorry." in repair["message"] and "When I answered" not in repair["message"]
         assert answer_in(repair["message"]) == "The Free plan allows 40 pulls per hour."
         assert client.get("/api/outbox.csv").text.count("\n") == 1, "nothing leaves before a person approves"
         client.post(f"/api/approve/{repair['id']}", json={}).raise_for_status()
         out = client.get("/api/outbox.csv").text
-        assert "bo," in out and "was wrong." in out and "ann," not in out
+        assert "bo," in out and "That was wrong, and I am sorry." in out and "ann," not in out
         client.post("/api/release", json={"version": "2025.6.1"}).raise_for_status()
         for _ in range(100):
             desk = client.get("/api/desk").json()
@@ -946,15 +956,17 @@ def test_a_service_named_like_an_address_may_be_named(answer, link):
 def test_a_page_that_gives_no_figure_any_more_does_not_make_the_answer_out_of_date(answer, changed, silent):
     said = facts.Said(facts.Stated(answer=answer, because=[1], changed=changed), [{"page": "p", "under": "", "text": "A line."}], None, [], 1, 1)
     message = facts.corrected(said, [{"page": "p", "under": "", "text": "An old line."}], "4 February 2025", "23 December 2026")
-    assert ("is no longer borne out by the page." in message) is silent and ("is out of date." in message) is not silent
+    assert ("The page no longer says that, and I am sorry." in message) is silent and ("That is out of date, and I am sorry." in message) is not silent
 
 
 def test_whoever_loses_a_figure_learns_which_pages_were_read():
     """Docker's plans page of today sends readers to a price page that is not among those we read."""
     lines, old = [{"page": "p", "under": "", "text": "A line."}], [{"page": "p", "under": "", "text": "An old line."}]
-    say = lambda answer, **more: facts.corrected(facts.Said(facts.Stated(answer=answer, because=[1], changed="The 200 minutes are gone."), lines, None, [], 1, 1), old, "4 February 2025", "23 December 2026", where=("https://a.example/x/", "https://a.example/y/"), **more)  # noqa: E731
+    here = Pages("x", Path("nowhere"), "2026.12.23", where=("https://a.example/x/", "https://a.example/y/"))
+    say = lambda answer, **more: facts.corrected(facts.Said(facts.Stated(answer=answer, because=[1], changed="The 200 minutes are gone."), lines, None, [], 1, 1), old, "4 February 2025", "23 December 2026", pages=here, **more)  # noqa: E731
     for more in ({}, {"part": "200 minutes"}):
-        assert say("The pages no longer state how many minutes Pro includes.", **more).endswith("Another page may still give the figure.\n\nYou can look for yourself: https://a.example/x/ and https://a.example/y/")
+        silent = say("The pages no longer state how many minutes Pro includes.", **more)
+        assert silent.endswith("Another page may still give the figure.") and "\n\nYou can look for yourself: https://a.example/x/ and https://a.example/y/\n\n" in silent
         assert "Another page" not in say("Pro includes 300 minutes per month.", **more)
 
 
