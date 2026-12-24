@@ -97,6 +97,8 @@ async function decide(what, repair, words) {
 }
 const LIVE = 'This is a recorded run, and no AI model is connected to it. The README says how to start a live one.'
 call = async (url, options) => {
+  if (!options && url === '/api/story') return file('story.json')  // these two are also read on pages that need nothing of the desk
+  if (!options && url.startsWith('/api/record')) return file(`record-${new URLSearchParams(url.split('?')[1]).get('library') || 'langchain'}.json`)
   const all = await file('desk.json')
   const [, name, rest = '', query = ''] = url.match(/^\/api\/([\w-]+)(?:\/([^?]+))?(?:\?(.*))?$/), asked = new URLSearchParams(query), body = JSON.parse(options?.body || '{}')
   if (!options) switch (name) {
@@ -104,7 +106,6 @@ call = async (url, options) => {
     case 'me': return me(asked.get('as'))
     case 'answer': { const replies = await file(rest + '.json'); recall(all); return told(replies[state(rest)], rest).detail }
     case 'trace': return file(rest + '-trace.json')
-    case 'record': return file(`record-${asked.get('library') || 'langchain'}.json`)
   }
   else switch (name) {
     case 'approve': await decide('approved', +rest, body.message); return {approval: 'approved', answers: 1}

@@ -11,11 +11,14 @@ import shutil
 import tempfile
 from pathlib import Path
 
+from .libraries import LIBRARIES
 from .record import RECORDS
-from .store import told
+from .store import Store, told
+from .story import still_there, tell
 from .web import HEADERS, PAGES, create
 
-NAMES = {"/": "index", "/desk": "desk", "/record": "record", "/connect": "connect", "/read": "read"}
+NAMES = {"/": "index", "/desk": "desk", "/record": "record", "/connect": "connect", "/read": "read", "/watch": "watch"}
+LATER = "2026.12.23"  # the live pages as they were read again after the recording
 NOW = "@now"  # stands where the program would write the time of the click
 
 
@@ -48,7 +51,7 @@ def _after(what: str, folder: Path, ledger: Path, traces: Path, decide) -> dict[
         fresh = {row["sent"] for row in store.rows("select sent from deliveries")} - old | {row["at"] for row in store.rows("select at from events where id>?", last)}
         base = {"desk": {k: v for k, v in desk.items() if k not in ("cells", "repairs", "to_read")}, "me": {k: v for k, v in ask("/api/me").items() if k not in ("answers", "who")}, "first": ask("/api/me")["who"], "reading": [r["answer"] for r in desk["to_read"]], "number": sent,
                 "records": {name: ask(f"/api/record?library={name}") for name in RECORDS}, "traces": {a: ask(f"/api/trace/{a}") for a in out}} if not decide else {}  # fmt: skip
-        pages = {name: client.get(path).raise_for_status().text for path, name in NAMES.items()} if not decide else {}
+        pages = {name: found.text for path, name in NAMES.items() if (found := client.get(path)).is_success} if not decide else {}
     store.db.close()
     text = json.dumps(out, ensure_ascii=False)
     for moment in fresh:
@@ -78,7 +81,11 @@ def export(to: Path, ledger: Path, traces: Path, address: str = "") -> int:
         raise SystemExit(f"{to} holds something else. Name a new folder.")
     with tempfile.TemporaryDirectory(prefix="putright-site-", ignore_cleanup_errors=True) as work:
         states = {what: _after(what, Path(work), ledger, traces, decide) for what, decide in (("waiting", None), ("approved", _decision("approve")), ("declined", _decision("decline")), ("right", _right))}
-    base = states["waiting"]
+    base, store = states["waiting"], Store(ledger)
+    recording = json.loads(store.get("recording") or "{}")
+    base["desk"] |= {"day": LIBRARIES["demo"].releases[store.get("release")], "still": recording.get("later", {}).get("holds", {})}
+    story = tell(store, traces, LIBRARIES["demo"])
+    store.db.close()
     shutil.rmtree(to, ignore_errors=True)
     shutil.copytree(PAGES, to / "pages", ignore=shutil.ignore_patterns("*.html", "llms.txt"))
     shutil.copyfile(PAGES / "llms.txt", to / "llms.txt")
@@ -94,6 +101,7 @@ def export(to: Path, ledger: Path, traces: Path, address: str = "") -> int:
     for answer in base["answers"]:
         put(f"{answer}.json", {what: {k: s["answers"][answer][k] for k in ("detail", "mine")} for what, s in states.items() if answer in s["answers"]})
         put(f"{answer}-trace.json", base["traces"][answer])
+    put("story.json", story)
     for name, found in base["records"].items():
         put(f"record-{name}.json", found)
     for name, text in base["pages"].items():
