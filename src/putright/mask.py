@@ -60,6 +60,27 @@ def _is_secret(found: str, *_: str) -> bool:
     return not NOT_FILLED_IN.search(found) and not found.replace(",", "").isdigit()
 
 
+# A name in a program, such as db_password, credentials.token or Optional[str, and a plain word, as in "token: expires after an hour". A name with a digit is one only if it says itself what it holds: api_key2
+A_NAME_OR_WORD = re.compile(r"[A-Za-z_]+(?:\.[A-Za-z_]+)*(?:\[.*)?|(?=.*(?:pass|key|token|secret|cred))[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*(?:\[.*)?", re.I)
+A_LENGTH = re.compile(r"(?:[a-z]+-)*\d+-?[a-z]+|[a-z]+(?:-[a-z]+)*\W*", re.I)  # "4-digit", "30-day" and "case-sensitive!" say what a password is like
+
+
+def _is_written_out(found: str, before: str, after: str) -> bool:
+    """After "=" or ":" without quotes. In a file of settings, where the name is in capitals, any word may be the secret."""
+    if re.search(r"[A-Z]=$", before) and not re.search(r"(?i)pass|key|token|secret|\.", found):
+        return _is_secret(found)
+    return _is_secret(found) and not A_NAME_OR_WORD.fullmatch(found) and not (":" in before[-2:] and A_LENGTH.fullmatch(found))
+
+
+def _is_told(found: str, *_: str) -> bool:
+    return _is_secret(found) and not A_LENGTH.fullmatch(found)
+
+
+def _is_code(found: str, before: str, after: str) -> bool:
+    """Digits after "my PIN is". A number with something counted after it says how long one is."""
+    return not re.match(r"[ -]?(?:digits?|characters?|chars?|letters?|numbers?|symbols?|bits?|bytes?|days?|hours?|minutes?|months?|times?)\b", after)
+
+
 def _looks_random(found: str, *_: str) -> bool:
     """Capitals, small letters and digits all mixed. A checksum has no capitals, and the name of a class has next to no digits."""
     return all(len(re.findall(kind, found)) >= 4 for kind in ("[A-Z]", "[a-z]", "[0-9]")) and not NOT_FILLED_IN.search(found)
@@ -70,16 +91,21 @@ RULES: list[tuple[str, re.Pattern, Callable[..., bool] | None]] = [  # `it` is w
     (KEY, re.compile(r"\b(?:(?:sk|rk|pk)[-_](?=[\w-]*\d)[\w-]{16,}|gh[pousr]_\w{20,}|github_pat_\w{20,}|xox[abeprs]-[\w-]{10,}|(?:AKIA|ASIA)[A-Z0-9]{16}|AIza[\w-]{30,}|(?:hf|npm|whsec|gsk)_(?=\w*\d)\w{20,}|glpat-[\w-]{20,}|dckr_pat_[\w-]{20,}|pypi-[\w-]{40,}|SG\.[\w-]{16,}\.[\w-]{16,}|eyJ[\w-]{8,}\.[\w-]{8,}(?:\.[\w-]*)?)"), _is_secret),
     (KEY, re.compile(r"(?i)\bbearer\s+(?P<it>[\w.~+/-]{16,}=*)"), lambda found, *_: _is_secret(found) and bool(re.search(r"\d", found))),
     (KEY, re.compile(r"\b[a-z][a-z+]*://[^\s/:@\"']+:(?P<it>[^\s/@\"']{4,})@"), _is_secret),
-    (KEY, re.compile(r"(?i)\b(?:\w+_)?(?:password|passwd|pwd|passphrase|secret|api[ _-]?key|(?:access|auth|refresh)[ _-]?token|token)\s?(?:=|:)\s?[\"']?(?P<it>[^\s\"'(),;]{6,})(?=[\s\"',;.)]|$)"), _is_secret),
-    (KEY, re.compile(r"(?i)\b(?:password|passphrase|pin|secret|api key|token)(?: here)? (?:is|was)[: ]+[\"'`]?(?P<it>(?=[^\s\"'`]*[\d!@#$%^&*])[^\s\"'`,;]{4,}[^\s\"'`,;.?])"), _is_secret),
-    (EMAIL, re.compile(r"(?<![\w.+-])(?!git@)[A-Za-z0-9][\w.+-]*@(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}\b"), None),
+    (KEY, re.compile(r"(?i)\b(?:\w+_)?(?:password|passwd|pwd|passphrase|secret|api[ _-]?key|(?:access|auth|refresh)[ _-]?token|token)\s?(?:=|:)\s?(?P<quote>[\"'])(?P<it>[^\s\"']{6,})(?P=quote)"), _is_secret),
+    (KEY, re.compile(r"(?i)\b(?:\w+_)?(?:password|passwd|pwd|passphrase|secret|api[ _-]?key|(?:access|auth|refresh)[ _-]?token|token)\s?(?:=|:)\s?(?P<it>[^\s\"'(),;]{6,})(?=[\s\"',;.)]|$)"), _is_written_out),
+    (KEY, re.compile(r"(?i)\b(?:(?:password|passcode|passphrase|pin(?: code)?)(?:\s?[:=]\s?| (?:is|was):? )|(?:otp|cvv|cvc|security code)(?: (?:is|was))?[:= ]{1,3})(?P<it>\d{3,12})(?!\w|[.,-]\d)"), _is_code),
+    (KEY, re.compile(r"(?i)\b(?:token|secret|api[ _-]?key)(?: is)?[:= ]{1,3}(?P<it>[0-9a-f]{24,})(?!\w)"), _is_secret),
+    (KEY, re.compile(r"(?i)\b(?:password|passphrase|pin|secret|api key|token)(?: here)? (?:is|was)[: ]+[\"'`]?(?P<it>(?=[^\s\"'`]*[\d!@#$%^&*])[^\s\"'`,;]{4,}[^\s\"'`,;.?])"), _is_told),
+    (EMAIL, re.compile(r"(?<![\w.+-])(?!git@)[^\W_][\w.+-]*@(?:[^\W_](?:[\w-]*[^\W_])?\.)+[^\W\d_]{2,}\b"), None),
     (BANK, re.compile(r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\b"), _is_iban),
     (CARD, re.compile(r"(?<![\w.,-])\d(?:[ -]?\d){12,18}(?![\w-]|[.,]\d)"), _is_card),
+    (ID, re.compile(r"(?i)\b(?:ssn|social security (?:number|no\.?))(?: is)?[:# ]{1,3}(?P<it>\d{3}[ -]?\d{2}[ -]?\d{4})(?!\w)"), None),
     (ID, re.compile(r"(?<![\w-])(?:\d{3}-\d{2}-\d{4}|\d{4} \d{4} \d{4}|[A-Z]{5}\d{4}[A-Z])(?![\w-])"), None),  # of the USA and of India
     (NUMBER, re.compile(r"(?i)\b(?:order|ticket|invoice|account|customer|case|booking|reference|ref|shipment|tracking|contract|policy|member|membership|subscription|transaction|payment|receipt|iban|passport|licen[cs]e)"
                         r"(?: (?:number|no\.?|nr\.?|id|code|ref))?(?: is| was)?[ :#=]{1,3}(?P<it>(?=[\w-]*\d(?:[\w-]*\d){4})[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)(?![\w-]|[.,]\d)"), _is_loose_number),
     (PHONE, re.compile(r"(?<![\w+])\+\d{1,3}(?:[ .-]?\(?\d{1,5}\)?){2,6}(?![\w]|[.,]\d)"), _is_phone),
     (PHONE, re.compile(r"(?<![\w.-])\(?\d{3}\)[ -]?\d{3}[ .-]\d{4}(?![\w-])|(?<![\w.-])\d{3}(?P<between>[-.])\d{3}(?P=between)\d{4}(?![\w-])"), _is_phone),
+    (PHONE, re.compile(r"(?<!\d )(?<![\w.,-])[2-9]\d{2} [2-9]\d{2} \d{4}(?![\w-]| \d|[.,]\d)"), _is_phone),
     (PHONE, re.compile(r"(?<![\w.,-])0\d{2,4}[ /-]\d{3,4}[ -]?\d{3,4}(?![\w-])"), _is_phone),
     (PHONE, re.compile(r"(?<![\w.,=-])[6-9]\d{4}[ -]?\d{5}(?![\w-]|[.,]\d)"), _is_phone),
     (PHONE, re.compile(r"(?i)\b(?:phone|mobile|cell|tel|telephone|whatsapp|call me|text me|reach me|ring me)(?: (?:number|no\.?|at|on|is|me|under))*[:. ]+(?P<it>\(?\d[\d ()./-]{5,16}\d)(?!\w)"), _is_phone),

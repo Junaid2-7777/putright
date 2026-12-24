@@ -30,8 +30,16 @@ PRIVATE = [
     ("AKIAIOSFODNN7EXAMPL2 is my AWS key", "AKIAIOSFODNN7EXAMPL2", "key"), ("curl -H 'Authorization: Bearer 9f8e7d6c5b4a39281706'", "9f8e7d6c5b4a39281706", "key"),
     ("My password is hunter2! and it fails", "hunter2!", "key"), ("DB_PASSWORD=Tr0ub4dor&3", "Tr0ub4dor&3", "key"), ("postgresql://admin:s3cr3tpw@db.example.com:5432/app", "s3cr3tpw", "key"),
     ("token eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.abcDEF123456", "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.abcDEF123456", "key"), ("it says 7fGh2KlM9pQr4StU6vWx8YzA1bCd3EfG", "7fGh2KlM9pQr4StU6vWx8YzA1bCd3EfG", "key"),
+    ("Call 415 555 2671 please", "415 555 2671", "phone"), ("SSN: 123 45 6789", "123 45 6789", "id number"), ("Write to ann@münchen.de.", "ann@münchen.de", "email"), ("My PIN is 4821.", "4821", "key"), ("PIN: 482913", "482913", "key"),
+    ("my password is 12345678", "12345678", "key"), ("The CVV is 123", "123", "key"), ("OTP 482913", "482913", "key"), ("my token 0123456789abcdef0123456789abcdef", "0123456789abcdef0123456789abcdef", "key"),
+    ("password: hunter2", "hunter2", "key"), ("password: correct-horse-9", "correct-horse-9", "key"), ("DB_PASSWORD=sunshine", "sunshine", "key"), ('password="correcthorsebattery"', "correcthorsebattery", "key"), ("password=letmein!", "letmein!", "key"),
+    ("my password: Blue-Horse-77", "Blue-Horse-77", "key"), ("API_KEY=abcdefghijklmnopqrstuvwxyzabcd", "abcdefghijklmnopqrstuvwxyzabcd", "key"), ("X-Api-Key: zzyyxx99aabb", "zzyyxx99aabb", "key"),
 ]  # fmt: skip
 STAYS = [
+    "ChatOpenAI(api_key=api_key)", "client = Client(api_key=openai_api_key2)", "login(token=hf_token)", "connect(password=db_password)", "access_token=credentials.token", "token = tokenizer.encode(text)", "eos_token=tokenizer.eos_token",
+    "password=config.db.password", "api_key: Optional[str] = None", "secret: SecretStr", "token=self._token", "HF_TOKEN=HF_TOKEN", "secret = secrets.token_hex(16)", "access_token: string", "token budget: 8000", "The refresh token: 30-day lifetime",
+    "API key: create one in the settings.", "Password: minimum 12 characters", "access token: expires after 3600 seconds", "The API key: rotate every 90 days", "The PIN is 4 digits long", "The password is 16 characters", "The pin is 4-digit",
+    "The secret is 32-byte.", "The password is case-sensitive!", "The api key is read-only!", "pin 13 of the board is high", "password 2025 policy", "PIN 2026 release", "from 200 300 4000 5000 requests",
     "The Workers Free plan includes 100,000 requests per day.", "You pay $0.30 per additional million requests, and $5 a month.", "From March 1, 2025, you can pull 100 images per 6 hours.", "It changed on 2025-03-01 and again on 27/03/2025.",
     "Use 192.168.1.100 or 10.0.0.0/8, and never 255.255.255.255.", "It is counted per IPv4 address or IPv6 /64 subnet, such as 2001:db8::1.", "Update to langchain 0.3.14 or llama-index==0.14.26, or wrangler@4.2.0.",
     "The build took 1735689600 seconds since 1970, or 1735689600000 milliseconds.", "max_tokens=1000000000 is refused, and so is 2147483647.", "Up to 100000000 requests a month are included.", "You get 1500000000 bytes for free.",
