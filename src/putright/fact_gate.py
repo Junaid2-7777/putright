@@ -849,6 +849,46 @@ def what_changed(old: str, old_lines: list[str], new: str, new_lines: list[str],
         NAMES.reset(token)
 
 
+JUMP = 5  # five times as much, or a fifth. Limits do change like that, and a page with a slip in it looks the same
+
+
+def _size(amount: Amount) -> float | None:
+    """The amount in one base unit and per second, so that 100 per hour and 600 per 6 hours are the same."""
+    if amount.claim.value == "unlimited" or not float(amount.claim.value.strip("%")):
+        return None
+    often = amount.claim.direct or (next(iter(rates(amount.cell.text)), "") if len(rates(amount.cell.text)) < 2 else "")
+    size = float(amount.claim.value.strip("%")) * next((t[amount.claim.unit] for t in (SECONDS, KILOBYTES) if amount.claim.unit in t), 1)
+    return size / _span(often) if often else size
+
+
+def jump(old: str, old_lines: list[str], new: str, new_lines: list[str], question: str = "", names: Names | None = None, before: list[str] = ()) -> dict[str, str]:
+    """{"from": "$12 per month", "to": "$1.20 per month"} if a figure became five times as large or as small from one version of the page to the next. That may be true, and it may be a slip on the page."""
+    token = NAMES.set(names or Names())
+    try:
+        for was, now in pairs(old, old_lines, new, new_lines, question, before):
+            one, other = _size(was), _size(now)
+            if one and other and bool(rates(in_words(was.claim, was.cell))) == bool(rates(in_words(now.claim, now.cell))) and max(one / other, other / one) >= JUMP * 0.999:
+                return {"from": in_words(was.claim, was.cell), "to": in_words(now.claim, now.cell)}
+        return {}
+    finally:
+        NAMES.reset(token)
+
+
+def another_matter(old: str, new: str, question: str = "", names: Names | None = None) -> bool:
+    """Does the old answer give an amount, a plan or a subject that the new one is silent about? "Version checks do not count towards usage pricing" and "do not count towards pull rate limits" are two rules.
+    What the new answer only adds is no such difference."""
+    token = NAMES.set(names or Names())
+    try:
+        rows, asked = _pieces([new]), _asked(question)
+        said = [(claim, clause) for clause in CLAUSE.split(wording(loosely(old))) for claim in claims(clause) if (claim.unit or claim.noun) and not _theirs(claim, asked)]
+        if any(not any(gives(claim, clause, c) for c in rows) for claim, clause in said):
+            return True
+        had, has = (frozenset().union(*(kinds for *_, kinds in who(wording(text)))) for text in (old, new))
+        return bool(had and has and not had & has) or any(subject.search(old) and not subject.search(new) for subject in HARMFUL[:3])
+    finally:
+        NAMES.reset(token)
+
+
 def replaced_by(old: str, old_lines: list[str], every: list[str], question: str = "", names: Names | None = None, before: list[str] = ()) -> list[int]:
     """The lines of today that give another figure for the same thing and the same people as a figure that is gone: "Pull rate limit per 6 hours: 200" for 40 per hour."""
     token = NAMES.set(names or Names())

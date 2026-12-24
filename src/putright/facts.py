@@ -28,6 +28,7 @@ from .fact_gate import (
     LEFT_OUT,
     RATE,
     another_kind,
+    another_matter,
     bears,
     clash,
     dates,
@@ -35,6 +36,7 @@ from .fact_gate import (
     figures,
     gone_amounts,
     has_amount,
+    jump,
     loose,
     narrower,
     nothing_instead,
@@ -543,8 +545,8 @@ def called_new(text: str, before: Pages) -> str:
 
 async def nothing_changes(question: str, old: str, new: str, lines: list[dict], pages: Pages) -> str:
     """Why this person need not hear about a correction, or nothing if they should. The gate comes first: a line with another number or day for
-    the same thing always matters. Only then is a model asked, and without its reply the person is told."""
-    if clash(old, [*(str(Statement(x["page"], x["under"], x["text"])) for x in lines), new], question, pages.names):
+    the same thing always matters, and so does an amount, a plan or a subject that is gone from the answer. Only then is a model asked, and without its reply the person is told."""
+    if clash(old, [*(str(Statement(x["page"], x["under"], x["text"])) for x in lines), new], question, pages.names) or another_matter(old, new, question, pages.names):
         return ""
     found = await _ask("does the change matter to this person", COMPARING, f"<question>\n{question[:2500]}\n</question>\n\n<old_answer>\n{old[:4000]}\n</old_answer>\n\n<answer_today>\n{new[:4000]}\n</answer_today>", Compared, "")
     return "" if not found or found.matters else found.why.strip() or "It gave no reason."
@@ -640,8 +642,11 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
             row["proof"]["only_a_past_day"] = names_only_past_days(old, after.day)
         return row
     row["proof"] |= {"kind": "pages", "release": after.version, "lines": said.lines, "still_true": said.result.still_true, "changed": said.result.changed, "changed_by": said.changed_by} | (keep(said.result.answer.strip(), said.lines) if part else {}) | ({"part": part} if part else {})
-    now = [str(Statement(x["page"], x["under"], x["text"])) for x in said.lines]
-    figures_stand = bool(gone) and not was_wrong and stands(old, now, said.result.answer, answer["question"], after.names) and not narrower(old, [str(Statement(x["page"], x["under"], x["text"])) for x in gone], now, answer["question"], after.names)  # "$25 (was $20)" still holds the 20
+    plain = lambda some: [str(Statement(x["page"], x["under"], x["text"])) for x in some]  # noqa: E731
+    now = plain(said.lines)
+    if gone and not was_wrong and (leap := jump(old, plain(gone), said.result.answer, now, answer["question"], after.names, [str(s) for s in before.statements()] if before else ())):
+        row["proof"]["jump"] = leap  # the page may have a slip in it. The person at the desk is shown both figures
+    figures_stand = bool(gone) and not was_wrong and stands(old, now, said.result.answer, answer["question"], after.names) and not narrower(old, plain(gone), now, answer["question"], after.names)  # "$25 (was $20)" still holds the 20
     if not said.result.still_true and not was_wrong:
         same = STILL_RIGHT if received and stands(received, now, said.result.answer, answer["question"], after.names) else ""  # corrected twice, and back where it was
         if same := same or await nothing_changes(answer["question"], received or old, said.result.answer, said.lines, after):
