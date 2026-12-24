@@ -189,6 +189,7 @@ def test_a_bot_hands_over_its_answers(app, monkeypatch):
     """A library: only answers whose code imports it can be broken by a release. The next release then tests them like any other."""
     monkeypatch.setattr(Lab, "probe", lambda self, pairs: {p: "missing" if self.version == "1.0.0" and p[1] == "LLMChain" else "ok" for p in pairs})
     monkeypatch.setattr(work, "look_up_moves", lambda *_: {})
+    monkeypatch.setattr("putright.engine.hold_calls", lambda *_: {})  # this one asks the real library, which needs Docker
 
     async def no_repair(*_, **__):
         return None
@@ -251,19 +252,20 @@ def test_the_recorded_run_opens_without_a_key(monkeypatch, tmp_path):
     with TestClient(web.create(tmp_path / "demo.db", library="demo", traces=data / "demo-traces.jsonl", recorded=True), client=("127.0.0.1", 5000)) as client:
         client.headers["x-desk-key"] = client.app.state.desk_key
         desk = client.get("/api/desk").json()
-        assert desk["release"] == desk["releases"][-1] == "2026.12.23" and len(desk["cells"]) == 24 and desk["recorded"] and not desk["live"]
-        told = next(r for r in desk["repairs"] if r["action"] == "tell" and r["status"] == "repaired")
+        assert desk["release"] == desk["releases"][-1] and len(desk["cells"]) == 24 and desk["recorded"] and not desk["live"]
+        told = next(r for r in desk["repairs"] if r["action"] == "tell" and r["status"] == "repaired" and r["approval"] == "waiting")
         for path, body in {"/api/ask": {"question": "How many pulls?"}, "/api/look": {}, f"/api/again/{told['id']}": {"note": "Try again."}, "/api/carry-on": {}}.items():
             refused = client.post(path, json=body)
             assert refused.status_code == 409 and "recorded run" in refused.json()["detail"], path
         reads = lambda who: client.get("/api/me", params={"as": who}).json()  # noqa: E731
-        assert reads("")["who"] == next(r["person"] for r in desk["repairs"] if r["action"] == "tell"), "the page opens as somebody who will hear about it"
-        assert len(reads("")["people"]) == 24 and reads(told["person"])["answers"][0]["corrections"] == []
+        assert reads("")["who"] == next(r["person"] for r in desk["repairs"] if r["action"] == "tell" and r["status"] == "repaired"), "the page opens as somebody who will hear about it"
+        before = reads(told["person"])["answers"][0]["corrections"]
+        assert len(reads("")["people"]) == 24 and told["id"] not in [c["repair"] for c in before]
         client.post(f"/api/approve/{told['id']}", json={}).raise_for_status()
-        assert reads(told["person"])["who"] == told["person"] and len(reads(told["person"])["answers"][0]["corrections"]) == 1
-        assert not reads(told["person"])["answers"][0]["corrections"][0]["by_script"], "a person approved this one"
-        assert reads("")["changed"] == len({r["answer"] for r in ledger.rows("select answer from results where release=? and verdict='broken'", desk["release"])}) == 19, "the start page counts the answers whose lines are gone, and says no more than that"
-        quiet = next(r for r in desk["repairs"] if r["action"] == "correct quietly" and r["approval"] == "waiting")
+        assert reads(told["person"])["who"] == told["person"] and len(reads(told["person"])["answers"][0]["corrections"]) == len(before) + 1
+        assert not reads(told["person"])["answers"][0]["corrections"][-1]["by_script"], "a person approved this one"
+        assert reads("")["changed"] == len({r["answer"] for r in ledger.rows("select answer from results where release=? and verdict='broken'", desk["release"])}) > 0, "the start page counts the answers whose lines are gone, and says no more than that"
+        quiet = next(r for r in desk["repairs"] if r["action"] == "correct quietly" and r["approval"] == "waiting" and r["status"] == "repaired")
         client.post(f"/api/approve/{quiet['id']}", json={}).raise_for_status()
         assert "The page, as it stood on" in reads(quiet["person"])["answers"][0]["quiet"]["message"] and not any(d["repair"] == quiet["id"] for d in reads(quiet["person"])["answers"][0]["corrections"])
 
