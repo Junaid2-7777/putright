@@ -97,9 +97,13 @@ for change in putright.get("/api/corrections", params={"after": last}).json():
       <dt>Language</dt><dd>English only. An answer or a page in another language is left to a person.</dd>
       <dt>Licence</dt><dd>The judges of Future AGI Hacks may run it as it is, and everybody may read the code. For your own service you need our permission: <a href="https://github.com/Junaid2-7777/putright/blob/main/LICENSE">read the licence</a>.</dd>
     </dl>
-    <p class="act"><a class="button" href="/desk">Try the desk on the recorded run</a></p>
+    <p class="act"><a class="button" href="/desk">Open the desk</a></p>
   </section>
 </main>
 <!--foot-->
+<script>
+// A program that runs for a real bot shows its desk only to the operator, and then there is nothing to open here
+if (![...document.querySelector('nav').querySelectorAll('a')].some(a => a.getAttribute('href') === '/desk')) document.querySelector('.act').remove()
+</script>
 </body>
 </html>

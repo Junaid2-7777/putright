@@ -228,7 +228,7 @@ def reader(corrections=(), waiting=(), answers=(), board=None, then="", **more):
 
 def test_a_recording_never_asks_for_a_question_while_it_opens():
     seen = read("ask.html", {}, path="/read", fails=True)
-    assert seen["recording"].startswith("What the person who asked gets to see.\nIt could not be opened.") and not any(seen[part] for part in ("opening", "form", "promise"))
+    assert seen["recording"].startswith("What the person who asked gets to see.\nIt could not be opened yet.") and not any(seen[part] for part in ("opening", "form", "promise"))
     assert "Ask about" in read("ask.html", {}, fails=True)["opening"], "a live program stays as it was"
 
 

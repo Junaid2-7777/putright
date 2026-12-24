@@ -224,7 +224,7 @@ $('q').onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('
 // In a recording nobody can ask, so the words for that never show, also not before the data is here
 if (location.pathname === '/read') { $('opening').hidden = $('form').hidden = $('promise').hidden = true; $('recording').hidden = false }
 loop(async () => {
-  try { await refresh(); $('recording').hidden = true } catch (error) { $('opens').textContent = 'It could not be opened. ' + whatNow(error); throw error }
+  try { await refresh(); $('recording').hidden = true } catch (error) { $('opens').textContent = 'It could not be opened yet.'; throw error }
 }, 1500)
 </script>
 </body>

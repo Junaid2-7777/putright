@@ -89,6 +89,7 @@ main{padding:0 var(--edge) 88px}
 .twice ins{display:block;width:max-content;font-size:.72em;line-height:1.18;margin-left:.1em;font-weight:400}
 .twice ins:first-child{font-weight:700}
 .twice ins del{background-position:0 60%}
+.twice ins[aria-hidden]::after{visibility:hidden}
 .twice ins:last-of-type::after{content:"";display:block;width:.5em;height:.3em;margin:-.02em 0 -.36em;background:url(marks/caret.svg) center/contain no-repeat}
 .dates{list-style:none;padding:0;display:grid;gap:12px}
 .dates b{display:block;font-size:15px}
