@@ -356,7 +356,7 @@ def faults() -> list[str]:
         texts += [(f"prepared: {t.get('question') or t.get('note')}", str(value)) for t in things for table in t["changes"].values() for row in table for value in row.values() if isinstance(value, str)]
     for where, text in texts:
         out += [f"{where} says \"{age}\", and that is counted from no day of the recording." for age in re.findall(r"\b\d+ (?:day|week|month|year)s? ago", text) if age not in known]
-        out += [f"{where} holds the day {day}, which is after the recording." for day in re.findall(r"\b20\d\d-\d\d-\d\d\b", text) if day > last]
+        out += [f"{where} holds the day {day}, which is after the recording." for day in re.findall(r"(?<![\d-])20\d\d-\d\d-\d\d(?![\d-])", text) if day > last]
     if store.get("release") != ROUNDS[-1][0]:
         out.append(f"The ledger stands on {store.get('release')} and not on {ROUNDS[-1][0]}.")
     if store.get("desk_key") or store.get("bot_key"):
