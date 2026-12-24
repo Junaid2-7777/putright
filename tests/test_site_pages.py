@@ -8,6 +8,7 @@ import json
 import re
 import shutil
 import sys
+from datetime import date
 from pathlib import Path
 
 import httpx
@@ -16,6 +17,7 @@ from test_handover import asked, desk, folder, given, quiet  # noqa: F401  (a se
 from test_page_texts import PAGES, read, words
 
 from putright import cli, mask
+from putright.libraries import from_pages
 from putright.record import record
 
 ROOT = Path(__file__).parents[1]
@@ -364,3 +366,30 @@ def test_what_the_connect_page_says_is_hidden_is_hidden():
     hidden = mask.hide(said)
     assert not any(value in hidden for value in ("ann@example.com", "555 0132", "4111", "DE89", "88421733", "sk-abc")) and "[email]" in hidden
     assert "Ann Smith" in mask.hide("Ann Smith, 4 Mill Lane, has asthma."), "names, streets and illnesses are not found, and the page says so"
+
+
+def test_a_mistyped_address_is_struck_and_the_right_one_written_behind_it():
+    def seen(path):
+        return read("missing.html", {}, path=path)["address"]
+
+    assert seen("/wach") == "/wach\n/watch" and seen("/Desk.html") == "/Desk.html\n/desk" and seen("/evidence") == "/evidence\n/record"
+    assert seen("/pricing") == "/pricing" and seen("/%E0%A4%A") == "/%E0%A4%A", "nothing near it, and an address that cannot be read"
+    assert len(seen("/" + "x" * 500)) == 61
+
+
+def test_every_page_says_what_it_is():
+    """A title and a description of its own for each, because that is what a search and a link preview show."""
+    names = [p.name for p in PAGES.glob("*.html")]
+    assert {"home.html", "watch.html", "ask.html", "record.html", "connect.html", "closed.html", "missing.html"} <= set(names)
+    heads = {n: (PAGES / n).read_text(encoding="utf-8").split("</head>")[0] for n in names if n != "desk.html"}
+    titles = [re.search("<title>(.+?)</title>", h)[1] for h in heads.values()]
+    told = [re.search('<meta name="description" content="(.+?)">', h)[1] for h in heads.values()]
+    assert len(set(titles)) == len(set(told)) == len(heads) and all("Putright" in t for t in titles) and all(40 < len(d) < 220 for d in told)
+
+
+def test_the_file_for_machines_names_every_page_and_day():
+    """llms.txt is what an AI agent reads instead of the pages."""
+    said = (PAGES / "llms.txt").read_text(encoding="utf-8")
+    assert re.findall(r"\]\((/\w*)\)", said) == ["/", "/watch", "/desk", "/record", "/connect"] and "three calls" in said
+    days = {date.fromisoformat(f"{y}-{int(m):02}-{int(d):02}") for y, m, d in (v.split(".") for v in from_pages(ROOT / "data" / "pages" / "docker-hub").releases)}
+    assert all(f"{d.day} {d:%B}" in said for d in days if d.year == 2025), "each day on which we hold Docker's pages"

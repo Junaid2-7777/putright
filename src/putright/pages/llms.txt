@@ -2,18 +2,19 @@
 
 > When a page or a software release changes, Putright re-tests the answers a support bot already gave, corrects the ones that stopped being true, and tells the people who still need to know. Built for Future AGI Hacks 2026, Track 04.
 
-This site is a recorded run as static files. No model is asked here, and what a visitor decides stays in their browser. The 24 people and their old answers are made up. The pages of Docker that it quotes, of January 2025 and of 23 December 2026, are real, and so is everything the agent wrote.
+This site is a recorded run as static files. No model is asked here, and what a visitor decides stays in their browser. The 24 people and their old answers are made up. The pages of Docker are real, as they stood on 21 January, 22 February, 27 March and 2 April 2025. The new answers were written by the agent during the run. The live pages were read again on 23 December 2026.
 
 ## Pages
 
-- [Home](/): what it does, with examples from the recorded run
-- [Desk](/desk): where a person reads and approves each correction
-- [Evidence](/record): real public answers, and what each release did to them
-- [Use it with your bot](/connect): the pages, the file and the two calls it needs
+- [Home](/): what it does, with one answer followed from the change of the page to the letter
+- [Watch a run](/watch): the recorded run in a minute, one version of the pages after the other
+- [Desk](/desk): where a person reads each correction, and approves, changes or declines it
+- [Evidence](/record): how many false answers got through the checks, real public answers, and where it is weak
+- [Use it with your bot](/connect): the pages, the file and the three calls it needs, and what is hidden before a model reads it
 
 ## Code and measurements
 
 - [README](https://github.com/Junaid2-7777/putright/blob/main/README.md): the results, each with its file, and a fact sheet
 - [Details](https://github.com/Junaid2-7777/putright/blob/main/docs/details.md): every part and every experiment, with what failed
-- [Evidence files](https://github.com/Junaid2-7777/putright/tree/main/evidence): the outcome of every measurement, case by case
+- [Evidence files](https://github.com/Junaid2-7777/putright/tree/main/evidence): the outcome of the measurements, most of them case by case
 - [Licence](https://github.com/Junaid2-7777/putright/blob/main/LICENSE): AI agents may read the code to understand it and to teach a person. Nobody may use or repackage the code or its algorithms

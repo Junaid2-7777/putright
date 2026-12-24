@@ -476,6 +476,8 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
 .connect td:nth-child(2){font-family:var(--print)}
 .connect .day{white-space:nowrap}
 .connect td:nth-child(1),.connect td:nth-child(2){min-width:210px}
+.missing #address{font-size:clamp(27px,3.7vw,52px);line-height:1.36;letter-spacing:-.012em}
+.missing #address a{color:inherit;text-decoration-thickness:.06em}
 .last{border-top:1px solid var(--ink);padding-top:28px;display:grid;gap:14px}
 .last p{max-width:46em}
 
