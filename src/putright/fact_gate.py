@@ -1005,17 +1005,33 @@ HARMFUL = [re.compile(words, re.I) for words in (
 )]  # fmt: skip
 
 
+# What an answer may promise and a page deny, or the other way round. To delete and to restore are two things: "deleted projects cannot be restored" does not deny that they are deleted.
+PROMISED = [HARMFUL[0], *(re.compile(words, re.I) for words in (r"\b(?:delet|eras|wip|purg)\w*", r"\b(?:recover|restor)\w*", r"\bback(?:ed|s)? ?ups?\b"))]
+ALREADY_GONE = re.compile(r"(?:^|(?<=[,.:;] )|\b(?:a|an|the|any|your|of|from|all|no) )(?:deleted|erased|purged|wiped) (?=[a-z])", re.I)  # "deleted images stay for 30 days" speaks of images
+
+
+def _denies(text: str, subject: re.Pattern) -> bool:
+    """Does it deny this very thing? A refund is denied by any "not" beside it, and the rest only by one that stands right before the word."""
+    text = re.sub(r"\bnot only\b", "", text)
+    return bool(NEGATES.search(text)) if subject is PROMISED[0] else bool(re.search(rf"{NEGATES.pattern}(?: [\w'-]+){{0,3}}? {subject.pattern}", text, re.I))
+
+
+def _another_case(clause: str, cell: str) -> bool:
+    """Does the clause hold on a condition that the line does not name?"""
+    m = re.search(r"\b(?:if|when|unless|until) ([^,.;]*)", clause, re.I)
+    return bool(m and not stems(m[1]) & stems(cell))
+
+
 def against(answer: str, lines: list[str], question: str = "", names: Names | None = None) -> list[int]:
     """The lines that deny what the answer promises about money or data, or promise what it denies: "you get a full refund" beside "the unused portion is not refundable".
     That settles nothing by itself, because the two may speak of different cases. But a person has to see it first."""
     token = NAMES.set(names or Names())
     try:
-        denies, out = lambda text: bool(NEGATES.search(re.sub(r"\bnot only\b", "", text))), []  # noqa: E731
-        clauses = [c for c in CLAUSE.split(re.sub(r"^(?:yes|no)\b[,.:;!]? ?", "", wording(answer), flags=re.I)) if not LEFT_OUT.search(c)]
+        clauses, out = [ALREADY_GONE.sub(" ", c) for c in CLAUSE.split(re.sub(r"^(?:yes|no)\b[,.:;!]? ?", "", wording(answer), flags=re.I)) if not LEFT_OUT.search(c)], []
         for i, line in enumerate(lines):
-            for cell in cells(line):
-                for subject in HARMFUL[::2]:  # a price or an access rule is denied in too many ways to be read off two sentences
-                    if subject.search(cell.text) and any(subject.search(c) and denies(c) != denies(cell.text) and not re.search(r"\b(?:if|when|unless|until)\b", c, re.I) for c in clauses):
+            for cell in (ALREADY_GONE.sub(" ", c.text) for c in cells(line)):
+                for subject in PROMISED:  # a price or an access rule is denied in too many ways to be read off two sentences
+                    if subject.search(cell) and any(subject.search(c) and _denies(c, subject) != _denies(cell, subject) and not _another_case(c, cell) for c in clauses):
                         out.append(i)
         return list(dict.fromkeys(out))
     finally:

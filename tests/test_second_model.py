@@ -126,6 +126,8 @@ def test_a_written_remark_is_an_objection_whatever_is_ticked(monkeypatch, pages,
 
 
 @pytest.mark.parametrize("remark", [
+    "None. The answer matches the statements.", "No objections. All good.", "All good.", "Looks good.", "The answer matches the page.", "The statements support the answer.", "I found no problem.", "I see no contradiction.", "I do not see any problem.",
+    "Every sentence of the answer follows from statement 3.", "It answers the question.", "The answer settles the question.", "No sentence is unsupported.", "Everything checks out.",
     "None", "none.", "N/A", "No problem.", "No problems found.", "no", "-", "Nothing.", "Nothing is missing.", "There is no contradiction.", "No contradictions found among the lines.", "No missing conditions.", "No condition is missing.",
     "The answer is supported.", "The answer is fully supported by the statements.", "Every sentence of the answer is supported by statement 5. No issue found.", "Everything follows from the statements.",
     "The other lines do not disagree with the answer.", "None of the other lines contradict it", "No other line disagrees with the answer.", "(none)",
@@ -140,6 +142,8 @@ def test_a_remark_that_finds_no_fault_is_no_objection(monkeypatch, pages, remark
 @pytest.mark.parametrize("remark", [
     LEGACY, "The answer is supported, but the start date is missing.", "No statement supports the second sentence.", "No line says that it counts per address.", "None of the statements mention a trial.", "It is only true for paid plans.",
     "The limit is not per user.", "Nothing in the statements says that it is free.", "Not supported.", "No. The page says 50.", "The answer is correct. The per-address condition is missing.", "Missing condition: per IP address.",
+    "The answer is supported by a line about another plan.", "No issue with the number, the unit is wrong.", "The answer matches the wrong plan.", "The statements support a different number.", "It answers another question.", "I found no line that says so.",
+    "The answer is supported by an outdated line.", "All sentences are supported by the old page.", "The answer matches statement 3, which is about teams.", "Looks good for paid plans.", "I see no support for the second sentence.",
     "The answer is supported by statement 5 and leaves out the start date.", "No condition for legacy plans is mentioned.", "Statement 3 disagrees with the answer.", "The answer is incorrect.",
 ])  # fmt: skip
 def test_a_remark_that_names_a_fault_is_kept(remark):

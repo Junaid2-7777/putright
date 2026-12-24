@@ -106,16 +106,20 @@ class CannotSay(BaseModel):
     reason: str = Field(description="One or two sentences: what the pages say and what they leave open")
 
 
-_REST = r"(?:(?!\b(?:not|no|never|missing|omit\w*|lacks?|lacking|leaves?|left|without)\b)[^.;])*"
+# The words that may follow in such a remark. Any other word, as in "supported by a line about another plan", may be the fault itself, so then the remark is kept.
+_REST = r"(?:[\s,]*\b(?:the|this|these|those|its?|all|each|every|both|any|of|and|or|in|on|by|to|with|from|between|among|a|an|is|are|was|were|what|person|customer|user|asked|answer|question|statements?|lines?|pages?|sentences?|claims?|numbers?|figures?|" \
+        r"facts?|information|text|sources?|documentation|provided|given|cited|quoted|listed|shown|above|themselves|itself|other|directly|fully|correct|complete|accurate|supported|\d+)\b)*"
 NOTHING_WRONG = re.compile("|".join([
-    r"none|no|nope|nothing|nil|null|n/?a|not applicable|empty|ok(?:ay)?|fine|correct|supported",
-    rf"(?:there (?:is|are|seems? to be) )?(?:no|none|not any|without)(?: (?:other|further|real|such|obvious|apparent|major|relevant|missing))*(?: (?:problems?|issues?|contradictions?|objections?|conflicts?|disagreements?|concerns?|errors?|mistakes?|discrepanc(?:y|ies)|conditions?))?"
-    rf"(?: (?:is|are|was|were))?(?: (?:found|seen|missing|present|noted|noticed|detected|identified|omitted|to (?:report|note|add)))?(?: (?:in|with|between|among) {_REST})?",
-    rf"nothing (?:(?:is|seems) )?(?:wrong|missing|contradictory|omitted|unsupported|to (?:report|note|add|object to))(?: (?:in|with) {_REST})?",
-    rf"(?:(?:the|this|every|each|all|both|of)\s)*(?:answer|sentences?|statements?|claims?|it|everything|all)(?: (?:of|in) the answer)? (?:is|are|seems?) (?:\w+ly |all )?(?:supported|correct|fine|accurate|consistent|complete|backed|true)(?: (?:by|with|and) {_REST})?",
-    rf"(?:(?:the|this|every|each|all|both|of)\s)*(?:answer|sentences?|claims?|it|everything|all) (?:\w+ly )?follows? from {_REST}",
-    rf"(?:(?:the|these|other|all)\s)*(?:lines?|statements?) (?:all )?(?:agree|(?:do(?:es)?(?: not|n't) (?:disagree|contradict|conflict)))(?: with {_REST})?",
-    rf"(?:no|none of the)(?: (?:other|the|of))* (?:lines?|statements?) (?:disagrees?|contradicts?|conflicts?)(?: {_REST})?",
+    r"none|no|nope|nothing|nil|null|n/?a|not applicable|empty|ok(?:ay)?|fine|correct|supported|(?:it |that |everything |all )?(?:is |looks? |seems? )?(?:all )?(?:good|fine|correct|right)|everything checks out",
+    rf"(?:there (?:is|are|seems? to be) |I (?:find|found|see|saw|have|could find) |I (?:do|did|can|could)(?: ?not|n't) (?:see|find|have) (?=any))?(?:no|none|not any|any|without)(?: (?:other|further|real|such|obvious|apparent|major|relevant|missing))*(?: (?:problems?|issues?|contradictions?|objections?|conflicts?|disagreements?|concerns?|errors?|mistakes?|discrepanc(?:y|ies)|conditions?))?"
+    rf"(?: (?:is|are|was|were))?(?: (?:found|seen|missing|present|noted|noticed|detected|identified|omitted|to (?:report|note|add)))?(?: (?:in|with|between|among){_REST})?",
+    rf"nothing (?:(?:is|seems) )?(?:wrong|missing|contradictory|omitted|unsupported|to (?:report|note|add|object to))(?: (?:in|with){_REST})?",
+    rf"(?:(?:the|this|every|each|all|both|of)\s)*(?:answer|sentences?|statements?|claims?|it|everything|all)(?: (?:of|in) the answer)? (?:is|are|seems?) (?:\w+ly |all )?(?:supported|correct|fine|accurate|consistent|complete|backed|true)(?: (?:by|with|and){_REST})?",
+    rf"(?:(?:the|this|every|each|all|both|of)\s)*(?:answer|sentences?|claims?|it|everything|all)(?: (?:of|in) the answer)? (?:\w+ly )?(?:follows? from|match(?:es)?|agrees? with|fits?|answers|settles){_REST}",
+    rf"(?:(?:the|these|both|all)\s)*(?:lines?|statements?|pages?) (?:\w+ly )?(?:supports?|backs?|bears? out|confirms?){_REST}",
+    r"no (?:sentence|claim|part)s?(?: (?:of|in) the answer)? (?:is|are) (?:unsupported|wrong|incorrect|missing)",
+    rf"(?:(?:the|these|other|all)\s)*(?:lines?|statements?) (?:all )?(?:agree|(?:do(?:es)?(?: not|n't) (?:disagree|contradict|conflict)))(?: with{_REST})?",
+    rf"(?:no|none of the)(?: (?:other|the|of))* (?:lines?|statements?) (?:disagrees?|contradicts?|conflicts?)(?:{_REST})?",
 ]), re.I)  # fmt: skip
 
 

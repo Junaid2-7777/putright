@@ -66,6 +66,12 @@ def test_a_part_that_holds_does_not_hide_a_promise_the_page_denies(monkeypatch, 
     ("You can ask for a refund.", "Pro costs $9 per month.", False),
     ("If you cancel, you may get a refund.", NOT_REFUNDABLE, False),
     ("The page no longer mentions a refund.", "Annual plans are refunded within 14 days.", False),
+    ("Your images are deleted after 6 months.", "Deleted repositories can't be recovered.", False),  # one is deleted and the other one restored
+    ("Deleted images stay in the bin for 30 days.", "Images are never deleted without a warning.", False),
+    ("You can restore a deleted project.", "Deleted projects cannot be restored.", True),
+    ("Your data is not deleted when you cancel.", "All data is deleted 30 days after you cancel.", True),
+    ("We keep daily backups.", "We do not keep backups.", True),
+    ("You lose nothing if you cancel.", "You lose access to private projects.", False),
 ])  # fmt: skip
 def test_what_counts_as_the_other_way(answer, line, found):
     assert bool(against(answer, [line], "", N)) is found
