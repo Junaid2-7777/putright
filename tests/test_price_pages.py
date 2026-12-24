@@ -123,6 +123,12 @@ MORE = {  # {what is odd about it: (the page, lines it must give, words that no 
         {"Free: 1 seats", "Pro: $9 per month", "MAX: $100 per month", "MAX / All you need: 50 seats", "What: Storage. Free: 1 GB. Pro: 5 GB. Max: 9 GB."}, ("MAX / All you need: What", "MAX: What")),
     "a table under the name of one of its plans": ("<h2>Prices</h2><h3>MAX</h3><h4>For large teams</h4><table><tr><th>What</th><th>Pro</th><th>Max</th></tr><tr><td>Storage</td><td>5 GB</td><td>9 GB</td></tr></table>", {"Prices: What: Storage. Pro: 5 GB. Max: 9 GB."}, ("MAX",)),
     "hours of help are no number of a feature": (plans("<h3>Free</h3><p>$0</p><p>Two-factor sign-in</p><p>24/7 support</p><p>+</p><p>5 GB</p>", "<h3>Pro</h3><p>$9 a month</p><p>50 GB</p>"), {"Free: 24/7 support"}, ("sign-in: 24", "+")),
+    "questions that are headings, one of them long": (
+        "<h2>Questions</h2>" + "".join(f"<details><summary><h3>{q}</h3></summary><p>{a}</p></details>" for q, a in (("Could we really add 500 people to one workspace and still pay no more than $329 for each month of the year?", "Yes, that is right."), ("Do I need a card?", "No, not on the Free plan."))),
+        {"Questions / Do I need a card?: No, not on the Free plan."}, ("year? / Do",)),
+    "rows without the names of their columns": (
+        "<div>" + "".join(f"<div class='row'>{''.join(f'<div>{c}</div>' for c in row)}</div>" for row in (("Seats of a team", "100", "50", "5"), ("Audit log",), ("Steps of a flow", "Unlimited", "9", "3"), ("Own colours",))) + "</div>",
+        {"Seats of a team; 100; 50; 5", "Steps of a flow; Unlimited; 9; 3"}, ("team: 100", "flow: Unlimited")),
     "a hint that opens nothing": (plans("<h3>Free</h3><p>$0</p><ul><li>Bring your own helper <details><summary><small>You get a tool for the helpers that run on your computer.</small></summary></details></li></ul>", "<h3>Pro</h3><p>$9 a month</p>"), {"Free: Bring your own helper: You get a tool for the helpers that run on your computer."}, ()),
     "a question with something for the browser in it": ("<details><summary>How many seats?<style>.a{fill:red}</style></summary><p>Up to 5 seats.</p></details>", {"How many seats?: Up to 5 seats."}, ("fill",)),
     "a box for each column": ("<div>" + "".join(f"<div class='col'>{''.join(f'<p>{x}</p>' for x in c)}</div>" for c in (("What", "Seats", "Storage"), ("Free", "3", "1 GB"), ("Pro", "10", "50 GB"))) + "</div>", set(), ("Storage: Free",)),

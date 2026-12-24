@@ -185,6 +185,8 @@ def kind_of(block: str) -> str:
 def _mixed(kinds: list[str]) -> bool:
     """Words, count, words, count, words: with words at both ends, each count has two neighbours."""
     told = [k for k in kinds if k in ("label", "price", "count", "text")]
+    if len(told) > 2 and told[0] == "label" and set(told[1:]) == {"count"}:  # the row of a table without the names of its columns: "Steps", 100, 100, 5. No single one of them is the number of steps
+        return True
     if "count" not in told or "price" in told or told[0] == "count" or told[-1] == "count":
         return False
     return any(a == "count" and b == "label" for a, b in zip(told, told[1:], strict=False))

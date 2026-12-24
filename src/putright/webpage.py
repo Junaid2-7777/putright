@@ -599,6 +599,8 @@ class _Shape:
         """The page itself says what a box is called: the panel of a tab, the features of a plan, the answer to a question."""
         for box in self.left():
             name = next((b for b in box.inside if isinstance(b, Box) and b.tag == {"details": "summary", "table": "caption"}.get(box.tag)), None)
+            if name and any(re.fullmatch(r"h[1-6]", b.tag) for b in _in(name)):
+                continue  # that is over its answer already
             if name and name.end < box.end and self.told(box) != self.told(name) and 0 < len((said := self.name(name)).split()) <= LINE:  # the question over its answer, and the name of a table
                 if box.tag == "details":
                     self.mark(box, said)
@@ -637,9 +639,10 @@ class _Shape:
                     self.lone(parts, [b for b in kids if b in self.cards_there])
                     continue
                 if not any(b.prices for b in parts):
-                    if len({len(some) for some in parts.values()}) == 1 and len(next(iter(parts.values()))) > 2:  # the columns of a table, one box each. The last word of one says nothing about the first of the next
-                        for box in list(parts)[1:]:
+                    if len({len(some) for some in parts.values()}) == 1 and len(next(iter(parts.values()))) > 2:  # the columns or the rows of a table, one box each. The last word of one says nothing about the first of the next
+                        for box in parts:
                             self.add(box.start, ("mark", "gap", None))
+                            self.add(box.end + 1, ("mark", "gap", None))
                     continue
                 one_kind = all(b.tag == "li" for b in parts) or bool(set.intersection(*(set(b.has.get("class", "").split()) for b in parts)))
                 for box, name in _names(parts, one_kind).items():
