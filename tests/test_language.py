@@ -91,3 +91,15 @@ def test_an_answer_in_another_language_is_refused(monkeypatch, pages):  # noqa: 
     script(monkeypatch, ("search", {"words": "free pulls"}), ("stated", FREE | {"answer": "Mit Free sind 40 Pulls pro Stunde möglich."}), marks=YES)
     said = asyncio.run(state("How many pulls are free?", pages[0]))
     assert said.why == "stopped" and any("is not in English (German)" in s["about"] for s in said.steps)
+
+
+@pytest.mark.parametrize("price", ["₹1.2 lakh per year", "Rs. 1,20,000 per year", "INR 1.2 lakh p.a.", "Rs 1,20,000/- p.a."])
+def test_a_price_in_lakh_fits_a_line_that_has_no_other_word(price):
+    """"lakh" was taken for what the price is for, so "costs ₹1,20,000" did not follow from "Pro: ₹1.2 lakh"."""
+    names = Names(plans=("Pro", "Team"), paid=("Pro", "Team"))
+    assert loose("Pro costs ₹1,20,000 per year.", [f"Pro: {price}."], "", names) == [] and loose("Pro costs ₹12,000 per year.", [f"Pro: {price}."], "", names)
+    assert loose("Pro costs ₹1,20,000 per month.", [f"Pro: {price}."], "", names) and loose("Team costs ₹1,20,000 per year.", [f"Pro: {price}."], "", names)
+
+
+def test_an_hour_of_the_day_is_no_month():
+    assert loose("It costs ₹500 per month.", ["It costs ₹500 at 6 p.m."]) and not loose("It costs ₹500 per month.", ["It costs ₹500 p.m."])

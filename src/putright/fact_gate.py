@@ -74,6 +74,7 @@ SAME = [(re.compile(pattern, re.I), put) for pattern, put in [
     (r"(?:\bUS)?\$ ?(\d+(?:\.\d+)?)(?: ?(?:USD|dollars?)\b)?", r"\1 USD"),
     (r"(?<=\d) ?dollars?\b", " USD"),
     (r"(?<=\d) ?Rs\b\.?", " INR"),
+    (r"(?<=USD|EUR|GBP|INR)(?:/-)? p\.? ?m\b(?:\.(?! ?$))?", " per month"), (r"(?<=USD|EUR|GBP|INR)(?:/-)? p\.? ?a\b(?:\.(?! ?$))?", " per year"),  # "Rs 500 p.m."
     *((rf"{sign} ?(\d+(?:\.\d+)?)|(?<![\w.])(\d+(?:\.\d+)?) ?{sign}", lambda m, code=code: f"{m[1] or m[2]} {code}") for sign, code in MONEY.items() if sign != "$"),
     (r"/mo\b", "/month"),
     (r"/mins?\b", "/minute"),
@@ -465,7 +466,7 @@ def unproven(claim: Claim, kinds: frozenset[str], statements: list[list[Cell]], 
     everything = f"{answer} {question}"
     subject = stems(nameless(clause if len(stems(nameless(clause)) - NO_SUBJECT) > 2 else everything)) - NO_SUBJECT  # "$1 of credit" does not follow from "Wildcard certificates: $1/mo"
     subject -= {"unlimit"}  # two things without a limit are still two things
-    if subject and all((here := stems(nameless(c.whole)) - NO_SUBJECT) and not subject & here and not _its_price(claim, c, clause, question) for c in found):
+    if subject and all((here := stems(nameless(wording(c.whole))) - NO_SUBJECT) and not subject & here and not _its_price(claim, c, clause, question) for c in found):
         return f'"{what}" stands in "{found[0].whole.strip()[:80]}", and this sentence does not say what it is in the words of that line'
     if claim.value == "unlimited" and all(bool(NOT_ENDLESS.search(c.text)) != bool(NOT_ENDLESS.search(clause)) for c in found):
         return f'only one of the two denies "unlimited": the page says "{found[0].whole.strip()[:80]}"'
