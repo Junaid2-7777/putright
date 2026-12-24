@@ -29,6 +29,33 @@ def test_a_denial_needs_a_line_that_denies_it(answer, lines):
     assert any("the page no longer states" in why for why in refused(answer, *lines)), "refused, and the agent is told how to word it"
 
 
+@pytest.mark.parametrize("words", [
+    "On Pro you avoid any on-demand pull charges.", "On-demand pull charges were removed for Pro.", "On-demand charges for pulls have been dropped.", "On-demand charges for pulls are gone.", "Going over the amount is exempt from charges.", "The overage fee has been waived.",
+    "Pro has unlimited pulls. On-demand charges: none.", "The page no longer lists an on-demand charge and none applies.", "The page no longer lists an on-demand charge, which means that extra pulls are not billed.",
+    "The page no longer lists an on-demand charge, meaning you pay nothing for extra pulls.", "The page no longer lists an on-demand charge, therefore extra pulls are not charged.",
+])  # fmt: skip
+def test_a_denial_is_one_in_other_words_too(words):
+    """The same false claim as "does not incur a charge", which was the only one that was stopped."""
+    assert refused(words, UNLIMITED, FAIR, "Pro includes unlimited private projects.")
+
+
+def test_two_things_without_a_limit_are_two_things():
+    line = "Pro includes unlimited private projects."
+    assert loose("Pro has no storage limit.", [line], "", N) and loose("Pro has unlimited storage.", [line], "", N)
+    assert not loose("Pro has unlimited private projects.", [line], "", N) and not loose("There is no limit on private projects with Pro.", [line], "", N)
+    assert not loose("Yes, it is unlimited on Pro.", [UNLIMITED], "Is the pull rate unlimited?", N)
+
+
+@pytest.mark.parametrize(("answer", "line"), [
+    ("The figure of 25,000 pulls per month is gone.", "Pro: 25,000 pulls per month."), ("The price of 9 USD was dropped from the page.", "Pro: 9 USD."), ("The fee for extra pulls was removed.", "We removed the fee for extra pulls."),
+    ("To avoid extra charges, buy minutes in advance.", "Buy minutes in advance to avoid extra charges."), ("It doesn't matter which region you use.", "The limits are the same in all regions."),
+    ("Pro has no pull rate limit.", UNLIMITED), ("Egress isn't billed.", "Egress is free of charge."), ("There is no way to raise it.", "This limit cannot be raised."), ("Unused minutes are gone at the end of the month.", "Unused minutes are gone at the end of the month."),
+    ("The page no longer states a charge, and the pull rate is unlimited.", UNLIMITED), ("The pages do not state a charge, which is all I can say.", UNLIMITED),
+])  # fmt: skip
+def test_words_that_only_look_like_a_denial_pass(answer, line):
+    assert not refused(answer, line)
+
+
 @pytest.mark.parametrize(("answer", "line"), [
     ("Version checks do not count towards the pull limit.", "Version checks do not count towards usage pricing or the pull limit."),
     ("You can't raise that limit on the Free plan.", "Free plan: this limit is not configurable."),

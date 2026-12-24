@@ -463,6 +463,7 @@ def unproven(claim: Claim, kinds: frozenset[str], statements: list[list[Cell]], 
         return f'the statement that fits "{what}" best gives another number'
     everything = f"{answer} {question}"
     subject = stems(nameless(clause if len(stems(nameless(clause)) - NO_SUBJECT) > 2 else everything)) - NO_SUBJECT  # "$1 of credit" does not follow from "Wildcard certificates: $1/mo"
+    subject -= {"unlimit"}  # two things without a limit are still two things
     if subject and all((here := stems(nameless(c.whole)) - NO_SUBJECT) and not subject & here and not _its_price(claim, c, clause, question) for c in found):
         return f'"{what}" stands in "{found[0].whole.strip()[:80]}", and this sentence does not say what it is in the words of that line'
     if claim.value == "unlimited" and all(bool(NOT_ENDLESS.search(c.text)) != bool(NOT_ENDLESS.search(clause)) for c in found):
@@ -526,6 +527,8 @@ def turned(clause: str, statements: list[list[Cell]]) -> str:
 LEFT_OUT = re.compile(r"\bpages? (?:\w+ ){0,2}?(?:(?:give|state|list|name|mention|say)s? (?:no|nothing)\b|(?:no longer|(?:do(?:es)?|did)(?: not|n['’]t)(?: any ?more)?) (?:\w+ )?(?:state|give|list|say|mention|name|specify|show|include|contain|speak|describe|set|answer)|(?:is|are) silent)|\bno (?:longer )?(?:stated|mentioned|listed|given)\b|\bnot (?:stated|given|listed|mentioned)\b|\bno (?:[\w-]+ ){1,5}(?:is|are) (?:now )?(?:stated|given|listed|mentioned)\b", re.I)
 NEGATES = re.compile(r"\b(?:not|no|never|none|neither|nor|without|nothing|nobody|cannot)\b", re.I)
 HOLDS_BACK = re.compile(r"\b(?:not|no|never|none|neither|nor|without|nothing|nobody|cannot|only|until|unless|except\w*|exclud\w*|requires?|required|instead|rather than|up to|at most|maximum|limited|unavailable|unsupported|disabled|disallowed|prohibited|forbidden|blocked|prevents?|avoid\w*|discontinued|retired|removed|stops?|ends?|expires?|fails?|error|ignored|lost|must|non-?\w+)\b|\bn/a\b|\bNot applicable\b|: (?:no|none|-|–|—|✗|✕|❌)\.", re.I)
+# The same without a "not": "the charges were removed", "you avoid a fee". A figure that is gone is no such denial, and neither is what is gone from the page.
+UNDONE = re.compile(r"\b(?:avoid(?:s|ed|ing)?|exempt(?:s|ed)?(?: from)?)\b|\b(?:charges?|fees?|costs?|surcharges?|penalt(?:y|ies)|limits?|caps?|restrictions?)\b[^,.;:]*?\b(?:is|are|was|were|been|being|got) (?:\w+ )?(?:removed|dropped|gone|abolished|scrapped|eliminated|waived|lifted)\b(?! from (?:the|this|that) pages?)|\bwaives?\b", re.I)
 MONEY_TALK = re.compile(r"\b(?:costs?|charge[ds]?|charging|bill(?:ed|ing|s)?|fees?|pa(?:y|ys|id|yments?)|pric(?:e|es|ed|ing)|free)\b", re.I)
 _EMPTY = stems("how many much the its this these those there here one any all more much also just will would does did been being way time when while because only even either both such some other still yet anything something thing them they their you your our get gets have has own")
 
@@ -542,21 +545,25 @@ def denies_alone(answer: str, statements: list[list[Cell]], question: str = "") 
     """What the answer denies although no statement does. "The page no longer mentions a charge" does not mean that there is no charge: another page, or the invoice, may say otherwise."""
     held = [(c, _denied(c.text) | _denied(c.column)) for row in statements for c in row if HOLDS_BACK.search(c.text)]
     out = []
-    for clause in re.split(r"(?<=[.!?;:]) |,? (?:while|whereas|but|although|though|and|so)\b ", answer):
+    clauses = re.split(r"(?<=[.!?;:]) |,? (?:while|whereas|but|although|though|and|so|therefore|thus|hence|meaning|(?:which|that) means)\b (?:that )?", answer)
+    for clause, before in zip(clauses, ["", *clauses], strict=False):
         clause = re.sub(r"^\W*(?:yes|no)\b(?:[,.:;!]+ ?|$)", "", clause, flags=re.I)
         said = re.sub(r"\b(?:if|when|unless|whether|in case|as long as|until) [^,]*,?", " ", clause, flags=re.I)  # a condition denies nothing
-        if LEFT_OUT.search(clause) or not (m := NEGATES.search(said)):
+        undone = UNDONE.search(said) if not VALUE.search(said) else None
+        if LEFT_OUT.search(clause) or not (m := NEGATES.search(said) or undone):
             continue
-        if re.search(r"\bnot(?: only| just|e\b)|\bno (?:matter|more than|less than)\b|\bnot (?:more|less|fewer|over|above|(?:the |an? |on |from |by |in )?(?:\w+ )?(?:\d|(?:" + MONTHS + r")\b))", said, re.I):
+        if re.search(r"\bnot(?: only| just|e\b)|\bno (?:more than|less than)\b|\bnot? matter\b|\bnot (?:more|less|fewer|over|above|(?:the |an? |on |from |by |in )?(?:\w+ )?(?:\d|(?:" + MONTHS + r")\b))", said, re.I):
             continue  # "no more than 5" is a limit, "not March 1" names the old day, and numbers and days are compared elsewhere
-        what = _denied(said[m.end():]) or _denied(said[: m.start()]) if len(said.split()) > 2 else set()  # "Sorry, no." answers, and the next sentence says what
+        what = _denied(m[0]) | _denied(said[m.end():]) or _denied(said[: m.start()]) if len(said.split()) > 2 or undone else set()  # "Sorry, no." answers, and the next sentence says what
+        if not what and m[0].lower() in ("none", "nothing"):  # "On-demand charges: none."
+            what = _denied(before)
         about = what | _denied(said[: m.start()])
         if not what:
             continue
         enough = 1 if len(what) < 4 else 2
         if any(len(what & there) >= enough or len(what & there) and len(about & there) > 1 for _, there in held):
             continue
-        there = lambda c, word: len(what - {word}) < 2 or len(about & (_denied(c.whole) | {word})) > 1  # noqa: E731, B023
+        there = lambda c, word: not what - {word} or len(about & (_denied(c.whole) | {word})) > 1  # noqa: E731, B023
         if any(word in what and re.search(says, c.text, re.I) and there(c, word) for word, says in (("money", r"\bfree\b"), ("limit", r"\bunlimited\b")) for row in statements for c in row):
             continue  # what is free costs nothing, and what is unlimited has no cap
         out.append(f'"{clause.strip()}" denies something that no statement denies. That a page says nothing about it does not mean that it is so. If the pages have dropped it, write "the page no longer states ...", or else leave it out')
