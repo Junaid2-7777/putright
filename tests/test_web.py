@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from putright import web
+from putright import questions, shared, web, work
 from putright.lab import Lab
 from putright.libraries import Library
 from putright.proof import Proof
@@ -25,7 +25,7 @@ def app(monkeypatch, tmp_path):
         found = Answered(code="from langchain import x\ny = x()", check="assert y", explanation="Use x.", evidence=[])
         return Outcome("answered", found, Proof("ran", lab.version, 1, 0, []), [], 1.0, 5)
 
-    monkeypatch.setattr(web, "answer", answer)
+    monkeypatch.setattr(questions, "answer", answer)
     monkeypatch.setattr(web, "start_tracing", lambda: "nowhere")
     monkeypatch.setattr(Lab, "ready", lambda self: self)
     with TestClient(web.create(tmp_path / "ledger.db", history=False, library="langchain"), client=("127.0.0.1", 5000)) as client:
@@ -56,13 +56,13 @@ def test_an_unproven_answer_is_never_shown(app):
 
 
 def test_one_address_and_everyone_together_have_a_limit(app, monkeypatch):
-    monkeypatch.setattr(web, "QUESTIONS_PER_HOUR", 2)
-    monkeypatch.setattr(web, "QUESTIONS_PER_HOUR_FROM_ALL", 3)
+    monkeypatch.setattr(shared, "QUESTIONS_PER_HOUR", 2)
+    monkeypatch.setattr(shared, "QUESTIONS_PER_HOUR_FROM_ALL", 3)
     codes = []
     for _ in range(3):
         app.cookies.clear()  # throwing the cookie away does not help
         codes.append(app.post("/api/ask", json={"question": "a question"}).status_code)
-    monkeypatch.setattr(web, "place", lambda _: "somewhere else")
+    monkeypatch.setattr(shared, "place", lambda _: "somewhere else")
     codes += [app.post("/api/ask", json={"question": "somebody else"}).status_code for _ in range(2)]
     assert codes == [200, 200, 429, 200, 429]
 
@@ -129,8 +129,8 @@ def test_a_restart_carries_on_where_it_stopped(app, monkeypatch, tmp_path, teste
         did.append(("mend", release.before.version, release.after.version))
 
     monkeypatch.setattr(Library, "lab", lambda self, version: Ready(version))
-    monkeypatch.setattr(web, "mend", mend)
-    monkeypatch.setattr(web, "retest", lambda store, release, watch: did.append(("retest", release.before.version, release.after.version)))
+    monkeypatch.setattr(work, "mend", mend)
+    monkeypatch.setattr(work, "retest", lambda store, release, watch: did.append(("retest", release.before.version, release.after.version)))
     with TestClient(web.create(tmp_path / "ledger.db", history=False, library="langchain"), client=("127.0.0.1", 5000)) as again:
         again.headers["x-desk-key"] = again.app.state.desk_key
         for _ in range(100):
@@ -192,12 +192,12 @@ def test_the_trace_of_an_answer(app, tmp_path):
 def test_a_bot_hands_over_its_answers(app, monkeypatch):
     """A library: only answers whose code imports it can be broken by a release. The next release then tests them like any other."""
     monkeypatch.setattr(Lab, "probe", lambda self, pairs: {p: "missing" if self.version == "1.0.0" and p[1] == "LLMChain" else "ok" for p in pairs})
-    monkeypatch.setattr(web, "look_up_moves", lambda *_: {})
+    monkeypatch.setattr(work, "look_up_moves", lambda *_: {})
 
     async def no_repair(*_, **__):
         return None
 
-    monkeypatch.setattr(web, "mend", no_repair)
+    monkeypatch.setattr(work, "mend", no_repair)
     code = "```python\nfrom langchain.chains import LLMChain\nLLMChain()\n```"
     app.headers["x-bot-key"] = app.app.state.bot_key
     given = [{"question": "How do I chain?", "answer": code, "person": "u-1", "date": "2025-08-01"}, {"question": "Who made it?", "answer": "A company did.", "person": "u-2"}]

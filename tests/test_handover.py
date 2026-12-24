@@ -1,5 +1,6 @@
 """Past answers from a file or a bot: read on the pages of their own day, exactly once, whatever stops in the middle. No model and no network."""
 import asyncio
+import hashlib
 import json
 import threading
 import time
@@ -10,7 +11,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from putright import engine, facts, tie, web
+from putright import engine, facts, tie, web, work
 from putright.libraries import LIBRARIES, from_pages
 from putright.store import today
 from putright.watch import look
@@ -102,7 +103,7 @@ def stands_on(version):
 def mine(client, exports=10, day="2026-01-06", release="2026.1.5"):
     """An answer given to the visitor who is looking."""
     client.get("/api/me")
-    who = web.hashlib.sha256(client.cookies["putright"].encode()).hexdigest()[:24]
+    who = hashlib.sha256(client.cookies["putright"].encode()).hexdigest()[:24]
     client.store.add_answer(id="mine", source="live", person=f"visitor-{who}", question=HOW, body=f"The Free plan allows {exports} exports per day.", answered=day, release=release,
                             check_kind="pages", check={"lines": stands_on(release)}, thread_open=True)  # fmt: skip
 
@@ -310,7 +311,7 @@ def test_a_correction_nobody_got_is_not_mistaken_for_the_answer(desk):
     """The person still reads the first answer, so a test of the correction says nothing about it."""
     with desk(on="2026.6.1") as client:
         client.get("/")
-        who = client.get("/api/me").json() and web.hashlib.sha256(client.cookies["putright"].encode()).hexdigest()[:24]
+        who = client.get("/api/me").json() and hashlib.sha256(client.cookies["putright"].encode()).hexdigest()[:24]
         client.store.add_answer(id="mine", source="live", person=f"visitor-{who}", question="How many?", body="Ten.", answered="2026-01-06", release="2026.1.5", check_kind="pages", check={"lines": []}, thread_open=True)
         client.store.write("insert into results(answer,release,verdict,detail,at) values('mine','2026.6.1','fine','{}','x')")
         assert client.get("/api/me").json()["answers"][0]["still_works_on"] == "2026.6.1"
@@ -438,7 +439,7 @@ def test_a_version_that_had_to_wait_is_loaded_after_the_decision(desk, folder, m
     (folder / "2026-06-01" / "prices.md").unlink()
     (folder / "2026-06-01").rmdir()
     days = [date(2026, 12, 23)]
-    monkeypatch.setattr(web, "look", lambda where, _, **more: look(where, days[0], lambda url: page(5), **more))
+    monkeypatch.setattr(work, "look", lambda where, _, **more: look(where, days[0], lambda url: page(5), **more))
     with desk(look_every=0.3 / 3600) as client:
         client.post("/api/answers", json=[given(77)]).raise_for_status()
         for _ in range(200):
@@ -461,7 +462,7 @@ def test_a_look_and_a_release_never_run_together(desk, folder, monkeypatch):
         time.sleep(0.3)
         return look(where, day, lambda _: page(5), **more)
 
-    monkeypatch.setattr(web, "look", slow)
+    monkeypatch.setattr(work, "look", slow)
     with desk() as client:
         quiet(client)
         looking = threading.Thread(target=client.post, args=("/api/look",))
