@@ -114,6 +114,14 @@ class Names:
         own += [(rf"\bfree (?={self.branded}{kind}|(?:and|or) (?:the |a )?paid {self.branded}{kind})", f"free {self.free} ")] if self.free else []
         return SAME[:2] + [(re.compile(pattern, re.I), put) for pattern, put in own] + SAME[2:]
 
+    def first(self, text: str) -> set[str]:
+        """The plans that open a sentence. Any word begins with a capital there, so "Free pulls are counted" and "Team members can" name none, and "Pro costs" does."""
+        if not self.plans:
+            return set()
+        speaks = r"(?:plan|account|subscription|tier|user|customer)s?|costs?|ha[sd]|have|is|are|was|were|gets?|includes?|allows?|gives?|comes|offers?|lets|can|cannot|will|may|must|does|do|starts?|needs?|requires?|supports?|pays?|adds?|and|or"
+        plans = "|".join(map(re.escape, sorted(self.plans, key=len, reverse=True)))
+        return {m[1] for m in re.finditer(rf"(?:^|(?<=[.!?:;] )|(?<=\n))(?:[-*] |Yes, |No, )?{self.branded}({plans})(?=:|,| (?:{speaks})\b)", text)}
+
     def spelled(self, m: re.Match) -> str:
         """The plan as its pages spell it: "docker pro" is Docker Pro, and "ai pro" is AI Pro."""
         plan = max((x for x in self.plans if m[0].lower().endswith(x.lower())), key=len)
@@ -635,6 +643,8 @@ def _loose(answer: str, lines: list[str], question: str) -> list[str]:
         out.append(f'"{m[0]}" is a claim about all of the pages, and a few statements cannot bear it out. Leave it out')
     known = {w.lower().rstrip("s") for w in re.findall(r"[A-Za-z][\w-]*", ' '.join(lines))} | {"i", "a", "you", "ip", *CODES.lower().split("|")} | {w.lower().rstrip("s") for w in NAMES.get().brand}
     named = {w for w in re.findall(r"(?<![.!?:] )(?<!^)(?<!\n)\b(?!(?:AU?|CA?|US|S)\$|Rs\b)([A-Z][\w-]*)", spelled_out(answer)) if w.lower().rstrip("s") not in known}
+    spoken = frozenset().union(*(kinds for *_, kinds in who(given)))  # "each plan" speaks of Pro without naming it
+    named |= {plan for plan in NAMES.get().first(answer) if plan not in spoken and any(w.lower().rstrip("s") not in known for w in plan.split())}
     if named:
         out.append(f"the answer names {', '.join(sorted(named))}, which the statements do not")
     if not stems(re.sub(r"^(?:yes|no)\b", "", said, flags=re.I)) - {"they", "do", "yes"}:
