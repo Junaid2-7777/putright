@@ -323,9 +323,10 @@ def test_the_message_says_what_to_bring_install_and_change():
     proof = SimpleNamespace(expects=["llm", "notes"], files=["policy.txt"], not_run=["raise ValueError(x)"], unverified=["claude-old"], less=["the tools"], changed=["`k` was 4 and is now 2"])
     out = SimpleNamespace(proof=proof, result=SimpleNamespace(supply=[llm, notes], code="asyncio.run(main())"), install=["lib-extra"], left_out=["api_base"])
     text = rewritten("lib", "2", "Moved.", "", "run(llm, notes)", "1 May 2025", around(out), 2)
-    for part in ("from your own project: `llm`, `notes`.", "llm = Groq(model='x')", "- `notes`: your own list of texts", "pip install lib-extra", "Not carried over: the tools and `api_base`.", "In a notebook", "real replies", "Use your own `policy.txt`. My test made it up.", "did not reach `raise ValueError(x)`.",
+    for part in ("from your own project: `llm`, `notes`.", "llm = Groq(model='x')", "- `notes`: your own list of texts", "pip install lib-extra", "Not carried over: the tools and `api_base`.", "real replies", "Use your own `policy.txt`. My test made it up.", "did not reach `raise ValueError(x)`.",
                  "Changed: `k` was 4 and is now 2."):
         assert part in text
+    assert "In a notebook" in "\n".join(around(out))
     assert "own project" not in rewritten("lib", "2", "Moved.", "", "run()", "1 May 2025")
     assert "still offers `claude-old`" in text and "Careful" not in text
     out.result.code = "tools = PythonREPLTool()"

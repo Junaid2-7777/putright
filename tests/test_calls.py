@@ -382,7 +382,7 @@ def test_a_letter_about_code_is_short_and_has_the_parts_of_every_letter(labs, mo
 
 @pytest.mark.parametrize("question, says", [
     ("How do I ask the model?", "How do I ask the model?"), ("## [Bug]: `load_qa` fails\n\nTraceback (most recent call last)", "load_qa fails"), ("", ""), ("```python\nx = 1\n```", ""), ("from lib import a", ""), ("https://a.example/b c d", ""),
-    ('Why does "x" say no "y"', "Why does 'x' say no 'y'"), ("I want to load many documents from a folder and then ask questions about them", "I want to load many documents from a folder..."), ("help", ""), ("Getting error 'KeyError: missing variable' when I run the agent", "Getting error...")])  # fmt: skip
+    ('Why does "x" say no "y"', "Why does 'x' say no 'y'"), ("I want to load many documents from a folder and then ask questions about them", "I want to load many documents from a folder..."), ("help", ""), ("Getting error 'KeyError: the variable agent_scratchpad is missing' here", "Getting error...")])  # fmt: skip
 def test_the_old_answer_is_named_by_what_they_asked(question, says):
     assert topic(question) == says
     assert opening("lib", "2", "1 May 2025", False, question) == (f'On 1 May 2025 I gave you code for "{says}". ' if says else "On 1 May 2025 I gave you code. ") + "It fails on lib 2, and I am sorry."
