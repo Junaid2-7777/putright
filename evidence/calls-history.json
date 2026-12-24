@@ -1,15 +1,15 @@
 {
- "commit": "46e03c2",
+ "commit": "08a5fbc",
  "llama-index 0.13.0": {
   "fine_by_their_imports": 686,
   "verdicts": {
-   "imports exist, some calls not checked": 281,
-   "imports exist and calls fit": 250,
+   "imports exist, some calls not checked": 391,
+   "imports exist and calls fit": 140,
    "imports exist, calls not checked": 114,
    "already broken": 36,
    "broken": 5
   },
-  "seconds": 4.3,
+  "seconds": 4.8,
   "containers": 0,
   "what_broke": {
    "`ReActAgent` has no `from_tools`": 5
@@ -156,13 +156,13 @@
  "llama-index 0.14.26": {
   "fine_by_their_imports": 731,
   "verdicts": {
-   "imports exist, some calls not checked": 288,
-   "imports exist and calls fit": 280,
+   "imports exist, some calls not checked": 417,
+   "imports exist and calls fit": 151,
    "imports exist, calls not checked": 118,
    "already broken": 43,
    "broken": 2
   },
-  "seconds": 4.4,
+  "seconds": 5.2,
   "containers": 0,
   "what_broke": {
    "`BaseRetrievalEvaluator` has no `aevaluate_dataset`": 2
@@ -332,13 +332,13 @@
  "ragas 0.2.0": {
   "fine_by_their_imports": 87,
   "verdicts": {
-   "imports exist and calls fit": 64,
+   "imports exist and calls fit": 36,
+   "imports exist, some calls not checked": 33,
    "already broken": 10,
    "imports exist, calls not checked": 6,
-   "imports exist, some calls not checked": 5,
    "broken": 2
   },
-  "seconds": 0.5,
+  "seconds": 0.6,
   "containers": 0,
   "what_broke": {
    "does not take `critic_llm`": 1,
