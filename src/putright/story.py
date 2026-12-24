@@ -45,17 +45,6 @@ def step(at: float, who: str, what: str, text: str = "", ok: bool | None = None,
     return {"at": round(max(at, 0.0), 1), "who": who, "what": what, "text": cut_short(" ".join(text.split()), 600), "ok": ok} | more
 
 
-def load(traces: Path) -> dict[str, list[dict]]:
-    """{number of a trace: its spans in their order}"""
-    runs: dict[str, list[dict]] = {}
-    if traces.is_file():
-        with traces.open(encoding="utf-8") as file:
-            for line in file:
-                span = json.loads(line)
-                runs.setdefault(span["context"]["trace_id"].removeprefix("0x"), []).append(span)
-    return {name: sorted(spans, key=lambda s: s["start_time"]) for name, spans in runs.items()}
-
-
 def _json(text: object) -> dict:
     """What a step was given or gave. The recording keeps the first part of a long text only."""
     try:
@@ -87,9 +76,34 @@ class Run:
         """When the agent began. What a model did before that was to look whether the page only has new words for the same thing."""
         return next((self.start(s) for s in self.named("page agent")), None)
 
+    def tools(self, pages: Pages) -> list[dict]:
+        """What the agent looked up, and what the gate said about its drafts. Of a repair the ledger tells more than that, see _of_the_agent()."""
+        out, every = [], pages.statements()
+        for s in self.spans:
+            given, gave, ok = str(s["attributes"].get("input.value", "")), str(s["attributes"].get("output.value", "")), s["status"]["status_code"] != "ERROR"
+            if s["name"] == "search":
+                out.append(step(self.start(s), "agent", "search", given, ok))
+            elif s["name"] == "read" and given.isdigit() and int(given) < len(every):
+                out.append(step(self.start(s), "agent", "read", every[int(given)].under or every[int(given)].page, ok))
+            elif s["name"] == "fact gate":
+                out.append(step(self.start(s), "code", "passed" if ok else "refused", "" if ok else gave, ok))
+        return out
+
     def drafts(self) -> list[dict]:
         """Each answer that the agent wrote, with the numbers of the lines it named."""
         return [{"at": self.start(s), **_json(s["attributes"].get("input.value"))} for s in self.named("fact gate")]
+
+
+def load(traces: Path) -> dict[str, Run]:
+    """{number of a trace: its run}"""
+    return load_spans([json.loads(line) for line in traces.read_text(encoding="utf-8").splitlines()]) if traces.is_file() else {}
+
+
+def load_spans(spans: list[dict]) -> dict[str, Run]:
+    runs: dict[str, list[dict]] = {}
+    for span in sorted(spans, key=lambda s: s["start_time"]):
+        runs.setdefault(span["context"]["trace_id"].removeprefix("0x"), []).append(span)
+    return {name: Run(some) for name, some in runs.items()}
 
 
 def _of_the_agent(steps: list[dict], offset: float) -> list[dict]:
@@ -181,9 +195,15 @@ def _began(answer: dict, repair: dict, found: dict, pages: Pages) -> dict:
 def steps(repair: dict, answer: dict, found: dict, pages: Pages, run: Run) -> list[dict]:
     """Everything that happened to one answer, from the page that changed to the person who decides."""
     proof = json.loads(repair["proof"])
-    out = [_began(answer, repair, found, pages), *_same_words(run, proof), *_of_the_agent(json.loads(repair["steps"]), run.agent or run.seconds), *_of_the_models(run)]
+    drafts = run.drafts()
+    noted = _of_the_agent(json.loads(repair["steps"]), run.agent or run.seconds)
+    judged = [s for s in noted if s["what"] in ("passed", "refused")]
+    if len(judged) == len(drafts):  # the two clocks differ by a hundredth, and a draft comes before what the gate says about it
+        for draft, verdict in zip(drafts, judged, strict=True):
+            verdict["at"] = round(draft["at"], 1)
+    out = [_began(answer, repair, found, pages), *_same_words(run, proof), *noted, *_of_the_models(run)]
     out += _scores(proof, run.seconds, [s["what"] for s in out])
-    out = [out[0], *sorted(out[1:], key=lambda s: s["at"])]
+    out = [out[0], *sorted(out[1:], key=lambda s: (s["at"], s["what"] != "draft"))]
     what = "needed" if repair["status"] not in ("repaired", "taken back") else "waiting" if repair["approval"] in ("waiting", OVERTAKEN) else repair["approval"]
     end = max(run.seconds, out[-1]["at"])
     return [*out, step(end, "person", what, repair["reason"] if what == "needed" else "", None)]
@@ -258,14 +278,13 @@ def _day(store: Store, about: Library, version: str, before: str, repairs: list[
     here = [r for r in repairs if _made_on(r) == version]
     source, note = DAYS.get(version, ("", ""))
     broke = len(here) or verdicts["broken"] + verdicts["already broken"] + verdicts["still broken"]
-    disputed = [r for r in here if json.loads(r["proof"]).get("why") == "disputed"]
     return {
         "day": day_of(version), "version": version, "source": source, "note": note,
         "lines": {"gone": len(then - now), "new": len(now - then)} if before else {"gone": 0, "new": 0},
         "answers": {"stood": verdicts["fine"], "broke": verdicts["broken"] + verdicts["already broken"] + verdicts["still broken"], "open": verdicts["unknown"]},
         "ends": {end: sum(how_it_ended(r) == end for r in here) for end in ENDS} if broke else dict.fromkeys(ENDS, 0),
-        "decided": {"by_script": sum(r["decided_by"] == SCRIPT for r in here), "by_itself": sum(r["decided_by"] == PROGRAM for r in here), "waiting": sum(r["approval"] == "waiting" and r["status"] in ("repaired", "taken back") for r in here)},
-        "disputed": [{"answer": r["answer"], "question": r["question"], "lines": _pair(r, runs.get(r["trace"], Run([])), pages), "reason": r["reason"]} for r in disputed],
+        "decided": {"by_script": sum(r["decided_by"] == SCRIPT for r in here), "by_itself": sum(r["decided_by"] == PROGRAM for r in here), "waiting": sum(r["approval"] in ("waiting", OVERTAKEN) and r["status"] in ("repaired", "taken back") for r in here)},
+        "disputed": [{"answer": r["answer"], "question": r["question"], "lines": lines, "reason": r["reason"]} for r in here if json.loads(r["proof"]).get("why") == "disputed" and (lines := _pair(r, runs.get(r["trace"], Run([])), pages))],
         "seconds": recording.get("rounds", {}).get(version, {}).get("seconds", 0),
     }  # fmt: skip
 
@@ -290,26 +309,37 @@ def shown_run(runs: list[dict], last: str) -> str:
     return (most if most and most["refused"] else mine or most or {"answer": ""})["answer"]
 
 
-def tell(store: Store, traces: Path, about: Library, prepared: dict | None = None, code: list[dict] | None = None) -> dict:
-    """The whole story. about: the service and its pages. prepared: what a visitor can press in the recording, see played.py. code: see scripts/make_demo_code.py."""
+def one_run(store: Store, about: Library, runs: dict[str, Run], repair: dict) -> dict:
+    """One repair, with everything that was done for it. repair: its row in the ledger."""
+    version, proof, answer = _made_on(repair), json.loads(repair["proof"]), store.one("select * from answers where id=?", repair["answer"])
+    run = runs.get(proof.get("trace") or "", Run([]))
+    found = store.one("select verdict, detail from results where answer=? and release=? order by id desc", answer["id"], version) or {"verdict": "", "detail": "{}"}
+    last = store.one("select message from repairs where answer=? and id<? and approval='approved' and status='repaired' order by id desc", answer["id"], repair["id"])
+    was = answer_in(last["message"]) if last else answer["original_body"] or answer["body"]  # what was held against the pages that day
+    every = steps(repair, answer | {"was": was}, json.loads(found["detail"]) | {"verdict": found["verdict"]}, about.lab(version), run)
+    people = store.one("select count(distinct a.person) as n from repairs r join answers a on a.id=r.answer where r.id=? or r.same_as=?", repair["id"], repair["id"])["n"]
+    return {"answer": answer["id"], "repair": repair["id"], "day": day_of(version), "question": answer["question"], "person": answer["person"], "people": people, "trace": proof.get("trace") or "", "seconds": run.seconds or proof.get("seconds", 0),
+            "refused": sum(s["what"] in SENT_BACK for s in every), "status": repair["status"], "ended": how_it_ended(repair), "action": repair["action"], "steps": every}  # fmt: skip
+
+
+def one_question(store: Store, about: Library, runs: dict[str, Run], key: str) -> list[dict]:
+    """How a question that a visitor asked was answered, or why it was not. All of it stands in the trace."""
+    run = next((r for r in runs.values() if any(s["attributes"].get("session.id") == key for s in r.spans)), Run([]))
+    asked = store.one("select question, reason, state from questions where id=?", key) or store.one("select question, '' as reason, 'answered' as state from answers where id=?", key)
+    pages = about.lab(store.get("release"))
+    out = [step(0, "person", "question", asked["question"]), *sorted([*run.tools(pages), *_of_the_models(run)], key=lambda s: (s["at"], s["what"] != "draft"))]
+    return [*out, step(max(run.seconds, out[-1]["at"]), "person", "needed", asked["reason"])] if asked["state"] == "open" else out
+
+
+def tell(store: Store, runs: dict[str, Run], about: Library, prepared: dict | None = None, code: list[dict] | None = None) -> dict:
+    """The whole story. runs: see load(). about: the service and its pages. prepared: what a visitor can press in the recording, see played.py. code: see scripts/make_demo_code.py."""
     recording = json.loads(store.get("recording") or "{}")
-    releases = {v: d for v, d in about.releases.items() if v in list(about.releases)[: list(about.releases).index(store.get("release")) + 1]}
-    spans = load(traces)
+    releases = dict(list(about.releases.items())[: list(about.releases).index(store.get("release")) + 1])
     answers = {a["id"]: a | {"was": a["original_body"] or a["body"]} for a in store.rows("select * from answers order by answered, rowid")}
     repairs = store.rows("select r.*, a.question, a.person from repairs r join answers a on a.id=r.answer where r.method!='none' order by r.id")
     for r in repairs:
         r["trace"] = json.loads(r["proof"]).get("trace") or ""
-    runs = {name: Run(some) for name, some in spans.items()}
-    told = []
-    for r in repairs:
-        version, answer = _made_on(r), answers[r["answer"]]
-        found = store.one("select verdict, detail from results where answer=? and release=? order by id desc", r["answer"], version) or {"verdict": "", "detail": "{}"}
-        run = runs.get(r["trace"], Run([]))
-        earlier = [x for x in repairs if x["answer"] == r["answer"] and x["id"] < r["id"] and x["approval"] == "approved" and x["status"] == "repaired"]
-        was = answer_in(earlier[-1]["message"]) if earlier else answer["was"]  # what was held against the page that day
-        every = steps(r, answer | {"was": was}, json.loads(found["detail"]) | {"verdict": found["verdict"]}, about.lab(version), run)
-        told.append({"answer": r["answer"], "repair": r["id"], "day": day_of(version), "question": r["question"], "person": r["person"], "people": len({x["person"] for x in repairs if x["id"] == r["id"] or x["same_as"] == r["id"]}),
-                     "trace": r["trace"], "seconds": run.seconds or json.loads(r["proof"]).get("seconds", 0), "refused": sum(s["what"] in SENT_BACK for s in every), "status": r["status"], "ended": how_it_ended(r), "action": r["action"], "steps": every})  # fmt: skip
+    told = [one_run(store, about, runs, r) for r in repairs]
     order = list(releases)
     days = [_day(store, about, v, order[n - 1] if n else "", repairs, runs, recording) for n, v in enumerate(order)]
     if later := recording.get("later"):
