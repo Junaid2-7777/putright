@@ -10,8 +10,8 @@ import math
 import re
 from datetime import date
 
-from .edited import GREETING
-from .facts import answer_in, in_words
+from .facts import in_words
+from .outbox import clean
 from .store import Store, now
 
 DECLINED, REWORDED, SENT_BACK, CALLED_WRONG, WRITTEN = "declined", "reworded", "sent back", "called wrong", "written"
@@ -46,9 +46,9 @@ def _short(text: str) -> str:
     return text if len(text) <= LONGEST else text[:LONGEST].rsplit(" ", 1)[0] + " ..."
 
 
-def bare_answer(message: str) -> str:
-    """The answer in a letter, without the greeting, the day and the lines of the page."""
-    return answer_in(GREETING.sub("", message.replace("\r\n", "\n"))).strip()
+def bare_answer(message: str, answered: str = "") -> str:
+    """The answer in a letter, without the greeting, the day and the lines of the page. answered: see outbox.clean."""
+    return clean(message, "", True, answered)
 
 
 def what_changed(before: str, after: str) -> tuple[str, str]:

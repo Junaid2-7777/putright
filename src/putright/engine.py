@@ -23,6 +23,7 @@ from .lab import Lab, LabDown, LabError
 from .lessons import alike_questions, closest, for_the_agent
 from .message import around, moved, rewritten, withdrawn
 from .moves import Move, find_move, look_ahead
+from .outbox import without_salutation
 from .pages import Pages
 from .proof import Rejected, prove
 from .repair import STOPPED, Case, Outcome, Repaired, fresh_start, repair, worded
@@ -552,7 +553,7 @@ def doubted_by_hand(store: Store, same: list[dict], version: str, note: str, by:
 
 def written_by_hand(store: Store, answer: dict, text: str, release: Release, roots: tuple[str, ...], doubts: list[str], same_as: int | None = None) -> int:
     """A person at the desk gives the answer themselves. The contact rules decide who gets it as a letter. What the agent had proposed is kept beside it. Returns the number of the repair, which still has to be approved."""
-    version = release.after.version
+    version, text = release.after.version, without_salutation(text)  # the letter has an opening of its own, and the same words go to others and into the bot
     last = store.one("select round, approval, method, status, message, reason from repairs where answer=? and after_release=? order by round desc", answer["id"], version)
     kind, check = by_person.check(text, version, roots)
     proof = check | {"kind": kind, "release": version, "text": text.strip(), "doubts": doubts}

@@ -17,7 +17,7 @@ from .by_person import check, doubts, warning
 from .edited import answer as answer_within
 from .engine import Release, doubted_by_hand, read_by_hand, written_by_hand
 from .fact_gate import loose
-from .outbox import COLUMNS
+from .outbox import COLUMNS, for_somebody_else, without_salutation
 from .pages import Statement
 from .questions import CLOSED, STAYS_AS_IT_IS, WITH_A_PERSON
 from .shared import Shared, Text
@@ -242,13 +242,14 @@ def routes(here: Shared) -> APIRouter:
             if new := [w for w in wrong[1] if w not in wrong[0]]:
                 raise HTTPException(400, f"The check says about your wording: {'. '.join(new)}.")
         changed = found and body.message is not None and body.message.replace("\r\n", "\n") != found["message"].replace("\r\n", "\n")
-        letters = [(r["id"], for_day(body.message, found["message"], found["answered"], r["answered"]) if changed else None) for r in same if not here.too_late(r)]
+        words = {r["id"]: body.message if r["person"] == found["person"] else for_somebody_else(body.message) for r in same} if changed else {}
+        letters = [(r["id"], for_day(words[r["id"]], found["message"], found["answered"], r["answered"]) if changed else None) for r in same if not here.too_late(r)]
         try:
             done = store.approve_all(letters or [(repair_id, body.message)], body.by)[0]
         except (KeyError, ValueError) as error:
             raise HTTPException(400, str(error)) from error
         if changed and about.pages and found["approval"] == "waiting":
-            took_out, put_in = lessons.what_changed(lessons.bare_answer(found["message"]), lessons.bare_answer(body.message))
+            took_out, put_in = lessons.what_changed(lessons.bare_answer(found["message"]), lessons.bare_answer(body.message, found["answered"]))
             learned(lessons.REWORDED, found, took_out, put_in, body.by)
         return {"approval": done["approval"], "answers": len(letters)}
 
@@ -304,7 +305,7 @@ def routes(here: Shared) -> APIRouter:
 
     def look_again(text: str, question: str, version: str) -> JSONResponse | None:
         """What stands against a text that a person wrote. They may send it all the same."""
-        found = doubts(text, question, here.lab(version), here.roots)
+        found = doubts(without_salutation(text), question, here.lab(version), here.roots)  # the name of the customer is on no page
         return JSONResponse({"detail": warning(found), "warnings": found}, 409) if found else None
 
     @api.post("/api/write/{answer_id}", response_model=None)
