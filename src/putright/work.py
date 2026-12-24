@@ -72,8 +72,8 @@ async def run_first_check(here: Shared) -> None:
     except Exception as error:
         here.unreadable.update(a["id"] for a in new_ones(here))
         store.event("error", f"The first check stopped: {type(error).__name__}: {str(error)[:200]}")
-    if any(b["tested_on"] == version for b in here.unfinished()):
-        return await run_release(here, here.before_this(version), version, retested=True)
+    if any(b["tested_on"] == version and not b["held_up"] for b in here.unfinished()):
+        return await run_release(here, here.before_this(version), version, retested=True, stopped=False)
     next_job(here)
 
 
@@ -90,7 +90,8 @@ def new_release(here: Shared, version: str) -> None:
     here.background(run_release(here, current, version))
 
 
-async def run_release(here: Shared, old: str, new: str, retested: bool = False) -> None:
+async def run_release(here: Shared, old: str, new: str, retested: bool = False, stopped: bool = True) -> None:
+    """stopped: also take up repairs that stood still because the model or the lab was down. A new answer is no reason to ask for all of those again."""
     store, lab, work = here.store, here.lab, here.work
     try:
         if not retested:
@@ -107,7 +108,7 @@ async def run_release(here: Shared, old: str, new: str, retested: bool = False) 
             if gone := store.next_version(old, new, later, list(undecided(store, release))):
                 store.event("overtaken", f"{gone} {'repair' if gone == 1 else 'repairs'} still waited for a decision when {new} came. {'Its answer was' if gone == 1 else 'Their answers were'} tested again.")
             take_up(here)
-        broken = [b for b in here.unfinished() if b["tested_on"] == new]
+        broken = [b for b in here.unfinished() if b["tested_on"] == new and (stopped or not b["held_up"])]
         known: dict = {}
         details = {b["id"]: here.last_detail(b["id"]) for b in broken}
         if names := sorted({tuple(p) for d in details.values() for p in d["gone"]}):

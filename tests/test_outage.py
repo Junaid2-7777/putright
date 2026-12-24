@@ -57,6 +57,26 @@ def test_answers_that_broke_while_the_model_was_down_wait_for_carry_on(desk, mod
         assert not seen["pending"] and [(r["status"], r["answers"]) for r in seen["repairs"]] == [("repaired", 2)]
 
 
+def test_a_new_answer_does_not_ask_the_model_for_all_of_them_again(desk, model, monkeypatch):  # noqa: F811
+    tried, repair = [], engine.mend
+
+    async def mend(store, answer, *given, **more):
+        tried.append(answer["person"])
+        return await repair(store, answer, *given, **more)
+
+    monkeypatch.setattr("putright.work.mend", mend)
+    with desk() as client:
+        client.post("/api/answers", json=[given(10)]).raise_for_status()
+        quiet(client)
+        model.down = ModelHTTPError(503, "m")
+        load(client, "2026.6.1")
+        client.post("/api/answers", json=[given(77, "bob")]).raise_for_status()
+        assert len(idle(client)["pending"]) == 2 and tried == ["ann", "bob"]
+        model.down = None
+        client.post("/api/carry-on").raise_for_status()
+        assert not idle(client)["pending"] and sorted(tried) == ["ann", "ann", "bob", "bob"]
+
+
 def test_a_restart_goes_on_with_them(desk, model):  # noqa: F811
     with desk() as client:
         client.post("/api/answers", json=[given(10)]).raise_for_status()

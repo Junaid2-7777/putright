@@ -260,7 +260,8 @@ class Shared:
         """Broken answers with no repair yet, also if the model or the lab was down when it was to be made. A person can report a break on a release not loaded here, so a repair for a later release counts as well, and so does one for the release on which it was found broken."""
         order, repairs = {version: n for n, version in enumerate(self.releases)}, self.store.rows(f"select answer, after_release from repairs r where not {HELD_UP}")
         handled = {r["answer"] for r in repairs if order.get(r["after_release"], -1) >= order[self.store.get("release")]} | {(r["answer"], r["after_release"]) for r in repairs}
-        return [b for b in self.store.rows("select a.*, (select release from results r where r.answer=a.id order by r.id desc limit 1) as tested_on, (select verdict from results r where r.answer=a.id order by r.id desc limit 1) as verdict from answers a where status='broken' order by source desc, answered desc") if b["id"] not in handled and (b["id"], b["tested_on"]) not in handled]
+        held = f"exists (select 1 from repairs r where r.answer=a.id and {HELD_UP})"
+        return [b for b in self.store.rows(f"select a.*, (select release from results r where r.answer=a.id order by r.id desc limit 1) as tested_on, (select verdict from results r where r.answer=a.id order by r.id desc limit 1) as verdict, {held} as held_up from answers a where status='broken' order by source desc, answered desc") if b["id"] not in handled and (b["id"], b["tested_on"]) not in handled]
 
     def mind_who_stays(self, answer_id: str) -> None:
         """The desk says before the decision who will be told. Asked again after each repair, because somebody may tick the box while the agent works."""
