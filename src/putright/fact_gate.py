@@ -935,15 +935,37 @@ def rival(answer: str, given: list[str], every: list[str], question: str = "", n
 ASKS = {"bytes": re.compile(r"\bhow (?:big|large)\b|\bsize\b|\bhow much (?:\w+ ){0,3}(?:storage|space|memory|data|disk)\b", re.I), "time": re.compile(r"\bhow long\b|\btime ?out\b|\bduration\b", re.I)}
 
 
-def nothing_instead(old: str, new: str, every: list[str], question: str = "", names: Names | None = None) -> bool:
-    """Is a figure of the old answer on no page any more, and does the new answer bring none in its place? Then there is nothing to correct it with, and it is taken back.
-    A figure that the old answer gave as well is no new one: "1 private repository" is no answer to somebody who asked how big it may get."""
+# A sentence that settles a matter without a figure: "refunds are not possible", "it is free now", "extra pulls are blocked".
+SETTLES = re.compile(r"\b(?:no|not|never|none|nobody|nothing|cannot|without|discontinued|retired|cancell?ed|ended|removed|deleted|blocked|refused|rejected|disabled|unavailable|immediately|at once|as (?:many|much)|only (?:for|on|available|with|in|to)|available only|(?:is|are|be) (?:\w+ )?free|free of charge)\b", re.I)
+PEOPLE = re.compile(r"\b(?:users?|members?|seats?|persons?|people)\b", re.I)
+
+
+def _rule_instead(old: str, new: str, before: list[str]) -> bool:
+    """Does the new answer say a rule about the same thing that holds in place of the figure? A rule that the page gave before as well is no news.
+    "The pages no longer state how many. The minutes reset every month" gives none."""
+    about = lambda text: _denied(PEOPLE.sub(" people ", wording(text)))  # noqa: E731
+    subject, silent = about(VALUE.sub(" ", RATE.sub(" ", wording(old)))), LEFT_OUT.search(new)
+    there = [about(x) for x in before if SETTLES.search(nameless(wording(x)))]
+    for part in re.split(r"(?<=[.!?;:]) |,? (?:and|but|while|which|that|so)\b ", wording(new)):
+        words = about(part)
+        if LEFT_OUT.search(part) or not SETTLES.search(nameless(part)) or any(words <= x for x in there):
+            continue
+        if words & subject or not silent and re.match(r"(?:no, )?(?:it|this|that|they|these)\b", part, re.I):
+            return True
+    return False
+
+
+def nothing_instead(old: str, new: str, every: list[str], question: str = "", names: Names | None = None, before: list[str] = ()) -> bool:
+    """Is a figure of the old answer on no page any more, and does the new answer bring neither a figure nor a rule in its place? Then there is nothing to correct it with, and it is taken back.
+    A figure that the old answer gave as well is no new one: "1 private repository" is no answer to somebody who asked how big it may get. before: all lines of the page then."""
     token = NAMES.set(names or Names())
     try:
         if not gone_amounts(old, every, names) or set(dates(new)) - set(dates(old)):
             return False
         had, today, asked = _pieces([old]), [(claim, clause) for clause in CLAUSE.split(wording(loosely(new))) for claim in claims(clause) if claim.unit or claim.noun or claim.value == "unlimited"], _asked(question)
         if any(not _theirs(claim, asked) and not (any(gives(claim, clause, c) for c in had) or claim.value == "unlimited" and "unlimited" in wording(old)) for claim, clause in today):
+            return False
+        if not today and _rule_instead(old, new, before):
             return False
         lost = {("bytes" if unit in KILOBYTES else "time" if unit in SECONDS else unit) for unit in (x.split(" ", 1)[1] for x in gone_amounts(old, every, names))}
         return not today or bool(LEFT_OUT.search(new)) and any(kind in lost and words.search(question) for kind, words in ASKS.items())

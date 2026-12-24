@@ -629,10 +629,11 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
     said = await state(answer["question"], after, watch, old, gone, note, was_wrong, bool(part), before if gone and not was_wrong else None, lessons)
     row = {"method": "agent", "status": "needs a person", "code": "", "message": "", "reason": "", "steps": said.steps,
            "proof": {"seconds": said.seconds, "tokens": said.tokens, "was": check["lines"], "marks": said.marks and said.marks.model_dump()}}  # fmt: skip
+    plain = lambda some: [str(Statement(x["page"], x["under"], x["text"])) for x in some]  # noqa: E731
     # The same change has the same outcome for everybody, whatever the agent called it. A person who sent it back with a note wants something else.
-    by_rule = isinstance(said.result, Stated) and bool(gone) and not (said.result.still_true or was_wrong or note) and nothing_instead(old, said.result.answer, [str(s) for s in after.statements()], answer["question"], after.names)
+    by_rule = isinstance(said.result, Stated) and bool(gone) and not (said.result.still_true or was_wrong or note) and nothing_instead(old, said.result.answer, [str(s) for s in after.statements()], answer["question"], after.names, [str(s) for s in before.statements()] if before else plain(gone))
     if by_rule:
-        row["steps"].append({"step": "by rule", "about": "no page gives a figure for this any more, and the new answer brings none, so the old answer is taken back", "ok": True, "at": said.seconds})
+        row["steps"].append({"step": "by rule", "about": "no page gives a figure for this any more, and the new answer brings neither a figure nor a rule instead, so the old answer is taken back", "ok": True, "at": said.seconds})
         row["proof"]["by_rule"] = True
     if by_rule or isinstance(said.result, CannotSay):
         row["reason"], row["proof"]["why"] = (said.result.answer, "silent") if by_rule else (said.result.reason, said.why)
@@ -642,7 +643,6 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
             row["proof"]["only_a_past_day"] = names_only_past_days(old, after.day)
         return row
     row["proof"] |= {"kind": "pages", "release": after.version, "lines": said.lines, "still_true": said.result.still_true, "changed": said.result.changed, "changed_by": said.changed_by} | (keep(said.result.answer.strip(), said.lines) if part else {}) | ({"part": part} if part else {})
-    plain = lambda some: [str(Statement(x["page"], x["under"], x["text"])) for x in some]  # noqa: E731
     now = plain(said.lines)
     if gone and not was_wrong and (leap := jump(old, plain(gone), said.result.answer, now, answer["question"], after.names, [str(s) for s in before.statements()] if before else ())):
         row["proof"]["jump"] = leap  # the page may have a slip in it. The person at the desk is shown both figures

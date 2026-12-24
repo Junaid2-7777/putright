@@ -32,7 +32,7 @@ def test_a_figure_that_is_gone_is_taken_back_whatever_the_model_calls_it(monkeyp
     assert (row["status"], row["proof"]["taken_back"], row["proof"]["why"], row["proof"]["lines"]) == ("taken back", True, "silent", [])
     assert row["message"] == (
         f'On 10 February 2025 I told you: "{MINUTES}" I can no longer stand behind that, and I am sorry. Please do not rely on it.\n\n'
-        "The page of 21 January 2025 said so. The pages I have of 23 December 2026 no longer do, and they do not say what holds now.\n\nA person approved this message.")  # fmt: skip
+        "The page of 21 January 2025 said so. The pages I have of 23 December 2026 no longer do, and I found no other figure for it on them.\n\nA person approved this message.")  # fmt: skip
     assert row["reason"].startswith(("The pages no longer state how many", "The pages give no number"))
 
 
@@ -60,6 +60,36 @@ def test_what_applies_now_is_a_correction(monkeypatch, tmp_path):
 def test_only_a_new_figure_or_a_new_rule_corrects_an_old_figure(question, old, new, back):
     page = ["Docker Personal includes up to 1 private repository.", "Storage is subject to fair use.", "Docker Pro and Docker Team have unlimited pulls and unlimited private repositories.", "Docker Personal: 200 pulls per 6 hours."]
     assert nothing_instead(old, new, page, question, N) is back
+
+
+REFUND = "You can get a refund within 14 days of buying a plan."
+
+
+@pytest.mark.parametrize(("question", "old", "new"), [
+    ("Can I get my money back?", REFUND, "Refunds are not possible."), ("Can I get my money back?", REFUND, "Docker no longer offers refunds."),
+    ("Can I get my money back?", REFUND, "The page no longer gives a number of days. Refunds are not possible."), ("Can I get my money back?", REFUND, "It is not possible any more."),
+    ("What does Pro cost?", "Docker Pro costs $9 per month.", "Docker Pro is free."), ("How long are logs kept?", "Logs are kept for 30 days.", "Logs are deleted immediately."),
+    ("May I use Bundled?", "The Bundled model allows 30 seconds of CPU time.", "The Bundled model is discontinued."), ("Who can use Pro?", "Docker Pro includes 5 seats.", "Docker Pro is available only to one person."),
+    ("How many seats?", "Docker Team includes 100 seats.", "Docker Team includes as many seats as you buy."), ("What do extra pulls cost?", "Extra pulls cost $1 each.", "Extra pulls are blocked."),
+])  # fmt: skip
+def test_a_rule_that_took_the_place_of_a_figure_is_told(question, old, new):
+    """A letter said that the pages "do not say what holds now", while they said that refunds are not possible."""
+    assert not nothing_instead(old, new, [new], question, N, [old])
+
+
+@pytest.mark.parametrize(("question", "old", "new", "before"), [
+    ("How many build minutes?", MINUTES, "The pages no longer state how many. They say only that each plan includes a base allocation of build minutes, which resets every month and doesn't accumulate.", MINUTES),
+    ("How much storage does Team have?", "Docker Team gives you up to 50 GB of private storage.", "With a free or paid account, private storage is subject to fair use.", "Private storage is subject to fair use."),
+    ("How much storage does Team have?", "Docker Team gives you up to 50 GB of private storage.", "Private storage is not refundable.", "Private storage is not refundable."),
+    ("What does Pro cost?", "Docker Pro costs $9 per month.", "Ask the sales team for the price of Docker Pro.", "Docker Pro: $9 per month."),
+])  # fmt: skip
+def test_a_sentence_that_settles_nothing_or_is_no_news_does_not_replace_a_figure(question, old, new, before):
+    assert nothing_instead(old, new, [new], question, N, [old, before])
+
+
+def test_the_customer_hears_that_there_are_no_refunds_any_more(monkeypatch, tmp_path):
+    row, _ = fix(monkeypatch, tmp_path, "Can I get my money back?", REFUND, REFUND, "Refunds are not possible.", ("stated", {"answer": "Refunds are not possible.", "because": [0], "changed": ""}))
+    assert row["status"] == "repaired" and "\n\nRefunds are not possible.\n\n" in row["message"] and "by_rule" not in row["proof"]
 
 
 HOURLY, LONGER = "User type: Personal. Pull rate limit per hour: 40.", "User type: Personal. Pull rate limit per 6 hours: 200."

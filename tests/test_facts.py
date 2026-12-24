@@ -174,7 +174,7 @@ def test_an_answer_taken_back_names_the_day_of_the_page_that_bore_it():
     """What the page said on the day of the answer nobody knows, unless a stored page is of that day."""
     lines = [{"page": "Limits", "under": "Limits", "text": ROW}]
     for more in ({}, {"part": True}, {"earlier": "told"}):
-        assert "The page of 21 January 2025 said so. The pages I have of 1 June 2025 no longer do, and they do not say what holds now." in facts.withdrawn("Old.", lines, "1 May 2025", "1 June 2025", then="21 January 2025", **more)
+        assert "The page of 21 January 2025 said so. The pages I have of 1 June 2025 no longer do, and I found nothing on them about what holds now." in facts.withdrawn("Old.", lines, "1 May 2025", "1 June 2025", then="21 January 2025", **more)
         assert "The page once said so. The pages I have of 1 June 2025 no longer do" in facts.withdrawn("Old.", lines, "1 May 2025", "1 June 2025", **more)
     for quiet in ("quiet", "both"):  # these lines bore a later answer, which this person never read
         assert "said so" not in facts.withdrawn("Old.", lines, "1 May 2025", "1 June 2025", then="21 January 2025", earlier=quiet)

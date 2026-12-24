@@ -8,7 +8,7 @@ import re
 from itertools import combinations
 from typing import TYPE_CHECKING
 
-from .fact_gate import DATE, LEFT_OUT, dates, loose, numbers
+from .fact_gate import DATE, LEFT_OUT, dates, has_amount, loose, numbers
 from .pages import Pages, Statement, addresses
 from .steered import baits
 
@@ -187,7 +187,7 @@ def corrected(said: Said, old_lines: list[dict], answered: str, on: str, was_wro
 
 
 def withdrawn(old: str, lines: list[dict], answered: str, on: str, was_wrong: bool = False, earlier: str = "", part: bool = False, then: str = "", pages: Pages | None = None, question: str = "") -> str:
-    """For an answer the page no longer bears out, when nothing on it says what holds now. No model wrote a word of it.
+    """For an answer the page no longer bears out, when I found nothing on it that says what holds now. No model wrote a word of it.
     old: what the person last read from us, or the part of it that is gone. lines: what the page said, or says if the answer was wrong. earlier: see corrected(). then: the day of the page that held the lines."""
     begin, rely = _then(answered, old, old if part else "", earlier, lines, pages), f"{NOT_ANY_MORE}{'that part' if part else 'it'}."
     if not lines:
@@ -196,7 +196,8 @@ def withdrawn(old: str, lines: list[dict], answered: str, on: str, was_wrong: bo
         said = [f"{begin} That does not match the page, and I am sorry. {rely}", *_page(old, lines, on, question, pages)[0], "That does not settle your question, so I have no better answer."]
     else:
         gone = f"The pages I have of {on} do not say so" if earlier in ("quiet", "both") else f"The page {f'of {then}' if then else 'once'} said so. The pages I have of {on} no longer do"
-        said = [f"{begin} I can no longer stand behind that, and I am sorry. {rely}", f"{gone}, and they do not say what holds now."]
+        found = "no other figure for it on them" if has_amount(old, pages.names if pages else None) else "nothing on them about what holds now"  # what I found, and not what they say
+        said = [f"{begin} I can no longer stand behind that, and I am sorry. {rely}", f"{gone}, and I found {found}."]
     return "\n\n".join([*said, *_look(lines, pages), SENT, *_ask(pages, instead=True)])
 
 
