@@ -105,8 +105,8 @@ def test_quiet_ones_are_approved_together_and_the_others_are_named(desk):  # noq
         c.post("/api/answers", json=[given(10, name, question=f"How many, asks {name}?", open=False) for name in ("ann", "bob", "cy")]).raise_for_status()
         quiet(c)
         c.store.write("update repairs set proof=json_set(proof, '$.jump', json('{\"from\": \"10 exports\", \"to\": \"5 exports\"}')) where answer=?", key(c, "cy"))
-        seen = on_the_desk(c, then=do("await press('Quiet'); await press('Approve these 2 together')"))
-        assert "1 has to be decided alone" in line(seen["bulk"]) and "2 stored answers" not in seen["said"]
+        seen = read("desk.html", all_replies(c) | {"/api/approve-quiet": {"approved": 2}}, do("await press('Quiet'); await press('Approve these 2 together')"))
+        assert "1 has to be decided alone" in line(seen["bulk"]) and "2 answers approved together. Nobody was messaged. You can undo each one under Done." in line(seen["said"])
         (url, body), = seen["sent"]  # fmt: skip
         assert url == "/api/approve-quiet" and len(body["repairs"]) == 2
         assert send(c, seen)[0].json() == {"approved": 2}
@@ -143,6 +143,15 @@ def test_a_refusal_is_in_sight_and_the_other_steps_are_one_click_away(card):
     card.store.write("update repairs set steps='[]'")
     said = line(on_the_desk(card, key(card))["panel"])
     assert "nothing was refused" in said and "Plain code says no" not in said
+
+
+def test_starting_over_is_not_a_refusal_and_the_name_of_an_error_stays_in_the_log(card):
+    steps = [{"step": "again", "about": "The model's reply could not be used (OutputRetriesExceeded). It tries once more.", "ok": False, "at": 1.0}, {"step": "proof", "about": "every number, unit and name was compared with the page", "ok": True, "at": 3.0}]
+    card.store.write("update repairs set steps=?", json.dumps(steps))
+    said = line(on_the_desk(card, key(card))["panel"])
+    assert "refused" not in said.replace("nothing was refused", "") and "Plain code says no" not in said and "Everything it did: 2 steps" in said
+    said = line(on_the_desk(card, then=do(f"await pick('{key(card)}'); for (const d of every('details')) {{ d.open = true; await d.ontoggle?.() }}"))["panel"])
+    assert "started over. The model's reply could not be used. It tries once more." in said and "OutputRetriesExceeded" not in said
 
 
 def test_everybody_with_the_same_answer_is_listed_on_a_click(desk):  # noqa: F811
@@ -338,6 +347,9 @@ def test_what_is_held_back_is_said_beside_the_download(card):
     done = do("await press('Done')")
     assert "Download the approved correction" in on_the_desk(card, then=done)["bulk"] and "held back" not in on_the_desk(card, then=done)["bulk"]
     assert "2 approved corrections are held back, because the newest pages say something else." in on_the_desk(card, then=done, held_back=2)["bulk"]
+    some = line(on_the_desk(card, then=done, file=4, file_new=1)["bulk"])
+    assert "Download the 4 approved corrections. 3 of them were collected before, and the column “collected” says so." in some
+    assert "correction. It was collected before," in line(on_the_desk(card, then=done, file=1, file_new=0)["bulk"])
 
 
 # ---- The recording, with its days

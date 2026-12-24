@@ -310,7 +310,7 @@ function drawBulk() {
     const out = [], problem = alarm()
     if (quick.length) {
       const go = button(quick.length > 1 ? `Approve these ${quick.length} together` : 'Approve this one', 'plain')
-      go.onclick = work(go, problem, () => send('/api/approve-quiet', {repairs: quick.map(x => x.r.id), by: me()}), reply => ({text: `${count(reply.approved, 'stored answer')} corrected together. Nobody was messaged. You can undo each one under Done.`}))
+      go.onclick = work(go, problem, () => send('/api/approve-quiet', {repairs: quick.map(x => x.r.id), by: me()}), reply => ({text: `${count(reply.approved, 'answer')} approved together. Nobody was messaged. You can undo ${be(reply.approved, 'it', 'each one')} under Done.`}))
       out.push(go, problem)
     }
     if (alone) out.push(el('p', 'note', `${alone} ${be(alone, 'has', 'have')} to be decided alone: something about ${be(alone, 'it needs', 'them needs')} your eyes, or the bot has no answer afterwards.`))
@@ -442,7 +442,7 @@ function everybody(r, n, letters, tells) {
       if (!twins.has(r.id)) twins.set(r.id, await get('/api/twins/' + r.id))
       const all = twins.get(r.id)
       list.replaceChildren(...all.slice(0, MOST).map(t => el('li', '', `${t.person}, ${day(t.answered)}${t.action === 'tell' ? '' : '. Not messaged: ' + t.action_reason.replace(/ (The stored answer|It) is (corrected|taken back), and nobody is messaged\./, '')}`)), ...(all.length > MOST ? [el('li', '', `and ${all.length - MOST} more`)] : []))
-    } catch (e) { list.replaceChildren(el('li', '', `The names could not be read. ${e.message}`)) }
+    } catch (e) { list.replaceChildren(el('li', '', `The names could not be read. ${reason(e)}`)) }
   }
   return box
 }
@@ -892,7 +892,7 @@ function traceOf(id) {
   box.ontoggle = async () => {
     if (!box.open || asked) return
     asked = true; body.replaceChildren(el('p', 'note', 'Reading the trace'))
-    try { const runs = await get('/api/trace/' + id); body.replaceChildren(...(runs.length ? runs.toReversed().map(oneRun) : [el('p', 'note', 'No trace is kept for this answer.')])) } catch (e) { asked = false; body.replaceChildren(el('p', 'problem', `The trace could not be read. ${e.message}`)) }
+    try { const runs = await get('/api/trace/' + id); body.replaceChildren(...(runs.length ? runs.toReversed().map(oneRun) : [el('p', 'note', 'No trace is kept for this answer.')])) } catch (e) { asked = false; body.replaceChildren(el('p', 'problem', `The trace could not be read. ${reason(e)}`)) }
   }
   return box
 }
@@ -958,7 +958,7 @@ async function drawLessons() {
       b.onclick = async () => { b.disabled = true; try { await send(`/api/lessons/${x.id}/forget`); row.remove(); if (!body.querySelectorAll('.lesson').length) { learnt = null; drawLessons() } } catch (e) { b.disabled = false; row.append(el('span', 'problem', ' ' + e.message)) } }
       return row
     }) : [el('p', '', 'Nothing yet. It starts with your first reason, note or answer.')]))
-  } catch (e) { learnt = null; body.replaceChildren(el('p', '', `The list could not be read. ${e.message}`)) }
+  } catch (e) { learnt = null; body.replaceChildren(el('p', '', `The list could not be read. ${reason(e)}`)) }
 }
 function drawLog() {
   $('journal').hidden = !data.events.length
@@ -971,7 +971,7 @@ let turn = Promise.resolve(), asleep = 0
 const refresh = () => turn = turn.catch(() => {}).then(update)
 async function update() {
   const now = await get('/api/desk')
-  if (now.recorded && !story) story = await get('/api/story').catch(() => null)  // a live copy has none, so it is not asked for one
+  if (now.recorded && now.day && !story) story = await get('/api/story').catch(() => null)  // a live copy and an older recording have none, so they are not asked for one
   data = now
   data.questions ||= []; data.day ||= story?.days?.findLast(d => !d.check)?.day
   for (const r of data.repairs) r.again = data.work.again.includes(r.answer)
@@ -996,7 +996,7 @@ async function keepUp() {
 }
 
 /* ---- Keys and buttons that are always there ---- */
-$('again').querySelector('button').onclick = async () => { await send('/api/start-over'); location.hash = ''; location.reload() }
+$('again').querySelector('button').onclick = async () => { try { await send('/api/start-over'); location.hash = ''; location.reload() } catch (e) { $('problem').textContent = e.message } }
 $('lessons').ontoggle = () => { learnt = null; if (data) drawLessons() }
 try { $('by').value = localStorage.getItem('putright name') || '' } catch {}  // some browsers keep nothing
 $('by').oninput = () => { try { localStorage.setItem('putright name', me()) } catch {} }
