@@ -36,7 +36,9 @@ from .fact_gate import (
     has_amount,
     loose,
     narrower,
+    nothing_instead,
     numbers,
+    replaced_by,
     same_amounts,
     too_early,
     what_changed,
@@ -167,6 +169,7 @@ class Asked:
     refused: int = 0
     notes_refused: int = 0  # how often only the sentence on what changed was wrong
     changed_by: str = ""  # who wrote that sentence: "code" from the two versions of the page, or "model"
+    instead: str = ""  # a line with another figure for the same thing, although the agent says that the pages leave it open
 
     def note(self, step: str, about: str, ok: bool = True) -> None:
         entry = {"step": step, "about": about[:300], "ok": ok, "at": round(time.time() - self.began, 1)}
@@ -243,6 +246,15 @@ def changed_by_code(case: Asked, out: Stated) -> str:
     return what_changed(case.old, then, out.answer, [str(every[i]) for i in out.because], case.question, case.pages.names, [str(x) for x in case.before.statements()] if case.before else [], [str(x) for x in every])
 
 
+def overlooked(case: Asked) -> str:
+    """The line that took the place of the one an old answer stood on, for an agent that says there is none."""
+    if not case.old or not case.old_lines or case.was_wrong:
+        return ""
+    every, was = case.pages.statements(), [str(Statement(x["page"], x["under"], x["text"])) for x in case.old_lines]
+    found = replaced_by(case.old, was, [str(s) for s in every], case.question, case.pages.names, [str(s) for s in case.before.statements()] if case.before else was)
+    return shown(case.pages, found[:1])
+
+
 def _ours() -> tuple[str, ...]:
     """What the models are told. Nobody outside reads a part of it."""
     return RULES, AGAIN, WRONG, DOUBTED, PART, MARKING
@@ -309,6 +321,10 @@ def _agent() -> Agent:
         if isinstance(out, CannotSay):
             if not out.off_topic and not case.lookups:
                 raise ModelRetry("Look at the pages first.")
+            asked_before, case.instead = case.instead, "" if out.off_topic else overlooked(case)
+            if case.instead and not asked_before:
+                case.note("by rule", f"the page gives another figure for the same thing, so the agent has to look again: {case.instead}", False)
+                raise ModelRetry(f"The page gives another figure for the same thing: {case.instead}\nIf that is what applies now, answer with it. If it is about something else, return CannotSay again and say what it is about.")
             return out
         with span("fact gate", "GUARDRAIL", out.model_dump()) as s:
             wrong, slips = objections(case, out)
@@ -408,7 +424,9 @@ async def state(question: str, pages: Pages, watch: Callable[[dict], None] | Non
             break  # an answer that another reader objected to is never the result
         result, tokens = run.output, tokens + run.usage.total_tokens
         if isinstance(result, CannotSay):
-            why = "off topic" if result.off_topic else "disputed" if disputed else "silent"  # two lines that disagree are for a person to settle
+            why = "off topic" if result.off_topic else "disputed" if disputed or case.instead else "silent"  # two lines that disagree are for a person to settle
+            if case.instead:  # nobody may be told that the page is silent while it gives a figure
+                result.reason = f"{result.reason} But the page gives another figure for the same thing: {case.instead}"
             break
         gone = gone_amounts(old, [str(s) for s in pages.statements()], pages.names) if replaced and LEFT_OUT.search(result.answer) else []
         marks = await second_look(asked + (UNSEEN.format(" and ".join(gone)) if gone else ""), result.answer, pages, result.because)
@@ -580,9 +598,14 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
     said = await state(answer["question"], after, watch, old, gone, note, was_wrong, bool(part), before if gone and not was_wrong else None, lessons)
     row = {"method": "agent", "status": "needs a person", "code": "", "message": "", "reason": "", "steps": said.steps,
            "proof": {"seconds": said.seconds, "tokens": said.tokens, "was": check["lines"], "marks": said.marks and said.marks.model_dump()}}  # fmt: skip
-    if isinstance(said.result, CannotSay):
-        row["reason"], row["proof"]["why"] = said.result.reason, said.why
-        if said.settled and (gone or note):  # with a note, a person at the desk says that it is wrong
+    # The same change has the same outcome for everybody, whatever the agent called it. A person who sent it back with a note wants something else.
+    by_rule = isinstance(said.result, Stated) and bool(gone) and not (said.result.still_true or was_wrong or note) and nothing_instead(old, said.result.answer, [str(s) for s in after.statements()], answer["question"], after.names)
+    if by_rule:
+        row["steps"].append({"step": "by rule", "about": "no page gives a figure for this any more, and the new answer brings none, so the old answer is taken back", "ok": True, "at": said.seconds})
+        row["proof"]["by_rule"] = True
+    if by_rule or isinstance(said.result, CannotSay):
+        row["reason"], row["proof"]["why"] = (said.result.answer, "silent") if by_rule else (said.result.reason, said.why)
+        if by_rule or said.settled and (gone or note):  # with a note, a person at the desk says that it is wrong
             row["proof"] |= {"kind": "pages", "release": after.version, "lines": [], "taken_back": True} | (keep("", []) if part else {})
             row |= {"status": "taken back", "message": withdrawn(received or old, gone, on, published, was_wrong, earlier, bool(part) and not received, then, after, answer["question"])}
             row["proof"]["only_a_past_day"] = names_only_past_days(old, after.day)

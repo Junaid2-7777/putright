@@ -839,6 +839,37 @@ def what_changed(old: str, old_lines: list[str], new: str, new_lines: list[str],
         NAMES.reset(token)
 
 
+def replaced_by(old: str, old_lines: list[str], every: list[str], question: str = "", names: Names | None = None, before: list[str] = ()) -> list[int]:
+    """The lines of today that give another figure for the same thing and the same people as a figure that is gone: "Pull rate limit per 6 hours: 200" for 40 per hour."""
+    token = NAMES.set(names or Names())
+    try:
+        lost = [x for x in _stands(old, old_lines, question) if not any(gives(x.claim, x.clause, c) and _same_people(x.whose, c.about) for c in _pieces(every))]
+        fits = lambda x, c: gives(x.claim, x.clause, c) is False and _same_people(x.whose, c.about) and _alike(x.cell, c) >= 0.6  # noqa: E731
+        there = set(before)  # a line that stood beside the old one took nobody's place
+        return [i for i, line in enumerate(every) if line not in there and not EXAMPLE.search(line) and any(fits(x, c) for x in lost for c in _pieces([line]))][:3]
+    finally:
+        NAMES.reset(token)
+
+
+ASKS = {"bytes": re.compile(r"\bhow (?:big|large)\b|\bsize\b|\bhow much (?:\w+ ){0,3}(?:storage|space|memory|data|disk)\b", re.I), "time": re.compile(r"\bhow long\b|\btime ?out\b|\bduration\b", re.I)}
+
+
+def nothing_instead(old: str, new: str, every: list[str], question: str = "", names: Names | None = None) -> bool:
+    """Is a figure of the old answer on no page any more, and does the new answer bring none in its place? Then there is nothing to correct it with, and it is taken back.
+    A figure that the old answer gave as well is no new one: "1 private repository" is no answer to somebody who asked how big it may get."""
+    token = NAMES.set(names or Names())
+    try:
+        if not gone_amounts(old, every, names) or set(dates(new)) - set(dates(old)):
+            return False
+        had, today, asked = _pieces([old]), [(claim, clause) for clause in CLAUSE.split(wording(loosely(new))) for claim in claims(clause) if claim.unit or claim.noun or claim.value == "unlimited"], _asked(question)
+        if any(not _theirs(claim, asked) and not (any(gives(claim, clause, c) for c in had) or claim.value == "unlimited" and "unlimited" in wording(old)) for claim, clause in today):
+            return False
+        lost = {("bytes" if unit in KILOBYTES else "time" if unit in SECONDS else unit) for unit in (x.split(" ", 1)[1] for x in gone_amounts(old, every, names))}
+        return not today or bool(LEFT_OUT.search(new)) and any(kind in lost and words.search(question) for kind, words in ASKS.items())
+    finally:
+        NAMES.reset(token)
+
+
 # What costs somebody money, data or an account if the answer about it is wrong. Each entry is one subject: a line about refunds speaks about a refund and not about a fee.
 HARMFUL = [re.compile(words, re.I) for words in (
     r"\b(?:refund\w*|reimburs\w*|money[ -]?back|money (?:\w+ )?back|credited back|paid back|pays? (?:\w+ ){0,3}back|chargebacks?)\b", r"\b(?:charge[ds]?|charging|bill(?:ed|ing|s)?|fees?|costs?|pric(?:e|es|ed|ing)|pay|pays|paid|payments?|free of charge)\b",
