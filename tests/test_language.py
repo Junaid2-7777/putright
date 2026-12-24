@@ -43,7 +43,14 @@ ELSEWHERE = [
     ("Wie viele Pulls sind im Free-Tarif frei?", "German"), ("Mit Free sind 10 Exporte pro Tag möglich.", "German"), ("Combien de pulls gratuits par jour ?", "French"), ("Avec Free, 10 exports par heure.", "French"),
     ("¿Cuántas descargas son gratis?", "Spanish"), ("El plan Free incluye exportaciones.", "Spanish"), ("Quantos pulls tenho por dia?", "Portuguese"), ("Quanti pull posso fare al giorno?", "Italian"), ("Hoeveel pulls krijg ik per dag?", "Dutch"),
     ("Kitne pulls free hain?", "Hindi"), ("Free प्लान में प्रति घंटा 10 एक्सपोर्ट मिलते हैं।", "Devanagari letters"), ("Сколько запросов бесплатно?", "Cyrillic letters"), ("無料プランの制限は?", "Chinese or Japanese"),
-    ("Kuinka monta latausta saan ilmaiseksi joka päivä tällä tilillä oikeasti nyt?", "another language"),
+    ("Kuinka monta latausta saan ilmaiseksi joka päivä tällä tilillä oikeasti nyt?", "Finnish"), ("Kiek kainuoja planas ir kaip galiu gauti daugiau kvietimų savo komandai?", "another language"),
+]  # fmt: skip
+
+ELSEWHERE += [  # vowel signs cut these words into single letters, and a short question had none of the small words
+    ("Pro के लिए कितना देना होगा?", "Devanagari letters"), ("ప్రో ధర ఎంత?", "Telugu letters"), ("Pro ਦੀ ਕੀਮਤ?", "Gurmukhi letters"), ("Pro-இன் விலை என்ன?", "Tamil letters"), ("প্রো এর দাম কত?", "Bengali letters"),
+    ("Preis?", "German"), ("Docker Team Kosten?", "German"), ("Wann beginnt das Limit neu?", "German"), ("Pro bietet unbegrenzt Pulls.", "German"), ("Precio de Pro?", "Spanish"), ("Los pulls son ilimitados.", "Spanish"),
+    ("Prix de Pro ?", "French"), ("Prezzo di Pro?", "Italian"), ("Preço do Pro?", "Portuguese"), ("Ile kosztuje Pro?", "Polish"), ("Hur mycket kostar Pro?", "Swedish"), ("Hvad koster Pro?", "Danish or Norwegian"), ("Kolik stojí Pro?", "Czech"),
+    ("Gói Pro giá bao nhiêu?", "Vietnamese"), ("Cât costă Pro?", "Romanian"), ("Mennyibe kerül a Pro?", "Hungarian"), ("Paljonko Pro maksaa?", "Finnish"), ("Magkano ang Pro?", "Filipino"),
 ]  # fmt: skip
 
 
@@ -55,6 +62,8 @@ def test_other_languages_are_seen(text, language):
 @pytest.mark.parametrize("text", [
     "Docker Pro price?", "429?", "Pull limit Docker Team", "SSO on Team?", "El Capitan support?", "How do I run `docker pull le/la`?", "Is Pro worth it?", "Limits KV vs D1 vs R2", "GPU minutes", "Le Chat pricing?",
     "What does 'Zugriff verweigert' mean on Docker Hub?", "Do the São Paulo servers count?", "10 GB per repo", "Docker Team: unlimited private repositories, SSO, SCIM, audit logs, image access management", "Workers AI Llama Guard neurons", "It takes 50 μs.", "",
+    "HOW MANY PULLS", "Jan van der Berg here, how many seats on Team?", "LA region?", "Los Angeles region?", "Pro vs Team", "Hola! How many pulls are free?", "Can Rahul and Priya share one seat?", "Con Edison pricing", "Max sur mesure plan price", "Prix fixe menu app price?", "Is there a limit für Personal?",
+    "What does नमस्ते mean?", "Koster AI pricing?", "refund?", "Bao cloud limits", "Do es-la and pt-br builds count?", "Ang Lee film API limits", "Personal: 200 pulls. Pro: unlimited.", "naïve façade tests",
 ])  # fmt: skip
 def test_short_questions_names_and_code_are_no_other_language(text):
     assert foreign(text) == ""
