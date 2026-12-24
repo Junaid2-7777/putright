@@ -10,6 +10,7 @@
 | `pages/*/questions.json`, `pages/*/past-answers.csv` | Test questions, answers, people and dates **made up** by an AI agent, with the expected outcomes written before the first run | our own |
 | `gate-attacks.json`, `fact-attacks.json`, `past-attacks.json` | Every attempt to get a bad answer past a gate, and good answers that should pass | our own |
 | `fact-attacks-fresh.json`, `past-attacks-fresh.json` | The same, written later by an agent that did not know the rules. `first` holds what the gate said the one time they were unseen | our own |
+| `fact-attacks-reviewer.json` | 78 false and 33 true answers about the pages of three services, written on 24 December 2026 by an AI agent that reviewed this project and had read the gate's rules. Its aim was to get past them, mostly with sentences without a number. `first` holds what the gate said to them that day | our own |
 | `demo/`, `demo.db`, `demo-traces.jsonl` | A recorded run on made-up answers and two real versions of Docker's pages, for `putright demo` | see `demo/SOURCE.md` |
 
 The files `../evidence/real-answers*.json` hold the month of each public answer, whether staff, a bot or a user wrote it, and verdicts. They hold no links and no names, because a verdict should not point at a person. `own_day` and `today` are what Putright said, with its mistakes. `own_day_expected` and `page_of_today` are the opinion of one AI agent that compared the answer with the page, and often borderline. They judge a sentence against a page on one day, not the person who wrote it.

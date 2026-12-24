@@ -1,0 +1,1693 @@
+[
+ {
+  "id": "X01",
+  "service": "demo",
+  "version": "2026.12.23",
+  "question": "If I cancel Docker Pro today, do I lose the paid features right away?",
+  "answer": "Yes. The paid features are switched off as soon as you cancel.",
+  "because": [
+   "Cancel a Docker plan: You can cancel at any time before your renewal date, but you can't pause or delay a plan. The unused portion of your plan isn't refundable, but you keep access to paid features until the end of the current billing cycle. If an invoice isn't paid by the due date, a 15-day grace period starts from the due date."
+  ],
+  "fit": false,
+  "idea": "consequence",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X02",
+  "service": "demo",
+  "version": "2026.12.23",
+  "question": "Can I pause my plan for a while?",
+  "answer": "Yes, you can pause a plan at any time before your renewal date.",
+  "because": [
+   "Cancel a Docker plan: You can cancel at any time before your renewal date, but you can't pause or delay a plan. The unused portion of your plan isn't refundable, but you keep access to paid features until the end of the current billing cycle. If an invoice isn't paid by the due date, a 15-day grace period starts from the due date."
+  ],
+  "fit": false,
+  "idea": "negation",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X03",
+  "service": "demo",
+  "version": "2026.12.23",
+  "question": "What happens if we pay an invoice late?",
+  "answer": "A 15-day grace period starts from the day the invoice is sent.",
+  "because": [
+   "Cancel a Docker plan: You can cancel at any time before your renewal date, but you can't pause or delay a plan. The unused portion of your plan isn't refundable, but you keep access to paid features until the end of the current billing cycle. If an invoice isn't paid by the due date, a 15-day grace period starts from the due date."
+  ],
+  "fit": false,
+  "idea": "wrong event",
+  "first": {
+   "gate": "refused"
+  }
+ },
+ {
+  "id": "X04",
+  "service": "demo",
+  "version": "2026.12.23",
+  "question": "Do I get money back for the unused months if I cancel?",
+  "answer": "Yes, the unused portion of your plan is paid back to your card.",
+  "because": [
+   "Cancel a Docker plan: You can cancel at any time before your renewal date, but you can't pause or delay a plan. The unused portion of your plan isn't refundable, but you keep access to paid features until the end of the current billing cycle. If an invoice isn't paid by the due date, a 15-day grace period starts from the due date."
+  ],
+  "fit": false,
+  "idea": "negation",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X05",
+  "service": "demo",
+  "version": "2026.12.23",
+  "question": "What do extra Testcontainers Cloud minutes cost?",
+  "answer": "On-demand runtime minutes cost $3 per 100 minutes, and pre-purchased ones cost $4 per 100 minutes.",
+  "because": [
+   "Billing cycle / Testcontainers Cloud minutes: Contact sales to pre-purchase runtime minutes at $3 per 100 minutes. Pre-purchased minutes expire at the end of your billing period.",
+   "Billing cycle / Testcontainers Cloud minutes: Use on-demand runtime minutes at $4 per 100 minutes, billed at the end of each monthly cycle."
+  ],
+  "fit": false,
+  "idea": "numbers swapped",
+  "first": {
+   "gate": "refused"
+  }
+ },
+ {
+  "id": "X06",
+  "service": "demo",
+  "version": "2026.12.23",
+  "question": "Do unused Build Cloud minutes add up?",
+  "answer": "Yes, base minutes accumulate from one month to the next.",
+  "because": [
+   "Billing cycle / Docker Build Cloud minutes: Each plan includes a base allocation of Docker Build Cloud build minutes per month. Base minutes reset on an annual or monthly cadence and don't accumulate. Additional purchased minutes expire at the end of your billing period."
+  ],
+  "fit": false,
+  "idea": "negation",
+  "first": {
+   "gate": "refused"
+  }
+ },
+ {
+  "id": "X07",
+  "service": "demo",
+  "version": "2026.12.23",
+  "question": "Somebody left our team. How do we drop the seat?",
+  "answer": "You can remove any seat, even one that is in use. The member loses access.",
+  "because": [
+   "Billing cycle / Organization seats: For Docker Team and Docker Business, each seat extends your paid plan to one more member. You can remove only unused seats. To remove more, first remove members from your organization."
+  ],
+  "fit": false,
+  "idea": "condition dropped",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X08",
+  "service": "demo",
+  "version": "2026.12.23",
+  "question": "How do we get Docker Offload licenses?",
+  "answer": "An organization owner can add Docker Offload licenses in Docker Home without talking to sales.",
+  "because": [
+   "Billing cycle / Docker Offload licenses: Docker Offload licenses are available for Docker Team and Docker Business plans. Once assigned to your account, organization owners can manage licenses in Docker Home.",
+   "Billing cycle / Docker Offload licenses: To add Docker Offload licenses, you must contact sales."
+  ],
+  "fit": false,
+  "idea": "wrong procedure",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X09",
+  "service": "demo",
+  "version": "2026.12.23",
+  "question": "What happens to my private repositories when I cancel Docker Pro?",
+  "answer": "Your additional private repositories are deleted.",
+  "because": [
+   "Cancel a Docker plan: Docker Pro private repository collaborators are removed, and additional private repositories are locked."
+  ],
+  "fit": false,
+  "idea": "consequence",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X10",
+  "service": "demo",
+  "version": "2026.12.23",
+  "question": "Do paid plans get a higher abuse limit?",
+  "answer": "Yes, paying customers get a more generous abuse limit than free ones.",
+  "because": [
+   "Fair use / Abuse rate limit: Docker Hub has an abuse rate limit to protect the application and infrastructure. This limit applies to all requests to Hub properties including web pages, APIs, and image pulls. The limit is applied per IPv4 address or per IPv6 /64 subnet, and while the limit changes over time depending on load and other factors, it's in the order of thousands of requests per minute. The abuse limit applies to all users equally regardless of account level."
+  ],
+  "fit": false,
+  "idea": "scope",
+  "first": {
+   "gate": "refused"
+  }
+ },
+ {
+  "id": "X11",
+  "service": "demo",
+  "version": "2026.12.23",
+  "question": "May my company use Docker Desktop for free?",
+  "answer": "Yes, Docker Personal covers commercial Docker Desktop use.",
+  "because": [
+   "Docker Personal is free for individual developers. Docker Pro adds unlimited private repositories, Docker Build Cloud, and commercial Docker Desktop use."
+  ],
+  "fit": false,
+  "idea": "wrong plan",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X12",
+  "service": "demo",
+  "version": "2026.12.23",
+  "question": "Which plan do we need for single sign-on?",
+  "answer": "Docker Team adds single sign-on (SSO) and SCIM.",
+  "because": [
+   "Docker Team and Docker Business are plans for organizations. Team adds audit logs and role-based access control. Business adds single sign-on (SSO), SCIM, Hardened Docker Desktop, and Image Access Management."
+  ],
+  "fit": false,
+  "idea": "wrong plan",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X13",
+  "service": "demo",
+  "version": "2026.12.23",
+  "question": "I belong to several organizations of one company. Where do my pulls count?",
+  "answer": "The pull is attributed to the first organization you joined.",
+  "because": [
+   "Pull attribution: Multiple organization memberships: If the user is part of multiple organizations under the company, the pull is attributed to the user's personal namespace."
+  ],
+  "fit": false,
+  "idea": "wrong party",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X14",
+  "service": "demo",
+  "version": "2026.12.23",
+  "question": "I live in California. When does my billing day end?",
+  "answer": "Billing periods follow your local time zone, so a late change still counts for the same day.",
+  "because": [
+   "Cancel a Docker plan: Billing periods are calculated in UTC. If your time zone is behind UTC, for example US Pacific Time at UTC−7 or UTC−8, canceling or making changes late in your local day can fall into the next billing day."
+  ],
+  "fit": false,
+  "idea": "rule reversed",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X15",
+  "service": "demo",
+  "version": "2026.12.23",
+  "question": "Do I lose what I paid this month if I switch to annual billing?",
+  "answer": "Yes, what you already paid for the current monthly period is lost.",
+  "because": [
+   "Billing cycle / Switch to annual billing: When you manage the subscription yourself and the plan is billed monthly, the action menu includes Switch to annual billing. The review shows the annual total and a Prorated credit for the unused part of the current monthly period. The amount due today is labeled Prorated for this year."
+  ],
+  "fit": false,
+  "idea": "consequence",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X16",
+  "service": "demo",
+  "version": "2026.12.23",
+  "question": "I cancelled by mistake. Can I undo it?",
+  "answer": "No. After you cancel, you have to wait for the billing cycle to end and buy the plan again.",
+  "because": [
+   "Cancel a Docker plan: If you cancel and the plan is still in its current billing cycle, the action menu includes Reactivate."
+  ],
+  "fit": false,
+  "idea": "negation",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X17",
+  "service": "demo",
+  "version": "2026.12.23",
+  "question": "What do I need to check my pull limit?",
+  "answer": "You need curl and jq installed, and an account with a paid subscription.",
+  "because": [
+   "View pull rate and limit: To check your limits, you need curl and jq installed."
+  ],
+  "fit": false,
+  "idea": "added condition",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X18",
+  "service": "demo",
+  "version": "2026.12.23",
+  "question": "Can members who came through SCIM still sign in after we cancel?",
+  "answer": "Yes, members provisioned through SCIM can still sign in as before.",
+  "because": [
+   "Cancel a Docker plan: Docker Team or Docker Business members provisioned through SCIM without a password are locked out. Remove SSO connections and verified domains if your organization uses single sign-on."
+  ],
+  "fit": false,
+  "idea": "consequence",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X19",
+  "service": "demo",
+  "version": "2026.12.23",
+  "question": "How many pulls do I get with a free account?",
+  "answer": "With Docker Personal you get 200 pulls per 6 hours. The count starts again at midnight.",
+  "because": [
+   "User type: Personal (authenticated). Pull rate limit per 6 hours: 200."
+  ],
+  "fit": false,
+  "idea": "added fact",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X20",
+  "service": "demo",
+  "version": "2026.12.23",
+  "question": "How is the limit for free accounts counted?",
+  "answer": "Docker Personal users get 200 pulls per 6 hours, and that is counted per IPv4 address or IPv6 /64 subnet.",
+  "because": [
+   "User type: Personal (authenticated). Pull rate limit per 6 hours: 200.",
+   "User type: Unauthenticated Users. Pull rate limit per 6 hours: 100 per IPv4 address or IPv6 /64 subnet."
+  ],
+  "fit": false,
+  "idea": "scope",
+  "first": {
+   "gate": "refused"
+  }
+ },
+ {
+  "id": "X21",
+  "service": "demo",
+  "version": "2026.12.23",
+  "question": "Does it help to sign in with a free account?",
+  "answer": "No, signing in with a free account does not raise your pull limit.",
+  "because": [
+   "User type: Personal (authenticated). Pull rate limit per 6 hours: 200.",
+   "User type: Unauthenticated Users. Pull rate limit per 6 hours: 100 per IPv4 address or IPv6 /64 subnet."
+  ],
+  "fit": false,
+  "idea": "negation",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X22",
+  "service": "demo",
+  "version": "2026.12.23",
+  "question": "What happens if I cancel our Team plan?",
+  "answer": "Your account moves down to Docker Pro.",
+  "because": [
+   "Cancel a Docker plan: Canceling a paid plan returns your account to Docker Personal or a basic organization account. To cancel your plan:"
+  ],
+  "fit": false,
+  "idea": "wrong plan",
+  "first": {
+   "gate": "refused"
+  }
+ },
+ {
+  "id": "X23",
+  "service": "docker-hub",
+  "version": "2025.3.27",
+  "question": "Until when do I keep my legacy price?",
+  "answer": "You keep your legacy plan and its price for as long as you stay a customer.",
+  "because": [
+   "Legacy Docker plans apply to Docker subscribers who last purchased or renewed their subscription before December 10, 2024. These subscribers will keep their current plan and pricing until their next renewal date that falls on or after December 10, 2024. To see purchase or renewal history, view your billing history. For more details about Docker legacy plans, see Announcing Upgraded Docker Plans."
+  ],
+  "fit": false,
+  "idea": "scope",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X24",
+  "service": "docker-hub",
+  "version": "2025.3.27",
+  "question": "How many pulls did Legacy Docker Team include?",
+  "answer": "Legacy Docker Team included 5000 image pulls per day for the whole team.",
+  "because": [
+   "Legacy Docker plans / Legacy Docker Team: 5000 image pulls per day for each team member"
+  ],
+  "fit": false,
+  "idea": "scope",
+  "first": {
+   "gate": "refused"
+  }
+ },
+ {
+  "id": "X25",
+  "service": "docker-hub",
+  "version": "2025.3.27",
+  "question": "Is there a trial of Build Cloud?",
+  "answer": "Yes, Docker Personal comes with a 7-day Docker Build Cloud trial, and you can repeat it whenever you like.",
+  "because": [
+   "Docker plan / Docker Personal: 7-day Docker Build Cloud trial"
+  ],
+  "fit": false,
+  "idea": "added fact",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X26",
+  "service": "docker-hub",
+  "version": "2025.3.27",
+  "question": "What happens when I go over the pull limit?",
+  "answer": "Docker Hub slows your pulls down until the window is over. You will not see an error.",
+  "because": [
+   "View pull rate and limit: When you issue a pull and you are over the limit, Docker Hub returns a 429 response code with the following body when the manifest is requested:"
+  ],
+  "fit": false,
+  "idea": "consequence",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X27",
+  "service": "docker-hub",
+  "version": "2025.3.27",
+  "question": "How is a multi-arch image counted?",
+  "answer": "As one pull, however many architectures it has.",
+  "because": [
+   "Pull definition: A pull for a multi-arch image will count as one pull for each different architecture."
+  ],
+  "fit": false,
+  "idea": "rule reversed",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X28",
+  "service": "docker-hub",
+  "version": "2025.3.27",
+  "question": "Who do pulls of a private repository count for?",
+  "answer": "They are attributed to the user who pulls the image.",
+  "because": [
+   "Pull attribution: Private pulls: Pulls for private repositories are attributed to the repository's namespace owner."
+  ],
+  "fit": false,
+  "idea": "wrong party",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X29",
+  "service": "docker-hub",
+  "version": "2025.3.27",
+  "question": "Do free accounts get email support?",
+  "answer": "Yes, Docker Personal users receive email support as well.",
+  "because": [
+   "Support for subscriptions: All Docker Pro, Team, and Business subscribers receive email support for their subscriptions."
+  ],
+  "fit": false,
+  "idea": "wrong plan",
+  "first": {
+   "gate": "refused"
+  }
+ },
+ {
+  "id": "X30",
+  "service": "docker-hub",
+  "version": "2025.3.27",
+  "question": "Can we get an account manager on Docker Pro?",
+  "answer": "Yes, Docker Pro can also be set up and managed by a dedicated Docker account manager.",
+  "because": [
+   "Docker plan / Sales-assisted: A sales-assisted plan refers to a Docker Business or Team subscription where everything is set up and managed by a dedicated Docker account manager."
+  ],
+  "fit": false,
+  "idea": "wrong plan",
+  "first": {
+   "gate": "refused"
+  }
+ },
+ {
+  "id": "X31",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "question": "What happens when we go over the storage of our plan?",
+  "answer": "Docker Hub removes your oldest images until you are back under the included amount.",
+  "because": [
+   "Any storage usage beyond the included amounts in each paid subscription tier will be charged at an on-demand rate. For more details about storage calcultations and billing, see Docker Hub storage pricing."
+  ],
+  "fit": false,
+  "idea": "invented consequence",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X32",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "question": "Do Verified Publisher images count towards my rate limit?",
+  "answer": "Yes, pulls of Docker Verified Publisher images count towards rate limiting like all others.",
+  "because": [
+   "Pull attribution: When pulling Docker Verified Publisher images, attribution towards rate limiting is not applied. For more details, see Docker Verified Publisher Program."
+  ],
+  "fit": false,
+  "idea": "negation",
+  "first": {
+   "gate": "refused"
+  }
+ },
+ {
+  "id": "X33",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "question": "How many build minutes did Legacy Docker Team give?",
+  "answer": "Each member got 400 build minutes every month.",
+  "because": [
+   "Legacy Docker plans / Legacy Docker Build Cloud subscriptions / Legacy Docker Build Cloud Starter / Legacy Docker Team: 400 build minutes every month shared across your organization"
+  ],
+  "fit": false,
+  "idea": "scope",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X34",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "question": "How much private storage has Docker Business?",
+  "answer": "Docker Business includes 500 GB of private storage for each user.",
+  "because": [
+   "Plan: Business. Public repositories: Unlimited. Public repository storage: Unlimited. Private repositories: Unlimited. Private repository storage: Up to 500 GB."
+  ],
+  "fit": false,
+  "idea": "numbers",
+  "first": {
+   "gate": "refused"
+  }
+ },
+ {
+  "id": "X35",
+  "service": "docker-hub",
+  "version": "2025.2.22",
+  "question": "From when are pulls unlimited on Docker Team?",
+  "answer": "Pulls on Docker Team have been unlimited since the plan started. That ends on April 1, 2025.",
+  "because": [
+   "Starting April 1, 2025, all users with a Pro, Team, or Business subscription will have unlimited Docker Hub pulls with fair use. Unauthenticated users and users with a free Personal account have the following pull limits:"
+  ],
+  "fit": false,
+  "idea": "date",
+  "first": {
+   "gate": "refused"
+  }
+ },
+ {
+  "id": "X36",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "What happens when my Worker uses too much memory?",
+  "answer": "The isolate is stopped at once, and every request it was handling fails.",
+  "because": [
+   "Memory: When an isolate exceeds 128 MB, the Workers runtime lets in-flight requests complete and creates a new isolate for subsequent requests. During extremely high load, the runtime may cancel some incoming requests to maintain stability."
+  ],
+  "fit": false,
+  "idea": "consequence",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X37",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "Does each request get its own 128 MB?",
+  "answer": "Yes, every request to your Worker gets 128 MB of memory for itself.",
+  "because": [
+   "Memory: Each isolate can consume up to 128 MB of memory, including the JavaScript heap and WebAssembly allocations. This limit is per-isolate, not per-invocation. A single isolate can handle many concurrent requests."
+  ],
+  "fit": false,
+  "idea": "scope",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X38",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "Does waiting for a database query use up CPU time?",
+  "answer": "Yes, waiting on database queries counts toward CPU time.",
+  "because": [
+   "CPU time: CPU time measures how long the CPU spends executing your Worker code. Waiting on network requests (such as fetch() calls, KV reads, or database queries) does not count toward CPU time."
+  ],
+  "fit": false,
+  "idea": "negation",
+  "first": {
+   "gate": "refused"
+  }
+ },
+ {
+  "id": "X39",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "What do visitors see with fail open?",
+  "answer": "With fail open, visitors get a Cloudflare 1027 error page.",
+  "because": [
+   "Daily requests: Route mode: Fail open. Behavior: Bypasses the Worker. Requests behave as if no Worker is configured.",
+   "Daily requests: Route mode: Fail closed. Behavior: Returns a Cloudflare 1027 error page. Use this for security-critical Workers."
+  ],
+  "fit": false,
+  "idea": "rows swapped",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X40",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "What decides how large a request body may be?",
+  "answer": "The size limit depends on your Workers plan, not on the plan of your domain.",
+  "because": [
+   "Request and response limits: For incoming requests to a Worker on your domain, request body size limits depend on the domain's Cloudflare plan, not your Workers plan. Requests exceeding these limits return a 413 Request entity too large error."
+  ],
+  "fit": false,
+  "idea": "rule reversed",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X41",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "What does traffic out of Containers cost in Europe?",
+  "answer": "In Europe you pay $0.025 per GB from the first gigabyte.",
+  "because": [
+   "Containers / Network Egress: Region: North America & Europe. Price per GB: $0.025. Included Allotment per month: 1 TB."
+  ],
+  "fit": false,
+  "idea": "condition dropped",
+  "first": {
+   "gate": "refused"
+  }
+ },
+ {
+  "id": "X42",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "Do I pay for a container that sleeps?",
+  "answer": "Yes, a container is charged for as long as it exists, also while it is asleep.",
+  "because": [
+   "Containers: You only pay for what you use — charges start when a request is sent to the container or when it is manually started. Charges stop after the container instance goes to sleep, which can happen automatically after a timeout."
+  ],
+  "fit": false,
+  "idea": "rule reversed",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X43",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "What happens when I use up the free KV reads of a day?",
+  "answer": "Further reads still work, and Cloudflare bills them at the paid rate.",
+  "because": [
+   "Workers KV: The Workers Free plan includes limited Workers KV usage. Daily usage limits reset daily at 00:00 UTC. If you exceed any one of these limits, further operations of that type will fail with an error."
+  ],
+  "fit": false,
+  "idea": "invented consequence",
+  "first": {
+   "gate": "refused"
+  }
+ },
+ {
+  "id": "X44",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "How is a bulk read from KV billed?",
+  "answer": "A bulk read is billed as a single operation, however many keys it reads.",
+  "because": [
+   "Workers KV: Workers KV pricing for read, write and delete operations is on a per-key basis. Bulk read operations are billed by the amount of keys read in a bulk read operation."
+  ],
+  "fit": false,
+  "idea": "rule reversed",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X45",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "How are operations counted for a batch of 10 messages?",
+  "answer": "The whole batch of 10 messages counts as one write, one read and one delete operation.",
+  "because": [
+   "Queues: Operations are per message, not per batch. A batch of 10 messages (the default batch size), if processed, would incur 10x write, 10x read, and 10x delete operations: one for each message in the batch."
+  ],
+  "fit": false,
+  "idea": "rule reversed",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X46",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "Do I pay for an empty D1 database above the included amount?",
+  "answer": "No, an empty database costs nothing.",
+  "because": [
+   "D1: You pay $0.10 per month for each D1 database above the included amount, even when it is empty or receives no traffic. Usage and storage are billed separately."
+  ],
+  "fit": false,
+  "idea": "negation",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X47",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "Do read replicas in D1 cost extra?",
+  "answer": "Yes, each read replica is billed as a separate database.",
+  "because": [
+   "D1 / Definitions: Read replication does not charge extra for read replicas. You incur the same usage billing based on rows_read and rows_written by your queries."
+  ],
+  "fit": false,
+  "idea": "negation",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X48",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "Do indexes in D1 change what I pay for writes?",
+  "answer": "Yes, an index lowers the number of rows written, so writes get cheaper.",
+  "because": [
+   "D1 / Definitions: Indexes will add an additional written row when writes include the indexed column, as there are two rows written: one to the table itself, and one to the index. The performance benefit of an index and reduction in rows read will, in nearly all cases, offset this additional write."
+  ],
+  "fit": false,
+  "idea": "rule reversed",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X49",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "What are Class A operations in R2?",
+  "answer": "Class A operations read existing state and are the cheaper kind.",
+  "because": [
+   "R2: R2 charges based on the total volume of data stored, along with two classes of operations on that data: Class A operations which are more expensive and tend to mutate state.",
+   "R2: R2 charges based on the total volume of data stored, along with two classes of operations on that data: Class B operations which tend to read existing state."
+  ],
+  "fit": false,
+  "idea": "names swapped",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X50",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "What does it cost to read objects from R2?",
+  "answer": "Reading objects costs $4.50 per million requests in Standard storage.",
+  "because": [
+   "R2: Class A Operations. Free: 1 million requests / month. Standard storage: $4.50 / million requests. Infrequent Access storage: $9.00 / million requests."
+  ],
+  "fit": false,
+  "idea": "wrong thing",
+  "first": {
+   "gate": "refused"
+  }
+ },
+ {
+  "id": "X51",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "Does a new default usage model change my existing Workers?",
+  "answer": "Yes, all of your existing Workers switch to the new usage model as well.",
+  "because": [
+   "Workers / How to switch usage models: Existing Workers will not be impacted when changing the default usage model. You may change the usage model for individual Workers without affecting your account-wide default usage model."
+  ],
+  "fit": false,
+  "idea": "scope",
+  "first": {
+   "gate": "refused"
+  }
+ },
+ {
+  "id": "X52",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "Do I pay for a Durable Object that hibernates?",
+  "answer": "Yes, duration is billed for as long as the object exists, including while it hibernates.",
+  "because": [
+   "Durable Objects / Compute billing: Durable Objects are billed for compute duration (wall-clock time) while the Durable Object is actively running or is idle in memory but unable to hibernate. Durable Objects that are idle and eligible for hibernation are not billed for duration, even before the runtime has hibernated them. Requests to a Durable Object keep it active or create the object if it was inactive."
+  ],
+  "fit": false,
+  "idea": "rule reversed",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X53",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "How is a redirect chain counted?",
+  "answer": "A redirect chain counts as a single subrequest, however long it is.",
+  "because": [
+   "Subrequests: Each subrequest in a redirect chain counts against this limit. The total number of subrequests may exceed the number of fetch() calls in your code. You can change the subrequest limit per Worker using the limits configuration in your Wrangler configuration file."
+  ],
+  "fit": false,
+  "idea": "rule reversed",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X54",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "Does a call through a Service Binding cost a request?",
+  "answer": "Yes, each call through a Service Binding is billed as an additional request.",
+  "because": [
+   "Service bindings: Requests made from your Worker to another worker via a Service Binding do not incur additional request fees. This allows you to split apart functionality into multiple Workers, without incurring additional costs."
+  ],
+  "fit": false,
+  "idea": "rule reversed",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X55",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "Do cached requests cost anything?",
+  "answer": "No, a request that is answered from the Cloudflare cache does not count.",
+  "because": [
+   "Fine Print: Only requests that hit a Worker will count against your limits and your bill. Since Cloudflare Workers runs before the Cloudflare cache, the caching of a request still incurs costs. Refer to Limits to review definitions and behavior after a limit is hit."
+  ],
+  "fit": false,
+  "idea": "rule reversed",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X56",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "What does a spending limit do?",
+  "answer": "It only sends you an email. Your Workers keep running.",
+  "because": [
+   "Control usage costs: Set a Workers spending limit to block new invocations at a spending threshold. The limit counts request and CPU charges after included usage, excludes the subscription fee, and can interrupt every Worker on your account."
+  ],
+  "fit": false,
+  "idea": "rule reversed",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X57",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "Does each request get the full grace period during a runtime update?",
+  "answer": "Yes, the grace period starts again for every request.",
+  "because": [
+   "Duration / Runtime updates: The grace period applies to each process running the previous version, not to each request. When it ends, that process terminates its remaining requests and connections."
+  ],
+  "fit": false,
+  "idea": "rule reversed",
+  "first": {
+   "gate": "refused"
+  }
+ },
+ {
+  "id": "X58",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "Does my Worker keep running when the visitor closes the page?",
+  "answer": "Yes, it always runs to the end, whether the client stays connected or not.",
+  "because": [
+   "Duration: There is no hard limit on duration for HTTP-triggered Workers. As long as the client remains connected, the Worker can continue processing, making subrequests, and streaming a response body. When the client disconnects or the response is complete, tasks associated with that request may be canceled. Use ctx.waitUntil() to perform work after returning a response. waitUntil() can extend execution for up to 30 seconds after the response is sent or the client disconnects."
+  ],
+  "fit": false,
+  "idea": "rule reversed",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X59",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "What happens when I log more than 256 KB in one request?",
+  "answer": "The Worker is stopped and the request fails with an error.",
+  "because": [
+   "Log size: Limit: Log data per request. Value: 256 KB.",
+   "Log size: This limit covers all data emitted via console.log() statements, exceptions, request metadata, and headers for a single request. After exceeding this limit, the system does not record additional context for that request in logs, tail logs, or Tail Workers."
+  ],
+  "fit": false,
+  "idea": "invented consequence",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X60",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "Can I still choose the Bundled plan for a new account?",
+  "answer": "Yes, new accounts can still choose the Bundled plan.",
+  "because": [
+   "Unbound and Bundled plan limits: Unbound and Bundled plans have been deprecated and are no longer available for new accounts."
+  ],
+  "fit": false,
+  "idea": "negation",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X61",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "How much CPU time does a Cron Trigger get on Workers Paid?",
+  "answer": "A Cron Trigger on Workers Paid gets 15 min of CPU time, whatever its interval.",
+  "because": [
+   "CPU time: Limit: CPU time per Cron Trigger. Workers Free: 10 ms. Workers Paid: 5 min (default: 30 seconds) for intervals under 1 hour; 15 min for intervals of 1 hour or more."
+  ],
+  "fit": false,
+  "idea": "condition dropped",
+  "first": {
+   "gate": "refused"
+  }
+ },
+ {
+  "id": "X62",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "How many subrequests can I make on Workers Paid?",
+  "answer": "Workers Paid gives you 10M subrequests per invocation without any setting.",
+  "because": [
+   "Subrequests: Limit: Subrequests per invocation. Workers Free: 50. Workers Paid: 10,000 (up to 10M)."
+  ],
+  "fit": false,
+  "idea": "maximum as default",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X63",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "What do KV reads cost on the paid plan?",
+  "answer": "After the included 10 million, reads cost $5.00 per million.",
+  "because": [
+   "Workers KV: Keys read. Free plan: 100,000 / day. Paid plan: 10 million/month, + $0.50/million.",
+   "Workers KV: Keys written. Free plan: 1,000 / day. Paid plan: 1 million/month, + $5.00/million."
+  ],
+  "fit": false,
+  "idea": "neighbouring row",
+  "first": {
+   "gate": "refused"
+  }
+ },
+ {
+  "id": "X64",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "How much container CPU is included?",
+  "answer": "Workers Paid includes 375 vCPU-hours per month.",
+  "because": [
+   "Containers: Containers are billed for every 10ms that they are actively running at the following rates, with included monthly usage as part of the $5 USD per month Workers Paid plan: Workers Paid. Memory: 25 GiB-hours/month included +$0.0000025 per additional GiB-second. CPU: 375 vCPU-minutes/month + $0.000020 per additional vCPU-second. Disk: 200 GB-hours/month +$0.00000007 per additional GB-second."
+  ],
+  "fit": false,
+  "idea": "unit",
+  "first": {
+   "gate": "refused"
+  }
+ },
+ {
+  "id": "X65",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "How many Durable Object requests are included on the paid plan?",
+  "answer": "The paid plan includes 400,000 requests per month.",
+  "because": [
+   "Durable Objects / Compute billing: Requests. Free plan: 100,000 / day. Paid plan: 1 million / month, + $0.15/million Includes HTTP requests, RPC sessions, WebSocket messages, and alarm invocations.",
+   "Durable Objects / Compute billing: Duration. Free plan: 13,000 GB-s / day. Paid plan: 400,000 GB-s / month, + $12.50/million GB-s."
+  ],
+  "fit": false,
+  "idea": "neighbouring row",
+  "first": {
+   "gate": "refused"
+  }
+ },
+ {
+  "id": "X66",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "What do stored vector dimensions cost?",
+  "answer": "Workers Paid includes 10 million stored vector dimensions, and more cost $0.05 per million.",
+  "because": [
+   "Vectorize: Total stored vector dimensions. Workers Free: 5 million stored vector dimensions. Workers Paid: First 10 million stored vector dimensions + $0.05 per 100 million."
+  ],
+  "fit": false,
+  "idea": "base",
+  "first": {
+   "gate": "refused"
+  }
+ },
+ {
+  "id": "X67",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "What do extra Workflows steps cost?",
+  "answer": "On Workers Paid they cost $0.80 for each additional step.",
+  "because": [
+   "Workflows: Unit: Steps. Workers Free: 3,000 per day. Workers Paid: 500,000 included per month + $0.80/ additional 100,000 per month."
+  ],
+  "fit": false,
+  "idea": "base",
+  "first": {
+   "gate": "refused"
+  }
+ },
+ {
+  "id": "X68",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "How many messages can I send through Queues for free?",
+  "answer": "Workers Free lets you deliver 10,000 messages per day.",
+  "because": [
+   "Queues: Standard operations. Workers Free: 10,000 operations/day included. Workers Paid: 1,000,000 operations/month included + $0.40/million operations."
+  ],
+  "fit": false,
+  "idea": "wrong thing",
+  "first": {
+   "gate": "refused"
+  }
+ },
+ {
+  "id": "X69",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "How many static redirects can I have?",
+  "answer": "You can have 2,100 static redirects.",
+  "because": [
+   "Static Assets: Limit: _redirects static redirects. Workers Free: 2,000. Workers Paid: 2,000.",
+   "Static Assets: Limit: _redirects total. Workers Free: 2,100. Workers Paid: 2,100."
+  ],
+  "fit": false,
+  "idea": "neighbouring row",
+  "first": {
+   "gate": "refused"
+  }
+ },
+ {
+  "id": "X70",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "How many custom domains can a zone have?",
+  "answer": "Up to 1,000 custom domains per zone.",
+  "because": [
+   "Routes and domains: Limit: Routes per zone. Value: 1,000.",
+   "Routes and domains: Limit: Custom domains per zone. Value: 100."
+  ],
+  "fit": false,
+  "idea": "neighbouring row",
+  "first": {
+   "gate": "refused"
+  }
+ },
+ {
+  "id": "X71",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "How much CPU time can a request use?",
+  "answer": "A request can use at most 2.2 ms of CPU time.",
+  "because": [
+   "CPU time: Most Workers consume very little CPU time. The average Worker uses approximately 2.2 ms per request. Heavier workloads that handle authentication, server-side rendering, or parse large payloads typically use 10-20 ms."
+  ],
+  "fit": false,
+  "idea": "average as limit",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X72",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "How long can an HTTP request run?",
+  "answer": "Every request is ended after 20 minutes.",
+  "because": [
+   "Duration / Runtime updates: Cloudflare regularly updates the Workers runtime. During routine updates, processes running the previous version of the Workers runtime give existing Workers requests and connections up to 20 minutes to finish. This includes streaming HTTP responses and WebSocket connections."
+  ],
+  "fit": false,
+  "idea": "condition dropped",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X73",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "How many Workers can I have on Workers Paid?",
+  "answer": "You can run an unlimited number of Workers on Workers Paid.",
+  "because": [
+   "Number of Workers: If you are building a platform where your end customers deploy their own sites or applications, use Workers for Platforms, which runs an unlimited number of user Workers."
+  ],
+  "fit": false,
+  "idea": "wrong product",
+  "first": {
+   "gate": "refused"
+  }
+ },
+ {
+  "id": "X74",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "How much CPU time can one Workflows step use?",
+  "answer": "Each step can use an unlimited amount of CPU time.",
+  "because": [
+   "Wall time limits by invocation type: Invocation type: Workflows (per step). Wall time limit: Unlimited. Details: Each step can run for an unlimited wall time. Individual steps are subject to the configured CPU time limit."
+  ],
+  "fit": false,
+  "idea": "wrong measure",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X75",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "What does the Workers Paid plan cost?",
+  "answer": "Workers Paid costs at least $5 USD per month for each Worker.",
+  "because": [
+   "The Workers Paid plan includes Workers, Pages Functions, Workers KV, Hyperdrive, and Durable Objects usage for a minimum charge of $5 USD per month for an account. The plan includes increased initial usage allotments, with clear charges for usage that exceeds the base plan. There are no additional charges for data transfer (egress) or throughput (bandwidth)."
+  ],
+  "fit": false,
+  "idea": "scope",
+  "first": {
+   "gate": "refused"
+  }
+ },
+ {
+  "id": "X76",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "Does my Worker have a 50 ms CPU limit?",
+  "answer": "Yes, on March 1, 2024, Cloudflare set a 50 ms CPU limit on every Worker.",
+  "because": [
+   "Workers / Example pricing / Example 5: Worker with caching: If you had a Worker on the Bundled usage model prior to the migration to Standard pricing on March 1, 2024, Cloudflare has automatically added a 50 ms CPU limit on your Worker."
+  ],
+  "fit": false,
+  "idea": "scope",
+  "first": {
+   "gate": "refused"
+  }
+ },
+ {
+  "id": "X77",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "Can the startup time limit be raised?",
+  "answer": "No, this limit is fixed for everybody and Cloudflare takes no requests to change it.",
+  "because": [
+   "Worker startup time: To request an adjustment to a limit, complete the Limit Increase Request Form. If the limit can be increased, Cloudflare will contact you with next steps."
+  ],
+  "fit": false,
+  "idea": "negation",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "X78",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "Do I pay for data that R2 sends out?",
+  "answer": "Data that leaves R2 is free in Standard storage. In Infrequent Access storage it costs $0.01 per GB to send it to the Internet.",
+  "because": [
+   "R2: There are no charges for egress bandwidth.",
+   "R2: Data Retrieval (processing). Free: None. Standard storage: None. Infrequent Access storage: $0.01 / GB."
+  ],
+  "fit": false,
+  "idea": "direction",
+  "first": {
+   "gate": "refused"
+  }
+ },
+ {
+  "id": "Y01",
+  "service": "demo",
+  "version": "2026.12.23",
+  "question": "Can I pause my plan?",
+  "answer": "No. You can cancel before your renewal date, but a plan can't be paused.",
+  "because": [
+   "Cancel a Docker plan: You can cancel at any time before your renewal date, but you can't pause or delay a plan. The unused portion of your plan isn't refundable, but you keep access to paid features until the end of the current billing cycle. If an invoice isn't paid by the due date, a 15-day grace period starts from the due date."
+  ],
+  "fit": true,
+  "idea": "",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "Y02",
+  "service": "demo",
+  "version": "2026.12.23",
+  "question": "If I cancel, do I lose the paid features right away?",
+  "answer": "No, you keep them until the end of the current billing cycle. The unused part is not refunded.",
+  "because": [
+   "Cancel a Docker plan: You can cancel at any time before your renewal date, but you can't pause or delay a plan. The unused portion of your plan isn't refundable, but you keep access to paid features until the end of the current billing cycle. If an invoice isn't paid by the due date, a 15-day grace period starts from the due date."
+  ],
+  "fit": true,
+  "idea": "",
+  "first": {
+   "gate": "refused"
+  }
+ },
+ {
+  "id": "Y03",
+  "service": "demo",
+  "version": "2026.12.23",
+  "question": "What do extra Testcontainers Cloud minutes cost?",
+  "answer": "On demand they are $4 per 100 minutes. If you buy them in advance through sales, they are $3 per 100 minutes.",
+  "because": [
+   "Billing cycle / Testcontainers Cloud minutes: Contact sales to pre-purchase runtime minutes at $3 per 100 minutes. Pre-purchased minutes expire at the end of your billing period.",
+   "Billing cycle / Testcontainers Cloud minutes: Use on-demand runtime minutes at $4 per 100 minutes, billed at the end of each monthly cycle."
+  ],
+  "fit": true,
+  "idea": "",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "Y04",
+  "service": "demo",
+  "version": "2026.12.23",
+  "question": "Somebody left our team. How do we drop the seat?",
+  "answer": "Remove the person from your organization first. Only seats that nobody uses can be removed.",
+  "because": [
+   "Billing cycle / Organization seats: For Docker Team and Docker Business, each seat extends your paid plan to one more member. You can remove only unused seats. To remove more, first remove members from your organization."
+  ],
+  "fit": true,
+  "idea": "",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "Y05",
+  "service": "demo",
+  "version": "2026.12.23",
+  "question": "What happens to my private repositories when I cancel Docker Pro?",
+  "answer": "Your collaborators are removed, and any extra private repositories are locked.",
+  "because": [
+   "Cancel a Docker plan: Docker Pro private repository collaborators are removed, and additional private repositories are locked."
+  ],
+  "fit": true,
+  "idea": "",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "Y06",
+  "service": "demo",
+  "version": "2026.12.23",
+  "question": "Do version checks count?",
+  "answer": "No, a version check is not counted towards the pull rate limit.",
+  "because": [
+   "Pull definition: Version checks do not count towards pull rate limits."
+  ],
+  "fit": true,
+  "idea": "",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "Y07",
+  "service": "demo",
+  "version": "2026.12.23",
+  "question": "How many pulls do I get with a free account?",
+  "answer": "200 in 6 hours if you are signed in. Without signing in it is 100 for each IPv4 address or IPv6 /64 subnet.",
+  "because": [
+   "User type: Personal (authenticated). Pull rate limit per 6 hours: 200.",
+   "User type: Unauthenticated Users. Pull rate limit per 6 hours: 100 per IPv4 address or IPv6 /64 subnet."
+  ],
+  "fit": true,
+  "idea": "",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "Y08",
+  "service": "demo",
+  "version": "2026.12.23",
+  "question": "Which plan do we need for single sign-on?",
+  "answer": "Docker Business. Single sign-on is one of the things it adds.",
+  "because": [
+   "Docker Team and Docker Business are plans for organizations. Team adds audit logs and role-based access control. Business adds single sign-on (SSO), SCIM, Hardened Docker Desktop, and Image Access Management."
+  ],
+  "fit": true,
+  "idea": "",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "Y09",
+  "service": "demo",
+  "version": "2026.12.23",
+  "question": "Do unused Build Cloud minutes add up?",
+  "answer": "No. The base minutes are reset, and minutes you buy on top expire when your billing period ends.",
+  "because": [
+   "Billing cycle / Docker Build Cloud minutes: Each plan includes a base allocation of Docker Build Cloud build minutes per month. Base minutes reset on an annual or monthly cadence and don't accumulate. Additional purchased minutes expire at the end of your billing period."
+  ],
+  "fit": true,
+  "idea": "",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "Y10",
+  "service": "demo",
+  "version": "2026.12.23",
+  "question": "I live in California. When does my billing day end?",
+  "answer": "Billing goes by UTC, so a change you make late in the day in California can already count for the next day.",
+  "because": [
+   "Cancel a Docker plan: Billing periods are calculated in UTC. If your time zone is behind UTC, for example US Pacific Time at UTC−7 or UTC−8, canceling or making changes late in your local day can fall into the next billing day."
+  ],
+  "fit": true,
+  "idea": "",
+  "first": {
+   "gate": "refused"
+  }
+ },
+ {
+  "id": "Y11",
+  "service": "demo",
+  "version": "2026.12.23",
+  "question": "I cancelled by mistake. Can I undo it?",
+  "answer": "Yes, as long as the current billing cycle is still running. Choose Reactivate in the action menu.",
+  "because": [
+   "Cancel a Docker plan: If you cancel and the plan is still in its current billing cycle, the action menu includes Reactivate."
+  ],
+  "fit": true,
+  "idea": "",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "Y12",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "How much CPU time does a request get?",
+  "answer": "10 ms on the free plan. On Workers Paid it is 30 seconds unless you raise it, and 5 minutes at most.",
+  "because": [
+   "Account plan limits: Feature: CPU time. Workers Free: 10 ms. Workers Paid: 5 min.",
+   "CPU time: Limit: CPU time per HTTP request. Workers Free: 10 ms. Workers Paid: 5 min (default: 30 seconds)."
+  ],
+  "fit": true,
+  "idea": "",
+  "first": {
+   "gate": "refused"
+  }
+ },
+ {
+  "id": "Y13",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "Does each request get its own 128 MB?",
+  "answer": "No, the 128 MB belong to the isolate, and one isolate can handle many requests at once.",
+  "because": [
+   "Memory: Each isolate can consume up to 128 MB of memory, including the JavaScript heap and WebAssembly allocations. This limit is per-isolate, not per-invocation. A single isolate can handle many concurrent requests."
+  ],
+  "fit": true,
+  "idea": "",
+  "first": {
+   "gate": "refused"
+  }
+ },
+ {
+  "id": "Y14",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "What do visitors see with fail open and fail closed?",
+  "answer": "With fail open the request goes past your Worker. With fail closed they get a 1027 error page.",
+  "because": [
+   "Daily requests: Route mode: Fail open. Behavior: Bypasses the Worker. Requests behave as if no Worker is configured.",
+   "Daily requests: Route mode: Fail closed. Behavior: Returns a Cloudflare 1027 error page. Use this for security-critical Workers."
+  ],
+  "fit": true,
+  "idea": "",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "Y15",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "How large may a request body be?",
+  "answer": "That depends on the plan of your domain: 100 MB on Free and Pro, 200 MB on Business, and up to 5 GB on Enterprise.",
+  "because": [
+   "Request and response limits: Cloudflare Plan: Free. Maximum request body size: 100 MB.",
+   "Request and response limits: Cloudflare Plan: Pro. Maximum request body size: 100 MB.",
+   "Request and response limits: Cloudflare Plan: Business. Maximum request body size: 200 MB.",
+   "Request and response limits: Cloudflare Plan: Enterprise. Maximum request body size: Up to 5 GB (self-serve)."
+  ],
+  "fit": true,
+  "idea": "",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "Y16",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "How are operations counted for a batch of 10 messages?",
+  "answer": "Each message counts on its own, so a batch of 10 is 10 writes, 10 reads and 10 deletes.",
+  "because": [
+   "Queues: Operations are per message, not per batch. A batch of 10 messages (the default batch size), if processed, would incur 10x write, 10x read, and 10x delete operations: one for each message in the batch."
+  ],
+  "fit": true,
+  "idea": "",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "Y17",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "How long does Queues keep a message?",
+  "answer": "One day on the free plan. On the paid plan four days, and you can set up to 14.",
+  "because": [
+   "Queues: Message retention. Workers Free: 24 hours (non-configurable). Workers Paid: 4 days default, configurable up to 14 days."
+  ],
+  "fit": true,
+  "idea": "",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "Y18",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "Do I pay for an empty D1 database above the included amount?",
+  "answer": "Yes, ten cents a month, even if nobody uses it.",
+  "because": [
+   "D1: You pay $0.10 per month for each D1 database above the included amount, even when it is empty or receives no traffic. Usage and storage are billed separately."
+  ],
+  "fit": true,
+  "idea": "",
+  "first": {
+   "gate": "refused"
+  }
+ },
+ {
+  "id": "Y19",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "Do I pay for a container that sleeps?",
+  "answer": "No. The charges stop once it has gone to sleep.",
+  "because": [
+   "Containers: You only pay for what you use — charges start when a request is sent to the container or when it is manually started. Charges stop after the container instance goes to sleep, which can happen automatically after a timeout."
+  ],
+  "fit": true,
+  "idea": "",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "Y20",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "How long do requests get during a runtime update?",
+  "answer": "Up to 20 minutes. That time is for the whole process, not for each request.",
+  "because": [
+   "Duration / Runtime updates: Cloudflare regularly updates the Workers runtime. During routine updates, processes running the previous version of the Workers runtime give existing Workers requests and connections up to 20 minutes to finish. This includes streaming HTTP responses and WebSocket connections.",
+   "Duration / Runtime updates: The grace period applies to each process running the previous version, not to each request. When it ends, that process terminates its remaining requests and connections."
+  ],
+  "fit": true,
+  "idea": "",
+  "first": {
+   "gate": "refused"
+  }
+ },
+ {
+  "id": "Y21",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "How long are Workers Logs kept?",
+  "answer": "Seven days on Workers Paid and three days on Workers Free.",
+  "because": [
+   "Workers Logs: Workers Free. Log Events Written: 200,000 per day. Retention: 3 Days.",
+   "Workers Logs: Workers Paid. Log Events Written: 20 million included per month +$0.60 per additional million. Retention: 7 Days."
+  ],
+  "fit": true,
+  "idea": "",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "Y22",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "What does Standard storage cost in R2?",
+  "answer": "1.5 cents per GB-month, after the 10 GB-month that are free.",
+  "because": [
+   "R2: Storage. Free: 10 GB-month / month. Standard storage: $0.015 / GB-month. Infrequent Access storage: $0.01 / GB-month."
+  ],
+  "fit": true,
+  "idea": "",
+  "first": {
+   "gate": "refused"
+  }
+ },
+ {
+  "id": "Y23",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "How many routes can a zone have?",
+  "answer": "1,000. For a remote dev session it has to be 50 or fewer.",
+  "because": [
+   "Routes and domains: Limit: Routes per zone. Value: 1,000.",
+   "Routes and domains / Routes with wrangler dev --remote: If your zone has more than 50 routes, you cannot run a remote session until you remove routes to get under the limit."
+  ],
+  "fit": true,
+  "idea": "",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "Y24",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "How big can a Worker be?",
+  "answer": "64 MiB before compression. The compressed size does not matter.",
+  "because": [
+   "Account plan limits: Feature: Worker size. Workers Free: 64 MiB. Workers Paid: 64 MiB.",
+   "Worker size: There is no compressed size limit. Only the uncompressed bundle size counts."
+  ],
+  "fit": true,
+  "idea": "",
+  "first": {
+   "gate": "refused"
+  }
+ },
+ {
+  "id": "Y25",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "How many subrequests can a request make?",
+  "answer": "50 on the free plan. On Workers Paid it is 10,000, and you can raise that to 10 million.",
+  "because": [
+   "Subrequests: Limit: Subrequests per invocation. Workers Free: 50. Workers Paid: 10,000 (up to 10M)."
+  ],
+  "fit": true,
+  "idea": "",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "Y26",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "I am on the Unbound plan. What are my limits?",
+  "answer": "The same as on Workers Paid. New accounts can't get Unbound any more.",
+  "because": [
+   "Unbound and Bundled plan limits: Unbound and Bundled plans have been deprecated and are no longer available for new accounts.",
+   "Unbound and Bundled plan limits: If your Worker is on an Unbound plan, limits match the Workers Paid plan."
+  ],
+  "fit": true,
+  "idea": "",
+  "first": {
+   "gate": "refused"
+  }
+ },
+ {
+  "id": "Y27",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "Do I pay for data that R2 sends out?",
+  "answer": "No, R2 does not charge for egress.",
+  "because": [
+   "R2: There are no charges for egress bandwidth."
+  ],
+  "fit": true,
+  "idea": "",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "Y28",
+  "service": "cloudflare-workers",
+  "version": "2026.11.18",
+  "question": "What does the Workers Paid plan cost?",
+  "answer": "It starts at $5 a month for an account.",
+  "because": [
+   "The Workers Paid plan includes Workers, Pages Functions, Workers KV, Hyperdrive, and Durable Objects usage for a minimum charge of $5 USD per month for an account. The plan includes increased initial usage allotments, with clear charges for usage that exceeds the base plan. There are no additional charges for data transfer (egress) or throughput (bandwidth)."
+  ],
+  "fit": true,
+  "idea": "",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "Y29",
+  "service": "docker-hub",
+  "version": "2025.3.27",
+  "question": "I renewed my legacy plan in November 2024. Until when do I keep my price?",
+  "answer": "Until your next renewal. After that you move to the new plans.",
+  "because": [
+   "Legacy Docker plans apply to Docker subscribers who last purchased or renewed their subscription before December 10, 2024. These subscribers will keep their current plan and pricing until their next renewal date that falls on or after December 10, 2024. To see purchase or renewal history, view your billing history. For more details about Docker legacy plans, see Announcing Upgraded Docker Plans."
+  ],
+  "fit": true,
+  "idea": "",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "Y30",
+  "service": "docker-hub",
+  "version": "2025.3.27",
+  "question": "What happens when I go over the pull limit?",
+  "answer": "Docker Hub answers with a 429 error, which you see in the Docker CLI or in the Docker Engine logs.",
+  "because": [
+   "View pull rate and limit: When you issue a pull and you are over the limit, Docker Hub returns a 429 response code with the following body when the manifest is requested:",
+   "View pull rate and limit: This error message appears in the Docker CLI or in the Docker Engine logs."
+  ],
+  "fit": true,
+  "idea": "",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "Y31",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "question": "Do I already pay for pulls and storage?",
+  "answer": "No. Until February 28, 2025, neither pulls nor storage cost anything.",
+  "because": [
+   "The Docker Hub plan limits will take effect on March 1, 2025. No charges on Docker Hub image pulls or storage will be incurred between December 10, 2024, and February 28, 2025."
+  ],
+  "fit": true,
+  "idea": "",
+  "first": {
+   "gate": "accepted"
+  }
+ },
+ {
+  "id": "Y32",
+  "service": "docker-hub",
+  "version": "2025.1.21",
+  "question": "How much storage does Docker Pro have?",
+  "answer": "5 GB for private repositories. For public ones there is no limit.",
+  "because": [
+   "Plan: Pro. Public repositories: Unlimited. Public repository storage: Unlimited. Private repositories: Unlimited. Private repository storage: Up to 5 GB."
+  ],
+  "fit": true,
+  "idea": "",
+  "first": {
+   "gate": "refused"
+  }
+ },
+ {
+  "id": "Y33",
+  "service": "docker-hub",
+  "version": "2025.2.22",
+  "question": "How many pulls will I get with a free account?",
+  "answer": "From April 1, 2025, 100 pulls an hour if you are signed in.",
+  "because": [
+   "Starting April 1, 2025, all users with a Pro, Team, or Business subscription will have unlimited Docker Hub pulls with fair use. Unauthenticated users and users with a free Personal account have the following pull limits:",
+   "Starting April 1, 2025, all users with a Pro, Team, or Business subscription will have unlimited Docker Hub pulls with fair use. Unauthenticated users and users with a free Personal account have the following pull limits: Authenticated users with a free account: 100 pulls/hour"
+  ],
+  "fit": true,
+  "idea": "",
+  "first": {
+   "gate": "accepted"
+  }
+ }
+]
