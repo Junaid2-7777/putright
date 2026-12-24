@@ -357,10 +357,10 @@
    }
   },
   {
-   "commit": null,
+   "commit": "b3f3e66",
    "date": "2026-12-25",
-   "what": "The files as they are now",
-   "rules": "993e705e",
+   "what": "Quote in a reason the words that were written, not the ones the rules read",
+   "rules": "bf03bf5f",
    "sets": {
     "fact-attacks-fresh": {
      "false_answers": 36,
