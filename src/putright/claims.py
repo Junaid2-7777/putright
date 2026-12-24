@@ -10,13 +10,18 @@ import re
 
 from .snippets import code_blocks
 
-SHOW = {"print", "pprint"}
+SHOW = {"print", "pprint", "display"}
 WRAP = {"str", "repr", "dict", "list", "tuple", "set", "sorted", "dumps", "join", "format", "strip", "round", "int", "float", "upper", "lower", "title"}  # they hand on what they are given
+FILLS = {"append", "extend", "insert", "add", "update", "setdefault"}  # they put something into a list or a dict of the code's own
+RUNNER = re.compile(r"asyncio\.(?:run|gather|wait_for)|\w+\.run_until_complete")  # asyncio.run(main()) gives back what main() returns
 STEP = re.compile(r"(?i)\b(?:step|part|option|example|case|question|query|test|run|round|turn|top|page|doc|document|chunk|node|result|source|agent|message|v)s?[ _#-]*\d+|^\W*\d+[.):]|#\d+")
 COUNT = {w: i for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve".split())} | {"twenty": 20, "thirty": 30, "fifty": 50, "hundred": 100}
 WORDS = "|".join(w for w in COUNT if w not in ("zero", "one"))
 NUMBER = re.compile(rf"\b(?:\d+(?:[.,]\d+)?|{WORDS})\b", re.I)
-FACT = re.compile(rf"\d|\b(?:one|{WORDS})\W+(?:\w+\W+)?(?:minute|hour|day|week|month|year|percent|dollar|euro|pound|rupee|cent)s?\b", re.I)
+UNIT = r"(?:minute|hour|day|week|month|year|percent|dollar|euro|pound|rupee|cent|usd|eur|gbp|inr|kg|km|[kmgt]b)s?\b"
+AMOUNT = re.compile(rf"[$€£₹]\s?\d|\d\s?(?:[%€£₹°]|(?:\w+\s)?{UNIT})|\b(?:one|{WORDS})\W+(?:\w+\W+)?{UNIT}", re.I)
+FACT = re.compile(rf"\d|{AMOUNT.pattern}", re.I)
+ID = re.compile(r"(?:^|_)(?:id|no|nr|number|index|step|attempts?|turns?|seed)$", re.I)  # a number under such a key names or counts something, and says nothing about the world
 
 Functions = (ast.FunctionDef, ast.AsyncFunctionDef)
 
@@ -27,96 +32,190 @@ def _name(call: ast.AST) -> str:
     return f.id if isinstance(f, ast.Name) else f.attr if isinstance(f, ast.Attribute) else ""
 
 
+def _shows(call: ast.AST) -> bool:
+    return _name(call) in SHOW or _name(call) == "write" and ast.unparse(call.func).endswith("stdout.write")
+
+
 def _values(tree: ast.Module) -> dict[str, ast.expr]:
     """What each name was last set to by a plain `name = ...`."""
     return {t.id: n.value for n in ast.walk(tree) if isinstance(n, (ast.Assign, ast.AnnAssign)) and n.value for t in (n.targets if isinstance(n, ast.Assign) else [n.target]) if isinstance(t, ast.Name)}
 
 
-def _handed_on(tree: ast.Module) -> set[str]:
-    """Names given to something other than print: that is the person's input, and showing it again claims nothing."""
-    calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and _name(n) not in SHOW | WRAP | {"len", "isinstance", "type"}]
-    return {x.id for c in calls for part in [*c.args, *(k.value for k in c.keywords), *([c.func.value] if isinstance(c.func, ast.Attribute) else [])] for x in ast.walk(part) if isinstance(x, ast.Name)}
+def _parts(call: ast.Call) -> list[ast.expr]:
+    return [*call.args, *(k.value for k in call.keywords)]
 
 
-def _written(node: ast.expr | None, values: dict[str, ast.expr], input_names: set[str], own: set[str], label: bool = True, seen: frozenset = frozenset()) -> list[ast.Constant]:
-    """The constants that reach the reader through this expression. A call ends the search, because what it returns was worked out."""
-    go = lambda *parts, label=label: [c for p in parts for c in _written(p, values, input_names, own, label, seen)]  # noqa: E731
-    if isinstance(node, ast.Constant):
-        return [node] if isinstance(node.value, (str, int, float)) and not isinstance(node.value, bool) and not (label and isinstance(node.value, str) and node.value.rstrip().endswith((":", "=", "?"))) else []
-    if isinstance(node, ast.Name):
-        return [] if node.id in seen or node.id in input_names or node.id not in values else _written(values[node.id], values, input_names, own, label, seen | {node.id})
-    if isinstance(node, ast.Dict):
-        return go(*node.values, label=False)
-    if isinstance(node, (ast.List, ast.Tuple, ast.Set)):
-        return go(*node.elts)
-    if isinstance(node, ast.JoinedStr):
-        return go(*(v if isinstance(v, ast.Constant) else v.value for v in node.values))
-    if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Mod)):
-        return [c for c in go(node.left, node.right) if isinstance(c.value, str)]  # a number in a sum is no fact
-    if isinstance(node, ast.BoolOp):
-        return go(*node.values)
-    if isinstance(node, ast.IfExp):
-        return go(node.body, node.orelse)
-    if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Name) and isinstance(inner := values.get(node.value.id), ast.Dict) and isinstance(node.slice, ast.Constant):
-        return go(*(v for k, v in zip(inner.keys, inner.values, strict=True) if isinstance(k, ast.Constant) and k.value == node.slice.value), label=False)
-    if isinstance(node, ast.Call) and (_name(node) in WRAP or _name(node) in own):
-        data = [k.value for k in node.keywords if _name(node) in {"dict", "format"} | own]  # the others are options, such as indent=2
-        return go(*node.args, *data, *([node.func.value] if isinstance(node.func, ast.Attribute) else []), label=label and _name(node) not in own)
-    return []
+class Reader:
+    """Where the values come from that the code shows: written in the code, handed in by the person, or worked out."""
 
+    def __init__(self, tree: ast.Module, everything_counts: bool = False):
+        self.tree, self.values = tree, _values(tree)
+        self.classes = {n.name for n in tree.body if isinstance(n, ast.ClassDef)}
+        self.returned = {f.name: [r.value for r in ast.walk(f) if isinstance(r, ast.Return) and r.value] for f in ast.walk(tree) if isinstance(f, Functions)}
+        self.added: dict[str, list[tuple[str | None, ast.expr]]] = {}  # what was put in later: result["days"] = 30, text += "...", lines.append("...")
+        for n in ast.walk(tree):
+            if isinstance(n, ast.Assign):
+                for t in (t for t in n.targets if isinstance(t, ast.Subscript) and isinstance(t.value, ast.Name)):
+                    self._add(t.value.id, getattr(t.slice, "value", None), n.value)
+            elif isinstance(n, ast.AugAssign) and isinstance(n.target, ast.Name) and isinstance(n.op, (ast.Add, ast.BitOr)):
+                self._add(n.target.id, None, ast.BinOp(ast.Constant(""), n.op, n.value))
+            elif isinstance(n, ast.Call) and _name(n) in FILLS and isinstance(n.func, ast.Attribute) and isinstance(n.func.value, ast.Name):
+                for key, value in [*((None, a) for a in n.args), *((k.arg, k.value) for k in n.keywords)]:
+                    self._add(n.func.value.id, key, value)
+        self.input_names, self.input_texts, self.input_numbers, self.settings = (set(),) * 4 if everything_counts else self._handed_on()
 
-def _states_a_fact(value: object) -> bool:
-    """30 does, and so does "Refunds take 30 days". "Step 2" and "Result" do not."""
-    if isinstance(value, (int, float)):
-        return value not in (0, 1)
-    text = STEP.sub(" ", str(value))
-    return bool(FACT.search(text)) and len(re.findall(r"[A-Za-z]{2,}", text)) >= 2
+    def _add(self, name: str, key: object, value: ast.expr) -> None:
+        self.added.setdefault(name, []).append((key if isinstance(key, str) else None, value))
 
+    def _handed_on(self) -> tuple[set[str], set[str], set[float], set[tuple[str, object]]]:
+        """Names and texts given to something other than print: that is the person's input, and showing it again claims nothing."""
+        given = [n for n in ast.walk(self.tree) if isinstance(n, ast.Call) and not _shows(n) and _name(n) not in WRAP | FILLS | self.classes | {"len", "isinstance", "type", "items", "keys", "values", "get"}]
+        inside = [x for c in given for part in [*_parts(c), *([c.func.value] if isinstance(c.func, ast.Attribute) else [])] for x in ast.walk(part)]
+        for x in inside:  # what was put into a list that is handed on is handed on with it. The list grows while it is read
+            inside += [y for _, v in self.added.pop(x.id, []) for y in ast.walk(v)] if isinstance(x, ast.Name) else []
+        plain = [x.value for x in inside if isinstance(x, ast.Constant) and not isinstance(x.value, bool)]
+        settings = {(k.arg, k.value.value) for c in given for k in c.keywords if k.arg and isinstance(k.value, ast.Constant)}
+        return {x.id for x in inside if isinstance(x, ast.Name)}, {t.strip() for t in plain if isinstance(t, str)}, {float(v) for _, v in settings if isinstance(v, (int, float)) and not isinstance(v, bool)}, settings
 
-def _prose(node: ast.expr, values: dict[str, ast.expr]) -> list[ast.Constant]:
-    """Whole sentences that stand beside a worked-out value in the dict that is shown: {"answer": reply, "note": "Refunds are paid by bank transfer"}."""
-    while isinstance(node, ast.Call) and _name(node) in WRAP and node.args:
-        node = node.args[0]
-    node = values.get(node.id) if isinstance(node, ast.Name) else node
-    parts = node.values if isinstance(node, ast.Dict) and not all(isinstance(v, ast.Constant) for v in node.values) else []
-    return [v for v in parts if isinstance(v, ast.Constant) and isinstance(v.value, str) and len(re.findall(r"[A-Za-z]{2,}", v.value)) >= 4]
+    def written(self, node: ast.expr | None, label: bool = True, seen: frozenset = frozenset()) -> list[tuple[object, bool]]:
+        """The constants that reach the reader through this expression, and whether each may be a label. A call of the library ends the search, because what it returns was worked out."""
+        go = lambda *parts, label=label, seen=seen: [c for p in parts for c in self.written(p, label, seen)]  # noqa: E731
+        if isinstance(node, ast.Constant):
+            v = node.value
+            is_label = isinstance(v, str) and (v.rstrip().endswith("?") or label and v.rstrip().endswith((":", "=")))
+            return [(v, label)] if isinstance(v, (str, int, float)) and not isinstance(v, bool) and not is_label else []
+        if isinstance(node, ast.Await):
+            return go(node.value)
+        if isinstance(node, ast.Name):
+            if node.id in seen or node.id in self.input_names:
+                return []
+            later = [c for key, v in self.added.get(node.id, []) if not self._echo(key, v) for c in go(v, label=label and not key, seen=seen | {node.id})]
+            return later + (go(self.values[node.id], seen=seen | {node.id}) if node.id in self.values else [])
+        if isinstance(node, ast.Dict):
+            return go(*(v for k, v in zip(node.keys, node.values, strict=True) if not self._echo(getattr(k, "value", None), v)), label=False)
+        if isinstance(node, (ast.List, ast.Tuple, ast.Set)):
+            return go(*node.elts)
+        if isinstance(node, ast.JoinedStr):
+            return go(*(v if isinstance(v, ast.Constant) else v.value for v in node.values))
+        if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Mod)):
+            return [c for c in go(node.left, node.right) if isinstance(c[0], str)]  # a number in a sum is no fact
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
+            return go(node.left, node.right)
+        if isinstance(node, ast.BoolOp):
+            return go(*node.values)
+        if isinstance(node, ast.IfExp):
+            return go(node.body, node.orelse)
+        if isinstance(node, ast.Subscript):
+            return [c for v in self.under(node, seen) for c in go(v, label=False)]
+        if isinstance(node, ast.Call):
+            return self._of_a_call(node, label, seen, go)
+        return []
+
+    def _of_a_call(self, node: ast.Call, label: bool, seen: frozenset, go) -> list[tuple[object, bool]]:
+        name = _name(node)
+        if RUNNER.fullmatch(ast.unparse(node.func)):
+            return go(*node.args)
+        if isinstance(node.func, ast.Name) and name in self.returned and f"{name}()" not in seen:
+            return go(*self.returned[name], seen=seen | {f"{name}()"})
+        if name not in WRAP | self.classes:
+            return []
+        data = [k.value for k in node.keywords if name in {"dict", "format"} | self.classes and not self._echo(k.arg, k.value)]  # the others are options, such as indent=2
+        return go(*node.args, *data, *([node.func.value] if isinstance(node.func, ast.Attribute) else []), label=label and name not in self.classes and name != "dict")
+
+    def _echo(self, key: object, value: ast.expr) -> bool:
+        """{"temperature": 0.2} beside Model(temperature=0.2) repeats a setting, and {"id": 7} names something."""
+        if not isinstance(key, str) or not isinstance(value, ast.Constant):
+            return False
+        return (key, value.value) in self.settings or bool(ID.search(key)) and not re.search(r"\s", str(value.value))
+
+    def under(self, node: ast.Subscript | ast.Attribute, seen: frozenset = frozenset()) -> list[ast.expr]:
+        """What stands under result["days"] or result.days, if the code itself built that dict or object: as a name, or as what its own function returns."""
+        key = node.attr if isinstance(node, ast.Attribute) else getattr(node.slice, "value", None)
+        return [v for k, v in self.entries(node.value, seen) if k == key and key is not None]
+
+    def entries(self, node: ast.expr | None, seen: frozenset = frozenset()) -> list[tuple[object, ast.expr]]:
+        """(key, value) of a dict that the code put together itself, wherever it did so."""
+        if isinstance(node, ast.Await):
+            return self.entries(node.value, seen)
+        if isinstance(node, ast.Name) and node.id not in seen:
+            whole = [e for k, v in self.added.get(node.id, []) for e in ([(k, v)] if k else self.entries(v, seen | {node.id}))]
+            return whole + self.entries(self.values.get(node.id), seen | {node.id})
+        if isinstance(node, ast.Dict):
+            return [e for k, v in zip(node.keys, node.values, strict=True) for e in ([(getattr(k, "value", None), v)] if k else self.entries(v, seen))]
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
+            return [*self.entries(node.left, seen), *self.entries(node.right, seen)]
+        if isinstance(node, ast.Call) and _name(node) in {"dict"} | self.classes:
+            return [*((k.arg, k.value) for k in node.keywords), *(e for a in node.args for e in self.entries(a, seen))]
+        if isinstance(node, ast.Call) and _name(node) in WRAP and node.args:
+            return self.entries(node.args[0], seen)
+        if isinstance(node, ast.Call) and node.args and RUNNER.fullmatch(ast.unparse(node.func)):
+            return self.entries(node.args[0], seen)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in self.returned and node.func.id not in seen:
+            return [e for r in self.returned[node.func.id] for e in self.entries(r, seen | {node.func.id})]
+        return []
+
+    def constant(self, node: ast.expr) -> object:
+        """What this expression is, if the code wrote it down itself: result['days'] where result = {..., 'days': 30}. None if it was worked out."""
+        found = [self.values.get(node.id)] if isinstance(node, ast.Name) else self.under(node) if isinstance(node, (ast.Subscript, ast.Attribute)) else []
+        return found[0].value if len(found) == 1 and isinstance(found[0], ast.Constant) else None
+
+    def states_a_fact(self, value: object, label: bool) -> bool:
+        """30 does, and so do "30 days" and "Refunds take 30 days". "Step 2" and "Result" do not, and neither does a number that is a setting of the call beside it."""
+        if isinstance(value, (int, float)):
+            return value not in (0, 1)
+        text = STEP.sub(" ", str(value))
+        if AMOUNT.search(text):
+            return True
+        text = NUMBER.sub(lambda m: " " if m[0].replace(".", "", 1).isdigit() and float(m[0]) in self.input_numbers else m[0], text)
+        return bool(FACT.search(text)) and (len(re.findall(r"[A-Za-z]{2,}", text)) >= 2 or not label and not re.search(r"[A-Za-z]", text))  # {"days": "30"} is one, and "gpt-4o" is none
+
+    def prose(self, node: ast.expr) -> list[str]:
+        """Whole sentences that stand beside a worked-out value in the dict that is shown: {"answer": reply, "note": "Refunds are paid by bank transfer"}."""
+        found = [v for _, v in self.entries(node)]
+        if all(isinstance(v, ast.Constant) for v in found):
+            return []
+        texts = [v.value for v in found if isinstance(v, ast.Constant) and isinstance(v.value, str)]
+        return [t for t in texts if len(re.findall(r"[A-Za-z]{2,}", t)) >= 4 and not t.rstrip().endswith("?")]
 
 
 def made_up(tree: ast.Module, old: str) -> str | None:
     """A fact the code shows the person as if it had been found, while the code wrote it itself: {"answer": reply, "refund_days": 30}."""
-    values, own = _values(tree), {n.name for n in tree.body if isinstance(n, ast.ClassDef)}
-    passed = _handed_on(tree)
-    known = lambda v: re.search(rf"(?<![\w.]){re.escape(str(v))}(?![\w])", old) if not isinstance(v, str) else v.strip() in old  # noqa: E731
-    for call in (n for n in ast.walk(tree) if isinstance(n, ast.Call) and _name(n) in SHOW):
+    code = Reader(tree)
+    known = lambda v: re.search(rf"(?<![\w.]){re.escape(str(v))}(?![\w])", old) if not isinstance(v, str) else v.strip() in old or v.strip() in code.input_texts  # noqa: E731
+    for call in (n for n in ast.walk(tree) if isinstance(n, ast.Call) and _shows(n)):
         for shown in call.args:
-            found = [c for c in _written(shown, values, passed, own) if _states_a_fact(c.value)] + ([] if isinstance(shown, ast.Name) and shown.id in passed else _prose(shown, values))
-            if new := [c for c in found if not known(c.value)]:
-                return ast.unparse(new[0])
+            found = [v for v, label in code.written(shown) if code.states_a_fact(v, label)]
+            found += [] if isinstance(shown, ast.Name) and shown.id in code.input_names else code.prose(shown)
+            if new := [v for v in found if not known(v)]:
+                return repr(new[0])
     return None
 
 
-def _constant(node: ast.expr, values: dict[str, ast.expr]) -> object:
-    """What this expression is, if the code wrote it down itself: result['days'] where result = {..., 'days': 30}. None if it was worked out."""
-    found = _written(node, values, set(), set(), label=False) if isinstance(node, (ast.Name, ast.Subscript)) else []
-    direct = values.get(node.id) if isinstance(node, ast.Name) else found[0] if len(found) == 1 else None
-    return direct.value if isinstance(direct, ast.Constant) else None
+def _given_as_tools(tree: ast.Module) -> set[str]:
+    """Functions handed to the library as a tool: in a list, or as FunctionTool.from_defaults(fn=add)."""
+    found = {x.id for n in ast.walk(tree) if isinstance(n, ast.List) for x in n.elts if isinstance(x, ast.Name)}
+    for n in (n for n in ast.walk(tree) if isinstance(n, ast.Call)):
+        found |= {k.value.id for k in n.keywords if k.arg in ("fn", "func", "coroutine", "async_fn", "function") and isinstance(k.value, ast.Name)}
+        found |= {a.id for a in n.args if isinstance(a, ast.Name) and re.search(r"^from_(?:function|defaults)$|Tool$", _name(n))}
+    return found
 
 
 def own_words(tree: ast.Module) -> list[str]:
     """Texts that the code's own plain functions hand back as they stand. A function with a decorator, or one given to an agent as a tool, is the person's business."""
-    tools = {x.id for n in ast.walk(tree) if isinstance(n, ast.List) for x in n.elts if isinstance(x, ast.Name)}
+    tools, read = _given_as_tools(tree), Reader(ast.Module([], []), everything_counts=True)
     returned = [r.value for f in ast.walk(tree) if isinstance(f, Functions) and not f.decorator_list and f.name not in tools for r in ast.walk(f) if isinstance(r, ast.Return) and r.value]
-    return [c.value for r in returned for c in _written(r, {}, set(), set(), label=False) if isinstance(c.value, str) and c.value.strip()]
+    return [v for r in returned for v, _ in read.written(r, label=False) if isinstance(v, str) and v.strip()]
 
 
 def says_it_alone(tree: ast.Module, printed: str, old: str) -> str | None:
     """A fact in the output that no model and no library gave: a function of the code handed it back as it stands. Only for a run that asked no model."""
-    return next((t.strip() for t in own_words(tree) if _states_a_fact(t) and t.strip() in printed and t.strip() not in old), None)
+    code = Reader(tree)
+    return next((t.strip() for t in own_words(tree) if code.states_a_fact(t, True) and t.strip() in printed and t.strip() not in old), None)
 
 
 def checks_itself(tree: ast.Module, asserts: list[ast.Assert], old: str) -> str | None:
     """A value that code wrote down and check compares with itself. It would hold even if the library gave nothing back."""
-    values, said = _values(tree), [t for t in own_words(tree) if t.strip() not in old]
+    code, said = Reader(tree), [t for t in own_words(tree) if t.strip() not in old]
     tests = [t for a in asserts for t in (a.test.values if isinstance(a.test, ast.BoolOp) and isinstance(a.test.op, ast.And) else [a.test])]
     weak, first = 0, ""
     for test in tests:
@@ -126,7 +225,7 @@ def checks_itself(tree: ast.Module, asserts: list[ast.Assert], old: str) -> str 
         if isinstance(test, ast.Compare) and len(test.ops) == 1:
             sides = (test.left, test.comparators[0])
             texts = [s.value for s in sides if isinstance(s, ast.Constant)]
-            if isinstance(test.ops[0], ast.Eq) and texts and (texts[0] in said or any(_constant(s, values) == texts[0] for s in sides if not isinstance(s, ast.Constant))):
+            if isinstance(test.ops[0], ast.Eq) and texts and (texts[0] in said or any(code.constant(s) == texts[0] for s in sides if not isinstance(s, ast.Constant))):
                 return repr(texts[0])
             if isinstance(test.ops[0], ast.In) and isinstance(test.left, ast.Constant) and isinstance(test.left.value, str) and any(test.left.value in t for t in said):
                 weak, first = weak + 1, first or repr(test.left.value)
@@ -144,6 +243,11 @@ def _says_little(test: ast.expr) -> bool:
 
 OPPOSITES = [("first", "last"), ("oldest", "newest"), ("earliest", "latest"), ("ascending", "descending"), ("include", "exclude"), ("enable", "disable"), ("allow", "deny"), ("sequential", "parallel"),
              ("lowest", "highest"), ("shortest", "longest"), ("minimum", "maximum"), ("smallest", "largest"), ("before", "after"), ("forward", "backward"), ("row", "column"), ("sync", "async"), ("start", "end")]  # fmt: skip
+DESCRIBES = re.compile(r"\b(?:is|are|was|were|means?|if|when|unless|otherwise|because|you|your|needs?|must|required|without \w+=)\b|=\s*(?:True|False)", re.I)  # such a comment explains something, and need not name what the line under it does
+ORDER = re.compile(r"^\W*(?:first|last|before|after|start)\b(?!\W+(?:\d+|\w+s)\b)", re.I)  # "First, trim the history" counts the steps of the code, and "first messages" does not
+LIMIT = re.compile(rf"\b(?:keep|last|first|newest|latest|oldest|top|most|only|limit\w*|max\w*|up to|no more than|return|fetch|retrieve|take|get|show)\W+(?:\w+\W+){{0,2}}?(\d+(?:[.,]\d+)?|{WORDS})\b"
+                   r"(?=\W*$|\W+(?:\w+\W+)?(?:message|chunk|doc|result|match|hit|item|node|token|turn|source|passage|record|row|repl|exchange|answer|line|entr|sentence|step|iteration|attempt|retr|time|character|word))", re.I)
+MARK = re.compile(r"(?i)\b(?:step|part|option|example|case|question|query)s?[ _#-]*\d+|^\W*\d+[.):]|#\d+")
 OFF = r"\b(?:no|not|without|never|disables?|disabled|turn(?:s|ed)? off|switch(?:es|ed)? off|skip|omit|drop)\b"
 VERSION = re.compile(r"\b(?:v|python|release|version|since|in|on|from)\s*\d+(?:\.\d+)*|\d+\.\d+(?:\.\w+)*|https?://\S+|`[^`]*`|\b\w*[-_]\w*\d[\w.-]*|\b[a-z]+\d\w*", re.I)
 
@@ -176,22 +280,26 @@ def comment_contradicts(code: str, tree: ast.Module) -> str | None:
             continue
         head, words = _head(statement), set(re.findall(r"[a-z]+", said.lower()))
         options = {str(k.value.value).lower() for n in ast.walk(head) if isinstance(n, ast.Call) for k in n.keywords if k.arg and isinstance(k.value, ast.Constant) and isinstance(k.value.value, str)}
-        for one, other in [*OPPOSITES, *((b, a) for a, b in OPPOSITES)]:
+        explains = DESCRIBES.search(said)
+        for one, other in [*OPPOSITES, *((b, a) for a, b in OPPOSITES)] if not explains else []:
+            if ORDER.match(said) and one in ("first", "last", "before", "after", "start"):
+                continue
             if one in words and other not in words and other in options and one not in options:
                 return f"the comment {said[:90]!r} says {one!r}, but the code under it says {other!r}"
         for k in (k for n in ast.walk(head) if isinstance(n, ast.Call) for k in n.keywords if k.arg and isinstance(k.value, ast.Constant) and isinstance(k.value.value, bool)):
             named = re.search(rf"({OFF}\W+(?:\w+\W+){{0,2}})?\b{re.escape(k.arg.split('_')[-1][:6])}\w*", said, re.I)
-            if named and k.value.value is True and named[1]:
+            if named and k.value.value is True and named[1] and not explains:
                 return f"the comment {said[:90]!r} says that {k.arg} is off, but the code sets it to True"
-        numbers = [COUNT.get(m.lower(), None) or float(m.replace(",", "")) for m in NUMBER.findall(VERSION.sub(" ", STEP.sub(" ", said)))]
+        numbers = [COUNT.get(m.lower(), None) or float(m.replace(",", "")) for m in LIMIT.findall(VERSION.sub(" ", MARK.sub(" ", said)))]
         here = [n.value for n in ast.walk(head) if isinstance(n, ast.Constant) and isinstance(n.value, (int, float)) and not isinstance(n.value, bool)]
-        if len(numbers) == 1 and len(here) == 1 and numbers[0] not in everywhere and -numbers[0] not in everywhere and not re.search(r"\b(?:default|instead|was|before|old|per|times|than|about|roughly|seconds?|minutes?|ms)\b|[<>=%]", said, re.I):
+        if len(numbers) == 1 and len(here) == 1 and numbers[0] not in everywhere and -numbers[0] not in everywhere and not re.search(r"\b(?:default|instead|was|before|old|per|times|than|about|roughly|seconds?|minutes?|ms)\b|[<>=%]", said, re.I) and not 1900 <= numbers[0] <= 2100:
             return f"the comment {said[:90]!r} says {numbers[0]:g}, but the code under it says {here[0]:g}"
     return None
 
 
 ASKS = re.compile(r"^a?(?:similarity_search\w*|max_marginal_relevance_search\w*|search\w*|retrieve\w*|get_relevant_documents|query|invoke|run|predict\w*|chat|complete|call|batch|rerank\w*|postprocess_nodes|compress_documents)$")
-ONLY_RETURNS = re.compile(r"^(?:with_\w+|bind\w*|trim_messages|filter_messages|merge_message_runs|split_(?:text|documents)|create_documents|format\w*|partial|a?similarity_search\w*|a?retrieve|get_relevant_documents|sorted|assign|pick|as_\w+|get_nodes_from_documents|copy|model_copy|replace|strip|lower|upper)$")
+FINDS = re.compile(r"^a?(?:similarity_search\w*|max_marginal_relevance_search\w*|search|retrieve|get_relevant_documents|rerank\w*|postprocess_nodes|compress_documents)$")  # they look something up and change nothing
+ONLY_RETURNS = re.compile(r"^(?:with_\w+|bind(?:_tools|_functions)?|trim_messages|filter_messages|merge_message_runs|split_(?:text|documents)|create_documents|format(?:_\w+)?|partial|sorted|assign|pick|as_\w+|get_nodes_from_documents|model_copy|replace|strip|lower|upper)$")
 
 
 def _unwrapped(node: ast.expr | None) -> ast.expr | None:
@@ -201,16 +309,39 @@ def _unwrapped(node: ast.expr | None) -> ast.expr | None:
     return node
 
 
+def _source(node: ast.expr) -> str:
+    """agent for agent.invoke(...).content, and "" for Model().invoke(...)."""
+    while isinstance(node, ast.Attribute):
+        node = node.value
+    return node.id if isinstance(node, ast.Name) else ""
+
+
+def _never_used(tree: ast.Module) -> set[str]:
+    """Names that are set and never lead anywhere: nobody reads them, or only a line that sets another such name does."""
+    sets = [n for n in ast.walk(tree) if isinstance(n, ast.Assign) and len(n.targets) == 1 and isinstance(n.targets[0], ast.Name)]
+    within = {id(x): n.targets[0].id for n in sets for x in ast.walk(n.value)}
+    reads = [(n.id, within.get(id(n))) for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)]
+    dead: set[str] = set()
+    while (now := {n.targets[0].id for n in sets} - {name for name, into in reads if into is None or into not in dead and into != name}) != dead:
+        dead = now
+    return dead
+
+
 def thrown_away(tree: ast.Module) -> str | None:
     """Something the code asked for and then never looked at: what a search found, while the answer is printed without it."""
-    for n in ast.walk(tree):
-        if isinstance(n, ast.Expr) and isinstance(call := _unwrapped(n.value), ast.Call) and ONLY_RETURNS.match(_name(call)):
+    modules = {a.asname or a.name.split(".")[0] for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}  # shutil.copy() and the like do their work without giving anything back
+    unused, calls = _never_used(tree), [n for n in ast.walk(tree) if isinstance(n, ast.Call)]
+    shows = [n.lineno for n in ast.walk(tree) if _shows(n) or isinstance(n, ast.Return) and n.value]
+    for n in (n for n in ast.walk(tree) if isinstance(n, ast.Expr) and isinstance(_unwrapped(n.value), ast.Call)):
+        call = _unwrapped(n.value)  # a search on the last line shows its result in a notebook. One with a print below it does not
+        if _source(call.func) not in modules and (ONLY_RETURNS.match(_name(call)) or FINDS.match(_name(call)) and any(line > n.lineno for line in shows)):
             return f"{ast.unparse(call)[:90]} gives something back and changes nothing in place, and the code does not keep it"
-    read = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
-    shows = [n.lineno for n in ast.walk(tree) if isinstance(n, ast.Call) and _name(n) in SHOW or isinstance(n, ast.Return) and n.value]
     for n in (n for n in ast.walk(tree) if isinstance(n, ast.Assign) and len(n.targets) == 1 and isinstance(n.targets[0], ast.Name)):
         call, name = _unwrapped(n.value), n.targets[0].id
-        if isinstance(call, ast.Call) and ASKS.match(_name(call)) and name not in read and not name.startswith("_") and any(line > n.lineno for line in shows):
+        if not isinstance(call, ast.Call) or not ASKS.match(_name(call)) or _source(call.func) in modules or name not in unused or name.startswith("_") or not any(line > n.lineno for line in shows):
+            continue
+        again = not FINDS.match(_name(call)) and (of := _source(call.func)) and any(c.lineno > n.lineno and ASKS.match(_name(c)) and _source(c.func) == of for c in calls)
+        if not again:  # "My name is Ana", and then "What is my name?" to the same agent: the first reply is not needed
             return f"`{name}` holds what {ast.unparse(call.func)[:60]}() gave back, and the code never uses it"
     return None
 
@@ -293,14 +424,32 @@ def _short(values: set) -> str:
 USUAL_RANGE = {"temperature": (0, 2), "top_p": (0, 1), "presence_penalty": (-2, 2), "frequency_penalty": (-2, 2)}
 
 
+MODEL_SETTING = {"model", "model_name", "max_tokens", "max_completion_tokens", "top_p", "api_key", "base_url", "deployment_name", "stop", "streaming"}
+MODEL_OPTIONS = re.compile(r"(?:kwargs|config|settings|options|params|parameters)$")
+
+
+def _model_settings(tree: ast.Module) -> list[tuple[str, ast.expr]]:
+    """(name, value) of the settings a model gets. A weather tool has a temperature too, and nobody sends that to a provider."""
+    imported = {a.asname or a.name.split(".")[0] for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names}
+    pairs = [(t.attr, n.value) for n in ast.walk(tree) if isinstance(n, ast.Assign) for t in n.targets if isinstance(t, ast.Attribute) and _source(t) != "self"]
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Call):
+            names = {k.arg for k in n.keywords}
+            if names & MODEL_SETTING or _source(n.func) in imported or isinstance(n.func, ast.Attribute) and (ASKS.match(n.func.attr) or n.func.attr in ("bind", "create", "generate")):
+                pairs += [(k.arg, k.value) for k in n.keywords if k.arg]
+            pairs += [(key.value, v) for k in n.keywords if k.arg and MODEL_OPTIONS.search(k.arg) and isinstance(k.value, ast.Dict) for key, v in zip(k.value.keys, k.value.values, strict=True) if isinstance(key, ast.Constant)]
+        elif isinstance(n, ast.Dict) and {getattr(k, "value", None) for k in n.keys} & MODEL_SETTING:
+            pairs += [(k.value, v) for k, v in zip(n.keys, n.values, strict=True) if isinstance(k, ast.Constant)]
+    return pairs
+
+
 def out_of_range(tree: ast.Module) -> str | None:
     """A setting no provider takes, such as temperature=9. The stand-in model takes anything, so the run does not show it."""
-    pairs = [(k.arg, k.value) for n in ast.walk(tree) if isinstance(n, ast.Call) for k in n.keywords]
-    pairs += [(k.value, v) for n in ast.walk(tree) if isinstance(n, ast.Dict) for k, v in zip(n.keys, n.values, strict=True) if isinstance(k, ast.Constant)]
-    pairs += [(t.id if isinstance(t, ast.Name) else t.attr, n.value) for n in ast.walk(tree) if isinstance(n, ast.Assign) for t in n.targets if isinstance(t, (ast.Name, ast.Attribute))]
-    for name, node in pairs:
+    values = _values(tree)
+    for name, node in _model_settings(tree):
         if name not in USUAL_RANGE:
             continue
+        node = values.get(node.id) if isinstance(node, ast.Name) else node
         value = node.value if isinstance(node, ast.Constant) else -node.operand.value if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub) and isinstance(node.operand, ast.Constant) else None
         low, high = USUAL_RANGE[name]
         if isinstance(value, (int, float)) and not isinstance(value, bool) and not low <= value <= high:
