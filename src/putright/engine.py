@@ -14,6 +14,7 @@ from dataclasses import dataclass, replace
 from datetime import date
 
 from . import evals
+from .by_person import plain
 from .calls import calls, compare, verdicts
 from .decide import QUIET, TELL, Decision, decide
 from .facts import correct, in_words
@@ -139,7 +140,7 @@ def retest(store: Store, release: Release, watch: Callable[[dict, str], None] | 
         if waits and check.get("standing") == WRONG and answer["id"] not in settled:  # the new page may agree with it, so it is read again there, and its lines are then from a later page than the answer
             store.write("update answers set status='unchecked', release=?, check_data=? where id=?", release.after.version, json.dumps(check | {"before_the_pages": True}), answer["id"])
             continue
-        if answer["check_kind"] == "pages" and answer["status"] in (UNKNOWN, FINE) and (check.get("standing") == UNKNOWN or check.get("unchecked") or check.get("by_hand")) and not release.after.missing(check["lines"]) and something_new(answer, release):
+        if answer["check_kind"] == "pages" and (answer["status"] in (UNKNOWN, FINE) or answer["status"] != BROKEN and check.get("by_person")) and (check.get("standing") == UNKNOWN or check.get("unchecked") or check.get("by_hand")) and not release.after.missing(check["lines"]) and something_new(answer, release):
             check |= {"before_the_pages": True}  # its own page did not settle it, so nobody can say that it was wrong then
             check.pop("by_hand", None)
             store.write("update answers set status='unchecked', release=?, check_data=? where id=?", release.after.version, json.dumps(check), answer["id"])
@@ -222,6 +223,7 @@ async def first_reading(store: Store, lab: Callable[[str], Pages], releases: dic
         async with turns:
             then = lab(answer["release"])
             with span("read a past answer", "AGENT", {"question": answer["question"], "answer": answer["body"], "pages": then.version}, session=answer["id"]) as s:
+                answer = answer | {"body": plain(answer["body"])}  # what a person wrote, without the sentence that says so
                 found = await reading(answer["question"], answer["body"], then, date.fromisoformat(answer["answered"][:10]))
                 own_day = found["standing"]
                 if own_day != STANDS and then.version != current:  # today's page may bear it out, contradict it, or say something where the page of that day said nothing
@@ -295,7 +297,7 @@ async def _mend(store: Store, answer: dict, detail: dict, release: Release, know
         on, published, check = in_words(date.fromisoformat(answer["answered"][:10])), in_words(date.fromisoformat(release.published)), json.loads(answer["check_data"])
         lines = detail.get("lines") or []
         detail = detail | {"lines": lines if check.get("standing") == WRONG else release.after.missing(lines)}  # an answer that no line settles comes with all of its lines, and most may still be there
-        row = await correct(answer, check, detail["lines"], release.after, on, published, watch, note, _last_told(store, answer, release), release.before)
+        row = await correct(answer | {"body": plain(answer["body"])}, check, detail["lines"], release.after, on, published, watch, note, _last_told(store, answer, release), release.before)
     else:
         row = await _mend_code(store, answer, detail, release, known, watch, use_agent, note)
     if scores := await asyncio.to_thread(evals.score, answer, row, release.after if answer["check_kind"] == "pages" else None):

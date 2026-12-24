@@ -8,9 +8,11 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 
+from .by_person import signed
 from .decide import QUIET, TELL
-from .questions import run_question
+from .questions import start_question
 from .shared import Shared, Text
+from .store import now
 from .work import Report, start_report
 
 
@@ -23,13 +25,11 @@ def routes(here: Shared) -> APIRouter:
 
     @api.post("/api/ask", dependencies=[Depends(here.live_run)])
     async def ask(request: Request, body: Ask, who: str = Depends(here.person)) -> dict:
-        for old in [k for k, j in here.jobs.items() if time.time() - j["began"] > 3600 and j["state"] != "working"]:
-            del here.jobs[old]
         here.take_a_turn(request)
-        job = {"id": uuid.uuid4().hex[:10], "person": who, "question": body.question, "began": time.time(), "steps": [], "state": "working", "reason": ""}
-        here.jobs[job["id"]] = job
-        here.background(run_question(here, job))
-        return {"id": job["id"]}
+        key = uuid.uuid4().hex[:10]
+        store.write("insert into questions(id,person,question,asked,version) values(?,?,?,?,?)", key, who, body.question, now(), here.arriving())  # first of all, so a restart does not lose it
+        start_question(here, key, who, body.question)
+        return {"id": key}
 
     @api.get("/api/me")
     def me(request: Request, who: str = Depends(here.person), looks_as: str = Query("", alias="as")) -> dict:
@@ -47,10 +47,15 @@ def routes(here: Shared) -> APIRouter:
             for d in a["corrections"]:
                 if not getattr(flags, "shared", False):  # a ledger that many people read must not remember who has read what
                     store.seen(d["id"], who)
-        waiting = [{k: j[k] for k in ("id", "question", "state", "reason")} | {"steps": [s["step"] for s in j["steps"]], "seconds": round(time.time() - j["began"])} for j in here.jobs.values() if j["person"] == who and j["state"] != "answered"]
+        waiting = [{"id": q["id"], "question": q["question"], "state": "failed", "reason": q["said"], "why": q["why"], "with_a_person": q["state"] == "open", "steps": [s["step"] for s in json.loads(q["steps"])], "seconds": 0}
+                   for q in store.rows("select * from questions where person=? and kind='question' and state in ('open', 'closed') order by rowid", who)]  # fmt: skip
+        waiting += [{"id": j["id"], "question": j["question"], "state": "working", "reason": "", "why": "", "with_a_person": False, "steps": [s["step"] for s in j["steps"]], "seconds": round(time.time() - j["began"])} for j in list(here.jobs.values()) if j["person"] == who]
         for a in mine:
             kept, tested = json.loads(a.pop("check_data")), store.one("select release from results where answer=? and verdict='fine' order by id desc", a["id"])
             a["real_replies"], a["still_works_on"] = kept.get("real_replies", 0), tested["release"] if tested and tested["release"] != a["release"] and not a["mended"] else ""  # else the correction was tested, not this
+            a["by_person"] = bool(kept.get("by_person")) and not a["mended"]
+            if a["by_person"]:
+                a["body"], a["still_works_on"] = signed(a["body"]), ""  # no page and no run bears it out, today or on the day it was written
             a["testing"] = a["id"] in here.reporting
             a["reported"] = a["testing"] or bool(store.one("select 1 from events where kind='reported' and answer=?", a["id"]))
             a["looked_into"] = bool(about.pages and store.one("select 1 from repairs where answer=? and after_release=? and approval!='waiting'", a["id"], release))

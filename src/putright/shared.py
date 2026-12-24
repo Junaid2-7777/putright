@@ -188,6 +188,13 @@ class Shared:
         return self.store.rows("""select * from answers a where check_kind='pages' and (status='unknown' or status='fine' and json_array_length(check_data, '$.unchecked')>0 and json_extract(check_data, '$.by_hand') is null)
           and not exists (select 1 from repairs r where r.answer=a.id and (r.after_release=? and r.approval!='declined' or r.approval='waiting' and r.status in ('repaired','taken back'))) order by answered, rowid""", self.store.get("release"))  # fmt: skip
 
+    def open_questions(self, guest: bool) -> list[dict]:
+        """What no program could answer, and what customers object to. Oldest first, because the person who asked is waiting."""
+        found = self.store.rows("select id, kind, person, question, asked, version, why, reason, json_array_length(steps) as steps, answer, repair from questions where state='open' order by asked, rowid")
+        if guest:  # an error may quote what a file said, and a bot may know people by an address
+            found = [q | {"reason": q["reason"].split(":")[0] if q["why"] in ("lab", "error") else q["reason"], "person": q["person"] if q["person"].startswith("visitor-") else "Somebody"} for q in found]
+        return found
+
     def unfinished(self) -> list[dict]:
         """Broken answers with no repair yet. A person can report a break on a release not loaded here, so a repair for a later release counts as well, and so does one for the release on which it was found broken."""
         order, repairs = {version: n for n, version in enumerate(self.releases)}, self.store.rows("select answer, after_release from repairs")

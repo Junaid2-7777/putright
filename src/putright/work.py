@@ -23,6 +23,7 @@ from .engine import (
 )
 from .pace import URGENT
 from .pages import service
+from .questions import start_question
 from .shared import Shared, Text
 from .store import today
 from .watch import NoPage, look
@@ -153,6 +154,19 @@ def carry_on(here: Shared) -> None:
         here.background(run_release(here, store.get("release_before") or here.before_this(version), version, retested=True))
     if not cut:
         take_up(here)
+
+
+TRY_AGAIN = ("no model", "unchecked", "lab", "error")  # questions that are open only because something of ours was down
+
+
+def ask_again(here: Shared) -> int:
+    """Questions that a restart cut short, and those that were left open because something of ours was down."""
+    left = here.store.rows(f"select * from questions where kind='question' and (state='working' or state='open' and why in ({', '.join('?' * len(TRY_AGAIN))}))", *TRY_AGAIN)
+    left = [q for q in left if q["id"] not in here.jobs]
+    for q in left:
+        here.store.write("update questions set state='working' where id=?", q["id"])
+        start_question(here, q["id"], q["person"], q["question"])
+    return len(left)
 
 
 def take_up(here: Shared) -> None:

@@ -34,6 +34,9 @@ create table if not exists deliveries(
   id integer primary key, repair integer not null unique references repairs(id), person text not null, message text not null, sent text not null, seen text, reply text, collected text, send integer not null default 1);
 create table if not exists events(id integer primary key, at text not null, kind text not null, answer text, text text not null);
 create table if not exists settings(key text primary key, value text not null);
+create table if not exists questions(
+  id text primary key, kind text not null default 'question', person text not null, question text not null, asked text not null, version text not null, why text not null default '', reason text not null default '',
+  said text not null default '', steps text not null default '[]', state text not null default 'working', reply text, replied text, answer text, repair integer);
 create table if not exists before_approval(repair integer primary key references repairs(id), kept text not null);
 """
 
@@ -210,6 +213,17 @@ class Store:
             rows = [row for row in self.outbox(confirmed, holds) if row["holds"] and row["number"] > after]
             self.db.executemany("update deliveries set collected=? where id=? and coalesce(collected, '')=''", [(now(), row["number"]) for row in rows])
         return [{k: row[k] for k in taken.COLUMNS} for row in rows]
+
+    def reply(self, question: str, text: str, kind: str, check: dict, version: str) -> bool:
+        """A person answers a question that the program left open. From then on it is an answer like any other, and it is watched."""
+        with self.lock, self.db:
+            row = self.db.execute("select * from questions where id=? and kind='question' and state='open'", (question,)).fetchone()
+            if row is None:
+                return False
+            self.db.execute("update questions set state='replied', reply=?, replied=? where id=?", (text, now(), question))
+            self.db.execute("insert into answers(id,source,person,question,body,answered,release,check_kind,check_data,thread_open) values(?,'live',?,?,?,?,?,?,?,1)", (question, row["person"], row["question"], text, now()[:10], version, kind, json.dumps(check)))
+            self.db.execute("insert into events(at,kind,answer,text) values(?,'replied',?,'A person answered a question that had been left open.')", (now(), question))
+            return True
 
     def inbox(self, person: str) -> list[dict]:
         return self.rows("select d.*, r.answer, r.status from deliveries d join repairs r on r.id=d.repair where d.person=? and d.send=1 order by d.sent, d.id", person)

@@ -23,7 +23,7 @@ from .store import Store
 from .tie import read
 from .tracing import TRACES
 from .tracing import start as start_tracing
-from .work import carry_on, gone_versions, keep_looking, read_new_ones
+from .work import ask_again, carry_on, gone_versions, keep_looking, read_new_ones
 
 PAGES = Path(__file__).parent / "pages"
 TOP = '<header class="top"><a href="/" aria-label="Putright, first page"><img src="/pages/marks/logo.svg" alt="Putright" width="126" height="40"></a><nav aria-label="Pages">{nav}</nav></header>'
@@ -52,6 +52,7 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
         store.event("tracing", f"Traces go to {start_tracing()}.")
         gone_versions(here)
         carry_on(here)
+        ask_again(here)
         read_new_ones(here)  # nothing happens if a re-test is being carried on. It is followed by this anyway
         if look_every and here.about.live:
             here.background(keep_looking(here, look_every))
