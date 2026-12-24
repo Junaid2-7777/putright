@@ -1,8 +1,9 @@
 """Repair real broken answers and keep everything a careful reader needs to judge the result.
 
-  python scripts/measure.py llama-index 0.13.0 dev putright            what Putright does
-  python scripts/measure.py ragas 0.2.0 all alone --tag first          the same model alone: one try, no tools, no gate, no examiner
-  options: --tag NAME (the same tag goes on where it stopped)   --most N   --only THREAD ...   --hard (only answers the lookup cannot repair)
+    uv run python scripts/measure.py llama-index 0.13.0 dev putright            what Putright does. Needs a key and Docker
+    uv run python scripts/measure.py ragas 0.2.0 all alone --tag first          the same model alone: one try, no tools, no gate, no examiner
+    options: --tag NAME (the same tag goes on where it stopped)   --most N   --only THREAD ...   --hard (only answers the lookup cannot repair)
+             --repeat N (each run has a file of its own: NAME, NAME-2, NAME-3)
 
 "dev" answers may be read while building. "locked" ones are kept aside and run once, after the code is frozen.
 Each case is written to .cache/runs/ as it finishes. Those files hold text from public threads, so they are never published.
@@ -10,11 +11,13 @@ Each case is written to .cache/runs/ as it finishes. Those files hold text from 
 import argparse
 import asyncio
 import json
+import os
 import sys
 import time
 from datetime import date
 from pathlib import Path
 
+import measuring
 from pydantic_ai import Agent, ToolOutput
 
 from putright import settings
@@ -33,7 +36,8 @@ runs before the code. `check` runs after it and tests the content they need. Kee
 
 HOW_IT_RUNS"""
 
-parser = argparse.ArgumentParser()
+AT_ONCE, SECONDS = 3, {"putright": 1040, "alone": 60}  # for one answer. Putright: the mean of 59 repairs on 23 and 24 December 2026, most of it waiting for the model and for runs in the sealed container
+parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 parser.add_argument("library", choices=list(REPLAYS))
 parser.add_argument("after")
 parser.add_argument("split", choices=["dev", "locked", "all"])
@@ -42,7 +46,7 @@ parser.add_argument("--tag", default="")
 parser.add_argument("--most", type=int, default=10_000)
 parser.add_argument("--only", nargs="*", default=[])
 parser.add_argument("--hard", action="store_true")
-args = parser.parse_args()
+parser.add_argument("--repeat", type=int, default=1)
 
 
 async def alone(answer: dict, gone: list, release: Release, about) -> dict:
@@ -64,8 +68,22 @@ async def alone(answer: dict, gone: list, release: Release, about) -> dict:
             "proof": (proof.dict() if proof else {}) | {"setup": r.setup, "check": r.check, "tokens": run.usage.total_tokens}}  # fmt: skip
 
 
+def tags(name: str, repeat: int) -> list[str]:
+    """The first run keeps the bare name, so an older run goes on where it stopped."""
+    return [name if n == 1 else f"{name}-{n}".lstrip("-") for n in range(1, repeat + 1)]
+
+
 async def main() -> None:
+    args = parser.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
+    if not os.getenv("ADAPTION_API_KEY"):
+        sys.exit(measuring.NO_KEY.replace(", or add --stand-in to rehearse it without one", ""))
     start()
+    for tag in tags(args.tag, args.repeat):
+        await one_run(args, tag)
+
+
+async def one_run(args: argparse.Namespace, tag: str) -> None:
     about, began = LIBRARIES[args.library], time.time()
     versions = list(about.releases)
     old = versions[versions.index(args.after) - 1]
@@ -81,11 +99,11 @@ async def main() -> None:
     await asyncio.to_thread(look_up_moves, sorted({tuple(p) for a in rows for p in a["gone"]}), release, known)
     if args.hard:
         rows = [a for a in rows if not all(known.get(tuple(p)) for p in a["gone"])]
-    path = Path(f".cache/runs/{args.library}-{args.after}-{args.split}-{args.way}{'-' + args.tag if args.tag else ''}.jsonl")
+    path = Path(f".cache/runs/{args.library}-{args.after}-{args.split}-{args.way}{'-' + tag if tag else ''}.jsonl")
     path.parent.mkdir(parents=True, exist_ok=True)
     done = {json.loads(line)["id"] for line in path.read_text(encoding="utf-8").splitlines()} if path.exists() else set()
     rows, slots = [a for a in rows if a["id"] not in done][: args.most], asyncio.Semaphore(3)
-    print(f"{len(rows)} to do, {len(done)} done before, saving to {path}")
+    print(f"{len(rows)} to do, {len(done)} done before, saving to {path}. That takes about {len(rows) * SECONDS[args.way] / AT_ONCE / 3600:.1f} hours if they are like the last ones.")
 
     async def one(row: dict) -> None:
         async with slots:
@@ -104,5 +122,5 @@ async def main() -> None:
             print("ERROR", type(problem).__name__, str(problem)[:300])
 
 
-sys.stdout.reconfigure(line_buffering=True)
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())

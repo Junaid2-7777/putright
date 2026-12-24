@@ -3,11 +3,12 @@
     uv run python scripts/measure_reader.py --look              what the program itself can say about each repair. No key, a second
     uv run python scripts/measure_reader.py                     NEEDS A KEY for the second model, about 50 calls
     uv run python scripts/measure_reader.py qwen3.5-397b        the same with another second model
+    uv run python scripts/measure_reader.py --repeat 3          each run stands in the result by itself
 
 On 24 December the second model, asked one open question, said yes to 6 of the 7 unfit repairs. The verdicts are in evidence/repairs-ragas-0.2.0.json:
 two AI agents read each repair beside the source of both releases, and no person has checked them. The questions were rewritten with these
 verdicts in view, so a good result here is a regression test and no estimate. New repairs have to show whether it holds.
-The result goes to evidence/reader-ragas-0.2.0.json, beside the old one.
+Each start writes a new file, evidence/reader-ragas-0.2.0-<day>.json.
 """
 from __future__ import annotations
 
@@ -18,13 +19,14 @@ import re
 import sys
 from pathlib import Path
 
+import measuring
+
 from putright import claims
 from putright.review import facts, review, set_exam
 from putright.settings import REVIEWER
 
 VERDICTS = Path("evidence/repairs-ragas-0.2.0.json")
 REPAIRS = Path(".cache/runs/ragas-0.2.0-all-putright-first.jsonl")  # what each message said. Not published: it holds what people wrote on GitHub
-OUT = Path("evidence/reader-ragas-0.2.0.json")
 
 
 def cases(verdicts: list[dict], repairs: list[dict]) -> list[dict]:
@@ -47,14 +49,24 @@ def table(rows: list[dict], key: str) -> str:
 
 
 async def main() -> None:
-    sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
+    ask = measuring.parser(__doc__)
+    ask.add_argument("model", nargs="?", default=REVIEWER)
+    ask.add_argument("--look", action="store_true", help="only what the program itself can say. No model is asked")
+    given = ask.parse_args()
+    if given.look:
+        sys.stdout.reconfigure(encoding="utf-8")
+    else:
+        measuring.ready(given)
+    if not REPAIRS.exists():
+        sys.exit(f"There is no {REPAIRS.as_posix()}. It holds what people wrote on GitHub, so it does not come with the code.")
     todo = cases(json.loads(VERDICTS.read_text(encoding="utf-8"))["cases"], [json.loads(line) for line in REPAIRS.read_text(encoding="utf-8").splitlines()])
     print(f"{len(todo)} repairs. What the second model said on 24 December:\n{table(todo, 'said_before')}\n")
-    if "--look" in sys.argv:
+    if given.look:
         for c in todo:
             print(f"{c['id']}  {c['reader']}\n{facts(c['answer'] | {'same': claims.had_already(c['answer']['code'], c['question'])}, []) or '- nothing'}")
         return
-    name, turns = next(iter(sys.argv[1:]), REVIEWER), asyncio.Semaphore(4)
+    out, about, name, turns = measuring.result_file(given, "reader-ragas-0.2.0"), measuring.made_with(given) | {"command": measuring.command("measure_reader")}, given.model, asyncio.Semaphore(4)
+    measuring.announce(2 * len(todo) * given.repeat, f"{len(todo)} repairs, {given.repeat} times")
 
     async def one(c: dict) -> dict:
         async with turns:
@@ -64,14 +76,21 @@ async def main() -> None:
         print(f"{c['id']}  reader {c['reader']:6} says {row['says']:7} {', '.join(found.found) if found else ''}")
         return row
 
-    rows = await asyncio.gather(*(one(c) for c in todo))
-    if all(r["says"] == "none" for r in rows):
-        sys.exit("The second model gave no reply at all. Is its key set? Nothing was written.")
+    runs = []
+    for _ in range(given.repeat):
+        runs.append(rows := await asyncio.gather(*(one(c) for c in todo)))
+        if all(r["says"] == "none" for r in rows):
+            sys.exit("The second model gave no reply at all. Nothing was written.")
+        show(name, rows)
+    # The quotes in a review are words people wrote on GitHub, so only the marks are published.
+    kept = [[{k: r[k] for k in ("id", "reader", "said_before", "says")} | {"faults": sorted((r["review"] or {}).get("found", {}))} for r in rows] for rows in runs]
+    measuring.save(out, about | {"second_model": name, "rows": kept[0], "runs_after_the_first": kept[1:]})
+
+
+def show(name: str, rows: list[dict]) -> None:
     unfit, fit = [r for r in rows if r["reader"] == "UNFIT"], [r for r in rows if r["reader"] == "FIT"]
     print(f"\n{name} with closed questions:\n{table(rows, 'says')}")
     print(f"Unfit and still a yes: {sum(r['says'] == 'yes' for r in unfit)} of {len(unfit)} (before: {sum(r['said_before'] == 'yes' for r in unfit)}). Fit and stopped: {sum(r['says'] == 'no' for r in fit)} of {len(fit)}.")
-    # The quotes in a review are words people wrote on GitHub, so only the marks are published.
-    OUT.write_text(json.dumps({"second_model": name, "rows": [{k: r[k] for k in ("id", "reader", "said_before", "says")} | {"faults": sorted((r["review"] or {}).get("found", {}))} for r in rows]}, indent=1), encoding="utf-8")
 
 
 if __name__ == "__main__":

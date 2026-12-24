@@ -25,6 +25,7 @@ from putright.version import commit, rules
 ROOT = Path(__file__).resolve().parents[1]
 REHEARSALS = Path(".cache/stand-in")
 SLOWEST = 12  # requests a minute. The provider let between 12 and 23 through on 24 December 2026. The pacer never sends more than its own limit
+EACH = {"reading": 1.6, "repair": 5.7, "question": 3}  # requests for one past answer that is read, one that is put right and one new question, counted in the traces of the recording
 NO_KEY = "This asks a model, and no key is set. Put ADAPTION_API_KEY into .env (see .env.example) and start it again, or add --stand-in to rehearse it without one. Nothing was asked and nothing was written."
 
 
@@ -94,7 +95,7 @@ def made_with(given: argparse.Namespace | None = None) -> dict:
     about = {"date": time.strftime("%Y-%m-%d"), "time": time.strftime("%H:%M %z"), "commit": (_git("rev-parse", "HEAD") or commit())[:12] or None, "changed_files": changed_code(), "rules": rules(),
              "model": settings.MODEL, "second_model": settings.REVIEWER}  # fmt: skip
     if given and given.stand_in:
-        about |= {"stand_in": True, "model": "none", "second_model": "none", "note": "A rehearsal without a model. These numbers say nothing about Putright."}
+        about |= {"stand_in": True, "model": "none", "second_model": "none", "rehearsal": "No model was asked. These numbers say nothing about Putright."}
     return about
 
 
