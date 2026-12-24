@@ -1,0 +1,609 @@
+"""A web page before it is read as text: its boxes, switches, icons and struck-out prices are put into words, and what nobody can see is taken out.
+
+A pricing page says who a price is for by its place: in the box of a plan, behind a switch, in the column of a table without a <table>. As text alone all of that is lost.
+This goes over the tags once and writes it down, so that the reader in pages.py needs to know nothing about boxes. ":::card Pro" begins the box of the plan Pro, and ":::" ends it.
+"""
+from __future__ import annotations
+
+import re
+from collections import Counter
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+from html.parser import HTMLParser
+
+from .amounts import ASKS, MONEY, NAME, SIGNS, amounts, kind_of, lines, old_prices, tidy
+
+EMPTY = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
+BLOCKS = {"p", "div", "section", "ul", "ol", "li", "table", "tr", "td", "th", "thead", "tbody", "tfoot", "caption", "blockquote", "figure", "main", "article", "aside", "header", "footer", "details", "summary",
+          "dl", "dt", "dd", "pre", "form", "fieldset", "legend", "label", "nav", "h1", "h2", "h3", "h4", "h5", "h6"}  # fmt: skip
+UNSEEN = {"script", "style", "template", "noscript", "iframe", "head", "svg", "select", "textarea", "datalist", "object", "video", "audio"}
+ENDS = {"li": ({"li"}, {"ul", "ol"}), "dt": ({"dt", "dd"}, {"dl"}), "dd": ({"dt", "dd"}, {"dl"}), "td": ({"td", "th"}, {"tr", "table"}), "th": ({"td", "th"}, {"tr", "table"}), "tr": ({"tr"}, {"table"}), "option": ({"option"}, {"select"})}  # what an opening tag closes, up to where
+ROLES = {"table": "table", "grid": "table", "treegrid": "table", "row": "tr", "cell": "td", "gridcell": "td", "columnheader": "th", "rowheader": "th"}
+STRUCK = re.compile(r"(?i)(?:^|[\s_-])(?:strike(?:d|out|through|price)?|striked|line-through|crossed(?:-?out)?|(?:old|was|before|original|regular|compare-at)[_-]?price|price[_-]{1,2}(?:old|was|before|original|regular|compare))(?=$|[\s_-])")
+COOKIES = re.compile(r"(?i)cookie|consent|gdpr|onetrust")
+GREY = re.compile(r"(?i)(?:^|[\s_-])(?:greyed|grayed|disabled|excluded|unavailable|not-included|is-off|crossed)(?=$|[\s_-])")
+YES = re.compile(r"(?i)\b(?:check(?:mark|ed)?|tick|yes|true|included|available|supported)\b")  # what the label of an icon says
+NO = re.compile(r"(?i)\b(?:cross|close|x|no|not|false|minus|dash|excluded|unavailable|none|missing|unsupported)\b")
+YES_MARK = re.compile(r"(?i)(?:^|[\s_#/.-])(?:check(?:mark|ed)?|tick|yes|included)(?=$|[\s_.-])")  # what its name in the code says
+NO_MARK = re.compile(r"(?i)(?:^|[\s_#/.-])(?:cross|close|x-?mark|times|minus|dash|excluded|unavailable|not-included)(?=$|[\s_.-])|(?:icon|lucide|fa|feather|bi)-x(?=$|[\s_-])|(?:^|\s)x-icon")
+BADGE = re.compile(r"(?i)(?:most popular|popular|recommended|best (?:value|deal|choice)|limited[- ]time.*|save .*|.*% off|new|beta|sale|current plan)$")
+YEARLY, MONTHLY = re.compile(r"(?i)(?:^|[^a-z])(?:annual(?:ly)?|year(?:ly)?)(?:$|[^a-z])"), re.compile(r"(?i)(?:^|[^a-z])month(?:ly)?(?:$|[^a-z])")
+SMALL, LINE, CARD = 300, 12, 600  # letters of a box whose text is kept, words of a box that may be one line, and words of a card
+DEEP = 40  # how far up a closing tag looks for its opening one
+
+
+@dataclass(eq=False)
+class Box:
+    tag: str
+    has: dict[str, str]
+    above: Box | None
+    start: int  # its place among the events, and the place of its end
+    end: int = -1
+    inside: list = field(default_factory=list)  # boxes, and the places of its texts
+    text: str | None = ""  # what it says, or None if that is long
+    words: int = 0
+    prices: int = 0
+    names: bool = False  # it holds a heading, a list or a table
+
+    def within(self, *tags: str) -> Box | None:
+        box = self.above
+        while box and box.tag not in tags:
+            box = box.above
+        return box
+
+
+class _Tags(HTMLParser):
+    """The tags and texts of a page, one after the other."""
+
+    def __init__(self, html: str):
+        super().__init__(convert_charrefs=True)
+        self.events: list[tuple] = []
+        self.feed(html)
+        self.close()
+
+    def handle_starttag(self, tag: str, attrs: list) -> None:
+        self.events.append(("open", tag, attrs))
+
+    def handle_endtag(self, tag: str) -> None:
+        self.events.append(("close", tag, None))
+
+    def handle_data(self, data: str) -> None:
+        self.events.append(("text", data, None))
+
+
+class _Page:
+    """The boxes that the tags make."""
+
+    def __init__(self, events: list[tuple]):
+        self.events = events
+        self.at = self.all = Box("", {}, None, 0)
+        self.boxes: list[Box] = []
+        self.open: Counter = Counter()
+        for place, (kind, tag, attrs) in enumerate(events):
+            if kind == "open":
+                self._begin(place, tag, attrs)
+            elif kind == "text":
+                self.at.inside.append(place)
+            elif self.open[tag] and tag not in EMPTY and (box := self._above({tag}, {"td", "th", "table"} if tag not in BLOCKS else set())):
+                self._end(box, place)
+        self.all.end = len(events) - 1
+        self._end(self.all, len(events) - 1)
+
+    def _above(self, tags: set[str], until: set[str]) -> Box | None:
+        box = self.at
+        for _ in range(DEEP):
+            if box.tag in tags:
+                return box
+            if not box.above or box.tag in until:
+                return None
+            box = box.above
+        return None
+
+    def _end(self, box: Box, place: int) -> None:
+        """Ends this box, and those in it that nobody closed."""
+        while self.at is not box:
+            self.at.end = place - 1
+            self.open[self.at.tag] -= 1
+            self.at = self.at.above
+        if box.above:
+            box.end = place
+            self.open[box.tag] -= 1
+            self.at = box.above
+
+    def _begin(self, place: int, tag: str, attrs: list) -> None:
+        closes, until = ENDS.get(tag, ({"p"} if tag in BLOCKS else set(), {"td", "li", "div", "section", "main", "article"}))
+        if any(self.open[t] for t in closes) and (box := self._above(closes, until)):
+            self._end(box, place - 1)
+        box = Box(tag, {k: v or "" for k, v in attrs}, self.at, place, place)
+        self.at.inside.append(box)
+        self.boxes.append(box)
+        if tag not in EMPTY:
+            self.at = box
+            self.open[tag] += 1
+
+    def in_place(self) -> list[tuple]:
+        """Some sites send the slow parts of a page last, in a hidden box called S:1, and a script puts them where the mark B:1 stands. We do the same."""
+        late = {b.has["id"]: b for b in self.boxes if re.fullmatch(r"[BS]:\w+", b.has.get("id", ""))}
+        parts = {late[f"B{name[1:]}"].start: (late[f"B{name[1:]}"], box) for name, box in late.items() if name[0] == "S" and f"B{name[1:]}" in late}
+        if not parts:
+            return self.events
+        moved, out, todo = {box.start: box.end for _, box in parts.values()}, [], [(0, len(self.events))]
+        while todo:
+            at, end = todo.pop()
+            while at < end:
+                if at in parts:
+                    mark, box = parts.pop(at)
+                    todo.append((mark.end + 1, end))
+                    at, end = box.start + 1, box.end
+                elif at in moved:
+                    at = moved[at] + 1
+                else:
+                    out.append(self.events[at])
+                    at += 1
+        return out
+
+
+def _measure(page: _Page, gone: set[Box]) -> None:
+    """What each box says, from the inside out. A box in `gone` says nothing."""
+    for box in (*reversed(page.boxes), page.all):
+        box.names = bool(re.fullmatch(r"h[1-6]|ul|ol|dl|table|pre", box.tag))
+        parts, box.words, prices, long = [], 0, 0, False
+        for one in () if box in gone else box.inside:
+            if isinstance(one, int):
+                said = page.events[one][1]
+                parts.append(said)
+                box.words += len(said.split())
+            elif one not in gone:
+                box.words, prices, long, box.names = box.words + one.words, prices + one.prices, long or one.text is None, box.names or one.names
+                parts.append(f" {one.text} " if one.tag in BLOCKS or one.tag == "br" else one.text or "")
+        text = "" if long else "".join(parts)
+        long = long or len(text) > SMALL
+        box.text = None if long else text
+        box.prices = prices if long else len(MONEY.findall(tidy(" ".join(text.split())))) if text else 0
+
+
+@dataclass
+class Read:
+    """A web page in the words the reader needs."""
+
+    events: list[tuple]
+    inside: str  # the tag that holds the page itself
+    seen: dict[str, str]  # every amount that can be seen on the page
+    old: list[str]  # prices with a line through them
+    words: int  # that can be seen
+    scripts: int  # letters of script
+    banner: bool  # it asked about cookies
+    password: bool  # it has a field for one
+
+
+def read(html: str) -> Read:
+    page = _Page(_Tags(html).events)
+    if (events := page.in_place()) is not page.events:
+        page = _Page(events)
+    shape = _Shape(page)
+    seen = shape.visible()
+    old = [*shape.old, *(p for text in seen for p in old_prices(text))]
+    scripts = sum(len(page.events[i][1]) for b in page.boxes if b.tag == "script" for i in b.inside if isinstance(i, int))
+    password = any(b.tag == "input" and b.has.get("type", "").lower() == "password" for b in page.boxes)
+    words = sum(len(text.split()) for text in seen)
+    return Read(shape.result(), shape.inside, amounts(seen), list(dict.fromkeys(old)), words, scripts, shape.banner, password)
+
+
+class _Shape:
+    """What is changed about a page. It is noted at the places of its events first, and then done in one go."""
+
+    def __init__(self, page: _Page):
+        self.page, self.events, self.boxes = page, page.events, page.boxes
+        self.put: dict[int, list[tuple]] = {}  # new events in front of this place
+        self.other: dict[int, tuple] = {}  # another event in place of this one
+        self.line: dict[int, tuple[int, str]] = {}  # {start: (end, words)} of a box that is one line
+        self.gone: set[Box] = {b for b in self.boxes if b.tag in UNSEEN or b.tag in ("input", "title")}
+        self.names: set[Box] = set()  # the name of a card, which its sign says already
+        self.cards_there: set[Box] = set()
+        self.old: list[str] = []
+        self.ids = {b.has["id"]: b for b in self.boxes if b.has.get("id")}
+        for step in (self.furniture, self.gaps, self.struck, self.badges, self.icons, self.copies, self.buttons, self.tables, self.variants, self.switch, self.labelled, self.cards, self.one_line):
+            _measure(page, self.gone)
+            step()
+
+    def told(self, box: Box) -> str:
+        """All of its words, also those that do not count."""
+        return " ".join(" ".join(self.events[i][1] for i in range(box.start, box.end + 1) if self.events[i][0] == "text").split())
+
+    def left(self) -> list[Box]:
+        """The boxes that still count, without what is inside those that do not."""
+        out, skip = [], -1
+        for box in self.boxes:
+            if box.start > skip:
+                if box in self.gone:
+                    skip = box.end
+                else:
+                    out.append(box)
+        return out
+
+    def add(self, place: int, *events: tuple) -> None:
+        self.put.setdefault(place, []).extend(events)
+
+    def rename(self, box: Box, tag: str, attrs: list | None = None) -> None:
+        self.other[box.start] = ("open", tag, attrs or [])
+        if box.end > box.start and self.events[box.end][:2] == ("close", box.tag):
+            self.other[box.end] = ("close", tag, None)
+        box.tag = tag
+
+    # What is no part of what the page says
+
+    def furniture(self) -> None:
+        """The frame of the site, and the question about cookies. A header or footer inside a card or an article is no frame."""
+        self.banner = False
+        for box in self.left():
+            role, marks = box.has.get("role", ""), " ".join(box.has.get(k, "") for k in ("class", "id", "aria-label"))
+            asks = box.tag == "dialog" or role in ("dialog", "alertdialog") or COOKIES.search(marks)
+            if box.tag == "nav" or role in ("navigation", "banner", "contentinfo", "search", "menu", "menubar") or box.tag in ("header", "footer") and not box.within("main", "article", "section", "li"):
+                self.gone.add(box)
+            elif asks and box.tag not in ("html", "body", "main", "article") and box.words < CARD and COOKIES.search(self.told(box)):
+                self.gone.add(box)
+                self.banner = True
+        whole = next((b for b in self.boxes if b.has.get("role") == "main" and b.tag != "main"), None)
+        if whole and not any(b.tag == "main" for b in self.boxes):
+            self.rename(whole, "main")
+        articles = [b for b in self.boxes if b.tag == "article"]
+        body = next((b for b in self.boxes if b.tag == "body"), self.page.all)
+        self.inside = "main" if any(b.tag == "main" and b.words for b in self.boxes) else "article" if len(articles) == 1 and articles[0].words * 2 > body.words else "body" if body.tag else "html" if any(b.tag == "html" for b in self.boxes) else ""
+
+    def gaps(self) -> None:
+        """Words in boxes of their own do not run together, whatever the text says: <span>Included</span><span>with the plan</span>."""
+        last, closed, opened, still = "", False, False, 0
+        for i, (kind, value, _) in enumerate(self.events):
+            if kind == "text":
+                if last and value and not still and (closed or opened) and not last[-1].isspace() and not value[0].isspace():
+                    whole, next_one = last.strip(), value.strip()
+                    if closed and opened and re.search(r"[a-z\d+%)]$", whole) and re.match(rf"[A-Z{SIGNS}]", next_one) or opened and BADGE.match(next_one) or closed and (MONEY.fullmatch(whole) or kind_of(whole) == "count" and not whole.isdigit()) and re.match(r"[a-z]{2}", next_one):
+                        self.add(i, ("text", " ", None))
+                last, closed, opened = value or last, False, False
+            else:
+                closed, opened = closed or kind == "close", kind == "open" and (closed or not opened) or opened
+                still += (kind == "open") - (kind == "close") if value in ("pre", "code") else 0
+                if value in BLOCKS or value == "br":
+                    last = ""
+
+    def struck(self) -> None:
+        for box in self.left():
+            classes = " ".join(c for c in box.has.get("class", "").split() if ":" not in c)  # "hover:line-through" is not struck out now
+            if box.text and box.prices and len(box.text.split()) <= 6 and (box.tag in ("s", "del", "strike") or STRUCK.search(classes) or "line-through" in box.has.get("style", "")):
+                self.gone.add(box)
+                self.old += [m[0].strip() for m in MONEY.finditer(tidy(" ".join(box.text.split())))]
+
+    def badges(self) -> None:
+        """ "Most popular" beside the name of a plan is no part of its name, and may stand beside another one tomorrow."""
+        for box in self.left():
+            if box.text and BADGE.match(" ".join(box.text.split())):
+                name = next((b for b in (box.above, box.above and box.above.above, box.within("th")) if b and (b.tag == "th" or re.fullmatch(r"h[1-6]", b.tag))), None)
+                if name and name.words > box.words:
+                    self.gone.add(box)
+
+    def icons(self) -> None:
+        """A tick in a table is an answer: included. So is a feature that a card shows in grey: not included."""
+        unnamed: dict[Box | None, list[tuple[Box, str]]] = {}
+        for box in self.left():
+            cell = box.tag in ("td", "th") or ROLES.get(box.has.get("role", "")) in ("td", "th")
+            if cell and box.text is not None and not box.text.strip():
+                said, look = self.icon(box)
+                if said:
+                    self.add(box.start + 1, ("text", said, None))
+                elif look:
+                    table = box.above
+                    while table and table.tag != "table" and ROLES.get(table.has.get("role", "")) != "table":
+                        table = table.above
+                    unnamed.setdefault(table, []).append((box, look))
+            elif box.text and box.text.strip() and not cell and not box.prices and box.words <= LINE and box.tag not in ("a", "button", "label") and not box.within("label", "button", "fieldset"):  # a switch in grey is off, not left out
+                off = box.has.get("aria-disabled") == "true" or GREY.search(box.has.get("class", "")) or box.tag == "li" and self.icon(box)[0] == "not included"
+                above = box.above
+                while off and above and above.start not in self.put:
+                    above = above.above
+                if off and re.search(r"\w", box.text) and not (above and above.words <= LINE and any(e[1] == "Not included: " for e in self.put[above.start])) and not re.match(r"(?i)\s*(?:not|no) ", box.text):
+                    self.add(box.start + 1, ("text", "Not included: ", None))
+        for cells in unnamed.values():
+            if len({look for _, look in cells}) == 1:  # two kinds of icon without a name could be a tick and a cross, and nobody can tell which is which
+                for box, _ in cells:
+                    self.add(box.start + 1, ("text", "included", None))
+
+    def icon(self, box: Box) -> tuple[str, str]:
+        """What an icon in this box says, and how it looks if it says nothing."""
+        look = ""
+        for i in range(box.start, box.end + 1):
+            kind, tag, attrs = self.events[i]
+            if kind != "open" or tag not in ("svg", "img", "i", "use", "span", "div", "title"):
+                continue
+            has = {k: v or "" for k, v in attrs}
+            label = has.get("aria-label") or has.get("alt") or has.get("title") or (self.events[i + 1][1] if tag == "title" and self.events[i + 1][0] == "text" else "")
+            marks = " ".join(has.get(k, "") for k in ("class", "data-icon", "data-testid", "href", "xlink:href", "src"))
+            if NO.search(label) or not label and NO_MARK.search(marks):
+                return "not included", ""
+            if YES.search(label) or not label and YES_MARK.search(marks):
+                return "included", ""
+            if label and len(label.split()) <= NAME:
+                return label, ""
+            if tag == "svg":
+                look = look or repr([e for e in self.events[i + 1 : i + 8] if e[0] == "open"])
+            elif tag == "img":
+                look = look or has.get("src", "")
+        return "", look
+
+    def copies(self) -> None:
+        """What is hidden from screen readers is decoration, or stands there a second time to hold a place. It is read only if it says something that nothing else says."""
+        hidden = [b for b in self.left() if b.has.get("aria-hidden") == "true"]
+        if not hidden:
+            return
+        ends, skip, open_text = {b.start: b.end for b in (*hidden, *self.gone)}, -1, []
+        for i, (kind, value, _) in enumerate(self.events):
+            skip = max(skip, ends.get(i, -1))
+            if i > skip and kind == "text":
+                open_text.append(value)
+        rest = " ".join(" ".join(open_text).split())
+        there = amounts(rest)
+        controlled = {i for b in self.boxes for i in b.has.get("aria-controls", "").split()}
+        for box in hidden:
+            if box.has.get("role") != "tabpanel" and box.has.get("id") not in controlled:
+                said = " ".join((box.text if box.text is not None else self.told(box)).split())
+                if said in rest or box.words <= LINE and all(a in there for a in amounts(said)):
+                    self.gone.add(box)
+
+    def buttons(self) -> None:
+        """A button is no part of the text, unless it is a question that opens its answer, or a price stands on it. A form may hold a whole price list."""
+        for box in self.left():
+            if box.tag == "button":
+                heads = box.within("h1", "h2", "h3", "h4", "h5", "h6", "dt")
+                if box.has.get("role") == "tab" or not (box.prices or heads or (box.text or "").strip().endswith("?")):
+                    self.gone.add(box)
+                else:
+                    self.rename(box, "span" if heads else "div")
+            elif box.tag == "a" and 0 < box.words <= NAME and ASKS.match(box.text.strip()) and (re.search(r"(?i)btn|button|cta", box.has.get("class", "")) or box.above.prices and box.above.words <= 2 * LINE):
+                self.gone.add(box)
+            elif box.tag == "label" and box.within("th") and any(b.tag == "input" for b in (*_in(box.above), *_in(box))):  # "Show differences only" is no name of a column
+                self.gone.add(box)
+            elif box.tag == "form" and not box.prices and box.words < 30:
+                self.gone.add(box)
+            elif box.tag in ("form", "aside", "header", "footer"):
+                self.rename(box, "div")
+
+    def visible(self) -> list[str]:
+        """What a person can read there, piece by piece. A raised number is a footnote mark."""
+        out, line, skip = [], [], -1
+        starts = {b.start: b for b in self.boxes}
+        for i, (kind, value, _) in enumerate(self.events):
+            line += [e[1] for e in self.put.get(i, ()) if e == ("text", " ", None)]
+            if i <= skip or kind == "mark":
+                continue
+            box = starts.get(i)
+            if kind == "text":
+                line.append(value)
+            elif box and (box in self.gone and box not in self.names or box.tag == "sup" and re.fullmatch(r"[\s\d,*()\[\]]*", box.text or "x")):
+                skip = box.end
+                line.append(" ")
+            elif value in BLOCKS or value == "br":
+                line.append(" ")
+                if value in ("li", "tr", "td", "p", "table", "section", "h1", "h2", "h3", "h4", "h5", "h6") and (said := " ".join("".join(line).split())) and said[-1] not in SIGNS:
+                    out, line = [*out, said], []
+        return [x for x in [*out, " ".join("".join(line).split())] if x]
+
+    # What its place says about a text
+
+    def tables(self) -> None:
+        for box in self.left():
+            tag = ROLES.get(box.has.get("role", ""))
+            if tag and box.tag not in ("table", "tr", "td", "th"):
+                self.rename(box, tag, [("colspan", box.has["aria-colspan"])] if box.has.get("aria-colspan") else [])
+        for box in self.left():
+            cell = box.within("td", "th") if box.tag == "table" else None
+            row = cell.above if cell else None
+            if row and row.tag == "tr" and row.within("table") and [b for b in row.inside if isinstance(b, Box)] == [cell] and not any(b.tag in ("thead", "table") for b in _in(box)):
+                self.unfold(box)
+
+    def unfold(self, inner: Box) -> None:
+        """A long comparison is often one table per section, each in a row of its own that is as wide as the whole table. The names of the columns stand only in the outer one, so the rows move there."""
+        nothing = ("text", "", None)
+        for box in (inner, *(b for b in inner.inside if isinstance(b, Box) and b.tag in ("tbody", "tfoot"))):
+            self.other[box.start] = nothing
+            if self.events[box.end][:2] == ("close", box.tag):
+                self.other[box.end] = nothing
+        self.add(inner.start, ("close", "td", None), ("close", "tr", None))
+        self.add(inner.end + 1, ("open", "tr", []), ("open", "td", []))
+
+    def switch(self) -> None:
+        """ "Pay yearly" is switched on, and the page shows a price per month. Then the price holds for those who pay yearly, and the line has to say so."""
+        sides: dict[bool, set[str]] = {True: set(), False: set()}  # is it on: its words
+        place = 0
+        labels = {b.has["for"]: b for b in self.boxes if b.tag == "label" and b.has.get("for")}
+        for n, box in enumerate(self.boxes):
+            role, kind = box.has.get("role", ""), box.has.get("type", "").lower()
+            if box.tag == "input" and kind == "radio":
+                label = box.within("label") or labels.get(box.has.get("id", "")) or next((b for b in self.boxes[n + 1 : n + 3] if b.tag == "label"), None)
+                on = "checked" in box.has
+            elif role in ("tab", "radio") or box.tag == "button" and "aria-pressed" in box.has:
+                label, on = box, "true" in (box.has.get("aria-selected"), box.has.get("aria-checked"), box.has.get("aria-pressed"))
+            else:
+                continue
+            said = self.told(label) if label else ""
+            if 0 < len(said.split()) <= 8 and bool(YEARLY.search(said)) != bool(MONTHLY.search(said)):
+                sides[on].add(said)
+                place = max(place, box.end)
+        if len(sides[True]) != 1 or not sides[False] or self.varied:
+            return
+        chosen = re.sub(r"(?i)[\s(,.-]*(?:save|\d+ ?%).*$", "", next(iter(sides[True])))
+        done = -1
+        for box in reversed(self.left()):  # from the inside out: the smallest box that holds the price and the month
+            if box.start > place and not (box.start <= done <= box.end) and box.prices == 1 and box.words <= LINE and box.end > box.start and re.search(r"(?i)\b(?:mo|month)\b", box.text or "") and not re.search(r"(?i)year|annual|billed|paid|paying", box.text):
+                self.add(box.end, ("text", f', with "{chosen}" chosen', None))
+                done = box.start
+
+    def variants(self) -> None:
+        """Some pages hold both prices, and show one of them. Which is which stands only in their names: class="price-yearly"."""
+        kinds: dict[str, list[Box]] = {"yearly": [], "monthly": []}
+        end = -1
+        for box in self.left():
+            if box.start > end and box.prices == 1 and box.words <= LINE and box.end > box.start and box.tag not in ("td", "th", "tr"):
+                marks = " ".join(v for k, v in box.has.items() if k in ("class", "id") or k.startswith("data-") and not re.search(r"\d", v))
+                yearly, monthly = bool(YEARLY.search(marks)), bool(MONTHLY.search(marks))
+                if yearly != monthly:
+                    kinds["yearly" if yearly else "monthly"].append(box)
+                    end = box.end
+        self.varied = all(kinds.values())
+        if self.varied:
+            for kind, boxes in kinds.items():
+                for box in boxes:
+                    if not re.search(r"(?i)year|annual|billed|paid|monthly", box.text or ""):
+                        self.add(box.end, ("text", f" (billed {kind}) ", None))
+
+    def labelled(self) -> None:
+        """The page itself says what a box is called: the panel of a tab, the features of a plan, the answer to a question."""
+        for box in self.left():
+            by = [self.ids[i] for i in box.has.get("aria-labelledby", "").split() if i in self.ids]
+            if len(by) == 1 and box.tag not in ("main", "body", "table", "a", "input", "tr", "td", "th", "span", "svg") and by[0].tag != "h1" and box.words > 1 and not box.start <= by[0].start <= box.end:
+                if 0 < len((said := self.told(by[0])).split()) <= LINE:
+                    self.mark(box, said)
+
+    def mark(self, box: Box, name: str, level: int = 0) -> None:
+        """level: how high the heading is that the name comes from. It ends whatever stood under a lower one."""
+        whole = self.events[box.end][:2] == ("close", box.tag)
+        self.add(box.start + 1, ("mark", f"card {'#' * level}{' ' if level else ''}{name}", None))
+        self.put.setdefault(box.end if whole else box.end + 1, []).insert(0, ("mark", "", None))  # the inner box ends first, and its end was noted later or stands before
+        self.cards_there.add(box)
+
+    def cards(self) -> None:
+        """Boxes of one kind beside each other, with a price in one of them: each is a plan, and what stands in it holds for that plan alone."""
+        for above in (*reversed(self.left()), self.page.all):  # from the inside out, so a section is not called after the first plan in it
+            kids = [b for b in above.inside if isinstance(b, Box) and b not in self.gone and b.tag in BLOCKS | {"a"} and b.tag not in ("p", "tr", "td", "th", "table", "thead", "tbody", "dt", "dd", "summary", "ul", "ol") and 2 < b.words <= CARD]
+            for alike in _alike(kids):
+                parts = {b: self.pieces(b) for b in alike}
+                parts = {b: some for b, some in parts.items() if b not in self.cards_there and (len(some) > 1 or some and any(inner in self.cards_there for inner in _in(b)))}
+                if len(parts) < 2 or not any(b.prices for b in parts):
+                    continue
+                for box, name in _names(parts, all(b.tag == "li" for b in parts) or bool(set.intersection(*(set(b.has.get("class", "").split()) for b in parts)))).items():
+                    self.mark(box, self.name(name), int(name.tag[1]) if re.fullmatch(r"h[1-6]", name.tag) else 0)
+                    self.gone.add(name)
+                    self.names.add(name)
+                    if box.tag == "li":
+                        self.rename(box, "div")
+            if above.tag in ("ul", "ol") and any(k in self.cards_there for k in kids):
+                self.rename(above, "div")
+                for box in (b for b in above.inside if isinstance(b, Box) and b.tag == "li"):
+                    self.rename(box, "div")
+
+    def name(self, box: Box) -> str:
+        said = [self.events[i][1].strip() for i in range(box.start, box.end + 1) if self.events[i][0] == "text"]
+        plain = [x for x in said if x and not BADGE.match(x)]
+        return " ".join((" ".join(plain) if plain and len(plain) < len([x for x in said if x]) else self.told(box)).split())
+
+    def pieces(self, box: Box) -> list[tuple[Box, str]]:
+        """The blocks of text in a box, each with the innermost box around it."""
+        out: list[tuple[Box, str]] = []
+        stack = [(box, iter(box.inside))]
+        while stack:
+            at, rest = stack[-1]
+            for one in rest:
+                if isinstance(one, Box) and one not in self.gone and one not in self.cards_there:
+                    if one.text is not None and one.text.strip() and not any(isinstance(b, Box) and (b.tag in BLOCKS or b.names) for b in one.inside) and (one.tag in BLOCKS or at is box or not any(isinstance(x, int) for x in at.inside)):
+                        out.append((one, " ".join(one.text.split())))
+                    elif one.words:
+                        stack.append((one, iter(one.inside)))
+                        break
+            else:
+                stack.pop()
+        return out
+
+    def one_line(self) -> None:
+        """The parts of a price, or a number and what it counts, that share a box: <div><b>10 GB</b><p>of storage</p></div>. From the inside out."""
+        blocks: dict[Box, list[str] | None] = {}
+        parted: set[Box] = set()  # boxes with a block inside them
+        for box in reversed(self.boxes):
+            if box in self.gone or box.text is None or box.names or box.words > 2 * LINE or not box.words:
+                blocks[box] = [] if box in self.gone or box.text is not None and not box.text.strip() else None
+                continue
+            found, line = [], ""
+            for one in box.inside:
+                if isinstance(one, int):
+                    line += "".join(e[1] for e in self.put.get(one, ()) if e[0] == "text") + self.events[one][1]
+                    continue
+                inner = blocks.get(one, [])
+                if inner is None or any(e[0] == "mark" for e in self.put.get(one.start + 1, ())):
+                    found = None
+                    break
+                line += "".join(e[1] for e in self.put.get(one.start + 1, ()) if e[0] == "text")
+                if one.tag in BLOCKS or one in parted:
+                    found, line = [*found, line, *inner], ""
+                    parted.add(box)
+                else:
+                    line += "".join(inner) if inner else " " if one.tag == "br" else ""
+                line += "".join(e[1] for e in self.put.get(one.end, ()) if e[0] == "text" and one.end > one.start)
+            if found is None:
+                blocks[box] = None
+                continue
+            found = [x for x in (" ".join(x.split()) for x in [*found, line]) if x]
+            if len(found) > 1 and box not in self.cards_there and box.tag in BLOCKS and box.tag not in ("td", "th", "tr", "pre") and sum(kind_of(tidy(x)) in ("price", "count") for x in found) == 1 and len(told := lines(found, every=True)[0]) == 1:
+                found = [told[0][0]]
+                self.line[box.start] = (box.end, found[0])
+            blocks[box] = found if box not in self.cards_there else None
+
+    def result(self) -> list[tuple]:
+        ends = {b.start: b.end for b in self.gone}
+        out, skip = [], -1
+        for i, event in enumerate(self.events):
+            if i <= skip:
+                continue
+            out += self.put.get(i, ())
+            if i in ends:
+                skip = ends[i]
+            elif i in self.line:
+                skip, said = self.line[i]
+                out += [("open", "p", []), ("text", said, None), ("close", "p", None)]
+            else:
+                out.append(self.other.get(i, event))
+        return out
+
+
+def _in(box: Box) -> Iterator[Box]:
+    todo = [b for b in box.inside if isinstance(b, Box)]
+    while todo:
+        yield (one := todo.pop())
+        todo += [b for b in one.inside if isinstance(b, Box)]
+
+
+def _alike(boxes: list[Box]) -> list[list[Box]]:
+    """Boxes with the same tag: those that share a class, or else those with a price."""
+    groups: list[tuple[str, set[str], list[Box]]] = []
+    for box in boxes:
+        classes = set(box.has.get("class", "").split()) - {"flex", "grid", "relative", "w-full"}
+        group = next((g for g in groups if g[0] == box.tag and (box.tag == "li" or g[1] & classes or not g[1] and not classes)), None)
+        if group:
+            group[1].intersection_update(classes)
+            group[2].append(box)
+        else:
+            groups.append((box.tag, classes, [box]))
+    single = [g[2][0] for g in groups if len(g[2]) == 1 and g[2][0].prices]
+    return [*(g[2] for g in groups if len(g[2]) > 1), *([b for b in single if b.tag == tag] for tag in {b.tag for b in single})]
+
+
+def _names(parts: dict[Box, list[tuple[Box, str]]], alike: bool) -> dict[Box, Box]:
+    """Which piece of each card is its name: its first heading, if that is no price, or else the first short words that differ from card to card.
+    alike: the boxes are of one kind. Only then can a piece that is no heading be a name."""
+    often = Counter(words.lower() for some in parts.values() for words in {w for _, w in some})
+    named = {}
+    for card, some in parts.items():
+        heads = [(b, words) for b, words in some if re.fullmatch(r"h[1-6]", b.tag)]
+        if any(b.tag == "h1" for b, _ in heads):  # that is the name of the page
+            continue
+        own = [b for b, words in heads if often[words.lower()] == 1 and not BADGE.match(words)]
+        if heads and kind_of(tidy(heads[0][1])) != "price" and (own or heads):
+            named[card] = own[0] if own and int(own[0].tag[1]) <= int(heads[0][0].tag[1]) else heads[0][0]
+    levels = Counter(b.tag for b in named.values())
+    if levels and max(levels.values()) > 1:  # plans beside each other have headings of one size
+        return {card: b for card, b in named.items() if levels[b.tag] == max(levels.values())}
+    if named or not alike:  # one heading among boxes without one: these are the parts of one card, not several cards
+        return {}
+    can = {card: [b for b, words in some if len(words.split()) <= NAME and kind_of(tidy(words)) in ("label", "count") and not re.search(r"\d", words) and not BADGE.match(words) and b.tag != "a" and often[words.lower()] == 1 and [w for _, w in some].count(words) == 1] for card, some in parts.items() if card not in named}
+    looks = Counter(look for some in can.values() for look in {(b.tag, b.has.get("class", "")) for b in some})
+    for card, some in can.items():
+        if some:
+            most = max(looks[b.tag, b.has.get("class", "")] for b in some)
+            named[card] = next(b for b in some if looks[b.tag, b.has.get("class", "")] == most)
+    return named
