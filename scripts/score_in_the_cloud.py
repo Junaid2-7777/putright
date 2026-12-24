@@ -9,11 +9,13 @@ It needs FI_API_KEY and FI_SECRET_KEY, and no package of Future AGI. Their free 
 met the limit goes on where it stopped. It sends made-up answers and lines of public pages. Each evaluation gets what our second model gets: what plan names mean, the
 lines the answer names, and the closest other lines.
 """
+import contextlib
 import hashlib
 import json
 import sys
 import threading
 import time
+from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -54,9 +56,16 @@ def of_taken_back() -> dict[str, dict]:
     return found
 
 
+def earlier() -> Iterator[tuple[str, dict]]:
+    for line in KEPT.read_text(encoding="utf-8").splitlines() if KEPT.exists() else ():
+        with contextlib.suppress(ValueError):  # the last line may be half written, if the program was stopped
+            k = json.loads(line)
+            yield k["of"], k["got"]
+
+
 def judge(cases: dict[str, dict], names: tuple[str, ...]) -> dict[str, dict]:
     """{id: {evaluation: verdict}}. Each verdict is kept under all that it went by, so a changed answer or page is judged anew. Leaves the program if one is missing."""
-    kept = {k["of"]: k["got"] for k in map(json.loads, KEPT.read_text(encoding="utf-8").splitlines())} if KEPT.exists() else {}
+    kept = dict(earlier())
     writing, missing = threading.Lock(), []
     KEPT.parent.mkdir(exist_ok=True)
 

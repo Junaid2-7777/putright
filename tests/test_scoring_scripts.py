@@ -80,6 +80,14 @@ def test_taken_back_answers_are_held_against_the_later_page(in_cloud, tmp_path, 
     assert len(in_cloud) == 32, "what has been judged is not paid for twice"
 
 
+def test_a_half_written_verdict_costs_only_itself(in_cloud, tmp_path):
+    """The program was stopped while it wrote. The verdicts before that are paid for."""
+    script.main()
+    lines = (tmp_path / "kept.jsonl").read_text(encoding="utf-8").splitlines(keepends=True)
+    (tmp_path / "kept.jsonl").write_text("".join(lines[:-1]) + lines[-1][:30], encoding="utf-8")
+    assert len(dict(script.earlier())) == 31
+
+
 def test_the_60_answers_are_counted_right(in_cloud, tmp_path, monkeypatch):
     monkeypatch.setattr(sys, "argv", ["script.py", "answers", "--out", str(tmp_path / "out.json")])
     script.main()
