@@ -1,4 +1,5 @@
 """Files of past answers as people really have them. The small exports here are made up, in the form that Zendesk, Slack and GitHub describe in public."""
+import csv
 import json
 import random
 
@@ -187,7 +188,14 @@ def test_half_an_answer_is_never_taken_for_the_whole(given, row, why):
 
 
 def test_a_long_conversation_fits_in_a_cell(given):
-    assert len(given("a.csv", f'question,date,answer\nHow many?,2025-02-03,"{"a" * 200_000}"\n')[0]["answer"]) == 200_000
+    long = f'question,date,answer\nHow many?,2025-02-03,"{"a" * 200_000}"\n'
+    assert len(given("a.csv", long)[0]["answer"]) == 200_000
+    usual = csv.field_size_limit(1000)
+    try:
+        with pytest.raises(ValueError, match="cannot be read as a CSV"):
+            given("a.csv", long)
+    finally:
+        csv.field_size_limit(usual)
 
 
 def test_a_file_of_any_shape_is_read_or_refused_in_words(given, tmp_path):

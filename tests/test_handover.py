@@ -293,8 +293,7 @@ def test_a_file_without_names_may_grow_at_the_top(desk, tmp_path):
     with pytest.raises(ValueError, match="Line 2: the date is empty"):
         tie.read(file)
     file.write_text("question,answer,date\nHow many?," + "x" * 200_000 + ",2026-01-06\n", encoding="utf-8")
-    with pytest.raises(ValueError, match="cannot be read"):
-        tie.read(file)
+    assert len(tie.read(file)) == 1, "one long answer does not hold the others back"
 
 
 def test_a_long_answer_can_still_be_taken_back(desk):
