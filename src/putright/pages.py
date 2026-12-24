@@ -665,6 +665,13 @@ class Amounts:
     def __str__(self) -> str:
         return f"amounts seen: {self.seen}, kept: {self.kept}"
 
+    def warning(self) -> str:
+        """For the person who set the page up. Nothing if every amount was kept."""
+        if not self.lost:
+            return ""
+        named = ", ".join(self.lost[:8]) + (f" and {len(self.lost) - 8} more" if len(self.lost) > 8 else "")
+        return f"{len(self.lost)} of the {self.seen} different amounts on the page {'stands' if len(self.lost) == 1 else 'stand'} in no statement: {named}. No answer can be checked against {'it' if len(self.lost) == 1 else 'them'}."
+
 
 def counted(text: str, folder: Path = Path()) -> Amounts:
     noted = {note: m[1].split(" | ") for note in (SEEN, CROSSED_OUT) if (m := re.search(rf"<!-- {note} (.*?) -->", text))}

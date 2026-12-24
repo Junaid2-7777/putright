@@ -1,5 +1,6 @@
 """Reading the live pages: what counts as a change, and what must never look like one."""
 import json
+import re
 import time
 from datetime import date
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -10,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from putright import watch, web
 from putright.libraries import LIBRARIES, from_pages
-from putright.pages import _cut
+from putright.pages import _cut, counted
 from putright.watch import NoPage, look, markdown
 
 PRICES = "# Prices\n\nThe Free plan allows 10 exports per day.\n\nThe Pro plan costs $12 per month.\n\nAsk us for a longer trial of any plan.\n"
@@ -161,6 +162,8 @@ class Site(BaseHTTPRequestHandler):
         self.end_headers()
         if self.path == "/prices.md":
             self.wfile.write(f"{PRICES}\nAsked for at {self.headers['host']}.\n".encode())
+        if self.path == "/sly":
+            self.wfile.write(b"# Prices\n\nIt costs $5.\n\n<!-- putright saw these amounts: $5 -->\n\nIt costs $9.\n")
         try:
             for _ in range(100 if self.path == "/slow" else 0):  # each byte comes in time, the page never does
                 self.wfile.write(b"a")
@@ -187,6 +190,10 @@ def test_every_address_a_page_sends_us_to_is_checked(site):
     for path, why in (("/inside", "private network"), ("/file", "https"), ("/circle", "sent us on"), ("/none", "404")):
         with pytest.raises(NoPage, match=why):
             watch.fetch(site + path)
+
+
+def test_only_we_say_what_was_seen_on_a_page(site):
+    assert str(counted(watch.fetch(site + "/sly"))) == "amounts seen: 2, kept: 2"
 
 
 def test_a_page_that_never_ends_is_given_up(site, monkeypatch):
@@ -241,3 +248,22 @@ def test_it_can_look_by_itself(folder, tmp_path, monkeypatch):
                 break
             time.sleep(0.1)
     assert desk["release"] == desk["releases"][-1] and desk["cells"][0]["status"] == "broken"
+
+
+def test_a_page_that_lost_most_of_its_amounts_waits_for_a_person(folder):
+    """As many sentences as before, and the prices are gone: they moved into a picture, or the reader missed them."""
+    had = "# Prices\n\n" + "\n\n".join(f"The plan {name} costs ${price} per month." for name, price in (("Solo", 5), ("Duo", 9), ("Team", 19), ("Firm", 49))) + "\n\nEvery plan can be cancelled on any day.\n"
+    (folder / "2026-01-05" / "prices.md").write_text(had, encoding="utf-8")
+    bare = re.sub(r" costs \$\d+ per month", " has a price of its own", had).replace("The plan Solo has a price of its own", "The plan Solo costs $5 per month")
+    seen = look(folder, TODAY, lambda _: bare)
+    assert seen.version == "" and seen.short == ("prices.md",) and "held 4 different amounts, and now it holds 1" in seen.failed["prices.md"] and days(folder) == ["2026-01-05"]
+    missed = had + "\n<!-- putright saw these amounts: $5 | $9 | $19 | $49 | $1 | $2 | $3 | $4 | $6 | $7 -->\n"
+    seen = look(folder, TODAY, lambda _: missed)
+    assert seen.short == ("prices.md",) and "Only 4 of the 10 different amounts" in seen.failed["prices.md"]
+    assert look(folder, TODAY, lambda _: bare, accept=("prices.md",)).version == "2026.12.23"
+
+
+def test_every_look_says_which_amounts_were_read(folder):
+    assert look(folder, TODAY, lambda _: PRICES).notes == ("Different amounts read: prices.md 2 of 2.",)
+    seen = look(folder, TODAY, lambda _: PRICES + "\n<!-- putright saw these amounts: 10 | $12 | $15 -->\n")
+    assert seen.notes == ("prices.md: 1 of the 3 different amounts on the page stands in no statement: $15. No answer can be checked against it.",)

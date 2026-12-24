@@ -13,7 +13,7 @@ SIGN = rf"(?<![A-Za-z{SIGNS}])(?:US|CA|AU|NZ|HK|SG|[ACRS])?[{SIGNS}]"  # US$ and
 CODES = "USD|EUR|GBP|INR|AUD|CAD|NZD|SGD|JPY|CHF|SEK|NOK|DKK|PLN|CZK|BRL|MXN|ZAR|AED"
 PRICE = rf"(?:{SIGN} ?|(?<![A-Za-z])(?:{CODES}|Rs\.?) ?){NUMBER}(?: ?(?:[kKMB]|million|billion)\b)?|(?<![\w.,]){NUMBER} ?(?:[{SIGNS[1:]}]|(?:{CODES}|dollars?|euros?|rupees?|cents?|zł|kr)\b)"
 MONEY = re.compile(PRICE)
-COUNT = re.compile(rf"(?<![\w.,/#:$-]){NUMBER}(?: ?(?:%|[KMGT]i?B\b))?(?![\w:]|[.,/-]\d)")  # a number that is no part of a name such as GPT-4 or v2.1
+COUNT = re.compile(rf"(?<![\w.,/#:$-]){NUMBER}(?: ?(?:%|[KMGT]i?B\b))?(?!\w|[:.,/-]\d)")  # a number that is no part of a name such as GPT-4 or v2.1
 LIMIT = re.compile(r"(?i)\b(?:unlimited|no limits?|free|(?:not )?included|custom(?: pric\w+)?|pay as you go)\b")
 YEAR = re.compile(r"(?:19|20)\d\d$")
 

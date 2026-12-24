@@ -19,12 +19,14 @@ from threading import Thread
 
 import httpx
 
-from .pages import Unreadable, _cut, _read, day_of, markdown, service
+from .amounts import amounts
+from .pages import CROSSED_OUT, SEEN, Amounts, Unreadable, _cut, _read, counted, day_of, markdown, service
 
 LARGEST, SECONDS, HOPS = 5_000_000, 30, 5  # what one page may take: bytes, time in all, and addresses it may send us on to
 NAT64 = ipaddress.ip_network("64:ff9b::/96")
 INSIDE = [ipaddress.ip_network(n) for n in ("168.63.129.16/32", "fec0::/10", "::/96")]  # Azure's own service, and two old kinds of private address that count as public
-LEAST_SHARE, LEAST_KEPT = 0.5, 0.1  # a page with fewer statements than half, or that keeps fewer than a tenth of the old ones, waits for a person
+LEAST_SHARE, LEAST_KEPT = 0.5, 0.1  # a page with fewer statements or amounts than half, or that keeps fewer than a tenth of the old ones, waits for a person
+FEW = 4  # with fewer amounts than this, half of them says nothing
 
 
 class TooShort(Exception):
@@ -42,6 +44,7 @@ class Look:
     new: int
     failed: dict[str, str]  # {file: why its page could not be read}
     short: tuple[str, ...] = ()  # those that came back much shorter, or with almost nothing they said before. A person may say that this is right
+    notes: tuple[str, ...] = ()  # what happened, in sentences for the log
 
 
 def fetch(url: str) -> str:
@@ -92,7 +95,8 @@ def _download(web: httpx.Client, address: str) -> str:
                 if time.monotonic() > until:
                     raise NoPage(f"The page took longer than {SECONDS} seconds.")
             text = body.decode(reply.encoding or "utf-8", errors="replace")
-            return markdown(text) if "html" in reply.headers.get("content-type", "") or re.match(r"\s*<(?:!doctype|html)", text, re.I) else text
+            web_page = "html" in reply.headers.get("content-type", "") or re.match(r"\s*<(?:!doctype|html)", text, re.I)
+            return markdown(text) if web_page else re.sub(rf"<!-- (?:{SEEN}|{CROSSED_OUT})", "<!-- ", text)  # only we may say what we saw
     raise NoPage(f"The page sent us on more than {HOPS} times.")
 
 
@@ -126,7 +130,7 @@ def look(folder: Path, today: date, get=fetch, again: bool = False, accept: tupl
     kept = new_folder if new_folder.is_dir() else old_folder  # what a look earlier today brought is not lost when a page is down now
     shutil.rmtree(draft, ignore_errors=True)
     shutil.copytree(old_folder, draft)
-    failed, short, stale = {}, [], []
+    failed, short, stale, counts = {}, [], [], {}
     try:
         for file in draft.glob("*.md"):
             if file.name not in sources:  # nobody reads it any more, so nobody can say how it stands today
@@ -143,11 +147,10 @@ def look(folder: Path, today: date, get=fetch, again: bool = False, accept: tupl
                 _read.cache_clear()
                 if not (has := _said(draft / name)):
                     raise NoPage("The page came back with nothing on it.")
-                shorter, other = len(has) < len(had) * LEAST_SHARE, len(had) >= 3 and len(has & had) < len(had) * LEAST_KEPT
-                if (shorter or other) and name not in accept:
+                counts[name] = counted(text, draft)
+                if (odd := _odd(had, has, counts[name])) and name not in accept:
                     short.append(name)
-                    what = f"with {len(has)} statements where it had {len(had)}" if shorter else f"with {len(has & had)} of the {len(had)} statements it had"
-                    raise TooShort(f"The page came back {what}. That can be a fault, so a person has to say that it is right.")
+                    raise TooShort(f"{odd} That can be a fault, so a person has to say that it is right.")
             except (NoPage, TooShort, Unreadable) as problem:
                 failed[name] = str(problem)
                 if last := next((f for f in (kept / name, old_folder / name) if f.exists()), None):
@@ -159,16 +162,36 @@ def look(folder: Path, today: date, get=fetch, again: bool = False, accept: tupl
         new = {(s.under, s.text) for s in _read(draft)}
         if stale and old != new:  # what we have of these is of an older day
             if short:
-                return Look("", len(old - new), len(new - old), failed, tuple(short))
+                return Look("", len(old - new), len(new - old), failed, tuple(short), _told(counts))
             raise NoPage("The live pages have changed, but no new version was kept, because a version holds the pages of one day. " + " ".join(f"{name} could not be read. {failed[name]}" for name in stale) + " Take a page that is gone for good out of service.json.")
         shutil.rmtree(new_folder, ignore_errors=True)  # there is one only if it is made anew
         if old == new:
-            return Look("", 0, 0, failed, tuple(short))
+            return Look("", 0, 0, failed, tuple(short), _told(counts))
         draft.rename(new_folder)
-        return Look(list(service(folder)["releases"])[-1], len(old - new), len(new - old), failed, tuple(short))
+        return Look(list(service(folder)["releases"])[-1], len(old - new), len(new - old), failed, tuple(short), _told(counts))
     finally:
         shutil.rmtree(draft, ignore_errors=True)
         _read.cache_clear()
+
+
+def _odd(had: set[str], has: set[str], count: Amounts) -> str:
+    """What is strange about a page, compared with its last copy, or nothing."""
+    if len(has) < len(had) * LEAST_SHARE:
+        return f"The page had {len(had)} statements, and now it has {len(has)}."
+    if len(had) >= 3 and len(has & had) < len(had) * LEAST_KEPT:
+        return f"The page came back with {len(has & had)} of the {len(had)} statements it had."
+    before, now = len(amounts(had)), len(amounts(has))
+    if before >= FEW and now < before * LEAST_SHARE:
+        return f"The page held {before} different amounts, and now it holds {now}."
+    if count.seen >= FEW and count.kept < count.seen * LEAST_SHARE:
+        return f"Only {count.kept} of the {count.seen} different amounts on the page could be read."
+    return ""
+
+
+def _told(counts: dict[str, Amounts]) -> tuple[str, ...]:
+    """Whether each page was read whole. A price that the reader lost would look like a price that is not there."""
+    whole = [f"{name} {c.kept} of {c.seen}" for name, c in counts.items() if not c.lost]
+    return (*([f"Different amounts read: {', '.join(whole)}."] if whole else []), *(f"{name}: {warning}" for name, c in counts.items() if (warning := c.warning())))
 
 
 def _said(file: Path) -> set[str]:

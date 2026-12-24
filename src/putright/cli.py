@@ -117,7 +117,7 @@ def main() -> None:
             about = asyncio.run(new_service(args.folder, args.name, args.url, today()))
         except NoPage as why:
             raise SystemExit(str(why)) from why
-        print(f"Read {about['lines']} statements from {len(about['sources'])} pages.")
+        print(*about["read"].values(), "Compare these lines with the pages. If one of them was not read well, remove the folder and give another address.", sep="\n\n")
         if about["proposed"]:
             print("A model proposed these words, and the ones that are not on the pages were removed. Read them once: the gate uses them to tell plans and limits apart.")
             print(json.dumps(about["words"], indent=1, ensure_ascii=False))

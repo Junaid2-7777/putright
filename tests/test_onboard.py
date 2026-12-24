@@ -59,3 +59,17 @@ def test_a_page_that_cannot_be_read_leaves_no_folder(monkeypatch, tmp_path):
     with pytest.raises(NoPage, match="there already"):
         asyncio.run(new_service(tmp_path / "x", "X", ["https://example.com/prices"], TODAY, lambda _: PAGE))
     assert (tmp_path / "x").exists()
+
+
+def test_a_new_service_shows_what_was_read_and_what_was_lost(monkeypatch, tmp_path):
+    """The person who sets it up is the only one who can say whether this is the page."""
+    async def nothing(*_):
+        return None
+
+    monkeypatch.setattr(onboard, "_ask", nothing)
+    pages = {"https://example.com/prices": PAGE, "https://example.com/about": "# About\n\nWe make a small tool for everybody.\n", "https://example.com/odd": "# Odd\n\nThe Free plan allows 10 exports.\n\n<!-- putright saw these amounts: 10 | $7 | $9 -->\n"}
+    about = asyncio.run(new_service(tmp_path / "x", "X", list(pages), TODAY, pages.get))
+    prices, tool, odd = map(str, about["read"].values())
+    assert "prices.md, from https://example.com/prices" in prices and "statements: 2, amounts seen: 3, kept: 3" in prices and "The Free plan allows 10 exports per day." in prices and "Warning" not in prices
+    assert "There is no number on this page." in tool
+    assert "amounts seen: 3, kept: 1" in odd and "2 of the 3 different amounts on the page stand in no statement: $7, $9." in odd

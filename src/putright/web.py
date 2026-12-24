@@ -604,6 +604,8 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
         gone_versions()
         if seen.version:
             store.event("looked", f"The live pages have changed: {seen.gone} statements are gone, {seen.new} are new.")
+        for note in seen.notes:
+            store.event("looked", note)
         for name, why in seen.failed.items():
             store.event("error", f"The last copy of {name} is kept. {why}")
         return vars(seen)
