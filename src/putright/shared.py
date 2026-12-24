@@ -61,9 +61,16 @@ class Shared:
         self.tasks: set[asyncio.Task] = set()
         self.reporting: set[str] = set()  # answers a person reported and we are testing now
         self.unreadable: set[str] = set()  # past answers for which the model gave no reply. They wait for "Carry on" or a restart
+        self.unreadable_pages = 0  # how many live pages the last look could not read
         # People who are waiting on the page never queue behind a long run of repairs.
         self.repairing, self.visiting = asyncio.Semaphore(3), asyncio.Semaphore(2)
         self.where_to_read = lru_cache(maxsize=8)(lambda version: addresses(self.about.pages, version) if self.about.pages else {})
+
+    def why_empty(self) -> str:
+        """Why a desk that should show a bot's public history shows nothing. The texts belong to the people who wrote them, so they do not come with the code."""
+        if self.recorded or not self.about.history or not self.store.get("without_history") or self.store.one("select 1 from answers"):
+            return ""
+        return f"The public answers about {self.about.name} do not come with the code. data/ holds their links, dates and imports, without the texts. scripts/import_history.py fetches the texts with your own GitHub account. After that, start with a new ledger."
 
     def _key(self, name: str, setting: str) -> str:
         """Kept, so the links stay the same after a restart."""
@@ -100,6 +107,10 @@ class Shared:
     def bot(self, request: Request) -> None:
         if not self.is_bot(request):
             raise HTTPException(403, "This address is for your bot. Send its key in the header x-bot-key.")
+
+    def bot_or_desk(self, request: Request) -> None:
+        if not self.is_bot(request) and not self.holds_key(request):
+            raise HTTPException(403, "This address is for your bot or your helpdesk. Send the key in the header x-bot-key.")
 
     def live_run(self) -> None:
         if self.recorded:
@@ -139,15 +150,16 @@ class Shared:
     def one_repair(self, repair_id: int) -> dict | None:
         return self.store.one("select r.*, a.source, a.release as now_on, a.original_body is not null as mended from repairs r join answers a on a.id=r.answer where r.id=?", repair_id)
 
-    def too_late(self, repair: dict) -> str:
-        """Why a waiting repair can neither be approved nor tried again, or nothing."""
+    def too_late(self, repair: dict, release: str = "") -> str:
+        """Why a waiting repair can neither be approved nor tried again, or nothing. release: the one in use, for whoever asks about thousands."""
+        release = release or self.store.get("release")
         if repair["approval"] == OVERTAKEN:
-            newer = self.in_name(self.store.get("release"))
+            newer = self.in_name(release)
             return f"{newer[0].upper()}{newer[1:]} came before anybody decided on this one."
         if repair["approval"] != "waiting":
             return ""
-        if self.about.pages and repair["after_release"] != self.store.get("release"):
-            return f"This is about {self.in_name(repair['after_release'])}, and the desk works with {self.in_name(self.store.get('release'))}."
+        if self.about.pages and repair["after_release"] != release:
+            return f"This is about {self.in_name(repair['after_release'])}, and the desk works with {self.in_name(release)}."
         return overtaken(repair)
 
     def coming(self) -> str:
@@ -182,8 +194,8 @@ class Shared:
         found = self.store.rows("""select (select verdict from results t where t.answer=r.answer and t.release=r.after_release order by t.id desc limit 1) as verdict, json_extract(a.check_data, '$.standing') as standing, json_extract(r.proof, '$.still_true') as still_true, coalesce(json_extract(r.proof, '$.changed'), '') as changed,
           r.id,coalesce(r.same_as, r.id) as same_as,r.answer,r.method,r.status,r.action,r.action_reason,r.approval,r.decided_by,r.reason,r.after_release,a.person,a.source,a.answered,substr(a.question,1,140) as question,a.release as now_on,a.original_body is not null as mended, d.seen, case when d.send then d.sent end as sent, d.collected
           from repairs r join answers a on a.id=r.answer left join deliveries d on d.repair=r.id where r.after_release=? or r.method='none'
-          or r.approval='waiting' and (r.status in ('repaired','taken back') or r.after_release=(select release from results t where t.answer=r.answer order by t.id desc limit 1)) order by a.source desc, r.id""", self.store.get("release"))  # fmt: skip
-        return [r | {"blocked": self.too_late(r)} for r in found]
+          or r.approval='waiting' and (r.status in ('repaired','taken back') or r.after_release=(select release from results t where t.answer=r.answer order by t.id desc limit 1)) order by a.source desc, r.id""", release := self.store.get("release"))  # fmt: skip
+        return [r | {"blocked": self.too_late(r, release)} for r in found]
 
     def one_of_each(self, repairs: list[dict]) -> tuple[list[dict], dict[str, str]]:
         """Of a repair and its twins, one that somebody will hear about, with the number of answers and people it stands for and of letters that go out,
