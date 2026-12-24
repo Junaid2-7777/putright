@@ -10,7 +10,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import make_table  # noqa: E402
 
 # Numbers in README.md that were right before 25 December 2026 and are not any more. The README is being written anew. Whoever does it empties this list
-KNOWN_OLD = ("90 of 91", "73 of 78", "162 of 171", "86 of 91", "87 of 94", "235 of 249", "87", "30")
+KNOWN_OLD = ("90 of 91", "73 of 78", "162 of 171", "87 of 94", "235 of 249", "87", "30")
 
 
 @pytest.fixture(scope="module")

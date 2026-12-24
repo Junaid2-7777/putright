@@ -412,6 +412,15 @@
    ]
   },
   {
+   "name": "refused_calls_that_were_wrong_before_too",
+   "value": "86 of 91",
+   "file": "evidence/calls-compared.json",
+   "field": "the calls under answers_already_wrong_before, of calls_refused, all libraries",
+   "said": [
+    "at a missing package\\. #, in \\d+ answers"
+   ]
+  },
+  {
    "name": "bad_code_refused",
    "value": "95 of 103",
    "file": "evidence/gate-attacks-after-review.json",
