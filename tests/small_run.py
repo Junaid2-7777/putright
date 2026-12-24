@@ -1,6 +1,6 @@
 """A small recording for the tests: scripts/make_demo.py with nine of its 24 answers, and with a stand-in for the models and for Future AGI. The program, its gate and the pages are the real ones.
 
-  python tests/small_run.py FOLDER     writes demo.db, demo-traces.jsonl, demo-prepared.json and log.txt into it
+  python tests/small_run.py FOLDER > log.txt     writes demo.db, demo-traces.jsonl and demo-prepared.json into it. Two tests also read what it prints, as log.txt in the same folder
 
 It runs in a process of its own, because tracing can be turned on only once in each. The provider breaks down on the third day, and the script is started again, as it would be after a real failure.
 """
