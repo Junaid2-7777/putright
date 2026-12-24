@@ -982,7 +982,8 @@ def _disagrees(x: Amount, piece: Cell, named: set[str]) -> bool:
     if not (x.whose & piece.about or not x.whose and not piece.about):
         return False
     mine = next((half for half in _halves(x.cell) if x.claim.value in _figures(half)), x.cell)
-    return any(gives(x.claim, x.clause, c) is False and _one_topic(replace(x, cell=mine), c) and not named & (set(VALUE.findall(c.text)) - set(VALUE.findall(mine.text))) for c in _halves(piece))
+    another_offer = lambda c: x.claim.unit in MONEY.values() and rates(mine.text) and rates(c.text) and not rates(mine.text) & rates(c.text)  # "$29 per month" and "$290 per year": who pays for a year pays less  # noqa: E731
+    return any(gives(x.claim, x.clause, c) is False and not another_offer(c) and _one_topic(replace(x, cell=mine), c) and not named & (set(VALUE.findall(c.text)) - set(VALUE.findall(mine.text))) for c in _halves(piece))
 
 
 def rival(answer: str, given: list[str], every: list[str], question: str = "", names: Names | None = None, pages: list[str] = ()) -> list[int]:

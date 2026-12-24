@@ -85,6 +85,13 @@ def test_a_sentence_with_two_figures_hides_no_dispute(answer, line, other):
     assert found(other, "Pricing", answer, line)
 
 
+def test_the_price_for_a_year_does_not_dispute_the_one_for_a_month():
+    """Who pays for a year pays less with most services, so $90 a year beside $9 a month held every answer on prices back."""
+    month = "Docker Pro costs $9 per month."
+    assert not found("Docker Pro costs $90 per year.", "Billing", month, month) and not found("Plan: Pro. Price per year: $90.", "Billing", month, "Docker Pro costs $9 per month and allows 5 seats.")
+    assert found("Docker Pro costs $90 per month.", "Billing", month, month) and found("Docker Pro costs $90.", "Billing", month, month)
+
+
 MACHINE = "Machine: {}. RAM: {} GB. Price: ${} per month."
 
 
