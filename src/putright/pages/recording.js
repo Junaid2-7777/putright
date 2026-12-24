@@ -123,7 +123,7 @@ document.addEventListener('click', async event => {
   if (!event.target.closest?.('a[href="/api/outbox.csv"]')) return
   event.preventDefault()
   const all = await file('desk.json'); recall(all)
-  const rows = all.order.flatMap(id => told(all.states[id][state(id)], id, number(all, id)).file).sort((a, b) => a.number - b.number), heads = ['number', 'person', 'question', 'message', 'approved', 'repair', 'collected', 'send', 'kind', 'old_answer', 'new_answer', 'part', 'lines', 'page', 'release']
+  const rows = all.order.flatMap(id => told(all.states[id][state(id)], id, number(all, id)).file).sort((a, b) => a.number - b.number), heads = ['number', 'person', 'question', 'message', 'approved', 'repair', 'collected', 'send', 'kind', 'old_answer', 'new_answer', 'part', 'lines', 'page', 'release', 'sent_by']
   const cell = text => /[",\n]/.test(text = String(text ?? '')) ? `"${text.replaceAll('"', '""')}"` : text
   for (const row of rows) collected[row.repair] ||= new Date().toISOString()
   keep(all)

@@ -1,0 +1,71 @@
+"""Everything about one person is deleted from a ledger, because they asked for it. What cannot be reached from here is named."""
+from __future__ import annotations
+
+import hashlib
+import json
+import secrets
+from pathlib import Path
+
+from .store import Store, today
+
+ELSEWHERE = """Not deleted, because it is not on this ledger:
+  the file you loaded with --answers, and what your bot or your helpdesk keeps
+  what your model provider, Future AGI's dashboard and TrajectDB hold of earlier runs. E-mail addresses, phone numbers and order numbers were hidden there, and the other words of a question were not"""
+
+
+def _mark(store: Store, person: str) -> str:
+    """Kept in place of the name, so that the same file does not bring this person back. Nobody can read the name out of it without this ledger."""
+    if (salt := store.get("forget_salt")) is None:
+        store.put("forget_salt", salt := secrets.token_hex(16))
+    return f"forgotten {hashlib.sha256(f'{salt} {person}'.encode()).hexdigest()}"
+
+
+def was_forgotten(store: Store, person: str, day: str) -> bool:
+    """Was this answer given before the person asked to be forgotten? What they ask later is new."""
+    return bool(store.one("select 1 from settings where key like 'forgotten %'")) and day <= (store.get(_mark(store, person)) or "")
+
+
+def answers_of(store: Store, person: str) -> list[str]:
+    return [r["id"] for r in store.rows("select id from answers where person=? union select id from questions where person=?", person, person)]
+
+
+def forget(store: Store, person: str) -> dict[str, int]:
+    """How many rows went from each table. All of it happens, or nothing."""
+    theirs, mark, gone = answers_of(store, person), _mark(store, person), {}
+    if not theirs:
+        return {}
+    with store.lock, store.db as db:
+        db.execute("create temp table if not exists leaving(id text primary key)")
+        db.execute("delete from leaving")
+        db.executemany("insert into leaving values(?)", [(i,) for i in theirs])
+        repairs = [r["id"] for r in db.execute("select id from repairs where answer in (select id from leaving)")]
+        for repair in repairs:  # others who got the same answer keep their repair, and the first of them speaks for the rest now
+            if left := db.execute("select min(id) as id from repairs where same_as=? and answer not in (select id from leaving)", (repair,)).fetchone()["id"]:
+                db.execute("update repairs set same_as=? where same_as=?", (left, repair))
+                db.execute("update repairs set same_as=null where id=?", (left,))
+            for table in ("before_approval", "deliveries"):
+                gone[table] = gone.get(table, 0) + db.execute(f"delete from {table} where repair=?", (repair,)).rowcount
+        db.executemany("delete from settings where key=?", [(f"again {r}",) for r in repairs] + [(f"report {i}",) for i in theirs])
+        db.execute("update answers set check_data=json_remove(check_data, '$.read_with') where json_extract(check_data, '$.read_with') in (select id from leaving)")
+        db.execute("""update before_approval set kept=json_set(kept, '$.answer.check_data', json_remove(json_extract(kept, '$.answer.check_data'), '$.read_with'))
+          where json_extract(json_extract(kept, '$.answer.check_data'), '$.read_with') in (select id from leaving)""")
+        gone["questions"] = db.execute("delete from questions where id in (select id from leaving) or answer in (select id from leaving)").rowcount
+        for table in ("repairs", "results", "lessons", "readings", "events"):
+            gone[table] = db.execute(f"delete from {table} where answer in (select id from leaving)").rowcount
+        gone["answers"] = db.execute("delete from answers where id in (select id from leaving)").rowcount
+        db.execute("insert into settings values(?,?) on conflict(key) do update set value=excluded.value", (mark, today().isoformat()))
+    store.db.execute("vacuum")  # else the words stay readable in the empty parts of the file
+    return {table: count for table, count in gone.items() if count}
+
+
+def forget_runs(traces: Path, answers: list[str]) -> int:
+    """The agent runs about these answers, in the trace file on this computer. Returns how many steps went."""
+    if not traces.exists() or not answers:
+        return 0
+    lines = [line for line in traces.read_text(encoding="utf-8").splitlines(keepends=True) if line.strip()]
+    steps, theirs = [json.loads(line) for line in lines], set(answers)
+    runs = {s["context"]["trace_id"] for s in steps if s.get("attributes", {}).get("session.id") in theirs}
+    kept = [line for line, s in zip(lines, steps, strict=True) if s["context"]["trace_id"] not in runs]
+    if len(kept) < len(lines):
+        traces.write_text("".join(kept), encoding="utf-8", newline="\n")
+    return len(lines) - len(kept)

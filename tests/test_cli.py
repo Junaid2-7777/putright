@@ -56,7 +56,7 @@ def test_nothing_the_shell_holds_for_openai_goes_to_another_provider(monkeypatch
 
 def test_every_library_gets_a_ledger_of_its_own(putright, monkeypatch):
     opened = []
-    monkeypatch.setattr(web, "create", lambda db, **more: opened.append((db, more["library"])) or type("App", (), {"state": type("S", (), {"desk_key": "k", "bot_key": "b"})})())
+    monkeypatch.setattr(web, "create", lambda db, **more: opened.append((db, more["library"])) or type("App", (), {"state": type("S", (), {"desk_key": "k", "bot_key": "b", "why_empty": ""})})())
     for name in ("docker-hub", "llama-index"):
         putright("serve", "--library", name, "--port", a_port())
     putright("serve", "--db", "mine.db", "--port", a_port())

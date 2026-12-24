@@ -23,7 +23,9 @@ from .store import Store
 from .tie import read
 from .tracing import TRACES
 from .tracing import start as start_tracing
-from .work import ask_again, carry_on, gone_versions, keep_looking, read_new_ones
+from .webhook import address as webhook
+from .webhook import keep_telling
+from .work import ask_again, carry_on, gone_versions, keep_looking, name_a_missing_key, read_new_ones
 
 PAGES = Path(__file__).parent / "pages"
 TOP = '<header class="top"><a href="/" aria-label="Putright, first page"><img src="/pages/marks/logo.svg" alt="Putright" width="126" height="40"></a><nav aria-label="Pages">{nav}</nav></header>'
@@ -43,7 +45,7 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
     """open_desk: anyone may look at the desk, for a public demonstration. Deciding still needs the key.
     recorded: a run that is over. Its corrections can be approved and read, and nothing that would ask a model can be started.
     begin: the version a new ledger stands on. Without it, that is the newest one of a page and the first one of a library: see first_version()."""
-    store = open_ledger(db, library)
+    store, to_tell = open_ledger(db, library), "" if recorded else webhook()
 
     @asynccontextmanager
     async def life(_: FastAPI):
@@ -51,18 +53,22 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
             yield
             return
         store.event("tracing", f"Traces go to {start_tracing()}.")
+        name_a_missing_key(here)
         gone_versions(here)
         carry_on(here)
         ask_again(here)
         read_new_ones(here)  # nothing happens if a re-test is being carried on. It is followed by this anyway
         if look_every and here.about.live:
             here.background(keep_looking(here, look_every))
+        if to_tell:
+            here.background(keep_telling(here, to_tell))
         yield
 
     app = FastAPI(title="Putright", docs_url=None, redoc_url=None, openapi_url=None, lifespan=life)
     here = Shared(app, store, library, traces, open_desk, recorded)
     app.state.store, app.state.desk_key, app.state.bot_key = store, here.desk_key, here.bot_key
     load_history(here, history, begin)
+    app.state.why_empty = here.why_empty()
     if answers:
         load_file(here, answers)
     guard(here)
@@ -107,6 +113,9 @@ def load_history(here: Shared, history: bool, begin: str = "") -> None:
         threads = [t for name in years for t in json.loads((ROOT / ".cache" / f"{name}.json").read_text(encoding="utf-8"))]
         count = import_threads(store, rows, threads, start, date.fromisoformat(releases[start]))
         store.event("imported", f"Loaded {count} past answers from the bot's public history.")
+    elif history and here.about.history:
+        store.put("without_history", "yes")
+        store.event("imported", here.why_empty())
     store.put("release", start)  # last, so a first start that was cut short begins again
 
 
@@ -139,6 +148,12 @@ def guard(here: Shared) -> None:
 
 def show_pages(here: Shared) -> None:
     app, recorded = here.app, here.recorded
+
+    @app.get("/health")
+    def health() -> dict:
+        """For whatever watches over this program: it answers, and its ledger can be read. Nothing else is said, because anybody may ask."""
+        here.store.one("select 1 from settings")
+        return {"ok": True}
 
     def page(name: str, request: Request, status: int = 200) -> HTMLResponse:
         """Every page has the same top and the same foot. The desk is only listed for people it opens for."""

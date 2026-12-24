@@ -26,14 +26,24 @@ def replace(question: str, old: str, new: str) -> None:
             answers[asked] = new
 
 
+def mine(number: int, sent: bool = True) -> bool:
+    """Ask for a letter just before sending it. If your helpdesk has sent it already, the answer is no, and nobody gets it twice. sent=False gives it back."""
+    reply = putright.post("/api/sent", json={"numbers": [number], "channel": "bot", "sent": sent}).raise_for_status()
+    return number in reply.json()["yours"]
+
+
 def collect(send, saved: Path) -> None:
     """Call this every few minutes. send(person, message) is how your bot writes to somebody. saved is a small file with the number of the last one done,
     written after each of them. If send() fails in the middle, the next call goes on from there and nobody before it is written to twice."""
     after = int(saved.read_text()) if saved.exists() else 0
     for change in putright.get("/api/corrections", params={"after": after}).raise_for_status().json():
         replace(change["question"], change["old_answer"], change["new_answer"])
-        if change["send"]:  # most changes are for the bot alone
-            send(change["person"], change["message"])
+        if change["send"] and mine(change["number"]):  # most changes are for the bot alone
+            try:
+                send(change["person"], change["message"])
+            except Exception:
+                mine(change["number"], sent=False)
+                raise
         saved.write_text(str(change["number"]))
 
 

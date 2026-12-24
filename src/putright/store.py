@@ -41,7 +41,7 @@ create table if not exists results(
   id integer primary key, answer text not null references answers(id), release text not null, verdict text not null, detail text not null, at text not null);
 create table if not exists repairs({REPAIRS});
 create table if not exists deliveries(
-  id integer primary key, repair integer not null unique references repairs(id), person text not null, message text not null, sent text not null, seen text, reply text, collected text, send integer not null default 1);
+  id integer primary key, repair integer not null unique references repairs(id), person text not null, message text not null, sent text not null, seen text, reply text, collected text, send integer not null default 1, sent_by text not null default '');
 create table if not exists events(id integer primary key, at text not null, kind text not null, answer text, text text not null, by text not null default '');
 create table if not exists settings(key text primary key, value text not null);
 create table if not exists questions(
@@ -120,6 +120,8 @@ class Store:
             self.db.execute("alter table events add column by text not null default ''")
         if "decided_by" not in {c["name"] for c in self.db.execute("pragma table_info(repairs)")}:
             self.db.execute("alter table repairs add column decided_by text not null default ''")
+        if "sent_by" not in {c["name"] for c in self.db.execute("pragma table_info(deliveries)")}:
+            self.db.execute("alter table deliveries add column sent_by text not null default ''")
         self.db.executescript(INDEXES)  # after the columns of an old ledger are there
         if "send" not in {c["name"] for c in self.db.execute("pragma table_info(deliveries)")}:
             with self.db:
@@ -275,7 +277,7 @@ class Store:
         """Approved changes for people this program has no page for, as long as they hold. One that a later page broke waits for the next decision, and one that was replaced or taken back is gone.
         collected: when the bot or the file first took it along. None if neither did yet. confirmed: also list answers that were only confirmed, which changes nothing for the bot.
         holds: what the caller knows about versions that were not tested yet. Its reply stands in the row."""
-        rows, here = self.rows("""select d.id as number, d.person, d.send, a.question, d.message, d.sent as approved, r.id as repair, case d.collected when '' then 'unknown' else d.collected end as collected,
+        rows, here = self.rows("""select d.id as number, d.person, d.send, d.sent_by, a.question, d.message, d.sent as approved, r.id as repair, case d.collected when '' then 'unknown' else d.collected end as collected,
           r.answer, r.status, r.code, r.proof, r.after_release, a.check_data, coalesce(a.original_body, a.body) as first from deliveries d join repairs r on r.id=d.repair join answers a on a.id=r.answer
           where a.source='file' and a.status not in ('broken', 'already broken') order by d.id"""), self.get("release")  # fmt: skip
         out: list[dict] = []
@@ -305,6 +307,22 @@ class Store:
             rows = [row for row in self.outbox(confirmed, holds) if row["holds"] and row["number"] > after]
             self.db.executemany("update deliveries set collected=? where id=? and coalesce(collected, '')=''", [(now(), row["number"]) for row in rows])
         return [{k: row[k] for k in taken.COLUMNS} for row in rows]
+
+    def claim(self, numbers: list[int], channel: str, sent: bool = True) -> tuple[list[int], list[dict]]:
+        """A channel takes letters before it sends them, and the first one gets them. Returns those that are its own now, and those that another channel has. sent=False gives them back, because sending failed."""
+        yours, others = [], []
+        with self.lock, self.db:
+            for number in numbers:
+                row = self.db.execute("select d.sent_by from deliveries d join repairs r on r.id=d.repair join answers a on a.id=r.answer where d.id=? and d.send=1 and a.source='file'", (number,)).fetchone()
+                if row is None:
+                    continue
+                if row["sent_by"] not in ("", channel):
+                    others.append({"number": number, "sent_by": row["sent_by"]})
+                    continue
+                self.db.execute("update deliveries set sent_by=? where id=?", (channel if sent else "", number))
+                if sent:
+                    yours.append(number)
+        return yours, others
 
     def reply(self, question: str, text: str, kind: str, check: dict, version: str, by: str = "") -> bool:
         """A person answers a question that the program left open. From then on it is an answer like any other, and it is watched."""

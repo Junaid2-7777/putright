@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import date as day_type
 from datetime import timedelta
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -25,6 +26,12 @@ class Given(BaseModel):
 class Complaint(BaseModel):
     number: int = Field(ge=1, le=2**53)
     note: Text = Field(min_length=3, max_length=1000)
+
+
+class Sent(BaseModel):
+    numbers: list[Annotated[int, Field(ge=1, le=2**53)]] = Field(min_length=1, max_length=1000)
+    channel: Text = Field(min_length=1, max_length=40, pattern=r"\S")  # what sends them, such as "chat" or "helpdesk"
+    sent: bool = True
 
 
 def routes(here: Shared) -> APIRouter:
@@ -55,6 +62,13 @@ def routes(here: Shared) -> APIRouter:
         """Approved changes that still hold, oldest first. Ask again with the last number seen. Those with send go to the person. All of them say what the bot should answer from now on.
         confirmed: also those answers that were tested and stay as they are."""
         return store.hand_out(after, confirmed, here.newest_says_so)
+
+    @api.post("/api/sent", dependencies=[Depends(here.bot_or_desk), Depends(here.live_run)])
+    def take_letters(body: Sent) -> dict:
+        """Ask for letters just before sending them. "yours" are the numbers this channel may send. "others" went to somebody already, through another channel.
+        From then on /api/corrections and the file for the helpdesk say send: false for them, and sent_by says who has them. sent: false gives a letter back that could not be sent."""
+        yours, others = store.claim(body.numbers, body.channel.strip(), body.sent)
+        return {"yours": yours, "others": others}
 
     @api.post("/api/objections", dependencies=[Depends(here.bot), Depends(here.live_run)])
     def object_to(body: Complaint) -> dict:

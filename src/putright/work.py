@@ -170,6 +170,7 @@ def carry_on(here: Shared) -> None:
         take_up(here)
 
 
+NO_KEY = "No model key is set. No question can be answered, no past answer read and nothing repaired by the agent until ADAPTION_API_KEY is in .env."
 TRY_AGAIN = ("no model", "unchecked", "lab", "error")  # questions that are open only because something of ours was down
 
 
@@ -263,6 +264,10 @@ async def look_now(here: Shared, accept: tuple[str, ...] = ()) -> dict:
     try:
         unused = list(releases)[-1] not in (store.get("release"), store.get("retesting"))
         seen = await asyncio.to_thread(look, folder, today(), again=unused, accept=accept)
+        here.unreadable_pages = len(seen.failed)
+    except NoPage:
+        here.unreadable_pages = max(1, here.unreadable_pages)  # none could be read, or the ones that could make no new version
+        raise
     finally:
         work["looking"] = False
     now_there = service(folder)["releases"]
@@ -282,6 +287,12 @@ def gone_versions(here: Shared) -> None:
     for row in here.store.rows("select distinct release from answers"):
         if row["release"] not in here.releases:
             here.store.write("update answers set release=? where release=?", list(here.releases)[-1], row["release"])
+
+
+def name_a_missing_key(here: Shared) -> None:
+    """Said at every start, because the desk looks healthy otherwise and nothing is ever repaired."""
+    if not here.recorded and not os.getenv("ADAPTION_API_KEY"):
+        here.store.event("error", NO_KEY)
 
 
 async def keep_looking(here: Shared, every_hours: float) -> None:

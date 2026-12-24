@@ -504,10 +504,11 @@ def test_the_example_bot_works(desk, monkeypatch, tmp_path):
 
 
 def test_the_example_bot_goes_on_after_a_failed_send(monkeypatch, tmp_path):
-    bot, sent = example_bot(), []
+    bot, sent, claims = example_bot(), [], []
     waiting = [{"number": n, "person": f"p{n}", "message": "New numbers.", "send": True, "question": "?", "old_answer": "a", "new_answer": "b"} for n in (1, 2, 3)]
     reply = lambda url, params: httpx.Response(200, json=[c for c in waiting if c["number"] > params["after"]], request=httpx.Request("GET", "http://putright" + url))  # noqa: E731
-    monkeypatch.setattr(bot, "putright", type("Client", (), {"get": staticmethod(reply)}))
+    claimed = lambda url, json: (claims.append((*json["numbers"], json["sent"])), httpx.Response(200, json={"yours": json["numbers"], "others": []}, request=httpx.Request("POST", "http://putright" + url)))[1]  # noqa: E731
+    monkeypatch.setattr(bot, "putright", type("Client", (), {"get": staticmethod(reply), "post": staticmethod(claimed)}))
 
     def send(person, _):
         if person == "p2" and len(sent) == 1:
@@ -519,6 +520,7 @@ def test_the_example_bot_goes_on_after_a_failed_send(monkeypatch, tmp_path):
         bot.collect(send, tmp_path / "sent.txt")
     bot.collect(send, tmp_path / "sent.txt")
     assert sent == ["p1", "failed", "p2", "p3"], "nobody is written to twice"
+    assert claims == [(1, True), (2, True), (2, False), (2, True), (3, True)], "a letter that failed is given back"
 
 
 def test_a_hand_over_with_odd_input(desk):

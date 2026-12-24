@@ -18,6 +18,7 @@ from .calls import calls, compare, verdicts
 from .decide import QUIET, TELL, Decision, decide
 from .fact_gate import too_early
 from .facts import correct, in_words
+from .forget import was_forgotten
 from .lab import Lab, LabDown, LabError
 from .lessons import alike_questions, closest, for_the_agent
 from .message import around, moved, rewritten, withdrawn
@@ -200,6 +201,9 @@ def hand_over(store: Store, rows: list[dict], releases: dict[str, str], roots: t
     if (salt := store.get("salt")) is None:  # without it, anyone who may look at the desk could try names until the number of an answer comes out
         store.put("salt", salt := "" if store.one("select 1 from answers where source='file'") else secrets.token_hex(16))
     for row in rows:
+        if was_forgotten(store, row["person"], row["date"]):
+            counts["forgotten"] = counts.get("forgotten", 0) + 1
+            continue
         key = "past-" + hashlib.sha256("\0".join([*(row[k] for k in ("person", "date", "question", "answer")), *([salt] if salt else [])]).encode()).hexdigest()[:12]
         found = answer_imports(row["answer"], roots) if roots else []
         if kept := store.one("select thread_open, open_known from answers where id=?", key):

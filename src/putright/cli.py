@@ -1,4 +1,4 @@
-"""putright demo | serve | new | replay | runs"""
+"""putright demo | serve | new | forget | replay | runs"""
 from __future__ import annotations
 
 import argparse
@@ -12,11 +12,13 @@ import sys
 import webbrowser
 from pathlib import Path
 
+from .alone import alone
 from .lab import Lab, LabDown, LabError
 from .libraries import LIBRARIES, from_pages
 from .replay import load, replay
 
 ROOT = Path(__file__).resolve().parents[2]
+TABLES = {"results": "test results", "events": "lines of the log", "deliveries": "letters", "before_approval": "earlier texts", "lessons": "things learned from the desk"}
 IMPORT_ROOTS = {"llama-index": "llama_index", "llama-index-core": "llama_index.core"}
 
 
@@ -57,6 +59,15 @@ def run(app, host: str, port: int, say: str, show: str = "") -> None:
         raise SystemExit(3)
 
 
+def serve(args: argparse.Namespace, create) -> None:
+    app = create(args.db, history=not args.no_history, library=args.library, answers=args.answers, look_every=args.look_every, open_desk=args.open_desk, begin=args.begin)
+    if args.begin and (stands := app.state.store.get("release")) != args.begin and LIBRARIES[args.library].releases[stands] != args.begin:
+        print(f"This ledger stands on {stands} already, so --from {args.begin} changes nothing. A new one begins there: use another file with --db.")
+    if why := app.state.why_empty:
+        print(why)
+    run(app, args.host, args.port, f"Questions  http://{args.host}:{args.port}/\nDesk       http://{args.host}:{args.port}/desk?key={app.state.desk_key}\nThe desk link is for the operator only.\nYour bot   POST http://{args.host}:{args.port}/api/answers with the header x-bot-key: {app.state.bot_key}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="putright", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -89,6 +100,11 @@ def main() -> None:
     new.add_argument("folder", type=Path)
     new.add_argument("--name", required=True, help="what the service is called on the desk")
     new.add_argument("url", nargs="+", help="its pages with limits, prices or rules, in Markdown or HTML")
+    gone = commands.add_parser("forget", help="delete everything about one person from a ledger, because they asked for it")
+    gone.add_argument("person", help="the name as it stands on the desk")
+    gone.add_argument("--db", type=Path, help="the ledger. If you leave it out, it is found as in serve")
+    gone.add_argument("--library", choices=list(LIBRARIES), default="llama-index")
+    gone.add_argument("--pages", type=Path, metavar="FOLDER", help="your own service, as in serve")
     runs = commands.add_parser("runs", help="what the recorded agent runs in TrajectDB say together (needs TRAJECTDB_URL)")
     runs.add_argument("--load", type=Path, nargs="+", default=[], help="first add the runs from these trace files")
     args = parser.parse_args()
@@ -124,7 +140,7 @@ def main() -> None:
             print(json.dumps(about["words"], indent=1, ensure_ascii=False))
         else:
             print("No model proposed the words of this service, so the gate cannot tell its plans apart yet. Fill in \"words\", as in data/pages/docker-hub/service.json.")
-        print(f"Change them in {args.folder / 'service.json'}. Then:\n  putright serve --pages {args.folder} --look-every 6")
+        print(f"Change them in {args.folder / 'service.json'}. Then:\n  uv run putright serve --pages {args.folder} --look-every 6")
 
     if args.command == "demo":
         if args.to:
@@ -150,16 +166,32 @@ def main() -> None:
         try:
             model()
         except RuntimeError as missing:
-            print(f"{missing} Without it no question can be answered, no past answer read and nothing repaired by the agent. For a look without a key: putright demo")
+            print(f"{missing} Without it no question can be answered, no past answer read and nothing repaired by the agent. For a look without a key: uv run putright demo")
 
         if args.pages:
             args.library = args.pages.resolve().name
             LIBRARIES[args.library] = from_pages(args.pages)
         args.db = args.db or ROOT / f"putright-{args.library}.db"  # a ledger belongs to one library
-        app = create(args.db, history=not args.no_history, library=args.library, answers=args.answers, look_every=args.look_every, open_desk=args.open_desk, begin=args.begin)
-        if args.begin and (stands := app.state.store.get("release")) != args.begin and LIBRARIES[args.library].releases[stands] != args.begin:
-            print(f"This ledger stands on {stands} already, so --from {args.begin} changes nothing. A new one begins there: use another file with --db.")
-        run(app, args.host, args.port, f"Questions  http://{args.host}:{args.port}/\nDesk       http://{args.host}:{args.port}/desk?key={app.state.desk_key}\nThe desk link is for the operator only.\nYour bot   POST http://{args.host}:{args.port}/api/answers with the header x-bot-key: {app.state.bot_key}")
+        with alone(args.db):
+            serve(args, create)
+
+    if args.command == "forget":
+        from .forget import ELSEWHERE, answers_of, forget, forget_runs
+        from .store import Store
+        from .tracing import TRACES
+
+        ledger = args.db or ROOT / f"putright-{args.pages.resolve().name if args.pages else args.library}.db"
+        if not ledger.exists():
+            raise SystemExit(f"There is no ledger {ledger.name}.")
+        with alone(ledger):
+            store = Store(ledger)
+            theirs = answers_of(store, args.person)
+            steps, rows = forget_runs(TRACES, theirs), forget(store, args.person)
+            store.db.close()
+        if not rows:
+            raise SystemExit(f"Nobody with this name is in {ledger.name}. The desk shows the names as your bot or your file gave them.")
+        print("Deleted: " + ", ".join(f"{count} {TABLES.get(table, table)}" for table, count in rows.items()) + (f", {steps} steps of agent runs" if steps else "") + ".")
+        print(ELSEWHERE)
 
     if args.command == "replay":
         answers = [a for path in args.answers for a in load(path)]
