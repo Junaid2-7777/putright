@@ -84,7 +84,7 @@ def amounts(text, free):
     """Every amount of a text, with the period and the plans that stand nearest to it."""
     found, before = [], set()
     for clause in re.split(r"(?<=[.!?;])\s+|\n", text):
-        spots = list(AMOUNT.finditer(clause))
+        spots, around, old = list(AMOUNT.finditer(clause)), plans(clause, free), bool(OLDER.search(clause))
         for i, m in enumerate(spots):
             left = clause[spots[i - 1].end() if i else 0 : m.start()]
             right = clause[m.end() : spots[i + 1].start() if i + 1 < len(spots) else len(clause)]
@@ -92,12 +92,11 @@ def amounts(text, free):
             beside = left if not i else re.split(r"[,;]|\b(?:and|while|but)\b", left)[-1]
             period = PERIOD.findall(right)[:1] or (PERIOD.findall(left)[-1:] if not i or ":" in left.rpartition("<P")[2] else [])
             each = plans(beside, free) if "&" in beside and not plans(here, free) and "respectively" not in clause else set()  # "Pro and Team have 5" must hold for both
-            found.append(kind(m, here) | {"said": m[0], "period": {float(p) for p in period}, "plans": plans(here, free) | plans(beside, free), "right": plans(here, free), "each": each, "around": plans(clause, free),
-                                          "before": before, "clause": clause, "old": bool(OLDER.search(clause)), "short": i > 0 or not re.search(r"\w", here) or bool(OF_THEM.match(here)),
+            found.append(kind(m, here) | {"said": m[0], "period": {float(p) for p in period}, "plans": plans(here, free) | plans(beside, free), "right": plans(here, free), "each": each, "around": around,
+                                          "before": before, "clause": clause, "old": old, "short": i > 0 or not re.search(r"\w", here) or bool(OF_THEM.match(here)),
                                           "left": left, "here": here, "after": clause[m.end() :], "about": words(f"{beside} {m[0]} {here}"),
                                           "noun": words(f"{m[0]} {' '.join(here.split()[:3])}") or words(" ".join(beside.split()[-4:]))})  # fmt: skip
-        if named := plans(clause, free):
-            before = named
+        before = around or before
     return found
 
 
@@ -142,9 +141,9 @@ def for_plans(mine, theirs, free):
     return all(any(fits_plan(one | (free if one & free else set()), their, free) for their in theirs) for one in mine)
 
 
-def of_something_else(a, line, cell, free):
+def of_something_else(a, line, cell, cells):
     """The page gives 200 for pulls and 1 for private repositories, and the answer says 200 private repositories. Only another amount of the same line can show that."""
-    this, others = about(line, cell), [about(line, x) for x in amounts(line, free) if x["clause"] != cell["clause"]]
+    this, others = about(line, cell), [about(line, x) for x in cells if x["clause"] != cell["clause"]]
     return any((a["about"] & x and not a["about"] & this) or (a["noun"] and a["noun"] <= x and not a["noun"] <= this) for x in others)
 
 
@@ -176,6 +175,7 @@ def evaluate(input=None, output=None, expected=None, context=None, **kwargs):
         context = context.split("The lines of the page that the answer names:")[1].split("Other lines of the same page:")[0]
     question, answer = tidy(input), tidy(output)
     lines = [(line, amounts(line, free)) for line in tidy(context).splitlines() if line.strip()]
+    beside = dict(lines)
     asked, wrong, compared = amounts(question, free), [], 0
     said, numbers = amounts(answer, free), {float(n) for n in re.findall(r"(?<![\w.])\d+(?:\.\d+)?", answer)} | {n for word, n in TIMES.items() if len(word) > 1 and re.search(rf"\b{word}\b", answer, re.I)}
     older = bool(OLDER.search(question) or OLDER.search(answer))
@@ -198,7 +198,7 @@ def evaluate(input=None, output=None, expected=None, context=None, **kwargs):
         compared += 1
         if a["kind"] == "day":
             continue
-        periods = [(line, c) for line, c in same if not a["period"] or a["period"] & (c["period"] or {float(p) for p in PERIOD.findall(line)} | {x["value"] for x in amounts(line, free) if x["kind"] == "time"})]
+        periods = [(line, c) for line, c in same if not a["period"] or a["period"] & (c["period"] or {float(p) for p in PERIOD.findall(line)} | {x["value"] for x in beside[line] if x["kind"] == "time"})]
         if not periods:
             wrong.append((a, "the page gives this amount for another period or for none"))
             continue
@@ -206,7 +206,7 @@ def evaluate(input=None, output=None, expected=None, context=None, **kwargs):
             wrong.append((a, f"the page gives this price for {plain(many[0])} of them"))
             continue
         mine = [{plan} for plan in a["each"]] or [a["plans"] or (set() if FOR_FREE.search(a["here"]) else a["around"] or a["before"] or (set() if FOR_FREE.search(a["clause"]) else plans(question, free)))]  # what comes free may stand in the column of another plan
-        right = [(line, c) for line, c in periods if a["kind"] in CURRENCY.values() or not of_something_else(a, line, c, free)]
+        right = [(line, c) for line, c in periods if a["kind"] in CURRENCY.values() or not of_something_else(a, line, c, beside[line])]
         theirs = [plans_of(c) for _, c in right]
         if not for_plans(mine, [plans_of(c) for _, c in periods], free):
             wrong.append((a, "the page gives this amount for another plan"))
