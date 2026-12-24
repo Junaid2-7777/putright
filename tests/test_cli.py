@@ -54,8 +54,10 @@ def test_nothing_the_shell_holds_for_openai_goes_to_another_provider(monkeypatch
     assert request.headers["authorization"] == "Bearer ours" and not [name for name, value in request.headers.items() if "theirs" in value]
 
 
-def test_every_library_gets_a_ledger_of_its_own(putright, monkeypatch):
+def test_every_library_gets_a_ledger_of_its_own(putright, monkeypatch, tmp_path):
     opened = []
+    monkeypatch.setattr(cli, "ROOT", tmp_path)  # a served ledger leaves a small file beside it
+    monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(web, "create", lambda db, **more: opened.append((db, more["library"])) or type("App", (), {"state": type("S", (), {"desk_key": "k", "bot_key": "b", "why_empty": ""})})())
     for name in ("docker-hub", "llama-index"):
         putright("serve", "--library", name, "--port", a_port())
