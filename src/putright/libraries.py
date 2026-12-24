@@ -28,6 +28,7 @@ class Library:
     pages: Path | None = None  # set for a service whose published pages are the source, in place of a library
     names: Names = field(default_factory=Names)  # the words of that service
     where: tuple[str, ...] = ()  # the addresses of those pages, if service.json gives them
+    contact: str = ""  # how a customer reaches a person there, if service.json says it
 
     @property
     def live(self) -> bool:
@@ -35,7 +36,7 @@ class Library:
 
     def lab(self, version: str) -> Lab | Pages:
         if self.pages:
-            return Pages(self.name, self.pages, version, self.names, where=self.where)
+            return Pages(self.name, self.pages, version, self.names, where=self.where, contact=self.contact)
         return Lab(self.package, self.root, version, (*self.add_ons, *self.add_ons_from.get(version, ())), self.family, self.model, self.embedder)
 
 
@@ -63,7 +64,7 @@ LIBRARIES = {
 def from_pages(folder: Path) -> Library:
     """Not code. The pages say what the limits are, and each version of the pages is a release."""
     about = service(folder)
-    return Library(about["name"], f"{about['name']}, pages of", "", (), about["releases"], about["example"], "", "", pages=folder, names=about["names"], where=about["where"])
+    return Library(about["name"], f"{about['name']}, pages of", "", (), about["releases"], about["example"], "", "", pages=folder, names=about["names"], where=about["where"], contact=about["contact"])
 
 
 LIBRARIES["docker-hub"] = from_pages(ROOT / "data" / "pages" / "docker-hub")

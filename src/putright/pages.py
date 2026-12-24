@@ -40,6 +40,7 @@ class Pages:
     family: tuple[str, ...] = ()
     added: tuple[str, ...] = ()
     where: tuple[str, ...] = ()  # the addresses at which a person can read these pages
+    contact: str = ""  # how a customer reaches a person at this service, in words that end a letter. service.json says it
 
     def ready(self) -> Pages:
         if not self.statements():
@@ -76,7 +77,7 @@ def service(folder: Path) -> dict:
     versions = sorted(days, key=day_of)
     if not versions:
         raise ValueError(f"{folder} holds no folder named after a day, such as 2025-01-21")
-    return {"name": about["name"], "example": about.get("example", ""), "releases": {v: day_of(v) for v in versions}, "names": Names.of(about.get("words", {})), "live": bool(about.get("sources")),
+    return {"name": about["name"], "example": about.get("example", ""), "releases": {v: day_of(v) for v in versions}, "names": Names.of(about.get("words", {})), "contact": str(about.get("contact", "")).strip(), "live": bool(about.get("sources")),
             "where": tuple(re.sub(r"(?:/index)?\.md$", "/", url) for url in about.get("sources", {}).values())}  # fmt: skip
 
 

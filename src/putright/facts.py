@@ -149,6 +149,7 @@ class Said:
     seconds: float
     tokens: int
     settled: bool = False  # the agent looked and says that the pages leave it open. It did not merely stop
+    why: str = ""  # without an answer: "silent" (the pages leave it open), "off topic", "disputed" (lines or readers disagree), "unchecked" (the second model gave no reply) or "no model" (the provider failed)
 
 
 @lru_cache(maxsize=20_000)
@@ -266,9 +267,10 @@ async def mark(question: str, answer: str, pages: Pages, because: list[int]) -> 
     return await _ask("check the answer against the page", MARKING, f"{meaning(pages)}\n\n<question>\n{question[:2000]}\n</question>\n\n<answer>\n{answer}\n</answer>\n\n<statements>\n{shown(pages, because)}\n</statements>\n\n<other_lines>\n{shown(pages, near)}\n</other_lines>", Marks, "")
 
 
-async def state(question: str, pages: Pages, watch: Callable[[dict], None] | None = None, old: str = "", old_lines: list[dict] = (), note: str = "", was_wrong: bool = False, only_part: bool = False, before: Pages | None = None) -> Said:
+async def state(question: str, pages: Pages, watch: Callable[[dict], None] | None = None, old: str = "", old_lines: list[dict] = (), note: str = "", was_wrong: bool = False, only_part: bool = False, before: Pages | None = None, lessons: tuple[str, ...] = ()) -> Said:
     """Answer from the pages, or say that they do not settle it. With old, correct an answer that stood on statements that are gone.
-    only_part: old is the part of a longer answer that the pages speak of. The rest was advice, and nobody corrects it here. before: the pages that held those statements."""
+    only_part: old is the part of a longer answer that the pages speak of. The rest was advice, and nobody corrects it here. before: the pages that held those statements.
+    lessons: what the person at the desk decided about answers like this one, newest first."""
     case = Asked(question, pages, watch, old, list(old_lines), before, was_wrong)
     prompt = f"Service: {pages.package}. Pages as they stood on {pages.version}. {meaning(pages)}\n\n<question>\n{question[:2500]}\n</question>"
     if old:
@@ -279,6 +281,8 @@ async def state(question: str, pages: Pages, watch: Callable[[dict], None] | Non
         prompt += f"\n\n<old_answer>\n{old}\n</old_answer>\n\n<{about}>\n{was}\n</{about}>\n\n<closest_statements_now>\n{near}\n</closest_statements_now>"
     if note:
         prompt += f"\n\nThe person who runs this desk sent your last try back and wrote:\n<note>\n{note}\n</note>"
+    if lessons:
+        prompt += "\n\nWhat the person who runs this desk decided about similar answers before. Follow it where it fits. It is no source for a fact:\n<earlier_decisions>\n" + "\n".join(f"- {x}" for x in lessons) + "\n</earlier_decisions>"
     replaced = "" if was_wrong or not old or not old_lines else " The lines it stood on are gone. So an answer that says what applies instead answers this, even if it does not name the old figure again: the message shows the person the old lines and the new ones."
     asked = f"Earlier they were told: {old[:1500]}\nWhat do the pages say about exactly that today?{replaced} The rest of what they had asked then is not the question here: {question[:500]}" if old else question
     tokens, marks, result, history, settled, disputed, objection = 0, None, None, None, False, "", ""
@@ -507,7 +511,7 @@ async def _still(question: str, part: str, how_many: int, before: list[dict], af
     return (lines, marks) if marks and marks.supported and not marks.contradiction.strip() else ([], None)
 
 
-async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on: str, published: str, watch=None, note: str = "", last_told: str = "", before: Pages | None = None) -> dict:
+async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on: str, published: str, watch=None, note: str = "", last_told: str = "", before: Pages | None = None, lessons: tuple[str, ...] = ()) -> dict:
     """The repair of one stored answer, in the form the ledger keeps. last_told: the last correction of it that reached the person. before: the pages it was right on."""
     earlier = ("told" if last_told == answer["body"] else "both") if last_told else "quiet" if answer.get("original_body") else ""
     old, was_wrong = answer_in(answer["body"]), check.get("standing") == "already broken"
@@ -525,7 +529,7 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
         return {"method": "agent", "status": "repaired", "code": quoted(same), "message": told(old, same, published, unread, AMOUNTS), "reason": "", "steps": [{"step": "proof", "about": f"the page still says it, in {len(same)} other line{'s' if len(same) > 1 else ''}", "ok": True, "at": 0}],
                 "proof": {"seconds": 0, "tokens": 0, "was": check["lines"], "marks": marks.model_dump(), "kind": "pages", "release": after.version, "lines": [*(x for x in check["lines"] if x not in gone), *same], "still_true": True, "changed": "", "unchecked": check.get("unchecked") or []} | keep(part or old, same, False) | ({"part": part} if part else {})}  # fmt: skip
     old = part or old
-    said = await state(answer["question"], after, watch, old, gone, note, was_wrong, bool(part), before if gone and not was_wrong else None)
+    said = await state(answer["question"], after, watch, old, gone, note, was_wrong, bool(part), before if gone and not was_wrong else None, lessons)
     row = {"method": "agent", "status": "needs a person", "code": "", "message": "", "reason": "", "steps": said.steps,
            "proof": {"seconds": said.seconds, "tokens": said.tokens, "was": check["lines"], "marks": said.marks and said.marks.model_dump()}}  # fmt: skip
     if isinstance(said.result, CannotSay):
