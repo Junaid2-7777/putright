@@ -169,6 +169,10 @@ def kind_of(block: str) -> str:
         return "more"
     if price:
         return "own"
+    if re.match(r"24/7|24x7|365\b", block):  # hours of help, and nothing that a label counts
+        return "own"
+    if not re.search(r"\w", block):
+        return "text"
     if (re.match(r"\+? ?\d", block) or LIMIT.match(block)) and words <= 2:
         return "count"
     if ASKS.match(block):

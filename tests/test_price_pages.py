@@ -116,6 +116,15 @@ MORE = {  # {what is odd about it: (the page, lines it must give, words that no 
     "a price as a heading": (plans("<h3>Basic</h3><h2>$5</h2><p>per month</p>", "<h3>Pro</h3><h2>$15</h2><p>per month</p>"), {"Basic: $5 per month", "Pro: $15 per month"}, ()),
     "answers under their questions": ("<details><summary>How much is the Pro plan?</summary><p>$12.</p></details><details><summary>Is there a limit?</summary><p>No, there is none.</p></details>", {"How much is the Pro plan?: $12.", "Is there a limit?: No, there is none."}, ()),
     "tables with a name": ("".join(f"<table><caption>{n}</caption><tr><th>What</th><th>How many</th></tr><tr><td>Seats</td><td>{s}</td></tr></table>" for n, s in (("Free plan", 3), ("Paid plan", 30))), {"Free plan: What: Seats. How many: 3.", "Paid plan: What: Seats. How many: 30."}, ()),
+    "a row whose name is a button": (compare(("AI rules", "—", "Trial"), ("<button>Talk to text<svg></svg></button>", "—", "Unlimited"), ("<button>Notes</button>", "3", "<button>Contact sales</button>")), {"AI rules. Free: —. Pro: Trial.", "Talk to text. Free: —. Pro: Unlimited.", "Notes. Free: 3."}, ()),
+    "one plan looks different, and a table comes behind it": (
+        "<div class='grid'>" + "".join(f"<article class='card'><h3>{n}</h3><p>{p} per month</p><p>{s} seats</p></article>" for n, p, s in (("Free", "$0", 1), ("Pro", "$9", 5))) + "<article class='large'><div><h3>MAX</h3><p>$100 per month</p></div><h4>All you need</h4><p>50 seats</p></article></div>"
+        "<table><tr><th>What</th><th>Free</th><th>Pro</th><th>Max</th></tr><tr><td>Storage</td><td>1 GB</td><td>5 GB</td><td>9 GB</td></tr></table>",
+        {"Free: 1 seats", "Pro: $9 per month", "MAX: $100 per month", "MAX / All you need: 50 seats", "What: Storage. Free: 1 GB. Pro: 5 GB. Max: 9 GB."}, ("MAX / All you need: What", "MAX: What")),
+    "a table under the name of one of its plans": ("<h2>Prices</h2><h3>MAX</h3><h4>For large teams</h4><table><tr><th>What</th><th>Pro</th><th>Max</th></tr><tr><td>Storage</td><td>5 GB</td><td>9 GB</td></tr></table>", {"Prices: What: Storage. Pro: 5 GB. Max: 9 GB."}, ("MAX",)),
+    "hours of help are no number of a feature": (plans("<h3>Free</h3><p>$0</p><p>Two-factor sign-in</p><p>24/7 support</p><p>+</p><p>5 GB</p>", "<h3>Pro</h3><p>$9 a month</p><p>50 GB</p>"), {"Free: 24/7 support"}, ("sign-in: 24", "+")),
+    "a hint that opens nothing": (plans("<h3>Free</h3><p>$0</p><ul><li>Bring your own helper <details><summary><small>You get a tool for the helpers that run on your computer.</small></summary></details></li></ul>", "<h3>Pro</h3><p>$9 a month</p>"), {"Free: Bring your own helper: You get a tool for the helpers that run on your computer."}, ()),
+    "a question with something for the browser in it": ("<details><summary>How many seats?<style>.a{fill:red}</style></summary><p>Up to 5 seats.</p></details>", {"How many seats?: Up to 5 seats."}, ("fill",)),
     "a box for each column": ("<div>" + "".join(f"<div class='col'>{''.join(f'<p>{x}</p>' for x in c)}</div>" for c in (("What", "Seats", "Storage"), ("Free", "3", "1 GB"), ("Pro", "10", "50 GB"))) + "</div>", set(), ("Storage: Free",)),
 }
 

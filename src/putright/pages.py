@@ -410,8 +410,9 @@ class _Cutter:
         cells = table["row"]
         if table["names"] is None:
             table["names"], table["under"] = self.names(cells), self.under()
-            if len(self.path) > 1 and self.path[-1][1] in table["names"][1:]:  # it compares the plan of this heading with others, so it is not about that plan
-                last, self.path = self.path, self.path[:-1]
+            plans = {name.lower() for name in table["names"][1:] if name}
+            if at := next((n for n, (_, words) in enumerate(self.path) if n and words.lower() in plans), 0):  # it compares the plan of this heading with others, so it is not about that plan
+                last, self.path = self.path, self.path[:at]
                 table["under"], self.path = self.under(), last
             return
         if not any(cells):

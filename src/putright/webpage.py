@@ -473,10 +473,13 @@ class _Shape:
         for box in self.left():
             if box.tag == "button":
                 heads = box.within("h1", "h2", "h3", "h4", "h5", "h6", "dt")
-                if box.has.get("role") == "tab" or not (box.prices or heads or (box.text or "").strip().endswith("?")):
+                cell = box.within("th", "td")
+                first = cell and cell is next((b for b in cell.above.inside if isinstance(b, Box)), None)
+                names_row = cell and self.told(cell) == self.told(box) and (first or not ASKS.match(self.told(box)))  # a click on it explains the feature. Without its name, the row would be taken for the one above
+                if box.has.get("role") == "tab" or not (box.prices or heads or names_row or (box.text or "").strip().endswith("?")):
                     self.gone.add(box)
                 else:
-                    self.rename(box, "span" if heads else "div")
+                    self.rename(box, "span" if heads or names_row else "div")
             elif box.tag == "a" and 0 < box.words <= NAME and ASKS.match(box.text.strip()):
                 if re.search(r"(?i)btn|button|cta", box.has.get("class", "")) or box.above.prices and box.above.words <= 2 * LINE:
                     self.gone.add(box)
@@ -596,7 +599,7 @@ class _Shape:
         """The page itself says what a box is called: the panel of a tab, the features of a plan, the answer to a question."""
         for box in self.left():
             name = next((b for b in box.inside if isinstance(b, Box) and b.tag == {"details": "summary", "table": "caption"}.get(box.tag)), None)
-            if name and name.end < box.end and 0 < len((said := self.told(name)).split()) <= LINE:  # the question over its answer, and the name of a table
+            if name and name.end < box.end and self.told(box) != self.told(name) and 0 < len((said := self.name(name)).split()) <= LINE:  # the question over its answer, and the name of a table
                 if box.tag == "details":
                     self.mark(box, said)
                 else:
@@ -608,7 +611,7 @@ class _Shape:
             if len(by) != 1 or by[0].tag == "h1" or box.words < 2 or box.start <= by[0].start <= box.end:
                 continue
             if box.tag not in ("main", "body", "table", "a", "input", "tr", "td", "th", "span", "svg"):
-                if 0 < len((said := self.told(by[0])).split()) <= LINE:
+                if 0 < len((said := self.name(by[0])).split()) <= LINE:
                     self.mark(box, said)
 
     def mark(self, box: Box, name: str, level: int = 0) -> None:
@@ -631,6 +634,7 @@ class _Shape:
                 parts = {b: self.pieces(b) for b in alike if b not in self.cards_there}
                 parts = {b: some for b, some in parts.items() if len(some) > 1 or some and any(inner in self.cards_there for inner in _in(b))}
                 if len(parts) < 2:
+                    self.lone(parts, [b for b in kids if b in self.cards_there])
                     continue
                 if not any(b.prices for b in parts):
                     if len({len(some) for some in parts.values()}) == 1 and len(next(iter(parts.values()))) > 2:  # the columns of a table, one box each. The last word of one says nothing about the first of the next
@@ -639,21 +643,33 @@ class _Shape:
                     continue
                 one_kind = all(b.tag == "li" for b in parts) or bool(set.intersection(*(set(b.has.get("class", "").split()) for b in parts)))
                 for box, name in _names(parts, one_kind).items():
-                    self.mark(box, self.name(name), int(name.tag[1]) if re.fullmatch(r"h[1-6]", name.tag) else 0)
-                    self.gone.add(name)
-                    self.names.add(name)
-                    self.add(name.start, ("open", "div", []), ("close", "div", None))  # what stood on both sides of the name does not run together: "$5" and "1 site"
-                    if box.tag == "li":
-                        self.rename(box, "div")
+                    self.a_card(box, name)
             if above.tag in ("ul", "ol") and any(k in self.cards_there for k in kids):
                 self.rename(above, "div")
                 for box in (b for b in above.inside if isinstance(b, Box) and b.tag == "li"):
                     self.rename(box, "div")
 
+    def lone(self, parts: dict[Box, list[tuple[Box, str]]], plans: list[Box]) -> None:
+        """The largest plan often looks different from the others beside it. It has a price too, and one heading of the size that their names have."""
+        sizes = {b.tag for b in self.names if re.fullmatch(r"h[2-6]", b.tag) and any(p.start < b.start < p.end for p in plans)}
+        for box, some in parts.items():
+            heads = [(b, words) for b, words in some if b.tag in sizes and kind_of(tidy(words)) != "price"]
+            if box.prices and len(heads) == 1 and not any(b in self.cards_there or b.tag == "h1" for b in _in(box)):
+                self.a_card(box, heads[0][0])
+
+    def a_card(self, box: Box, name: Box) -> None:
+        self.mark(box, self.name(name), int(name.tag[1]) if re.fullmatch(r"h[1-6]", name.tag) else 0)
+        self.gone.add(name)
+        self.names.add(name)
+        self.add(name.start, ("open", "div", []), ("close", "div", None))  # what stood on both sides of the name does not run together: "$5" and "1 site"
+        if box.tag == "li":
+            self.rename(box, "div")
+
     def name(self, box: Box) -> str:
-        said = [self.events[i][1].strip() for i in range(box.start, box.end + 1) if self.events[i][0] == "text"]
+        gone = {i for b in _in(box) if b in self.gone for i in range(b.start, b.end + 1)}
+        said = [self.events[i][1].strip() for i in range(box.start, box.end + 1) if self.events[i][0] == "text" and i not in gone]
         plain = [x for x in said if x and not BADGE.match(x)]
-        return " ".join((" ".join(plain) if plain and len(plain) < len([x for x in said if x]) else self.told(box)).split())
+        return " ".join(" ".join(plain or said).split())
 
     def pieces(self, box: Box) -> list[tuple[Box, str]]:
         """The blocks of text in a box, each with the innermost box around it."""
