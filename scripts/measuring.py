@@ -5,6 +5,8 @@
   --out FILE    instead of a new file with today's date in evidence/
 """
 import argparse
+import contextlib
+import hashlib
 import json
 import os
 import subprocess
@@ -132,6 +134,32 @@ def the_same(ends: list[dict[str, str]]) -> dict:
     differ = {case: found for case, found in table.items() if len(set(found)) > 1}
     usual = {case: Counter(found).most_common(1)[0] for case, found in table.items()}
     return {"runs": len(ends), "cases": len(shared), "same_in_every_run": len(shared) - len(differ), "differ": differ, "with_the_usual_end": [sum(run[case] == usual[case][0] for case in shared) for run in ends]}
+
+
+class Kept:
+    """What a model has said already, one line for each question, so that a run that was stopped goes on where it was. The key is made from all that the reply depends on."""
+
+    def __init__(self, name: str, given: argparse.Namespace | None = None):
+        rehearsal = bool(given and given.stand_in)
+        self.file = (REHEARSALS if rehearsal else Path(".cache")) / f"{name}.jsonl"
+        self.file.parent.mkdir(parents=True, exist_ok=True)
+        if rehearsal:  # each rehearsal plays everything again
+            self.file.unlink(missing_ok=True)
+        self.found = {}
+        for line in self.file.read_text(encoding="utf-8").splitlines() if self.file.exists() else ():
+            with contextlib.suppress(ValueError, KeyError):  # the last line may be half written
+                row = json.loads(line)
+                self.found[row["of"]] = row["got"]
+
+    @staticmethod
+    def key(*parts: object) -> str:
+        return hashlib.sha256(json.dumps([rules(), settings.MODEL, settings.REVIEWER, *parts], ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:24]
+
+    def put(self, key: str, got: object) -> object:
+        self.found[key] = got
+        with self.file.open("a", encoding="utf-8", newline="\n") as file:
+            file.write(json.dumps({"of": key, "got": got}, ensure_ascii=False) + "\n")
+        return got
 
 
 def traces_here(path: Path) -> None:
