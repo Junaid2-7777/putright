@@ -29,6 +29,12 @@ def test_a_denial_needs_a_line_that_denies_it(answer, lines):
     assert any("the page no longer states" in why for why in refused(answer, *lines)), "refused, and the agent is told how to word it"
 
 
+@pytest.mark.parametrize("answer", ["You won't see an error.", "Yes, you won't see an error."])
+def test_a_reason_quotes_the_words_that_were_written(answer):
+    """The rules read "won't" as "wo not" and "no limit" as "unlimited". A reason with such a quote is about words that nobody wrote."""
+    assert any('"you won\'t see an error."' in why.lower() for why in refused(answer, "When you are over the limit, the registry returns a 429 response."))
+
+
 @pytest.mark.parametrize("words", [
     "On Pro you avoid any on-demand pull charges.", "On-demand pull charges were removed for Pro.", "On-demand charges for pulls have been dropped.", "On-demand charges for pulls are gone.", "Going over the amount is exempt from charges.", "The overage fee has been waived.",
     "Pro has unlimited pulls. On-demand charges: none.", "The page no longer lists an on-demand charge and none applies.", "The page no longer lists an on-demand charge, which means that extra pulls are not billed.",

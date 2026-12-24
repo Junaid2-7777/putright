@@ -645,9 +645,19 @@ def loose(answer: str, lines: list[str], question: str = "", names: Names | None
     """What the answer says that its own statements do not. Every entry is a reason to refuse it."""
     token = NAMES.set(names or Names())
     try:
-        return _loose(answer, lines, question)
+        return _as_written(_loose(answer, lines, question), answer)
     finally:
         NAMES.reset(token)
+
+
+def _as_written(reasons: list[str], answer: str) -> list[str]:
+    """The rules read "no limit applies" as "unlimited applies". Whoever gets a reason, the agent or a person, looks for the words that were written."""
+    if any('"' in reason for reason in reasons):
+        clauses = [clause.strip() for clause in CLAUSE.split(answer)]
+        for clause in (*clauses, *(re.sub(r"^(?:yes|no)[,.] ", "", clause, flags=re.I) for clause in clauses)):  # the rules leave out a yes or a no before it
+            if (read := wording(clause).strip()) != clause:
+                reasons = [reason.replace(f'"{read}"', f'"{clause}"') for reason in reasons]
+    return reasons
 
 
 def _loose(answer: str, lines: list[str], question: str) -> list[str]:
