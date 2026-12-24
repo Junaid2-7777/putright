@@ -167,6 +167,20 @@ def test_it_settles_what_a_person_had_reported_about_an_earlier_version(card):
     assert card.store.rows("select 1 from repairs where approval='waiting'") == []
 
 
+@pytest.mark.parametrize("collected", [True, False], ids=["the bot has sent the first letter", "nobody has collected it yet"])
+def test_a_customer_who_objects_to_a_letter_gets_the_next_one(card, collected):
+    """It is about the same answer, so it is no second letter for having asked the same thing twice."""
+    repair = next(r for r in card.get("/api/desk").json()["repairs"] if r["approval"] == "waiting" and r["action"] == "tell")
+    card.post(f"/api/approve/{repair['id']}", json={}).raise_for_status()
+    if collected:
+        card.get("/api/outbox.csv").raise_for_status()
+    letter = card.store.one("select * from deliveries where repair=?", repair["id"])
+    card.store.object_to(letter, "That is not what I pay for.", "A person will read it.")
+    wrote = card.post(f"/api/write/{repair['answer']}", json={"text": OWN, "anyway": True}).json()
+    assert wrote["action"] == "tell", card.store.one("select action_reason from repairs where id=?", wrote["repair"])
+    assert OWN in card.store.outbox()[-1]["message"]
+
+
 def test_the_operator_of_the_recorded_run_can_write_as_well(monkeypatch, tmp_path):
     """No AI is needed for it. The waiting repairs of the recording are real ones."""
     import shutil

@@ -9,7 +9,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, Request, Response
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import routes_bot, routes_desk, routes_visitor
@@ -177,6 +177,22 @@ def show_pages(here: Shared) -> None:
         def read_page(request: Request) -> HTMLResponse:
             """What one of the made-up people reads: /read?as=visitor-15"""
             return page("ask.html", request)
+
+        if (PAGES / "watch.html").is_file():
+
+            @app.get("/watch")
+            def watch_page(request: Request) -> HTMLResponse:
+                """One answer after the other goes through the loop, as it was recorded."""
+                return page("watch.html", request)
+
+    if (PAGES / "missing.html").is_file():
+
+        @app.exception_handler(404)
+        def nothing_here(request: Request, problem: HTTPException) -> Response:
+            """A person who mistyped an address gets a page with the way back. A program gets the short reply it can read."""
+            if request.url.path.startswith(("/api/", "/pages/")) or "text/html" not in request.headers.get("accept", ""):
+                return JSONResponse({"detail": problem.detail}, 404)
+            return page("missing.html", request, 404)
 
     @app.get("/record")
     def record_page(request: Request) -> HTMLResponse:

@@ -61,6 +61,8 @@ class Shared:
         self.app, self.store, self.library, self.traces, self.open_desk, self.recorded = app, store, library, traces, open_desk, recorded
         self.about = LIBRARIES[library]
         self.lab, self.releases = self.about.lab, self.about.releases
+        if recorded and (last := store.get("release")) in self.releases:  # nothing came after a run that is over. A later version in its folder is there for the check at the end of the story
+            self.releases = dict(list(self.releases.items())[: list(self.releases).index(last) + 1])
         self.roots = () if self.about.pages else tuple(dict.fromkeys((self.about.root, *self.about.family)))
         self.desk_key = self._key("desk_key", "PUTRIGHT_DESK_KEY")
         self.bot_key = self._key("bot_key", "PUTRIGHT_BOT_KEY")  # it hands answers over and collects approved corrections. It cannot approve anything

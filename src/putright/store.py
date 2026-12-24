@@ -6,7 +6,8 @@ import re
 import sqlite3
 import threading
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from datetime import UTC, date, datetime
 from pathlib import Path
 
@@ -67,12 +68,25 @@ create index if not exists repairs_alike on repairs(alike) where alike!='';
 """
 
 
+_clock: list[Callable[[], datetime]] = [lambda: datetime.now(UTC)]
+
+
+@contextmanager
+def calendar(clock: Callable[[], datetime]) -> Iterator[None]:
+    """The recorded run lives on the days of its pages: scripts/make_demo.py and site.py put their clock here. How long something took is measured elsewhere and stays as it was."""
+    _clock.append(clock)
+    try:
+        yield
+    finally:
+        _clock.remove(clock)
+
+
 def today() -> date:
-    return datetime.now(UTC).date()
+    return _clock[-1]().date()
 
 
 def now() -> str:
-    return datetime.now(UTC).isoformat(timespec="seconds")
+    return _clock[-1]().isoformat(timespec="seconds")
 
 
 def how_many(count: int, what: str) -> str:
