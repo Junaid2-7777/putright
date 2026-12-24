@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel, Field
 
-from .amounts import amounts
+from .amounts import MONEY, amounts
 from .pages import Amounts, Statement, _cut, _read, counted
 from .review import _ask
 from .settings import NoKey
@@ -133,4 +133,8 @@ class Read:
     def warning(self) -> str:
         if not self.lines:
             return "Nothing on this page could be read."
-        return self.amounts.warning() if self.amounts.seen else "There is no number on this page. If it is meant to hold limits or prices, look for the page that does."
+        if not self.amounts.seen:
+            return "There is no number on this page. If it is meant to hold limits or prices, look for the page that does."
+        if re.search(r"pric(?:e|ing)", self.url, re.I) and not any(MONEY.search(line) for line in self.lines):
+            return f"There is no price on this page. Some sites put their prices in with a script, and then this reader does not see them. {self.amounts.warning()}".strip()
+        return self.amounts.warning()
