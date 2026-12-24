@@ -66,9 +66,10 @@ def routes(here: Shared) -> APIRouter:
     @api.post("/api/sent", dependencies=[Depends(here.bot_or_desk), Depends(here.live_run)])
     def take_letters(body: Sent) -> dict:
         """Ask for letters just before sending them. "yours" are the numbers this channel may send. "others" went to somebody already, through another channel.
+        "outdated" must not be sent: the page has changed since they were collected, or another correction has replaced them.
         From then on /api/corrections and the file for the helpdesk say send: false for them, and sent_by says who has them. sent: false gives a letter back that could not be sent."""
-        yours, others = store.claim(body.numbers, body.channel.strip(), body.sent)
-        return {"yours": yours, "others": others}
+        yours, others, outdated = store.claim(body.numbers, body.channel.strip(), body.sent, here.newest_says_so)
+        return {"yours": yours, "others": others, "outdated": outdated}
 
     @api.post("/api/objections", dependencies=[Depends(here.bot), Depends(here.live_run)])
     def object_to(body: Complaint) -> dict:

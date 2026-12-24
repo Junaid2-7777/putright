@@ -31,7 +31,7 @@ def decide(
     ago = "today" if age == 0 else "1 day ago" if age == 1 else f"{age} days ago" if age < 730 else f"{age // 365} years ago"
     live = thread_open or age <= recent_days
     if not repaired and not taken_back:
-        return Decision(PERSON, "The answer is broken and no repair could be proven." if live else "Broken with no proven repair. The answer is old and closed, so this can wait.")
+        return Decision(PERSON, "The answer is broken and no repair could be proven." if live else f"Broken with no proven repair. The answer is old{' and closed' if thread_open is False else ''}, so this can wait.")
     if still_true:
         return Decision(QUIET, "The pages still say what was checked in the answer on record, so nobody is messaged.")
     if same_for_them:

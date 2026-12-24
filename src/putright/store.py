@@ -273,17 +273,18 @@ class Store:
             self.db.executemany("insert into settings values(?,?) on conflict(key) do update set value=excluded.value", [("release_before", old), ("release", new), ("retesting", "")])
             return gone
 
-    def outbox(self, confirmed: bool = False, holds: Callable[[dict], bool] = lambda row: True) -> list[dict]:
+    def outbox(self, confirmed: bool = False, holds: Callable[[dict], bool] = lambda row: True, numbers: list[int] | None = None) -> list[dict]:
         """Approved changes for people this program has no page for, as long as they hold. One that a later page broke waits for the next decision, and one that was replaced or taken back is gone.
         collected: when the bot or the file first took it along. None if neither did yet. confirmed: also list answers that were only confirmed, which changes nothing for the bot.
-        holds: what the caller knows about versions that were not tested yet. Its reply stands in the row."""
-        rows, here = self.rows("""select d.id as number, d.person, d.send, d.sent_by, a.question, d.message, d.sent as approved, r.id as repair, case d.collected when '' then 'unknown' else d.collected end as collected,
+        holds: what the caller knows about versions that were not tested yet. Its reply stands in the row. numbers: only these."""
+        some, these = ("", ()) if numbers is None else (f" and {{}} in ({', '.join('?' * len(numbers))})", tuple(numbers))
+        rows, here = self.rows(f"""select d.id as number, d.person, d.send, d.sent_by, a.question, a.answered, d.message, d.sent as approved, r.id as repair, case d.collected when '' then 'unknown' else d.collected end as collected,
           r.answer, r.status, r.code, r.proof, r.after_release, a.check_data, coalesce(a.original_body, a.body) as first from deliveries d join repairs r on r.id=d.repair join answers a on a.id=r.answer
-          where a.source='file' and a.status not in ('broken', 'already broken') order by d.id"""), self.get("release")  # fmt: skip
+          where a.source='file' and a.status not in ('broken', 'already broken'){some.format('d.id')} order by d.id""", *these), self.get("release")  # fmt: skip
         out: list[dict] = []
         gets: set[int] = set()
         repairs: dict[str, list[dict]] = {}
-        for r in self.rows("select r.id, r.answer, r.status, r.approval, r.after_release, r.message, r.code, r.proof, d.collected from repairs r left join deliveries d on d.repair=r.id join answers a on a.id=r.answer where a.source='file' order by r.id") if rows else []:
+        for r in self.rows("select r.id, r.answer, r.status, r.approval, r.after_release, r.message, r.code, r.proof, d.collected from repairs r left join deliveries d on d.repair=r.id join answers a on a.id=r.answer where a.source='file'" + (f" and a.id in (select x.answer from repairs x join deliveries y on y.repair=x.id where true{some.format('y.id')})" if some else "") + " order by r.id", *these) if rows else []:
             repairs.setdefault(r["answer"], []).append(r)
         for row in rows:
             every = repairs[row["answer"]]
@@ -308,21 +309,28 @@ class Store:
             self.db.executemany("update deliveries set collected=? where id=? and coalesce(collected, '')=''", [(now(), row["number"]) for row in rows])
         return [{k: row[k] for k in taken.COLUMNS} for row in rows]
 
-    def claim(self, numbers: list[int], channel: str, sent: bool = True) -> tuple[list[int], list[dict]]:
-        """A channel takes letters before it sends them, and the first one gets them. Returns those that are its own now, and those that another channel has. sent=False gives them back, because sending failed."""
-        yours, others = [], []
+    def claim(self, numbers: list[int], channel: str, sent: bool = True, holds: Callable[[dict], bool] = lambda row: True) -> tuple[list[int], list[dict], list[int]]:
+        """A channel takes letters before it sends them, and the first one gets them. Returns those that are its own now, those that another channel has, and those that must not go out any more,
+        because the page changed or a later correction came after the letter was collected. sent=False gives them back, because sending failed. holds: see outbox()."""
+        yours, others, outdated = [], [], []
         with self.lock, self.db:
-            for number in numbers:
-                row = self.db.execute("select d.sent_by from deliveries d join repairs r on r.id=d.repair join answers a on a.id=r.answer where d.id=? and d.send=1 and a.source='file'", (number,)).fetchone()
+            still = {row["number"]: row["holds"] for row in self.outbox(holds=holds, numbers=numbers)} if sent else {}
+            for number in dict.fromkeys(numbers):
+                row = self.db.execute("select d.sent_by from deliveries d join repairs r on r.id=d.repair join answers a on a.id=r.answer where d.id=? and d.send=1 and d.collected is not null and a.source='file'", (number,)).fetchone()
                 if row is None:
                     continue
                 if row["sent_by"] not in ("", channel):
                     others.append({"number": number, "sent_by": row["sent_by"]})
-                    continue
-                self.db.execute("update deliveries set sent_by=? where id=?", (channel if sent else "", number))
-                if sent:
-                    yours.append(number)
-        return yours, others
+                elif sent and not still.get(number):
+                    outdated.append(number)
+                    if number in still and not row["sent_by"]:  # it may turn out to hold after all, and then it is handed out anew
+                        self.db.execute("update deliveries set collected=null where id=?", (number,))
+                        self.db.execute("delete from before_approval where repair=(select repair from deliveries where id=?)", (number,))  # the bot has the new answer already, so there is no undoing it
+                else:
+                    self.db.execute("update deliveries set sent_by=? where id=?", (channel if sent else "", number))
+                    if sent:
+                        yours.append(number)
+        return yours, others, outdated
 
     def reply(self, question: str, text: str, kind: str, check: dict, version: str, by: str = "") -> bool:
         """A person answers a question that the program left open. From then on it is an answer like any other, and it is watched."""

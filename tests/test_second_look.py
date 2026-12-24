@@ -88,6 +88,73 @@ def test_the_name_in_a_persons_own_answer_reaches_nobody_else(desk):  # noqa: F8
 # What a customer reads is true, and nothing goes out that no longer holds
 
 
+def test_a_letter_that_a_newer_page_overtook_is_not_handed_to_a_channel(desk, folder):  # noqa: F811
+    more_versions(folder, ("2026-09-01", page(4)))
+    with desk(on="2026.6.1") as client:
+        two(client)
+        approve_all(client)
+        numbers = [r["number"] for r in rows(client)]
+        assert client.post("/api/sent", json={"numbers": numbers[:1], "channel": "bot"}).json() == {"yours": numbers[:1], "others": [], "outdated": []}
+        load(client, "2026.9.1")
+        assert client.post("/api/sent", json={"numbers": numbers, "channel": "bot"}).json() == {"yours": [], "others": [], "outdated": numbers}
+        assert client.post("/api/sent", json={"numbers": numbers[:1], "channel": "bot", "sent": False}).json() == {"yours": [], "others": [], "outdated": []}, "one that failed is given back all the same"
+
+
+def test_a_letter_held_back_at_the_last_moment_is_handed_out_later(desk, folder):  # noqa: F811
+    more_versions(folder, ("2026-09-01", page(5) + "\nSupport answers by e-mail.\n"), ("2026-10-01", page(4)))
+    with desk(on="2026.6.1") as client:
+        two(client)
+        approve_all(client)
+        numbers = [r["number"] for r in rows(client)]
+        client.store.put("found", "2026.10.1")
+        assert client.post("/api/sent", json={"numbers": numbers, "channel": "bot"}).json()["outdated"] == numbers
+        client.store.put("found", "2026.9.1")
+        again = client.get("/api/corrections", params={"after": max(numbers)}).json()
+        assert {r["person"] for r in again} == {"ann", "bob"} and min(r["number"] for r in again) > max(numbers)
+        assert client.post("/api/sent", json={"numbers": [r["number"] for r in again], "channel": "bot"}).json()["outdated"] == []
+
+
+def test_a_withdrawal_waits_when_the_page_says_the_old_thing_again(desk, folder, monkeypatch):  # noqa: F811
+    async def silent(answer, check, gone, after, on, published, *_, **__):
+        proof = {"kind": "pages", "release": after.version, "lines": [], "taken_back": True, "was": check["lines"]}
+        return {"method": "agent", "status": "taken back", "code": "", "message": facts.withdrawn(answer["body"], gone, on, published), "reason": "", "steps": [], "proof": proof}
+
+    monkeypatch.setattr(engine, "correct", silent)
+    more_versions(folder, ("2026-06-01", "# Prices\n\nThe Pro plan costs $12 per month.\n"), ("2026-09-01", page(10)))
+    with desk(on="2026.1.5") as client:
+        client.post("/api/answers", json=[given(10)]).raise_for_status()
+        quiet(client)
+        load(client, "2026.6.1")
+        approve_all(client)
+        client.store.put("found", "2026.9.1")
+        assert rows(client) == [], "found, and not tested yet"
+        client.store.put("found", "")
+        assert [r["kind"] for r in rows(client)] == ["taken back"]
+        client.store.write("update deliveries set collected=null")
+        load(client, "2026.9.1")
+        assert rows(client) == [], "tested"
+
+
+def test_the_old_answer_given_once_more_after_the_letter_is_told_too(desk):  # noqa: F811
+    day = lambda n: str(today() - timedelta(days=n))  # noqa: E731
+    with desk(on="2026.6.1") as client:
+        for answered, gone, action in ((9, None, TELL), (7, 5, QUIET), (2, 5, TELL)):
+            client.post("/api/answers", json=[given(10, "ann", day(answered))]).raise_for_status()
+            quiet(client)
+            last = client.store.one("select id, action from repairs order by id desc")
+            assert last["action"] == action, f"answered {answered} days ago"
+            if gone is None:
+                client.post(f"/api/approve/{last['id']}", json={}).raise_for_status()
+                rows(client)
+                client.store.write("update deliveries set sent=?, collected=?", day(5), day(5))
+
+
+@pytest.mark.parametrize("thread_open,says", [(None, False), (False, True)])
+def test_nobody_is_told_that_a_conversation_is_closed_if_nobody_said_so(thread_open, says):
+    choice = decide(status="broken", repaired=False, answered=today() - timedelta(days=400), today=today(), thread_open=thread_open, told_before=False)
+    assert ("closed" in choice.reason) == says and "can wait" in choice.reason
+
+
 # One decision is about everybody with the same answer
 
 

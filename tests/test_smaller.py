@@ -200,13 +200,13 @@ def test_a_letter_goes_out_through_one_channel(three):
         three.post(f"/api/approve/{card['id']}", json={}).raise_for_status()
     first, second, third = (r["number"] for r in rows(three) if r["send"])
     claim = lambda channel, *numbers, **more: three.post("/api/sent", json={"numbers": numbers, "channel": channel, **more}, headers={"x-bot-key": three.app.state.bot_key}).raise_for_status().json()  # noqa: E731
-    assert claim("bot", first, second) == {"yours": [first, second], "others": []}
-    assert claim("helpdesk", second, third) == {"yours": [third], "others": [{"number": second, "sent_by": "bot"}]}
-    assert claim("bot", first) == {"yours": [first], "others": []}, "asking twice is no mistake"
+    assert claim("bot", first, second) == {"yours": [first, second], "others": [], "outdated": []}
+    assert claim("helpdesk", second, third) == {"yours": [third], "others": [{"number": second, "sent_by": "bot"}], "outdated": []}
+    assert claim("bot", first) == {"yours": [first], "others": [], "outdated": []}, "asking twice is no mistake"
     listed = {r["number"]: r for r in rows(three)}
     assert [(listed[n]["send"], listed[n]["sent_by"], listed[n]["message"]) for n in (first, third)] == [(False, "bot", ""), (False, "helpdesk", "")] and all(r["new_answer"] for r in listed.values())
-    assert claim("bot", first, sent=False) == {"yours": [], "others": []} and claim("helpdesk", first)["yours"] == [first], "a letter that could not be sent is free again"
-    assert claim("bot", 999) == {"yours": [], "others": []}
+    assert claim("bot", first, sent=False) == {"yours": [], "others": [], "outdated": []} and claim("helpdesk", first)["yours"] == [first], "a letter that could not be sent is free again"
+    assert claim("bot", 999) == {"yours": [], "others": [], "outdated": []}
 
 
 def test_only_the_bot_and_the_desk_can_claim_letters(three):

@@ -169,7 +169,11 @@ class Shared:
 
     def newest_says_so(self, row: dict) -> bool:
         """May this approved correction go out? Nobody should be sent what a version that is out already contradicts, even if the re-test on it has not begun or not ended."""
-        if not (coming := self.coming()):
+        coming, proof = self.coming(), json.loads(row["proof"])
+        if self.about.pages and proof.get("taken_back") and (was := proof.get("was")):  # it may have been taken back only because the page had dropped what it says, and the page says it again
+            if self.lab(row["after_release"]).missing(was) and not self.lab(coming or self.store.get("release")).missing(was):
+                return False
+        if not coming:
             return True
         if self.about.pages:
             proof, stored = json.loads(row["proof"]), json.loads(row["check_data"])

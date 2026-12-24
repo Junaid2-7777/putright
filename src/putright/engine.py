@@ -484,18 +484,20 @@ def decide_again(store: Store, answer: str, releases: dict[str, str], day: Calla
         one_letter(store, person, version)
 
 
-ONE_LETTER = "This person asked the same more than once and got the same answer. They get one letter, about the last time."
+ONE_LETTER = "This person asked the same more than once and got the same answer. They get one letter."
 
 
 def one_letter(store: Store, person: str, version: str) -> None:
-    """Whoever asked the same thing five times, and got the same answer five times, hears of it once. A visitor of our own page reads each correction under its answer, so there every one is shown."""
-    told, asked = set(), store.rows("""select r.id, r.approval, a.question, coalesce(a.original_body, a.body) as body, a.answered, a.check_kind from repairs r join answers a on a.id=r.answer
-      where a.person=? and a.source='file' and r.after_release=? and r.action=? and r.status in ('repaired', 'taken back') and r.approval in ('waiting', 'approved')
+    """Whoever asked the same thing five times, and got the same answer five times, hears of it once, about the last time. Whoever got it once more after the letter had gone out hears of it again.
+    A visitor of our own page reads each correction under its answer, so there every one is shown."""
+    told, asked = {}, store.rows("""select r.id, r.approval, a.question, coalesce(a.original_body, a.body) as body, a.answered, a.check_kind, case when d.collected='' then d.sent else d.collected end as gone
+      from repairs r join answers a on a.id=r.answer left join deliveries d on d.repair=r.id where a.person=? and a.source='file' and r.after_release=? and r.action=? and r.status in ('repaired', 'taken back') and r.approval in ('waiting', 'approved')
       order by r.approval, a.answered desc, a.rowid desc""", person, version, TELL)  # fmt: skip
-    for r in asked:  # what is approved comes first
-        if twins.said(r) in told and r["approval"] == "waiting":
+    for r in asked:  # what is approved comes first. told: up to which day a letter covers what they were told. One that nobody has collected yet goes out later than all of them
+        same, covers = twins.said(r), (r["gone"] or "9999")[:10] if r["approval"] == "approved" else "9999"
+        if r["approval"] == "waiting" and r["answered"][:10] <= told.get(same, ""):
             store.write("update repairs set action=?, action_reason=? where id=? and approval='waiting'", QUIET, ONE_LETTER, r["id"])
-        told.add(twins.said(r))
+        told[same] = max(covers, told.get(same, ""))
 
 
 def _keep(store: Store, answer: dict, release: Release, row: dict, lines_gone: bool, round: int = 1, alike: str = "", same_as: int | None = None) -> dict:
