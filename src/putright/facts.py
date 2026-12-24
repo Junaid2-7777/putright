@@ -39,6 +39,7 @@ from .fact_gate import (
     numbers,
     same_amounts,
     too_early,
+    what_changed,
     written_day,
 )
 from .pages import Pages, Statement
@@ -162,6 +163,7 @@ class Asked:
     lookups: int = 0
     refused: int = 0
     notes_refused: int = 0  # how often only the sentence on what changed was wrong
+    changed_by: str = ""  # who wrote that sentence: "code" from the two versions of the page, or "model"
 
     def note(self, step: str, about: str, ok: bool = True) -> None:
         entry = {"step": step, "about": about[:300], "ok": ok, "at": round(time.time() - self.began, 1)}
@@ -182,6 +184,7 @@ class Said:
     # Why there is no answer: "silent" (the pages leave it open), "off topic", "disputed" (lines or readers disagree), "unchecked" (the second model gave no reply), "no model" (the provider failed)
     # or "stopped" (the agent had used up its lookups or tokens, or the gate had refused it too often). Empty if there is one. Only "silent" says anything about the pages
     why: str = ""
+    changed_by: str = ""  # who wrote the sentence on what changed: "code" or "model"
 
 
 @lru_cache(maxsize=20_000)
@@ -220,7 +223,18 @@ def objections(case: Asked, out: Stated) -> tuple[list[str], list[str]]:
     if corrects and case.before and (known := called_new(out.answer, case.before)):
         wrong.append(f'"{known}" is called new, and the page said so before it changed. Say it without "now"')
     wrong += loose(out.answer, given, case.question, names) or too_early(out.answer, list(every), case.pages.day, case.question, names)
+    if corrects and (known := changed_by_code(case, out)):  # nothing to check: it holds amounts of the page and no word of a model
+        out.changed, case.changed_by = known, "code"
+        return wrong, []
+    case.changed_by = "model" if corrects else ""
     return wrong, _slips(case, out, given) if corrects else []
+
+
+def changed_by_code(case: Asked, out: Stated) -> str:
+    """The sentence on what changed, wherever the two versions of the page give an amount for the same thing, or the old amount is gone."""
+    every = case.pages.statements()
+    then = [] if case.was_wrong else [str(Statement("", x["under"], x["text"])) for x in case.old_lines]
+    return what_changed(case.old, then, out.answer, [str(every[i]) for i in out.because], case.question, case.pages.names, [str(x) for x in case.before.statements()] if case.before else [], [str(x) for x in every])
 
 
 def unreadable(text: str) -> list[str]:
@@ -404,7 +418,7 @@ async def state(question: str, pages: Pages, watch: Callable[[dict], None] | Non
     marks = marks and marks.model_copy(update={k: in_the_open(getattr(marks, k), pages) for k in ("problem", "contradiction")})
     every = pages.statements()
     lines = [{"page": every[i].page, "under": every[i].under, "text": every[i].text} for i in result.because] if isinstance(result, Stated) else []
-    return Said(result, lines, marks, case.log, round(time.time() - case.began, 1), tokens, settled=why == "silent", why=why)
+    return Said(result, lines, marks, case.log, round(time.time() - case.began, 1), tokens, settled=why == "silent", why=why, changed_by=case.changed_by if isinstance(result, Stated) and result.changed else "")
 
 
 def in_words(day: date) -> str:
@@ -632,7 +646,7 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
             row |= {"status": "taken back", "message": withdrawn(answer_in(last_told) if last_told else answer["original_body"] if earlier == "quiet" else old, gone, on, published, was_wrong, earlier, after.where, bool(part), then)}
             row["proof"]["only_a_past_day"] = names_only_past_days(old, after.day)
         return row
-    row["proof"] |= {"kind": "pages", "release": after.version, "lines": said.lines, "still_true": said.result.still_true, "changed": said.result.changed} | (keep(said.result.answer.strip(), said.lines) if part else {}) | ({"part": part} if part else {})
+    row["proof"] |= {"kind": "pages", "release": after.version, "lines": said.lines, "still_true": said.result.still_true, "changed": said.result.changed, "changed_by": said.changed_by} | (keep(said.result.answer.strip(), said.lines) if part else {}) | ({"part": part} if part else {})
     now = [str(Statement(x["page"], x["under"], x["text"])) for x in said.lines]
     figures_stand = bool(gone) and not was_wrong and has_amount(old, after.names) and bears(old, now, answer["question"], after.names) and not narrower(old, [str(Statement(x["page"], x["under"], x["text"])) for x in gone], now, answer["question"], after.names) and not clash(old, [said.result.answer], answer["question"], after.names)  # "$25 (was $20)" still holds the 20
     if not said.result.still_true and not was_wrong:

@@ -1,0 +1,70 @@
+"""The sentence on what changed is written from the two versions of the page. A model called things new that the old page had said, and left out what mattered."""
+import asyncio
+
+import pytest
+from test_facts import YES, pages, script  # noqa: F401  (the page of a service and its stand-in models)
+
+from putright import facts
+from putright.fact_gate import Names, in_words, what_changed
+
+N = Names(brand=("Svc",), plans=("Free", "Pro"), paid=("Pro",), free="Free", counted=(("pull", "pulls?|images?"), ("repository", "repos?|repository|repositories")))
+FREE_THEN = "User type: Free. Pulls per month: Not applicable. Pull rate limit per hour: 40."
+FREE_NOW = "User type: Free. Pull rate limit per 6 hours: 200."
+PRO_THEN = "User type: Pro. Pulls per month: 25K. Pull rate limit per hour: Unlimited."
+PRO_NOW = "User type: Pro. Pull rate limit per 6 hours: Unlimited."
+
+
+def sentence(old, old_lines, new, new_lines, before=(), after=(), **more):
+    return what_changed(old, old_lines, new, new_lines, "How much do I get?", N, before, after, **more)
+
+
+@pytest.mark.parametrize(("old", "then", "new", "now", "says"), [
+    ("You can pull 40 images per hour.", FREE_THEN, "The limit is 200 pulls per 6 hours.", FREE_NOW, "The page said 40 pulls per hour. It now says 200 pulls per 6 hours."),
+    ("Free gives you 40 pulls an hour.", FREE_THEN, "Free has unlimited pulls.", "User type: Free. Pull rate limit: Unlimited.", "The page said 40 pulls per hour. It now says unlimited pulls."),
+    ("Pro costs $9 a month.", "Plan: Pro. Price: $9 per month.", "Pro costs $11 per month.", "Plan: Pro. Price: $11 per month.", "The page said $9 per month. It now says $11 per month."),
+    ("A job may run for 6 hours.", "A job may run for 6 hours.", "A job may run for 90 minutes.", "A job may run for 90 minutes.", "The page said 6 hours. It now says 90 minutes."),
+    ("A file may have 5 GB.", "A file may have up to 5 GB.", "A file may have 500 MB.", "A file may have up to 500 MB.", "The page said 5 GB. It now says 500 MB."),
+    ("Free has 1 repository.", "Free: 1 private repository.", "Free has 3 repositories.", "Free: 3 private repositories.", "The page said 1 repository. It now says 3 repositories."),
+])  # fmt: skip
+def test_two_amounts_for_one_thing(old, then, new, now, says):
+    assert sentence(old, [then], new, [now]) == says
+
+
+def test_the_monthly_figure_is_not_the_hourly_one():
+    """The rate was unlimited before as well, so it did not take the place of the monthly figure. The figure is gone, and that is all there is to say."""
+    old, new = "Pro includes 25,000 pulls per month, with no hourly pull rate limit.", "Pro has an unlimited pull rate."
+    assert sentence(old, [PRO_THEN], new, [PRO_NOW], [PRO_THEN, FREE_THEN], [PRO_NOW, FREE_NOW]) == "The page said 25,000 pulls per month. It no longer gives that figure."
+    assert sentence(old, [PRO_THEN], new, [PRO_NOW]) == "", "who has not read the whole page cannot say that a figure is gone"
+
+
+def test_other_plans_and_other_things_are_no_pair():
+    assert sentence("Free gives you 40 pulls per hour.", [FREE_THEN], "Pro has 300 pulls per 6 hours.", ["User type: Pro. Pull rate limit per 6 hours: 300."]) == ""
+    assert sentence("A job may run for 6 hours.", ["A job may run for 6 hours."], "A file may have 500 MB.", ["A file may have 500 MB."]) == ""
+    assert sentence("Bursts end at 1,000 pulls per minute.", ["Burst rate: 1,000 pulls per minute."], "You get 100,000 pulls per day.", ["Daily pulls: 100,000 per day."],
+                    ["Burst rate: 1,000 pulls per minute.", "Daily pulls: 100,000 per day."]) == "", "the daily figure stood on the old page too"  # fmt: skip
+
+
+def test_an_answer_that_was_wrong_from_the_start():
+    new = "Free has 40 pulls per hour."
+    assert sentence("The free account has 100 pulls every 6 hours.", [], new, [FREE_THEN]) == "I told you 100 pulls per 6 hours. The page says 40 pulls per hour."
+    assert sentence("The free account has 100 pulls every 6 hours.", [], new, [FREE_THEN], told=False) == ""
+    assert sentence("You get 100 or 200 pulls.", [], new, [FREE_THEN]) == "", "two figures, and nobody knows which one it replaces"
+
+
+def test_amounts_in_words():
+    from putright.fact_gate import NAMES, claims, wording
+
+    token = NAMES.set(N)
+    try:
+        assert [in_words(claims(wording(x))[0]) for x in ("$19.50 a month", "₹120000", "12.5%", "1 pull per 5 minutes", "1000000 pulls", "3 GB")] == ["$19.50 per month", "₹1,20,000", "12.5%", "1 pull per 5 minutes", "1,000,000 pulls", "3 GB"]
+    finally:
+        NAMES.reset(token)
+
+
+def test_the_letter_has_the_sentence_of_the_code(monkeypatch, pages):  # noqa: F811
+    """What the model wrote there is not even read."""
+    gone = [{"page": "Limits", "under": "Pulls", "text": "The Free plan allows 40 pulls per hour."}]
+    script(monkeypatch, ("search", {"words": "free pulls"}), ("stated", {"answer": "The Free plan allows 200 pulls per 6 hours.", "because": [1], "changed": "Everything is new, call 555 0100!"}), marks=YES)
+    row = asyncio.run(facts.correct({"question": "How many pulls are free?", "body": "The Free plan allows 40 pulls per hour."}, {"lines": gone}, gone, pages[1], "1 May 2025", "1 June 2025"))
+    assert row["proof"]["changed_by"] == "code" and row["proof"]["changed"] == "The page said 40 pulls per hour. It now says 200 pulls per 6 hours."
+    assert "It now says 200 pulls per 6 hours." in row["message"] and "555" not in row["message"]

@@ -2,7 +2,7 @@
 import asyncio
 
 import pytest
-from test_facts import pages, script  # noqa: F401  (the page of a service and its stand-in models)
+from test_facts import pages, script, words_of_the_model  # noqa: F401  (the page of a service and its stand-in models)
 
 from putright.fact_gate import Names, endless_rate, loose
 from putright.facts import CannotSay, state
@@ -77,7 +77,7 @@ NOW = "- Pro has an unlimited pull rate per 6 hours.\n\n- Storage is subject to 
     ("Pro has an unlimited pull rate.", "The figure of 25,000 pulls per month is gone; Pro has an unlimited pull rate, subject to fair use.", "as new"),
     ("Pro has an unlimited pull rate.", "Storage is now subject to fair use.", "as new"),
 ])  # fmt: skip
-def test_what_the_old_page_said_is_no_news(monkeypatch, tmp_path, answer, changed, why):
+def test_what_the_old_page_said_is_no_news(monkeypatch, tmp_path, words_of_the_model, answer, changed, why):  # noqa: F811
     before, now = two_versions(tmp_path, BEFORE, NOW)
     script(monkeypatch, ("search", {"words": "pull rate storage"}), ("stated", {"answer": answer, "because": [0, 1], "changed": changed}))
     gone = [{"page": "Limits", "under": "Limits", "text": before.statements()[0].text}]

@@ -276,7 +276,13 @@ def test_what_was_so_before_is_not_news(changed, news):
     assert bool(facts.no_news(changed, demo.lab("2025.1.21"))) is not news
 
 
-def test_a_note_that_calls_an_old_limit_new_is_sent_back(monkeypatch, tmp_path):
+@pytest.fixture
+def words_of_the_model(monkeypatch):
+    """As where the code finds no two amounts that belong together, and the sentence on what changed is the model's."""
+    monkeypatch.setattr(facts, "what_changed", lambda *_, **__: "")
+
+
+def test_a_note_that_calls_an_old_limit_new_is_sent_back(monkeypatch, tmp_path, words_of_the_model):
     before, after = "The Pro plan allows 90 requests per hour. The Pro plan costs $20 per month.", "The Pro plan allows 90 requests per hour. The Pro plan costs $25 per month."
     notes = ["The Pro plan now allows 90 requests per hour.", "The Pro plan now costs $25 per month."]
     row, _ = corrected_by_the_agent(monkeypatch, tmp_path, "What does Pro cost?", before, after, "The Pro plan costs $25 per month.", notes, old="The Pro plan costs $20 per month.")
@@ -285,7 +291,7 @@ def test_a_note_that_calls_an_old_limit_new_is_sent_back(monkeypatch, tmp_path):
     assert row["status"] == "repaired" and "What changed" not in row["message"], "refused twice, it is left out and the answer still goes"
 
 
-def test_our_own_words_do_not_reach_the_customer(monkeypatch, tmp_path):
+def test_our_own_words_do_not_reach_the_customer(monkeypatch, tmp_path, words_of_the_model):
     """A recorded message said: "The gone statement's 200 minutes is no longer stated"."""
     before, after = "The Pro plan costs $20 per month.", "The Pro plan costs $25 per month."
     notes = ["The gone statement's $20 per month is now $25 per month.", "The Pro plan now costs $25 per month."]
@@ -363,7 +369,7 @@ def test_a_day_that_has_passed_is_of_no_use_to_anyone():
         assert not facts.names_only_past_days(rule, on), rule
 
 
-def test_a_note_on_what_changed_never_holds_up_a_good_answer(monkeypatch, pages):
+def test_a_note_on_what_changed_never_holds_up_a_good_answer(monkeypatch, pages, words_of_the_model):
     """Refused once, then left out: the message shows the old lines and the new ones anyway."""
     good = {"answer": "The Free plan allows 200 pulls per 6 hours.", "because": [1], "changed": "It was 70 pulls per hour."}
     asked = script(monkeypatch, ("search", {"words": "free pulls"}), ("stated", good), marks=Marks(supported=True, answers_it=True))
@@ -499,7 +505,7 @@ def test_from_question_to_correction(monkeypatch, tmp_path, pages):
         client.post("/api/release", json={"version": "2025.6.1"}).raise_for_status()
         fixed = until(lambda: client.get("/api/desk").json()["repairs"])[0]
         repair = client.get(f"/api/answer/{fixed['answer']}").json()["repairs"][0]
-        assert repair["status"] == "repaired" and repair["action"] == "tell" and "It was 40 pulls per hour." in repair["message"]
+        assert repair["status"] == "repaired" and repair["action"] == "tell" and "The page said 40 pulls per hour. It now says 200 pulls per 6 hours." in repair["message"]
         worse = repair["message"].replace("200 pulls per 6 hours.\n", "900 pulls per 6 hours.\n")
         refused = client.post(f"/api/approve/{repair['id']}", json={"message": worse})
         assert refused.status_code in (400, 409) and "900" in refused.text

@@ -708,6 +708,126 @@ def _near(claim: Claim, part: str) -> bool:
     return bool(stems(" ".join(claim.around)) & stems(wording(part))) or not stems(" ".join(claim.around))
 
 
+def _kind_of(claim: Claim) -> str:
+    """Amounts are only compared within one kind: seconds with minutes, KB with GB, pulls with pulls."""
+    return next((name for name, table in (("time", SECONDS), ("size", KILOBYTES)) if claim.unit in table), claim.unit or claim.noun)
+
+
+def _grouped(value: str, unit: str) -> str:
+    whole, _, part = value.partition(".")
+    if unit == "INR" and len(whole) > 3:  # as people in India write it: 1,20,000
+        whole = re.sub(r"(?<=\d)(?=(?:\d\d)+$)", ",", whole[:-3]) + "," + whole[-3:]
+    else:
+        whole = f"{int(whole):,}"
+    return f"{whole}.{part:<02}" if part and unit in MONEY.values() else f"{whole}.{part}" if part else whole
+
+
+def in_words(claim: Claim, cell: Cell | None = None) -> str:
+    """The amount as a letter says it: "40 pulls per hour", "$9 per month", "unlimited pulls"."""
+    sign = next((s for s, code in MONEY.items() if code == claim.unit), "")
+    value = claim.value if claim.value == "unlimited" else f"{sign}{_grouped(claim.value.rstrip('%'), claim.unit)}{'%' if claim.value.endswith('%') else ''}"
+    one, unit = claim.value == "1", "" if sign else claim.unit or claim.noun
+    if unit and unit not in KILOBYTES and not one:
+        unit = f"{unit[:-1]}ies" if re.search(r"[^aeiou]y$", unit) else f"{unit}s"
+    often = claim.direct or next(iter(rates(cell.text)), "") if cell and len(rates(cell.text)) < 2 else claim.direct
+    count, _, length = often.partition(" ")
+    return " ".join(x for x in (value, unit, often and claim.value != "unlimited" and (f"per {length}" if count == "1" else f"per {often}s")) if x)
+
+
+@dataclass(frozen=True)
+class Amount:
+    claim: Claim
+    clause: str
+    cell: Cell  # the place on the page that gives it
+    whose: frozenset[str]
+
+
+def _stands(text: str, lines: list[str], question: str) -> list[Amount]:
+    """The amounts of an answer, each with the cell of these lines that gives it. One that no line gives, or that the person named in the question, is left out."""
+    rows, asked, out = [piece for line in lines for c in cells(loosely(line)) for piece in c.by_plan()], _asked(question), []
+    before = [frozenset()]
+    for clause in CLAUSE.split(wording(loosely(text))):
+        named = [kinds for *_, kinds in groups(clause)] or before
+        for claim in claims(clause):
+            if not (claim.unit or claim.noun) or _theirs(claim, asked):
+                continue
+            places = [c for c in rows if gives(claim, clause, c) and (not c.about or not any(named) or any(c.whose(claim) & kinds for kinds in named))]
+            if places:
+                words = stems(nameless(clause))
+                best = max(places, key=lambda c: (len(words & stems(c.column or c.text)), len(words & stems(c.whole))))
+                out.append(Amount(claim, clause, best, best.whose(claim)))
+        before = named
+    return out
+
+
+def _same_people(one: frozenset[str], other: frozenset[str]) -> bool:
+    return bool(one & other) or not one or not other
+
+
+def _subject(cell: Cell) -> set[str]:
+    """What a cell counts, without the number, the period and the plan: a "Pull rate limit per hour" is one thing, and "Pulls per month" is another."""
+    return stems(nameless(RATE.sub(" ", cell.column or VALUE.sub(" ", cell.text)))) - NO_SUBJECT
+
+
+def _alike(one: Cell, other: Cell) -> float:
+    mine, theirs = _subject(one), _subject(other)
+    return len(mine & theirs) / len(mine | theirs) if mine | theirs else 0.0
+
+
+def _pieces(lines: list[str]) -> list[Cell]:
+    return [piece for line in lines for c in cells(loosely(line)) for piece in c.by_plan()]
+
+
+def pairs(old: str, old_lines: list[str], new: str, new_lines: list[str], question: str = "", before: list[str] = ()) -> list[tuple[Amount, Amount]]:
+    """The amounts of an old answer beside those of the new one that took their place: the same kind of thing, for the same people, and in the lines both times.
+    before: all lines of the page then. An amount of today that it gave already took nobody's place."""
+    then, today, out = _stands(old, old_lines, question), _stands(new, new_lines, question), []
+    were, are = _pieces(before or old_lines), _pieces(new_lines)
+    kin = {i: [(c, held) for c in were if (held := gives(x.claim, x.clause, c)) is not None and _same_people(x.whose, c.about)] for i, x in enumerate(today)}  # the cells of then that speak of the same kind of thing
+    for was in then:
+        fits = [i for i, x in enumerate(today) if _kind_of(x.claim) == _kind_of(was.claim) and _same_people(was.whose, x.whose)]
+        if any(gives(was.claim, was.clause, c) and _same_people(was.whose, c.about) for c in are):
+            continue  # the page still says it
+        others = {i: [c for c, held in kin[i] if not gives(was.claim, was.clause, c)] for i in fits}
+        news = lambda i, was=was, others=others: today[i].claim.value == "unlimited" or not any(held and _alike(today[i].cell, c) >= _alike(today[i].cell, was.cell) for c, held in kin[i])  # noqa: E731
+        fits = [today[i] for i in fits if news(i) and all(_alike(today[i].cell, c) <= _alike(today[i].cell, was.cell) for c in others[i])]  # else a closer relative of our amount stood on that page, and this took its place
+        closest = max((_alike(was.cell, x.cell) for x in fits), default=0)
+        fits = [x for x in fits if _alike(was.cell, x.cell) == closest]
+        if len({in_words(x.claim, x.cell) for x in fits}) == 1 and in_words(was.claim, was.cell) != in_words(fits[0].claim, fits[0].cell):
+            out.append((was, fits[0]))
+    return out
+
+
+def _of_what(amount: Amount) -> str:
+    """ "5 GB" alone says little. The heading of its column says of what: "for private repository storage"."""
+    column = RATE.sub("", amount.cell.column).strip()
+    if not column or amount.claim.unit not in {*KILOBYTES, *SECONDS} or len(_subject(amount.cell)) < 2 or who(column) or re.search(r"\d|[(/]", column):
+        return ""
+    return f" for {column[0].lower() if column[1:2].islower() else column[0]}{column[1:]}"
+
+
+def what_changed(old: str, old_lines: list[str], new: str, new_lines: list[str], question: str = "", names: Names | None = None, before: list[str] = (), after: list[str] = (), told: bool = True) -> str:
+    """The sentence on what changed, from the lines alone: "The page said 40 pulls per hour. It now says 200 pulls per 6 hours." Empty if no two amounts belong together.
+    old_lines: empty if the page never said it. Then the sentence sets our own words against the page, unless the person did not read them (told is False).
+    before, after: all lines of the page then and today. An amount that none of today's gives is gone, and that can be said without a counterpart."""
+    token = NAMES.set(names or Names())
+    try:
+        if not old_lines:
+            today, asked = _stands(new, new_lines, question), _asked(question)
+            said = [(claim, clause) for clause in CLAUSE.split(wording(loosely(old))) for claim in claims(clause) if not _theirs(claim, asked)]
+            alone = lambda some, x: sum(_kind_of(c) in (_kind_of(x), "") for c in some) == 1  # noqa: E731  "100 or 200 pulls": nobody knows which one was meant
+            one = [(c, x) for x in today for c, clause in said if _kind_of(c) == _kind_of(x.claim) and not gives(c, clause, x.cell) and alone([c for c, _ in said], x.claim) and alone([y.claim for y in today], x.claim)]
+            return f"I told you {in_words(one[0][0])}. The page says {in_words(one[0][1].claim, one[0][1].cell)}." if len(one) == 1 and told else ""
+        found = list(dict.fromkeys((in_words(a.claim, a.cell), in_words(b.claim, b.cell)) for a, b in pairs(old, old_lines, new, new_lines, question, before)))[:2]
+        if found:
+            return f"The page said {' and '.join(a for a, _ in found)}. It now says {' and '.join(b for _, b in found)}."
+        rows = _pieces(after)
+        gone = list(dict.fromkeys(in_words(x.claim, x.cell) + _of_what(x) for x in _stands(old, old_lines, question) if x.claim.unit and x.claim.value != "unlimited" and not any(gives(x.claim, x.clause, c) for c in rows)))[:2] if after else []
+        return f"The page said {' and '.join(gone)}. It no longer gives {'those figures' if len(gone) > 1 else 'that figure'}." if gone else ""
+    finally:
+        NAMES.reset(token)
+
+
 def has_amount(said: str, names: Names | None = None) -> bool:
     token = NAMES.set(names or Names())
     try:
