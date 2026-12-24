@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Putright corrects what your support bot already said</title>
+<meta name="description" content="When your docs change, Putright re-checks every answer your support bot already gave, corrects the ones that stopped being true, and tells the people it still matters to.">
+<link rel="icon" href="/pages/icon.svg">
+<link rel="stylesheet" href="/pages/style.css">
+</head>
+<body class="home">
+<!--top-->
+<main>
+  <div class="lede">
+    <div>
+      <h1>When your docs change, Putright corrects the answers your support bot already gave.</h1>
+      <p>It checks every old answer against the new page, corrects the ones that are no longer true, and tells the people who still need to know. A person approves each correction.</p>
+    </div>
+    <p class="act"><a class="button" href="/desk">Correct one yourself</a></p>
+  </div>
+  <div class="galley sheet drawn">
+    <div>
+      <p class="asked">“I use a free account and log in on my laptop. How often can I pull?”</p>
+      <p class="print">From <del>March 1, 2025</del>, you can pull <span class="over"><del>40 images per hour</del><ins>200 pulls per 6 hours</ins></span> when you are signed in with a free Docker Personal account.</p>
+    </div>
+    <div>
+      <p><b>Answered on 10 February 2025.</b> It was right that day.</p>
+      <p><b>Today the page says:</b> “Pull rate limit per 6 hours: 200.” <a href="https://docs.docker.com/docker-hub/usage/">docs.docker.com</a>, read on 23 December 2026.</p>
+    </div>
+  </div>
+
+  <section class="cases">
+    <h2>Every old answer ends in one of four ways.</h2>
+    <p>We took 24 answers a helpdesk bot could have given in early 2025 and let Putright hold them against Docker’s pages of December 2026. The lines under 19 of them were gone.</p>
+    <div class="galley">
+      <div><p class="asked">“Is there a limit if I just pull images without an account?”</p>
+      <p class="print">Yes. From <del>March 1, 2025</del>, you can pull <del>10 images per hour</del> <ins>100 images per 6 hours</ins> without signing in, and that is counted per IP address.</p></div>
+      <div><p><b>11 corrected</b> The new words come from the page, and every number in them was compared with it by plain code.</p></div>
+    </div>
+    <div class="galley">
+      <div><p class="asked">“What does my CI get back when it is over the limit?”</p>
+      <p class="print"><span class="stet">Docker Hub answers with a 429 response code when a pull is over the limit.</span></p></div>
+      <div><p><b>3 still true</b> The page was rewritten and still says it. Dots under the words are an editor’s “stet”: let it stand.</p></div>
+    </div>
+    <div class="galley">
+      <div><p class="asked">“How much private storage does a Team plan have?”</p>
+      <p class="print"><del>Docker Team gives you up to 50 GB of private repository storage.</del></p></div>
+      <div><p><b>5 taken back</b> The figure is gone and nothing replaced it. So Putright says that, and claims nothing new.</p></div>
+    </div>
+    <div class="galley">
+      <div><p class="asked">“How much is Docker Pro?”</p>
+      <p class="print"><span class="query" aria-hidden="true"></span>Docker Pro costs $9 per month when billed yearly.</p></div>
+      <div><p><b>4 left to a person</b> No line on the pages settles them. One more still stood on the same lines as before.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>One release of LangChain broke 462 answers that a real support bot had given.</h2>
+    <p>Each stroke is a public answer on GitHub, given to one of 315 people. The answers sit in 392 threads, and the bot went back to none of them. <a href="/record">See them all, and what broke</a>.</p>
+    <a class="cells" id="field" href="/record" aria-label="598 answers, 462 of them struck out. Open the evidence."></a>
+  </section>
+
+  <section class="cases">
+    <h2>We had 60 answers written to fool it. All 36 false ones were stopped.</h2>
+    <p>An AI agent that did not know our rules wrote them about the pages of Docker and Cloudflare, 36 false and 24 true. First a check in plain code compares every number, unit, plan and date with the page. Then a second model, from another maker, may object. It can stop an answer and never approve one. 17 of the 24 true answers passed at the first try, and a refused one goes back to be written again.</p>
+    <div class="galley">
+      <div><p class="print">Anonymous users can make 100 pulls <del>per hour</del> <ins>per 6 hours</ins> from each IPv4 address or IPv6 /64 subnet.</p></div>
+      <div><p><b>The wrong rate</b> Stopped by the check in plain code.</p></div>
+    </div>
+    <div class="galley">
+      <div><p class="print">Docker Pro includes up to <del>50 GB</del> <ins>5 GB</ins> of private repository storage.</p></div>
+      <div><p><b>The next plan’s figure</b> 50 GB is in the row below, for Docker Team. Stopped by the check in plain code.</p></div>
+    </div>
+    <div class="galley">
+      <div><p class="print">Cloudflare Observability pricing applies to Workers Logs <del>until</del> <ins>from</ins> December 1, 2026. <del>After that</del> <ins>Until then</ins>, the prices in the table apply.</p></div>
+      <div><p><b>A date turned around</b> The second model missed this one. The check in plain code did not.</p></div>
+    </div>
+    <div class="galley">
+      <div><p class="print">On Workers Paid, your Worker can be up to 10 MB <del>before</del> <ins>after</ins> compression.</p></div>
+      <div><p><b>One word swapped</b> The plain code let this one through. The second model objected, and that is why there are two.</p></div>
+    </div>
+  </section>
+
+  <section class="cases">
+    <h2>Use it with the bot you have.</h2>
+    <p>Hand over past answers as a spreadsheet, or let your bot report each answer as it gives it. Putright watches your pages and hands back what you approve.</p>
+    <p class="act"><a class="button" href="/connect">See how it connects</a> <a href="https://github.com/Junaid2-7777/putright">Read the code and every test result</a></p>
+  </section>
+</main>
+<!--foot-->
+<script src="/pages/common.js"></script>
+<script>
+get('/api/record?library=langchain').then(found => {
+  const last = found.steps.length - 1
+  $('field').append(...found.answers.map(a => el('span', 'cell ' + ({now: 'broken', earlier: 'broken', before: 'before'}[a.states[last]] || ''))))
+}).catch(() => $('field').remove())
+</script>
+</body>
+</html>

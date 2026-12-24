@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Use it with your bot, Putright</title>
+<link rel="icon" href="/pages/icon.svg">
+<link rel="stylesheet" href="/pages/style.css">
+</head>
+<body class="connect">
+<!--top-->
+<main>
+  <div class="lede">
+    <div>
+      <h1>Your bot stays as it is. Putright needs your pages and what the bot has said.</h1>
+      <p>It never writes to your customers itself. It hands you what you approved, and your bot or helpdesk sends it.</p>
+    </div>
+  </div>
+  <section>
+    <div class="galley">
+      <div>
+        <h2>1. Name your pages</h2>
+        <p>Give it the addresses of the pages your answers rest on, such as prices and limits. It keeps a copy of each version, so it can tell what changed.</p>
+        <pre tabindex="0" aria-label="Commands"><code>uv run putright new my-service --name "My service" \
+    https://example.com/pricing https://example.com/limits</code></pre>
+      </div>
+      <div><p><b>A model proposes the words</b> the check needs to know, such as the names of your plans. You read them over once.</p></div>
+    </div>
+    <div class="galley">
+      <div>
+        <h2>2. Hand over past answers</h2>
+        <p>Export them from your helpdesk as a CSV file. Three columns are enough.</p>
+        <div class="scroll" tabindex="0" role="region" aria-label="Example of the file"><table>
+          <thead><tr><th>date</th><th>question</th><th>answer</th><th>person</th><th>open</th></tr></thead>
+          <tbody>
+            <tr><td class="day">2025-01-23</td><td>We are 6 people on Docker Team. How many pulls are included?</td><td>From March 1, 2025, Docker Team includes 100,000 Docker Hub pulls per month, and there is no hourly rate limit.</td><td>visitor-03</td><td>yes</td></tr>
+            <tr><td class="day">2025-01-22</td><td>How big can my private repo get on the free plan?</td><td>On Docker Personal you get 1 private repository with up to 2 GB of storage.</td><td>visitor-02</td><td>no</td></tr>
+          </tbody>
+        </table></div>
+        <pre tabindex="0" aria-label="Command"><code>uv run putright serve --pages my-service --answers past-answers.csv --look-every 6</code></pre>
+      </div>
+      <div><p><b>“person” and “open” are optional.</b> They decide who is told: somebody whose conversation is still open gets a message. For the others only the stored answer changes.</p><p><b>“--look-every 6”</b> reads your pages every six hours.</p></div>
+    </div>
+    <div class="galley">
+      <div>
+        <h2>3. Let the bot report new answers</h2>
+        <p>One call after each answer it gives. From then on Putright watches over that answer.</p>
+        <pre tabindex="0" aria-label="Code"><code>putright.post("/api/answers", json=[{
+    "person": "user-42",
+    "question": "How many images can I pull with a free account?",
+    "answer": "Signed in with a free account, you can pull 40 images per hour.",
+}])</code></pre>
+      </div>
+      <div><p><b>The bot has a key of its own.</b> <code>putright serve</code> prints it. It can report and collect. It cannot approve.</p></div>
+    </div>
+    <div class="galley">
+      <div>
+        <h2>4. Collect what you approved</h2>
+        <p>A second call, every few minutes. Or download the same list from the desk as a CSV file.</p>
+        <pre tabindex="0" aria-label="Code"><code>for correction in putright.get("/api/corrections", params={"after": last}).json():
+    send(correction["person"], correction["message"])
+    last = correction["number"]</code></pre>
+      </div>
+      <div><p><b>Nobody is written to twice.</b> Every correction has a number, and one that was replaced or taken back since is left out.</p><p><a href="https://github.com/Junaid2-7777/putright/blob/main/examples/your_bot.py">The whole example</a> is 31 lines.</p></div>
+    </div>
+  </section>
+  <section class="last">
+    <h2>Before you run it on your own service</h2>
+    <p>The judges of Future AGI Hacks may run it as it is. Everybody may read the code and learn from it. To run or reuse it for anything else you need our permission: see <a href="https://github.com/Junaid2-7777/putright/blob/main/LICENSE">the licence</a>.</p>
+    <p class="act"><a class="button" href="/desk">Try it on the recorded run</a></p>
+  </section>
+</main>
+<!--foot-->
+</body>
+</html>

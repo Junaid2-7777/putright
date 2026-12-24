@@ -6,7 +6,7 @@ The [licence](../LICENSE) lets the judges of Future AGI Hacks run Putright. Anyb
 
 ```bash
 docker build -t putright -f deploy/Dockerfile .
-docker run -p 8080:8080 -e FORWARDED_ALLOW_IPS='*' -e PUTRIGHT_PROXIES=1 putright uv run --no-sync putright demo --public --host 0.0.0.0 --port 8080
+docker run -p 8080:8080 -e FORWARDED_ALLOW_IPS='*' -e PUTRIGHT_PROXIES=1 putright uv run --no-sync putright demo --host 0.0.0.0 --port 8080
 ```
 
 A browser gets its own copy of the run with its first decision and is the operator in it, so visitors can approve and decline without meeting each other. Whoever only reads shares one copy. No model is connected, so visitors cost nothing. 200 copies took 130 MB on our own computer. At most 300 are kept, and at most 60 for one address. When there is no room, the address with the most copies loses its oldest. All of them go when the container stops.

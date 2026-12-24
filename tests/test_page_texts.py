@@ -18,10 +18,10 @@ HERE, PAGES = Path(__file__).parent, Path(web.__file__).parent / "pages"
 pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js")
 
 
-def read(name, replies, then="", search=""):
+def read(name, replies, then="", search="", more=()):
     """{id: what can be read there}, and what `then` gave."""
     html = (PAGES / name).read_text(encoding="utf-8")
-    scripts = [(PAGES / "common.js").read_text(encoding="utf-8"), *re.findall(r"(?s)<script>(.*?)</script>", html)]
+    scripts = [(PAGES / script).read_text(encoding="utf-8") for script in ("common.js", *more)] + [*re.findall(r"(?s)<script>(.*?)</script>", html)]
     found = subprocess.run(["node", str(HERE / "browser.js")], input=json.dumps({"html": html, "scripts": scripts, "replies": replies, "then": then, "search": search}), capture_output=True, text=True, encoding="utf-8")
     assert found.returncode == 0 and not found.stderr, found.stderr[-1500:]
     out = json.loads(found.stdout)
@@ -60,10 +60,50 @@ def approve(client, *repairs):
         client.post(f"/api/approve/{r['id']}", json={}).raise_for_status()
 
 
-def test_the_start_page_says_what_is_made_up(demo):
-    said = for_the_person(demo)["shown"]
-    assert "We wrote 24 answers that a support bot could have given." in said and "3 were wrong from the start and were corrected. Then Docker changed its page, and the lines under 19 of the 24 were gone." in said
-    assert "The people and their old answers are made up. The pages and the corrections are real." in said
+def words(html):
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", html)).strip()
+
+
+def as_marked(html, tag):
+    """An answer on the start page as it was before the marks (without what was put in), or what was put in."""
+    return words(re.sub(r"<ins>.*?</ins>", "", html)) if tag == "del" else [words(x) for x in re.findall(r"<ins>(.*?)</ins>", html)]
+
+
+def test_the_start_page_shows_what_really_happened(demo):
+    """Its examples are typed into the page, so each one is held against the recorded run here."""
+    page, store = (PAGES / "home.html").read_text(encoding="utf-8"), demo.app.state.store
+    said = {a["question"]: a for a in store.rows("select * from answers")}
+    shown = re.findall(r'<p class="asked">“(.*?)”</p>\s*<p class="print">(.*?)</p>', page, re.S)
+    assert len(shown) == 5
+    for question, marked in shown:
+        before = said[question]["original_body"] or said[question]["body"]
+        assert re.sub(r"\s+([.,])", r"\1", as_marked(marked, "del")).replace("  ", " ") == before, question
+        message = " ".join(r["message"] for r in store.rows("select message from repairs where answer=?", said[question]["id"]))
+        for figure in as_marked(marked, "ins"):
+            assert figure in message, figure
+    waits = store.rows("select r.status, json_extract(r.proof, '$.still_true') as same from repairs r where approval='waiting'")
+    taken, same = sum(r["status"] == "taken back" for r in waits), sum(bool(r["same"]) for r in waits)
+    left = len(demo.get("/api/desk").json()["to_read"])
+    for claim in (f"{len(waits) - taken - same} corrected", f"{same} still true", f"{taken} taken back", f"{left} left to a person", "took 24 answers", f"lines under {len(waits)} of them were gone"):
+        assert claim in words(page), claim
+    assert len(said) == 24 == len(waits) + left + 1
+
+
+def test_the_start_page_gives_the_numbers_of_the_evidence(demo):
+    page, seen = words((PAGES / "home.html").read_text(encoding="utf-8")), demo.get("/api/record?library=langchain").json()
+    most = max(seen["steps"], key=lambda s: s["broke"])
+    assert f"One release of LangChain broke {most['broke']} answers" in page and f"one of {most['people']} people" in page and f"sit in {most['threads']} threads" in page and most["bot"] == 0
+    rows = json.loads((Path(web.__file__).parents[2] / "evidence" / "chain-attacks.json").read_text(encoding="utf-8"))
+    stopped = [r for r in rows if r["gate"] or r["second_model"]]
+    false, true = [r for r in rows if not r["fit"]], [r for r in rows if r["fit"]]
+    assert len(false) == 36 and all(r in stopped for r in false) and "All 36 false ones were stopped" in page
+    assert len(true) == 24 and sum(r not in stopped for r in true) == 17 and "17 of the 24 true answers passed" in page
+    html = (PAGES / "home.html").read_text(encoding="utf-8")
+    fooled = re.findall(r'<div><p class="print">(.*?)</p></div>\s*<div><p>(.*?)</p>', html.split("All 36 false")[1], re.S)
+    assert len(fooled) == 4
+    for marked, why in fooled:
+        row = next(r for r in false if re.sub(r"\s+", " ", r["answer"]) == re.sub(r"\s+([.,])", r"\1", as_marked(marked, "del")))
+        assert bool(row["gate"]) == ("let this one through" not in why) and bool(row["second_model"]) == ("second model missed" not in why), row["id"]
 
 
 def test_the_page_changed_under_the_three_corrections_as_well(demo):
@@ -73,19 +113,19 @@ def test_the_page_changed_under_the_three_corrections_as_well(demo):
     gone = {r["answer"] for r in store.rows("select answer from results where release=? and verdict='broken'", store.get("release"))}
     wrong = {a for a, verdict in first.items() if verdict == "already broken"}
     assert len(gone) == 19 and len(wrong) == 3 and wrong < gone and {first[a] for a in gone - wrong} == {"fine"}
-    assert "The page then changed under them as well." in on_the_desk(demo)["recorded"]
+    assert "The page then changed under them as well." in words((PAGES / "desk.html").read_text(encoding="utf-8")).split("More about it")[1]
 
 
 def test_the_desk_counts_decisions_and_not_corrections(demo):
     seen = on_the_desk(demo)
     assert seen["headline"].endswith("changed under 19 of 24 stored answers")
-    assert seen["under"] == "8 people will be told if you approve. 11 more decisions wait, and nobody is messaged for them. 4 answers wait for you to read them."
+    assert seen["under"] == "8 people will be told if you approve. 11 more decisions message nobody. 4 answers are for you to read."
 
 
 def test_open_answers_are_in_the_queue(demo):
     approve(demo, *(r for r in demo.get("/api/desk").json()["repairs"] if r["approval"] == "waiting"))
     seen = on_the_desk(demo)
-    assert seen["under"] == "You have decided on every repair. 4 answers wait for you to read them."
+    assert seen["under"] == "You have decided on every repair. 4 answers are for you to read."
     assert "Nothing waits for you." not in seen["queue"] and seen["queue"].count("Putright could not settle it") == 4
     assert re.sub(r"\s", "", seen["legend"]) == "11Corrected3Confirmed5Takenback1Thepagestillsaysit4Notsettled,foryoutoread"
     for a in demo.get("/api/desk").json()["to_read"]:
@@ -110,7 +150,7 @@ def test_the_desk_says_what_really_happened(demo, person, before, after):
 
 def test_a_low_score_gets_no_excuse(demo):
     said = on_the_desk(demo, of(demo, "visitor-01")["answer"])["panel"]
-    assert "This score only compares words." in said and "table" not in said.split("Future AGI evals")[1].split("What the bot said")[0]
+    assert "4 of 5 passed. Faithfulness gave 0.0:" in said and "This score only compares words." in said and "table" not in said.split("Future AGI evals")[1].split("What the page no longer says")[0]
 
 
 def test_only_a_link_that_is_not_ours_gets_a_warning(demo):
@@ -156,7 +196,7 @@ def test_a_doubt_on_the_first_version_does_not_blame_the_pages(desk, monkeypatch
                 break
             time.sleep(0.02)
         seen = on_the_desk(client)
-        assert seen["headline"] == "3 answers on record for 5 January 2026" and seen["under"] == "1 person will be told if you approve. 2 answers wait for you to read them."
+        assert seen["headline"] == "3 answers on record for 5 January 2026" and seen["under"] == "1 person will be told if you approve. 2 answers are for you to read."
 
 
 def test_a_person_with_two_answers_is_one_person(desk):  # noqa: F811
@@ -303,7 +343,7 @@ def test_what_was_read_by_hand_stays_read_until_the_pages_say_something_new(desk
         assert "Nothing waits for you." in seen["queue"] and "You read it and said it is right" in seen["legend"] and "You decide this one" not in seen["panel"]
         load(client, "2026.12.1")
         seen = on_the_desk(client, key)
-        assert "1 answer waits for you to read it." in seen["under"] and "You decide this one" in seen["panel"] and "You read it" not in seen["legend"]
+        assert "1 answer is for you to read." in seen["under"] and "You decide this one" in seen["panel"] and "You read it" not in seen["legend"]
 
 
 def test_a_declined_answer_is_called_broken_and_nothing_else(desk, folder, monkeypatch):  # noqa: F811

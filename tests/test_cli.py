@@ -66,8 +66,8 @@ def test_every_library_gets_a_ledger_of_its_own(putright, monkeypatch):
 def test_a_second_demo_leaves_the_first_one_alone(putright, monkeypatch):
     decided = []
 
-    def run(app, *_):
-        store = app.state.store
+    def run(app, *_, **__):
+        store = app.untouched.state.store
         if not decided:
             store.write("update repairs set approval='declined' where approval='waiting'")
             decided.append(1)

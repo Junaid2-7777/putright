@@ -7,9 +7,9 @@ import contextlib
 import errno
 import json
 import os
-import shutil
 import socket
-import tempfile
+import sys
+import webbrowser
 from pathlib import Path
 
 from .lab import Lab, LabDown, LabError
@@ -38,8 +38,8 @@ def free(host: str, port: int) -> None:
             raise SystemExit(f"Port {port} is in use, perhaps by another Putright. Choose another one, for example --port {port + 1}.") from why
 
 
-def run(app, host: str, port: int, say: str) -> None:
-    """Serve, and give out the addresses only once they answer."""
+def run(app, host: str, port: int, say: str, show: str = "") -> None:
+    """Serve, and give out the addresses only once they answer. `show` is opened in the browser of whoever sits at this computer."""
     import uvicorn
 
     class Server(uvicorn.Server):
@@ -47,6 +47,8 @@ def run(app, host: str, port: int, say: str) -> None:
             await super().startup(sockets=sockets)
             if self.started:
                 print(say, flush=True)
+                if show and sys.stdout.isatty():
+                    webbrowser.open(show)
 
     server = Server(uvicorn.Config(app, host=host, port=port, log_level="warning"))
     with contextlib.suppress(KeyboardInterrupt):
@@ -77,10 +79,11 @@ def main() -> None:
     page.add_argument("--look-every", type=float, default=0, metavar="HOURS", help="read the live pages this often, and re-test by itself when they change. Nothing is sent without approval")
     page.add_argument("--open-desk", action="store_true", help="for a public demonstration: anyone may look at the desk, and only the key can decide")
     page.add_argument("--no-history", action="store_true", help="start with an empty ledger")
-    show = commands.add_parser("demo", help="open a recorded run on the desk. Needs no key and no Docker")
+    show = commands.add_parser("demo", help="open a recorded run in your browser. Needs no key and no Docker")
     show.add_argument("--port", type=int, default=8017)
     show.add_argument("--host", default="127.0.0.1")
-    show.add_argument("--public", action="store_true", help="for a public address: every browser gets a copy of its own and may be the operator in it")
+    show.add_argument("--to", type=Path, metavar="FOLDER", help="write it as plain files for a web host, and stop")
+    show.add_argument("--address", default="", help="with --to: where it will be found, such as https://example.com. Previews of a link need it")
     new = commands.add_parser("new", help="set up a service of your own from the addresses of its live pages")
     new.add_argument("folder", type=Path)
     new.add_argument("--name", required=True, help="what the service is called on the desk")
@@ -123,20 +126,17 @@ def main() -> None:
         print(f"Change them in {args.folder / 'service.json'}. Then:\n  putright serve --pages {args.folder} --look-every 6")
 
     if args.command == "demo":
+        if args.to:
+            from .site import export
+
+            count = export(args.to, ROOT / "data" / "demo.db", ROOT / "data" / "demo-traces.jsonl", args.address)
+            print(f"The recorded run is in {args.to} as {count} plain files. Any web host can serve them, and nothing runs on a server.")
+            return
         free(args.host, args.port)
-        what = "A recorded run: 24 made-up answers met Docker's real page of January 2025, then the one of 23 December 2026. No model is asked now."
-        if args.public:
-            from .showcase import Showcase
+        from .showcase import Showcase
 
-            return run(Showcase(ROOT / "data" / "demo.db", ROOT / "data" / "demo-traces.jsonl"), args.host, args.port, f"{what}\nEvery browser gets its own copy: http://{args.host}:{args.port}/")
-        from .web import create
-
-        with tempfile.TemporaryDirectory(prefix="putright-demo-", ignore_cleanup_errors=True) as folder:  # every start shows the same, and never touches one that is still open
-            app = create(shutil.copyfile(ROOT / "data" / "demo.db", Path(folder) / "demo.db"), library="demo", traces=ROOT / "data" / "demo-traces.jsonl", recorded=True)
-            try:
-                run(app, args.host, args.port, f"{what}\nDesk  http://{args.host}:{args.port}/desk?key={app.state.desk_key}")
-            finally:
-                app.state.store.db.close()
+        address = f"http://{args.host}:{args.port}/"
+        run(Showcase(ROOT / "data" / "demo.db", ROOT / "data" / "demo-traces.jsonl"), args.host, args.port, f"Putright, a recorded run  {address}\n24 made-up answers met Docker's real page of January 2025, then the one of 23 December 2026. No model is asked now, and every browser gets a copy of its own.", show=address)
 
     if args.command == "serve":
         free(args.host, args.port)

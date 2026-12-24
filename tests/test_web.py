@@ -149,7 +149,7 @@ def test_only_a_waiting_repair_can_be_sent_back(app):
 
 
 def test_pages_are_never_reused_without_asking(app):
-    assert {app.get(path).headers["cache-control"] for path in ("/", "/desk", "/record", "/pages/common.js")} == {"no-cache"}
+    assert {app.get(path).headers["cache-control"] for path in ("/", "/desk", "/record", "/connect", "/pages/common.js")} == {"no-cache"}
 
 
 def test_a_ledger_belongs_to_one_library(tmp_path):
@@ -160,7 +160,7 @@ def test_a_ledger_belongs_to_one_library(tmp_path):
 
 def test_every_operator_address_needs_the_key(app):
     """Read from the program itself, so that a new address cannot be forgotten here."""
-    mine = {"/", "/desk", "/record", "/api/record", "/api/me", "/api/ask", "/api/job/{job_id}", "/api/stay/{answer_id}", "/api/failed/{answer_id}"}
+    mine = {"/", "/desk", "/record", "/connect", "/api/record", "/api/me", "/api/ask", "/api/job/{job_id}", "/api/stay/{answer_id}", "/api/failed/{answer_id}"}
     app.headers.pop("x-desk-key")
     others = [r for r in app.app.routes if hasattr(r, "methods") and r.path not in mine]
     assert len(others) > 8
@@ -273,7 +273,7 @@ def test_the_recorded_run_opens_without_a_key(monkeypatch, tmp_path):
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js")
-@pytest.mark.parametrize("page", ["desk.html", "ask.html", "record.html", "common.js"])
+@pytest.mark.parametrize("page", ["home.html", "desk.html", "ask.html", "record.html", "common.js"])
 def test_the_scripts_of_the_pages_can_be_read(page, tmp_path):
     text = (Path(web.__file__).parent / "pages" / page).read_text(encoding="utf-8")
     file = tmp_path / "page.js"

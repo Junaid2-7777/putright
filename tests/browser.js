@@ -3,7 +3,7 @@
 const vm = require('node:vm')
 const VOID = /^(meta|link|input|br|img|progress)$/
 class El {
-  constructor(tag) { this.tagName = tag.toUpperCase(); this.childNodes = []; this.dataset = {}; this.style = {}; this.attributes = {}; this.className = ''; this.hidden = false; this.value = ''; this.classList = {toggle() {}, add() {}, remove() {}} }
+  constructor(tag) { this.tagName = tag.toUpperCase(); this.childNodes = []; this.dataset = {}; this.style = {}; this.attributes = {}; this.className = ''; this.hidden = false; this.value = ''; this.classList = {toggle() {}, add() {}, remove() {}, contains: () => false} }
   add(at, nodes) { for (const n of nodes) { if (n instanceof El) { n.remove(); n.parent = this } this.childNodes.splice(at++, 0, n instanceof El ? n : String(n)) } }
   append(...nodes) { this.add(this.childNodes.length, nodes) }
   prepend(...nodes) { this.add(0, nodes) }
@@ -45,7 +45,7 @@ function parse(html) {
 const given = JSON.parse(require('node:fs').readFileSync(0, 'utf8')), root = parse(given.html.replace(/<!doctype[^>]*>|<script[\s\S]*?<\/script>/gi, '')), sent = []
 const byId = id => root.all().find(n => n.id === id)
 const page = vm.createContext({
-  console, URLSearchParams, innerWidth: 1280, location: {search: given.search || '', hash: ''}, navigator: {}, history: {}, setTimeout() {}, requestAnimationFrame() {}, scrollTo() {}, matchMedia: () => ({matches: false}), CSS: {escape: x => x},
+  console, URLSearchParams, innerWidth: 1280, addEventListener() {}, location: {search: given.search || '', hash: ''}, navigator: {}, history: {}, setTimeout() {}, requestAnimationFrame() {}, scrollTo() {}, matchMedia: () => ({matches: false}), CSS: {escape: x => x},
   document: Object.assign(root, {getElementById: byId, createElement: tag => new El(tag), body: root.all().find(n => n.tagName === 'BODY'), activeElement: {matches: () => false, dataset: {}}}),
   fetch: async (url, options) => { if (options) sent.push([url, options.body]); return {ok: url in given.replies || !!options, json: async () => structuredClone(given.replies[url] ?? {})} },
 })

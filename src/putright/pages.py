@@ -80,6 +80,17 @@ def service(folder: Path) -> dict:
             "where": tuple(re.sub(r"(?:/index)?\.md$", "/", url) for url in about.get("sources", {}).values())}  # fmt: skip
 
 
+def addresses(folder: Path, version: str) -> dict[str, str]:
+    """{title of a page: where a person can read it today}"""
+    about, found = folder / "service.json", {}
+    sources = json.loads(about.read_text(encoding="utf-8")).get("sources", {}) if about.is_file() else {}
+    of = next((d for d in (folder / version, folder / day_of(version)) if d.is_dir()), None)
+    for name, url in sources.items() if of else ():
+        if (of / name).is_file() and (lines := _cut((of / name).read_text(encoding="utf-8"), of)):
+            found[lines[0].page] = re.sub(r"(?:/index)?\.md$", "/", url)
+    return found
+
+
 # A sentence that ends in a colon and holds a day, a number or a condition belongs to every item of the list below it.
 CONDITION = re.compile(r"\d|^(?:if|when|while|on|with|without|starting|from|until|before|after|only|unless)\b|^for (?!(?:more|further|details|help|example|information)\b)", re.I)
 PARSER = MarkdownIt("commonmark").enable(["table", "strikethrough"])

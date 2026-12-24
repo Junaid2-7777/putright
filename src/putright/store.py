@@ -135,6 +135,11 @@ class Store:
     def decline(self, repair: int) -> None:
         self.write("update repairs set approval='declined' where id=? and approval='waiting'", repair)
 
+    def wait_again(self, repair: int) -> bool:
+        """After a decline by mistake. Only the last thing that happened to an answer can wait again."""
+        with self.lock, self.db:
+            return self.db.execute("update repairs set approval='waiting' where id=? and approval='declined' and method!='none' and not exists (select 1 from repairs later where later.answer=repairs.answer and later.id>repairs.id)", (repair,)).rowcount == 1
+
     def outbox(self) -> list[dict]:
         """Approved corrections for people this program has no page for, as long as they hold. One that a later page broke waits for the next decision, and one that was replaced or taken back is gone.
         collected: when the bot or the file first took it along. None if neither did yet."""

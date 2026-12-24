@@ -3,33 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Ask Putright</title>
+<title>Your answers, Putright</title>
 <link rel="icon" href="/pages/icon.svg">
 <link rel="stylesheet" href="/pages/style.css">
 </head>
 <body class="ask">
-<header>
-  <a class="mark" href="/">Put<i>right</i></a>
-  <span class="release" id="release"></span>
-  <nav><a href="/desk" id="to-desk" hidden>Operator's desk</a><a href="/record">What releases break</a></nav>
-</header>
+<!--top-->
 <main>
+  <section class="reader" id="recorded" hidden>
+    <p><b>You are reading as <span id="as"></span>.</b> This is what the person who asked gets to see.</p>
+    <p class="act"><a href="/desk">Back to the desk</a><label for="who">Read as</label><select id="who"></select></p>
+  </section>
   <section class="opening" id="opening">
-    <h1>Ask about <span id="library">this library</span>.<br>If the answer stops being true, you will hear from us.</h1>
-  </section>
-  <section class="opening shown" id="shown" hidden>
-    <h1>We wrote <span id="gave"></span> answers that a support bot could have given. <span id="wrong"></span> were wrong from the start and were corrected. Then Docker changed its page, and the lines under <span id="changed"></span> of the <span id="all"></span> were gone.</h1>
-    <p>The people and their old answers are made up. The pages and the corrections are real. This copy is yours alone, so try it: approve a correction as the operator, then read it here as the person who asked.</p>
-    <p><a class="button" href="/desk">Open the operator's desk</a></p>
-  </section>
-  <section class="recorded" id="recorded" hidden>
-    <p><b>A recorded run.</b> No AI model is connected, so it takes no new questions. Choose one of the <span id="many"></span> made-up people to read what they read. A correction appears here once it is approved on <a href="/desk">the operator's desk</a>.</p>
-    <label for="who">You are looking as</label> <select id="who"></select>
+    <h1>Ask about <span id="library">this library</span>. If the answer stops being true, you will hear from us.</h1>
   </section>
   <form id="form">
     <label for="q" id="ask">Your question</label>
     <div class="field"><textarea id="q" rows="1" minlength="8" maxlength="2000" required aria-describedby="care"></textarea><button id="go">Ask</button></div>
-    <p class="note" id="care">An AI provider reads your question, so do not paste private code or keys.</p>
+    <p class="note" id="care">An AI provider reads your question, so do not paste private code or keys. <span id="release"></span></p>
     <p class="note" id="public" hidden>This is a public demonstration: anyone can read your question on the desk, without your name.</p>
     <p class="problem" id="problem" role="alert"></p>
   </form>
@@ -41,6 +32,7 @@
   <p class="unseen" id="news" role="status"></p>
   <div id="thread"></div>
 </main>
+<!--foot-->
 <script src="/pages/common.js"></script>
 <script>
 let me, moves = 0, loaded = false
@@ -50,11 +42,15 @@ function answerCard(a, isNew) {
   const card = el('article', isNew ? 'exchange new' : 'exchange'), family = me.package.split('-')[0]
   card.append(el('h2', 'question', a.question))
   const last = a.corrections.at(-1), older = a.corrections.at(-2)?.message || a.body
+  const margin = (...text) => { const m = el('div'); m.append(...text); return m }
   if (last) {
-    const box = el('details', 'past'), past = prose(a.body, codeOf(last.message), 'gone')
-    box.append(el('summary', '', `What I told you on ${day(a.answered)}`), past)
+    // The first answer, with what no longer holds struck out
+    const now = said(last.message), whole = last.status === 'taken back', plain = !codeOf(a.body).includes('\n') && !a.body.includes('```')
+    const past = !plain ? prose(a.body, codeOf(last.message), 'gone') : whole ? all(a.body, 'del') : struck(a.body, now.answer, last.message.split('\n\nThe page of ')[0].split('says:\n\n')[1] || '')
+    const box = el('section', 'past'); if (plain) card.className += ' beside'; if (isNew) past.className += ' drawn'
+    box.append(el('h3', '', `What I told you on ${day(a.answered)}`), past)
     for (const d of a.corrections.slice(0, -1)) box.append(el('p', 'note', `Then I ${d.status === 'taken back' ? 'took it back' : 'corrected it'} on ${day(d.sent)}`), prose(d.message, codeOf(last.message), 'gone'))
-    card.append(slip(last.message, codeOf(older), family, last.by_script ? `Approved by the script that made this recording, ${day(last.sent)}` : `Approved by a person, ${day(last.sent)}`, last.status === 'taken back' ? 'Taken back' : 'Correction'), ...(a.quiet?.id > last.repair ? since(a.quiet) : []), box)
+    card.append(slip(last.message, plain ? older : codeOf(older), family, last.by_script ? `Approved by the script that made this recording, ${day(last.sent)}` : `Approved by a person, ${day(last.sent)}`, last.status === 'taken back' ? 'Taken back' : 'Correction'), ...(a.quiet?.id > last.repair ? since(a.quiet) : []), box)
     return card
   }
   const box = el('section', 'answer'), text = prose(a.body), foot = el('div', 'after')
@@ -67,6 +63,7 @@ function answerCard(a, isNew) {
   foot.append(...(me.pages ? [] : [label]), problem, me.recorded ? '' : a.reported ? el('p', 'note', a.testing ? 'You said this did not work. We are testing it again, and a person will look at the result.' : 'You said this did not work. Your report went to the operator.') : a.looked_into ? el('p', 'note', `We have already looked into this answer on the pages of ${dated(me.release)}.`) : reportForm(a))
   box.append(text, ...(me.recorded ? [] : [foot])); card.append(box)
   if (a.quiet) card.append(...since(a.quiet))
+  else if (me.recorded) card.append(margin(el('p', 'note', `Nothing has reached ${me.who} so far. If a correction for ${me.who} waits on the desk, approve it there, and it appears here.`)))
   return card
 }
 /* What was decided on the desk without a message to this person */
@@ -104,13 +101,11 @@ function waitingCard(j) {
 }
 async function refresh() {
   me = await get('/api/me' + location.search)
-  $('to-desk').hidden = !me.operator
   if (me.recorded) {
-    $('shown').hidden = !me.own_copy; $('gave').textContent = $('all').textContent = $('many').textContent = me.people.length; $('wrong').textContent = me.wrong; $('changed').textContent = me.changed
-    $('recorded').hidden = false; $('form').hidden = true
+    $('recorded').hidden = false; $('form').hidden = true; $('as').textContent = me.who
     if (!$('who').children.length) $('who').append(...me.people.map(p => { const o = el('option', '', `${p.person}: ${p.question}`); o.value = p.person; o.selected = p.person === me.who; return o }))
   }
-  $('release').textContent = me.package + ' ' + (me.pages ? dated(me.release) : me.release)
+  $('release').textContent = me.pages ? `Answers come from the pages of ${dated(me.release)}.` : `Answers are for ${me.package} ${me.release}.`
   if (!me.pages) $('now').textContent = me.release
   else {
     $('promise').children[0].replaceChildren(el('b', '', 'You ask.'), ' The answer shows the lines of the published page that it stands on.')

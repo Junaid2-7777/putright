@@ -15,13 +15,14 @@ from collections import deque
 from contextlib import asynccontextmanager
 from datetime import date, timedelta
 from datetime import date as day_type
+from functools import lru_cache
 from ipaddress import ip_network
 from pathlib import Path
 from typing import Annotated
 from urllib.parse import urlsplit
 
 from fastapi import Cookie, Depends, FastAPI, HTTPException, Query, Request, Response
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, BeforeValidator, Field
 
@@ -49,7 +50,7 @@ from .lab import LabDown
 from .libraries import LIBRARIES
 from .message import around, careful
 from .pace import URGENT
-from .pages import day_of, service
+from .pages import addresses, day_of, service
 from .record import RECORDS, record
 from .repair import Answered, CannotAnswer, answer
 from .replay import load
@@ -63,6 +64,10 @@ from .watch import NoPage, look
 from .waterfall import waterfall
 
 PAGES = Path(__file__).parent / "pages"
+TOP = '<header class="top"><a href="/" aria-label="Putright, first page"><img src="/pages/marks/logo.svg" alt="Putright" width="126" height="40"></a><nav aria-label="Pages">{nav}</nav></header>'
+FOOT = """<footer class="foot"><p>Built for Future AGI Hacks 2026, Track 04, customer support.</p>
+<a href="https://github.com/Junaid2-7777/putright">Code</a><a href="https://github.com/Junaid2-7777/putright/blob/main/docs/details.md">Every test, with its result</a><a href="https://github.com/Junaid2-7777/putright/blob/main/LICENSE">Licence</a>
+<p class="note">Quoted pages: Docker docs (Apache 2.0) and Cloudflare docs (CC BY 4.0).</p></footer>"""
 QUESTIONS_PER_HOUR, QUESTIONS_PER_HOUR_FROM_ALL, LARGEST_REQUEST, LARGEST_HAND_OVER = 8, 60, 100_000, 6_000_000
 HEADERS = {
     "cache-control": "no-cache",  # browsers ask again before reusing a page, so nobody sees an old page beside new data
@@ -147,10 +152,10 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
 
     @asynccontextmanager
     async def life(_: FastAPI):
-        store.event("tracing", f"Traces go to {start_tracing()}.")
-        if recorded:
+        if recorded:  # no model is asked, so there is nothing to trace
             yield
             return
+        store.event("tracing", f"Traces go to {start_tracing()}.")
         gone_versions()
         carry_on()
         read_new_ones()  # nothing happens if a re-test is being carried on. It is followed by this anyway
@@ -288,13 +293,33 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
             response.headers.setdefault(name, value)
         return response
 
+    def page(name: str, request: Request, status: int = 200) -> HTMLResponse:
+        """Every page has the same top and the same foot. The desk is only listed for people it opens for."""
+        links = {"/": "Home" if recorded else "Ask", **({"/desk": "Desk"} if holds_key(request) or open_desk else {}), "/record": "Evidence", "/connect": "Use it with your bot"}
+        here = {"home.html": "/", "ask.html": "/" if not recorded else "", "desk.html": "/desk", "record.html": "/record", "connect.html": "/connect"}.get(name)
+        nav = "".join(f'<a href="{to}"{" aria-current=page" if to == here else ""}>{text}</a>' for to, text in links.items())
+        text = (PAGES / name).read_text(encoding="utf-8")
+        return HTMLResponse(text.replace("<!--top-->", TOP.format(nav=nav)).replace("<!--foot-->", FOOT), status)
+
     @app.get("/")
-    def ask_page() -> FileResponse:
-        return FileResponse(PAGES / "ask.html")
+    def first_page(request: Request) -> HTMLResponse:
+        """The recorded run opens with what it is about."""
+        return page("home.html" if recorded else "ask.html", request)
+
+    if recorded:
+
+        @app.get("/read")
+        def read_page(request: Request) -> HTMLResponse:
+            """What one of the made-up people reads: /read?as=visitor-15"""
+            return page("ask.html", request)
 
     @app.get("/record")
-    def record_page() -> FileResponse:
-        return FileResponse(PAGES / "record.html")
+    def record_page(request: Request) -> HTMLResponse:
+        return page("record.html", request)
+
+    @app.get("/connect")
+    def connect_page(request: Request) -> HTMLResponse:
+        return page("connect.html", request)
 
     @app.get("/api/record")
     def the_record(library: str = "") -> dict:
@@ -310,12 +335,12 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
     def desk_page(request: Request) -> Response:
         """A key in the address moves into a cookie, so it does not stay in the address bar or in a shared link."""
         if not holds_key(request) and not open_desk:
-            return FileResponse(PAGES / "closed.html", 403)
+            return page("closed.html", request, 403)
         if (key := request.query_params.get("key")) and holds_key(request):
-            page = RedirectResponse("/desk", status_code=303)
-            page.set_cookie(desk_cookie, key, httponly=True, samesite="strict", secure=request.url.scheme == "https")
-            return page
-        return FileResponse(PAGES / "desk.html")
+            moved = RedirectResponse("/desk", status_code=303)
+            moved.set_cookie(desk_cookie, key, httponly=True, samesite="strict", secure=request.url.scheme == "https")
+            return moved
+        return page("desk.html", request)
 
     @app.post("/api/ask", dependencies=[Depends(live_run)])
     async def ask(request: Request, body: Ask, who: str = Depends(person)) -> dict:
@@ -479,7 +504,7 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
 
     def repairs_shown() -> list[dict]:
         """What the desk lists: the repairs for the release in use, those for the release an answer was last tested on, and whatever waits for a decision or came from a person."""
-        found = store.rows("""select (select verdict from results t where t.answer=r.answer and t.release=r.after_release order by t.id desc limit 1) as verdict, json_extract(a.check_data, '$.standing') as standing, json_extract(r.proof, '$.still_true') as still_true,
+        found = store.rows("""select (select verdict from results t where t.answer=r.answer and t.release=r.after_release order by t.id desc limit 1) as verdict, json_extract(a.check_data, '$.standing') as standing, json_extract(r.proof, '$.still_true') as still_true, coalesce(json_extract(r.proof, '$.changed'), '') as changed,
           r.id,r.answer,r.method,r.status,r.action,r.action_reason,r.approval,r.reason,r.after_release,a.person,a.source,a.answered,substr(a.question,1,140) as question,a.release as now_on,a.original_body is not null as mended, d.seen, d.sent, d.collected
           from repairs r join answers a on a.id=r.answer left join deliveries d on d.repair=r.id where r.after_release=? or r.method='none'
           or r.approval='waiting' and (r.status in ('repaired','taken back') or r.after_release=(select release from results t where t.answer=r.answer order by t.id desc limit 1)) order by a.source desc, r.id""", store.get("release"))  # fmt: skip
@@ -493,6 +518,10 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
             return f"This is about {in_name(repair['after_release'])}, and the desk works with {in_name(store.get('release'))}."
         return overtaken(repair)
 
+    @lru_cache(maxsize=8)
+    def where_to_read(version: str) -> dict[str, str]:
+        return addresses(about.pages, version) if about.pages else {}
+
     @app.get("/api/desk", dependencies=[Depends(operator)])
     def desk(request: Request) -> dict:
         guest = not holds_key(request)
@@ -504,7 +533,7 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
         if guest:  # an error may quote what a provider or a file said
             events = [e | {"text": e["text"].split(":")[0]} if e["kind"] == "error" else e for e in events]
             repairs, read, pending = ([r | {"person": "Somebody"} if r["source"] == "file" else r for r in rows] for rows in (repairs, read, pending))
-        return {"package": about.package, "pages": bool(about.pages), "live": about.live and not recorded, "recorded": recorded, "own_copy": getattr(app.state, "own_copy", False), "looking_only": guest, "unread": len(unreadable), "no_key": bool(unreadable) and not os.getenv("ADAPTION_API_KEY"), "release": store.get("release"), "releases": list(releases), "work": doing, "repairs": repairs,
+        return {"package": about.package, "pages": bool(about.pages), "live": about.live and not recorded, "recorded": recorded, "own_copy": getattr(app.state, "own_copy", False), "looking_only": guest, "unread": len(unreadable), "no_key": bool(unreadable) and not os.getenv("ADAPTION_API_KEY"), "release": store.get("release"), "releases": list(releases), "addresses": where_to_read(store.get("release")), "work": doing, "repairs": repairs,
                 "pending": [{k: b[k] for k in ("id", "person", "source", "answered", "verdict", "tested_on")} | {"question": b["question"][:140]} for b in pending],
                 "to_read": [{"answer": a["id"], "partly": a["status"] == "fine"} | {k: a[k] for k in ("person", "source", "answered")} | {"question": a["question"][:140]} for a in read],
                 "file": len(file), "file_new": sum(row["collected"] is None for row in file),
@@ -816,6 +845,14 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
             store.event("error", f"The second try stopped: {type(error).__name__}: {str(error)[:200]}", found["answer"])
         finally:
             work["again"].remove(found["answer"])
+
+    @app.post("/api/undo/{repair_id}", dependencies=[Depends(operator)])
+    def undo(repair_id: int) -> dict:
+        """Declined by mistake. An approval cannot be undone, because the message may be with the person already."""
+        found = one_repair(repair_id)
+        if not found or found["approval"] != "declined" or too_late(found | {"approval": "waiting"}) or decision(found["answer"]) or not store.wait_again(repair_id):
+            raise HTTPException(409, "This can no longer be undone.")
+        return {"approval": "waiting"}
 
     @app.post("/api/decline/{repair_id}", dependencies=[Depends(operator)])
     def decline(repair_id: int) -> dict:

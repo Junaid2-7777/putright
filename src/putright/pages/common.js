@@ -95,20 +95,22 @@ function linked(box) {
   last.replaceChildren(own, ...parts.map((part, i) => { if (i % 2 === 0) return part; const a = el('a', '', part); a.href = part; a.rel = 'noreferrer'; a.target = '_blank'; return a }))
   return box
 }
-// The correction as the person receives it. The desk shows the same thing before it is sent.
-function slip(message, before, family, note, label = 'Correction') {
-  const box = el('section', 'slip'), top = el('div', 'slip-top'), text = linked(prose(message, before, 'fresh')), head = el('div', 'row')
-  head.append(el('b', '', label), el('span', 'note', note)); top.append(head)
-  if (text.firstElementChild?.tagName === 'P') { const h = el('h3'); h.append(...text.firstElementChild.childNodes); text.firstElementChild.remove(); top.append(h) }
-  if (text.firstElementChild?.tagName === 'P' && message.includes('\n\nThe page, as it stood on ')) text.firstElementChild.className = 'lead'  // the right answer, before all the proof
+// The correction as the person receives it. The desk shows the same thing before it is sent. Yellow paper goes to a person, white stays here.
+function slip(message, before, family, note, label = 'Correction', stays = false) {
+  const box = el('section', stays ? 'slip stays' : 'slip'), text = linked(prose(message, before, 'fresh')), head = el('p', 'slip-top')
+  head.append(el('b', '', label), el('span', '', note)); box.append(head, text)
+  const told = said(message), lead = message.includes('\n\nThe page, as it stood on ') && told.answer && !told.answer.startsWith('>') ? [...text.children].find(p => p.tagName === 'P' && told.answer.startsWith(p.textContent)) : null
+  if (lead) {  // the right answer comes in print, its new figures in blue
+    const now = told.opens ? written(lead.textContent, said(before).answer) : all(lead.textContent)
+    now.className = 'print lead'; lead.replaceWith(now)
+  }
   const {out, put} = swap(before, codeOf(message), family), list = el('dl', 'swap')
   // Code can also stop using a name that still works. If the message names what broke, only that is struck.
-  const said = message.split('```')[0], named = out.filter(n => said.includes(n.replace('()', '')))
+  const words = message.split('```')[0], named = out.filter(n => words.includes(n.replace('()', '')))
   if (out.length) fact(list, 'Take out', names(named.length ? named : out, 'struck'))
   if (put.length) fact(list, 'Put in', names(put, 'put'))
-  if (list.children.length) top.append(list)
+  if (list.children.length) head.after(list)
   tested(text, [...text.children].find(p => /^I (ran|checked) /.test(p.textContent)))
-  box.append(top, text)
   return box
 }
 // How the code was tested is said right above the code.
@@ -129,4 +131,34 @@ function roam(box, item, oneStop, then) {
     e.preventDefault(); e.stopPropagation(); to.focus(); then?.(to)
   })
   if (oneStop) box.addEventListener('focusin', e => { box.querySelectorAll('[tabindex="0"]').forEach(n => n.tabIndex = -1); e.target.tabIndex = 0 })
+}
+
+/* An editor's marks on an answer. No model draws them: they compare the figures of two texts. */
+const MONTHS = '(?:January|February|March|April|May|June|July|August|September|October|November|December)'
+// 40 images per hour, 5 GB, 6-hour, March 1, 2025, unlimited. Not the digits of IPv4 or /64
+const FIGURE = new RegExp(`${MONTHS} \\d{1,2}(?:, \\d{4})?|\\d{1,2} ${MONTHS}(?: \\d{4})?|(?<![\\w./])[$€£]?\\d[\\d,.]*(?:-(?:second|minute|hour|day|week|month|year)\\b)?(?:\\s?(?:million|[KMGT]i?B|%|[KM]\\b))?(?:(?: [A-Za-z][\\w-]*){0,6}? (?:per|an?|every) (?:\\d+ )?(?:second|minute|hour|day|week|month|year|user|seat)s?\\b)?|\\bunlimited\\b`, 'gi')
+const figures = text => [...text.matchAll(FIGURE)].map(m => {
+  const words = m[0].replace(/[.,]+$/, ''), rate = words.match(/ (?:per|an?|every) ((?:\d+ )?[a-z]+?)s?$/i)?.[1].toLowerCase() || ''
+  const size = words.match(/^[$€£]?([\d.,]*\d)\s?(million|K\b|M\b)?/i)
+  const number = new RegExp(MONTHS, 'i').test(words) || !size ? words.toLowerCase() : String(+size[1].replace(/,/g, '') * ({million: 1e6, m: 1e6, k: 1e3}[size[2]?.toLowerCase()] || 1))
+  return {at: m.index, words, number, rate}
+})
+const all = (text, tag, cls) => { if (text.includes('```')) return prose(text); const box = el('p', text.length > 420 ? 'print long' : 'print'); box.append(tag ? el(tag, cls || '', text) : text); return box }
+function marks(text, hit, tag) {
+  if (text.includes('```')) return prose(text)
+  const box = el('p', text.length > 420 ? 'print long' : 'print'); let at = 0
+  for (const f of figures(text)) if (hit(f)) { box.append(text.slice(at, f.at), el(tag, '', f.words)); at = f.at + f.words.length }
+  box.append(text.slice(at)); return box
+}
+/* before: what was said. after: the new answer. lines: what the page says now. A figure is struck if neither has it any more, or if the new answer gives it at another rate. */
+function struck(before, after, lines) {
+  const said = figures(after), there = new Set([...said, ...figures(lines)].map(f => f.number))
+  return marks(before, f => !there.has(f.number) || (f.rate && said.some(s => s.number === f.number && s.rate) && !said.some(s => s.number === f.number && s.rate === f.rate)), 'del')
+}
+const written = (after, before) => { const old = figures(before); return marks(after, f => !old.some(o => o.number === f.number && (!f.rate || !o.rate || o.rate === f.rate)), 'ins') }
+/* The answer inside a message of this program, without the greeting, the note on what changed and the proof */
+function said(message) {
+  const parts = message.split('\n\n'), proof = parts.findIndex(p => p.startsWith('The page, as it stood on ')), head = proof < 0 ? parts : parts.slice(0, proof)
+  const note = head.find(p => /^What (changed|was wrong|differs|is different): /.test(p))
+  return {opens: /^On \d{1,2} \w+ \d{4} I gave you /.test(head[0]) ? head[0] : '', answer: head.filter((p, i) => p !== note && !(i === 0 && /^On \d{1,2} \w+ \d{4} I gave you /.test(p))).join('\n\n'), note: note?.replace(/^What [\w ]+: /, '') || ''}
 }

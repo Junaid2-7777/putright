@@ -1,4 +1,5 @@
 """The recorded run on a public address: every browser has a copy of its own and may be the operator in it."""
+import re
 from pathlib import Path
 
 import pytest
@@ -67,3 +68,39 @@ def test_who_fills_the_room_loses_only_their_own(show):
     assert len(show.copies) == 4 and judge.cookies[COOKIE] in show.copies
     assert sum(r["approval"] == "approved" for r in judge.get("/api/desk").json()["repairs"]) > sum(r["approval"] == "approved" for r in visit(show).get("/api/desk").json()["repairs"])
     assert len(list(show.folder.glob("*.db"))) == 5, "the files of dropped copies are gone too"
+
+
+def test_a_decline_by_mistake_can_be_undone(show):
+    browser = visit(show)
+    waiting = next(r for r in browser.get("/api/desk").json()["repairs"] if r["approval"] == "waiting")
+    state = lambda: next(r for r in browser.get("/api/desk").json()["repairs"] if r["id"] == waiting["id"])["approval"]  # noqa: E731
+    assert browser.post(f"/api/undo/{waiting['id']}").status_code == 409, "it still waits"
+    browser.post(f"/api/decline/{waiting['id']}").raise_for_status()
+    assert state() == "declined"
+    browser.post(f"/api/undo/{waiting['id']}").raise_for_status()
+    assert state() == "waiting"
+    browser.post(f"/api/approve/{waiting['id']}", json={}).raise_for_status()
+    assert browser.post(f"/api/undo/{waiting['id']}").status_code == 409 and state() == "approved", "the message may be with the person"
+    assert browser.post("/api/undo/1").status_code == 409, "a later repair took its place"
+
+
+def test_starting_over_gives_every_decision_back(show):
+    browser, other = visit(show), visit(show)
+    before = browser.get("/api/desk").json()["repairs"]
+    decide(browser), decide(other)
+    browser.post("/api/start-over").raise_for_status()
+    assert browser.get("/api/desk").json()["repairs"] == before and other.get("/api/desk").json()["repairs"] != before
+
+
+def test_every_page_opens_and_links_only_to_what_is_there(show):
+    browser = visit(show)
+    for path in ("/", "/desk", "/read?as=visitor-15", "/record", "/connect"):
+        page = browser.get(path)
+        assert page.status_code == 200 and "<!--" not in page.text, path
+        for link in set(re.findall(r'(?:href|src)="(/[^"#]*)', page.text)) - {"/api/outbox.csv"}:
+            assert browser.get(link).status_code == 200, (path, link)
+
+
+def test_a_quoted_page_can_be_opened_where_it_is_today(show):
+    found = visit(show).get("/api/desk").json()["addresses"]
+    assert found["Docker Hub pull usage and limits"] == "https://docs.docker.com/docker-hub/usage/pulls/" and all(url.startswith("https://docs.docker.com/") and ".md" not in url for url in found.values())

@@ -64,6 +64,10 @@ class Showcase:
         request = Request(scope)
         name, answer = request.cookies.get(COOKIE, ""), send
         known, reads = bool(re.fullmatch(r"[0-9a-f]{32}", name)), request.method in ("GET", "HEAD")
+        if known and request.method == "POST" and request.url.path == "/api/start-over":
+            if name in self.copies:
+                self._drop(name)
+            return await JSONResponse({"ok": True})(scope, receive, send)
         if known:
             app = self.untouched if reads and name not in self.copies else self.of(name, place(request))
         elif not reads:

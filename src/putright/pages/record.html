@@ -3,37 +3,41 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>What releases did to one bot's answers</title>
+<title>Evidence, Putright</title>
+<meta name="description" content="Real answers of a public support bot, tested against every later release of the library they are about.">
 <link rel="icon" href="/pages/icon.svg">
 <link rel="stylesheet" href="/pages/style.css">
 </head>
-<body class="desk record">
-<header>
-  <a class="mark" href="/record">Put<i>right</i> record</a>
-  <nav class="libraries" id="libraries" aria-label="Library"></nav>
-  <nav><a href="/">Question page</a></nav>
-</header>
+<body class="record">
+<!--top-->
 <main>
-  <section class="opening" aria-live="polite">
-    <h1 id="headline">Opening the record</h1>
-    <p id="under"></p>
-  </section>
-  <nav class="releases" id="releases" aria-label="Releases, oldest first"></nav>
-  <section class="ledger" aria-label="Every answer, oldest first">
-    <div class="cells" id="cells"></div>
-    <ul class="legend" id="legend"></ul>
-    <p class="note" id="about">Each square is one answer a real support bot gave on GitHub, oldest first. <span id="how">Point at a square to see what broke, or open it to read the original thread. The left and right arrow keys step through the releases.</span></p>
-  </section>
-  <section class="table" id="table" hidden>
-    <div class="scroll" tabindex="0" role="region" aria-label="Every release in numbers">
-      <table>
-        <thead><tr><th>Release</th><th>Came out</th><th>Answers it broke</th><th>People given them</th><th>Threads</th><th>Threads the bot corrected</th><th>Threads a person corrected</th></tr></thead>
-        <tbody id="rows"></tbody>
-      </table>
+  <div class="galley arrival">
+    <section aria-live="polite">
+      <h1 id="headline">Opening the evidence</h1>
+      <p id="under"></p>
+    </section>
+    <div>
+      <p><b>These answers are real.</b> One support bot gave them in public, on GitHub. We tested what each of them imports against every later release.</p>
+      <p>To correct answers yourself, <a href="/desk">go to the desk</a>. It has the same problem on Docker’s pages, with made-up people.</p>
     </div>
-    <p class="note">"Broke" means a name the answer imports was removed, or was kept only to raise an error. It does not show that the person was still using the code. A thread counts as corrected if any later comment names the replacement or the new release, which is generous. One person can appear under several releases.</p>
+  </div>
+  <div class="choose">
+    <nav class="piles" id="libraries" aria-label="Library"></nav>
+    <nav class="piles" id="releases" aria-label="Releases, oldest first"></nav>
+  </div>
+  <div class="cells" id="cells" role="group" aria-label="Every answer, oldest first"></div>
+  <ul class="legend" id="legend"></ul>
+  <p class="note" id="about">Each stroke is one answer, oldest first. <span id="how">Point at a stroke to see what broke, or open it to read the original thread. The left and right arrow keys step through the releases.</span></p>
+  <section class="table" id="table" hidden>
+    <h2>Every release in numbers</h2>
+    <table>
+      <thead><tr><th>Release</th><th>Came out</th><th>Answers it broke</th><th>People given them</th><th>Threads</th><th>Threads the bot corrected</th><th>Threads a person corrected</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p class="note">“Broke” means a name the answer imports was removed, or was kept only to raise an error. It does not show that the person was still using the code. A thread counts as corrected if any later comment names the replacement or the new release, which is generous. One person can appear under several releases.</p>
   </section>
 </main>
+<!--foot-->
 <script src="/pages/common.js"></script>
 <script>
 const library = new URLSearchParams(location.search).get('library') || ''
@@ -41,13 +45,13 @@ const month = (date, long) => new Date(date + 'T12:00').toLocaleDateString('en-G
 const states = {now: 'Broken by this release', earlier: 'Broken by an earlier release', before: 'Already failing when tested', unsure: 'Could not be checked', fine: 'Imports still work', later: 'Not given yet'}
 const looks = {now: 'broken', earlier: 'spent', before: 'before', unsure: 'unsure', fine: '', later: 'waiting'}
 const touch = matchMedia('(hover: none)').matches  // no pointing without opening, so the thread gets a link of its own
-if (touch) $('how').textContent = 'Tap a square to see what broke.'
+if (touch) $('how').textContent = 'Tap a stroke to see what broke.'
 let data, nodes = [], step = 0
 function show(to) {
   step = to
   const s = data.steps[step], totals = {}
-  $('headline').textContent = s.broke ? `${data.name} ${s.release} broke ${count(s.broke, 'answer')} a support bot had given ${count(s.people, 'person', 'people')}.` : `${data.name} ${s.release} broke nothing.`
-  $('under').textContent = s.broke ? `They sit in ${count(s.threads, 'thread')}. The bot went back to ${s.bot || 'none'} of them. A person went back to ${s.person || 'none'}.` : 'A re-test takes seconds, and most answers need nothing.'
+  $('headline').textContent = s.broke ? `${data.name} ${s.release} broke ${count(s.broke, 'answer')} that a support bot had given ${count(s.people, 'person', 'people')}.${s.bot ? '' : ' The bot went back to none of them.'}` : `${data.name} ${s.release} broke nothing.`
+  $('under').textContent = s.broke ? `The answers sit in ${count(s.threads, 'thread')}. ${s.bot ? `The bot went back to ${s.bot} of them. ` : ''}A person went back to ${s.person || 'none'}.` : 'A re-test takes seconds, and most answers need nothing.'
   data.answers.forEach((a, i) => {
     const state = a.states[step]
     totals[state] = (totals[state] || 0) + 1
@@ -66,7 +70,7 @@ function tell(a) {
 }
 get('/api/record?library=' + encodeURIComponent(library)).then(found => {
   data = found
-  $('libraries').append(...Object.entries(data.libraries).map(([k, n]) => { const a = el('a', '', n); a.href = '/record?library=' + k; if (k === data.library) a.setAttribute('aria-current', 'page'); return a }))
+  $('libraries').append(...Object.entries(data.libraries).map(([k, n]) => { const a = el('a', '', n); a.href = '/record?library=' + k; a.className = 'pile'; if (k === data.library) a.setAttribute('aria-current', 'true'); return a }))
   nodes = data.answers.map((a, i) => {
     const node = el('a', 'cell'); node.href = a.url; node.target = '_blank'; node.rel = 'noreferrer'; node.tabIndex = i ? -1 : 0
     node.style.transitionDelay = Math.round(i / data.answers.length * 500) + 'ms'  // a release sweeps over the sheet, oldest answer first
@@ -76,16 +80,17 @@ get('/api/record?library=' + encodeURIComponent(library)).then(found => {
   })
   $('cells').append(...nodes)
   $('releases').append(...data.steps.map((s, i) => {
-    const b = el('button', 'plain'); b.type = 'button'; b.onclick = () => show(i)
-    b.append(el('b', '', s.release), el('span', '', month(s.day)), el('span', s.broke ? 'broke' : '', s.broke ? `broke ${s.broke}` : 'broke nothing')); return b
+    const b = el('button', 'pile'); b.type = 'button'; b.onclick = () => show(i)
+    b.append(el('span', '', s.release), el('small', '', `${month(s.day)}, ${s.broke ? `broke ${s.broke}` : 'broke nothing'}`)); return b
   }))
-  const line = cells => { const tr = el('tr'); tr.append(...cells.map((v, i) => el('td', i > 1 ? 'n' : '', v))); return tr }, t = data.total
+  const heads = ['', '', 'Answers it broke', 'People given them', 'Threads', 'Threads the bot corrected', 'Threads a person corrected']
+  const line = cells => { const tr = el('tr'); tr.append(...cells.map((v, i) => { const td = el('td', i > 1 ? 'n' : '', v); td.dataset.name = heads[i]; return td })); return tr }, t = data.total
   $('rows').append(...data.steps.map(s => line([s.release, month(s.day, true), s.broke, s.people, s.threads, s.bot, s.person])), line(['Together', '', t.broken_answers, t.people, t.threads, t.bot_corrected_threads, t.person_corrected_threads]))
   $('table').hidden = false
   // Open on the release in the address, or on the one that broke the most.
   const asked = data.steps.findIndex(s => '#' + s.release === location.hash)
   show(asked < 0 ? data.steps.reduce((most, s, i) => s.broke > data.steps[most].broke ? i : most, 0) : asked)
-}).catch(e => { $('headline').textContent = 'The record could not be opened.'; $('under').textContent = e.message })
+}).catch(e => { $('headline').textContent = 'The evidence could not be opened.'; $('under').textContent = e.message })
 roam($('cells'), '.cell', true)
 document.onkeydown = e => {
   const to = step + (e.key === 'ArrowRight') - (e.key === 'ArrowLeft')
