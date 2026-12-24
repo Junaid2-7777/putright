@@ -12,7 +12,7 @@
    "commit": "c12b438",
    "date": "2026-12-23",
    "what": "Answers without code: the published page is the source",
-   "rules": "c11da8f8",
+   "rules": "93b14b45",
    "sets": {
     "fact-attacks-fresh": {
      "false_answers": 36,
@@ -41,7 +41,7 @@
    "commit": "402d21b",
    "date": "2026-12-23",
    "what": "Take back what cannot be put right",
-   "rules": "a40bca49",
+   "rules": "fc7c8e6d",
    "sets": {
     "fact-attacks-fresh": {
      "false_answers": 36,
@@ -70,7 +70,7 @@
    "commit": "3b9952d",
    "date": "2026-12-23",
    "what": "Score every repair with Future AGI's kit",
-   "rules": "2037d7cf",
+   "rules": "1246c9ed",
    "sets": {
     "fact-attacks-fresh": {
      "false_answers": 36,
@@ -99,7 +99,7 @@
    "commit": "7d8054a",
    "date": "2026-12-23",
    "what": "Measure on real public answers",
-   "rules": "8df3f0f2",
+   "rules": "ec32c675",
    "sets": {
     "fact-attacks-fresh": {
      "false_answers": 36,
@@ -128,7 +128,7 @@
    "commit": "50cd233",
    "date": "2026-12-24",
    "what": "Correct the texts and the gate after an audit",
-   "rules": "2968daaa",
+   "rules": "74b01ffc",
    "sets": {
     "fact-attacks-fresh": {
      "false_answers": 36,
@@ -157,7 +157,7 @@
    "commit": "68e1403",
    "date": "2026-12-24",
    "what": "Check every library call, and show Future AGI's dashboard",
-   "rules": "0c0195d8",
+   "rules": "8ccf2f35",
    "sets": {
     "fact-attacks-fresh": {
      "false_answers": 36,
@@ -183,21 +183,79 @@
    }
   },
   {
-   "commit": null,
+   "commit": "b5e5232",
    "date": "2026-12-24",
-   "what": "The files as they are now",
-   "rules": "7a825843",
+   "what": "Join the stricter gate, the rival figures and the new letters",
+   "rules": "e2a0737a",
    "sets": {
     "fact-attacks-fresh": {
      "false_answers": 36,
-     "false_stopped": 27,
+     "false_stopped": 28,
      "true_answers": 24,
      "true_passed": 23,
      "true_asked_for_a_start_day": 1
     },
     "fact-attacks-reviewer": {
      "false_answers": 78,
-     "false_stopped": 31,
+     "false_stopped": 37,
+     "true_answers": 33,
+     "true_passed": 23,
+     "true_asked_for_a_start_day": 0
+    },
+    "fact-attacks": {
+     "false_answers": 44,
+     "false_stopped": 43,
+     "true_answers": 21,
+     "true_passed": 21,
+     "true_asked_for_a_start_day": 4
+    }
+   }
+  },
+  {
+   "commit": "7e47d82",
+   "date": "2026-12-24",
+   "what": "Join the desk in parts, open questions, the mask and one letter for twins",
+   "rules": "b4265bcb",
+   "sets": {
+    "fact-attacks-fresh": {
+     "false_answers": 36,
+     "false_stopped": 28,
+     "true_answers": 24,
+     "true_passed": 23,
+     "true_asked_for_a_start_day": 1
+    },
+    "fact-attacks-reviewer": {
+     "false_answers": 78,
+     "false_stopped": 37,
+     "true_answers": 33,
+     "true_passed": 23,
+     "true_asked_for_a_start_day": 0
+    },
+    "fact-attacks": {
+     "false_answers": 44,
+     "false_stopped": 43,
+     "true_answers": 21,
+     "true_passed": 21,
+     "true_asked_for_a_start_day": 4
+    }
+   }
+  },
+  {
+   "commit": null,
+   "date": "2026-12-24",
+   "what": "The files as they are now",
+   "rules": "ff1c6ae9",
+   "sets": {
+    "fact-attacks-fresh": {
+     "false_answers": 36,
+     "false_stopped": 28,
+     "true_answers": 24,
+     "true_passed": 23,
+     "true_asked_for_a_start_day": 1
+    },
+    "fact-attacks-reviewer": {
+     "false_answers": 78,
+     "false_stopped": 37,
      "true_answers": 33,
      "true_passed": 23,
      "true_asked_for_a_start_day": 0
