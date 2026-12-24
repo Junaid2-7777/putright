@@ -87,7 +87,7 @@ def test_an_empty_pile_says_why_it_is_empty(card):
     says = lambda pile, **changed: line(on_the_desk(card, then=do(f"await press('{pile}')"), **changed)["list"])  # noqa: E731
     assert says("To read") == "The pages settle every answer that is still in use."
     assert says("Questions").startswith("No question is open.") and says("Quiet") == "No stored answer waits for a correction that nobody is told about."
-    assert says("Done") == "You have not decided anything yet."
+    assert says("Done") == "You have not decided anything on this version yet.", "decisions on an older one are not in this pile, so it must not say that there were none"
     card.post("/api/approve/1", json={}).raise_for_status()
     assert says("To send") == "Every letter is decided."
     working = card.get("/api/desk").json()["work"] | {"running": "Repairing 1 answer"}

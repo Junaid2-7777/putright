@@ -261,7 +261,7 @@ const EMPTY = {
   read: () => 'The pages settle every answer that is still in use.',
   questions: () => data.recorded ? 'No question is open. One that no page answers would stand here.' : 'No question is open. One that no page answers comes here, and so does a customer who objects to a correction.',
   quiet: () => notYet() || 'No stored answer waits for a correction that nobody is told about.',
-  done: () => 'You have not decided anything yet.',
+  done: () => 'You have not decided anything on this version yet.',  // what was decided before a newer one came is not listed any more
   work: () => 'The agent has nothing to do.',
 }
 const where = id => Object.keys(NAMES).find(p => piles[p].rows.some(x => x.id === id))
