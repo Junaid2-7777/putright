@@ -16,6 +16,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date
 from functools import lru_cache
 
+import httpx
 from pydantic import BaseModel, Field
 from pydantic_ai import Agent, ModelRetry, RunContext, ToolOutput
 from pydantic_ai.exceptions import ModelAPIError, UnexpectedModelBehavior, UsageLimitExceeded
@@ -40,7 +41,7 @@ from .fact_gate import (
 )
 from .pages import Pages, Statement
 from .review import _ask
-from .settings import model
+from .settings import NoKey, model
 from .tracing import span
 
 RULES = """You answer questions about limits, prices and rules of one service, from its own published pages and from nothing else.
@@ -150,7 +151,9 @@ class Said:
     seconds: float
     tokens: int
     settled: bool = False  # the agent looked and says that the pages leave it open. It did not merely stop
-    why: str = ""  # without an answer: "silent" (the pages leave it open), "off topic", "disputed" (lines or readers disagree), "unchecked" (the second model gave no reply) or "no model" (the provider failed)
+    # Why there is no answer: "silent" (the pages leave it open), "off topic", "disputed" (lines or readers disagree), "unchecked" (the second model gave no reply), "no model" (the provider failed)
+    # or "stopped" (the agent had used up its lookups or tokens, or the gate had refused it too often). Empty if there is one. Only "silent" says anything about the pages
+    why: str = ""
 
 
 @lru_cache(maxsize=20_000)
@@ -268,6 +271,17 @@ async def mark(question: str, answer: str, pages: Pages, because: list[int]) -> 
     return await _ask("check the answer against the page", MARKING, f"{meaning(pages)}\n\n<question>\n{question[:2000]}\n</question>\n\n<answer>\n{answer}\n</answer>\n\n<statements>\n{shown(pages, because)}\n</statements>\n\n<other_lines>\n{shown(pages, near)}\n</other_lines>", Marks, "")
 
 
+DOWN = (ModelAPIError, NoKey, OSError, httpx.HTTPError)  # the provider failed, which says nothing about the pages
+
+
+def failure(problem: BaseException) -> str:
+    """What the provider did, in plain words for the operator. Its own text is left out: it may repeat a part of the key."""
+    code = getattr(problem, "status_code", None)
+    known = {401: "it does not accept the key", 402: "the account has no credit left", 403: "it does not allow this", 404: "it does not know this model", 408: "it took too long", 429: "its limit is used up"}
+    said = "no key is set" if isinstance(problem, NoKey) else known.get(code) or ("its server failed" if code and code >= 500 else "it refused the request" if code else "there is no connection to it")
+    return f"{said} ({f'status {code}' if code else type(problem).__name__})"
+
+
 PAUSE = 2.0  # seconds before a second model that said nothing is asked once more
 
 
@@ -297,32 +311,35 @@ async def state(question: str, pages: Pages, watch: Callable[[dict], None] | Non
         prompt += "\n\nWhat the person who runs this desk decided about similar answers before. Follow it where it fits. It is no source for a fact:\n<earlier_decisions>\n" + "\n".join(f"- {x}" for x in lessons) + "\n</earlier_decisions>"
     replaced = "" if was_wrong or not old or not old_lines else " The lines it stood on are gone. So an answer that says what applies instead answers this, even if it does not name the old figure again: the message shows the person the old lines and the new ones."
     asked = f"Earlier they were told: {old[:1500]}\nWhat do the pages say about exactly that today?{replaced} The rest of what they had asked then is not the question here: {question[:500]}" if old else question
-    tokens, marks, result, history, settled, disputed, objection = 0, None, None, None, False, "", ""
+    tokens, marks, result, history, disputed, objection, why = 0, None, None, None, "", "", ""
     for left in (1, 0):
         try:
             with span("page agent", "AGENT", prompt) as s:
                 run = await _agent().run(prompt, deps=case, message_history=history, usage_limits=UsageLimits(request_limit=14, total_tokens_limit=150_000))
                 s.output(run.output.model_dump())
-        except (UnexpectedModelBehavior, UsageLimitExceeded, ModelAPIError) as stop:
-            if left and not isinstance(stop, UsageLimitExceeded):
-                case.note("again", f"the model's reply could not be used ({type(stop).__name__}), so the agent starts over", False)
+        except (UnexpectedModelBehavior, UsageLimitExceeded, *DOWN) as stop:
+            down = isinstance(stop, DOWN)
+            if left and not isinstance(stop, (UsageLimitExceeded, NoKey)):
+                case.note("again", f"the AI model could not be reached: {failure(stop)}. The agent starts over" if down else f"the model's reply could not be used ({type(stop).__name__}), so the agent starts over", False)
                 case.lookups = 0
                 continue
-            result = CannotSay(off_topic=False, reason=f"The agent stopped before it had an answer the page supports ({type(stop).__name__})." + (f" A second model had objected to its first one: {objection}" if objection else ""))
+            why, ended = ("no model", f"The AI model could not be reached: {failure(stop)}.") if down else ("stopped", f"The agent stopped before it had an answer the page supports ({type(stop).__name__}).")
+            result = CannotSay(off_topic=False, reason=ended + (f" A second model had objected to its first one: {objection}" if objection else ""))
             break  # an answer that another reader objected to is never the result
         result, tokens = run.output, tokens + run.usage.total_tokens
         if isinstance(result, CannotSay):
-            settled = not result.off_topic and not disputed  # two lines that disagree are for a person to settle
+            why = "off topic" if result.off_topic else "disputed" if disputed else "silent"  # two lines that disagree are for a person to settle
             break
         gone = gone_amounts(old, [str(s) for s in pages.statements()], pages.names) if replaced and DROPPED.search(result.answer) else []
         marks = await second_look(asked + (UNSEEN.format(" and ".join(gone)) if gone else ""), result.answer, pages, result.because)
         if not marks:  # no reply is not a yes. After an objection it still stands, and without one nobody has read the answer for its meaning
+            why = "unchecked"
             case.note("second model", "it gave no reply, twice, so this answer was not checked", False)
             result = CannotSay(off_topic=False, reason=f"A second model objected, and gave no opinion on the next try: {objection}" if objection else f'The second model gave no reply, twice, so nobody checked this answer and it was not sent: "{result.answer[:300]}"')
             break
         if disputed := marks.contradiction.strip():
             if not left:
-                result = CannotSay(off_topic=False, reason=f"The pages disagree with each other: {disputed}")
+                why, result = "disputed", CannotSay(off_topic=False, reason=f"The pages disagree with each other: {disputed}")
                 break
             objection = disputed
             history, prompt = run.all_messages(), f"Another reader sees lines that disagree: {disputed}\nIf that is about something the person did not ask, leave it out of the answer. If it is about what they asked, return CannotSay and name both lines."
@@ -330,7 +347,7 @@ async def state(question: str, pages: Pages, watch: Callable[[dict], None] | Non
         if marks.supported and marks.answers_it:
             break
         if not left:
-            result = CannotSay(off_topic=False, reason=f"A second model does not find the answer supported: {marks.problem}")
+            why, result = "disputed", CannotSay(off_topic=False, reason=f"A second model does not find the answer supported: {marks.problem}")
             break
         objection = marks.problem or "this does not settle what the person asked"
         history, prompt = run.all_messages(), f"Another reader objects: {objection}\n" + (
@@ -340,7 +357,7 @@ async def state(question: str, pages: Pages, watch: Callable[[dict], None] | Non
     marks = marks and marks.model_copy(update={k: in_the_open(getattr(marks, k), pages) for k in ("problem", "contradiction")})
     every = pages.statements()
     lines = [{"page": every[i].page, "under": every[i].under, "text": every[i].text} for i in result.because] if isinstance(result, Stated) else []
-    return Said(result, lines, marks, case.log, round(time.time() - case.began, 1), tokens, settled)
+    return Said(result, lines, marks, case.log, round(time.time() - case.began, 1), tokens, settled=why == "silent", why=why)
 
 
 def in_words(day: date) -> str:
@@ -546,7 +563,7 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
     row = {"method": "agent", "status": "needs a person", "code": "", "message": "", "reason": "", "steps": said.steps,
            "proof": {"seconds": said.seconds, "tokens": said.tokens, "was": check["lines"], "marks": said.marks and said.marks.model_dump()}}  # fmt: skip
     if isinstance(said.result, CannotSay):
-        row["reason"] = said.result.reason
+        row["reason"], row["proof"]["why"] = said.result.reason, said.why
         if said.settled and (gone or note):  # with a note, a person at the desk says that it is wrong
             row["proof"] |= {"kind": "pages", "release": after.version, "lines": [], "taken_back": True} | (keep("", []) if part else {})
             row |= {"status": "taken back", "message": withdrawn(answer_in(last_told) if last_told else answer["original_body"] if earlier == "quiet" else old, gone, on, published, was_wrong, earlier, after.where, bool(part), then)}
