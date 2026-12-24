@@ -9,6 +9,7 @@ from collections.abc import Iterable
 from datetime import date
 
 from .facts import in_words
+from .outbox import without_salutation
 from .pages import Pages
 
 # What a repair is made from. An answer also keeps how long the agent took and what a second model wrote, and no two are alike in that.
@@ -24,9 +25,9 @@ def _day(answered: str) -> str:
 
 
 def without_day(message: str, answered: str) -> str:
-    """A letter begins with the day of the answer, which is another one for each of them."""
-    begins = f"On {_day(answered)}"
-    return message[len(begins) :] if message.startswith(begins) else message
+    """A letter begins with the day of the answer, which is another one for each of them. A person may have put a greeting before it, to one of them by name."""
+    begins, letter = f"On {_day(answered)}", without_salutation(message)
+    return letter[len(begins) :] if letter.startswith(begins) else message
 
 
 def for_day(text: str, written: str, theirs: str, mine: str) -> str:

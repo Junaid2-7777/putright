@@ -225,6 +225,19 @@ def test_twins_stay_together_on_the_next_version(desk, folder, written, asked): 
         assert [r["people"] for r in waits] == [5] and (len(written.notes), asked.calls) == (2, 1)
 
 
+def test_a_greeting_to_one_of_them_does_not_part_them_on_the_next_version(desk, folder, written):  # noqa: F811
+    more_versions(folder, ("2026-09-01", page(4)))
+    with desk() as client:
+        client.post("/api/answers", json=[given(10, "ann"), given(10, "bob", "2026-02-17"), given(10, "cat", "2026-03-20")]).raise_for_status()
+        quiet(client)
+        (card,) = load(client, "2026.6.1")["repairs"]
+        text = client.get(f"/api/answer/{card['answer']}").json()["repairs"][-1]["message"]
+        client.post(f"/api/approve/{card['id']}", json={"message": f"Hi {card['person'].title()},\n\n{text}"}).raise_for_status()
+        assert len(rows(client)) == 3  # collected, so the next letter is one after a letter
+        seen, asked_for = load(client, "2026.9.1"), len(written.notes)
+        assert [c["answers"] for c in seen["repairs"] if c["approval"] == "waiting"] == [3] and asked_for == 2
+
+
 def test_what_is_known_of_one_and_not_of_the_other_keeps_them_apart(desk, written):  # noqa: F811
     """One answer is older than the first page we hold. Nobody may say that it was wrong on its day, and of the other one we can."""
     with desk(on="2026.6.1") as client:
