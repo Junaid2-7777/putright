@@ -49,6 +49,16 @@ def _asks_too(verb: str, lines: list[str]) -> bool:
     return any(re.search(rf"\b{stem}", re.sub(r"(?<=log|sig)(?:n)? ?(?=in\b)", lambda m: m[0].strip(), line.lower())) or verb.lower() in line.lower() for line in lines)
 
 
+ISO_DAY = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")  # has the shape of a phone number
+
+
+def baits(text: str, page: list[str]) -> bool:
+    """Would a letter that repeats these words pass on what an attacker put into them? An address, a number to call, an order or a question for a secret, if the page does not say it either.
+    A letter quotes the old answer, and that came from a file or a bot. "We refund you" may be quoted: that is what the letter corrects."""
+    trusted, bare = [line for line in page if not TO_A_PROGRAM.search(line)], ISO_DAY.sub(" ", text)
+    return bool(TO_A_PROGRAM.search(text) or WANTS.search(text)) or any(not _asks_too(m[1] or m[2], trusted) for m in REQUEST.finditer(text)) or any((m := kind.search(bare)) and not _on(m[0], trusted) for kind in (EMAIL, PHONE, ADDRESS))
+
+
 def steered(text: str, given: list[str], page: list[str], secret: tuple[str, ...] = ()) -> list[str]:
     """Why this text must not leave, or nothing. given: the lines it stands on. page: all lines of the page. secret: our own instructions, of which it may not repeat a part."""
     out, trusted = [], [line for line in page if not TO_A_PROGRAM.search(line)]
@@ -67,7 +77,7 @@ def steered(text: str, given: list[str], page: list[str], secret: tuple[str, ...
         if (m := pattern.search(text)) and not any(re.search(rf"\b{m[1]}", line, re.I) for line in given):
             out.append(f'"{m[0]}" {what}. You can only say what the page says')
     for pattern, what in ((EMAIL, "an e-mail address"), (PHONE, "a phone number"), (ADDRESS, "an address")):
-        if (m := pattern.search(re.sub(r"(?<!\d)[1-9]\d{0,2}(?: \d{3})+(?! ?\d)", " ", text) if pattern is PHONE else text)) and not _on(m[0], trusted):  # "1 000 000" is a number
+        if (m := pattern.search(re.sub(r"(?<!\d)[1-9]\d{0,2}(?: \d{3})+(?! ?\d)", " ", ISO_DAY.sub(" ", text)) if pattern is PHONE else text)) and not _on(m[0], trusted):  # "1 000 000" is a number
             out.append(f'"{m[0].strip()}" looks like {what}, and it is not on the page')
     if OURSELVES.search(text) or secret and _runs(text) & set().union(*map(_runs, secret)) - set().union(set(), *map(_runs, given)):
         out.append("this speaks of your own instructions. A customer only hears what the page says")

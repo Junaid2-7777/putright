@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 
 from .fact_gate import DATE, LEFT_OUT, dates, loose, numbers
 from .pages import Pages, Statement, addresses
+from .steered import baits
 
 if TYPE_CHECKING:
     from .facts import Said
@@ -38,14 +39,18 @@ def quoted(lines: list[dict]) -> str:
     return "\n>\n".join(f"> {', '.join(dict.fromkeys(w for w in (x['page'], x['under']) if w))}: {x['text']}".replace("> : ", "> ") for x in lines)
 
 
-def brief(text: str, most: int = MOST_WORDS) -> str:
-    """An old answer in one line, without its links. A long one keeps the sentences that hold a figure: a person looks for those."""
+def brief(text: str, most: int = MOST_WORDS, page: list[str] | None = None) -> str:
+    """An old answer in one line, without its links. A long one keeps the sentences that hold a figure: a person looks for those.
+    page: its lines. With them, a sentence that sends people somewhere the page does not is left out. Nothing if none is left."""
     text = re.sub(r"\[([^\]\n]*)\]\([^)\s]*\)", r"\1", re.sub(r"```.*?(?:```|\Z)", " … ", text, flags=re.S))  # a link is its words
     text = re.sub(r"<?https?://[^\s<>]*[^\s<>.,;:!?)]>?", "…", text)
     text = " ".join(re.sub(r"^\s*(?:[-*>#]+|\d+\.)\s+|[*`]", "", text, flags=re.M).split()).translate(str.maketrans('"“”', "'''"))
+    every = re.split(r"(?<=[.!?]) ", text)
+    if page is not None and any(baits(x, page) for x in every):
+        safe = [i for i, x in enumerate(every) if not baits(x, page)]
+        return brief(_joined(every, safe), most) if safe else ""
     if len(text.split()) <= most:
         return text
-    every = re.split(r"(?<=[.!?]) ", text)
     first = sorted(range(len(every)), key=lambda i: (not numbers(every[i]), i))
     kept, used = [], 0
     for i in first:
@@ -145,13 +150,14 @@ def told(answer: str, lines: list[dict], on: str, part: str = "", checked: str =
     return "\n\n".join([answer, *shown, *look, _more(checked, more), *_ask(pages)])
 
 
-def _then(answered: str, old: str, part: str, earlier: str) -> str:
-    """The day, and what the person read then."""
-    if not (part or old):
+def _then(answered: str, old: str, part: str, earlier: str, lines: list[dict], pages: Pages | None) -> str:
+    """The day, and what the person read then. lines: what the page of that day said."""
+    said = brief(part or old, page=[*(x["text"] for x in lines), *(str(s) for s in (pages.statements() if pages else ()))])
+    if not said:
         return f"On {answered} I gave you an answer."
     again = earlier in ("told", "both")
     how = ("answered you. My correction said" if again else "told you") + (", in part" if part else "")
-    return f'On {answered} I {how}: "{brief(part or old)}"'
+    return f'On {answered} I {how}: "{said}"'
 
 
 def corrected(said: Said, old_lines: list[dict], answered: str, on: str, was_wrong: bool = False, before_the_pages: bool = False, earlier: str = "", part: str = "", figures_stand: bool = False,
@@ -177,13 +183,13 @@ def corrected(said: Said, old_lines: list[dict], answered: str, on: str, was_wro
         verdict, label = "That is out of date, and I am sorry.", "What changed: "
     shown, more, look = _page(answer, said.lines, on, question, pages)
     end = _more(APPROVED, more) + (" Another page may still give the figure." if silent and old_lines and not was_wrong else "")
-    return "\n\n".join([f"{_then(answered, old, part, earlier)} {verdict}", answer, *([f"{label}{note}"] if note else []), *shown, *look, end, *_ask(pages)])
+    return "\n\n".join([f"{_then(answered, old, part, earlier, old_lines, pages)} {verdict}", answer, *([f"{label}{note}"] if note else []), *shown, *look, end, *_ask(pages)])
 
 
 def withdrawn(old: str, lines: list[dict], answered: str, on: str, was_wrong: bool = False, earlier: str = "", part: bool = False, then: str = "", pages: Pages | None = None, question: str = "") -> str:
     """For an answer the page no longer bears out, when nothing on it says what holds now. No model wrote a word of it.
     old: what the person last read from us, or the part of it that is gone. lines: what the page said, or says if the answer was wrong. earlier: see corrected(). then: the day of the page that held the lines."""
-    begin, rely = _then(answered, old, old if part else "", earlier), f"{NOT_ANY_MORE}{'that part' if part else 'it'}."
+    begin, rely = _then(answered, old, old if part else "", earlier, lines, pages), f"{NOT_ANY_MORE}{'that part' if part else 'it'}."
     if not lines:
         said = [f"{begin} A person has read it since and says that it is not right. I am sorry. {rely}", f"The pages I have of {on} do not settle your question, so I have no better answer."]
     elif was_wrong:
