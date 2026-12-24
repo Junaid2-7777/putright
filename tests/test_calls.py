@@ -410,11 +410,17 @@ def test_a_letter_with_many_remarks_stays_short():
 CHAT = "from lib.old import Chat\n"
 
 
-@pytest.mark.parametrize("code", ["llm = Chat()\nllm = Chat()\nllm.predict('hi')", "llm = Chat()\nllm.ask('hi')\nllm = Chat()\nllm.predict('hi')"])
+@pytest.mark.parametrize("code", ["llm = Chat()\nllm = Chat()\nllm.predict('hi')", "llm = Chat()\nllm.ask('hi')\nllm = Chat()\nllm.predict('hi')", "llm.predict('hi')\nllm = Chat()"])
 def test_a_name_that_is_set_again_in_the_next_block_is_still_followed(code):
     """Two pieces of code in one answer often both begin with `llm = ...`. The second was not looked at, and the answer was called fine."""
-    assert [c["said"] for c in calls(CHAT + code, ("lib",))][-1] == "llm.predict"
+    assert "llm.predict" in [c["said"] for c in calls(CHAT + code, ("lib",))]
     assert unseen(CHAT + code, ("lib",)) == []
+
+
+def test_a_name_with_two_meanings_is_followed_line_by_line():
+    code = "llm.ask('hi')\nllm = Chat()\nllm.predict('hi')\nllm = other()\nllm.sing('hi')"
+    assert [c["said"] for c in calls(CHAT + code, ("lib",))] == ["Chat", "llm.predict"]
+    assert unseen(CHAT + code, ("lib",)) == ["llm.ask", "other", "llm.sing"]
 
 
 @pytest.mark.parametrize(("code", "left"), [

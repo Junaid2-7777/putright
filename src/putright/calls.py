@@ -199,9 +199,10 @@ class Read:
         if name in self.names:
             return self.names[name]
         found = self.set_at.get(name, [])
+        always = found[0][1] if found and all(f[1] == found[0][1] for f in found) else None
         if id(at) in self.in_functions:
-            return found[0][1] if found and all(f[1] == found[0][1] for f in found) else None
-        return next((of for line, of in reversed(found) if line < at.lineno), None)
+            return always
+        return next((of for line, of in reversed(found) if line < at.lineno), always)  # an answer may show the call first and how to make the object below it
 
     def no_library(self, node: ast.expr | None) -> bool:
         """Surely nothing of the library: a text, a list, or what a function of Python or of another package gave back."""
