@@ -123,8 +123,11 @@ async def run_release(here: Shared, old: str, new: str, retested: bool = False) 
 
         async def one(same: list[dict]) -> None:
             """An answer that broke, and the others like it."""
-            row, notes = same[0], [here.note_left(r["id"]) for r in same]
             async with here.repairing:
+                same = [r for r in same if not store.one("select 1 from repairs where answer=? and after_release=?", r["id"], new)]  # a person may have written the answer themselves while this one waited its turn
+                if not same:
+                    return
+                row, notes = same[0], [here.note_left(r["id"]) for r in same]
                 URGENT.set(row["source"] == "live")
                 steps = work["steps"].setdefault(row["id"], [])
                 try:
@@ -178,10 +181,14 @@ def ask_again(here: Shared) -> int:
     """Questions that a restart cut short, and those that were left open because something of ours was down."""
     left = here.store.rows(f"select * from questions where kind='question' and (state='working' or state='open' and why in ({', '.join('?' * len(TRY_AGAIN))}))", *TRY_AGAIN)
     left = [q for q in left if q["id"] not in here.jobs]
+    begun = 0
     for q in left:
-        here.store.write("update questions set state='working' where id=?", q["id"])
-        start_question(here, q["id"], q["person"], q["question"])
-    return len(left)
+        with here.store.lock, here.store.db as db:
+            free = db.execute("update questions set state='working' where id=? and state in ('working', 'open')", (q["id"],)).rowcount  # a person may have answered it just now, and their answer has the same number
+        if free:
+            start_question(here, q["id"], q["person"], q["question"])
+            begun += 1
+    return begun
 
 
 def take_up(here: Shared) -> None:

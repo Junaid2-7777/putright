@@ -11,11 +11,11 @@ from pydantic import BaseModel, Field
 from .by_person import signed
 from .decide import QUIET, TELL
 from .questions import start_question
-from .shared import Shared, Text
+from .shared import Number, Shared, Text
 from .store import SCRIPT, now
 from .work import Report, start_report
 
-OBJECTED = "A person at the desk will read your note. The correction stays as it is until then."
+OBJECTED = "A person at the desk will read your note. The note alone does not change the correction."
 
 
 class Objection(BaseModel):
@@ -77,7 +77,7 @@ def routes(here: Shared) -> APIRouter:
         return {"ok": True}
 
     @api.post("/api/object/{repair_id}", dependencies=[Depends(here.live_run)])
-    async def object_to(request: Request, repair_id: int, body: Objection, who: str = Depends(here.person)) -> dict:
+    async def object_to(request: Request, repair_id: Number, body: Objection, who: str = Depends(here.person)) -> dict:
         """This person does not agree with a correction they were sent. A person at the desk reads why. The correction stays as it is until then."""
         if not (sent := store.one("select * from deliveries where repair=? and person=? and send=1", repair_id, who)):
             raise HTTPException(404, "That correction was not found.")

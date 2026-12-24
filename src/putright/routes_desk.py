@@ -19,11 +19,11 @@ from .engine import Release, doubted_by_hand, read_by_hand, written_by_hand
 from .fact_gate import loose
 from .outbox import COLUMNS, for_somebody_else, without_salutation
 from .pages import Statement
-from .questions import CLOSED, STAYS_AS_IT_IS, WITH_A_PERSON
-from .shared import Shared, Text
+from .questions import CLOSED, REPLACED, STAYS_AS_IT_IS, WITH_A_PERSON
+from .shared import Number, Shared, Text, nameless
 from .store import OVERTAKEN, PROGRAM, SCRIPT, now, told
 from .tie import FINE as STANDS
-from .twins import for_day, grouped, said
+from .twins import for_day
 from .watch import NoPage
 from .waterfall import waterfall
 from .work import ask_again, carry_on, look_now, new_release, read_new_ones, start_again
@@ -103,7 +103,7 @@ def routes(here: Shared) -> APIRouter:
         guest, release = not here.holds_key(request), store.get("release")
         doing = work | {"checked": dict(work["checked"]), "steps": {k: list(v) for k, v in dict(work["steps"]).items()}}  # read first, so the desk is never shown as idle beside answers that look untested
         (repairs, spoken_for), approved = here.one_of_each(here.repairs_shown()), store.outbox(holds=here.newest_says_so)
-        read, pending = here.read_together(), grouped(here.unfinished(), lambda a: (said(a), a["tested_on"], a["verdict"]))  # one of each is shown, and speaks for the others
+        read, pending = here.read_together(), here.broken_together()  # one of each is shown, and speaks for the others
         for same in (*read, *pending):
             spoken_for |= {a["id"]: same[0]["id"] for a in same[1:]}
         read, pending = ([same[0] | {"answers": len(same), "people": len({a["person"] for a in same})} for same in groups] for groups in (read, pending))
@@ -136,10 +136,13 @@ def routes(here: Shared) -> APIRouter:
         found["repairs"] = [r | {"proof": json.loads(r["proof"]), "steps": json.loads(r["steps"]), "blocked": here.too_late(r | now_on), "undo": r["id"] in free, "flags": levels.flags_of(store, r["id"]).get(r["id"], [])} for r in store.rows("select r.*, d.seen, case when d.send then d.sent end as sent, d.collected, exists (select 1 from before_approval b where b.repair=r.id) as kept from repairs r left join deliveries d on d.repair=r.id where r.answer=? order by r.id", answer_id)]
         if not here.holds_key(request):
             found["repairs"] = [r | {"decided_by": signed_for_all(r["decided_by"])} for r in found["repairs"]]
+            for holds_lessons in (found["check_data"], *(r["proof"] for r in found["repairs"])):
+                if holds_lessons.get("lessons"):
+                    holds_lessons["lessons"] = nameless(holds_lessons["lessons"])
         return found
 
     @api.get("/api/twins/{repair_id}")
-    def twins(request: Request, repair_id: int) -> list[dict]:
+    def twins(request: Request, repair_id: Number) -> list[dict]:
         """Everybody whom one card is about, with the day of each answer and whether they get a letter. The words of each letter stand in /api/answer."""
         same = store.twins(repair_id)
         if not same:
@@ -153,15 +156,15 @@ def routes(here: Shared) -> APIRouter:
         return store.rows("select id, at, kind, answer, given, said, by from lessons order by id desc limit 500") if here.holds_key(request) else []
 
     @api.post("/api/lessons/{lesson_id}/forget")
-    def unlearn(lesson_id: int) -> dict:
+    def unlearn(lesson_id: Number) -> dict:
         store.write("delete from lessons where id=?", lesson_id)
         return {"ok": True}
 
     @api.get("/api/question/{question_id}")
-    def question(question_id: str) -> dict:
+    def question(request: Request, question_id: str) -> dict:
         if not (found := store.one("select * from questions where id=?", question_id)):
             raise HTTPException(404)
-        return found | {"steps": json.loads(found["steps"])}
+        return (found if here.holds_key(request) else here.for_a_guest(found)) | {"steps": json.loads(found["steps"])}
 
     @api.get("/api/trace/{answer_id}")
     def trace(answer_id: str) -> list[dict]:
@@ -216,7 +219,7 @@ def routes(here: Shared) -> APIRouter:
         if work["running"].startswith("Re-testing"):  # whatever is decided now would be about the old version only
             raise HTTPException(409, "The answers are being tested on a newer version. Decide when that is done.")
 
-    def not_sent_back(repair_id: int) -> list[dict]:
+    def not_sent_back(repair_id: Number) -> list[dict]:
         """The repair and its twins, about which one decision is made."""
         same = store.twins(repair_id)
         if any(r["answer"] in work["again"] for r in same):
@@ -225,7 +228,7 @@ def routes(here: Shared) -> APIRouter:
         return same
 
     @api.post("/api/approve/{repair_id}")
-    def approve(repair_id: int, body: Approval) -> dict:
+    def approve(repair_id: Number, body: Approval) -> dict:
         """One click is about this repair and its twins. A changed wording goes to all of them, each with their own day."""
         same = not_sent_back(repair_id)
         if recorded and len(body.message or "") > 6000:
@@ -267,7 +270,7 @@ def routes(here: Shared) -> APIRouter:
         return {"approved": done}
 
     @api.post("/api/again/{repair_id}", dependencies=live)
-    async def again(repair_id: int, body: SentBack) -> dict:
+    async def again(repair_id: Number, body: SentBack) -> dict:
         """The operator says what is wrong with a repair, and the agent tries once more through the same gate."""
         if not (found := here.waiting_repair(repair_id)):
             raise HTTPException(409, "This repair is not open for another try.")
@@ -316,8 +319,8 @@ def routes(here: Shared) -> APIRouter:
         if not row:
             raise HTTPException(404)
         waits = store.one("select id, after_release from repairs where answer=? and approval='waiting' order by id desc", answer_id)
-        alike = [r["answer"] for r in store.twins(waits["id"])] if waits else next(([a["id"] for a in same] for same in here.read_together() if any(a["id"] == answer_id for a in same)), [])
-        if not (alike or any(a["id"] == answer_id for a in here.unfinished()) or here.objected_to(answer_id)):
+        alike = [r["answer"] for r in store.twins(waits["id"])] if waits else next(([a["id"] for a in same] for same in (*here.read_together(), *here.broken_together()) if any(a["id"] == answer_id for a in same)), [])
+        if not (alike or here.objected_to(answer_id)):
             raise HTTPException(409, "Nothing is open about this answer.")
         same = [row, *(store.one("select * from answers where id=?", i) for i in alike if i != answer_id)]
         if any(a["id"] in some for a in same for some in (work["again"], here.reporting, work["steps"])):
@@ -335,9 +338,8 @@ def routes(here: Shared) -> APIRouter:
             repairs.append(written_by_hand(store, a, body.text, when, here.roots, found, same_as=repairs[0] if repairs else None))
             here.mind_who_stays(a["id"])
         store.approve_all([(r, None) for r in repairs], body.by)
-        for a in same:
-            store.write("update repairs set approval=? where answer=? and approval='waiting' and method='none'", OVERTAKEN, a["id"])  # what a person had reported about an earlier version is settled by this
-            store.write("update questions set state='corrected', replied=?, said='' where kind='objection' and answer=? and state='open'", now(), a["id"])
+        for r in repairs:
+            store.settles(r)
         learned(lessons.WRITTEN, {"id": repairs[0], "answer": answer_id}, "", body.text, body.by)
         store.event("written", "A person wrote the answer themselves.", answer_id, body.by)
         return {"ok": True, "repair": repairs[0], "answers": len(same), "action": store.one("select action from repairs where id=?", repairs[0])["action"]}
@@ -365,12 +367,14 @@ def routes(here: Shared) -> APIRouter:
         """The operator has read it and leaves it without an answer. The visitor is told so."""
         if not (found := store.one("select * from questions where id=? and state='open'", question_id)):
             raise HTTPException(409, "This is not open any more.")
-        store.write("update questions set state='closed', said=? where id=? and state='open'", STAYS_AS_IT_IS if found["kind"] == "objection" else found["said"].replace(WITH_A_PERSON, CLOSED), question_id)
-        store.event("closed", "A person read an objection, and the correction stays." if found["kind"] == "objection" else "A person closed a question without an answer.", found["answer"], body.by if body else "")
+        replaced = found["kind"] == "objection" and store.replaced(found["repair"])
+        said = (REPLACED if replaced else STAYS_AS_IT_IS) if found["kind"] == "objection" else found["said"].replace(WITH_A_PERSON, CLOSED)
+        store.write("update questions set state='closed', said=? where id=? and state='open'", said, question_id)
+        store.event("closed", f"A person read an objection, and {'nothing was left to change, because the correction had been replaced' if replaced else 'the correction stays'}." if found["kind"] == "objection" else "A person closed a question without an answer.", found["answer"], body.by if body else "")
         return {"ok": True}
 
     @api.post("/api/undo/{repair_id}")
-    async def undo(repair_id: int, body: Signed | None = None) -> dict:
+    async def undo(repair_id: Number, body: Signed | None = None) -> dict:
         """Declined or approved by mistake. An approval can be undone until the message was taken along. One for a visitor of our own page is final, because it can be read at once."""
         same = store.twins(repair_id)
         if same and (work["running"].startswith("Re-testing") or any(r["answer"] in work["again"] or r["answer"] in here.reporting for r in same)):
@@ -388,10 +392,10 @@ def routes(here: Shared) -> APIRouter:
         return {"approval": "waiting", "answers": n}
 
     @api.post("/api/decline/{repair_id}")
-    def decline(repair_id: int, body: Declined | None = None) -> dict:
+    def decline(repair_id: Number, body: Declined | None = None) -> dict:
         """reason: why, in a few words. The agent reads it before it answers something alike."""
         same, reason, by = not_sent_back(repair_id), body.reason if body else "", body.by if body else ""
-        store.decline(*(r["id"] for r in same), by=by)
+        n = store.decline(*(r["id"] for r in same), by=by)
         if reason and same and same[0]["approval"] == "waiting":
             store.write("update repairs set proof=json_set(proof, '$.declined_because', ?) where id=?", reason, repair_id)
             learned(lessons.DECLINED, same[0], lessons.bare_answer(same[0]["message"]), reason, by)
@@ -402,6 +406,6 @@ def routes(here: Shared) -> APIRouter:
         for r in same:
             if r["source"] == "file":
                 here.who_hears_now(r["answer"])  # another letter to this person may have waited behind this one
-        return {"ok": True, "answers": len(same)}
+        return {"ok": True, "answers": n}
 
     return api

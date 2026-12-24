@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import Cookie, FastAPI, HTTPException, Request, Response
+from fastapi import Path as InPath
 from pydantic import BeforeValidator
 
 from . import levels
@@ -24,12 +25,21 @@ from .engine import decide_again, in_words
 from .libraries import LIBRARIES
 from .pages import addresses, day_of
 from .store import OVERTAKEN, STAYS, Store, overtaken, today
-from .twins import grouped, state
+from .twins import grouped, said, state
 
 QUESTIONS_PER_HOUR, QUESTIONS_PER_HOUR_FROM_ALL = 8, 60
 
 # JSON can hold half of an emoji. No file or database takes that.
 Text = Annotated[str, BeforeValidator(lambda text: text.encode("utf-8", "replace").decode() if isinstance(text, str) else text)]
+
+
+# The number of a repair in an address. SQLite takes no larger one, and would answer with a crash
+Number = Annotated[int, InPath(ge=0, le=2**53)]
+
+
+def nameless(lessons: list[dict]) -> list[dict]:
+    """What the desk decided before, for a guest: without who decided it."""
+    return [{k: v for k, v in lesson.items() if k != "by"} for lesson in lessons]
 
 
 def place(request: Request) -> str:
@@ -176,7 +186,7 @@ class Shared:
         if not coming:
             return True
         if self.about.pages:
-            proof, stored = json.loads(row["proof"]), json.loads(row["check_data"])
+            stored = json.loads(row["check_data"])
             return not self.lab(coming).missing([*proof.get("watched", proof.get("lines", [])), *stored.get("lines", [])])
         return bool(self.store.one("select 1 from results where answer=? and release=? and verdict='fine'", row["answer"], coming))
 
@@ -227,9 +237,17 @@ class Shared:
     def open_questions(self, guest: bool) -> list[dict]:
         """What no program could answer, and what customers object to. Oldest first, because the person who asked is waiting."""
         found = self.store.rows("select id, kind, person, question, asked, version, why, reason, json_array_length(steps) as steps, answer, repair from questions where state='open' order by asked, rowid")
-        if guest:  # an error may quote what a file said, and a bot may know people by an address
-            found = [q | {"reason": q["reason"].split(":")[0] if q["why"] in ("lab", "error") else q["reason"], "person": q["person"] if q["person"].startswith("visitor-") else "Somebody"} for q in found]
-        return found
+        return [self.for_a_guest(q) for q in found] if guest else found
+
+    @staticmethod
+    def for_a_guest(question: dict) -> dict:
+        """An error may quote what a file said, and a bot may know people by an address."""
+        reason, who = question["reason"], question["person"]
+        return question | {"reason": reason.split(":")[0] if question["why"] in ("lab", "error") else reason, "person": who if who.startswith("visitor-") else "Somebody"}
+
+    def broken_together(self) -> list[list[dict]]:
+        """What unfinished() lists, with twins together. Whoever writes an answer for one of them has written it for all."""
+        return grouped(self.unfinished(), lambda a: (said(a), a["tested_on"], a["verdict"]))
 
     def objected_to(self, answer_id: str) -> bool:
         return bool(self.store.one("select 1 from questions where kind='objection' and answer=? and state='open'", answer_id))

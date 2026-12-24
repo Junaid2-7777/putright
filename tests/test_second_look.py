@@ -135,6 +135,28 @@ def test_a_withdrawal_waits_when_the_page_says_the_old_thing_again(desk, folder,
         assert rows(client) == [], "tested"
 
 
+def test_undoing_an_own_answer_brings_the_objection_back(told):  # noqa: F811
+    (row,) = rows(told)
+    told.post("/api/objections", json={"number": row["number"], "note": "Failed ones too?"}).raise_for_status()
+    (before,) = told.get("/api/desk").json()["questions"]
+    repair = told.post(f"/api/write/{before['answer']}", json={"text": f"{FIVE} Exports that fail count too.", "anyway": True}).raise_for_status().json()["repair"]
+    assert told.get("/api/objections").json()[0]["state"] == "corrected" and told.get("/api/desk").json()["questions"] == []
+    told.post(f"/api/undo/{repair}").raise_for_status()
+    assert told.get("/api/objections").json()[0]["state"] == "open" and told.get("/api/desk").json()["questions"] == [before]
+
+
+def test_closing_an_objection_says_what_became_of_the_correction(told, folder):  # noqa: F811
+    told.post(f"/api/object/{letters(told)[0]['repair']}", json={"note": "I still get 10."}).raise_for_status()
+    assert "stays as it is" not in letters(told)[0]["objection"]["said"], "a newer page may change it before anybody reads the note"
+    more_versions(folder, ("2026-09-01", page(4)))
+    LIBRARIES["exporter"].releases.update(from_pages(folder).releases)
+    load(told, "2026.9.1")
+    approve_all(told)
+    told.post(f"/api/close/{told.get('/api/desk').json()['questions'][0]['id']}").raise_for_status()
+    said = next(x["objection"]["said"] for x in letters(told) if x["objection"])
+    assert said == REPLACED != STAYS_AS_IT_IS
+
+
 def test_the_old_answer_given_once_more_after_the_letter_is_told_too(desk):  # noqa: F811
     day = lambda n: str(today() - timedelta(days=n))  # noqa: E731
     with desk(on="2026.6.1") as client:
@@ -158,7 +180,74 @@ def test_nobody_is_told_that_a_conversation_is_closed_if_nobody_said_so(thread_o
 # One decision is about everybody with the same answer
 
 
+def test_an_own_answer_before_the_repair_is_for_all_who_got_the_same(desk, monkeypatch):  # noqa: F811
+    async def down(*_, **__):
+        raise RuntimeError("down")
+
+    monkeypatch.setattr(engine, "correct", down)
+    with desk(on="2026.6.1") as client:
+        client.post("/api/answers", json=[given(10, p) for p in ("ann", "bob", "cat")]).raise_for_status()
+        (waits,) = quiet(client)["pending"]
+        assert waits["answers"] == 3
+        assert client.post(f"/api/write/{waits['id']}", json={"text": FIVE}).json()["answers"] == 3
+        assert quiet(client)["pending"] == [] and {r["person"] for r in rows(client)} == {"ann", "bob", "cat"}
+
+
+def test_declining_what_is_decided_already_counts_nobody(desk):  # noqa: F811
+    with desk(on="2026.6.1") as client:
+        card = two(client)
+        approve_all(client)
+        assert client.post(f"/api/decline/{card['id']}").json()["answers"] == 0
+
+
 # Who may read what, and what an address may hold
 
 
+@pytest.mark.parametrize("path", ["object", "undo", "decline", "approve", "again", "twins"])
+def test_a_number_that_no_ledger_can_hold_is_refused(desk, path):  # noqa: F811
+    with desk(on="2026.6.1") as client:
+        for number in (10**30, -1):
+            reply = client.get(f"/api/{path}/{number}") if path == "twins" else client.post(f"/api/{path}/{number}", json={"note": "Not so."})
+            assert reply.status_code == 422
+
+
+def test_a_guest_reads_neither_names_nor_who_decided(desk, advised):  # noqa: F811
+    with desk(on="2026.6.1", open_desk=True) as client:
+        card = two(client, question=HOW)
+        client.post(f"/api/decline/{card['id']}", json={"reason": "Always say when the count resets.", "by": "Priya Nair"}).raise_for_status()
+        client.post("/api/answers", json=[given(10, "cat", question=ALIKE)]).raise_for_status()
+        quiet(client)
+        kept = client.store.one("select r.answer, r.proof from repairs r where r.id=(select max(id) from repairs)")
+        assert "Priya" in kept["proof"], "the desk knows who decided"
+        approve_all(client)
+        number = next(r["number"] for r in rows(client))
+        client.post("/api/objections", json={"number": number, "note": "Failed ones too?"}).raise_for_status()
+        guest = TestClient(client.app)
+        seen = guest.get(f"/api/answer/{kept['answer']}")
+        assert "Always say when" in seen.text and "Priya" not in seen.text
+        (q,) = guest.get("/api/desk").json()["questions"]
+        assert guest.get(f"/api/question/{q['id']}").json()["person"] == "Somebody"
+        assert client.get(f"/api/question/{q['id']}").json()["person"] == "cat"
+
+
 # The agent and the bot
+
+
+def test_a_question_answered_by_a_person_is_not_asked_again(desk, nobody_knows, monkeypatch):  # noqa: F811
+    """The answer comes in just after the program has listed what it wants to ask again."""
+    with desk(on="2026.6.1") as client:
+        ask(client)
+        client.store.write("update questions set why='no model'")
+        read, box = client.store.rows, {"replied": False}
+
+        def answered_in_between(sql, *values):
+            found = read(sql, *values)
+            if "from questions" in sql and "state='working'" in sql and found and not box["replied"]:
+                box["replied"] = True
+                client.store.write("update questions set state='answered', said='Ten a day.'")
+            return found
+
+        monkeypatch.setattr(client.store, "rows", answered_in_between)
+        client.post("/api/carry-on")
+        time.sleep(0.2)
+        assert box["replied"] and client.store.one("select state, said from questions") == {"state": "answered", "said": "Ten a day."} and nobody_knows.calls == 1

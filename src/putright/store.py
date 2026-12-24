@@ -221,9 +221,10 @@ class Store:
         said = "A person approved taking an answer back." if row["status"] == "taken back" else "A person confirmed an answer." if proof.get("still_true") else "A person approved the correction."
         return dict(self.db.execute("select * from repairs where id=?", (repair,)).fetchone()), said
 
-    def decline(self, *repairs: int, by: str = "") -> None:
+    def decline(self, *repairs: int, by: str = "") -> int:
+        """How many of them had still been waiting."""
         with self.lock, self.db:
-            self.db.executemany("update repairs set approval='declined', decided_by=? where id=? and approval='waiting'", [(by, r) for r in repairs])
+            return self.db.executemany("update repairs set approval='declined', decided_by=? where id=? and approval='waiting'", [(by, r) for r in repairs]).rowcount
 
     def twins(self, repair: int) -> list[dict]:
         """A repair and its copies for other people, as long as they are in the same state. One decision is about all of them. The one asked for comes first."""
@@ -252,7 +253,25 @@ class Store:
         self.db.execute("update repairs set approval='waiting', message=?, proof=?, action=?, action_reason=?, decided_by='' where id=?", (kept["repair"]["message"], proof, kept["repair"]["action"], kept["repair"]["action_reason"], repair))
         self.db.execute("delete from deliveries where repair=?", (repair,))
         self.db.execute("delete from before_approval where repair=?", (repair,))
+        settled = kept.get("settled") or {"questions": {}, "reports": []}  # nothing has answered them now
+        self.db.executemany("update questions set state='open', replied=null, said=? where id=? and state='corrected'", [(said, q) for q, said in settled["questions"].items()])
+        self.db.executemany("update repairs set approval='waiting' where id=? and approval=?", [(r, OVERTAKEN) for r in settled["reports"]])
         return row["answer"]
+
+    def settles(self, repair: int) -> None:
+        """An answer that a person wrote themselves also settles what the customer had objected to, and what they had reported about an earlier version. It is written down, because the answer may be taken back."""
+        with self.lock, self.db:
+            answer = self.db.execute("select answer from repairs where id=?", (repair,)).fetchone()["answer"]
+            questions = {q["id"]: q["said"] for q in self.db.execute("select id, said from questions where kind='objection' and answer=? and state='open'", (answer,))}
+            reports = [r["id"] for r in self.db.execute("select id from repairs where answer=? and approval='waiting' and method='none'", (answer,))]
+            self.db.executemany("update questions set state='corrected', replied=?, said='' where id=?", [(now(), q) for q in questions])
+            self.db.executemany("update repairs set approval=? where id=?", [(OVERTAKEN, r) for r in reports])
+            self.db.execute("update before_approval set kept=json_set(kept, '$.settled', json(?)) where repair=?", (json.dumps({"questions": questions, "reports": reports}), repair))
+
+    def replaced(self, repair: int) -> bool:
+        """Does another approved message say something else than this one by now?"""
+        this = self.one("select answer, proof from repairs where id=?", repair)
+        return any(replaces(json.loads(r["proof"]), json.loads(this["proof"])) for r in self.rows("select proof from repairs where answer=? and id>? and approval='approved'", this["answer"], repair))
 
     def undoable(self) -> set[int]:
         """The approvals that can still be undone."""
