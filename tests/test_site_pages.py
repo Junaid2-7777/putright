@@ -1,15 +1,21 @@
 """The pages of the recorded run: home, the replay, the evidence and the way in. Their own scripts run in Node.js over a small story, and over the least that a recording can hold.
 No number of the recording may stand in a page itself, because the next recording has other ones."""
+import argparse
 import copy
 import csv
+import html
 import json
 import re
 import shutil
+import sys
 from pathlib import Path
 
+import httpx
 import pytest
+from test_handover import asked, desk, folder, given, quiet  # noqa: F401  (a service with stand-in models)
 from test_page_texts import PAGES, read, words
 
+from putright import cli, mask
 from putright.record import record
 
 ROOT = Path(__file__).parents[1]
@@ -210,12 +216,12 @@ def asked_questions():
     return [{"question": "Is Pro unlimited?", "seconds": 14.2, "kind": "answered", "steps": steps, "answer": answer, "waiting": None}, {"question": "What does it cost?", "seconds": 21.0, "kind": "not on the page", "steps": [step(0, "person", "question", "What does it cost?")], "answer": None, "waiting": left}]
 
 
-def reader(corrections=(), waiting=(), answers=(), desk=None, then="", **more):
+def reader(corrections=(), waiting=(), answers=(), board=None, then="", **more):
     """What visitor-15 reads."""
     first = {"id": "past-visitor-15", "question": ASKED, "body": OLD, "answered": "2025-02-10", "release": "2025.1.21", "corrections": list(corrections), "quiet": None, "still_works_on": ""} | more
     me = {"library": "Docker Hub limits", "pages": True, "package": "Docker Hub limits, pages of", "recorded": True, "people": [{"person": "visitor-15", "question": ASKED}], "who": "visitor-15", "answers": [first, *answers], "waiting": list(waiting), "public": False, "release": "2025.4.2", "releases": ["2025.4.2"], "example": ""}
     story = a_story(prepared={"notes": {}, "wrong": {}, "questions": asked_questions()})
-    return read("ask.html", {"/api/me": me, "/api/desk": desk or {"repairs": [], "to_read": []}, "/api/story": story}, then)
+    return read("ask.html", {"/api/me": me, "/api/desk": board or {"repairs": [], "to_read": []}, "/api/story": story}, then)
 
 
 def test_the_customer_reads_the_correction_and_can_say_that_it_is_not_right():
@@ -239,9 +245,9 @@ def test_our_words_and_those_of_the_person_are_kept_apart():
 
 def test_the_customer_page_leads_to_what_waits_on_the_desk():
     row = {"id": 9, "answer": "past-visitor-15", "approval": "waiting", "action": "tell"}
-    assert "The page changed again. The next correction for visitor-15 waits for a person. Approve it, and it appears here. Decide it on the desk" in reader([correction()], desk={"repairs": [row], "to_read": []})["thread"]
-    assert "It changes the stored answer only, and visitor-15 gets no message." in reader(desk={"repairs": [row | {"action": "correct quietly"}], "to_read": []})["thread"]
-    assert "The pages do not settle this one" in reader(desk={"repairs": [], "to_read": [{"answer": "past-visitor-15"}]})["thread"]
+    assert "The page changed again. The next correction for visitor-15 waits for a person. Approve it, and it appears here. Decide it on the desk" in reader([correction()], board={"repairs": [row], "to_read": []})["thread"]
+    assert "It changes the stored answer only, and visitor-15 gets no message." in reader(board={"repairs": [row | {"action": "correct quietly"}], "to_read": []})["thread"]
+    assert "The pages do not settle this one" in reader(board={"repairs": [], "to_read": [{"answer": "past-visitor-15"}]})["thread"]
     assert "Nothing had to be written to visitor-15 so far." in reader()["thread"]
 
 
@@ -303,3 +309,58 @@ def test_a_release_that_would_have_led_to_nobody_says_so():
 def test_the_evidence_page_does_not_say_unmeasured_once_it_is_measured():
     """scripts/measure_lessons.py writes evidence/lessons... Then the sentence has to go."""
     assert ("is not measured" in (PAGES / "record.html").read_text(encoding="utf-8")) == (not list((ROOT / "evidence").glob("lessons*.json")))
+
+
+def blocks():
+    """What the connect page tells a developer to type, in its order."""
+    return [html.unescape(re.sub(r"<[^>]+>", "", x)) for x in re.findall(r"(?s)<pre[^>]*><code>(.*?)</code></pre>", (PAGES / "connect.html").read_text(encoding="utf-8"))]
+
+
+def test_the_code_on_the_connect_page_works(desk, asked, monkeypatch):  # noqa: F811
+    """The three calls as they stand there, against the program itself. Only the question is another one, because the stand-ins know a service of their own."""
+    report, collect = [b for b in blocks() if "putright." in b]
+    sent, replaced = [], []
+    with desk(on="2026.1.5") as client:
+        monkeypatch.setattr(httpx, "Client", lambda **with_: client if with_["headers"] == {"x-bot-key": "k"} else None)
+        report = re.sub(r'"question": ".*?"', '"question": "How many exports?"', re.sub(r'"answer": ".*?"', '"answer": "The Free plan allows 10 exports per day."', report))
+        names = {"httpx": httpx, "KEY": "k", "last": 0, "send": lambda person, message: sent.append((person, message)), "replace": lambda *change: replaced.append(change)}
+        exec(report, names)
+        quiet(client)
+        client.post("/api/release", json={"version": "2026.6.1"}).raise_for_status()
+        waits = [r for r in quiet(client)["repairs"] if r["approval"] == "waiting"]
+        exec(collect, names)
+        assert not sent, "nothing leaves before a person has approved it"
+        client.post(f"/api/approve/{waits[0]['id']}", json={}).raise_for_status()
+        exec(collect, names)
+        exec(collect, names)
+        exec(collect, names | {"last": 0})
+    assert [person for person, _ in sent] == ["user-42"] and "The Free plan allows 5 exports per day." in sent[0][1], "once, also if the bot has lost its place"
+    assert replaced[0] == ("How many exports?", "The Free plan allows 10 exports per day.", "The Free plan allows 5 exports per day.")
+
+
+def test_the_commands_on_the_connect_page_exist(monkeypatch):
+    """Each is on one line, because a backslash at the end of a line does not work in every shell."""
+    commands = [html.unescape(c) for c in re.findall(r"<code>(uv run putright [^<]+)</code>", (PAGES / "connect.html").read_text(encoding="utf-8"))]
+    taken = []
+
+    class Enough(Exception):
+        pass
+
+    def stop(self, *args, **more):
+        taken.append(argparse.ArgumentParser.parse_known_args(self, *args, **more)[0])
+        raise Enough
+
+    for command in commands:
+        assert "\n" not in command and "\\" not in command
+        monkeypatch.setattr(sys, "argv", ["putright", *(w.strip('"') for w in re.findall(r'"[^"]*"|\S+', command)[3:])])
+        monkeypatch.setattr(argparse.ArgumentParser, "parse_args", stop)
+        with pytest.raises(Enough):
+            cli.main()
+    assert [t.command for t in taken] == ["new", "serve", "forget"] and taken[0].url == ["https://example.com/pricing", "https://example.com/limits"] and taken[1].look_every == 6
+
+
+def test_what_the_connect_page_says_is_hidden_is_hidden():
+    said = "Write to ann@example.com or call +1 415 555 0132. Card 4111 1111 1111 1111, IBAN DE89 3704 0044 0532 0130 00, order number 88421733, key sk-abcdefghijklmnopqrstuvwx1234567890."
+    hidden = mask.hide(said)
+    assert not any(value in hidden for value in ("ann@example.com", "555 0132", "4111", "DE89", "88421733", "sk-abc")) and "[email]" in hidden
+    assert "Ann Smith" in mask.hide("Ann Smith, 4 Mill Lane, has asthma."), "names, streets and illnesses are not found, and the page says so"

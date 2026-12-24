@@ -465,7 +465,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
 /* connect */
 .connect .galley{border-top:1px solid var(--ink)}
 .connect .galley>*{padding-block:26px 32px}
-.connect .galley>div:first-child{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.connect .galley>div:first-child{display:grid;gap:14px;align-content:start;grid-template-columns:minmax(0,1fr)}
 .connect .galley>div:first-child>p{max-width:46em}
 .connect .galley>:nth-child(even) p+p{margin-top:12px}
 .connect .galley h2{font-size:clamp(21px,2vw,26px)}
