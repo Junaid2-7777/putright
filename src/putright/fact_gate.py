@@ -526,7 +526,7 @@ def turned(clause: str, statements: list[list[Cell]]) -> str:
 
 
 # A sentence that only says what the page leaves out: "the page no longer states a storage limit". That is not the same as "there is no storage limit".
-LEFT_OUT = re.compile(r"\bpages? (?:\w+ ){0,2}?(?:(?:give|state|list|name|mention|say)s? (?:no|nothing)\b|(?:no longer|(?:do(?:es)?|did)(?: not|n['’]t)(?: any ?more)?) (?:\w+ )?(?:state|give|list|say|mention|name|specify|show|include|contain|speak|describe|set|answer)|(?:is|are) silent)|\bno (?:longer )?(?:stated|mentioned|listed|given)\b|\bnot (?:stated|given|listed|mentioned)\b|\bno (?:[\w-]+ ){1,5}(?:is|are) (?:now )?(?:stated|given|listed|mentioned)\b", re.I)
+LEFT_OUT = re.compile(r"\bpages? (?:\w+ ){0,2}?(?:(?:give|state|list|name|mention|say)s? (?:no|nothing)\b|(?:no longer|(?:do(?:es)?|did)(?: not|n['’]t)(?: any ?more)?) (?:\w+ )?(?:state|give|list|say|mention|name|specify|show|include|contain|speak|describe|set|answer)|(?:is|are) silent)|\b(?:they|it) (?:no longer|(?:do(?:es)?|did)(?: not|n['’]t)) (?:\w+ )?(?:state|say|mention|name|specify)\b|\bno (?:longer )?(?:stated|mentioned|listed|given)\b|\bnot (?:stated|given|listed|mentioned)\b|\bno (?:[\w-]+ ){1,5}(?:is|are) (?:now )?(?:stated|given|listed|mentioned)\b", re.I)
 NEGATES = re.compile(r"\b(?:not|no|never|none|neither|nor|without|nothing|nobody|cannot)\b", re.I)
 HOLDS_BACK = re.compile(r"\b(?:not|no|never|none|neither|nor|without|nothing|nobody|cannot|only|until|unless|except\w*|exclud\w*|requires?|required|instead|rather than|up to|at most|maximum|limited|unavailable|unsupported|disabled|disallowed|prohibited|forbidden|blocked|prevents?|avoid\w*|discontinued|retired|removed|stops?|ends?|expires?|fails?|error|ignored|lost|must|non-?\w+)\b|\bn/a\b|\bNot applicable\b|: (?:no|none|-|–|—|✗|✕|❌)\.", re.I)
 # The same without a "not": "the charges were removed", "you avoid a fee". A figure that is gone is no such denial, and neither is what is gone from the page.
@@ -974,7 +974,7 @@ def _rule_instead(old: str, new: str, before: list[str]) -> bool:
     there = [about(x) for x in before if SETTLES.search(nameless(wording(x)))]
     for part in re.split(r"(?<=[.!?;:]) |,? (?:and|but|while|which|that|so)\b ", wording(new)):
         words = about(part)
-        if LEFT_OUT.search(part) or not SETTLES.search(nameless(part)) or any(words <= x for x in there):
+        if LEFT_OUT.search(part) or re.search(r"\bfigures?\b|\bnumbers? of\b", part, re.I) or not SETTLES.search(nameless(part)) or any(words <= x for x in there):
             continue
         if words & subject or not silent and re.match(r"(?:no, )?(?:it|this|that|they|these)\b", part, re.I):
             return True
@@ -989,6 +989,8 @@ def nothing_instead(old: str, new: str, every: list[str], question: str = "", na
         if not gone_amounts(old, every, names) or set(dates(new)) - set(dates(old)):
             return False
         had, today, asked = _pieces([old]), [(claim, clause) for clause in CLAUSE.split(wording(loosely(new))) for claim in claims(clause) if claim.unit or claim.noun or claim.value == "unlimited"], _asked(question)
+        # "The old 200-minute figure is not present" brings no figure
+        today = [(claim, clause) for claim, clause in today if not (re.search(r"\b(?:old|earlier|previous|former)\b|\b(?:gone|not (?:present|there))\b", clause, re.I) and any(gives(claim, clause, c) for c in had))]
         if any(not _theirs(claim, asked) and not (any(gives(claim, clause, c) for c in had) or claim.value == "unlimited" and "unlimited" in wording(old)) for claim, clause in today):
             return False
         if not today and _rule_instead(old, new, before):

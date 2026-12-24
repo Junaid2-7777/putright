@@ -125,3 +125,19 @@ def test_a_deadline_that_the_page_still_gives_is_not_gone(said):
 
 def test_a_rate_is_still_no_length_of_time():
     assert gone_amounts("Logs are kept for 6 hours.", ["You can pull 200 images within 6 hours."], N) == ["6 hour"] and gone_amounts("Logs are kept for 6 hours.", ["Pull rate limit within 6 hours: 200."], N) == ["6 hour"]
+
+
+@pytest.mark.parametrize("new", [
+    "The pages say each plan includes a base allocation of build minutes per month, which resets monthly and doesn't accumulate, but they no longer state how many minutes Docker Pro includes.",
+    "The pages say each plan includes a base allocation of build minutes per month, but they no longer state how many. The old 200-minute figure is not present.",
+    "Each plan includes a base allocation of build minutes. The earlier figure of 200 minutes is gone.",
+])  # fmt: skip
+def test_a_silent_page_has_one_outcome_in_any_words(new):
+    """Four customers asked about included minutes. In these words the answer was a correction for one of them and a take-back for the others."""
+    now = ["Each plan includes a base allocation of build minutes per month. Base minutes reset monthly and don't accumulate."]
+    assert nothing_instead(MINUTES, new, now, "How many build minutes come with Pro?", N, [MINUTES])
+
+
+def test_a_plan_that_no_longer_includes_something_is_no_silent_page():
+    old, new = "Docker Pro includes 5 seats.", "Docker Pro plans have changed. They no longer include seats."
+    assert not nothing_instead(old, new, ["Docker Pro plans no longer include seats."], "How many seats?", N, [old])
