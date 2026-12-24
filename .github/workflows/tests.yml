@@ -18,3 +18,16 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --frozen
       - run: uv run pytest -q tests/test_lab.py tests/test_lab_gate.py tests/test_lab_langchain.py tests/test_lab_ragas.py
+  future-agi:  # the tests that need Future AGI's kit. The other jobs leave them out, so here none may be left out
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # older versions of the gate are measured as well
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen --group evals
+      - run: |
+          set -o pipefail
+          uv run --frozen --group evals pytest -q -rs tests/test_evals.py tests/test_cloud.py | tee result.txt
+          ! grep "skipped" result.txt
+      - run: uv run --frozen --group evals pytest -q -rs tests/test_amounts.py tests/test_scoring_scripts.py tests/test_versions.py

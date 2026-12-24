@@ -1,4 +1,5 @@
 """Scores of finished repairs. Each names its judge, none can only say yes, and none can break or decide anything afterwards."""
+from concurrent.futures import Future
 from types import SimpleNamespace
 
 import pytest
@@ -8,6 +9,7 @@ from putright.cloud import NotAsked, Verdict
 from putright.fact_gate import Names
 from putright.pages import Statement
 
+KIT = evals.kit
 LINE = "User type: Personal (authenticated). Pull rate limit per 6 hours: 200."
 ANSWER = {"id": "a1", "question": "How many images can I pull?"}
 NEW, OLD = "With Docker Personal you can pull 200 images per 6 hours.", "With Docker Personal you can pull 900 images per 6 hours."
@@ -151,3 +153,12 @@ def test_a_kit_without_its_model_gives_no_score(monkeypatch):
             evals.faithful("q", "Version checks are free.", ["Version checks are not free."])
     finally:
         evals._loading.cache_clear()
+
+
+def test_nobody_waits_for_a_kit_that_is_still_loading(every_judge, monkeypatch):
+    """It takes 20 seconds, on a thread of its own. The repair then goes on without this one score."""
+    monkeypatch.setattr(evals, "_loading", Future)
+    monkeypatch.setattr(evals, "kit", KIT)
+    assert evals.kit(wait=0.01) is None
+    monkeypatch.setattr(evals, "kit", lambda: KIT(wait=0.01))
+    assert list(named(evals.score(ANSWER, row(), Page()))) == ["groundedness", "second_opinion"]
