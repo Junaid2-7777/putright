@@ -283,3 +283,17 @@ def test_a_question_answered_by_a_person_is_not_asked_again(desk, nobody_knows, 
         client.post("/api/carry-on")
         time.sleep(0.2)
         assert box["replied"] and client.store.one("select state, said from questions") == {"state": "answered", "said": "Ten a day."} and nobody_knows.calls == 1
+
+
+def test_the_example_bot_changes_only_the_wrong_part(monkeypatch):
+    made = importlib.util.spec_from_file_location("your_bot", Path(__file__).parents[1] / "examples" / "your_bot.py")
+    bot = importlib.util.module_from_spec(made)
+    made.loader.exec_module(bot)
+    long = "Exports are CSV files. You get 10 a day. They stay for a week."
+    monkeypatch.setattr(bot, "answers", {"How?": long, "Why?": long, "What?": "You get 10 a day."})
+    bot.replace("How?", long, "You get 5 a day.", "You get 10 a day.")
+    assert bot.answers == {"How?": long.replace("10", "5"), "Why?": long.replace("10", "5"), "What?": "You get 10 a day."}
+    bot.replace("How?", "You get 5 a day.", "They stay for a month.", "They stay for a week.")
+    assert bot.answers["How?"] == "Exports are CSV files. You get 5 a day. They stay for a month."
+    bot.replace("How?", "They stay for a month.", "")
+    assert bot.answers["How?"] == "", "taken back"

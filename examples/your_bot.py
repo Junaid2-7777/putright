@@ -19,11 +19,13 @@ def remember(person: str, question: str, answer: str, open: bool = True) -> None
     putright.post("/api/answers", json=[{"person": person, "question": question, "answer": answer, "open": open}]).raise_for_status()
 
 
-def replace(question: str, old: str, new: str) -> None:
-    """The bot stops repeating the old answer. new is empty if it was taken back: then the bot has no answer to this question, and a person should give one."""
+def replace(question: str, old: str, new: str, part: str = "") -> None:
+    """The bot stops repeating the old answer. new is empty if it was taken back: then the bot has no answer to this question, and a person should give one.
+    part: if only these words of a longer answer were wrong, new stands for them alone and the rest stays."""
     for asked, said in answers.items():
-        if said == old or asked == question and not said:  # any other answer to this question is newer than the old one
-            answers[asked] = new
+        wrong = part if part and part in said else old
+        if said == old or asked == question and (not said or wrong in said):  # any other answer to this question is newer than the old one
+            answers[asked] = said.replace(wrong, new) if said and new else new
 
 
 def mine(number: int, sent: bool = True) -> bool:
@@ -37,7 +39,7 @@ def collect(send, saved: Path) -> None:
     written after each of them. If send() fails in the middle, the next call goes on from there and nobody before it is written to twice."""
     after = int(saved.read_text()) if saved.exists() else 0
     for change in putright.get("/api/corrections", params={"after": after}).raise_for_status().json():
-        replace(change["question"], change["old_answer"], change["new_answer"])
+        replace(change["question"], change["old_answer"], change["new_answer"], change.get("part", ""))
         if change["send"] and mine(change["number"]):  # most changes are for the bot alone
             try:
                 send(change["person"], change["message"])
