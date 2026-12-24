@@ -40,7 +40,7 @@ OTHERS = {language: frozenset(words.split()) for language, words in {
 # Words of the trade that other languages have borrowed. Any other word of TRADE beside a single foreign word means that it is a name: "Koster AI pricing?"
 BORROWED = frozenset("limit plan team business personal free trial pull pulls image images build builds worker workers user account token login key api version storage repository support upgrade request requests".split())
 SHARED = ENGLISH | TRADE | {"pro", "plus", "premium", "gratis", "hat", "ma", "ha", "le", "la", "na", "sur", "se", "si", "lo", "al", "es", "ne", "ab", "om", "e", "o", "y", "z", "w", "en", "ko", "ka", "ki", "ke", "mi", "var", "min", "di", "san", "del", "hora", "das", "os", "ou", "de", "da", "je", "er", "on", "ei", "ja", "ba", "az", "van", "og", "zi", "pe", "cat", "costa", "bao", "phí", "cho", "illa", "die", "neu"}
-CODE = re.compile(r"```.*?(?:```|\Z)|`[^`]*`|\S*(?:https?:|www\.|[/\\@_=<>{}|$]|\w\.\w|--|::)\S*", re.S)
+CODE, NO_WORD = re.compile(r"```.*?(?:```|\Z)|`[^`]*`", re.S), re.compile(r"https?:|www\.|[/\\@_=<>{}|$]|\w\.\w|--|::")  # "docs.example/limits" and "a_name" are written the same in every language
 MARKED = re.compile(r"[¿¡ßñãõøåæœçşğıłżźćęąřěůőűăâîț]")  # for lower-case text: with re.I the Turkish letter would match every plain "i"
 
 
@@ -52,7 +52,7 @@ def _script(word: str) -> str:
 def foreign(text: str) -> str:
     """What it is written in instead: "German", "Cyrillic letters" or "another language". Nothing if it is English, or too short to tell."""
     # The vowel signs of Indian scripts are no letters to Python, and would cut a word into pieces of one letter
-    plain = "".join("" if c in "\u200c\u200d" else "\u02bc" if unicodedata.category(c)[0] == "M" else c for c in unicodedata.normalize("NFC", CODE.sub(" ", text)))
+    plain = "".join("" if c in "\u200c\u200d" else "\u02bc" if unicodedata.category(c)[0] == "M" else c for c in unicodedata.normalize("NFC", " ".join(w for w in CODE.sub(" ", text).split() if not NO_WORD.search(w))))
     words = re.findall(r"[^\W\d]+(?:['’][^\W\d]+)*", plain)
     others = [w for w in words if len(w) > 1 and _script(w) not in ("LATIN", "", "MICRO") or _script(w) in ("CJK", "HIRAGANA", "KATAKANA", "HANGUL")]
     if others and (len(others) > 1 or len(words) < 4) and 5 * len(others) >= len(words):

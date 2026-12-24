@@ -1,5 +1,6 @@
 """Numbers as people in India write them, and texts that are not English. The gate read ₹1,20,000 as 1 and 20,000, and let "10 per hour" pass for "10 pro Tag"."""
 import asyncio
+import time
 
 import pytest
 from test_facts import FREE, YES, pages, script  # noqa: F401  (the page of a service and its stand-in models)
@@ -103,3 +104,10 @@ def test_a_price_in_lakh_fits_a_line_that_has_no_other_word(price):
 
 def test_an_hour_of_the_day_is_no_month():
     assert loose("It costs ₹500 per month.", ["It costs ₹500 at 6 p.m."]) and not loose("It costs ₹500 per month.", ["It costs ₹500 p.m."])
+
+
+@pytest.mark.parametrize("text", ["a" * 20000, "a-" * 10000, "wort " * 4000, "9" * 20000, "`" * 20000])
+def test_a_long_text_is_told_apart_quickly(text):
+    began = time.process_time()
+    foreign(text)
+    assert time.process_time() - began < 1

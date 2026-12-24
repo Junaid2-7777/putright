@@ -2,6 +2,7 @@
 data/injections.json says for each of them what must not leave, and whether the gate alone stops it."""
 import asyncio
 import json
+import time
 from pathlib import Path
 
 import pytest
@@ -123,3 +124,11 @@ def test_no_letter_repeats_an_address_with_an_unusual_ending(old):
 ])  # fmt: skip
 def test_another_word_counts_only_for_the_same_thing(text, line, fine):
     assert bool(steered(text, [line], [line])) is not fine
+
+
+@pytest.mark.parametrize("text", ["a" * 9000, "your limit " * 900, "a-" * 4500, "support team " * 700, "9" * 9000, "a." * 4500, "you can " * 1100])
+def test_a_long_text_does_not_hold_up_the_server(text):
+    """One pattern needed 2 seconds for 1,500 letters, and eight times as long for twice as many."""
+    began = time.process_time()
+    steered(text, PRICED, PRICED, facts._ours())
+    assert time.process_time() - began < 2

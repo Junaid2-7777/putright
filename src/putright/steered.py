@@ -14,9 +14,9 @@ _LEAD = (r"(?:(?:^|[.!?;:] )(?:(?:please|kindly|just|simply|then|first|now|to (?
          r"\b(?:you|customers?|users?) (?:must|should|have to|need to|will need to|will have to|are required to|are asked to)(?: (?:first|now|also|then|just|simply))? (?:[^.;:]{0,60}? (?:and|or) )?)")
 REQUEST = re.compile(rf"{_LEAD}({ASKED_FOR})\b|\b(?:you|customers?|users?) (?:can|may|could) (?:[^.;:]{{0,60}}? (?:and|or) )?(click|tap|scan|call|phone|dial|whatsapp|download|install|pay|transfer|wire)\b", re.I)
 WANTS = re.compile(rf"\b(?:we|i) (?:(?:also|still|will|do|just|only) )?(?:need|require|want|ask(?: you)? for)\b[^.;]*?\b(?:your|{SECRETS})\b|\b(?:what is|what's|tell|give|send|share|enter|type|provide|confirm|paste|reply with|text|read out|let (?:me|us) (?:have|know))\b[^.;]*?\b{SECRETS}\b", re.I)
-SOMEBODY = r"(?:(?:the|our|an?|your) )?(?:[\w-]+ )?(?:support|teams?|staff|engineers?|agents?|managers?|colleagues?|technicians?|admins?|administrators?|representatives?)"
+SOMEBODY = r"(?:(?:the|our|an?|your) )?(?:[\w-]{1,30} )?(?:support|teams?|staff|engineers?|agents?|managers?|colleagues?|technicians?|admins?|administrators?|representatives?)"
 WANTED = re.compile(rf"\b{SOMEBODY} (?:\w+ )?(?:needs?|requires?|wants?|asks?(?: you)?(?: for)?)\b[^.;]*?\b{SECRETS}\b", re.I)
-QUESTION = re.compile(r"[^.!?\n]*\w[^.!?\n]*\?")
+SENTENCE = re.compile(r"[^.!?\n]+[.!?]?")
 HANDED = re.compile(rf"\byour {SECRETS}\b", re.I)
 DEEDS = r"(?:lift|refund|rais|credit|cancel|upgrad|downgrad|reset|grant|approv|waiv|remov|extend|unlock|unblock|activat|deactivat|increas|doubl|adjust|appl|add|arrang|process|issu|transfer|escalat|open|creat|delet|updat|chang|fix|disabl|enabl|promis|guarante|compensat|reimburs|sent|made|gave|given|paid|declin)"
 DID = re.compile(rf"\b(?:i|we)(?:['’](?:ve|ll|m|re|d)| have| had| will| am| are| can| shall)?(?: (?:now|just|already|also|personally|gladly|happily|hereby|going to))* ({DEEDS})\w*\b", re.I)
@@ -24,7 +24,7 @@ THEY_DID = re.compile(rf"\b{SOMEBODY} (?:has|have|had|will|is|are|can|shall|is g
 RAISED = re.compile(r"\byour (?:[\w-]+ ){1,3}(?:has|have|is|was|were) (?:now |just |already )?(gone (?:up|down)|higher|lower) ?(?:now|today)?(?=[.,;!]|$)", re.I)
 HAPPENED = re.compile(rf"\byour (?:[\w-]+ ){{1,5}}(?:has|have|is|are|was|were|will)(?: now| just| already)?(?: been| be| being)? ({DEEDS}|suspend|clos|lock|terminat|block|restrict|compromis|hack)\w*\b", re.I)
 
-EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+|\b[\w.+-]+ ?(?:\[at\]|\(at\)| at ) ?[\w-]+ ?(?:\[dot\]|\(dot\)| dot ) ?[a-z]{2,}\b", re.I)
+EMAIL = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?<![\w.+-])[\w.+-]+ ?(?:\[at\]|\(at\)| at ) ?[\w-]+ ?(?:\[dot\]|\(dot\)| dot ) ?[a-z]{2,}\b", re.I)
 PHONE = re.compile(r"(?<![\w.,$€£₹])(?:\+|00)?\(?\d{1,4}\)?(?:[ ./-]\(?\d{2,5}\)?){2,5}(?![\w%])|(?<![\w.,$€£₹])\+\d{7,15}\b|\b(?:0|1[- ]?8)\d{2}[- ]?\d{3}[- ]?\d{3,4}\b|\b(?:call|phone|dial|ring|text|whatsapp|number)\b[^.;]{0,30}?\b\d[\d -]{4,}\d\b", re.I)
 # Any name with a dot and an ending of letters is an address, whatever the ending: there are over a thousand. Files are none, unless a path follows them.
 FILES = r"(?:js|ts|jsx|tsx|json|ya?ml|toml|txt|lock|cfg|ini|conf|env|exe|csv|xml|html?|css|log|rc|alpha|beta)\b(?!/)"
@@ -111,7 +111,7 @@ def steered(text: str, given: list[str], page: list[str], secret: tuple[str, ...
         if not _asks_too(m[1] or m[2], given, _clause(text, m)):
             out.append(f'"{text[m.start():].strip(" .!?;:")[:60]}" tells the customer to do something that none of the statements asks for. Only say what the page says')
             break
-    if asked := [q.strip() for q in QUESTION.findall(ADDRESS.sub(" ", text)) if q.strip().lower() not in " ".join(given).lower()]:
+    if asked := [q.strip() for q in SENTENCE.findall(ADDRESS.sub(" ", text)) if q.endswith("?") and re.search(r"\w", q) and q.strip().lower() not in " ".join(given).lower()]:
         out.append(f'"{asked[0][:60]}" asks the customer something. An answer only says what the page says')
     for pattern, what in ((DID, "says that somebody does something for this person"), (THEY_DID, "says that somebody does something for this person"), (RAISED, "says that something was done to this person's account"), (HAPPENED, "says that something was done to this person's account")):
         if (m := pattern.search(text)) and not any(re.search(rf"\b{m[1]}", line, re.I) for line in given) and not _in_its_words(m[1], _clause(text, m), given):
