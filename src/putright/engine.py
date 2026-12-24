@@ -22,7 +22,7 @@ from .lab import Lab, LabDown, LabError
 from .message import around, moved, rewritten, withdrawn
 from .moves import Move, find_move, look_ahead
 from .pages import Pages
-from .proof import Rejected, level_says, needs, prove
+from .proof import Rejected, bound, level_says, prove
 from .repair import STOPPED, Case, Outcome, Repaired, fresh_start, repair, worded
 from .review import review, set_exam
 from .rewrite import apply
@@ -105,9 +105,10 @@ def hold_calls(answers: list[dict], before: Lab, after: Lab) -> dict[str, Compar
 
 def _calls_a_stranger(code: str) -> bool:
     """Does the code call something it neither defines nor imports? Nobody can say then whether that is the library's: some answers use ReActAgent.from_tools() without its import."""
-    called = {n.func for n in ast.walk(ast.parse(code)) if isinstance(n, ast.Call)}
-    names = {(f.value if isinstance(f, ast.Attribute) else f).id for f in called if isinstance(f.value if isinstance(f, ast.Attribute) else f, ast.Name)}
-    return bool(names & (needs(code) - set(dir(builtins))))
+    tree = ast.parse(code)  # read, never compiled: a snippet may hold an `await` or a `return` with no function around it
+    called = [n.func.value if isinstance(n.func, ast.Attribute) else n.func for n in ast.walk(tree) if isinstance(n, ast.Call)]
+    given = {n.arg for n in ast.walk(tree) if isinstance(n, ast.arg)} | {n.name for n in ast.walk(tree) if isinstance(n, ast.ExceptHandler)}
+    return bool({f.id for f in called if isinstance(f, ast.Name)} - bound(tree) - given - set(dir(builtins)))
 
 
 def with_calls(detail: dict, answer: dict, compared: Compared, version: str) -> tuple[str, dict]:

@@ -318,7 +318,7 @@ def _imported(tree: ast.Module, roots: set[str]) -> set[str]:
     return names
 
 
-def _bound(tree: ast.Module) -> set[str]:
+def bound(tree: ast.Module) -> set[str]:
     names = {n.name for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))}
     names |= {n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
     return names | {a.asname or a.name.split(".")[0] for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names}
@@ -488,25 +488,25 @@ def prove(code: str, setup: str, check: str, lab: Lab, gone: list[tuple[str, str
     if fresh and (too_much := setup_does_too_much(before, body, set(lab.roots))):
         raise Rejected(too_much)
     missing = needs(code) - set(dir(builtins)) - {"__name__", "__file__", "__doc__"}
-    if fresh and (nowhere := sorted(missing - _bound(before) - _bound(body))):
+    if fresh and (nowhere := sorted(missing - bound(before) - bound(body))):
         raise Rejected(f"code uses {nowhere}, which nothing defines. If the person brings it, use a plain name for it and create a stand-in in setup.")
     if old is not None and (risk := less_safe(code, old, source)):
         raise Rejected(f"code uses {risk}, which the old answer did not. A correction may not be riskier than what it corrects. If the job needs it, return the case to a person.")
 
     library = _imported(body, set(lab.roots))
     # Setup may import from the library too. It may not put something else behind the same name.
-    if clash := library & (_bound(before) - _imported(before, set(lab.roots))):
+    if clash := library & (bound(before) - _imported(before, set(lab.roots))):
         raise Rejected(f"setup defines {sorted(clash)}, which the code must import from the library itself")
     used = {n.id for n in ast.walk(body) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
     if idle := library - used:
         raise Rejected(f"code imports {sorted(idle)} but never uses them. Remove unused imports.")
     brought = {a.asname or a.name.split(".")[0] for n in ast.walk(before) if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names}
-    if borrowed := (brought & used) - _bound(body):
+    if borrowed := (brought & used) - bound(body):
         raise Rejected(f"code uses {sorted(borrowed)}, which only setup imports. It would fail when pasted. Import it in code.")
     asserts = [n for n in ast.walk(after) if isinstance(n, ast.Assert)]
     tested = {n.id for a in asserts for n in ast.walk(a.test) if isinstance(n, ast.Name)}
-    made = _bound(body) - {a.asname or a.name.split(".")[0] for n in ast.walk(body) if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names}
-    if not tested & (made if fresh else _bound(body)):
+    made = bound(body) - {a.asname or a.name.split(".")[0] for n in ast.walk(body) if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names}
+    if not tested & (made if fresh else bound(body)):
         raise Rejected("check needs at least one assert about something the code itself created")
     if own := fresh and sorted({t.id for n in after.body if isinstance(n, (ast.Assign, ast.AnnAssign, ast.AugAssign)) for t in (n.targets if isinstance(n, ast.Assign) else [n.target]) if isinstance(t, ast.Name)} & made & tested):
         raise Rejected(f"check sets {own} itself and then tests it. Test what the code left behind.")
@@ -588,7 +588,7 @@ def prove(code: str, setup: str, check: str, lab: Lab, gone: list[tuple[str, str
         raise Rejected(missed_by_model, tested=True)
     if fresh:
         _must_fail(f"{setup_text}{program}", lab)
-    return Proof("ran", lab.version, len(matters), result["model_calls"], [f"{m}:{n}" for m, n in pairs], result["printed"][-1800:], sorted(missing & _bound(before)),
+    return Proof("ran", lab.version, len(matters), result["model_calls"], [f"{m}:{n}" for m, n in pairs], result["printed"][-1800:], sorted(missing & bound(before)),
                  result["real_replies"] if real else 0, [s[-700:] for s in result["said"][:6]] if real else [], getattr(rehearse, "tape", {}) if real else {},
                  brought_along(result.get("files", []), setup, code), [text[i - 1].strip() for i in missed], model_names(body, old or ""),
                  *((claims.less_work(code, old, said), claims.changed(code, old, said), claims.reworded(code, old)) if fresh and old else ()))

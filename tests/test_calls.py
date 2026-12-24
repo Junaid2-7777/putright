@@ -316,6 +316,9 @@ def test_an_answer_whose_import_works_and_whose_call_fails_is_broken(labs):
     assert engine.retest(store, release) == {"broken": 1, "fine": 4, "already broken": 1}
     stranger = engine.with_calls({}, {"id": "s", "body": f"```python\n{IMPORT}Chat().ask('hi')\nReActAgent.from_tools([])\n```", "check_kind": "imports", "check_data": "{}"}, Compared(1, [], []), "2")
     assert stranger[1]["checked"] == "imports exist, some calls not checked", "a class the answer forgot to import may be the library's"
+    for loose in ("await Chat().ask('hi')", "def f(llm):\n    llm.go()\nreturn Chat().ask('hi')", "try:\n    Chat().ask('hi')\nexcept ValueError as e:\n    e.add_note('x')"):
+        said = engine.with_calls({}, {"id": "s", "body": f"```python\n{IMPORT}{loose}\n```", "check_kind": "imports", "check_data": "{}"}, Compared(1, [], []), "2")
+        assert said[1]["checked"] == "imports exist and calls fit", "code for a notebook has an `await` with no function around it, and must not stop the re-test"
     verdict, detail = found_out(store, "gone")
     assert verdict == "broken" and detail["calls"] == ["`Chat().predict()` on line 2: `Chat` has no `predict`"] and detail["gone"] == [] and detail["about"] == [["lib.old", "Chat"]]
     assert found_out(store, "never")[0] == "already broken"

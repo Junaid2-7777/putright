@@ -2,7 +2,7 @@
 
   python scripts/measure_calls_control.py
 
-compare_calls.py makes every refused call for real, with stand-in values, and counts any error at all. But a call with stand-in values can fail for many reasons, so that
+evidence/calls-compared.json counts any error at all that a refused call raises when it is made with stand-in values. But a call with stand-in values can fail for many reasons, so that
 count means little without two more things: the same trial on calls that Putright says are fine, and a look at what the error says. Here an error counts only if it is about
 the call itself: the name is missing, the object cannot be called, or an argument is unknown, missing or one too many. For a refused call it must also name what the check named.
 Needs Docker and the threads in .cache (not part of this repository). Writes evidence/calls-control.json.
