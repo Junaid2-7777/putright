@@ -34,7 +34,7 @@ from .rewrite import apply
 from .runs import before_the_repair
 from .settings import NoKey
 from .snippets import answer_imports, code_blocks, imports
-from .store import DOWN, HELD_UP, PROGRAM, Store, now
+from .store import DOWN, HELD_UP, PROGRAM, Store, how_many, now
 from .tie import FINE as STANDS
 from .tie import WRONG, NoReply, reading
 from .tie import around as lines_near
@@ -208,7 +208,7 @@ def retest(store: Store, release: Release, watch: Callable[[dict, str], None] | 
         not_read += verdict == FINE and detail.get("checked") in (SOME_READ, NOT_READ)
         if watch:
             watch(answer, verdict)
-    store.event("retested", f"Re-tested {sum(counts.values())} answers on {release.after.version}: " + ", ".join(f"{n} {v}" for v, n in counts.items()) + _not_all_read(not_read))
+    store.event("retested", f"Re-tested {how_many(sum(counts.values()), 'answer')} on {release.after.version}: " + ", ".join(f"{n} {v}" for v, n in counts.items()) + _not_all_read(not_read))
     return counts
 
 
@@ -303,7 +303,7 @@ async def first_reading(store: Store, lab: Callable[[str], Pages], releases: dic
     groups = twins.grouped([a for a in unread(store, releases, current) if a["check_kind"] == "pages"], lambda a: (*twins.said(a), a["release"]))
     ended = await asyncio.gather(*(one(same) for same in groups), return_exceptions=True)
     if counts:
-        store.event("checked", f"Read {sum(counts.values())} past answers against the pages: " + ", ".join(f"{n} {v}" for v, n in counts.items()))
+        store.event("checked", f"Read {how_many(sum(counts.values()), 'past answer')} against the pages: " + ", ".join(f"{n} {v}" for v, n in counts.items()))
     for problem in {f"{type(e).__name__}: {str(e)[:200]}" for e in ended if isinstance(e, Exception) and not isinstance(e, NoReply)}:
         store.event("error", f"A past answer could not be read. {problem}")
     left = {a["id"] for a in store.rows("select id from answers where status='unchecked'")}

@@ -19,7 +19,7 @@ from .record import RECORDS, record
 from .replay import load
 from .settings import ROOT
 from .shared import Shared
-from .store import Store
+from .store import Store, how_many
 from .tie import read
 from .tracing import TRACES
 from .tracing import start as start_tracing
@@ -112,7 +112,7 @@ def load_history(here: Shared, history: bool, begin: str = "") -> None:
         rows = [r for name in years for r in load(ROOT / "data" / f"{name}.jsonl") if r["date"] < until]
         threads = [t for name in years for t in json.loads((ROOT / ".cache" / f"{name}.json").read_text(encoding="utf-8"))]
         count = import_threads(store, rows, threads, start, date.fromisoformat(releases[start]))
-        store.event("imported", f"Loaded {count} past answers from the bot's public history.")
+        store.event("imported", f"Loaded {how_many(count, 'past answer')} from the bot's public history.")
     elif history and here.about.history:
         store.put("without_history", "yes")
         store.event("imported", here.why_empty())
@@ -130,7 +130,7 @@ def load_file(here: Shared, answers: Path, dates: str = "") -> None:
         here.store.event("imported", f"{answers.name}: {note}")
     if took["taken"]:
         name = here.about.name
-        here.store.event("imported", f"Loaded {took['taken']} past answers from {answers.name}." + (f" {took['without_code']} hold no code that imports {name}, so no release can break them." if took["without_code"] else ""))
+        here.store.event("imported", f"Loaded {how_many(took['taken'], 'past answer')} from {answers.name}." + (f" {took['without_code']} hold{'s' if took['without_code'] == 1 else ''} no code that imports {name}, so no release can break them." if took["without_code"] else ""))
 
 
 def guard(here: Shared) -> None:

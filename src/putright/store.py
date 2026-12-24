@@ -75,6 +75,11 @@ def now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
+def how_many(count: int, what: str) -> str:
+    """ "1 answer", "2 answers"."""
+    return f"{count} {what}{'' if count == 1 else 's'}"
+
+
 def replaces(later: dict, earlier: dict) -> bool:
     """The proofs of two repairs of one answer. After a confirmation the earlier message is still right, and after a correction of another part of a long answer as well."""
     if later.get("still_true") or later.get("same_for_them"):

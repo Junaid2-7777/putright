@@ -30,7 +30,7 @@ from .pace import URGENT
 from .pages import service
 from .questions import start_question
 from .shared import Shared, Text
-from .store import HELD_UP, today
+from .store import HELD_UP, how_many, today
 from .twins import grouped
 from .watch import NoPage, look
 
@@ -66,7 +66,7 @@ async def run_first_check(here: Shared) -> None:
             _, left = await first_reading(store, lambda v: lab(v).ready(), here.releases, version, lambda a, v: here.work["checked"].__setitem__(a["id"], v))
             here.unreadable.update(left)
             if left:
-                store.event("error", f"{len(left)} past answers could not be read, because {'the model gave no reply' if os.getenv('ADAPTION_API_KEY') else 'no model key is set'}.")
+                store.event("error", f"{how_many(len(left), 'past answer')} could not be read, because {'the model gave no reply' if os.getenv('ADAPTION_API_KEY') else 'no model key is set'}.")
         else:
             await asyncio.to_thread(first_check, store, lab, here.releases, version)
     except Exception as error:

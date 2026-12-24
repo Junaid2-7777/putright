@@ -245,6 +245,17 @@ def test_a_missing_key_is_named_on_the_desk_and_in_the_log(desk, monkeypatch):  
         assert not client.get("/api/desk").json()["no_key"]
 
 
+def test_the_log_counts_one_answer_as_one(desk, advised, tmp_path):  # noqa: F811
+    file = tmp_path / "past.csv"
+    file.write_text("question,answer,date,person,open\nHow many exports?,The Free plan allows 10 exports per day.,2026-01-06,ann,yes\n", encoding="utf-8")
+    with desk(answers=file) as client:
+        quiet(client)
+        load(client, "2026.6.1")
+        said = [e["text"] for e in client.get("/api/desk").json()["events"]]
+        for one in ("Loaded 1 past answer from past.csv.", "Read 1 past answer against the pages: 1 fine", "Re-tested 1 answer on 2026.6.1: 1 broken"):
+            assert one in said
+
+
 def test_an_empty_library_desk_says_why(tmp_path, monkeypatch):
     monkeypatch.setattr(web, "ROOT", tmp_path)  # a fresh clone: .cache/ holds no texts
     app = web.create(tmp_path / "ledger.db", library="langchain")
