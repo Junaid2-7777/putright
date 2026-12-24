@@ -290,7 +290,7 @@ def test_a_file_without_names_may_grow_at_the_top(desk, tmp_path):
         with desk(answers=file) as client:
             assert len(quiet(client)["cells"]) == rows.count("\n")
     file.write_text("question,answer,date\nHow many?,Ten.\n", encoding="utf-8")
-    with pytest.raises(ValueError, match="line 2"):
+    with pytest.raises(ValueError, match="Line 2: the date is empty"):
         tie.read(file)
     file.write_text("question,answer,date\nHow many?," + "x" * 200_000 + ",2026-01-06\n", encoding="utf-8")
     with pytest.raises(ValueError, match="cannot be read"):

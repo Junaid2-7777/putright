@@ -139,7 +139,7 @@ def for_a_sheet(value: object) -> object:
     return f"'{text}" if text.lstrip()[:1] in tuple("=+-@\uff1d\uff0b\uff0d\uff20") and not re.fullmatch(r"[+\d][\d ()-]{4,30}", text) else value
 
 
-def create(db: Path | str, history: bool = True, library: str = "llama-index", answers: Path | None = None, traces: Path = TRACES, look_every: float = 0, open_desk: bool = False, recorded: bool = False) -> FastAPI:
+def create(db: Path | str, history: bool = True, library: str = "llama-index", answers: Path | None = None, dates: str = "", traces: Path = TRACES, look_every: float = 0, open_desk: bool = False, recorded: bool = False) -> FastAPI:
     """open_desk: anyone may look at the desk, for a public demonstration. Deciding still needs the key.
     recorded: a run that is over. Its corrections can be approved and read, and nothing that would ask a model can be started."""
     store = Store(db)
@@ -193,9 +193,11 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
         store.put("release", start)  # last, so a first start that was cut short begins again
     if answers:  # on every start, because the file may have grown. Those already here are skipped
         try:
-            took = hand_over(store, read(answers), releases, roots)
+            took = hand_over(store, rows := read(answers, dates), releases, roots)
         except ValueError as problem:
             raise SystemExit(str(problem)) from problem
+        for note in rows.told():
+            store.event("imported", f"{answers.name}: {note}")
         if took["taken"]:
             store.event("imported", f"Loaded {took['taken']} past answers from {answers.name}." + (f" {took['without_code']} hold no code that imports {about.name}, so no release can break them." if took["without_code"] else ""))
 

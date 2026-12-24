@@ -7,11 +7,8 @@ the same thing in a line the model names. One that no line settles stays unsure.
 from __future__ import annotations
 
 import asyncio
-import csv
-import hashlib
 import re
 import time
-from collections import Counter
 from dataclasses import dataclass
 from datetime import date
 from itertools import combinations
@@ -19,12 +16,13 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field
 
+from . import imports
 from .fact_gate import EXAMPLE, bears, clash, has_amount, loose, same_amounts, too_early, unchecked
 from .facts import _flat, closest, in_the_open, mark, shown
+from .imports import Answers
 from .pages import Pages
 from .review import _ask
 
-COLUMNS = ("question", "answer", "date")
 FINE, WRONG, UNSURE = "fine", "already broken", "unknown"
 LONGEST, HINT_SECONDS = 4000, 10  # letters of an answer the model reads; the most time one hint may take
 
@@ -71,29 +69,9 @@ class Parts(BaseModel):
     rest: str = ""
 
 
-def read(file: Path) -> list[dict]:
-    """A CSV with the columns question, answer and date (YYYY-MM-DD). person and open (yes or no) may be there too."""
-    try:
-        with file.open(encoding="utf-8-sig", newline="") as f:
-            rows = [{(k or "").strip().lower(): (v or "").strip() for k, v in row.items() if k is not None} for row in csv.DictReader(f)]
-    except csv.Error as problem:
-        raise ValueError(f"{file.name} cannot be read as a CSV: {problem}") from None
-    if not rows or (lacking := [c for c in COLUMNS if c not in rows[0]]):
-        raise ValueError(f"{file.name} needs the columns {', '.join(COLUMNS)}" + (f"; missing: {', '.join(lacking)}" if rows else "; it is empty"))
-    out, seen = [], Counter()
-    for n, row in enumerate(rows, 2):
-        try:
-            day = date.fromisoformat(row["date"][:10])
-        except ValueError:
-            raise ValueError(f"{file.name}, line {n}: the date {row['date']!r} is not YYYY-MM-DD") from None
-        if not row["question"] or not row["answer"]:
-            raise ValueError(f"{file.name}, line {n}: the question or the answer is empty")
-        # Someone without a name is called after what they asked and not after the line, so a file may grow at either end.
-        same = hashlib.sha256("\0".join((row["question"], row["answer"], day.isoformat())).encode()).hexdigest()[:6]
-        seen[same] += 1
-        nameless = f"person-{same}" + (f"-{seen[same]}" if seen[same] > 1 else "")
-        out.append({"question": row["question"], "answer": row["answer"], "date": day.isoformat(), "person": row.get("person") or nameless, "open": row.get("open", "").lower() in ("yes", "true", "1", "open")})
-    return out
+def read(file: Path, order: str = "") -> Answers:
+    """Past answers from a table, a JSON file or an export of a helpdesk. order: "day-first" or "month-first", for days such as 03/02/2025."""
+    return imports.read(file, order)
 
 
 async def tie(question: str, answer: str, pages: Pages) -> tuple[str, list[dict], str]:
