@@ -100,10 +100,10 @@ def test_a_repair_that_is_sent_back_during_an_outage_keeps_its_text_and_the_note
         seen = idle(client)
         assert client.store.one("select status, message from repairs") == before and before["status"] == "repaired"
         assert any("The second try has to wait." in e["text"] for e in seen["events"])
-        assert client.store.get(f"again {card['id']}") == "Say it more briefly."
+        assert client.store.get(f"again {card['id']}") == "Say it more briefly." and seen["can_carry_on"], "nothing is pending, so the page could not know"
         model.down = None
         client.post("/api/carry-on").raise_for_status()
-        idle(client)
+        assert not idle(client)["can_carry_on"]
         assert json.loads(client.store.one("select proof from repairs")["proof"])["note"] == "Say it more briefly." and not client.store.get(f"again {card['id']}")
         assert client.post("/api/carry-on").status_code == 409, "nothing is left to do"
 

@@ -194,12 +194,15 @@ NO_KEY = "No model key is set. No question can be answered, no past answer read 
 TRY_AGAIN = ("no model", "unchecked", "lab", "error")  # questions that are open only because something of ours was down
 
 
-def ask_again(here: Shared) -> int:
+def to_ask_again(here: Shared) -> list[dict]:
     """Questions that a restart cut short, and those that were left open because something of ours was down."""
     left = here.store.rows(f"select * from questions where kind='question' and (state='working' or state='open' and why in ({', '.join('?' * len(TRY_AGAIN))}))", *TRY_AGAIN)
-    left = [q for q in left if q["id"] not in here.jobs]
+    return [q for q in left if q["id"] not in here.jobs]
+
+
+def ask_again(here: Shared) -> int:
     begun = 0
-    for q in left:
+    for q in to_ask_again(here):
         with here.store.lock, here.store.db as db:
             free = db.execute("update questions set state='working' where id=? and state in ('working', 'open')", (q["id"],)).rowcount  # a person may have answered it just now, and their answer has the same number
         if free:
@@ -223,6 +226,12 @@ def take_up(here: Shared) -> None:
             store.put(f"report {key}", "")  # its test was over, and what came of it is on the desk
         elif row := store.one("select * from answers where id=?", key):
             start_report(here, row, body)
+
+
+def something_is_left(here: Shared) -> bool:
+    """Is there a repair, a note or an unread answer that Carry on would take up? Not while something is worked on, because that may be the very same."""
+    busy = here.work["running"] or here.work["again"] or here.reporting
+    return not busy and bool(here.unfinished() or here.unreadable or here.store.get("retesting") or notes_left(here))
 
 
 def notes_left(here: Shared) -> list[tuple[dict, str]]:

@@ -111,6 +111,16 @@ def test_a_provider_that_fails_is_no_page_that_is_silent(desk, nobody_knows, err
         assert len(settled(client)["answers"]) == 1, "it is asked again once the model is back"
 
 
+def test_the_desk_says_when_carry_on_would_ask_a_question_again(desk, nobody_knows):  # noqa: F811
+    for why, again in (("silent", False), ("no model", True)):
+        nobody_knows.why = why
+        with desk() as client:
+            client.store.write("delete from questions")
+            ask(client)
+            assert client.get("/api/desk").json()["can_carry_on"] is again
+            assert client.post("/api/carry-on").status_code == (200 if again else 409)
+
+
 def test_a_question_that_a_restart_cut_short_is_asked_again(desk, nobody_knows):  # noqa: F811
     nobody_knows.answers = True
     with desk(on="2026.6.1") as client:

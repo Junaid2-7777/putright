@@ -26,7 +26,16 @@ from .tie import FINE as STANDS
 from .twins import for_day
 from .watch import NoPage
 from .waterfall import waterfall
-from .work import ask_again, carry_on, look_now, new_release, notes_left, read_new_ones, start_again
+from .work import (
+    ask_again,
+    carry_on,
+    look_now,
+    new_release,
+    read_new_ones,
+    something_is_left,
+    start_again,
+    to_ask_again,
+)
 
 
 class Version(BaseModel):
@@ -116,7 +125,7 @@ def routes(here: Shared) -> APIRouter:
             events = [e | {"text": e["text"].split(":")[0]} if e["kind"] == "error" else e for e in events]
             repairs, read, pending = ([r | {"person": "Somebody"} if r["source"] == "file" else r for r in rows] for rows in (repairs, read, pending))
             repairs = [r | {"decided_by": signed_for_all(r["decided_by"])} for r in repairs]
-        return {"package": about.package, "pages": bool(about.pages), "live": about.live and not recorded, "recorded": recorded, "own_copy": getattr(here.app.state, "own_copy", False), "looking_only": guest, "unread": len(here.unreadable), "no_key": not recorded and not os.getenv("ADAPTION_API_KEY"), "why_empty": here.why_empty(), "release": release, "releases": list(here.releases), "addresses": here.where_to_read(release), "work": doing, "repairs": repairs,
+        return {"package": about.package, "pages": bool(about.pages), "live": about.live and not recorded, "recorded": recorded, "own_copy": getattr(here.app.state, "own_copy", False), "looking_only": guest, "unread": len(here.unreadable), "can_carry_on": not guest and not recorded and (something_is_left(here) or bool(to_ask_again(here))), "no_key": not recorded and not os.getenv("ADAPTION_API_KEY"), "why_empty": here.why_empty(), "release": release, "releases": list(here.releases), "addresses": here.where_to_read(release), "work": doing, "repairs": repairs,
                 "pending": [{k: b[k] for k in ("id", "person", "source", "answered", "verdict", "tested_on", "answers", "people")} | {"question": b["question"][:140]} for b in pending],
                 "to_read": [{"answer": a["id"], "partly": a["status"] == "fine"} | {k: a[k] for k in ("person", "source", "answered", "answers", "people")} | {"question": a["question"][:140]} for a in read],
                 "file": len(file), "file_new": sum(row["collected"] is None for row in file), "questions": here.open_questions(guest), "held_back": len(approved) - len(file),  # approved, but the newest pages say something else
@@ -204,7 +213,7 @@ def routes(here: Shared) -> APIRouter:
     async def carry_on_now() -> dict:
         """Take up repairs that stopped, for example because the model provider was down. Questions that were left open for that reason are asked again, whatever else is running."""
         asked = ask_again(here)
-        if work["running"] or work["again"] or here.reporting or not (here.unfinished() or here.unreadable or store.get("retesting") or notes_left(here)):
+        if not something_is_left(here):
             if asked:
                 return {"ok": True}
             raise HTTPException(409, "There is nothing to carry on with, or work is already running.")
