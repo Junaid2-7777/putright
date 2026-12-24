@@ -6,7 +6,7 @@ import shutil
 import pytest
 from test_handover import asked, desk, folder, given, quiet, stands_on  # noqa: F401
 from test_objections import letters, told  # noqa: F401
-from test_page_texts import PAGES, all_replies, demo, of, on_the_desk, read  # noqa: F401
+from test_page_texts import PAGES, all_replies, demo, on_the_desk, read  # noqa: F401
 from test_questions import ask, nobody_knows  # noqa: F401
 from test_races import Ready, a_repair, broken_on, client, stored
 
@@ -366,7 +366,7 @@ def test_the_days_of_the_recording_stand_on_top(card):
     seen = line(read("desk.html", replies)["days"])
     assert seen == "5 January 2026 10 answers checked, 2 did not hold 1 March Two pages disagree: 1 left to a person 1 June 1 card waits for you 23 December 8 of 9 still stand on the same words"
     past = line(read("desk.html", replies, "openDay('2026-03-01')")["day"])
-    assert "These two lines disagree, so the agent did not choose “It is 5.” Prices “It is 6.” Plans" in past and "3 answers stood 6 did not hold 1 stays open" in past and "5 corrected 1 left to a person" in past and "The work took 2 minutes." in past
+    assert "These two lines disagree, so the agent did not choose “It is 5.” Prices “It is 6.” Plans" in past and "3 answers stood 6 did not hold 1 stays open" in past and "What the agent proposed for the 6: 5 to correct 1 to leave to a person" in past and "The work took 2 minutes." in past
     last = line(read("desk.html", replies, "openDay('2026-12-23')")["day"])
     assert "8 still stand on the same words 1 do not" in last and "still true" not in last and "The 1 answer whose words are gone" in last
     assert "On 23 December 2026 the live page still has this line." in line(read("desk.html", replies, f"pick('{key(card)}')")["panel"])

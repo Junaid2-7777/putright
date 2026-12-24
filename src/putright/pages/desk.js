@@ -13,7 +13,7 @@ const people = rows => new Set(rows.map(r => r.who)).size + rows.reduce((n, r) =
 const upper = text => text.replace(/^[a-z]/, c => c.toUpperCase())
 const full = text => /[.!?…]["”)]?$/.test(text.trim()) ? text.trim() : text.trim() + '.'
 const curly = text => text.replace(/(^|[\s([])"/g, '$1“').replace(/"/g, '”')
-const plain = text => full(upper(curly(text.replace(/`([^`]*)`/g, '“$1”').trim())))
+const plain = text => full(upper(curly(text.replace(/ \([A-Z][A-Za-z]+(?:Exceeded|Error|Exception|Timeout)\)/g, '').replace(/`([^`]*)`/g, '“$1”').trim())))  // the name of an error is for the log
 const cut = (text, most) => text.length <= most ? text : text.slice(0, most).replace(/[\s,;:]+\S*$/, '') + ' …'
 const title = q => q.split('\n')[0].replace(/\[(question|bug|documentation|feature request)\]:?\s*/i, '').trim() || 'No title'
 const named = version => data.pages && version ? dated(version) : version
@@ -167,7 +167,7 @@ function toldDay({d, here}) {
     box.append(el('h3', '', 'These two lines disagree, so the agent did not choose'), quoted(group[0].lines), el('p', '', `Left to a person: ${group.map(x => `“${x.question}”`).join(', ')}`)); out.push(box)
   }
   out.push(numbers([[d.answers.stood, `${be(d.answers.stood, 'answer', 'answers')} stood`], [d.answers.broke, 'did not hold'], [d.answers.open, `${be(d.answers.open, 'stays', 'stay')} open, because no line settles ${be(d.answers.open, 'it', 'them')}`]], 'Tested again:'))
-  if (d.answers.broke) out.push(numbers([[e.corrected, 'corrected'], [e.confirmed, 'confirmed on other lines'], [e['taken back'], 'taken back'], [e['left to a person'], 'left to a person']], `What became of the ${d.answers.broke}:`))
+  if (d.answers.broke) out.push(numbers([[e.corrected, 'to correct'], [e.confirmed, 'to confirm on other lines'], [e['taken back'], 'to take back'], [e['left to a person'], 'to leave to a person']], `What the agent proposed for the ${d.answers.broke}:`))
   if (d.seconds) out.push(el('p', 'note', `The work took ${d.seconds < 100 ? count(Math.round(d.seconds), 'second') : count(Math.round(d.seconds / 60), 'minute')}.${!here && d.decided?.by_script ? ' The recording script approved the letters of that day. No person read them first.' : ''}`))
   if (!here && d.decided?.waiting) out.push(el('p', '', `${count(d.decided.waiting, 'card')} still waited for a decision when the pages changed again. ${be(d.decided.waiting, 'That answer was', 'Those answers were')} tested once more.`))
   const runs = story.runs.filter(r => r.day === d.day)
@@ -278,7 +278,7 @@ function drawQueue() {
   // The pile of the chosen card is open. The card moves to another pile once it is decided, and then its old pile stays open while anything is left in it.
   if (!pile || pile === 'work' && !piles.work.rows.length) pile = where(chosen) || WAITS.find(p => piles[p].rows.length) || 'done'
   only($('piles'), [pile, Object.keys(NAMES).map(p => piles[p].rows.length)], () => Object.keys(NAMES).filter(p => p !== 'work' || piles.work.rows.length).map(p => {
-    const b = button(NAMES[p] + ' ', 'pile', () => { pile = p; const next = piles[p].rows[0]; next && !small() ? pick(next.id, true) : drawQueue() })
+    const b = button(NAMES[p] + ' ', 'pile', () => { hush(); pile = p; const next = piles[p].rows[0]; next && !small() ? pick(next.id, true) : drawQueue() })
     b.dataset.id = p; b.setAttribute('aria-pressed', p === pile); b.append(el('b', '', piles[p].rows.length.toLocaleString('en'))); return b
   }))
   const {groups, rows} = piles[pile]
@@ -298,7 +298,7 @@ function drawQueue() {
   for (const n of $('list').querySelectorAll('.item')) if ((n.getAttribute('aria-current') === 'true') !== (n.dataset.id === chosen)) n.setAttribute('aria-current', n.dataset.id === chosen)
 }
 function item(x) {
-  const b = button('', 'item', () => pick(x.id)); b.dataset.id = x.id
+  const b = button('', 'item', () => { hush(); pick(x.id) }); b.dataset.id = x.id
   b.append(el('b', '', title(x.q)), el('span', '', x.who)); if (x.text) b.append(el('span', x.live ? 'going' : '', x.text))
   return b
 }
@@ -316,7 +316,7 @@ function drawBulk() {
     if (alone) out.push(el('p', 'note', `${alone} ${be(alone, 'has', 'have')} to be decided alone: something about ${be(alone, 'it needs', 'them needs')} your eyes, or the bot has no answer afterwards.`))
     if (file) {
       const p = el('p', '', ''), a = el('a', '', data.file === 1 ? 'Download the approved correction' : `Download the ${data.file.toLocaleString('en')} approved corrections`); a.href = '/api/outbox.csv'; p.append(a)
-      if (data.file_new < data.file) p.append(` ${data.file - data.file_new} may have gone out before: see the column “collected”.`); out.push(p)
+      const before = data.file - data.file_new; if (before) p.append(`. ${before === data.file ? be(before, 'It was', 'All of them were') : `${num(before)} of them ${be(before, 'was', 'were')}`} collected before, and the column “collected” says so.`); out.push(p)
     }
     if (pile === 'done' && data.held_back) out.push(el('p', 'note', `${count(data.held_back, 'approved correction')} ${be(data.held_back, 'is', 'are')} held back, because the newest pages say something else.`))
     return out
@@ -585,7 +585,7 @@ const SAYS = {
   grounded: () => 'found the answer in the lines of the page.', 'not grounded': t => plain(t || 'did not find the answer in the lines of the page'), 'not asked': () => 'was not asked.', 'rightly taken back': () => 'agrees that the old answer had to go.', 'still on the page': t => plain(t || 'found the old answer on the page'),
   waiting: () => 'has to decide now.', approved: () => 'approved it.', declined: () => 'declined it.', needed: () => 'has to answer this one.', note: t => `wrote: “${t}”`, question: t => `asked: “${t}”`,
 }
-const saysNo = s => s.ok === false && ['code', 'second model', 'Future AGI'].includes(s.who) && !['no reply', 'no longer says it', 'not asked'].includes(s.what)
+const saysNo = s => s.ok === false && ['code', 'second model', 'Future AGI'].includes(s.who) && !['no reply', 'no longer says it', 'not asked', 'starts over', 'goes on'].includes(s.what)
 function walkRow(s, long) {
   const no = saysNo(s), li = el('li', no ? 'no' : ''), all = s.what === 'refused' ? reasons(refusal(s.text || '')) : [s.text || ''], text = long || all.length < 2 ? all.join('; ') : `${full(all[0])} And ${count(all.length - 1, 'more reason')}.`
   const words = SAYS[s.what]?.(curly(cut(text, long ? 600 : 230))) ?? plain(text || s.what)
@@ -710,6 +710,7 @@ function undo(id, card, problem) {
   b.onclick = work(b, problem, () => send('/api/undo/' + id, {by: me()}), () => ({text: 'Undone. The card waits for you again.', back: card}))
   return b
 }
+const hush = () => { if (!working) tell() }  // whoever opens another card has read the line. One about work in hand stays until the work is done.
 function isBack() {
   if (!working || going(working)) return
   const id = working, wrong = data.events.find(e => e.answer === id)?.kind === 'error'
@@ -819,13 +820,14 @@ function playBack(pressed, boxes, ask, x) {
   return async () => {
     pressed.disabled = true; boxes.problem.textContent = ''; const card = chosen
     try {
-      const reply = await ask(), seconds = reply.seconds ?? x.seconds; shown = ''; playing = true
+      const reply = await ask(), seconds = reply.seconds ?? x.seconds; shown = ''; playing = true; tell()
       await refresh()
       const now = await get('/api/answer/' + card).catch(() => null), r = now && now.repairs.at(-1), steps = inOrder((x.steps?.length ? x.steps : r ? stepsOf(r) : []).filter(s => s.who !== 'person')), fast = Math.min(4000, (seconds || 4) * 1000)
       const box = el('section', 'how playing'), ol = el('ol', 'steps-of'), skip = button('Show the result', 'plain'); let stop = calm() || !steps.length
       skip.onclick = () => { stop = true }
       box.append(el('h3', '', `The agent tries again with your note: “${x.note}”`), el('p', 'note', seconds ? `It took ${seconds.toFixed(1)} seconds when this was recorded. Here it is played back${fast < seconds * 1000 ? ' faster' : ''}.` : 'This is played back.'), ol, skip)
-      $('panel').replaceChildren(back(), el('h2', '', title(now?.question || '')), box); toTop(); skip.focus({preventScroll: true})
+      const head = el('div', 'case'); head.append(back(), el('h2', '', title(now?.question || '')))
+      $('panel').replaceChildren(head, box); toTop(); skip.focus({preventScroll: true})
       const end = steps.at(-1)?.at || 1; let at = 0
       for (const s of steps) {
         const wait = Math.max(0, (s.at - at) / end * fast); at = s.at
