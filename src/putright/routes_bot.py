@@ -37,8 +37,9 @@ def routes(here: Shared) -> APIRouter:
         return took
 
     @api.get("/api/corrections", dependencies=[Depends(here.bot)])
-    def corrections(after: int = Query(0, le=2**53)) -> list[dict]:
-        """Approved corrections that still hold, for that bot to deliver, oldest first. Ask again with the last number it has seen."""
-        return store.hand_out(after)
+    def corrections(after: int = Query(0, le=2**53), confirmed: bool = False) -> list[dict]:
+        """Approved changes that still hold, oldest first. Ask again with the last number seen. Those with send go to the person. All of them say what the bot should answer from now on.
+        confirmed: also those answers that were tested and stay as they are."""
+        return store.hand_out(after, confirmed)
 
     return api

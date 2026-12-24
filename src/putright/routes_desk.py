@@ -13,9 +13,9 @@ from pydantic import BaseModel, Field
 from .edited import answer as answer_within
 from .engine import doubted_by_hand, read_by_hand
 from .fact_gate import loose
+from .outbox import COLUMNS
 from .pages import Statement
 from .shared import Shared, Text
-from .store import COLUMNS
 from .tie import FINE as STANDS
 from .watch import NoPage
 from .waterfall import waterfall
@@ -82,7 +82,7 @@ def routes(here: Shared) -> APIRouter:
         found["check_data"] = json.loads(found["check_data"])
         found["results"] = store.rows("select release,verdict,detail,at from results where answer=? order by id", answer_id)
         now_on = {"now_on": found["release"], "mended": found["original_body"] is not None}
-        found["repairs"] = [r | {"proof": json.loads(r["proof"]), "steps": json.loads(r["steps"]), "blocked": here.too_late(r | now_on)} for r in store.rows("select r.*, d.seen, d.sent, d.collected, exists (select 1 from before_approval b where b.repair=r.id) as kept from repairs r left join deliveries d on d.repair=r.id where r.answer=? order by r.id", answer_id)]
+        found["repairs"] = [r | {"proof": json.loads(r["proof"]), "steps": json.loads(r["steps"]), "blocked": here.too_late(r | now_on)} for r in store.rows("select r.*, d.seen, case when d.send then d.sent end as sent, d.collected, exists (select 1 from before_approval b where b.repair=r.id) as kept from repairs r left join deliveries d on d.repair=r.id where r.answer=? order by r.id", answer_id)]
         return found
 
     @api.get("/api/trace/{answer_id}")
@@ -92,12 +92,13 @@ def routes(here: Shared) -> APIRouter:
         return waterfall(answer_id, here.traces)
 
     @api.get("/api/outbox.csv")
-    def outbox() -> Response:
-        """Approved corrections that still hold as a file, for the helpdesk that the past answers came from. Every file begins with the first one, and collected says which rows were taken along before."""
+    def outbox(confirmed: bool = False) -> Response:
+        """Approved changes that still hold as a file, for the helpdesk that the past answers came from: the same rows as a bot gets. Every file begins with the first one, and collected says which rows were taken along before."""
         text = io.StringIO(newline="")
         rows = csv.DictWriter(text, COLUMNS)
         rows.writeheader()
-        rows.writerows({k: for_a_sheet(v) for k, v in row.items()} for row in store.hand_out())
+        for row in store.hand_out(confirmed=confirmed):
+            rows.writerow({k: for_a_sheet(v) for k, v in row.items()} | {"send": "yes" if row["send"] else "no", "lines": for_a_sheet("\n".join(row["lines"]))})
         return Response("\ufeff" + text.getvalue(), media_type="text/csv", headers={"content-disposition": 'attachment; filename="corrections.csv"'})
 
     # Starting work

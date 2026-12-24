@@ -472,33 +472,40 @@ def test_a_look_and_a_release_never_run_together(desk, folder, monkeypatch):
         looking.join()
 
 
-def test_the_example_bot_works(desk, monkeypatch, tmp_path):
+def example_bot():
     import importlib.util
 
     made = importlib.util.spec_from_file_location("your_bot", Path(__file__).parents[1] / "examples" / "your_bot.py")
-    bot, sent, saved = importlib.util.module_from_spec(made), [], tmp_path / "sent.txt"
+    bot = importlib.util.module_from_spec(made)
     made.loader.exec_module(bot)
+    return bot
+
+
+def test_the_example_bot_works(desk, monkeypatch, tmp_path):
+    """Two people got the same wrong answer. One is still there and gets a letter, the other is not messaged, and the bot repeats it to nobody."""
+    bot, sent, saved = example_bot(), [], tmp_path / "sent.txt"
+    wrong = "The Free plan allows 77 exports per day."
     with desk(on="2026.6.1") as client:
         monkeypatch.setattr(bot, "putright", client)
+        monkeypatch.setattr(bot, "answers", {HOW: wrong, "How many exports a day do I get?": wrong, "What does Pro cost?": "$12 per month."})
         for _ in range(2):
-            bot.remember("user-42", "How many exports?", "The Free plan allows 77 exports per day.")
+            bot.remember("user-42", HOW, wrong)
+        client.post("/api/answers", json=[given(77, "user-7", "2026-01-06", open=False)]).raise_for_status()
         quiet(client)
-        bot.deliver(lambda *given: sent.append(given), saved)
-        assert not sent, "nothing goes out before somebody approves it"
-        client.post(f"/api/approve/{client.store.one('select id from repairs')['id']}", json={}).raise_for_status()
-        bot.deliver(lambda *given: sent.append(given), saved)
+        bot.collect(lambda *given: sent.append(given), saved)
+        assert not sent and bot.answers[HOW] == wrong, "nothing goes out before somebody approves it"
+        for r in client.store.rows("select id from repairs"):
+            client.post(f"/api/approve/{r['id']}", json={}).raise_for_status()
+        bot.collect(lambda *given: sent.append(given), saved)
         assert len(sent) == 1 and sent[0][0] == "user-42" and "5 exports" in sent[0][1]
-        bot.deliver(lambda *given: sent.append(given), saved)
+        assert list(bot.answers.values()) == ["The Free plan allows 5 exports per day."] * 2 + ["$12 per month."]
+        bot.collect(lambda *given: sent.append(given), saved)
         assert len(sent) == 1
 
 
 def test_the_example_bot_goes_on_after_a_failed_send(monkeypatch, tmp_path):
-    import importlib.util
-
-    made = importlib.util.spec_from_file_location("your_bot", Path(__file__).parents[1] / "examples" / "your_bot.py")
-    bot, sent = importlib.util.module_from_spec(made), []
-    made.loader.exec_module(bot)
-    waiting = [{"number": n, "person": f"p{n}", "message": "New numbers."} for n in (1, 2, 3)]
+    bot, sent = example_bot(), []
+    waiting = [{"number": n, "person": f"p{n}", "message": "New numbers.", "send": True, "question": "?", "old_answer": "a", "new_answer": "b"} for n in (1, 2, 3)]
     reply = lambda url, params: httpx.Response(200, json=[c for c in waiting if c["number"] > params["after"]], request=httpx.Request("GET", "http://putright" + url))  # noqa: E731
     monkeypatch.setattr(bot, "putright", type("Client", (), {"get": staticmethod(reply)}))
 
@@ -509,8 +516,8 @@ def test_the_example_bot_goes_on_after_a_failed_send(monkeypatch, tmp_path):
         sent.append(person)
 
     with pytest.raises(ConnectionError):
-        bot.deliver(send, tmp_path / "sent.txt")
-    bot.deliver(send, tmp_path / "sent.txt")
+        bot.collect(send, tmp_path / "sent.txt")
+    bot.collect(send, tmp_path / "sent.txt")
     assert sent == ["p1", "failed", "p2", "p3"], "nobody is written to twice"
 
 
@@ -600,7 +607,8 @@ def test_a_correction_that_was_taken_back_is_not_handed_out(approved):
     store.put("release", "2026.9.1")
     assert rows(approved) == [], "nobody should get it while the decision to take it back waits"
     approved.post(f"/api/approve/{r}", json={}).raise_for_status()
-    assert rows(approved) == as_file(approved) == []
+    (told,) = rows(approved)
+    assert told["kind"] == "taken back" and not told["send"] and told["message"] == told["new_answer"] == "", "nobody reads the letter any more, and the bot learns that the answer is gone"
 
 
 def test_a_correction_that_was_confirmed_since_is_still_handed_out(approved):

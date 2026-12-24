@@ -288,7 +288,7 @@ async def _mend(store: Store, answer: dict, detail: dict, release: Release, know
 def _last_told(store: Store, answer: dict, release: Release) -> str:
     """The last correction of this answer that went out to the person, for another release. An approved one need not have: they may have asked to be left alone,
     or neither the bot nor the helpdesk has collected it."""
-    row = store.one("select d.message from deliveries d join repairs r on r.id=d.repair join answers a on a.id=r.answer where r.answer=? and r.after_release<>? and (a.source!='file' or d.collected>'') order by r.id desc", answer["id"], release.after.version)
+    row = store.one("select d.message from deliveries d join repairs r on r.id=d.repair join answers a on a.id=r.answer where r.answer=? and r.after_release<>? and d.send=1 and (a.source!='file' or d.collected>'') order by r.id desc", answer["id"], release.after.version)
     return row["message"] if row else ""
 
 
@@ -373,7 +373,7 @@ def _keep(store: Store, answer: dict, release: Release, row: dict, lines_gone: b
         broke = {"broke": "the answer from {ago} does not match the page" if json.loads(answer["check_data"]).get("standing") == WRONG else f"a line under the answer from {{ago}} is not on the pages of {in_words(date.fromisoformat(release.published))}" if lines_gone else "a person at this desk says that the answer from {ago} is wrong"}
     version, day = release.after.version, date.fromisoformat(answer["answered"][:10])
     open_now = bool(answer["thread_open"]) if answer["source"] != "history" else _still_open(answer.get("closed"), release.today)
-    told = store.one("select 1 from deliveries d join repairs r on r.id=d.repair where d.person=? and r.answer=? and r.after_release=?", answer["person"], answer["id"], version)
+    told = store.one("select 1 from deliveries d join repairs r on r.id=d.repair where d.send=1 and d.person=? and r.answer=? and r.after_release=?", answer["person"], answer["id"], version)
     facts = {"repaired": row["status"] == "repaired", "answered": str(day), "today": str(release.today), "thread_open": open_now, "taken_back": row["status"] == "taken back"}
     with span("decide who to tell", "CHAIN", facts) as s:
         choice = decide(status="broken", repaired=row["status"] == "repaired", answered=day, today=release.today, thread_open=open_now, told_before=bool(told), stays_on_old=bool(answer["stays_on_old"]), still_true=bool(row["proof"].get("still_true")), same_for_them=row["proof"].get("same_for_them", ""), taken_back=row["status"] == "taken back", only_a_past_day=bool(row["proof"].get("only_a_past_day")), **broke)
@@ -475,24 +475,42 @@ def _later_in_thread(store: Store, answer: dict) -> bool:
                                      answer["person"], thread, answer["answered"], answer["answered"], answer["id"]))  # fmt: skip
 
 
-def remembered(store: Store, question: str, version: str, most: int = 2) -> list[dict]:
-    """Stored answers about the same thing that work on this release today. This is how a correction that messaged nobody still helps the next person.
-    What visitors asked stays out: only public history and corrections a person approved are used, without comments."""
+def _alike(question: str, rows: list[dict]) -> list[tuple[float, dict]]:
+    """The rows whose question shares at least two words with this one. A word that few of them hold counts for more."""
     words = lambda text: set(re.findall(r"[a-z][a-z_]{2,}", text.lower()))  # noqa: E731
-    rows = store.rows("select id,source,question,body,check_kind,check_data,status,release from answers where status in ('fine','corrected') and (source='history' or status='corrected')")
     asked_for, docs = words(question), [(r, words(r["question"])) for r in rows]
     seen: dict[str, int] = {}
     for _, has in docs:
         for w in has:
             seen[w] = seen.get(w, 0) + 1
     weight = lambda shared: sum(math.log((len(docs) + 1) / seen[w]) + 0.1 for w in shared)  # noqa: E731
+    return [(weight(shared) / (len(has) ** 0.5 + 1), row) for row, has in docs if len(shared := asked_for & has) >= 2]
+
+
+def remembered(store: Store, question: str, version: str, most: int = 2) -> list[dict]:
+    """Stored answers about the same thing that work on this release today. This is how a correction that messaged nobody still helps the next person.
+    What visitors asked stays out: only public history and corrections a person approved are used, without comments."""
+    rows = store.rows("select id,source,question,body,check_kind,check_data,status,release from answers where status in ('fine','corrected') and (source='history' or status='corrected')")
     found = []
-    for row, has in docs:
-        ran, shared = row["check_kind"] == "proof", asked_for & has
-        code = json.loads(row["check_data"])["code"] if ran else "\n\n".join(code_blocks(row["body"]))
-        if len(shared) >= 2 and code:  # one that ran counts for more than one whose imports were checked
-            found.append((weight(shared) / (len(has) ** 0.5 + 1) * (1.5 if ran else 1), row["id"], f"{'Asked before' if row['source'] == 'history' else 'A corrected answer'} ({'this ran' if ran else 'its imports were checked, it was not run'})", bare(code)))
+    for score, row in _alike(question, rows):
+        ran = row["check_kind"] == "proof"
+        if code := json.loads(row["check_data"])["code"] if ran else "\n\n".join(code_blocks(row["body"])):  # one that ran counts for more than one whose imports were checked
+            found.append((score * (1.5 if ran else 1), row["id"], f"{'Asked before' if row['source'] == 'history' else 'A corrected answer'} ({'this ran' if ran else 'its imports were checked, it was not run'})", bare(code)))
     return [{"id": i, "removed": about, "code": code} for _, i, about, code in sorted(found, reverse=True)[:most]]
+
+
+def remembered_lines(store: Store, question: str, pages: Pages, most: int = 2) -> list[dict]:
+    """The same for answers from pages: where the corrected answers to questions like this one stand, as the numbers of statements on the pages of today.
+    One whose lines are no longer all there is left out. Neither the question nor the words of the other person are passed on."""
+    rows, number = store.rows("select id, question, check_data from answers where status='corrected' and check_kind='pages'"), {}
+    for i, s in enumerate(pages.statements()):
+        number.setdefault((s.under, s.text), i)
+    found = []
+    for score, row in _alike(question, rows):
+        lines = [(x["under"], x["text"]) for x in json.loads(row["check_data"])["lines"]]
+        if lines and all(x in number for x in lines):
+            found.append((score, row["id"], list(dict.fromkeys(number[x] for x in lines))))
+    return [{"id": i, "because": because} for _, i, because in sorted(found, reverse=True)[:most]]
 
 
 def bare(code: str) -> str:

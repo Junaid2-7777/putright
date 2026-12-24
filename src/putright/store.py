@@ -9,12 +9,12 @@ from pathlib import Path
 
 from packaging.version import Version
 
+from . import outbox as taken
 from .decide import QUIET
 from .edited import moved, signed
 
 STAYS = "This person said they stay on the old release."  # the same words as in decide.py
 CHANGES = ("body", "release", "status", "check_kind", "check_data", "original_body", "original_release")  # what an approval changes in an answer
-COLUMNS = ("number", "person", "question", "message", "approved", "repair", "collected")  # of the file for the helpdesk, and of the list for a bot
 
 SCHEMA = """
 create table if not exists answers(
@@ -29,7 +29,7 @@ create table if not exists repairs(
   proof text not null default '{}', steps text not null default '[]', action text not null default '', action_reason text not null default '',
   approval text not null default 'waiting', at text not null, unique(answer, after_release));
 create table if not exists deliveries(
-  id integer primary key, repair integer not null unique references repairs(id), person text not null, message text not null, sent text not null, seen text, reply text, collected text);
+  id integer primary key, repair integer not null unique references repairs(id), person text not null, message text not null, sent text not null, seen text, reply text, collected text, send integer not null default 1);
 create table if not exists events(id integer primary key, at text not null, kind text not null, answer text, text text not null);
 create table if not exists settings(key text primary key, value text not null);
 create table if not exists before_approval(repair integer primary key references repairs(id), kept text not null);
@@ -73,6 +73,11 @@ class Store:
             with self.db:
                 self.db.execute("alter table deliveries add column collected text")
                 self.db.execute("update deliveries set collected=''")  # nobody wrote down whether these were
+        if "send" not in {c["name"] for c in self.db.execute("pragma table_info(deliveries)")}:
+            with self.db:
+                self.db.execute("alter table deliveries add column send integer not null default 1")
+                self.db.execute("""insert into deliveries(repair,person,message,sent,send) select r.id, a.person, r.message, r.at, 0 from repairs r join answers a on a.id=r.answer
+                  where a.source='file' and r.approval='approved' and r.id not in (select repair from deliveries) order by r.id""")  # the bot was never told of these
 
     def write(self, sql: str, *args) -> int:
         with self.lock, self.db:
@@ -101,7 +106,7 @@ class Store:
                    id, source, person, question, body, answered, release, check_kind, json.dumps(check), int(thread_open), url, status, closed)  # fmt: skip
 
     def approve(self, repair: int, message: str | None = None) -> dict:
-        """The only way anything reaches a person. One delivery per repair, however often the button is pressed."""
+        """The only way anything reaches a person or a bot. One delivery per repair, however often the button is pressed. send says whether a person gets the letter, or only the bot learns of it."""
         with self.lock, self.db:
             row = self.db.execute("select r.*, a.person, a.source, a.stays_on_old, a.release as now_on, a.original_body is not null as mended from repairs r join answers a on a.id=r.answer where r.id=?", (repair,)).fetchone()
             if row is None:
@@ -134,8 +139,8 @@ class Store:
                 self.db.execute("update answers set check_kind='imports', check_data=? where id=?", (json.dumps({"imports": proof["imports"]}), row["answer"]))
             if row["action"] == "tell" and row["source"] != "history" and row["stays_on_old"]:  # they said so after this was written
                 self.db.execute("update repairs set action=?, action_reason=? where id=?", (QUIET, STAYS, repair))
-            elif row["action"] == "tell" and row["source"] != "history":
-                self.db.execute("insert or ignore into deliveries(repair,person,message,sent) values(?,?,?,?)", (repair, row["person"], text, now()))
+            elif row["source"] == "file" or row["action"] == "tell" and row["source"] != "history":
+                self.db.execute("insert or ignore into deliveries(repair,person,message,sent,send) values(?,?,?,?,?)", (repair, row["person"], text, now(), int(row["action"] == "tell")))
             self.db.execute("insert into events(at,kind,answer,text) values(?,?,?,?)", (now(), "approved", row["answer"], "A person approved taking an answer back." if row["status"] == "taken back" else "A person confirmed an answer." if proof.get("still_true") else "A person approved the correction."))
             return dict(self.db.execute("select * from repairs where id=?", (repair,)).fetchone())
 
@@ -163,26 +168,36 @@ class Store:
         with self.lock, self.db:
             return self.db.execute("update repairs set approval='waiting' where id=? and approval='declined' and method!='none' and not exists (select 1 from repairs later where later.answer=repairs.answer and later.id>repairs.id) and not exists (select 1 from answers a where a.id=repairs.answer and json_extract(a.check_data, '$.by_hand')=(select value from settings where key='release'))", (repair,)).rowcount == 1
 
-    def outbox(self) -> list[dict]:
-        """Approved corrections for people this program has no page for, as long as they hold. One that a later page broke waits for the next decision, and one that was replaced or taken back is gone.
-        collected: when the bot or the file first took it along. None if neither did yet."""
-        rows, here = self.rows("select d.id as number, d.person, a.question, d.message, d.sent as approved, r.id as repair, case d.collected when '' then 'unknown' else d.collected end as collected, r.answer, r.proof from deliveries d join repairs r on r.id=d.repair join answers a on a.id=r.answer where a.source='file' and a.status not in ('broken', 'already broken') order by d.id"), self.get("release")
-        later = lambda row: self.rows("select proof from repairs where answer=? and id>? and (approval='approved' or approval='waiting' and after_release=?)", row["answer"], row["repair"], here)  # noqa: E731
-        return [row for row in rows if not any(replaces(json.loads(n["proof"]), json.loads(row["proof"])) for n in later(row))]
+    def outbox(self, confirmed: bool = False) -> list[dict]:
+        """Approved changes for people this program has no page for, as long as they hold. One that a later page broke waits for the next decision, and one that was replaced or taken back is gone.
+        collected: when the bot or the file first took it along. None if neither did yet. confirmed: also list answers that were only confirmed, which changes nothing for the bot."""
+        rows, here = self.rows("""select d.id as number, d.person, d.send, a.question, d.message, d.sent as approved, r.id as repair, case d.collected when '' then 'unknown' else d.collected end as collected,
+          r.answer, r.status, r.code, r.proof, r.after_release, coalesce(a.original_body, a.body) as first from deliveries d join repairs r on r.id=d.repair join answers a on a.id=r.answer
+          where a.source='file' and a.status not in ('broken', 'already broken') order by d.id"""), self.get("release")  # fmt: skip
+        out: list[dict] = []
+        for row in rows:
+            every = self.rows("select id, status, approval, after_release, message, code, proof, (select collected from deliveries d where d.repair=repairs.id) as collected from repairs where answer=? order by id", row["answer"])
+            later = [r for r in every if r["id"] > row["repair"] and (r["approval"] == "approved" or r["approval"] == "waiting" and r["after_release"] == here)]
+            if any(replaces(json.loads(r["proof"]), json.loads(row["proof"])) for r in later):
+                continue
+            approved = [r for r in every if r["approval"] == "approved"]
+            gets = {o["repair"] for o in out}
+            out.append(taken.row(row, approved, [r for r in approved if r["id"] < row["repair"] and (r["collected"] or r["id"] in gets)]))
+        return [row for row in out if confirmed or row["kind"] != taken.CONFIRMED]
 
-    def hand_out(self, after: int = 0) -> list[dict]:
+    def hand_out(self, after: int = 0, confirmed: bool = False) -> list[dict]:
         """What a bot or a helpdesk takes along. It is written down, because only then may a later message say "later I corrected it".
         In what it returns, collected is from before this call: None says that a row goes out for the first time."""
         with self.lock, self.db:
-            for row in self.outbox():  # one that was held back while the bot moved on. The bot asks for higher numbers only, so it gets one
+            for row in self.outbox(confirmed):  # one that was held back while the bot moved on. The bot asks for higher numbers only, so it gets one
                 if row["collected"] is None and row["number"] <= after:
                     self.db.execute("update deliveries set id=(select max(max(id), ?)+1 from deliveries) where id=?", (after, row["number"]))
-            rows = [row for row in self.outbox() if row["number"] > after]
+            rows = [row for row in self.outbox(confirmed) if row["number"] > after]
             self.db.executemany("update deliveries set collected=? where id=? and coalesce(collected, '')=''", [(now(), row["number"]) for row in rows])
-        return [{k: row[k] for k in COLUMNS} for row in rows]
+        return [{k: row[k] for k in taken.COLUMNS} for row in rows]
 
     def inbox(self, person: str) -> list[dict]:
-        return self.rows("select d.*, r.answer, r.status from deliveries d join repairs r on r.id=d.repair where d.person=? order by d.sent, d.id", person)
+        return self.rows("select d.*, r.answer, r.status from deliveries d join repairs r on r.id=d.repair where d.person=? and d.send=1 order by d.sent, d.id", person)
 
     def seen(self, delivery: int, person: str) -> None:
         self.write("update deliveries set seen=? where id=? and person=? and seen is null", now(), delivery, person)

@@ -27,7 +27,7 @@ function told(reply, id, sent) {
     if (r.sent) r.seen ||= seen[repair] || null
     if ('collected' in r) r.collected ||= collected[repair] || null
     if (repair !== mine.repair) continue
-    if (mine.words && 'message' in r) r.message = mine.words
+    if (mine.words && r.message) r.message = mine.words
     if (mine.words && r.proof) r.proof.edited = true
     if (r.number) r.number = sent; else if (r.sent && r.repair) r.id = sent
   }
@@ -117,11 +117,11 @@ document.addEventListener('click', async event => {
   if (!event.target.closest?.('a[href="/api/outbox.csv"]')) return
   event.preventDefault()
   const all = await file('desk.json'); recall(all)
-  const rows = all.order.flatMap(id => told(all.states[id][state(id)], id, number(all, id)).file).sort((a, b) => a.number - b.number), heads = ['number', 'person', 'question', 'message', 'approved', 'repair', 'collected']
+  const rows = all.order.flatMap(id => told(all.states[id][state(id)], id, number(all, id)).file).sort((a, b) => a.number - b.number), heads = ['number', 'person', 'question', 'message', 'approved', 'repair', 'collected', 'send', 'kind', 'old_answer', 'new_answer', 'part', 'lines', 'page', 'release']
   const cell = text => /[",\n]/.test(text = String(text ?? '')) ? `"${text.replaceAll('"', '""')}"` : text
   for (const row of rows) collected[row.repair] ||= new Date().toISOString()
   keep(all)
   const link = document.createElement('a'); link.download = 'corrections.csv'
-  link.href = URL.createObjectURL(new Blob(['\ufeff' + [heads, ...rows.map(r => heads.map(h => r[h]))].map(r => r.map(cell).join(',')).join('\r\n') + '\r\n'], {type: 'text/csv'})); link.click()
+  link.href = URL.createObjectURL(new Blob(['\ufeff' + [heads, ...rows.map(r => ({...r, send: r.send ? 'yes' : 'no', lines: r.lines.join('\n')})).map(r => heads.map(h => r[h]))].map(r => r.map(cell).join(',')).join('\r\n') + '\r\n'], {type: 'text/csv'})); link.click()
 })
 })()

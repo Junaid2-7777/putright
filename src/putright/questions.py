@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 from datetime import date
 
-from .engine import in_words, remembered
+from .engine import in_words, remembered, remembered_lines
 from .evals import material
 from .facts import CannotSay, state, told
 from .lab import LabDown
@@ -14,6 +14,8 @@ from .repair import Answered, CannotAnswer, answer
 from .shared import Shared
 from .store import now
 from .tracing import span
+
+START_HERE = "A person approved a corrected answer to a question like this one. It stands on {}. Read there first, and use it only if it settles this question too."
 
 
 async def run_question(here: Shared, job: dict) -> None:
@@ -57,12 +59,14 @@ async def run_page_question(here: Shared, job: dict) -> None:
     URGENT.set(True)
     async with here.visiting:
         try:
+            pages = lab(version).ready()
+            known = remembered_lines(store, job["question"], pages)
             with span("answer one question", "AGENT", job["question"], session=job["id"]) as s:
-                said = await state(job["question"], lab(version).ready(), job["steps"].append)
+                said = await state(job["question"], pages, job["steps"].append, lessons=tuple(START_HERE.format(" and ".join(f"[{i}]" for i in k["because"])) for k in known))
                 s.output(said.result.model_dump())
                 if not isinstance(said.result, CannotSay):
                     s.fields(question=job["question"], answer=said.result.answer, proof="\n".join(line["text"] for line in said.lines),
-                             context=material(job["question"], said.result.answer, said.result.because, lab(version)), proven_by="the page")  # fmt: skip
+                             context=material(job["question"], said.result.answer, said.result.because, pages), proven_by="the page")  # fmt: skip
         except Exception as error:
             store.event("error", f"{type(error).__name__}: {str(error)[:200]}")
             job.update(state="failed", reason="Something went wrong on our side. Your question was not answered.")
@@ -74,6 +78,6 @@ async def run_page_question(here: Shared, job: dict) -> None:
         store.event("declined", "A question was about something else." if said.result.off_topic else f"The pages do not settle a question. The agent said: {said.result.reason[:300]}")
         return
     store.add_answer(id=job["id"], source="live", person=job["person"], question=job["question"], body=told(said.result.answer.strip(), said.lines, published), answered=now()[:10], release=version,
-                     check_kind="pages", check={"lines": said.lines, "marks": said.marks and said.marks.model_dump(), "seconds": said.seconds}, thread_open=True)  # fmt: skip
-    store.event("answered", f"Answered a live question from {len(said.lines)} lines of the pages.", job["id"])
+                     check_kind="pages", check={"lines": said.lines, "marks": said.marks and said.marks.model_dump(), "seconds": said.seconds, "started_from": [k["id"] for k in known]}, thread_open=True)  # fmt: skip
+    store.event("answered", f"Answered a live question from {len(said.lines)} lines of the pages." + (f" The agent was shown where {len(known)} corrected answers to similar questions stand." if known else ""), job["id"])
     job["state"] = "answered"
