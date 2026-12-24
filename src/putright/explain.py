@@ -13,7 +13,12 @@ Pairs = list[tuple[str, str]]
 # Nothing we read shows any of this. Such a sentence is a guess, however likely it sounds.
 GUESS = re.compile(r"""\b(?:fast\w*|slow\w*|speed\w*|perform\w*|efficien\w*|latenc\w*|(?:less|more|lower|higher)\s(?:\w+\s)?memory|memory\s(?:use|usage|leaks?)|better|best|improv\w*|reliab\w*|robust\w*|stable|stabil\w*
     |accura\w*|quality|safe\w*|secur\w*|cheap\w*|costs?|modern|powerful|easier|simpler|cleaner|recommend\w*|because|caus(?:e|es|ed|ing)|reasons?|due\sto|why|root|bugs?|issues?|problems?|errors?|\w+Error|mismatch\w*|fail\w*|what\skeeps|(?:did|could|can)\snot\sfind|fix\w*|solv\w*
-    |prevent\w*|avoid\w*|guarantee\w*|always|never|fully|exactly|equivalent|identical|drop-in|same\s(?:behaviou?r|results?|way))\b""", re.I | re.X)  # fmt: skip
+    |prevent\w*|avoid\w*|guarantee\w*|always|never|fully|exactly|equivalent|identical|drop-in|same\s(?:as|behaviou?r|results?|way)
+    |remember\w*|restarts?|automatic\w*|by\s(?:it|them)sel(?:f|ves)|on\s(?:its|their)\sown|for\syou|by\sdefault|every\w*|all|any\w*|nothing|free|private\w*|leaves?|stays?|works?\s(?:with|across)|supports?|validates?|retr(?:y|ies)|needs\sno)\b""", re.I | re.X)  # fmt: skip
+# The one sentence beside a repair says what to do. What the library then does with it is a claim, and nobody tested that.
+DO = r"(?:pass|give|call|use|set|create|make|build|import|await|run|put|add|wrap|replace|read|get|take|move|keep|write|define|choose|supply|provide|start|hand|name|load|convert|turn|change|remove|bind|invoke|attach|configure|print|save|switch|access|loop)"
+TELLS_THEM = re.compile(rf"(?:(?:To|For|With|In|After|Before|When|If)\b[^,]*,\s*|(?:Now|Then|Instead),?\s+)?(?:you\s+(?:now\s+|then\s+|also\s+)*(?:(?:must|have\sto|need\sto|can|should)\s+(?:now\s+)?)?)?{DO}\b", re.I)
+AND_IT = re.compile(r"\b(?:which|so\s(?:that|it|the|you)|and\sit|it\s(?:will|now|then|also)|this\s\w+s)\b", re.I)
 GONE = re.compile(r"\b(?:no longer|not (?:there|available|exported|importable) any ?more|gone|removed|dropped|deprecated|do(?:es)? not exist|replaced|renamed|moved|has no|have no|there is no|without a replacement|discontinued)\b", re.I)
 NAME = re.compile(r"[A-Za-z_]\w*(?:\.\w+)*")
 NUMBER = re.compile(r"(?<![\w.])\d[\d.,]*\b")
@@ -38,8 +43,9 @@ def names_in_words(sentence: str) -> list[str]:
     return [n for n in dict.fromkeys(marked) if n not in ("None", "True", "False", "e.g", "i.e")]
 
 
-def cannot_say(sentence: str, read: str, gone: Pairs) -> str:
-    """Why this sentence of the agent's is not sent, for the desk. "" if every part of it can be checked. read is all source that was read, and the code that ran."""
+def cannot_say(sentence: str, read: str, gone: Pairs, code: str = "") -> str:
+    """Why this sentence of the agent's is not sent, for the desk. "" if every part of it can be checked. read is all source that was read, and the code that ran.
+    code is given for the sentence beside a repair: that one has to say what to do, with names from the very code that ran."""
     names, words = names_in_words(sentence), re.sub(r"`[^`]*`", " ", sentence)
     removed = {n for _, n in gone} | {m for m, _ in gone}
     has = lambda name: name in removed or all(re.search(rf"(?<!\w){re.escape(p)}(?!\w)", read) for p in name.split("."))  # noqa: E731
@@ -49,18 +55,24 @@ def cannot_say(sentence: str, read: str, gone: Pairs) -> str:
         return "it names nothing from the code, so nothing in it could be checked"
     if missing := [n for n in names if not has(n)]:
         return f"it names {', '.join(missing[:3])}, which stands in nothing that was read"
+    if made_up := [k for k in re.findall(r"\b([A-Za-z_]\w*)=(?!=)", sentence) if not re.search(rf"(?<!\w){re.escape(k)}\s*[:=]", read)]:
+        return f"it sets {made_up[0]}, and nothing that was read takes an argument of that name"
     if GONE.search(words) and (there := [n for n in names if n not in removed]):
         return f"it says that something is gone or replaced, and nobody checked that for {', '.join(there[:3])}"
-    if loose := [n for n in NUMBER.findall(sentence) if n.strip(".,") not in read]:
+    if loose := [n for n in NUMBER.findall(sentence) if not re.search(rf"(?<![\w.]){re.escape(n.strip('.,'))}(?![\w]|\.\d)", read)]:
         return f"it gives the number {loose[0]}, which stands in nothing that was read"
+    if code and (not TELLS_THEM.match(sentence) or AND_IT.search(words)):
+        return "it says more than what to do, and nobody tested that"
+    if code and (unused := [n for n in names if n not in removed and not all(re.search(rf"(?<!\w){re.escape(p)}(?!\w)", code) for p in n.split("."))]):
+        return f"it names {', '.join(unused[:3])}, which the code does not use"
     return "it is longer than one short sentence" if len(sentence.split()) > 35 else ""
 
 
-def sift(text: str, read: str, gone: Pairs, most: int = 1) -> tuple[str, list[str]]:
-    """(what may be sent, what was left out and why)"""
+def sift(text: str, read: str, gone: Pairs, most: int = 1, code: str = "") -> tuple[str, list[str]]:
+    """(what may be sent, what was left out and why). code: see cannot_say()"""
     kept, out = [], []
     for sentence in sentences(text):
-        why = cannot_say(sentence, read, gone) or ("" if len(kept) < most else "one sentence of the agent is the most")
+        why = cannot_say(sentence, read, gone, code) or ("" if len(kept) < most else "one sentence of the agent is the most")
         if why:
             out.append(f'"{sentence[:240]}" Left out: {why}.')
         else:

@@ -112,3 +112,23 @@ def test_an_answer_keeps_the_sentences_that_can_be_checked():
     out.explanation = "This is the best way."
     repair.read_the_words(case, out)
     assert out.explanation == "This code uses `create_agent`."
+
+
+MORE = f"{READ}\nresult = await agent.run(user_msg='x')\nKeep the history of up to 15 threads, and stream values."
+RAN = "agent = create_agent(model, tools=[add], system_prompt=text, checkpointer=InMemorySaver())"
+
+
+@pytest.mark.parametrize("sentence", [
+    "`create_agent` remembers every earlier conversation.", "`create_agent` keeps your chat history automatically.", "`InMemorySaver` works across restarts.", "`create_agent` now supports your provider.", "Your data stays on your machine with `InMemorySaver`.",
+    "Set `history=True`.", "Pass `stream=True` to `create_agent`.", "Pass 5 `tools` to `create_agent`.", "Await `agent.run(...)` now.",
+])  # fmt: skip
+def test_beside_a_repair_only_what_to_do_is_said(sentence):
+    """Every name in these stands in the source. What they say the library does was never tested, and the last one is about a line the code does not have."""
+    assert cannot_say(sentence, MORE, GONE, RAN)
+
+
+@pytest.mark.parametrize("sentence", [
+    "Pass the instructions as `system_prompt`.", "Give `create_agent` your model and tools directly.", "Call `create_agent` instead of `AgentExecutor`.", "Pass `checkpointer=InMemorySaver()` to `create_agent`.",
+])  # fmt: skip
+def test_a_plain_instruction_about_the_code_that_ran_is_sent(sentence):
+    assert cannot_say(sentence, MORE, GONE, RAN) == ""
