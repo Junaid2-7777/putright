@@ -75,6 +75,36 @@ def test_two_headings_of_one_page_are_two_things():
     assert found("Workers KV: Stored data. Paid plan: 1 GB, + $0.20 per GB.", "Limits", "Stored data costs $0.50 per GB.", kv)
 
 
+@pytest.mark.parametrize(("answer", "line", "other"), [
+    ("Docker Team costs $15 per month.", "Docker Team costs $15 per month and allows 25 seats.", "Docker Team costs $18 per month."),
+    ("Docker Team costs $15 per month.", "Docker Team costs $15 per month.", "Docker Team costs $18 per month and allows 25 seats."),
+    ("Docker Team allows 25 seats.", "Docker Team costs $15 per month and allows 25 seats.", "Docker Team allows 40 seats."),
+])  # fmt: skip
+def test_a_sentence_with_two_figures_hides_no_dispute(answer, line, other):
+    """The price was compared with a sentence on price and seats, and the other page gave a price alone. So nobody saw that they disagree."""
+    assert found(other, "Pricing", answer, line)
+
+
+MACHINE = "Machine: {}. RAM: {} GB. Price: ${} per month."
+
+
+@pytest.mark.parametrize(("answer", "line", "other"), [
+    ("The machine small-1x with 2 GB of RAM costs $31 per month.", MACHINE.format("small-1x", 2, 31), MACHINE.format("small-1x", 4, 41)),
+    ("The machine small-1x costs $31 per month.", MACHINE.format("small-1x", 2, 31), MACHINE.format("small-2x", 2, 62)),
+    ("$42 a year buys $5 of usage a month.", "$42/year for $5/month of usage", "$420/year for $50/month of usage"),
+    ("Jobs on hosted runners can run for 6 hours.", "Runner: Hosted. Job time: 6 hours.", "Runner: Your own. Job time: 5 days."),
+])  # fmt: skip
+def test_two_rows_of_one_table_are_two_things(answer, line, other):
+    """On the stored pages of six services 1,522 pairs of lines counted as a dispute, and nearly all of them were two rows of one price table."""
+    assert not found(other, "Limits", answer, line)
+
+
+def test_the_same_row_with_another_price_is_a_dispute():
+    line, plan = MACHINE.format("small-1x", 2, 31), "Plan: Pro. Support: E-mail. Price: $9 per month."
+    assert found(MACHINE.format("small-1x", 2, 35), "Limits", "The machine small-1x with 2 GB of RAM costs $31 per month.", line)
+    assert found("Plan: Pro. Support: E-mail and chat. Price: $11 per month.", "Pricing", "Docker Pro costs $9 per month.", plan)  # on another page the plan alone says what the row is about
+
+
 def test_numbered_examples_and_lettered_classes_are_no_rivals():
     """Cloudflare's own price page: 17 of its lines had a rival on the same page, and none was one."""
     assert not found("Example pricing / Example 2: Requests. Monthly Costs: $0.", "Limits", "Requests cost $27 per month.", "Requests. Monthly Costs: $27.")

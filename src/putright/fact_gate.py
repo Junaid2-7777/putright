@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from functools import cache, cached_property, lru_cache
 from itertools import combinations
@@ -940,23 +940,62 @@ def _one_topic(x: Amount, c: Cell) -> bool:
     return mine == theirs and letter(x.cell) == letter(c) and (bool(mine) or bool(x.whose & c.about) and (x.claim.unit in MONEY.values() or bool(PEOPLE.fullmatch(x.claim.unit or x.claim.noun))))
 
 
+def _row(cell: Cell) -> dict[str, str]:
+    """The other cells of its row, by their columns: the machine and its memory for a price."""
+    parts = re.split(r"(?<=[.;]) ", wording(loosely(cell.whole)))
+    return dict(part.rstrip(".;").split(": ")[-2:] for part in parts if ": " in part and cell.text not in part)
+
+
+def _another_row(one: Cell, other: Cell, elsewhere: bool) -> bool:
+    """Are these two rows about two things? A machine with 2 GB costs less than the same machine with 4 GB, and "Personal (authenticated)" and "Personal" are the same people.
+    On two pages the first cell alone says what a row is about: another word in the cell on support is no reason for another price."""
+    mine, theirs = _row(one), _row(other)
+    kinds = lambda text: frozenset().union(*(found for *_, found in who(text)))  # noqa: E731
+    same = lambda a, b: bool(kinds(a) & kinds(b)) or not (kinds(a) and kinds(b)) and re.findall(r"[^\W_]+", a.lower()) == re.findall(r"[^\W_]+", b.lower())  # noqa: E731
+    shared = [column for column in (list(mine)[:1] if elsewhere else mine) if column in theirs]
+    return any(not same(mine[column], theirs[column]) for column in shared)
+
+
+def _halves(cell: Cell) -> list[Cell]:
+    """ "Growth costs $29 per month and allows 25 seats" gives two things, and each is compared for itself."""
+    parts = re.split(r",? and |, ", cell.text)
+    return [cell] if cell.column or len(parts) < 2 or not all(VALUE.search(RATE.sub(" ", part)) for part in parts) else [replace(cell, text=part) for part in parts]
+
+
+def _figures(cell: Cell) -> set[str]:
+    return {m[0].lower() for m in VALUE.finditer(RATE.sub(" ", cell.text))}
+
+
+def _two_things(x: Amount, piece: Cell) -> bool:
+    """Within one page two figures with two periods are two limits, and so are two under two headings, and two that stand beside other figures:
+    "$42 a year for $5 of usage" and "$420 a year for $50 of usage"."""
+    heading = lambda cell: cell.whole.split(": ")[0]  # noqa: E731
+    beside = _figures(x.cell) - {x.claim.value}
+    return rates(x.cell.whole) != rates(piece.whole) or heading(x.cell) != heading(piece) or bool(beside) and len(_figures(piece)) > 1 and not beside <= _figures(piece)
+
+
+def _disagrees(x: Amount, piece: Cell, named: set[str]) -> bool:
+    """Does the piece give another figure than this amount for the same thing and the same people? named: every figure of the answer."""
+    if not (x.whose & piece.about or not x.whose and not piece.about):
+        return False
+    mine = next((half for half in _halves(x.cell) if x.claim.value in _figures(half)), x.cell)
+    return any(gives(x.claim, x.clause, c) is False and _one_topic(replace(x, cell=mine), c) and not named & (set(VALUE.findall(c.text)) - set(VALUE.findall(mine.text))) for c in _halves(piece))
+
+
 def rival(answer: str, given: list[str], every: list[str], question: str = "", names: Names | None = None, pages: list[str] = ()) -> list[int]:
     """The lines that give another figure for the same thing and the same people as the answer does, on any page. Then two pages of one service disagree, and a person has to say which one holds.
-    pages: the page of each line. Within one page two figures with two periods are two limits, and so are two under two headings. The writers of two pages do not see each other's."""
+    pages: the page of each line. The writers of two pages do not see each other's, so there two periods or two headings are no excuse."""
     token = NAMES.set(names or Names())
     try:
-        mine, out = _stands(answer, given, question), []
+        mine, out = [x for x in _stands(answer, given, question) if not SCHEDULED.search(x.cell.text)], []
         home = {c.whole: pages[i] for i, line in enumerate(every) if pages and line in given for c in _pieces([line])}  # an answer may stand on two pages, and each figure on one of them
         named = {c.value for clause in CLAUSE.split(wording(loosely(answer))) for c in claims(clause)}
         for i, line in enumerate(every):
             if line in given or not mine or EXAMPLE.search(line) or re.search(r"\bexample \d", line, re.I) or SCHEDULED.search(line) or DATE.search(line):
                 continue
-            for c in _pieces([line]):
-                elsewhere = lambda x, i=i: bool(home) and pages[i] != home.get(x.cell.whole, pages[i])  # noqa: E731
-                if any(gives(x.claim, x.clause, c) is False and (x.whose & c.about or not x.whose and not c.about) and _one_topic(x, c) and (elsewhere(x) or rates(x.cell.whole) == rates(c.whole) and (not home or x.cell.whole.split(": ")[0] == c.whole.split(": ")[0])) and not named & (set(VALUE.findall(c.text)) - set(VALUE.findall(x.cell.text)))
-                       for x in mine if not SCHEDULED.search(x.cell.text)):  # fmt: skip
-                    out.append(i)
-                    break
+            elsewhere = lambda x, i=i: bool(home) and pages[i] != home.get(x.cell.whole, pages[i])  # noqa: E731
+            if any(_disagrees(x, c, named) and not _another_row(x.cell, c, elsewhere(x)) and (elsewhere(x) or not _two_things(x, c)) for c in _pieces([line]) for x in mine):
+                out.append(i)
         return out
     finally:
         NAMES.reset(token)
