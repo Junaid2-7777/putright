@@ -6,13 +6,15 @@ from __future__ import annotations
 
 import re
 
+from .letters import TOLD
+
 MONTH = "(?:January|February|March|April|May|June|July|August|September|October|November|December)"
 SPAN = "(?:second|minute|hour|day|week|month|year)"
 IN_WORDS = "two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:thir|four|fif|six|seven|eigh|nine)teen|(?:twen|thir|for|fif|six|seven|eigh|nine)ty|hundred|thousand|lakh|million|crore|billion|dozen|half|twice|double|unlimited"
 # The month of a date, a number with its currency, unit and span, "per hour", or a number in words
 NUMBER = re.compile(rf"{MONTH}(?= \d)|(?<=\d ){MONTH}\b|(?:[$€£₹]|\bRs\.? ?)?\d[\d,.]*(?:\s?(?:%|million|billion|thousand|lakhs?|crores?|[KMGT]i?B|[KM])(?!\w))?(?:[ -]{SPAN}s?\b)?|\b(?:per|an?|every|each)[ -]{SPAN}\b|\b(?:{IN_WORDS})\b", re.I | re.A)
 QUOTED = re.compile(r">|(?:The page|Before that)\b.*:$")
-OPENS = re.compile(r"On \d{1,2} \w+ \d{4} (?:I|we) gave you ")
+OPENS = re.compile(rf"{TOLD.pattern}|On \d{{1,2}} \w+ \d{{4}} (?:I|we) gave you ")  # the letters of today, and those of older versions
 NOTE = re.compile(r"What (?:changed|was wrong|differs|is different): ")
 GREETING = re.compile(r"^(?:Hi|Hello|Hey|Dear|Good (?:morning|afternoon|evening))(?: [A-Z][\w'’-]*){0,3}[.,!]\s*", re.M)  # the name of the person is on no page
 CLAIM = re.compile(r"\b(I|[Ww]e|A program) compared every\b")
@@ -23,6 +25,11 @@ BY_HAND = "A person changed the wording of this message."
 def quoted(message: str) -> list[str]:
     """The lines of the pages, and the lines that say which page they are from."""
     return [line.strip() for line in message.split("\n") if QUOTED.match(line)]
+
+
+def old_words(message: str) -> list[str]:
+    """What the letter says that the person was told."""
+    return TOLD.findall(message)
 
 
 def numbers(message: str) -> list[tuple[str, str]]:
@@ -36,7 +43,7 @@ def numbers(message: str) -> list[tuple[str, str]]:
 
 
 def answer(message: str) -> str:
-    """What a message says before the lines of the page, without the greeting, "On 5 March 2025 I gave you" and the note on what changed."""
+    """What a message says before the lines of the page, without the greeting, "On 5 March 2025 I told you" with the old answer, and the note on what changed."""
     parts = GREETING.sub("", message).split("\n\n")
     head = parts[: next((i for i, p in enumerate(parts) if p.startswith("The page, as it stood on ")), len(parts))]
     return OPENS.sub("", "\n\n".join(p for p in head if not NOTE.match(p)), count=1)
@@ -46,6 +53,8 @@ def moved(before: str, now: str) -> str:
     """Why these words cannot go out: a quoted line or a number is not what it was. Nothing if they can."""
     if quoted(before) != quoted(now):
         return "The wording may be changed, but the lines from the page must stay exactly as they were published."
+    if old_words(before) != old_words(now):
+        return "The wording may be changed, but the old answer has to be quoted as it was."
     had, has = numbers(before), numbers(now)
     keys, more = lambda these: [key for key, _ in these], lambda a, b: ", ".join({key: words for key, words in a if keys(a).count(key) > keys(b).count(key)}.values())
     if keys(had) == keys(has):

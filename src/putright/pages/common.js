@@ -87,10 +87,10 @@ function names(list, cls, most = 6) {
 function fact(list, label, ...values) {
   const value = el('dd'); value.append(...values); list.append(el('dt', '', label), value)
 }
-// Only the last sentence of a message gets links. This program wrote it. Old answers and lines of a page are other people's text.
+// Only the sentence on where to look gets links. This program wrote it, below the lines of the page. Old answers and lines of a page are other people's text.
 function linked(box) {
-  const last = box.lastElementChild, own = 'You can look for yourself: '
-  if (last?.tagName !== 'P' || !last.textContent.startsWith(own)) return box
+  const own = 'You can look for yourself: ', last = [...box.children].findLast(p => p.tagName === 'P' && p.textContent.startsWith(own))
+  if (!last) return box
   const parts = last.textContent.slice(own.length).split(/(https?:\/\/\S+)/)
   last.replaceChildren(own, ...parts.map((part, i) => { if (i % 2 === 0) return part; const a = el('a', '', part); a.href = part; a.rel = 'noreferrer'; a.target = '_blank'; return a }))
   return box
@@ -160,7 +160,7 @@ function struck(before, after, lines) {
 }
 const written = (after, before) => { const old = figures(before); return marks(after, f => !old.some(o => o.number === f.number && (!f.rate || !o.rate || o.rate === f.rate)), 'ins') }
 /* The answer inside a message of this program, without the greeting, the note on what changed and the proof. The same rules as in edited.py */
-const GREETING = /^(?:Hi|Hello|Hey|Dear|Good (?:morning|afternoon|evening))(?: [A-Z][\w'’-]*){0,3}[.,!]\s*/gm, OPENS = /^On \d{1,2} \w+ \d{4} (?:I|we) gave you /
+const GREETING = /^(?:Hi|Hello|Hey|Dear|Good (?:morning|afternoon|evening))(?: [A-Z][\w'’-]*){0,3}[.,!]\s*/gm, OPENS = /^On \d{1,2} \w+ \d{4} (?:I|we) (?:gave|told|answered) you\b/
 function said(message) {
   const parts = message.replace(GREETING, '').split('\n\n'), proof = parts.findIndex(p => p.startsWith('The page, as it stood on ')), head = proof < 0 ? parts : parts.slice(0, proof)
   const note = head.find(p => /^What (changed|was wrong|differs|is different): /.test(p))

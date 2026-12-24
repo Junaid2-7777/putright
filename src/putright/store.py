@@ -114,8 +114,8 @@ class Store:
                 return dict(row)
             proof, text = json.loads(row["proof"]), (message if message is not None else row["message"]).replace("\r\n", "\n")
             edited = text != row["message"].replace("\r\n", "\n")
-            if row["code"] not in text:
-                raise ValueError(f"The wording may be changed, but the {'lines from the page must stay exactly as they were published' if 'lines' in proof else 'code must stay exactly as it was proven'}.")
+            if "lines" not in proof and row["code"] not in text:  # a letter shows only the lines that decide it, and moved() holds on to those
+                raise ValueError("The wording may be changed, but the code must stay exactly as it was proven.")
             if edited and "lines" in proof:
                 if why := moved(row["message"], text):
                     raise ValueError(why)

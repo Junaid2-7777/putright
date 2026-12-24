@@ -40,12 +40,14 @@ const IN_WORDS = 'two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|(?:
 const NUMBER = new RegExp(`${MONTH}(?= \\d)|(?<=\\d )${MONTH}\\b|(?:[$€£₹]|\\bRs\\.? ?)?\\d[\\d,.]*(?:\\s?(?:%|million|billion|thousand|lakhs?|crores?|[KMGT]i?B|[KM])(?!\\w))?(?:[ -]${SPAN}s?\\b)?|\\b(?:per|an?|every|each)[ -]${SPAN}\\b|\\b(?:${IN_WORDS})\\b`, 'gi')
 const QUOTED = /^(?:>|(?:The page|Before that)\b.*:$)/
 const quoted = message => message.split('\n').filter(line => QUOTED.test(line)).map(line => line.trim()).join('\n')
+const TOLD = /On \d{1,2} \w+ \d{4} (?:I|we) (?:told|answered) you\b[^"\n]*: "([^"\n]*)" ?/g, oldWords = message => [...message.matchAll(TOLD)].map(m => m[1]).join('\n')
 const numbers = message => (message.split('\n').filter(line => !QUOTED.test(line)).join('\n').match(NUMBER) || []).map(found => {
   const words = found.replace(/[.,\s]+$/, '')
   return {words, key: words.toLowerCase().replace(/^(?:per|an?|every|each)[ -]|[,\s-]/g, '').replace(new RegExp(`(${SPAN})s$`), '$1')}
 })
 function moved(before, now) {
   if (quoted(before) !== quoted(now)) return 'The wording may be changed, but the lines from the page must stay exactly as they were published.'
+  if (oldWords(before) !== oldWords(now)) return 'The wording may be changed, but the old answer has to be quoted as it was.'
   const had = numbers(before), has = numbers(now), count = (all, key) => all.filter(n => n.key === key).length
   const more = (a, b) => [...new Map(a.filter(n => count(a, n.key) > count(b, n.key)).map(n => [n.key, n.words])).values()].join(', '), gone = more(had, has), added = more(has, had)
   if (gone) return `You took out ${gone}. You may change the words around a number, but the number has to stay.`
@@ -85,7 +87,6 @@ async function decide(what, repair, words) {
   words = words?.replaceAll('\r\n', '\n') ?? row.message
   if (what === 'approved' && words !== row.message) {
     if (words.length > 6000) refuse('Please keep it under 6,000 letters.')
-    if (!words.includes(row.code)) refuse('The wording may be changed, but the lines from the page must stay exactly as they were published.')
     const why = moved(row.message, words)
     if (why) refuse(why)
     words = signed(words)

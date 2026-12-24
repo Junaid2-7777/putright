@@ -40,7 +40,7 @@ def folder(tmp_path, monkeypatch):
     async def correct(answer, check, gone, after, on, published, watch=None, note="", last_told="", before=None):
         said = next(s for s in after.statements() if "exports" in s.text)
         lines = [{"page": said.page, "under": said.under, "text": said.text}]
-        message = facts.corrected(facts.Said(facts.Stated(answer=said.text, because=[1], changed="The number."), lines, None, [], 1, 1), gone, on, published, check.get("standing") == tie.WRONG, bool(check.get("before_the_pages")), then=facts.day_they_stood(gone, after, answer["release"], before.version))
+        message = facts.corrected(facts.Said(facts.Stated(answer=said.text, because=[1], changed="The number."), lines, None, [], 1, 1), gone, on, published, check.get("standing") == tie.WRONG, bool(check.get("before_the_pages")), old=facts.answer_in(answer["body"]), pages=after)
         return {"method": "agent", "status": "repaired", "code": facts.quoted(lines), "message": message, "reason": "", "steps": [], "proof": {"lines": lines, "still_true": False}}
 
     monkeypatch.setattr(engine, "correct", correct)
@@ -127,8 +127,8 @@ def test_an_answer_that_was_right_on_its_day_is_never_called_wrong(desk):
         said = {r["person"]: r["message"] for r in client.store.rows("select a.person, r.message from repairs r join answers a on a.id=r.answer")}
         assert statuses(client) == {"right-then": "broken", "right-now": "fine", "never-right": "broken", "early": "fine"}
         assert set(said) == {"right-then", "never-right"}
-        assert "is out of date." in said["right-then"] and "allows 10 exports" in said["right-then"].split("The page of 5 January 2026 said:")[1]
-        assert "was wrong." in said["never-right"]
+        assert 'I told you: "The Free plan allows 10 exports per day." That is out of date, and I am sorry.' in said["right-then"]
+        assert "That was wrong, and I am sorry." in said["never-right"]
 
 
 def test_an_answer_from_before_the_first_page_we_hold_is_not_called_wrong(desk):
@@ -136,7 +136,7 @@ def test_an_answer_from_before_the_first_page_we_hold_is_not_called_wrong(desk):
         client.post("/api/answers", json=[given(77, day="2025-11-01")]).raise_for_status()
         quiet(client)
         message = client.store.one("select message from repairs")["message"]
-        assert "does not match the page." in message and "wrong" not in message
+        assert "That does not match the page, and I am sorry." in message and "wrong" not in message
         assert facts.answer_in(message) == "The Free plan allows 10 exports per day."
 
 
@@ -166,12 +166,12 @@ def test_a_correction_never_says_what_the_page_said_on_a_day_nobody_knows(desk, 
         found = {r["person"]: json.loads(r["check_data"]) for r in client.store.rows("select person, check_data from answers")}
         assert found["agreed-later"]["own_day"] == "already broken" and found["agreed-later"]["before_the_pages"], "it was wrong on its day, and nothing that comes later changes that"
         older = client.store.one("select r.id, r.message from repairs r join answers a on a.id=r.answer where a.person='older' and r.approval='waiting'")
-        assert "The page of 5 January 2026 said:" in older["message"] and "On 1 November 2025" in older["message"]
+        assert "5 January 2026" not in older["message"] and older["message"].startswith("On 1 November 2025 I told you: ")
         client.post(f"/api/approve/{older['id']}", json={}).raise_for_status()
         client.post("/api/release", json={"version": "2026.9.1"}).raise_for_status()
         quiet(client)
         message = client.store.one("select r.message from repairs r join answers a on a.id=r.answer where a.person='agreed-later' and r.after_release='2026.9.1'")["message"]
-        assert "The page of 1 June 2026 said:" in message and "allows 5 exports" in message.split("The page of 1 June 2026 said:")[1]
+        assert message.startswith('On 6 January 2026 I told you: "The Free plan allows 5 exports per day." That is out of date') and "1 June 2026" not in message
 
 
 def test_the_desk_says_what_happened_to_the_answer(desk):
@@ -201,7 +201,7 @@ def test_what_the_page_of_that_day_left_open_is_held_against_the_page_of_today(d
         assert statuses(client) == {"holds-today": "fine", "does-not": "broken"}
         assert [json.loads(r["check_data"])["own_day"] for r in client.store.rows("select check_data from answers")] == ["unknown", "unknown"]
         message = client.store.one("select message from repairs")["message"]
-        assert "does not match the page." in message and "wrong" not in message
+        assert "That does not match the page, and I am sorry." in message and "wrong" not in message
         assert client.store.one("select count(*) as n from results where release='2026.1.5'")["n"] == 0  # nobody claims that it stood there
 
 
@@ -248,7 +248,7 @@ def test_an_open_answer_is_read_again_when_the_pages_say_something_new(desk, mon
         quiet(client)
         assert statuses(client) == {"contradicted": "broken", "borne-out": "fine"}
         message = client.store.one("select message from repairs")["message"]
-        assert "does not match the page." in message and "wrong" not in message
+        assert "That does not match the page, and I am sorry." in message and "wrong" not in message
 
 
 def test_an_open_answer_is_left_alone_when_nothing_new_is_said(open_answer):
@@ -266,12 +266,12 @@ def test_a_person_can_say_that_an_open_answer_is_wrong_and_the_agent_gets_the_no
         time.sleep(0.02)
     row = open_answer.store.one("select * from repairs")
     assert row["status"] == "repaired" and row["approval"] == "waiting" and not open_answer.store.rows("select 1 from deliveries")
-    assert "was not good enough." in row["message"]
+    assert "That was not good enough, and I am sorry." in row["message"]
 
 
 def test_an_answer_a_person_calls_wrong_can_be_taken_back(monkeypatch):
     text = facts.withdrawn("The limit is 9.", [], "1 May 2025", "1 June 2026")
-    assert "A person has read it since" in text and "did not find it" not in text and "> The limit is 9." in text
+    assert "A person has read it since" in text and "said so" not in text and '"The limit is 9."' in text
 
 
 def test_an_answer_from_the_day_of_the_change_is_not_called_wrong(desk):
@@ -280,7 +280,7 @@ def test_an_answer_from_the_day_of_the_change_is_not_called_wrong(desk):
         client.post("/api/answers", json=[given(10, "morning", "2026-06-01"), given(5, "evening", "2026-06-01")]).raise_for_status()
         quiet(client)
         assert statuses(client) == {"morning": "broken", "evening": "fine"}
-        assert "is out of date." in client.store.one("select message from repairs")["message"]
+        assert "That is out of date, and I am sorry." in client.store.one("select message from repairs")["message"]
 
 
 def test_a_file_without_names_may_grow_at_the_top(desk, tmp_path):
@@ -431,7 +431,7 @@ def test_what_needs_a_person_gets_another_try_with_the_next_version(desk, folder
         seen = quiet(client)
         found = {r["person"]: (r["status"], r["verdict"]) for r in seen["repairs"] if r["after_release"] == "2026.9.1"}
         assert found == {"ann": ("repaired", "still broken"), "wrong": ("repaired", "already broken")}
-        assert "allows 10 exports" in client.store.one("select message from repairs where after_release='2026.9.1' and message like '%out of date%'")["message"].split("The page of 5 January 2026 said:")[1]
+        assert "allows 10 exports" in client.store.one("select message from repairs where after_release='2026.9.1' and message like '%out of date%'")["message"].split("That is out of date")[0]
 
 
 def test_a_version_that_had_to_wait_is_loaded_after_the_decision(desk, folder, monkeypatch):

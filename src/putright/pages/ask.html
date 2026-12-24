@@ -46,7 +46,7 @@ function answerCard(a, isNew) {
   if (last) {
     // The first answer, with what no longer holds struck out
     const now = said(last.message), whole = last.status === 'taken back', plain = !codeOf(a.body).includes('\n') && !a.body.includes('```')
-    const past = !plain ? prose(a.body, codeOf(last.message), 'gone') : whole ? all(a.body, 'del') : struck(a.body, now.answer, last.message.split('\n\nThe page of ')[0].split('says:\n\n')[1] || '')
+    const past = !plain ? prose(a.body, codeOf(last.message), 'gone') : whole ? all(a.body, 'del') : struck(a.body, now.answer, last.message.split('says:\n\n')[1]?.split('\n\n')[0] || '')
     const box = el('section', 'past'); if (plain) card.className += ' beside'; if (isNew) past.className += ' drawn'
     box.append(el('h3', '', `What I told you on ${day(a.answered)}`), past)
     for (const d of a.corrections.slice(0, -1)) box.append(el('p', 'note', `Then I ${d.status === 'taken back' ? 'took it back' : 'corrected it'} on ${day(d.sent)}`), prose(d.message, codeOf(last.message), 'gone'))

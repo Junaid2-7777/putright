@@ -305,7 +305,7 @@ def test_the_other_part_is_still_watched_after_one_part_was_corrected(monkeypatc
     assert lines[0] in row["proof"]["watched"] and [p["said"] for p in row["proof"]["parts"]] == ["A repository may be 10 GB", "A job may run for 2 hours."]
     again = {"question": "?", "body": row["message"], "original_body": body}  # approved, and then the other part breaks
     row = asyncio.run(facts.correct(again, {"lines": row["proof"]["watched"], "parts": row["proof"]["parts"]}, lines[:1], now, "1 May 2025", "1 July 2026"))
-    assert "one part of it is out of date" in row["message"] and "> A repository may be 10 GB" in row["message"]
+    assert 'among other things: "A repository may be 10 GB" That is out of date' in row["message"]
 
 
 def test_fewer_plans_for_a_noun_the_service_does_not_count(monkeypatch, tmp_path):
@@ -423,5 +423,5 @@ def test_a_page_that_falls_silent_does_not_make_an_answer_wrong():
     said = facts.Said(facts.Stated(answer="The pages no longer state how many minutes Pro includes.", because=[0], changed="The figure is gone."), lines, None, [], 1, 1)
     for more in ({}, {"earlier": "told"}, {"part": "Pro includes 100 minutes"}):
         message = facts.corrected(said, lines, "1 May 2025", "1 June 2025", **more)
-        assert "is no longer borne out by the page." in message and "out of date" not in message
+        assert "The page no longer says that, and I am sorry." in message and "out of date" not in message
         assert facts.answer_in(message) == "The pages no longer state how many minutes Pro includes."

@@ -92,7 +92,7 @@ def test_only_the_part_that_broke_is_corrected(monkeypatch, two):
     model(monkeypatch, {"said": "too big for the 3 MiB limit", "against": [0]})
     row = asyncio.run(facts.correct(answer, check, old, two[1], "1 May 2025", "1 January 2026"))
     assert seen == {"old": "too big for the **3 MiB limit**", "only_part": True} and row["proof"]["part"] == "too big for the **3 MiB limit**"
-    assert "one part of it is out of date. I said:\n\n> too big for the **3 MiB limit**" in row["message"] and "source maps" not in row["message"] and "a.example" not in row["message"]
+    assert 'I told you, among other things: "too big for the 3 MiB limit" That is out of date, and I am sorry.' in row["message"] and "source maps" not in row["message"] and "a.example" not in row["message"]
     json.dumps(row)
 
 
@@ -109,7 +109,7 @@ def test_a_page_written_anew_breaks_nothing(monkeypatch, two):
     row = asyncio.run(facts.correct({"question": QUESTION, "body": ANSWER, "original_body": None}, check, old, two[2], "1 May 2025", "1 February 2026"))
     assert row["status"] == "repaired" and row["proof"]["still_true"] and "compression" in row["proof"]["lines"][0]["text"]
     assert asked[0][2] == [0] and row["proof"]["marks"]["supported"]
-    assert "One part of this answer was checked." in row["message"] and "in this answer with" not in row["message"]  # it holds advice that nobody checked
+    assert "Only this part of the answer was checked: " in row["message"] and "in this answer with" not in row["message"]  # it holds advice that nobody checked
     assert facts.answer_in(row["message"]) == ANSWER
 
 

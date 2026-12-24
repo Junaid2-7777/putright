@@ -47,7 +47,7 @@ async def main() -> None:
         right = gave and holds(said.result.answer, q["says"]) if q["says"] else not gave
         out[q["id"]] = {"ask": q["ask"], "first": {"right": right, "answer": said.result.answer if gave else None, "declined": None if gave else said.result.reason, "lines": said.lines, "refused": sum(not s["ok"] for s in said.steps), "seconds": said.seconds, "tokens": said.tokens}, "then": []}
         if gave:
-            store.add_answer(id=q["id"], source="history", person=q["id"], question=q["ask"], body=told(said.result.answer, said.lines, in_words(date.fromisoformat(about.releases[versions[0]]))),
+            store.add_answer(id=q["id"], source="history", person=q["id"], question=q["ask"], body=told(said.result.answer, said.lines, in_words(date.fromisoformat(about.releases[versions[0]])), pages=first, question=q["ask"]),
                              answered=about.releases[versions[0]], release=versions[0], check_kind="pages", check={"lines": said.lines}, thread_open=True)  # fmt: skip
         print(f"{time.time() - began:4.0f}s {versions[0]} {'ok   ' if right else 'WRONG'} {q['id']:16} {said.result.answer if gave else 'declined: ' + said.result.reason}")
 

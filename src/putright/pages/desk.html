@@ -408,8 +408,8 @@ const heading = (r, sent) => r.approval === 'declined' || r.blocked ? 'What was 
 const label = r => ({'Taken back': 'Take-back', Confirmed: 'Confirmation'})[did(r)] || 'Correction'  // true before, after and without a decision
 /* What no test can settle, right above the buttons */
 function careful(p, r) {
-  // The last sentence of a message is always this program's own. Here it may hold the addresses from service.json.
-  const own = r.message?.replace(/\n+You can look for yourself: [^\n]*$/, '')
+  // The last three sentences of a message are always this program's own: where to look, who has read it, and how to reach a person. The addresses in them are from service.json.
+  const own = r.message?.replace(/\n+(?:Please ask a person instead|A person can help you here): [^\n]*$/, '').replace(/\n+You can look for yourself: [^\n]*(?:\n\n[^\n]+)?$/, '')
   const out = [], link = data.pages && own?.match(/https?:\/\/\S+|www\.\S+/)
   if (link) {
     const warn = el('div', 'warning'); warn.append(el('h3', '', 'Check this link'), el('p', '', `The message holds this address. Open it before you approve: ${link[0]}`)); out.push(warn)
