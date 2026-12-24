@@ -74,7 +74,7 @@ def _baseline() -> dict | None:
     """The same past answers without Putright (scripts/measure_baseline.py). The first run of each way."""
     if not (found := newest("baseline")):
         return None
-    ways = [{"who": who, **{k: way["runs"][0]["all"][part][k] for part, k in (("outdated", "found"), ("outdated", "missed"), ("right", "false_alarms"))}} for who, way in found["ways"].items()]
+    ways = [{"who": who, **{k: way["runs"][0]["all"][part][k] for part, k in (("outdated", "found"), ("outdated", "to_a_person"), ("outdated", "missed"), ("outdated", "no_reply"), ("right", "false_alarms"))}} for who, way in found["ways"].items()]
     first = next(iter(found["ways"].values()))["runs"][0]["all"]
     return {"date": found["date"], "answers": found["answers"], "outdated": first["outdated"]["answers"], "right": first["right"]["answers"], "ways": ways}
 

@@ -52,7 +52,7 @@
     <section class="table" id="without" hidden>
       <h2>The same answers without Putright.</h2>
       <p id="without-about"></p>
-      <table><thead><tr><th>Who looks</th><th>Outdated answers found</th><th>Outdated answers missed</th><th>Right answers called wrong</th></tr></thead><tbody id="without-rows"></tbody></table>
+      <table><thead><tr><th>Who looks</th><th>Outdated answers found</th><th>Left to a person</th><th>Missed</th><th>Right answers called wrong</th></tr></thead><tbody id="without-rows"></tbody></table>
     </section>
     <section class="table">
       <h2>How often is there anything to correct?</h2>
@@ -150,8 +150,8 @@ function onPages(m) {
 
   if (m.baseline) {
     const b = m.baseline; $('without').hidden = false
-    about('without-about', `${b.answers} past answers, ${b.outdated} of them outdated and ${b.right} still right. “One plain request” is the same model with the old answer and the whole page of today, without tools, checks or a second reader.`)
-    for (const w of b.ways) line([capital(w.who), of(w.found, b.outdated), w.missed, of(w.false_alarms, b.right)], 'without-rows')
+    about('without-about', `${b.answers} past answers, ${b.outdated} of them outdated and ${b.right} still right. “One plain request” is the same model with the old answer and the whole page of today, without tools, checks or a second reader.${b.ways.some(w => w.no_reply) ? ' No reply of the model counts as missed.' : ''}`)
+    for (const w of b.ways) line([capital(w.who), of(w.found, b.outdated), w.to_a_person, w.missed + w.no_reply, of(w.false_alarms, b.right)], 'without-rows')
   }
 
   const row = (id, big, small, ...words) => { const dt = el('dt'), dd = el('dd'); dt.append(el('b', '', big), ' ' + small); dd.append(...words); $(id).append(dt, dd) }, years = Math.round((new Date(m.changes.to) - new Date(m.changes.from)) / 31_557_600_000)

@@ -70,7 +70,7 @@ def test_a_later_measurement_is_read_from_its_first_run(monkeypatch, tmp_path):
     assert seen["through"] == [{"question": "How long?", "answer": "For ever.", "lines": ["One hour"], "in_runs": 1, "of_runs": 2}]
     put("recording-again-2026-12-27", date="2026-12-27", compared={"ends": {"runs": 5, "cases": 24, "same_in_every_run": 21, "differ": {}}})
     assert measured._again() == {"date": "2026-12-27", "runs": 5, "cases": 24, "same_in_every_run": 21}
-    way = lambda n: {"runs": [{"all": {"outdated": {"answers": 9, "found": n, "missed": 9 - n}, "right": {"answers": 30, "false_alarms": 1}}}]}  # noqa: E731
+    way = lambda n: {"runs": [{"all": {"outdated": {"answers": 9, "found": n, "to_a_person": 0, "missed": 9 - n, "no_reply": 0}, "right": {"answers": 30, "false_alarms": 1}}}]}  # noqa: E731
     put("baseline-2026-12-27", date="2026-12-27", answers=44, ways={"nobody looks": way(0), "Putright": way(8)})
     put("baseline-letters-2026-12-27", date="2026-12-27")
-    assert measured._baseline() == {"date": "2026-12-27", "answers": 44, "outdated": 9, "right": 30, "ways": [{"who": "nobody looks", "found": 0, "missed": 9, "false_alarms": 1}, {"who": "Putright", "found": 8, "missed": 1, "false_alarms": 1}]}
+    assert measured._baseline() == {"date": "2026-12-27", "answers": 44, "outdated": 9, "right": 30, "ways": [{"who": "nobody looks", "found": 0, "to_a_person": 0, "missed": 9, "no_reply": 0, "false_alarms": 1}, {"who": "Putright", "found": 8, "to_a_person": 0, "missed": 1, "no_reply": 0, "false_alarms": 1}]}
