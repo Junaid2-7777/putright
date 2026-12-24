@@ -54,10 +54,19 @@ class Proof:
     not_sent: list[str] = field(default_factory=list)  # sentences of the agent that nobody could check, so they are not in the message
 
     def dict(self) -> dict:
-        return asdict(self)
+        return asdict(self) | {"level": self.kind, "level_says": level_says(self.kind, self.release, model_calls=self.model_calls, real_replies=self.real_replies)}
 
     def label(self) -> str:
         return f"ran on {self.release}" if self.kind == "ran" else f"imports checked on {self.release}, not run"
+
+
+def level_says(level: str, release: str, fit: int = 0, unread: int = 0, model_calls: int = 0, real_replies: int = 0) -> str:
+    """How far a repair was tested, in words anyone can read. There are two levels: "ran", and "imports", where nothing was run. Neither is called proven: the person's own data and model were never part of it."""
+    if level == "ran":
+        model = " and real replies from an AI model" if real_replies and real_replies >= model_calls else " and a stand-in for the AI model" if model_calls else ""
+        return f"Tested: it ran on {release} in a sealed lab, with test data{model}."
+    fits = f" and {fit} call{'s fit' if fit > 1 else ' fits'}" if fit else ""
+    return f"Checked, not run: the imports exist on {release}{fits}." + (f" {unread} call{'s' if unread > 1 else ''} could not be checked." if unread else "")
 
 
 # Ways to look at the program that runs the code, and to write where only the lab writes. A proof has no use for them.

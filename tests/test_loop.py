@@ -92,7 +92,7 @@ def test_what_cannot_be_repaired_is_taken_back_and_a_stopped_agent_is_not_believ
     assert f"It imports `{OLD[1]}` from `{OLD[0]}`. That import does not work in that release." in row["message"] and "I have no new code for you" in row["message"] and "unicorn" not in row["message"]
     assert store.inbox("broke") == []
     store.approve(row["id"])
-    assert "could not prove anything" in store.inbox("broke")[0]["message"] and broke()["status"] == "corrected"
+    assert "none passed my test" in store.inbox("broke")[0]["message"] and broke()["status"] == "corrected"
     assert engine.check_answer(broke(), release.after)[0] == "fine", "there is nothing left in it that a release could break"
     assert engine.remembered(store, broke()["question"], "2") == [] or all(x["id"] != "broke" for x in engine.remembered(store, broke()["question"], "2"))
 

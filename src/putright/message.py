@@ -50,7 +50,7 @@ def withdrawn(package: str, version: str, gone: list[tuple[str, str]], on: str, 
     parts = [f"{', '.join(names)} from `{module}`" if names else f"`{module}`" for module, names in places.items()]
     why = f"It imports {_listed(parts)}. {'Those imports do' if len(gone) > 1 else 'That import does'} not work in that release." if gone else "" if fails else "It fails there in my test."  # some names are still there, and only raise an error
     why = " ".join([why, *refusals(list(fails), version)]).strip()
-    return "\n\n".join([f"{opening(package, version, on, again)} {why}", f"I looked for something to put in its place and could not prove anything, so I have no new code for you. Please do not use the old code on {version}.", staying(version)])
+    return "\n\n".join([f"{opening(package, version, on, again)} {why}", f"I looked for a replacement and none passed my test, so I have no new code for you. Please do not use the old code on {version}.", staying(version)])
 
 
 def _listed(parts: list[str]) -> str:

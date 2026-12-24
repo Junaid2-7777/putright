@@ -16,6 +16,7 @@ from putright.engine import Release
 from putright.lab import LabError
 from putright.message import moved
 from putright.moves import RELEASE, Move
+from putright.proof import Proof
 from putright.repair import CannotRepair, Outcome, _brief
 from putright.store import Store
 
@@ -267,6 +268,15 @@ def test_a_new_import_that_does_not_mend_the_code_is_not_sent(labs, monkeypatch)
     assert row["steps"] == [{"step": "look up", "about": "moving the imports was not enough: on 2, `Maker.from_model()` on line 2 gets more arguments than it takes", "ok": False}]
 
 
+def test_a_repair_says_how_far_it_was_tested(labs, monkeypatch):
+    """Two levels, and neither is called proven: it ran, or its imports and calls were compared and it was not run."""
+    proof = mended("from lib.old import Loose, Maker\nm = Maker(1)\nLoose(1).any()", labs, monkeypatch)["proof"]
+    assert (proof["level"], proof["level_says"]) == ("imports", "Checked, not run: the imports exist on 2 and 1 call fits. 2 calls could not be checked.")
+    ran = Proof("ran", "2", 3, 1, []).dict()
+    assert (ran["level"], ran["level_says"]) == ("ran", "Tested: it ran on 2 in a sealed lab, with test data and a stand-in for the AI model.")
+    assert "real replies" in Proof("ran", "2", 3, 1, [], real_replies=1).dict()["level_says"] and "AI model" not in Proof("ran", "2", 3, 0, []).dict()["level_says"]
+
+
 def test_code_that_is_known_to_fail_is_not_called_repaired(labs, monkeypatch):
     """Both releases refuse the call, so moving the import mends nothing. It was sent as "repaired" once, with a line that said so. Now a person or the agent gets it, with the failing line."""
     row = mended("from lib.old import Maker\nm = Maker(1)\nm.split_document(2)", labs, monkeypatch)
@@ -305,7 +315,7 @@ def test_an_answer_whose_import_works_and_whose_call_fails_is_broken(labs):
     verdict, detail = found_out(store, "gone")
     assert verdict == "broken" and detail["calls"] == ["`Chat().predict()` on line 2: `Chat` has no `predict`"] and detail["gone"] == [] and detail["about"] == [["lib.old", "Chat"]]
     assert found_out(store, "never")[0] == "already broken"
-    level = {name: found_out(store, name)[1]["level"] for name in ("fits", "open", "unread", "part")}
+    level = {name: found_out(store, name)[1]["checked"] for name in ("fits", "open", "unread", "part")}
     assert level == {"fits": "imports exist and calls fit", "open": "imports exist, some calls not checked", "unread": "imports exist, calls not checked", "part": "imports exist, some calls not checked"}
     assert found_out(store, "open")[1]["calls_not_checked"] == ["Bent().any"]
     assert "Of the fine ones, 3 have calls that could not be checked" in store.one("select text from events where kind='retested'")["text"]

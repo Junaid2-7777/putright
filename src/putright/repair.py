@@ -142,10 +142,10 @@ class Stuck(Exception):
 
 
 STOPPED = {
-    Stuck: "The agent stopped sending real code, so nothing could be proven.",
+    Stuck: "The agent stopped sending real code, so no repair could be tested.",
     UsageLimitExceeded: "The agent reached its limit before anything passed the gate.",
     ModelConnectionError: "The model provider kept dropping the connection. Send this back to try again.",
-    None: "The model's replies could not be used, so nothing could be proven.",
+    None: "The model's replies could not be used, so no repair could be tested.",
 }
 
 

@@ -21,7 +21,7 @@ from .lab import Lab, LabDown, LabError
 from .message import around, moved, rewritten, withdrawn
 from .moves import Move, find_move, look_ahead
 from .pages import Pages
-from .proof import Rejected, prove
+from .proof import Rejected, level_says, prove
 from .repair import STOPPED, Case, Outcome, Repaired, fresh_start, repair, worded
 from .review import review, set_exam
 from .rewrite import apply
@@ -37,7 +37,7 @@ BROKEN, FINE, UNKNOWN = "broken", "fine", "unknown"
 ALREADY = "already broken"
 # What a "fine" rests on, for an answer that was not run.
 CALLS_FIT, SOME_READ, NOT_READ = "imports exist and calls fit", "imports exist, some calls not checked", "imports exist, calls not checked"
-READY = ("repaired", "taken back")  # these wait for a person's decision. Taken back: it broke, no repair could be proven, and the message says just that
+READY = ("repaired", "taken back")  # these wait for a person's decision. Taken back: it broke, no repair passed the test, and the message says just that
 STILL = "still broken"  # an earlier release broke it, and it has no repair yet
 
 
@@ -69,7 +69,7 @@ def check_answer(answer: dict, lab: Lab | Pages, known: dict | None = None) -> t
         return (BROKEN if verdict == ALREADY else verdict), detail  # one release alone cannot say since when
     try:
         prove(check["code"], check["setup"], check["check"], lab.plus(*check["added"]) if check.get("added") else lab, [], fresh=False)
-        return FINE, {"gone": []}
+        return FINE, {"gone": [], "level": "ran"}
     except LabError as error:  # a package it was proven with does not go with this release, which says nothing about the code
         return UNKNOWN, {"error": str(error)[-600:], "gone": []}
     except Rejected as why:
@@ -107,8 +107,8 @@ def with_calls(detail: dict, answer: dict, compared: Compared, version: str) -> 
     if compared.fails:
         return (BROKEN if compared.broke else ALREADY), detail | {"calls": compared.fails, "about": list(compared.about), "error": f"The imports still work. {version} refuses: {'; '.join(compared.fails)}"}
     read_all = not compared.unread and not _whole_code(answer, json.loads(answer["check_data"]))[1]
-    level = CALLS_FIT if compared.fit and read_all else SOME_READ if compared.fit else NOT_READ
-    return FINE, detail | {"level": level, "calls_fit": compared.fit, "calls_not_checked": list(compared.unread)[:12]}
+    checked = CALLS_FIT if compared.fit and read_all else SOME_READ if compared.fit else NOT_READ
+    return FINE, detail | {"level": "imports", "checked": checked, "calls_fit": compared.fit, "calls_not_checked": list(compared.unread)[:12]}
 
 
 def in_force(releases: dict[str, str], day: str) -> str:
@@ -177,7 +177,7 @@ def retest(store: Store, release: Release, watch: Callable[[dict, str], None] | 
         if verdict != FINE or answer["status"] in (BROKEN, ALREADY, UNKNOWN):
             store.write("update answers set status=? where id=?", BROKEN if verdict == STILL else verdict, answer["id"])
         counts[verdict] = counts.get(verdict, 0) + 1
-        not_read += verdict == FINE and detail.get("level") in (SOME_READ, NOT_READ)
+        not_read += verdict == FINE and detail.get("checked") in (SOME_READ, NOT_READ)
         if watch:
             watch(answer, verdict)
     store.event("retested", f"Re-tested {sum(counts.values())} answers on {release.after.version}: " + ", ".join(f"{n} {v}" for v, n in counts.items()) + _not_all_read(not_read))
@@ -203,7 +203,7 @@ def first_check(store: Store, lab: Callable[[str], Lab], releases: dict[str, str
             verdict, detail = found[answer["id"]]
             if answer["id"] in held:
                 verdict, detail = with_calls(detail, answer, held[answer["id"]], current)
-            not_read += verdict == FINE and detail.get("level") in (SOME_READ, NOT_READ)
+            not_read += verdict == FINE and detail.get("checked") in (SOME_READ, NOT_READ)
             _record(store, answer, current, verdict, detail)
             store.write("update answers set status=? where id=?", verdict, answer["id"])
             counts[verdict] = counts.get(verdict, 0) + 1
@@ -361,6 +361,7 @@ async def _mend_code(store: Store, answer: dict, detail: dict, release: Release,
                     fails, about = compared.fails, list(compared.about)
                     detail = detail | {"error": f"With the imports moved, {version} still refuses: {'; '.join(fails)}"}  # the agent starts from here
                     raise Rejected(f"on {version}, {'; '.join(fails[:2])}")
+                proven |= {"level": "imports", "level_says": level_says("imports", version, compared.fit, len(compared.unread))}
             else:
                 proven = (await asyncio.to_thread(prove, code, check["setup"], check["check"], after, gone)).dict() | {"setup": check["setup"], "check": check["check"], "added": check.get("added") or []}
             row |= {"status": "repaired", "code": code, "proof": proven, "message": moved(package, version, found, code, on, answer["check_kind"] == "proof", proven.get("expects"), proven.get("model_calls", 0), left_out, again, compared),
@@ -384,7 +385,7 @@ async def _mend_code(store: Store, answer: dict, detail: dict, release: Release,
         try:
             out = await _repair_and_review(case, answer)
         except LabDown as down:
-            row["reason"] = f"The test lab was down, so nothing could be proven: {str(down)[:200]}"
+            row["reason"] = f"The test lab was down, so nothing could be tested: {str(down)[:200]}"
         else:
             row |= {"method": "agent", "steps": [*row["steps"], *out.steps]}
             if isinstance(out.result, Repaired) and out.proof:
