@@ -19,6 +19,10 @@
     <p><b>You are reading as <span id="as"></span>.</b> This is what the person who asked gets to see.</p>
     <p class="act"><a href="/desk">To the desk</a><label for="who">Read as</label><select id="who"></select></p>
   </section>
+  <section class="opening" id="recording" hidden>
+    <h1>What the person who asked gets to see.</h1>
+    <p class="note" id="opens" role="status">Opening the recorded run.</p>
+  </section>
   <section class="opening" id="opening">
     <h1>Ask about <span id="library">this library</span>. If the answer stops being true, you will hear from us.</h1>
   </section>
@@ -217,7 +221,11 @@ $('form').onsubmit = async event => {
 }
 $('who').onchange = () => location.search = '?as=' + encodeURIComponent($('who').value)
 $('q').onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('form').requestSubmit() }
-loop(refresh, 1500)
+// In a recording nobody can ask, so the words for that never show, also not before the data is here
+if (location.pathname === '/read') { $('opening').hidden = $('form').hidden = $('promise').hidden = true; $('recording').hidden = false }
+loop(async () => {
+  try { await refresh(); $('recording').hidden = true } catch (error) { $('opens').textContent = 'It could not be opened. ' + whatNow(error); throw error }
+}, 1500)
 </script>
 </body>
 </html>

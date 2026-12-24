@@ -152,8 +152,8 @@ function checkDay(d) {
     enter(d); $('days').children[story.days.indexOf(d)].firstChild.lastChild.textContent = d.of ? `${d.still} of ${d.of} stand on the same words` : 'The live pages, read again'
     const p = el('p', 'day'), more = el('p', 'counted'); p.append(el('b', '', day(d.day)))
     more.append('No model was asked. Plain code looked for the lines under the final answers on ', Object.assign(el('a', '', 'the live pages'), {href: d.source || '#', rel: 'noreferrer'}), '. A line that Docker has put into other words since does not count as standing.')
-    const waiting = versions.at(-1)?.decided?.waiting || 0, act = el('p', 'counted'), go = el('a', 'button', 'Decide one yourself'); go.href = '/desk'
-    if (waiting) act.append(go, el('span', 'note', `${count(waiting, 'card')} of ${shortDay(versions.at(-1).day, versions[0].day)} wait${waiting === 1 ? 's' : ''} on the desk.`))
+    const open = versions.some(v => v.decided?.waiting || v.ends?.['left to a person']), act = el('p', 'counted'), go = el('a', 'button', 'Decide one yourself'); go.href = '/desk'
+    if (open) act.append(go, el('span', 'note', 'What nobody has decided yet waits on the desk.'))
     stage.replaceChildren(p, el('h2', '', !d.of ? 'The live pages were read again.' : d.of === 1 ? `The final answer ${d.still ? 'still stands' : 'stands no more'} on the same words of Docker’s live pages.` : `${d.still} of ${d.of} final answers still stand on the same words of Docker’s live pages.`), more, his(d.day), act)
   }}, {wait: 2200, act() {}}]
 }
@@ -225,7 +225,7 @@ Promise.all([get('/api/story'), get('/api/me').catch(() => ({people: []}))]).the
   if (asked) return choose(asked, true)
   build()
   if (still) toTheEnd(); else if (new URLSearchParams(location.search).has('play')) play()
-}).catch(e => { $('headline').textContent = 'The recording could not be opened.'; $('speed').textContent = e.message + ' Please load the page again.'; document.querySelector('.theatre').hidden = true })
+}).catch(e => { $('headline').textContent = 'The recording could not be opened.'; $('speed').textContent = whatNow(e); document.querySelector('.theatre').hidden = true })
 </script>
 </body>
 </html>

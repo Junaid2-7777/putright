@@ -226,6 +226,17 @@ def reader(corrections=(), waiting=(), answers=(), board=None, then="", **more):
     return read("ask.html", {"/api/me": me, "/api/desk": board or {"repairs": [], "to_read": []}, "/api/story": story}, then)
 
 
+def test_a_recording_never_asks_for_a_question_while_it_opens():
+    seen = read("ask.html", {}, path="/read", fails=True)
+    assert seen["recording"].startswith("What the person who asked gets to see.\nIt could not be opened.") and not any(seen[part] for part in ("opening", "form", "promise"))
+    assert "Ask about" in read("ask.html", {}, fails=True)["opening"], "a live program stays as it was"
+
+
+def test_the_replay_ends_with_the_way_to_the_desk_and_counts_no_cards():
+    """The desk counts its cards itself, with the older ones that are still open. Two numbers for one thing would only puzzle."""
+    assert watch(a_story(), "(() => { while (place < queue.length) step(); return $('stage').textContent })()")["value"].endswith("Decide one yourselfWhat nobody has decided yet waits on the desk.")
+
+
 def test_the_customer_reads_the_correction_and_can_say_that_it_is_not_right():
     seen = reader([correction()], then="[...$('thread').querySelectorAll('del')].map(n => n.textContent).concat([...$('thread').querySelectorAll('ins')].map(n => n.textContent))")
     assert seen["value"] == ["From March 1, 2025,", "40 images per hour", "April 1, 2025", "100 images per hour"]

@@ -13,6 +13,8 @@ async function call(url, options) {
   return body
 }
 const get = url => call(url)
+/* After a page could not be filled. A browser has words of its own for a lost connection, such as "Failed to fetch" */
+const whatNow = error => error instanceof TypeError ? 'Please load the page again.' : error.message
 const send = (url, body) => call(url, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body || {})})
 async function loop(work, every) {
   try { await work(); document.body.classList.remove('offline') } catch (error) { console.error(error); document.body.classList.add('offline') }

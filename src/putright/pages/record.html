@@ -222,7 +222,7 @@ function onCode(found) {
   const asked = data.steps.findIndex(s => '#' + s.release === location.hash)
   show(asked < 0 ? data.steps.reduce((most, s, i) => s.broke > data.steps[most].broke ? i : most, 0) : asked)
 }
-get('/api/record?library=' + encodeURIComponent(library)).then(found => { kinds(found.libraries); found.library === 'pages' ? onPages(found) : onCode(found) }).catch(e => { $('headline').textContent = 'The evidence could not be opened.'; $('under').textContent = e.message; $('beside').hidden = true })
+get('/api/record?library=' + encodeURIComponent(library)).then(found => { kinds(found.libraries); found.library === 'pages' ? onPages(found) : onCode(found) }).catch(e => { $('headline').textContent = 'The evidence could not be opened.'; $('under').textContent = whatNow(e); $('beside').hidden = true })
 roam($('cells'), '.cell', true)
 document.onkeydown = e => {
   const to = at + (e.key === 'ArrowRight') - (e.key === 'ArrowLeft')
