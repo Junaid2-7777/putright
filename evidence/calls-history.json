@@ -1,0 +1,395 @@
+{
+ "commit": "46e03c2",
+ "llama-index 0.13.0": {
+  "fine_by_their_imports": 686,
+  "verdicts": {
+   "imports exist, some calls not checked": 281,
+   "imports exist and calls fit": 250,
+   "imports exist, calls not checked": 114,
+   "already broken": 36,
+   "broken": 5
+  },
+  "seconds": 4.3,
+  "containers": 0,
+  "what_broke": {
+   "`ReActAgent` has no `from_tools`": 5
+  },
+  "broken_by_their_calls": {
+   "028c778317": [
+    "`ReActAgent.from_tools()` on line 31: `ReActAgent` has no `from_tools`"
+   ],
+   "43f9bb2a18": [
+    "`ReActAgent.from_tools()` on line 91: `ReActAgent` has no `from_tools`"
+   ],
+   "08c3bc2945": [
+    "`ReActAgent.from_tools()` on line 24: `ReActAgent` has no `from_tools`"
+   ],
+   "2fe36eedb0": [
+    "`ReActAgent.from_tools()` on line 21: `ReActAgent` has no `from_tools`"
+   ],
+   "d4730e906f": [
+    "`ReActAgent.from_tools()` on line 24: `ReActAgent` has no `from_tools`"
+   ]
+  },
+  "failed_before_too": {
+   "3ca8086299": [
+    "`SimpleChatEngine()` on line 4 also needs `llm`"
+   ],
+   "9de2dcc727": [
+    "`RetrieverTool()` on line 9 also needs `metadata`"
+   ],
+   "e85eb00167": [
+    "`StorageContext()` on line 8 also needs `vector_stores`"
+   ],
+   "f4102c3bbf": [
+    "`chat_store.add_message()` on line 7 also needs `message`",
+    "`chat_store.get_chat_history()` on line 10: `SimpleChatStore` has no `get_chat_history`"
+   ],
+   "33ae7bf604": [
+    "`StorageContext()` on line 4 does not take `embed_model`"
+   ],
+   "e53684dda5": [
+    "`CUSTOM_BRIEF_CHAT_PROMPT_SEL.select_prompt()` on line 15: `SelectorPromptTemplate` has no `select_prompt`"
+   ],
+   "87921a2b64": [
+    "`VectorStoreIndex.merge()` on line 15: `VectorStoreIndex` has no `merge`"
+   ],
+   "725a26e8ed": [
+    "`FunctionTool()` on line 5 does not take `description`",
+    "`FunctionTool()` on line 6 does not take `description`",
+    "`QueryEngineTool()` on line 13 does not take `direct`",
+    "`ToolMetadata()` on line 13 does not take `index`"
+   ],
+   "b6657c5c85": [
+    "`SQLAutoVectorQueryEngine()` on line 12 does not take `response_synthesizer`"
+   ],
+   "3dd2e56b9c": [
+    "`VectorStoreQuery()` on line 14 does not take `embedding`",
+    "`StorageContext()` on line 26 does not take `embed_model`"
+   ],
+   "e48cc01002": [
+    "`CitationQueryEngine()` on line 20 does not take `citation_qa_template`"
+   ],
+   "11ef7559e8": [
+    "`VectorStoreIndex.from_defaults()` on line 44: `VectorStoreIndex` has no `from_defaults`",
+    "`VectorStoreIndex.from_defaults()` on line 45: `VectorStoreIndex` has no `from_defaults`"
+   ],
+   "6df78653c3": [
+    "`RecursiveRetriever()` on line 35 does not take `index`"
+   ],
+   "b7fc96682b": [
+    "`RecursiveRetriever()` on line 36 does not take `index`"
+   ],
+   "c965382db8": [
+    "`DynamicLLMPathExtractor()` on line 24 does not take `kg_validation_schema`"
+   ],
+   "4ee2e0504c": [
+    "`CondensePlusContextChatEngine()` on line 58 also needs `retriever`"
+   ],
+   "62c787faac": [
+    "`get_response_synthesizer()` on line 10 does not take `api_key`"
+   ],
+   "98458a85c6": [
+    "`Context()` on line 42 also needs `workflow`"
+   ],
+   "f68101b952": [
+    "`QueryBundle()` on line 19 does not take `embedding_strs`"
+   ],
+   "d671791a0a": [
+    "`VectorStoreIndex.merge()` on line 15: `VectorStoreIndex` has no `merge`"
+   ],
+   "c3df01b881": [
+    "`VectorStoreIndex.merge()` on line 27: `VectorStoreIndex` has no `merge`"
+   ],
+   "15adfba087": [
+    "`VectorIndexAutoRetriever()` on line 27 also needs `vector_store_info`"
+   ],
+   "0f6257da14": [
+    "`ChatResponse()` on line 7 also needs `message`"
+   ],
+   "98fedf38a4": [
+    "`Context()` on line 27 does not take `session`",
+    "`Context()` on line 34 does not take `session`"
+   ],
+   "f10c3f8dfe": [
+    "`VectorStoreIndex.from_storage()` on line 15: `VectorStoreIndex` has no `from_storage`",
+    "`VectorStoreIndex.from_storage()` on line 33: `VectorStoreIndex` has no `from_storage`"
+   ],
+   "54c63a4421": [
+    "`VectorStoreIndex.from_storage()` on line 39: `VectorStoreIndex` has no `from_storage`",
+    "`SummaryIndex.from_storage()` on line 40: `SummaryIndex` has no `from_storage`"
+   ],
+   "cad035aeee": [
+    "`VectorStoreIndex.from_storage()` on line 19: `VectorStoreIndex` has no `from_storage`",
+    "`SummaryIndex.from_storage()` on line 24: `SummaryIndex` has no `from_storage`"
+   ],
+   "3d1a6b5c15": [
+    "`query_engine.query()` on line 1 does not take `similarity_top_k`"
+   ],
+   "5ad4832f80": [
+    "`FunctionTool()` on line 8 does not take `description`"
+   ],
+   "62ed68c1dd": [
+    "`RouterQueryEngine()` on line 8 does not take `query_engines`"
+   ],
+   "965d8ca89d": [
+    "`IngestionPipeline()` on line 8 does not take `retry_policy`"
+   ],
+   "e8179e045c": [
+    "`pipeline.get_status()` on line 16: `IngestionPipeline` has no `get_status`"
+   ],
+   "166fe622a5": [
+    "`agent.run_step()` on line 10: `ReActAgent` has no `run_step`",
+    "`agent.stream_step()` on line 14: `ReActAgent` has no `stream_step`"
+   ],
+   "e7c27f260b": [
+    "`IngestionPipeline()` on line 12 does not take `deduplicate`"
+   ],
+   "eb7eff5277": [
+    "`IngestionPipeline()` on line 17 does not take `handle_rate_limit_error`"
+   ],
+   "b110eac107": [
+    "`ChatMessage.from_dict()` on line 8: `ChatMessage` has no `from_dict`"
+   ]
+  }
+ },
+ "llama-index 0.14.26": {
+  "fine_by_their_imports": 731,
+  "verdicts": {
+   "imports exist, some calls not checked": 288,
+   "imports exist and calls fit": 280,
+   "imports exist, calls not checked": 118,
+   "already broken": 43,
+   "broken": 2
+  },
+  "seconds": 4.4,
+  "containers": 0,
+  "what_broke": {
+   "`BaseRetrievalEvaluator` has no `aevaluate_dataset`": 2
+  },
+  "broken_by_their_calls": {
+   "47290653f7": [
+    "`retriever_evaluator.aevaluate_dataset()` on line 53: `BaseRetrievalEvaluator` has no `aevaluate_dataset`"
+   ],
+   "c11778a6b1": [
+    "`retriever_evaluator.aevaluate_dataset()` on line 57: `BaseRetrievalEvaluator` has no `aevaluate_dataset`"
+   ]
+  },
+  "failed_before_too": {
+   "3ca8086299": [
+    "`SimpleChatEngine()` on line 4 also needs `llm`"
+   ],
+   "9de2dcc727": [
+    "`RetrieverTool()` on line 9 also needs `metadata`"
+   ],
+   "e85eb00167": [
+    "`StorageContext()` on line 8 also needs `vector_stores`"
+   ],
+   "f4102c3bbf": [
+    "`chat_store.add_message()` on line 7 also needs `message`",
+    "`chat_store.get_chat_history()` on line 10: `SimpleChatStore` has no `get_chat_history`"
+   ],
+   "33ae7bf604": [
+    "`StorageContext()` on line 4 does not take `embed_model`"
+   ],
+   "e53684dda5": [
+    "`CUSTOM_BRIEF_CHAT_PROMPT_SEL.select_prompt()` on line 15: `SelectorPromptTemplate` has no `select_prompt`"
+   ],
+   "87921a2b64": [
+    "`VectorStoreIndex.merge()` on line 15: `VectorStoreIndex` has no `merge`"
+   ],
+   "725a26e8ed": [
+    "`FunctionTool()` on line 5 does not take `description`",
+    "`FunctionTool()` on line 6 does not take `description`",
+    "`QueryEngineTool()` on line 13 does not take `direct`",
+    "`ToolMetadata()` on line 13 does not take `index`"
+   ],
+   "b6657c5c85": [
+    "`SQLAutoVectorQueryEngine()` on line 12 does not take `response_synthesizer`"
+   ],
+   "3dd2e56b9c": [
+    "`VectorStoreQuery()` on line 14 does not take `embedding`",
+    "`StorageContext()` on line 26 does not take `embed_model`"
+   ],
+   "028c778317": [
+    "`ReActAgent.from_tools()` on line 31: `ReActAgent` has no `from_tools`"
+   ],
+   "e48cc01002": [
+    "`CitationQueryEngine()` on line 20 does not take `citation_qa_template`"
+   ],
+   "11ef7559e8": [
+    "`VectorStoreIndex.from_defaults()` on line 44: `VectorStoreIndex` has no `from_defaults`",
+    "`VectorStoreIndex.from_defaults()` on line 45: `VectorStoreIndex` has no `from_defaults`"
+   ],
+   "43f9bb2a18": [
+    "`ReActAgent.from_tools()` on line 91: `ReActAgent` has no `from_tools`"
+   ],
+   "08c3bc2945": [
+    "`ReActAgent.from_tools()` on line 24: `ReActAgent` has no `from_tools`"
+   ],
+   "6df78653c3": [
+    "`RecursiveRetriever()` on line 35 does not take `index`"
+   ],
+   "b7fc96682b": [
+    "`RecursiveRetriever()` on line 36 does not take `index`"
+   ],
+   "c965382db8": [
+    "`DynamicLLMPathExtractor()` on line 24 does not take `kg_validation_schema`"
+   ],
+   "4ee2e0504c": [
+    "`CondensePlusContextChatEngine()` on line 58 also needs `retriever`"
+   ],
+   "62c787faac": [
+    "`get_response_synthesizer()` on line 10 does not take `api_key`"
+   ],
+   "98458a85c6": [
+    "`Context()` on line 42 also needs `workflow`"
+   ],
+   "f68101b952": [
+    "`QueryBundle()` on line 19 does not take `embedding_strs`"
+   ],
+   "d671791a0a": [
+    "`VectorStoreIndex.merge()` on line 15: `VectorStoreIndex` has no `merge`"
+   ],
+   "c3df01b881": [
+    "`VectorStoreIndex.merge()` on line 27: `VectorStoreIndex` has no `merge`"
+   ],
+   "15adfba087": [
+    "`VectorIndexAutoRetriever()` on line 27 also needs `vector_store_info`"
+   ],
+   "0f6257da14": [
+    "`ChatResponse()` on line 7 also needs `message`"
+   ],
+   "98fedf38a4": [
+    "`Context()` on line 27 does not take `session`",
+    "`Context()` on line 34 does not take `session`"
+   ],
+   "f10c3f8dfe": [
+    "`VectorStoreIndex.from_storage()` on line 15: `VectorStoreIndex` has no `from_storage`",
+    "`VectorStoreIndex.from_storage()` on line 33: `VectorStoreIndex` has no `from_storage`"
+   ],
+   "54c63a4421": [
+    "`VectorStoreIndex.from_storage()` on line 39: `VectorStoreIndex` has no `from_storage`",
+    "`SummaryIndex.from_storage()` on line 40: `SummaryIndex` has no `from_storage`"
+   ],
+   "cad035aeee": [
+    "`VectorStoreIndex.from_storage()` on line 19: `VectorStoreIndex` has no `from_storage`",
+    "`SummaryIndex.from_storage()` on line 24: `SummaryIndex` has no `from_storage`"
+   ],
+   "3d1a6b5c15": [
+    "`query_engine.query()` on line 1 does not take `similarity_top_k`"
+   ],
+   "5ad4832f80": [
+    "`FunctionTool()` on line 8 does not take `description`"
+   ],
+   "62ed68c1dd": [
+    "`RouterQueryEngine()` on line 8 does not take `query_engines`"
+   ],
+   "2fe36eedb0": [
+    "`ReActAgent.from_tools()` on line 21: `ReActAgent` has no `from_tools`"
+   ],
+   "965d8ca89d": [
+    "`IngestionPipeline()` on line 8 does not take `retry_policy`"
+   ],
+   "e8179e045c": [
+    "`pipeline.get_status()` on line 16: `IngestionPipeline` has no `get_status`"
+   ],
+   "d4730e906f": [
+    "`ReActAgent.from_tools()` on line 24: `ReActAgent` has no `from_tools`"
+   ],
+   "166fe622a5": [
+    "`agent.run_step()` on line 10: `ReActAgent` has no `run_step`",
+    "`agent.stream_step()` on line 14: `ReActAgent` has no `stream_step`"
+   ],
+   "e7c27f260b": [
+    "`IngestionPipeline()` on line 12 does not take `deduplicate`"
+   ],
+   "eb7eff5277": [
+    "`IngestionPipeline()` on line 17 does not take `handle_rate_limit_error`"
+   ],
+   "b110eac107": [
+    "`ChatMessage.from_dict()` on line 8: `ChatMessage` has no `from_dict`"
+   ],
+   "fae6f79a88": [
+    "`SimpleLLMPathExtractor()` on line 3 does not take `show_progress`"
+   ],
+   "4a8bfc4fc3": [
+    "`SimpleLLMPathExtractor()` on line 5 does not take `show_progress`"
+   ]
+  }
+ },
+ "langchain 1.0.0": {
+  "fine_by_their_imports": 5,
+  "verdicts": {
+   "imports exist, calls not checked": 5
+  },
+  "seconds": 0.0,
+  "containers": 0,
+  "what_broke": {},
+  "broken_by_their_calls": {},
+  "failed_before_too": {}
+ },
+ "ragas 0.2.0": {
+  "fine_by_their_imports": 87,
+  "verdicts": {
+   "imports exist and calls fit": 64,
+   "already broken": 10,
+   "imports exist, calls not checked": 6,
+   "imports exist, some calls not checked": 5,
+   "broken": 2
+  },
+  "seconds": 0.5,
+  "containers": 0,
+  "what_broke": {
+   "does not take `critic_llm`": 1,
+   "does not take `distributions`": 1,
+   "does not take `model_kwargs`": 1,
+   "does not take `endpoint_url`": 1,
+   "does not take `test_size`": 1
+  },
+  "broken_by_their_calls": {
+   "fae3bfb112": [
+    "`TestsetGenerator.from_langchain()` on line 29 does not take `critic_llm`",
+    "`generator.generate_with_langchain_docs()` on line 37 does not take `distributions`",
+    "`LangchainEmbeddingsWrapper()` on line 15 does not take `model_kwargs`",
+    "`LangchainLLMWrapper()` on line 21 does not take `endpoint_url`"
+   ],
+   "3e271bce9d": [
+    "`generator.generate_with_langchain_docs()` on line 11 does not take `test_size`"
+   ]
+  },
+  "failed_before_too": {
+   "50c78ff364": [
+    "`evaluate()` on line 4 does not take `is_async`",
+    "`evaluate()` on line 9 does not take `is_async`"
+   ],
+   "093496bdca": [
+    "`RunConfig()` on line 17 does not take `thread_timeout`"
+   ],
+   "feb70db372": [
+    "`evaluate()` on line 11 does not take `is_async`"
+   ],
+   "985f053d23": [
+    "`RunConfig()` on line 12 does not take `thread_timeout`"
+   ],
+   "540bb60045": [
+    "`CallbackManagerForChainRun()` on line 4 also needs `run_id`"
+   ],
+   "9c2bb8b442": [
+    "`RunConfig()` on line 19 does not take `embeddings`"
+   ],
+   "8a098b4e4e": [
+    "`RunConfig()` on line 13 does not take `embeddings`"
+   ],
+   "8508d59ff7": [
+    "`RunConfig()` on line 5 does not take `embeddings`"
+   ],
+   "d319a447dd": [
+    "`evaluate()` on line 31 also needs `dataset`"
+   ],
+   "73f273c654": [
+    "`evaluate()` on line 36 also needs `dataset`"
+   ]
+  }
+ }
+}

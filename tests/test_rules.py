@@ -393,6 +393,13 @@ def test_the_other_branch_of_an_if_is_reported_and_not_refused():
         prove("from lib.core import A\na = A()\nif False:\n    print('the whole job')", "", "assert a == 1", FakeLab([1, 2, 3, 5]), [])
 
 
+def test_what_stands_after_a_break_is_the_other_branch_too():
+    code = "from lib.core import A\na = A()\nfor _ in range(3):\n    b = a.go()\n    if b:\n        break\n    {last}\nprint(b)"
+    assert prove(code.format(last="print('Empty, once more')"), "", "assert b == 1", FakeLab([1, 2, 3, 4, 5, 6, 8, 9]), []).not_run == ["print('Empty, once more')"]
+    with pytest.raises(Rejected, match="never ran"):
+        prove(code.format(last="a.wait_longer()"), "", "assert b == 1", FakeLab([1, 2, 3, 4, 5, 6, 8, 9]), [])
+
+
 def test_counting_tokens_is_a_whole_job():
     code = "from lib.llms import Chat\nllm = Chat()\ncount = llm.{}('How long do refunds take?')"
     assert prove(code.format("get_num_tokens"), "", "assert count > 3", FakeLab(range(1, 9)), []).kind == "ran"

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import ast
 import asyncio
+import builtins
 import hashlib
 import json
 import math
@@ -21,7 +22,7 @@ from .lab import Lab, LabDown, LabError
 from .message import around, moved, rewritten, withdrawn
 from .moves import Move, find_move, look_ahead
 from .pages import Pages
-from .proof import Rejected, level_says, prove
+from .proof import Rejected, level_says, needs, prove
 from .repair import STOPPED, Case, Outcome, Repaired, fresh_start, repair, worded
 from .review import review, set_exam
 from .rewrite import apply
@@ -102,11 +103,19 @@ def hold_calls(answers: list[dict], before: Lab, after: Lab) -> dict[str, Compar
     return {i: compare(c, c, before, after) for i, c in code.items()}
 
 
+def _calls_a_stranger(code: str) -> bool:
+    """Does the code call something it neither defines nor imports? Nobody can say then whether that is the library's: some answers use ReActAgent.from_tools() without its import."""
+    called = {n.func for n in ast.walk(ast.parse(code)) if isinstance(n, ast.Call)}
+    names = {(f.value if isinstance(f, ast.Attribute) else f).id for f in called if isinstance(f.value if isinstance(f, ast.Attribute) else f, ast.Name)}
+    return bool(names & (needs(code) - set(dir(builtins))))
+
+
 def with_calls(detail: dict, answer: dict, compared: Compared, version: str) -> tuple[str, dict]:
     """The verdict on an answer whose imports all stand: its calls decide. What could not be read is said, and never counted as checked."""
     if compared.fails:
         return (BROKEN if compared.broke else ALREADY), detail | {"calls": compared.fails, "about": list(compared.about), "error": f"The imports still work. {version} refuses: {'; '.join(compared.fails)}"}
-    read_all = not compared.unread and not _whole_code(answer, json.loads(answer["check_data"]))[1]
+    code, broken_off = _whole_code(answer, json.loads(answer["check_data"]))
+    read_all = not compared.unread and not broken_off and not _calls_a_stranger(code)
     checked = CALLS_FIT if compared.fit and read_all else SOME_READ if compared.fit else NOT_READ
     return FINE, detail | {"level": "imports", "checked": checked, "calls_fit": compared.fit, "calls_not_checked": list(compared.unread)[:12]}
 

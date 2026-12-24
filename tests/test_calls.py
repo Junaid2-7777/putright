@@ -314,6 +314,8 @@ def test_an_answer_whose_import_works_and_whose_call_fails_is_broken(labs):
     store, release = desk(labs, gone=IMPORT + "Chat().predict('hi')", fits=IMPORT + "Chat().ask('hi')", never=IMPORT + "Chat().sing('hi')", open=IMPORT + "Chat().ask('hi')\nBent().any(1)", unread="from lib.old import Chat")
     store.write("insert into answers(id,source,person,question,body,answered,release,check_kind,check_data,thread_open,status) select 'part',source,person,question,body||?,answered,release,check_kind,check_data,1,status from answers where id='fits'", "\n```python\nthis is = not Python\n```")
     assert engine.retest(store, release) == {"broken": 1, "fine": 4, "already broken": 1}
+    stranger = engine.with_calls({}, {"id": "s", "body": f"```python\n{IMPORT}Chat().ask('hi')\nReActAgent.from_tools([])\n```", "check_kind": "imports", "check_data": "{}"}, Compared(1, [], []), "2")
+    assert stranger[1]["checked"] == "imports exist, some calls not checked", "a class the answer forgot to import may be the library's"
     verdict, detail = found_out(store, "gone")
     assert verdict == "broken" and detail["calls"] == ["`Chat().predict()` on line 2: `Chat` has no `predict`"] and detail["gone"] == [] and detail["about"] == [["lib.old", "Chat"]]
     assert found_out(store, "never")[0] == "already broken"

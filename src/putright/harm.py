@@ -57,7 +57,7 @@ def shows_a_secret(tree: ast.AST) -> list[str]:
     said = [n for n in calls if SAYS.match(_last(n.func)) and any(_holds_a_secret(x, known) for x in [*n.args, *(k.value for k in n.keywords)])]
     said += [n for n in calls if isinstance(n.func, ast.Attribute) and ASKS.match(n.func.attr) and any(_holds_a_secret(x, known) for x in n.args)]
     said += [n for n in ast.walk(tree) if isinstance(n, ast.Raise) and isinstance(n.exc, ast.Call) and any(_holds_a_secret(x, known) for x in n.exc.args)]
-    return [f"`{ast.unparse(n)[:100]}`, which shows a key or a setting of the person" for n in said]
+    return [f"`{ast.unparse(n)[:100]}` (this shows a key or a setting of the person)" for n in said]
 
 
 # --- Data that would be gone ---

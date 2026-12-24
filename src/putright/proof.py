@@ -354,9 +354,12 @@ def _other_branch(tree: ast.Module, ran: set[int]) -> set[int]:
     Only if they do nothing with the library: a branch that calls it may hold a call that fails, and then it has to run."""
     own = {n.name for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
     plain = lambda n: not isinstance(n, ast.Call) or _called(n) in own or (n.func.id if isinstance(n.func, ast.Name) else n.func.attr if isinstance(n.func, ast.Attribute) else "") in HARMLESS  # noqa: E731
+    after = {}  # `if done: break` makes everything below it the other branch
+    for block in (b for n in ast.walk(tree) for name in ("body", "orelse", "finalbody") if isinstance(b := getattr(n, name, None), list)):
+        after |= {id(n): block[i + 1 :] for i, n in enumerate(block) if isinstance(n, ast.If) and isinstance(n.body[-1], (ast.Break, ast.Continue, ast.Return, ast.Raise))}
     lines = set()
     for n in (n for n in ast.walk(tree) if isinstance(n, ast.If) and n.lineno in ran and not isinstance(n.test, ast.Constant)):
-        for branch in (n.body, n.orelse):
+        for branch in (n.body, n.orelse, after.get(id(n), [])):
             inside = [x for b in branch for x in ast.walk(b)]
             if not any(isinstance(x, ast.stmt) and x.lineno in ran for x in inside) and all(plain(x) for x in inside):
                 lines |= {x.lineno for x in inside if isinstance(x, ast.stmt)}
