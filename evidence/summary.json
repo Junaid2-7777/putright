@@ -51,9 +51,9 @@
   },
   {
    "name": "llama_index_broke",
-   "value": "271",
+   "value": "271 of 1,179",
    "file": "evidence/went-back.json",
-   "field": "total.broken_answers",
+   "field": "total.broken_answers, of the lines of data/before-0.10.jsonl, year-2024.jsonl and answers.jsonl",
    "said": [
     "Broken by a later release \\| #,"
    ]
