@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import ast
 import asyncio
+import contextlib
 import re
 import threading
 import time
@@ -158,6 +159,8 @@ class Case:
     gone: list[tuple[str, str]]
     before: Lab
     after: Lab
+    fails: list[str] = field(default_factory=list)  # calls of the old code that the new release refuses although their import works
+    about: list[tuple[str, str]] = field(default_factory=list)  # the imported names (module, name) those calls start from
     log: list[dict] = field(default_factory=list)
     began: float = field(default_factory=time.time)
     watch: Callable[[dict], None] | None = None  # called after every step, so a page can show progress
@@ -444,7 +447,7 @@ def put_in_words(case: Case, output: Repaired | Answered) -> list[str]:
     """Replace the agent's sentences with what the lab can vouch for, and keep of its own only what can be checked. Returns what was left out."""
     read, own = "\n".join([*case.read, output.code]), isinstance(output, Repaired)
     kept, out = explain.sift(output.explanation, read, case.gone, 1 if own else 3)
-    facts = explain.what_changed(case.gone, output.code, case.answer, case.before, case.after)
+    facts = explain.what_changed(case.gone, output.code, case.answer, case.before, case.after, case.fails)
     output.explanation = f"{facts} {kept}".strip() if own or not kept else kept
     if own:
         output.lost, more = explain.sift(output.lost, read, case.gone)
@@ -465,6 +468,11 @@ def briefing(case: Case) -> str:
             parts.append(f"{module}:{name} did not work on {case.before.version} either.")
             continue
         parts.append(f"OLD {module}:{name}{old.get('signature', '')[:500]}\nmethods: {', '.join(old.get('methods', [])[:30])}\n{old['source']}")
+    for module, name in [p for p in case.about if p not in case.gone and p[1]][:3]:  # the import works, and a call on it does not
+        for release, lab in (("OLD", case.before), ("NEW", case.after)):
+            with contextlib.suppress(LabError):
+                now = lab.read(module, name, 2500)
+                parts.append(f"{release} {module}:{name}{now.get('signature', '')[:900]}\nmethods: {', '.join(now.get('methods', [])[:60])}\n{now['source']}")
     places = sorted({m for m, _ in case.gone} | {m.rsplit(".", 1)[0] for m, _ in case.gone if m.count(".") > 2})
     for module in places[:3]:
         try:
@@ -534,7 +542,8 @@ async def _repair(case: Case, model_name: str) -> Outcome:
 async def _brief(case: Case) -> str:
     prompt = (
         f"Library: {case.after.package}. Old release: {case.before.version}. New release: {case.after.version}.\n{parts_of(case.after)}"
-        f"Imports the new release removed: {', '.join(f'{m}:{n}' for m, n in case.gone)}\n\n"
+        f"{'Imports the new release removed: ' + ', '.join(f'{m}:{n}' for m, n in case.gone) if case.gone else 'Every import of the old answer still works.'}\n"
+        f"{'Calls the new release refuses: ' + '; '.join(case.fails) if case.fails else ''}\n"
         f"<question>\n{case.question[:5000]}\n</question>\n\n{needed(case.need)}<old_answer>\n{case.answer[:6000]}\n</old_answer>\n\n"
         f"<facts_from_the_releases>\n{await asyncio.to_thread(briefing, case)}\n</facts_from_the_releases>"
     )

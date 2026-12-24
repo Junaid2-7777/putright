@@ -3,16 +3,28 @@ import only moves the error one line down. Nothing of the answer is run: its cal
 from __future__ import annotations
 
 import ast
+import base64
 import hashlib
 import json
 import re
+import zlib
 from dataclasses import dataclass
 
 from .lab import Lab, LabError
 
-# Runs inside the lab. For each call: "" if its arguments fit, the reason if not, and None for whatever it is not sure of: a function that takes anything, a name made on the fly, a class that fills in its own fields.
+# Runs inside the lab. For each call: "" if the release takes it, the reason if not, and None for whatever it is not sure of: a function that takes anything, a name made on the fly, a class that fills in its own fields.
+# It walks from the imported name, over what each step hands back, to the call: a removed method such as llm.predict() is found in the release itself and stands on no list of ours.
+# A reason that begins with "?" stands on an annotation. The object may be of a subclass that has more, so such a call counts only if the old release took it.
 LOOK = '''
-import contextlib, importlib, inspect, io, json, re, types
+import base64, contextlib, importlib, inspect, io, json, re, types, typing, zlib
+
+PLAIN = ("pydantic", "pydantic_core", "typing", "typing_extensions", "builtins", "abc", "enum")  # their classes find a missing attribute no better than Python does
+
+class Unsure(Exception):
+    pass
+
+def home(thing):
+    return thing.__module__.split(".")[0]
 
 def own_init(thing):
     for base in thing.__mro__:
@@ -52,42 +64,79 @@ def model(thing, n, keys, open_):
         return f"missing a required argument: '{needed[0]}'"
     return ""
 
+def lacks(thing, part, made, sure):
+    """This class, or an object of it, has no such attribute. Nothing is said if the attribute could be made on the fly."""
+    if not inspect.isclass(thing):
+        raise Unsure
+    where = thing.__mro__ if made else (*thing.__mro__, *type(thing).__mro__)
+    settings = getattr(thing, "model_config", None)
+    if any("__getattr__" in b.__dict__ and home(b) not in PLAIN for b in where) or made and isinstance(settings, dict) and str(settings.get("extra")) == "allow":
+        raise Unsure
+    known = thing.model_fields if hasattr(thing, "model_fields") else getattr(thing, "__fields__", {})
+    fields = {**known, **{k: 1 for b in thing.__mro__ for k in b.__dict__.get("__annotations__", {})}}
+    told = "".join(inspect.getsource(b) for b in thing.__mro__ if home(b) not in PLAIN and "[" not in b.__name__)  # pydantic makes Runnable[str, str] on the fly, and Runnable itself comes after it
+    if part in fields or re.search(rf"\\bself\\.{part}\\b|setattr\\(\\s*(?:self|cls)\\b", told):
+        raise Unsure
+    return ("" if sure else "?") + f"'{thing.__name__}' has no '{part}'"
+
+def gives(maker, owner):
+    """(the class of what a function hands back, True if it is surely that very class). Only its annotation is read."""
+    plain = inspect.unwrap(getattr(maker, "__func__", maker))
+    if inspect.iscoroutinefunction(plain) or inspect.isgeneratorfunction(plain) or inspect.isasyncgenfunction(plain):
+        raise Unsure
+    known, hint = inspect.signature(plain), inspect.signature(plain).return_annotation
+    if isinstance(hint, str):
+        if inspect.isclass(owner) and hint.strip("'\\"").split("[")[0] in ("Self", owner.__name__):
+            return owner, True
+        hint = eval(hint, dict(plain.__globals__))
+    first = next(iter(known.parameters.values()), None)
+    if inspect.isclass(owner) and (hint is owner or getattr(hint, "__name__", getattr(hint, "_name", "")) == "Self" or isinstance(hint, typing.TypeVar) and first is not None and hint.__name__ in str(first.annotation)):
+        return owner, True
+    hint = typing.get_origin(hint) or hint
+    if not inspect.isclass(hint) or hint in (typing.Any, object, inspect.Signature.empty) or isinstance(hint, typing.TypeVar):
+        raise Unsure
+    return hint, False
+
 def refusal(call):
+    """Walk from the imported name to the call that is asked about. made: thing is a class, and what the code holds is an object of it."""
     thing = importlib.import_module(call["module"])
-    thing = getattr(thing, call["name"]) if call["name"] else thing
-    if call["made"]:
-        maker = getattr(thing, call["made"], None) if call["made"] != "()" else None
-        if not inspect.isclass(thing):
-            return
-        if maker is not None:
-            gives = inspect.signature(maker).return_annotation
-            gives = gives.__name__ if inspect.isclass(gives) else str(gives)
-            if gives.split("[")[0].split(".")[-1].strip("'") not in ("Self", thing.__name__):
-                return
-    me = 0
-    for i, part in enumerate(call["path"]):
-        raw = inspect.getattr_static(thing, part, None)
-        if raw is None and not hasattr(thing, part):
-            if not inspect.isclass(thing) or any("__getattr__" in b.__dict__ for b in (*thing.__mro__, *type(thing).__mro__) if b is not object):
-                return
-            fields = {**(getattr(thing, "model_fields", None) or getattr(thing, "__fields__", None) or {}), **{k: 1 for b in thing.__mro__ for k in b.__dict__.get("__annotations__", {})}}
-            told = "".join(inspect.getsource(b) for b in thing.__mro__ if b.__module__ != "builtins")
-            return None if part in fields or re.search(rf"\\bself\\.{part}\\b|setattr\\(", told) else f"'{thing.__name__}' has no '{part}'"
-        if isinstance(raw, property) or (call["made"] and i) or (call["made"] and not callable(getattr(thing, part, None))):
-            return
-        bound = isinstance(raw, (types.FunctionType, types.MethodDescriptorType, types.WrapperDescriptorType))  # the last two are methods of dict, list and str
-        if call["made"] and not bound and not isinstance(raw, (staticmethod, classmethod, types.ClassMethodDescriptorType)):
-            return
-        me = 1 if call["made"] and bound else 0
-        thing = getattr(thing, part)
-    n, keys, open_ = call["n"], call["keys"], call["open"]
-    if inspect.isclass(thing):
-        if (first := own_init(thing)) is not None:
-            return bind(inspect.signature(first), n + 1, keys, open_)
-        if hasattr(thing, "model_fields") or hasattr(thing, "__fields__"):
-            return model(thing, n, keys, open_)
-    if callable(thing):
-        return bind(inspect.signature(thing), n + me, keys, open_)
+    thing, owner, made, sure, me = getattr(thing, call["name"]) if call["name"] else thing, None, False, True, 0
+    *way, (n, keys, open_) = call["steps"]
+    for i, step in enumerate(way):
+        if isinstance(step, str):
+            raw = inspect.getattr_static(thing, step, None)
+            if raw is None and (made or not hasattr(thing, step)):
+                if any(isinstance(later, list) for later in way[i:]):
+                    raise Unsure  # an earlier call in this chain fails, and it is asked about by itself
+                return lacks(thing, step, made, sure)
+            if isinstance(raw, property):
+                if not made:
+                    raise Unsure
+                (thing, _), sure = gives(raw.fget, thing), False
+                continue
+            bound = isinstance(raw, (types.FunctionType, types.MethodDescriptorType, types.WrapperDescriptorType))  # the last two are methods of dict, list and str
+            if made and not bound and not isinstance(raw, (staticmethod, classmethod, types.ClassMethodDescriptorType)):
+                raise Unsure
+            thing, owner, made, me = getattr(thing, step), thing, False, int(made and bound)
+        elif made or not inspect.isclass(thing):
+            thing, exact = gives(next(b.__dict__["__call__"] for b in thing.__mro__ if "__call__" in b.__dict__) if made else thing, thing if made else owner)
+            made, sure, me = True, sure and exact, 0
+        else:
+            made, sure = True, sure and not any("__new__" in b.__dict__ and home(b) not in PLAIN for b in thing.__mro__)
+    if made:
+        maker = next((b.__dict__["__call__"] for b in thing.__mro__ if "__call__" in b.__dict__), None)
+        if maker is None:
+            return ("" if sure else "?") + f"'{thing.__name__}' objects cannot be called"
+        no = bind(inspect.signature(maker), n + 1, keys, open_)
+    elif inspect.isclass(thing) and (first := own_init(thing)) is not None:
+        no = bind(inspect.signature(first), n + 1, keys, open_)
+    elif inspect.isclass(thing) and (hasattr(thing, "model_fields") or hasattr(thing, "__fields__")):
+        no = model(thing, n, keys, open_)
+    elif callable(thing):
+        no = bind(inspect.signature(thing), n + me, keys, open_)
+    else:
+        raise Unsure
+    return no if sure or not no else "?" + no
 
 out = []
 for call in CALLS:
@@ -96,73 +145,80 @@ for call in CALLS:
             out.append(refusal(call))
         except Exception:
             out.append(None)
-print(json.dumps([o and o[:110] for o in out]))
+print(base64.b64encode(zlib.compress(json.dumps([o and o[:110] for o in out]).encode())).decode())
 '''
-AT_ONCE = 40  # the lab keeps the last 6,000 characters of what was printed
+AT_ONCE = 250  # one container for so many. The lab keeps the last 6,000 characters of what was printed, so the reply is packed
 KIND = f"signature-{hashlib.sha256(LOOK.encode()).hexdigest()[:8]}"  # a verdict of an older version of this check is not used again
 
 
 def calls(code: str, roots: tuple[str, ...]) -> list[dict]:
-    """Every call that surely reaches the library: a name imported from it, a method of such a name, or a method of an object that was just made from one."""
-    tree, names, made = ast.parse(code), {}, {}
+    """Every call that surely reaches the library: on a name imported from it, or on what such a call handed back, over any number of steps.
+    steps leads from the imported name to the call: "attribute", or [positional arguments, keywords, more are added at run time]. The last one is the call itself."""
+    tree, names = ast.parse(code), {}
     ours = lambda module: module.split(".")[0] in {r.split(".")[0] for r in roots}  # noqa: E731
     for node in ast.walk(tree):
         if isinstance(node, ast.ImportFrom) and node.module and not node.level and ours(node.module):
-            names |= {a.asname or a.name: (node.module, a.name) for a in node.names if a.name != "*"}
+            names |= {a.asname or a.name: (node.module, a.name, []) for a in node.names if a.name != "*"}
         elif isinstance(node, ast.Import):
-            names |= {a.asname: (a.name, "") for a in node.names if a.asname and ours(a.name)}
+            names |= {a.asname: (a.name, "", []) for a in node.names if a.asname and ours(a.name)}
     # A name that the code itself defines, or gives a second meaning, is not surely the library's.
-    kept = [n for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)]
+    kept = [n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)]
     other = {n.name for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.ExceptHandler, ast.MatchAs, ast.MatchStar))} | {a.arg for a in ast.walk(tree) if isinstance(a, ast.arg)}
     for node in ast.walk(tree):  # the same name, imported from somewhere else
         if isinstance(node, ast.Import) or (isinstance(node, ast.ImportFrom) and (node.level or not ours(node.module or ""))):
             other |= {a.asname or a.name.split(".")[0] for a in node.names if isinstance(node, ast.ImportFrom) or not ours(a.name)}
-    names = {k: v for k, v in names.items() if k not in other | {n.id for n in kept}}
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name) and isinstance(node.value, ast.Call):
-            base, path = _reach(node.value.func)
-            if base in names and names[base][1] and len(path) < 2 and node.targets[0].id not in other and sum(n.id == node.targets[0].id for n in kept) == 1:
-                made[node.targets[0].id] = (*names[base], path[0] if path else "()")
+    names = {k: v for k, v in names.items() if k not in other | set(kept)}
+    for node in sorted((n for n in ast.walk(tree) if isinstance(n, (ast.Assign, ast.AnnAssign)) and isinstance(n.value, (ast.Call, ast.Attribute))), key=lambda n: n.lineno):
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+        base, steps = _way(node.value)
+        if len(targets) == 1 and isinstance(t := targets[0], ast.Name) and base in names and t.id not in other and kept.count(t.id) == 1:
+            names[t.id] = (*names[base][:2], [*names[base][2], *steps])
     put = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Store)}
     asks = lambda n: {x.id for x in ast.walk(n) if isinstance(x, ast.Name)} & {"hasattr", "TypeError", "AttributeError"}  # noqa: E731
     guarded = [n for n in ast.walk(tree) if (isinstance(n, (ast.If, ast.IfExp)) and asks(n.test)) or (isinstance(n, ast.Try) and any(h.type and asks(h.type) for h in n.handlers))]
     careful = {id(x) for n in guarded for x in ast.walk(n)}
     found = []
     for node in sorted((n for n in ast.walk(tree) if isinstance(n, ast.Call)), key=lambda n: (n.lineno, n.col_offset, n.end_lineno, n.end_col_offset)):
-        base, path = _reach(node.func)
-        if id(node) in careful or put & set(path):
+        base, steps = _way(node)
+        if base not in names or id(node) in careful or put & {s for s in steps if isinstance(s, str)}:
             continue  # the code asks first whether this works, or it put the attribute there itself
         if any(isinstance(x, ast.Constant) and x.value is Ellipsis for x in (*node.args, *(k.value for k in node.keywords))):
             continue  # "OpenAI(...)" leaves the arguments to the reader
-        origin = (*names[base], "") if base in names else made.get(base) if path else None
-        if origin:
-            module, name, how = origin
-            found.append({"module": module, "name": name, "made": how, "path": path, "n": sum(not isinstance(a, ast.Starred) for a in node.args), "keys": sorted({k.arg for k in node.keywords if k.arg}),
-                          "open": any(isinstance(a, ast.Starred) for a in node.args) or any(not k.arg for k in node.keywords), "said": ".".join((base, *path)), "line": node.lineno})  # fmt: skip
+        module, name, before = names[base]
+        said = base + "".join(f".{s}" if isinstance(s, str) else "()" for s in steps[:-1])
+        found.append({"module": module, "name": name, "steps": [*before, *steps], "said": said, "line": node.end_lineno if "()" in said else node.lineno})
     return found
 
 
-def _reach(at: ast.expr) -> tuple[str, list[str]]:
-    path: list[str] = []
-    while isinstance(at, ast.Attribute):
-        path.insert(0, at.attr)
-        at = at.value
-    return (at.id if isinstance(at, ast.Name) else ""), path
+def _way(at: ast.expr) -> tuple[str, list]:
+    """store.as_retriever(k=2).invoke is ("store", ["as_retriever", [0, ["k"], False], "invoke"]). The name is "" if it starts from something else."""
+    steps: list = []
+    while isinstance(at, (ast.Attribute, ast.Call)):
+        if isinstance(at, ast.Attribute):
+            steps.insert(0, at.attr)
+            at = at.value
+        else:
+            steps.insert(0, [sum(not isinstance(a, ast.Starred) for a in at.args), sorted({k.arg for k in at.keywords if k.arg}), any(isinstance(a, ast.Starred) for a in at.args) or any(not k.arg for k in at.keywords)])
+            at = at.func
+    return (at.id if isinstance(at, ast.Name) else ""), steps
 
 
 def verdicts(found: list[dict], lab: Lab) -> list[str | None]:
-    """What the release says to each call: "" where the arguments fit, a reason where they do not, None where it cannot be asked. Each kind of call is looked up once and kept."""
-    asked = [{k: c[k] for k in ("module", "name", "made", "path", "n", "keys", "open")} for c in found]
-    keys = [json.dumps(a, sort_keys=True) for a in asked]
+    """What the release says to each call: "" where it takes it, a reason where it does not, None where it cannot be asked. Each kind of call is looked up once and kept."""
+    keys = [json.dumps({k: c[k] for k in ("module", "name", "steps")}, sort_keys=True) for c in found]
     said = lab.kept_answers(KIND, keys)
     left = [k for k in dict.fromkeys(keys) if k not in said]
-    for i in range(0, len(left), AT_ONCE):
-        part = left[i : i + AT_ONCE]
+    parts = [left[i : i + AT_ONCE] for i in range(0, len(left), AT_ONCE)]
+    while parts:
+        part = parts.pop()
         try:
             out = lab.run(f"CALLS = {[json.loads(k) for k in part]!r}\n{LOOK}")
-            answers = json.loads(out["printed"].strip().splitlines()[-1])
-        except (LabError, ValueError, IndexError):  # not kept: the next one may be luckier
-            said |= dict.fromkeys(part)
+            answers = json.loads(zlib.decompress(base64.b64decode(out["printed"].strip().splitlines()[-1])))
+        except (LabError, ValueError, IndexError, zlib.error):  # too much at once, or one of them stopped the lab
+            if len(part) > 20:
+                parts += [part[: len(part) // 2], part[len(part) // 2 :]]
+            else:  # not kept: the next one may be luckier
+                said |= dict.fromkeys(part)
             continue
         lab.keep_answers(KIND, new := dict(zip(part, answers, strict=True)))
         said |= new
@@ -171,28 +227,44 @@ def verdicts(found: list[dict], lab: Lab) -> list[str | None]:
 
 @dataclass(frozen=True)
 class Compared:
-    fit: int  # calls whose arguments the new release takes
+    fit: int  # calls the new release takes
     broke: list[str]  # calls that the old release took and the new one refuses. Moving an import does not mend these
     never: list[str]  # calls that both refuse. The answer was wrong there before this release
+    unread: tuple[str, ...] = ()  # calls nobody could compare: their type is only known when the code runs
+    about: tuple[tuple[str, str], ...] = ()  # the imported names (module, name) that the refused calls start from
+
+    @property
+    def fails(self) -> list[str]:
+        return [*self.broke, *self.never]
 
 
 def compare(old: str, new: str, before: Lab, after: Lab) -> Compared:
     """old is the answer's code, new is the same code with its imports moved."""
     was, now = calls(old, before.roots), calls(new, after.roots)
     against = verdicts(now, after)
+    fit, unread = against.count(""), [c["said"] for c, no in zip(now, against, strict=True) if no is None]
     if not any(against):
-        return Compared(against.count(""), [], [])
+        return Compared(fit, [], [], tuple(dict.fromkeys(unread)))
     # Only imports differ, so the same call stands at the same place in both. If it does not, the old release is not asked and nothing is said of it.
     same = [c["said"] for c in was] == [c["said"] for c in now]
     already = verdicts(was, before) if same else [None] * len(now)
-    told = [(worded(c, no), bool(then)) for c, no, then in zip(now, against, already, strict=True) if no]
-    return Compared(against.count(""), [t for t, before_too in told if not before_too], [t for t, before_too in told if before_too])
+    broke, never, about = [], [], []
+    for c, no, then in zip(now, against, already, strict=True):
+        if no and (then == "" or not no.startswith("?")):
+            (never if then else broke).append(worded(c, no))
+            about.append((c["module"], c["name"]))
+        elif no:
+            unread.append(c["said"])
+    return Compared(fit, broke, never, tuple(dict.fromkeys(unread)), tuple(dict.fromkeys(about)))
 
 
 def worded(call: dict, why: str) -> str:
+    why = why.removeprefix("?")
     at, name = f"`{call['said']}()` on line {call['line']}", re.search(r"'([^']*)'[^']*$", why)
     if lacks := re.fullmatch(r"'(.+)' has no '(.+)'", why):
         return f"{at}: `{lacks[1]}` has no `{lacks[2]}`"
+    if "cannot be called" in why:
+        return f"{at}: a `{name[1]}` object cannot be called"
     if why.startswith("missing") and name and name[1] == "self":
         return f"{at} is called on the class, and it needs an object"
     if why.startswith("missing") and name:

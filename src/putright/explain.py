@@ -82,8 +82,14 @@ def _by_module(pairs: Pairs) -> dict[str, list[str]]:
     return found
 
 
-def what_changed(gone: Pairs, code: str, old: str, before: Lab, after: Lab) -> str:
-    """One or two sentences: which name is gone since which release, and what the code uses now. Both were tried in the lab."""
+def refusals(fails: list[str], version: str, most: int = 2) -> list[str]:
+    """What the release refuses in the old code, as sentences: "On 1.0.0, `llm.predict()` fails: `ChatOpenAI` has no `predict`." The line is left out: an answer may hold several pieces of code."""
+    plain = list(dict.fromkeys(re.sub(r" on line \d+(:?)", lambda m: " fails:" if m[1] else "", f, count=1) for f in fails))
+    return [f"On {version}, {f}." for f in plain[:most]]
+
+
+def what_changed(gone: Pairs, code: str, old: str, before: Lab, after: Lab, fails: list[str] = ()) -> str:
+    """A few short sentences: which name is gone since which release, which call fails, and what the code uses now. All of it was tried in the lab."""
     try:
         worked = {p for p, v in before.probe(gone).items() if v == "ok"} if gone else set()
     except LabError:
@@ -94,10 +100,11 @@ def what_changed(gone: Pairs, code: str, old: str, before: Lab, after: Lab) -> s
             what = f"{listed(n for n in names if n)} from `{module}`" if any(names) else f"`{module}`"
             many = len([n for n in names if n]) > 1
             said.append(f"{what} {'work' if many else 'works'} on {before.version} and no longer on {after.version}." if since else f"{what} {'do' if many else 'does'} not work on {after.version}.")
+    said += refusals(list(fails), after.version)
     new = [p for p in imports(code, after.roots) if p not in set(answer_imports(old, after.roots)) and p[1]]
     if new:
         places = [f"{listed(names)} from `{module}`" for module, names in list(_by_module(new).items())[:2]]
-        said.append(f"{'The new' if gone else 'This'} code uses {' and '.join(places)}.")
+        said.append(f"{'The new' if gone or fails else 'This'} code uses {' and '.join(places)}.")
     return " ".join(said)
 
 
