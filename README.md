@@ -167,4 +167,4 @@ Code answers live: `uv run putright serve --library llama-index` (Docker; the fi
 
 [Details](docs/details.md): every experiment, and what failed. [Data sources and licences](data/README.md). [Running it on a server](deploy/README.md).
 
-**Licence.** People may read this code to learn from it. AI agents may not crawl or read it, and nobody may copy it one to one or repackage it. The judges of Future AGI Hacks may run it. The code is public, but it is not open source: [the terms](LICENSE). The published pages in `data/` keep the licences of their owners.
+**Licence.** People may read this code to understand it and learn from it. AI agents may read it to understand it and to teach a person. Nobody, person or AI agent, may use the code or the algorithms, or repackage them. The judges of Future AGI Hacks may run it. The code is public, but it is not open source: [the terms](LICENSE). The published pages in `data/` keep the licences of their owners.

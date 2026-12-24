@@ -1,6 +1,6 @@
 # Details
 
-What each part does, how we tested it, and what did not work. Numbers name their file in [`evidence/`](../evidence/). A few were only read off a run and have no file; those rows say so. Commit numbers here and in the evidence come from our working history, which was condensed into the ten commits of this repository.
+What each part does, how we tested it, and what did not work. Numbers name their file in [`evidence/`](../evidence/). A few were only read off a run and have no file; those rows say so. Commit numbers here and in the evidence come from our working history, which was condensed into the first ten commits of this repository.
 
 ## The problem in numbers
 

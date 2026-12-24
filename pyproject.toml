@@ -3,7 +3,7 @@ name = "putright"
 version = "0.1.0"
 description = "Re-tests what a support bot already told people, and puts right what a new release broke."
 requires-python = ">=3.12,<3.13"
-license = "LicenseRef-Putright-Source-Available-1.0"
+license = "LicenseRef-Putright-Source-Available-1.1"
 license-files = ["LICENSE"]
 dependencies = [
   "packaging>=24",
