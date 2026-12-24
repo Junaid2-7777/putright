@@ -23,9 +23,11 @@ APPROVED = f"{COMPARED}, {READ}, and a person approved this message."  # a corre
 AMOUNTS = "A program compared every amount in this answer with these lines."  # an old answer held against lines that were only written anew
 SENT = "A person approved this message."  # an answer taken back holds nothing that a program could compare
 LOOK = "You can look for yourself: "
+ASK, ASK_INSTEAD = "Ask a person: ", "Please ask a person instead: "  # with the contact that service.json gives. Without one nobody is promised a person
 NOW = "This is what the page says about that now"
 NOT_ANY_MORE = "Please do not rely on "
 NOTES = ("What changed: ", "What was wrong: ", "What differs: ", "What is different: ")
+OURS = ("A program compared every ", "Only this part of the answer was checked: ", "A person approved this message.", "A person wrote this answer", LOOK, ASK, ASK_INSTEAD)  # the sentences below an answer
 # How a correction begins, today and in the letters of older versions. The old answer stands between the two quotation marks, and holds none itself.
 TOLD = re.compile(r'On \d{1,2} \w+ \d{4} (?:I|we) (?:told|answered) you\b[^"\n]*: "([^"\n]*)" ?')
 MOST_WORDS, LONG_LINE = 40, 18  # of an old answer in a letter, and of a line of the page before the rest of its row is left out
@@ -123,6 +125,11 @@ def _look(lines: list[dict], pages: Pages | None) -> list[str]:
     return [f"{LOOK}{' and '.join(where)}"] if where else []
 
 
+def _ask(pages: Pages | None, instead: bool = False) -> list[str]:
+    """How a person is reached. Whoever loses an answer needs that most."""
+    return [f"{ASK_INSTEAD if instead else ASK}{pages.contact}"] if pages and pages.contact else []
+
+
 def _more(checked: str, left_out: int) -> str:
     return checked.replace("with these lines", f"with these lines and {left_out} more", 1) if left_out else checked
 
@@ -132,7 +139,7 @@ def told(answer: str, lines: list[dict], on: str, part: str = "", checked: str =
     shown, more, look = _page(part or answer, lines, on, question, pages)
     if part:
         checked = f'Only this part of the answer was checked: "{brief(part)}" A program compared every amount in it with these lines. That says nothing about the rest.'
-    return "\n\n".join([answer, *shown, *look, _more(checked, more)])
+    return "\n\n".join([answer, *shown, *look, _more(checked, more), *_ask(pages)])
 
 
 def _then(answered: str, old: str, part: str, earlier: str) -> str:
@@ -140,7 +147,7 @@ def _then(answered: str, old: str, part: str, earlier: str) -> str:
     if not (part or old):
         return f"On {answered} I gave you an answer."
     again = earlier in ("told", "both")
-    how = ("answered you, and my later correction said" if again else "told you") + (", among other things" if part else "")
+    how = ("answered you. My correction said" if again else "told you") + (", in part" if part else "")
     return f'On {answered} I {how}: "{brief(part or old)}"'
 
 
@@ -164,10 +171,10 @@ def corrected(said: Said, old_lines: list[dict], answered: str, on: str, was_wro
     elif silent:  # a page that falls silent does not make an answer wrong
         verdict, label = "The page no longer says that, and I am sorry.", "What changed: "
     else:
-        verdict, label = f"That is out of date{' as well' if earlier == 'told' else ''}, and I am sorry.", "What changed: "
+        verdict, label = "That is out of date, and I am sorry.", "What changed: "
     shown, more, look = _page(answer, said.lines, on, question, pages)
     end = _more(APPROVED, more) + (" Another page may still give the figure." if silent and old_lines and not was_wrong else "")
-    return "\n\n".join([f"{_then(answered, old, part, earlier)} {verdict}", answer, *([f"{label}{note}"] if note else []), *shown, *look, end])
+    return "\n\n".join([f"{_then(answered, old, part, earlier)} {verdict}", answer, *([f"{label}{note}"] if note else []), *shown, *look, end, *_ask(pages)])
 
 
 def withdrawn(old: str, lines: list[dict], answered: str, on: str, was_wrong: bool = False, earlier: str = "", part: bool = False, then: str = "", pages: Pages | None = None, question: str = "") -> str:
@@ -181,12 +188,13 @@ def withdrawn(old: str, lines: list[dict], answered: str, on: str, was_wrong: bo
     else:
         gone = f"The pages I have of {on} do not say so" if earlier in ("quiet", "both") else f"The page {f'of {then}' if then else 'once'} said so. The pages I have of {on} no longer do"
         said = [f"{begin} I can no longer stand behind that, and I am sorry. {rely}", f"{gone}, and they do not say what holds now."]
-    return "\n\n".join([*said, *_look(lines, pages), SENT])
+    return "\n\n".join([*said, *_look(lines, pages), SENT, *_ask(pages, instead=True)])
 
 
 def answer_in(body: str) -> str:
     """The answer inside a stored message, without the lines and the frame around it. Of an answer taken back it is the old one, which is all the person has."""
     parts = re.split(r"\n\nThe page, as (?:it stood|published) on ", body)[0].split("\n\n")
+    parts = [p for i, p in enumerate(parts) if i == 0 or not p.startswith(OURS)]  # a letter that quotes no page ends in them as well
     if begins := TOLD.match(parts[0]):
         return begins[1] if NOT_ANY_MORE in parts[0] else "\n\n".join(p for p in parts[1:] if not p.startswith(NOTES))
     # Older letters. They are in the ledgers people have

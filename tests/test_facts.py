@@ -166,8 +166,8 @@ def test_a_second_correction_does_not_blame_the_first_answer():
     lines = [{"page": "Limits", "under": "Limits", "text": ROW}]
     said = facts.Said(facts.Stated(answer="The limit is 200 per 6 hours.", because=[1], changed="It was 40 per hour."), lines, None, [], 1, 1)
     told_before = facts.corrected(said, lines, "1 May 2025", "1 June 2025", earlier="told", old="The limit is 40 per hour.")
-    assert told_before.startswith('On 1 May 2025 I answered you, and my later correction said: "The limit is 40 per hour." That is out of date as well, and I am sorry.')
-    assert 'my later correction said: "Old." I can no longer stand behind that' in facts.withdrawn("Old.", lines, "1 May 2025", "1 June 2025", earlier="told")
+    assert told_before.startswith('On 1 May 2025 I answered you. My correction said: "The limit is 40 per hour." That is out of date, and I am sorry.')
+    assert 'My correction said: "Old." I can no longer stand behind that' in facts.withdrawn("Old.", lines, "1 May 2025", "1 June 2025", earlier="told")
 
 
 def test_an_answer_taken_back_names_the_day_of_the_page_that_bore_it():
@@ -457,8 +457,8 @@ def test_a_message_only_speaks_of_what_the_person_received(monkeypatch, pages):
         script(monkeypatch, ("search", {"words": "free pulls"}), ("cannot_say", {"off_topic": False, "reason": "Gone."}))
         return asyncio.run(facts.correct(row, {"lines": gone}, gone, pages[1], "1 May 2025", "1 June 2025", last_told=told))["message"]
 
-    assert "later correction" not in fix("") and 'told you: "The Free plan allows 9 pulls' in fix(""), "nothing had reached them, so they still hold the first answer"
-    assert 'my later correction said: "The Free plan allows 20 pulls' in fix("On 1 May 2025 I gave you an answer that is out of date.\n\nThe Free plan allows 20 pulls per hour.\n\nThe page, as it stood on 1 May 2025, says:\n\n> x")
+    assert "My correction" not in fix("") and 'told you: "The Free plan allows 9 pulls' in fix(""), "nothing had reached them, so they still hold the first answer"
+    assert 'My correction said: "The Free plan allows 20 pulls' in fix("On 1 May 2025 I gave you an answer that is out of date.\n\nThe Free plan allows 20 pulls per hour.\n\nThe page, as it stood on 1 May 2025, says:\n\n> x")
     said = facts.Said(facts.Stated(answer="It is 40.", because=[1], changed=""), gone, None, [], 1, 1)
     assert "out of date" not in facts.corrected(said, [], "1 May 2025", "1 June 2025"), "without a line that is gone, nobody may say that the page changed"
 

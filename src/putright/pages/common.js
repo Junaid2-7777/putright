@@ -87,12 +87,14 @@ function names(list, cls, most = 6) {
 function fact(list, label, ...values) {
   const value = el('dd'); value.append(...values); list.append(el('dt', '', label), value)
 }
-// Only the sentence on where to look gets links. This program wrote it, below the lines of the page. Old answers and lines of a page are other people's text.
+// Only the sentences on where to look and whom to ask get links. This program wrote them, below everything else. Old answers and lines of a page are other people's text.
 function linked(box) {
-  const own = 'You can look for yourself: ', last = [...box.children].findLast(p => p.tagName === 'P' && p.textContent.startsWith(own))
-  if (!last) return box
-  const parts = last.textContent.slice(own.length).split(/(https?:\/\/\S+)/)
-  last.replaceChildren(own, ...parts.map((part, i) => { if (i % 2 === 0) return part; const a = el('a', '', part); a.href = part; a.rel = 'noreferrer'; a.target = '_blank'; return a }))
+  for (const own of ['You can look for yourself: ', 'Ask a person: ', 'Please ask a person instead: ']) {
+    const last = [...box.children].findLast(p => p.tagName === 'P' && p.textContent.startsWith(own))
+    if (!last) continue
+    const parts = last.textContent.slice(own.length).split(/(https?:\/\/\S+)/)
+    last.replaceChildren(own, ...parts.map((part, i) => { if (i % 2 === 0) return part; const a = el('a', '', part); a.href = part; a.rel = 'noreferrer'; a.target = '_blank'; return a }))
+  }
   return box
 }
 // The correction as the person receives it. The desk shows the same thing before it is sent. Yellow paper goes to a person, white stays here.

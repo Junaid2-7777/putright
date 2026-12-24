@@ -92,7 +92,7 @@ def test_only_the_part_that_broke_is_corrected(monkeypatch, two):
     model(monkeypatch, {"said": "too big for the 3 MiB limit", "against": [0]})
     row = asyncio.run(facts.correct(answer, check, old, two[1], "1 May 2025", "1 January 2026"))
     assert seen == {"old": "too big for the **3 MiB limit**", "only_part": True} and row["proof"]["part"] == "too big for the **3 MiB limit**"
-    assert 'I told you, among other things: "too big for the 3 MiB limit" That is out of date, and I am sorry.' in row["message"] and "source maps" not in row["message"] and "a.example" not in row["message"]
+    assert 'I told you, in part: "too big for the 3 MiB limit" That is out of date, and I am sorry.' in row["message"] and "source maps" not in row["message"] and "a.example" not in row["message"]
     json.dumps(row)
 
 

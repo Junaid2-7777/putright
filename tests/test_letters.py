@@ -1,5 +1,6 @@
 """What a letter to a customer may claim, and how short it is."""
 import asyncio
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -95,10 +96,32 @@ def test_a_letter_says_only_what_is_known():
     assert "That is out of date, and I am sorry." in say["out of date"] and "The page no longer says that, and I am sorry." in say["silent page"] and "Another page may still give the figure." in say["silent page"]
     assert "That was wrong, and I am sorry." in say["wrong"] and "does not match the page, and" in say["older than the pages"] and "wrong" not in say["older than the pages"]
     assert "not good enough" in say["a person says so"] and "out of date" not in say["a person says so"], "without a line that is gone nobody says that the page changed"
-    assert "among other things" in say["one part"] and "sorry" not in say["figures stand"]
-    assert "my later correction said" in say["corrected before"] and "as well" in say["corrected before"]
-    assert "later correction" not in say["corrected quietly"] and "What changed" not in say["corrected quietly"], "nobody told them about that one"
+    assert "told you, in part" in say["one part"] and "sorry" not in say["figures stand"]
+    assert "My correction said" in say["corrected before"]
+    assert "My correction" not in say["corrected quietly"] and "What changed" not in say["corrected quietly"], "nobody told them about that one"
     assert "The page of 21 January 2025 said so." in say["taken back"] and "does not match the page" in say["taken back, wrong"] and "A person has read it since" in say["taken back, by a person"]
+
+
+@pytest.mark.parametrize("shape", SHAPES)
+def test_every_letter_says_how_to_reach_a_person_if_there_is_one(monkeypatch, shape):
+    end = SHAPES[shape]().split("\n\n")[-1]
+    assert end == ("Please ask a person instead: " if shape.startswith("taken back") else "Ask a person: ") + "https://service.example/support"
+    monkeypatch.setitem(globals(), "HERE", replace(HERE, contact=""))
+    assert "ask a person" not in SHAPES[shape]().lower(), "nobody is promised a person who is not there"
+
+
+def test_the_contact_of_the_service_reaches_the_letters_of_the_agent(monkeypatch, pages):  # noqa: F811
+    here = replace(pages[1], contact="write to help@service.example")
+    assert mend(monkeypatch, here)["message"].endswith("\n\nAsk a person: write to help@service.example")
+    script(monkeypatch, ("search", {"words": "free pulls"}), ("cannot_say", {"off_topic": False, "reason": "Gone."}))
+    row = asyncio.run(facts.correct({"question": "How many pulls are free?", "body": FREE["answer"]}, {"lines": GONE}, GONE, here, "1 May 2025", "1 June 2025"))
+    assert row["status"] == "taken back" and row["message"].endswith("\n\nPlease ask a person instead: write to help@service.example")
+
+
+def test_a_letter_without_a_line_of_the_page_can_be_read_back_too():
+    """A person at the desk may write an answer that no line bears out."""
+    text = letters.told("Ask your account manager for a quote.\n\nIt takes two days.", [], DAYS[1], checked="A person wrote this answer. No program has checked it.", pages=HERE)
+    assert "The page" not in text and "A person wrote this answer. No program has checked it." in text and letters.answer_in(text) == "Ask your account manager for a quote.\n\nIt takes two days."
 
 
 def test_the_lines_that_decide_come_first_and_the_others_are_counted():
