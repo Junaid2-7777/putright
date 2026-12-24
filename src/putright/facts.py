@@ -45,6 +45,7 @@ from .fact_gate import (
 from .pages import Pages, Statement
 from .review import _ask
 from .settings import NoKey, model
+from .steered import steered
 from .tracing import span
 
 RULES = """You answer questions about limits, prices and rules of one service, from its own published pages and from nothing else.
@@ -218,8 +219,8 @@ def objections(case: Asked, out: Stated) -> tuple[list[str], list[str]]:
     if kind := another_kind(case.question, given, names):
         wrong.append(f'they ask about "{kind}", and none of the statements speaks of old plans. What holds today need not hold for theirs. Find a statement that does, or return CannotSay')
     corrects = bool(case.old) and not out.still_true
-    if not out.still_true:  # an old answer that still holds is not written anew for its style
-        wrong += unreadable(out.answer)
+    if not out.still_true:  # an old answer that still holds is not written anew for its style, and nobody was steered by this question into writing it
+        wrong += unreadable(out.answer) + steered(out.answer, given, [str(x) for x in every], _ours())
     if corrects and case.before and (known := called_new(out.answer, case.before)):
         wrong.append(f'"{known}" is called new, and the page said so before it changed. Say it without "now"')
     wrong += loose(out.answer, given, case.question, names) or too_early(out.answer, list(every), case.pages.day, case.question, names)
@@ -237,6 +238,11 @@ def changed_by_code(case: Asked, out: Stated) -> str:
     return what_changed(case.old, then, out.answer, [str(every[i]) for i in out.because], case.question, case.pages.names, [str(x) for x in case.before.statements()] if case.before else [], [str(x) for x in every])
 
 
+def _ours() -> tuple[str, ...]:
+    """What the models are told. Nobody outside reads a part of it."""
+    return RULES, AGAIN, WRONG, DOUBTED, PART, MARKING
+
+
 def unreadable(text: str) -> list[str]:
     """Words that mean nothing to a customer."""
     out = [f'"{ours[0]}" {NOT_THEIRS}'] if (ours := OUR_WORDS.search(text)) else []
@@ -248,7 +254,7 @@ def _slips(case: Asked, out: Stated, given: list[str]) -> list[str]:
         return ["`changed` is empty"]
     names, before = case.pages.names, [str(Statement("", x["under"], x["text"])) for x in case.old_lines]
     said = NOT_ANY_MORE.sub(lambda m: " instead of " if m[0][0] == "," else " ", out.changed)
-    slips = [f"in `changed`, {w}" for w in [*loose(said, [*given, *before, case.old], f"{case.question}\n{out.answer}", names), *unreadable(out.changed)]]
+    slips = [f"in `changed`, {w}" for w in [*loose(said, [*given, *before, case.old], f"{case.question}\n{out.answer}", names), *unreadable(out.changed), *steered(out.changed, [*given, *before], [str(x) for x in case.pages.statements()], _ours())]]
     if SAME_AS_BEFORE.search(out.changed) and bears(case.old, given, case.question, names):
         slips.append("`changed` says itself that the amount is the same, and the statements bear out the old answer. If nothing is different for this person, set still_true to true and repeat the old answer word for word. If something is, say only that")
     if case.before and (known := no_news(out.changed, case.before) or called_new(out.changed, case.before)):
