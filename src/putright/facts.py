@@ -59,6 +59,7 @@ from .letters import (
     told,
     withdrawn,
 )
+from .outbox import clean
 from .pages import Pages, Statement, carried, folder_of
 from .review import _ask
 from .settings import NoKey, model
@@ -627,13 +628,16 @@ def with_copies(pages: Pages, published: str) -> str:
 
 async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on: str, published: str, watch=None, note: str = "", last_told: str = "", before: Pages | None = None, lessons: tuple[str, ...] = ()) -> dict:
     """The repair of one stored answer, in the form the ledger keeps. last_told: the last correction of it that reached the person. before: the pages it was right on."""
-    earlier = ("told" if last_told == answer["body"] else "both") if last_told else "quiet" if answer.get("original_body") else ""
-    old, was_wrong = answer_in(answer["body"]) or answer.get("original_body") or "", check.get("standing") == "already broken"
-    received = answer_in(last_told) if last_told else answer["original_body"] if earlier == "quiet" else ""
+    in_letter = lambda text: clean(text, "", True, answer.get("answered") or "")  # noqa: E731  a person may have written above it, or changed how it begins
+    old = (in_letter if answer.get("original_body") else answer_in)(answer["body"]) or answer.get("original_body") or ""
+    received, was_wrong = in_letter(last_told) if last_told else answer.get("original_body") or "", check.get("standing") == "already broken"
+    earlier = ("told" if last_told == answer["body"] or _flat(received) == _flat(old) else "both") if last_told else "quiet" if received else ""
     received = "" if _flat(received) == _flat(old) else received  # what the person holds, if it is not the text we keep today
     if reason := not_english(answer["question"], old):
         return {"method": "agent", "status": "needs a person", "code": "", "message": "", "reason": reason, "steps": [], "proof": {"seconds": 0, "tokens": 0, "was": check["lines"], "marks": None, "why": "language"}}
     then = day_they_stood(gone, after, answer.get("release"), before and before.version)
+    if before and answer.get("release") and before.missing(gone) and not (kept := replace(after, version=answer["release"])).missing(gone):
+        before = kept  # it is the last version that this answer was tested on and fine. A correction stood on a later one, for which it was written
     lost = [p for p in check.get("parts") or [] if was_wrong or any(x in p["lines"] for x in gone)]
     part = "\n".join(p["said"] for p in lost)
     if lost and not any(p.get("corrected") or _flat(p["said"]) in _flat(old) for p in lost):  # this part has never been corrected, whatever happened to another one

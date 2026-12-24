@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from test_facts import FREE, YES, pages, script  # noqa: F401  (the page of a service and its stand-in models)
 
-from putright import decide, facts, letters
+from putright import by_person, decide, facts, letters
 from putright.fact_gate import Names
 from putright.pages import Pages
 
@@ -197,3 +197,35 @@ def test_a_person_who_was_not_told_reads_what_they_really_got(monkeypatch, pages
 @pytest.mark.parametrize("words", ["I know", "guarantee", "correct", "verified"])
 def test_the_closing_sentence_is_no_promise(words):
     assert not any(words in x for x in (letters.CHECKED, letters.CONFIRMED, letters.APPROVED, letters.AMOUNTS))
+
+
+def test_the_letter_after_a_letter_quotes_the_answer_and_not_the_letter(monkeypatch, pages):  # noqa: F811
+    """A person wrote the last one themselves, or put a greeting above it. The next one then quoted all of it, with the day of a twin and an answer that had been taken back."""
+    first, own = "The Free plan allows 9 pulls per hour.", "The Free plan allows 40 pulls per hour. Failed ones do not count."
+    written_by_hand, sent = by_person.letter(own, "1 May 2025"), mend(monkeypatch, pages[1], body=first)["message"].replace("200 pulls per 6 hours", "40 pulls per hour")
+    for body, last, told in ((own, written_by_hand, own), (f"Hi Ann,\n\n{sent}", f"Hi Ann,\n\n{sent}", FREE["answer"]), (sent.replace("I told you:", "we told you this:"), sent, FREE["answer"])):
+        script(monkeypatch, ("search", {"words": "free pulls"}), ("stated", NOW), marks=YES)
+        row = {"question": "How many pulls are free?", "body": body, "original_body": first, "answered": "2025-05-01"}
+        said = asyncio.run(facts.correct(row, {"lines": GONE}, GONE, pages[1], "1 May 2025", "1 June 2025", last_told=last))["message"]
+        assert said.startswith(f'On 1 May 2025 I answered you. My correction said: "{told}" That is out of date, and I am sorry.'), said
+
+
+def test_a_correction_is_compared_with_the_version_it_was_written_for(monkeypatch, tmp_path):
+    """The desk knows the last version on which an answer was tested and fine. That is older than a correction, so its letter said that the page no longer gives the figure, and not which one it gives now."""
+    for day, exports in (("2025.1.1", 10), ("2025.5.1", 5), ("2025.6.1", 4)):
+        (tmp_path / day).mkdir()
+        (tmp_path / day / "prices.md").write_text(f"# Prices\n\nThe Free plan allows {exports} exports per day.\n", encoding="utf-8")
+    first, second, now = (Pages("x", tmp_path, v) for v in ("2025.1.1", "2025.5.1", "2025.6.1"))
+    lines = [{"page": s.page, "under": s.under, "text": s.text} for s in second.statements()]
+    script(monkeypatch, ("search", {"words": "exports"}), ("stated", {"answer": "The Free plan allows 4 exports per day.", "because": [0], "changed": "x"}), marks=YES)
+    row = {"question": "How many exports are free?", "body": lines[0]["text"], "original_body": "The Free plan allows 10 exports per day.", "answered": "2025-02-01", "release": "2025.5.1"}
+    said = asyncio.run(facts.correct(row, {"lines": lines}, lines, now, "1 February 2025", "1 June 2025", last_told=lines[0]["text"], before=first))["message"]
+    assert "What changed: The page said 5 exports per day. It now says 4 exports per day." in said
+
+
+def test_the_old_answer_in_an_older_letter_that_took_it_back():
+    """As they stand in the ledgers people have. The whole letter was taken for the answer."""
+    ledger = sqlite3.connect(f"{(Path(__file__).parents[1] / 'data' / 'demo.db').as_uri()}?mode=ro", uri=True)
+    rows = ledger.execute("select a.body, r.message from repairs r join answers a on a.id = r.answer where r.status = 'taken back'").fetchall()
+    ledger.close()
+    assert len(rows) > 3 and all(letters.answer_in(message) == body for body, message in rows)

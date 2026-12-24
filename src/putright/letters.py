@@ -222,7 +222,11 @@ def answer_in(body: str) -> str:
         return begins[1] if NOT_ANY_MORE in parts[0] else "\n\n".join(p for p in parts[1:] if not p.startswith(NOTES))
     if parts[0].startswith("On ") and NOT_ANY_MORE in parts[0]:
         return ""  # taken back, and the old answer held nothing that we may repeat
+    if re.fullmatch(r"On \d{1,2} \w+ \d{4} I gave you an answer that needs correcting\.", parts[0]):  # a person wrote the rest, see by_person.py
+        return "\n\n".join(parts[1:])
     # Older letters. They are in the ledgers people have
+    if re.match(r"On .*:$", parts[0]) and NOT_ANY_MORE in body and len(parts) > 1:  # taken back, with the old answer as a quote
+        return "\n".join(line.removeprefix(">").strip() for line in parts[1].split("\n"))
     if parts[0].startswith("On ") and parts[0].endswith(("is out of date.", "is no longer borne out by the page.", "was wrong.", "does not match the page.", "was not good enough.", "about that now.", "now says more about it.", "and I am sorry.")):
         parts = [p for p in parts[1:] if not p.startswith(NOTES)]
     elif parts[0].startswith("On ") and " one part of it" in parts[0] and parts[0].endswith("I said:"):
