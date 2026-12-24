@@ -35,6 +35,8 @@ def flags(proof: dict, check: dict, objected: bool = False) -> list[str]:
         found.append(f"The second model remarked: {remark}")
     elif marks and not (marks.get("supported") and marks.get("answers_it")) or review and review.get("does_the_job") != "yes":
         found.append("The second model did not fully agree.")
+    elif proof.get("kind") == "ran" and "review" in proof and not review:  # no opinion is not a yes, so this one is not approved together with others
+        found.append("The second model gave no reply about this code, so read it closely.")
     if low := [e["name"].replace("_", " ") for e in proof.get("evals") or [] if e["name"] in ("groundedness", "rightly_taken_back", "stands_on_the_page") and e["score"] < PASS]:
         found.append(f"A check of the finished text failed: {', '.join(low)}.")
     if left := proof.get("unchecked"):

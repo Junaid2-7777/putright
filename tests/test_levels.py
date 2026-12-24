@@ -35,6 +35,7 @@ def confirming(folder, monkeypatch):  # noqa: F811
     ({"jump": {"was": "10", "now": "1000"}}, {}, "10 to 1000"), ({}, {"harm": True}, "do harm"), ({"fails": ["load(x) refuses y"]}, {}, "refuses y"), ({"marks": MARKS | {"problem": "The start date is missing."}}, {}, "start date"),
     ({"marks": MARKS | {"contradiction": "Two lines disagree."}}, {}, "Two lines"), ({"marks": MARKS | {"answers_it": False}}, {}, "fully agree"), ({"review": {"does_the_job": "partly", "missing": "It drops the memory."}}, {}, "drops the memory"),
     ({"evals": [{"name": "groundedness", "score": 0.0, "why": ""}]}, {}, "groundedness"), ({"unchecked": ["99 euros"]}, {}, "99 euros"), ({}, {"doubted": "It is per week."}, "You had said"), ({"undone": True}, {}, "took an approval"),
+    ({"kind": "ran", "review": None}, {}, "gave no reply about this code"),
 ])  # fmt: skip
 def test_each_warning_is_a_flag(proof, check, word):
     (flag,) = levels.flags(proof, check)
