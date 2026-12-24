@@ -320,7 +320,7 @@ def test_the_message_says_what_to_bring_install_and_change():
 
     llm = SimpleNamespace(name="llm", how="from lib.llms.groq import Groq\nllm = Groq(model='x')")
     notes = SimpleNamespace(name="notes", how="your own list of texts")
-    proof = SimpleNamespace(expects=["llm", "notes"], files=["policy.txt"], not_run=["raise ValueError(x)"], unverified=["claude-old"], less=["the tools"], changed=["`k` was 4 and is now 2"])
+    proof = SimpleNamespace(expects=["llm", "notes"], files=["policy.txt"], not_run=["raise ValueError(x)"], unverified=["gpt-old"], less=["the tools"], changed=["`k` was 4 and is now 2"])
     out = SimpleNamespace(proof=proof, result=SimpleNamespace(supply=[llm, notes], code="asyncio.run(main())"), install=["lib-extra"], left_out=["api_base"])
     text = rewritten("lib", "2", "Moved.", "", "run(llm, notes)", "1 May 2025", around(out), 2)
     for part in ("from your own project: `llm`, `notes`.", "llm = Groq(model='x')", "- `notes`: your own list of texts", "pip install lib-extra", "Not carried over: the tools and `api_base`.", "real replies", "Use your own `policy.txt`. My test made it up.", "did not reach `raise ValueError(x)`.",
@@ -328,7 +328,7 @@ def test_the_message_says_what_to_bring_install_and_change():
         assert part in text
     assert "In a notebook" in "\n".join(around(out))
     assert "own project" not in rewritten("lib", "2", "Moved.", "", "run()", "1 May 2025")
-    assert "still offers `claude-old`" in text and "Careful" not in text
+    assert "still offers `gpt-old`" in text and "Careful" not in text
     out.result.code = "tools = PythonREPLTool()"
     assert "Careful: `PythonREPLTool` runs code that an AI model writes" in "\n".join(around(out))
     assert "5 of the 9 replies came from a real AI model" in rewritten("lib", "2", "Moved.", "", "run()", "1 May 2025", (), 5, 9)
