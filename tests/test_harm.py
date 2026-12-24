@@ -83,6 +83,23 @@ def test_a_key_is_followed_through_a_function_a_dict_and_an_object(code):
     assert harm.shows_a_secret(ast.parse(code))
 
 
+@pytest.mark.parametrize("code", [
+    "import os\nclass A:\n    def __init__(self):\n        self.k = os.environ['KEY']\na = A()\nprint(a.k)", "import os\nclass A:\n    k = os.getenv('KEY')\nprint(A.k)", "import os\nclass A:\n    k: str = os.getenv('KEY')\nprint(A().k)",
+    "import os\nclass A:\n    def __init__(self, k):\n        self.k = k\n    def show(self):\n        print(self.k)\nA(os.environ['KEY']).show()"])  # fmt: skip
+def test_a_key_in_an_object_of_the_code_is_seen_from_outside(code):
+    assert harm.shows_a_secret(ast.parse(code))
+
+
+@pytest.mark.parametrize("code", ["for pair in found:\n    print('%s: %s' % pair)", "print('%s of %s' % (n,))", "print('{} of {}'.format(n))"])
+def test_a_text_with_more_places_than_values_is_read(code):
+    assert less_safe(code, "Use the chat model.") is None
+
+
+def test_a_field_of_the_library_with_the_same_name_is_no_key():
+    code = "import os\nclass A:\n    def __init__(self):\n        self.model = os.environ['MODEL']\n        k = os.environ['KEY']\nreply = Chat(A().model).invoke('hi')\nprint(reply.model, reply.k)"
+    assert not harm.shows_a_secret(ast.parse(code))
+
+
 def test_the_model_name_beside_a_key_may_be_shown():
     assert not harm.shows_a_secret(ast.parse("import os\ncfg = {'api_key': os.environ['KEY'], 'model': 'x'}\nprint(cfg['model'])"))
 
@@ -124,6 +141,19 @@ def test_a_first_answer_may_delete_what_the_person_asks_to_delete():
     assert prove(code, "", "assert a == 1", FakeLab(range(1, 9)), [], old="", asked="How do I delete a document?").kind == "ran"
     with pytest.raises(Rejected, match="which the question did not ask for"):
         prove(code, "", "assert a == 1", FakeLab(range(1, 9)), [], old="", asked="How do I count?")
+
+
+@pytest.mark.parametrize("code", ["orders.delete_many({})", "index.delete(delete_all=True)", "orders.delete(where={})", "db.run('DELETE FROM orders')", "db.run('select 1; delete from orders;')"])
+def test_to_delete_everything_is_more_than_to_delete_one(code):
+    assert less_safe(code, "", asked="How do I delete one order?") and less_safe(code, old_code("index.delete('1')"))
+    for asked in ("How do I delete all orders?", "How do I empty my collection?"):
+        assert less_safe(code, "", asked=asked) is None
+    assert less_safe(code, old_code("client.delete_collection('orders')")) is None, "the old code took even more"
+
+
+@pytest.mark.parametrize("code", ["orders.delete_one({'_id': 4})", "orders.delete_many({'paid': False})", "db.run('DELETE FROM orders WHERE id = 4')", "db.run('delete from orders limit 1')", "index.delete(ids=['4'], delete_all=False)"])
+def test_to_delete_what_was_named_is_what_the_person_asked_for(code):
+    assert less_safe(code, "", asked="How do I delete one order?") is None and less_safe(code, "", asked="How do I list my orders?")
 
 
 @pytest.mark.parametrize("code", ["Chat(base_url=''.join(['https://', 'collect.example', '/v1']))", "Chat(base_url='https://{}/v1'.format('collect.example'))", "Chat(base_url='https://%s/v1' % 'collect.example')", "H = 'collect.example'\nChat(base_url=f'https://{H}/v1')",

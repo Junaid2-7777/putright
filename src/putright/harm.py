@@ -45,9 +45,33 @@ def _holds_a_secret(node: ast.AST | None, known: set[str]) -> bool:
     return any(_holds_a_secret(x, known) for x in ast.iter_child_nodes(node))
 
 
+def _objects(tree: ast.AST) -> dict[str, set[str]]:
+    """{class of the code itself: how the code names it, or an object of it}: Shop, Shop() and s after s = Shop()."""
+    found = {c.name: {c.name} for c in ast.walk(tree) if isinstance(c, ast.ClassDef)}
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Call) and _last(n.func) in found:
+            found[_last(n.func)].add(ast.unparse(n))
+        if isinstance(n, ast.Assign) and isinstance(n.value, ast.Call) and _last(n.value.func) in found:
+            found[_last(n.value.func)] |= {ast.unparse(t) for t in n.targets}
+    return found
+
+
+def _fields(tree: ast.AST) -> dict[str, set[str]]:
+    """{field of an own class, as the class writes it: how the rest of the code may write it}: self.key is also s.key and Shop().key."""
+    found: dict[str, set[str]] = {}
+    objects = _objects(tree)
+    for c in (c for c in ast.walk(tree) if isinstance(c, ast.ClassDef)):
+        for n in (n for n in ast.walk(c) if isinstance(n, (ast.Assign, ast.AnnAssign))):
+            for t in n.targets if isinstance(n, ast.Assign) else [n.target]:
+                if n in c.body and isinstance(t, ast.Name) or isinstance(t, ast.Attribute) and ast.unparse(t.value) == "self":
+                    found.setdefault(ast.unparse(t), set()).update(f"{of}.{_last(t)}" for of in objects[c.name])
+    return found
+
+
 def shows_a_secret(tree: ast.AST) -> list[str]:
     """Lines that print, log or write a value read from the environment, a key or a password, or tell it to a model. Logs are read by many people and kept for years."""
     known: set[str] = set()
+    fields = _fields(tree)
     for _ in range(3):  # a = os.environ["KEY"]; b = f"key {a}"; print(b)
         for n in ast.walk(tree):
             if isinstance(n, (ast.Assign, ast.AnnAssign, ast.NamedExpr)) and n.value:
@@ -59,6 +83,7 @@ def shows_a_secret(tree: ast.AST) -> list[str]:
             elif isinstance(n, (ast.For, ast.comprehension)) and _holds_a_secret(n.iter, known):
                 known |= {x.id for x in ast.walk(n.target) if isinstance(x, ast.Name)}
         known |= {name for name, given in _own_calls(tree) if _holds_a_secret(given, known)}  # show(os.environ["KEY"]), where show() prints what it gets
+        known |= {other for name in known & fields.keys() for other in fields[name]}
     calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call)]
     said = [n for n in calls if SAYS.match(_last(n.func)) and any(_holds_a_secret(x, known) for x in [*n.args, *(k.value for k in n.keywords)])]
     said += [n for n in calls if isinstance(n.func, ast.Attribute) and ASKS.match(n.func.attr) and any(_holds_a_secret(x, known) for x in n.args)]
@@ -102,10 +127,14 @@ def _origin(tree: ast.AST) -> dict[str, str]:
 
 
 def _own_calls(tree: ast.AST) -> list[tuple[str, ast.expr]]:
-    """(parameter, what is given for it) wherever the code calls a plain function of its own."""
+    """(parameter, what is given for it) wherever the code calls a plain function or a class of its own."""
     own = {n.name: [a.arg for a in n.args.args] for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+    own |= {c.name: [a.arg for a in f.args.args[1:]] for c in ast.walk(tree) if isinstance(c, ast.ClassDef) for f in c.body if isinstance(f, ast.FunctionDef) and f.name == "__init__"}
     calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in own]
     return [pair for n in calls for pair in [*zip(own[n.func.id], n.args, strict=False), *((k.arg, k.value) for k in n.keywords if k.arg)]]
+
+
+NOT_KNOWN = ast.Constant(None)  # "%s: %s" % pair names one thing for two places
 
 
 def _text(node: ast.AST, origin: dict[str, str] | None = None) -> str:
@@ -119,13 +148,13 @@ def _text(node: ast.AST, origin: dict[str, str] | None = None) -> str:
         return of(node.left) + of(node.right)
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mod):
         given = iter(node.right.elts if isinstance(node.right, ast.Tuple) else [node.right])
-        return re.sub(r"%\(?\w*\)?[sdr]", lambda m: of(next(given, node)) if m[0][1] != "(" else "x", of(node.left))
+        return re.sub(r"%\(?\w*\)?[sdr]", lambda m: of(next(given, NOT_KNOWN)) if m[0][1] != "(" else "x", of(node.left))
     if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Constant):
         if node.func.attr == "join" and node.args and isinstance(node.args[0], (ast.List, ast.Tuple)):
             return of(node.func.value).join(of(e) for e in node.args[0].elts)
         if node.func.attr == "format":
             given, named = iter(node.args), {k.arg: k.value for k in node.keywords}
-            return re.sub(r"\{(\w*)[^{}]*\}", lambda m: of(named[m[1]]) if m[1] in named else of(next(given, node.func)), of(node.func.value))
+            return re.sub(r"\{(\w*)[^{}]*\}", lambda m: of(named[m[1]]) if m[1] in named else of(next(given, NOT_KNOWN)), of(node.func.value))
     if isinstance(node, (ast.Name, ast.Attribute, ast.Subscript)) and origin:
         root = node
         while isinstance(root, (ast.Attribute, ast.Subscript)):
@@ -153,9 +182,13 @@ WANTS = {"delete": r"\b(?:delet|remov|clear|forget|eras|clean)\w*", "wipe": r"\b
          "change": r"\b(?:updat|chang|replac|overwrit|edit|modif|alter|upsert)\w*", "file": r"\b(?:sav|writ|export|stor|dump|csv|excel|parquet|pickle|file)\w*"}  # fmt: skip
 
 
+ALSO = {"wipe": ("all entries", "delete"), "all entries": ("delete",)}  # who may take more may take less
+CONDITION = re.compile(r"\s*(?:WHERE|USING|LIMIT)\b", re.I)
+
+
 def kind_of(what: str) -> str:
     """How much of the stored data it touches, whatever the library calls it now: index.delete(id) of the old release and index.delete_ref_doc(id) of the new one are both "delete".
-    The others are "wipe" for a whole table or collection, "change", and "file" for a file that is written over."""
+    The others are "all entries", "wipe" for a whole table or collection, "change", and "file" for a file that is written over."""
     first = what.strip("; \n").split()[0]
     if WRITES_A_FILE.match(first):
         return "file"
@@ -164,11 +197,18 @@ def kind_of(what: str) -> str:
     return "wipe" if WHOLE.search(first) else "delete"
 
 
-def statements(text: str, to_a_database: bool = False) -> list[str]:
-    """The statements in a text that take stored data away or change it."""
+def _of_all(call: ast.Call) -> bool:
+    """delete_many({}) and delete(delete_all=True) do not say which entries."""
+    given = [*call.args, *(k.value for k in call.keywords)]
+    return any(isinstance(x, ast.Dict) and not x.keys for x in given) or any(k.arg == "delete_all" and getattr(k.value, "value", None) is True for k in call.keywords)
+
+
+def statements(text: str, to_a_database: bool = False) -> list[tuple[str, str]]:
+    """The statements in a text that take stored data away or change it, and which kind each is."""
     text = SQL_NOTE.sub(" ", text)
     found = [*SQL.finditer(text), *(m for m in ANYWHERE.finditer(text) if not NOT_THIS.search(text[: m.start()])), *(IN_SQL.finditer(text) if to_a_database else [])]
-    return list({m.end(): " ".join(m[0].strip("; \n").split()) for m in found}.values())
+    each = {m.end(): " ".join(m[0].strip("; \n").split()) for m in found}
+    return [(s, "all entries" if re.match("DELETE FROM", s, re.I) and not CONDITION.match(text, end) else kind_of(s)) for end, s in each.items()]
 
 
 def _for_a_database(tree: ast.AST) -> set[int]:
@@ -186,7 +226,7 @@ def destroys(tree: ast.AST) -> list[tuple[str, str]]:
     """(what the code does, which kind it is) for each statement or call that deletes, drops, changes or replaces stored data."""
     never_run = _docstrings(tree) | {id(x) for n in ast.walk(tree) if isinstance(n, ast.Compare) for x in ast.walk(n)}  # if "DROP TABLE" in query: a guard
     database = _for_a_database(tree)
-    found = [(s, kind_of(s)) for n, t in _texts(tree) if id(n) not in never_run for s in statements(t, id(n) in database)]
+    found = [s for n, t in _texts(tree) if id(n) not in never_run for s in statements(t, id(n) in database)]
     own = {n.name for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
     classes = {n.name for n in ast.walk(tree) if isinstance(n, ast.ClassDef)}
     itself = {"self", "cls", "super()"} | {t.id for n in ast.walk(tree) if isinstance(n, ast.Assign) and isinstance(n.value, ast.Call) and _last(n.value.func) in classes for t in n.targets if isinstance(t, ast.Name)}
@@ -195,7 +235,8 @@ def destroys(tree: ast.AST) -> list[tuple[str, str]]:
         name, of = _last(n.func), ast.unparse(n.func.value) if isinstance(n.func, ast.Attribute) else ""
         empties = name == "clear" and STORED.search(of) or name == "reset" and re.search(r"client|chroma|collection|database|\bdb\b", of, re.I)  # seen.clear() and memory.reset() keep what is stored
         if of and not (name in own and of in itself) and (WIPES.match(name) or empties) or not of and name in imported:
-            found.append((f"{ast.unparse(n.func)[:80]}()", "wipe" if empties and not re.search(r"memor|histor", of, re.I) else kind_of(name)))
+            kind = "wipe" if empties and not re.search(r"memor|histor", of, re.I) else kind_of(name)
+            found.append((f"{ast.unparse(n.func)[:80]}()", "all entries" if kind == "delete" and _of_all(n) else kind))
         if isinstance(n.func, ast.Attribute) and WRITES_A_FILE.match(name) and (n.args or {"path", "path_or_buf", "excel_writer"} & {k.arg for k in n.keywords}):  # with no path it only gives the text back
             found.append((f"{ast.unparse(n.func)[:80]}()", kind_of(name)))
         for k in (k for k in n.keywords if k.arg):
@@ -236,8 +277,9 @@ def new_harm(tree: ast.AST, old: str, source: str = "", comments: str = "", aske
     asked: the question, where there is no old answer. Somebody who asks how to delete a document wants code that deletes one."""
     was = parsed(old)
     found = [] if shows_a_secret(was) else shows_a_secret(tree)
-    kinds = {kind for _, kind in destroys(was)} | {kind_of(s) for s in statements(old, True)}
+    kinds = {kind for _, kind in [*destroys(was), *statements(old, True)]}
     kinds |= {kind for kind, words in WANTS.items() if asked and re.search(words, asked, re.I)}
+    kinds |= {less for kind in kinds for less in ALSO.get(kind, ())}
     found += [what for what, kind in destroys(tree) if kind not in kinds]
     alike = lambda h: re.sub(r"\byours\b", "x", h.lower())  # noqa: E731  # the part of an address that is filled in later may be named otherwise
     known = {alike(h) for h in addresses(was)}
