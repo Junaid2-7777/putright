@@ -28,7 +28,7 @@ Built for **Future AGI Hacks 2026, Track 04, customer support**. Python, FastAPI
 | **90&nbsp;of&nbsp;91** | times the check said that a library call would fail, the call failed as expected. We made every one of them in a sealed container. | [1](evidence/calls-compared.json) |
 | **26&nbsp;of&nbsp;28** | results matched what we had written down beforehand, on Cloudflare's pages, which we had never used for tuning. | [1](evidence/pages-cloudflare-workers-first.json) |
 | **3&nbsp;of&nbsp;3** | runs of the whole live loop finished without an error, from the first question to the message. | [1](evidence/loops.json) |
-| **871** | automated tests, 57 of them in the sealed container. They run on every push, and none fails. | [tests](tests/) |
+| **871** | automated tests, 57 of them in the sealed container. None fails. | [tests](tests/) |
 
 [Benchmarks](#benchmarks) gives the set, the comparison and the method behind each number.
 
