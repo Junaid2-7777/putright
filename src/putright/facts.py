@@ -49,8 +49,17 @@ from .fact_gate import (
     written_day,
 )
 from .language import foreign
-from .letters import AMOUNTS, CONFIRMED, answer_in, corrected, quoted, told, withdrawn
-from .pages import Pages, Statement
+from .letters import (
+    AMOUNTS,
+    CONFIRMED,
+    answer_in,
+    corrected,
+    in_words,
+    quoted,
+    told,
+    withdrawn,
+)
+from .pages import Pages, Statement, carried, folder_of
 from .review import _ask
 from .settings import NoKey, model
 from .steered import steered
@@ -490,14 +499,10 @@ async def state(question: str, pages: Pages, watch: Callable[[dict], None] | Non
     return Said(result, lines, marks, case.log, round(time.time() - case.began, 1), tokens, settled=why == "silent", why=why, changed_by=case.changed_by if isinstance(result, Stated) and result.changed else "")
 
 
-def in_words(day: date) -> str:
-    return f"{day.day} {day:%B %Y}"
-
-
 def day_they_stood(lines: list[dict], pages: Pages, *versions: str | None) -> str:
     """The day of the first of these versions that holds all of the lines, in words, or nothing. A message names it, because the program knows what a stored page says, and not
     what the page said on the day of an answer: that day may lie before the first copy, or between two."""
-    return next((in_words(held.day) for v in versions if v and not (held := replace(pages, version=v)).missing(lines)), "")
+    return next((in_words(held.read_on(lines)) for v in versions if v and not (held := replace(pages, version=v)).missing(lines)), "")
 
 
 def in_the_open(text: str, pages: Pages) -> str:
@@ -608,6 +613,13 @@ async def _still(question: str, part: str, how_many: int, before: list[dict], af
     return (lines, marks) if marks and marks.supported and not marks.problem and not marks.contradiction else ([], None)
 
 
+def with_copies(pages: Pages, published: str) -> str:
+    """For "the pages I have of 23 December 2026": a page that was down then is among them as an older copy, and the letter has to say so."""
+    if not (older := sorted(carried(folder_of(pages.folder, pages.version)).values())):
+        return published
+    return f"{published} ({'one of them is a copy' if len(older) == 1 else f'{len(older)} of them are older copies, the oldest'} of {in_words(date.fromisoformat(older[0]))})"
+
+
 async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on: str, published: str, watch=None, note: str = "", last_told: str = "", before: Pages | None = None, lessons: tuple[str, ...] = ()) -> dict:
     """The repair of one stored answer, in the form the ledger keeps. last_told: the last correction of it that reached the person. before: the pages it was right on."""
     earlier = ("told" if last_told == answer["body"] else "both") if last_told else "quiet" if answer.get("original_body") else ""
@@ -643,7 +655,7 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
         row["reason"], row["proof"]["why"] = (said.result.answer, "silent") if by_rule else (said.result.reason, said.why)
         if by_rule or said.settled and (gone or note):  # with a note, a person at the desk says that it is wrong
             row["proof"] |= {"kind": "pages", "release": after.version, "lines": [], "taken_back": True} | (keep("", []) if part else {})
-            row |= {"status": "taken back", "message": withdrawn(received or old, gone, on, published, was_wrong, earlier, bool(part) and not received, then, after, answer["question"])}
+            row |= {"status": "taken back", "message": withdrawn(received or old, gone, on, published if was_wrong and gone else with_copies(after, published), was_wrong, earlier, bool(part) and not received, then, after, answer["question"])}
             row["proof"]["only_a_past_day"] = names_only_past_days(old, after.day)
         return row
     row["proof"] |= {"kind": "pages", "release": after.version, "lines": said.lines, "still_true": said.result.still_true, "changed": said.result.changed, "changed_by": said.changed_by} | (keep(said.result.answer.strip(), said.lines) if part else {}) | ({"part": part} if part else {})

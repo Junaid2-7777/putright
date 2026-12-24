@@ -5,6 +5,7 @@ All other lines, and what the page said before, stay in the proof for the person
 from __future__ import annotations
 
 import re
+from datetime import date
 from itertools import combinations
 from typing import TYPE_CHECKING
 
@@ -111,6 +112,16 @@ def excerpt(line: dict, answer: str) -> dict:
     return line | {"text": _joined(cells, kept)} if kept else line
 
 
+def in_words(day: date) -> str:
+    return f"{day.day} {day:%B %Y}"
+
+
+def day_they_were_read(lines: list[dict], pages: Pages, published: str) -> str:
+    """A page that was down when this version was made stands there as its last copy, and a letter names the day of that copy."""
+    read = pages.read_on(lines)
+    return published if read == pages.day else in_words(read)
+
+
 def _page(answer: str, lines: list[dict], on: str, question: str, pages: Pages | None) -> tuple[list[str], int, list[str]]:
     """The paragraphs that show what the page says, how many lines of the proof they leave out, and where the person can read it."""
     whole = deciding(answer, lines, question, pages)
@@ -118,6 +129,7 @@ def _page(answer: str, lines: list[dict], on: str, question: str, pages: Pages |
     shown = short if short == whole or _bare(answer, short, question, pages) or not _bare(answer, whole, question, pages) else whole
     if len({x["page"] for x in shown}) == 1:  # the address below names the page. The heading stays: a figure means little without it
         shown = [x | {"page": "", "under": "" if x["under"] == x["page"] else x["under"]} for x in shown]
+    on = day_they_were_read(whole, pages, on) if pages else on  # by the lines it shows, and not by one that stays in the proof
     return [f"The page, as it stood on {on}, says:", quoted(shown)] if shown else [], len({x["text"] for x in lines}) - len(shown), _look(whole, pages)
 
 

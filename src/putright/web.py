@@ -52,7 +52,7 @@ from .lab import LabDown
 from .libraries import LIBRARIES
 from .message import around, careful
 from .pace import URGENT
-from .pages import Statement, addresses, day_of, service
+from .pages import Statement, addresses, day_of, service, time_of
 from .record import RECORDS, record
 from .repair import Answered, CannotAnswer, answer
 from .replay import load
@@ -62,7 +62,7 @@ from .tie import FINE as STANDS
 from .tie import read
 from .tracing import TRACES, span
 from .tracing import start as start_tracing
-from .watch import NoPage, look
+from .watch import NoPage, keep_looking, look
 from .waterfall import waterfall
 
 PAGES = Path(__file__).parent / "pages"
@@ -139,7 +139,7 @@ def for_a_sheet(value: object) -> object:
     return f"'{text}" if text.lstrip()[:1] in tuple("=+-@\uff1d\uff0b\uff0d\uff20") and not re.fullmatch(r"[+\d][\d ()-]{4,30}", text) else value
 
 
-def create(db: Path | str, history: bool = True, library: str = "llama-index", answers: Path | None = None, traces: Path = TRACES, look_every: float = 0, open_desk: bool = False, recorded: bool = False) -> FastAPI:
+def create(db: Path | str, history: bool = True, library: str = "llama-index", answers: Path | None = None, dates: str = "", traces: Path = TRACES, look_every: float = 0, open_desk: bool = False, recorded: bool = False) -> FastAPI:
     """open_desk: anyone may look at the desk, for a public demonstration. Deciding still needs the key.
     recorded: a run that is over. Its corrections can be approved and read, and nothing that would ask a model can be started."""
     store = Store(db)
@@ -162,7 +162,7 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
         carry_on()
         read_new_ones()  # nothing happens if a re-test is being carried on. It is followed by this anyway
         if look_every and about.live:
-            background(keep_looking())
+            background(keep_looking(look_and_load, lambda: bool(work["running"] or work["looking"]), store.event, look_every))
         yield
 
     app = FastAPI(title="Putright", docs_url=None, redoc_url=None, openapi_url=None, lifespan=life)
@@ -193,9 +193,11 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
         store.put("release", start)  # last, so a first start that was cut short begins again
     if answers:  # on every start, because the file may have grown. Those already here are skipped
         try:
-            took = hand_over(store, read(answers), releases, roots)
+            took = hand_over(store, rows := read(answers, dates), releases, roots)
         except ValueError as problem:
             raise SystemExit(str(problem)) from problem
+        for note in rows.told():
+            store.event("imported", f"{answers.name}: {note}")
         if took["taken"]:
             store.event("imported", f"Loaded {took['taken']} past answers from {answers.name}." + (f" {took['without_code']} hold no code that imports {about.name}, so no release can break them." if took["without_code"] else ""))
 
@@ -458,7 +460,7 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
         store.write("update repairs set action=?, action_reason=? where answer=? and approval='waiting' and action=? and (action='tell' or action_reason=?)", action, why, answer_id, was, STAYS)
 
     def in_name(version: str) -> str:
-        return f"the pages of {in_words(date.fromisoformat(day_of(version)))}" if about.pages else version
+        return f"the pages of {in_words(date.fromisoformat(day_of(version)))}{f', {at} UTC' if (at := time_of(version)) else ''}" if about.pages else version
 
     @app.post("/api/failed/{answer_id}", dependencies=[Depends(live_run)])
     async def failed(request: Request, answer_id: str, body: Report, who: str = Depends(person)) -> dict:
@@ -602,10 +604,10 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
         releases.clear()  # in the order of their days. A version made anew today may be gone again
         releases.update(now_there)
         gone_versions()
-        if seen.version:
-            store.event("looked", f"The live pages have changed: {seen.gone} statements are gone, {seen.new} are new.")
-        for name, why in seen.failed.items():
-            store.event("error", f"The last copy of {name} is kept. {why}")
+        for note in seen.notes:
+            store.event("looked", note)
+        for problem in seen.problems:
+            store.event("error", problem)
         return vars(seen)
 
     def gone_versions() -> None:
@@ -614,21 +616,14 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
             if row["release"] not in releases:
                 store.write("update answers set release=? where release=?", list(releases)[-1], row["release"])
 
-    async def keep_looking() -> None:
+    async def look_and_load() -> None:
         """On its own: look, and if something changed, re-test and repair. Approving stays with a person."""
-        while True:
+        await look_now()
+        if store.get("release") != (newest := list(releases)[-1]):  # it may have had to wait the last time
             try:
-                try:
-                    await look_now()
-                except NoPage as why:
-                    store.event("looked", f"Looked at the live pages. {why}")
-                if store.get("release") != (newest := list(releases)[-1]):  # it may have had to wait the last time
-                    await new_release(Version(version=newest))
+                await new_release(Version(version=newest))
             except HTTPException as why:
-                store.event("looked", f"The live pages changed, but the re-test has to wait. {why.detail}")
-            except Exception as error:  # the next look must still happen
-                store.event("error", f"The look at the live pages failed: {type(error).__name__}: {str(error)[:200]}")
-            await asyncio.sleep(look_every * 3600)
+                store.event("looked", f"The re-test on {in_name(newest)} has to wait. {why.detail}")
 
     @app.post("/api/look", dependencies=[Depends(operator), Depends(live_run)])
     async def look_at_the_pages(body: Shorter | None = None) -> dict:

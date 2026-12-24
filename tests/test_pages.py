@@ -116,3 +116,7 @@ def test_no_page_stops_the_cutter(tmp_path):
         page = "".join(dice.choice(pieces) for _ in range(dice.randint(1, 30)))
         for text in (page, markdown(page), markdown(page, piece=True)):
             assert not any("\ue000" <= sign <= "\ue002" for line in cut(text, tmp_path) for sign in line)
+
+
+def test_notes_above_a_page_say_nothing_even_if_no_page_follows(tmp_path):
+    assert cut("---\ntitle: Compare\nweight: 10\n---", tmp_path) == cut("---\ntitle: Compare\nweight: 10\n---\n", tmp_path) == []

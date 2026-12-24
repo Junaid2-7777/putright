@@ -1,6 +1,7 @@
 {
  "name": "Cloudflare Workers limits and pricing",
  "example": "How many subrequests can one request make on the free plan?",
+ "contact": "A person can help at https://developers.cloudflare.com/support/contacting-cloudflare-support/",
  "words": {
   "brand": ["Cloudflare", "Workers"],
   "plans": ["Workers Free", "Workers Paid", "Free", "Paid", "Standard", "Bundled", "Unbound", "Pro", "Business", "Enterprise"],

@@ -578,7 +578,7 @@ def test_past_answers_from_a_file(monkeypatch, tmp_path, pages):
 
 def test_a_file_with_a_wrong_column_or_date_is_refused(tmp_path):
     file = tmp_path / "past.csv"
-    for text, said in (("question,answer\na,b\n", "date"), ("question,answer,date\na,b,21/05/2025\n", "line 2"), ("question,answer,date\n", "empty")):
+    for text, said in (("question,answer\na,b\n", "date"), ("question,answer,date\na,b,in May\n", "Line 2"), ("question,answer,date\n", "empty")):
         file.write_text(text, encoding="utf-8")
         with pytest.raises(ValueError, match=said):
             tie.read(file)
