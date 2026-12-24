@@ -42,7 +42,7 @@ The recorded run on the website is a set of plain files with no model behind it.
 | Future AGI's `groundedness` is as good as our second model | 35 of 36 false ones stopped and 24 of 24 true ones passed, on these 60 | `cloud-evals.json` | D |
 | It works on a service it was not tuned for | Cloudflare Workers, first run: 14 of 16 questions right, 26 of 28 outcomes as written down before | `pages-cloudflare-workers-first.json` | E |
 | Moved imports are repaired without a model | 203 of 249, held back. No answer was run | `lookup-held-to-calls.json` | F, imports only |
-| The check of library calls is right | 90 of 97 refused calls fail as named. Of 726 accepted ones 1 raises an error about the call. Another 582 raise some other error, because the values were stand-ins | `calls-control.json` | needs the texts |
+| The check of library calls is right | 90 of 97 refused calls fail as named. Of 726 accepted ones 1 raises an error about the call. With stand-in values, 582 of them raise an error of some kind | `calls-control.json` | needs the texts |
 | Bad code is refused | 95 of 103, 7 of 103 let through with a warning, 1 of 103 without. 32 of 37 good repairs passed. Seen | `gate-attacks-after-review.json` | G |
 | The whole loop runs without an error | 3 of 3, on 23 December, with older code | `loops.json` | H |
 
