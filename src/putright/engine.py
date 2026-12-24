@@ -14,14 +14,14 @@ from dataclasses import dataclass, replace
 from datetime import date
 
 from . import evals
-from .calls import calls, compare, verdicts
+from .calls import Compared, calls, compare, verdicts
 from .decide import QUIET, TELL, Decision, decide
 from .facts import correct, in_words
 from .lab import Lab, LabDown, LabError
 from .message import around, moved, rewritten, withdrawn
 from .moves import Move, find_move, look_ahead
 from .pages import Pages
-from .proof import Rejected, prove
+from .proof import Rejected, level_says, prove
 from .repair import STOPPED, Case, Outcome, Repaired, fresh_start, repair, worded
 from .review import review, set_exam
 from .rewrite import apply
@@ -34,7 +34,10 @@ from .tie import around as lines_near
 from .tracing import span
 
 BROKEN, FINE, UNKNOWN = "broken", "fine", "unknown"
-READY = ("repaired", "taken back")  # these wait for a person's decision. Taken back: it broke, no repair could be proven, and the message says just that
+ALREADY = "already broken"
+# What a "fine" rests on, for an answer that was not run.
+CALLS_FIT, SOME_READ, NOT_READ = "imports exist and calls fit", "imports exist, some calls not checked", "imports exist, calls not checked"
+READY = ("repaired", "taken back")  # these wait for a person's decision. Taken back: it broke, no repair passed the test, and the message says just that
 STILL = "still broken"  # an earlier release broke it, and it has no repair yet
 
 
@@ -56,14 +59,17 @@ def check_answer(answer: dict, lab: Lab | Pages, known: dict | None = None) -> t
         return (BROKEN if gone else FINE), {"gone": [], "lines": gone}
     if answer["check_kind"] == "imports":
         pairs = [tuple(p) for p in check["imports"]]
-        verdicts = known if known is not None else lab.probe(pairs)
-        gone = [p for p in pairs if verdicts[p] == "missing"]
+        found = known if known is not None else lab.probe(pairs)
+        gone = [p for p in pairs if found[p] == "missing"]
         if gone:
             return BROKEN, {"gone": gone}
-        return (UNKNOWN if any(verdicts[p] == "unknown" for p in pairs) else FINE), {"gone": []}
+        if any(found[p] == "unknown" for p in pairs):
+            return UNKNOWN, {"gone": []}
+        verdict, detail = with_calls({"gone": []}, answer, hold_calls([answer], lab, lab)[answer["id"]], lab.version)
+        return (BROKEN if verdict == ALREADY else verdict), detail  # one release alone cannot say since when
     try:
         prove(check["code"], check["setup"], check["check"], lab.plus(*check["added"]) if check.get("added") else lab, [], fresh=False)
-        return FINE, {"gone": []}
+        return FINE, {"gone": [], "level": "ran"}
     except LabError as error:  # a package it was proven with does not go with this release, which says nothing about the code
         return UNKNOWN, {"error": str(error)[-600:], "gone": []}
     except Rejected as why:
@@ -78,10 +84,32 @@ def _compared(pairs: list[tuple[str, str]], old: dict, new: dict) -> tuple[str, 
     """A release is blamed only for a name that worked before it and is missing now. Anything that could not be tried before stays unknown."""
     detail = {"gone": [p for p in pairs if new[p] == "missing"]}
     if any(old[p] == "missing" for p in pairs):
-        return ("already broken" if detail["gone"] else FINE), detail
+        return (ALREADY if detail["gone"] else FINE), detail
     if any(old[p] == "ok" and new[p] == "missing" for p in pairs):
         return BROKEN, detail
     return (UNKNOWN if any(v == "unknown" for p in pairs for v in (old[p], new[p])) else FINE), detail
+
+
+def hold_calls(answers: list[dict], before: Lab, after: Lab) -> dict[str, Compared]:
+    """Hold the calls of many answers against the new release, in a few containers for all of them. The release before is asked only about answers with a call the new one refuses."""
+    if not answers:  # so it is with a desk about pages, which has no calls to read
+        return {}
+    code = {a["id"]: _whole_code(a, json.loads(a["check_data"]))[0] for a in answers}
+    now = {i: calls(c, after.roots) for i, c in code.items()}
+    said = iter(verdicts([c for found in now.values() for c in found], after))
+    refused = [i for i, found in now.items() if any([next(said) for _ in found])]
+    verdicts([c for i in refused for c in calls(code[i], before.roots)], before)  # asked together here and kept, so that compare() below starts no container
+    return {i: compare(c, c, before, after) for i, c in code.items()}
+
+
+def with_calls(detail: dict, answer: dict, compared: Compared, version: str) -> tuple[str, dict]:
+    """The verdict on an answer whose imports all stand: its calls decide. What could not be read is said, and never counted as checked."""
+    if compared.fails:
+        return (BROKEN if compared.broke else ALREADY), detail | {"calls": compared.fails, "about": list(compared.about), "error": f"The imports still work. {version} refuses: {'; '.join(compared.fails)}"}
+    broken_off = _whole_code(answer, json.loads(answer["check_data"]))[1]
+    read_all = not compared.unread and not broken_off
+    checked = CALLS_FIT if compared.fit and read_all else SOME_READ if compared.fit else NOT_READ
+    return FINE, detail | {"level": "imports", "checked": checked, "calls_fit": compared.fit, "calls_not_checked": list(compared.unread)[:12]}
 
 
 def in_force(releases: dict[str, str], day: str) -> str:
@@ -116,7 +144,9 @@ def retest(store: Store, release: Release, watch: Callable[[dict, str], None] | 
     declined = {r["answer"] for r in store.rows("select answer, approval, max(id) from repairs group by answer") if r["approval"] == "declined"}
     pairs = sorted({tuple(p) for a in answers if a["check_kind"] == "imports" for p in json.loads(a["check_data"])["imports"]})
     old, new = release.before.probe(pairs), release.after.probe(pairs)
-    counts: dict[str, int] = {}
+    by_imports = {a["id"]: _compared([tuple(p) for p in json.loads(a["check_data"])["imports"]], old, new) for a in answers if a["check_kind"] == "imports"}
+    held = hold_calls([a for a in answers if a["id"] in by_imports and by_imports[a["id"]][0] == FINE], release.before, release.after)
+    counts, not_read = {}, 0  # not_read: fine by their imports, with calls that nobody could compare
     for answer in answers:
         waits = answer["status"] == BROKEN and answer["id"] not in declined
         check = json.loads(answer["check_data"])
@@ -129,49 +159,57 @@ def retest(store: Store, release: Release, watch: Callable[[dict, str], None] | 
             store.write("update answers set status='unchecked', release=?, check_data=? where id=?", release.after.version, json.dumps(check), answer["id"])
             continue
         if answer["check_kind"] == "imports":
-            verdict, detail = _compared([tuple(p) for p in json.loads(answer["check_data"])["imports"]], old, new)
+            verdict, detail = by_imports[answer["id"]]
+            if answer["id"] in held:
+                verdict, detail = with_calls(detail, answer, held[answer["id"]], release.after.version)
         else:
             try:
                 verdict, detail = check_answer(answer, release.after)
                 if verdict == BROKEN and check_answer(answer, release.before)[0] == BROKEN:
-                    verdict = "already broken"
+                    verdict = ALREADY
             except LabDown:
                 raise
             except Exception as error:  # one answer nobody can test must not keep a release from everybody
                 verdict, detail = UNKNOWN, {"error": f"It could not be tested: {type(error).__name__}: {str(error)[:300]}", "gone": []}
                 store.event("error", f"One answer could not be tested on {release.after.version}: {type(error).__name__}", answer["id"])
-        if verdict == "already broken" and waits:
+        if verdict == ALREADY and waits:
             verdict = STILL
         _record(store, answer, release.after.version, verdict, detail)
-        if verdict != FINE or answer["status"] in (BROKEN, "already broken", UNKNOWN):
+        if verdict != FINE or answer["status"] in (BROKEN, ALREADY, UNKNOWN):
             store.write("update answers set status=? where id=?", BROKEN if verdict == STILL else verdict, answer["id"])
         counts[verdict] = counts.get(verdict, 0) + 1
+        not_read += verdict == FINE and detail.get("checked") in (SOME_READ, NOT_READ)
         if watch:
             watch(answer, verdict)
-    store.event("retested", f"Re-tested {sum(counts.values())} answers on {release.after.version}: " + ", ".join(f"{n} {v}" for v, n in counts.items()))
+    store.event("retested", f"Re-tested {sum(counts.values())} answers on {release.after.version}: " + ", ".join(f"{n} {v}" for v, n in counts.items()) + _not_all_read(not_read))
     return counts
+
+
+def _not_all_read(unread: int) -> str:
+    return f". Of the fine ones, {unread} {'has' if unread == 1 else 'have'} calls that could not be checked, so {'its' if unread == 1 else 'their'} imports speak for them" if unread else ""
 
 
 def first_check(store: Store, lab: Callable[[str], Lab], releases: dict[str, str], current: str) -> dict[str, int]:
     """Test past answers with code: on the release in use when they were given, and on the one in use now."""
     answers = [a for a in unread(store, releases, current) if a["check_kind"] == "imports"]
-    counts: dict[str, int] = {}
+    counts, not_read = {}, 0
     for version in {a["release"] for a in answers}:
         mine = [a for a in answers if a["release"] == version]
         pairs = sorted({tuple(p) for a in mine for p in json.loads(a["check_data"])["imports"]})
         then = lab(version).ready().probe(pairs)
         today = then if version == current else lab(current).ready().probe(pairs)
+        found = {a["id"]: _compared([tuple(p) for p in json.loads(a["check_data"])["imports"]], then, today) for a in mine}  # on one and the same release, a name that is missing was missing before
+        held = hold_calls([a for a in mine if found[a["id"]][0] == FINE], lab(version), lab(current))
         for answer in mine:
-            if version == current:
-                verdict, detail = check_answer(answer, lab(version), then)
-                verdict = "already broken" if verdict == BROKEN else verdict
-            else:
-                verdict, detail = _compared([tuple(p) for p in json.loads(answer["check_data"])["imports"]], then, today)
+            verdict, detail = found[answer["id"]]
+            if answer["id"] in held:
+                verdict, detail = with_calls(detail, answer, held[answer["id"]], current)
+            not_read += verdict == FINE and detail.get("checked") in (SOME_READ, NOT_READ)
             _record(store, answer, current, verdict, detail)
             store.write("update answers set status=? where id=?", verdict, answer["id"])
             counts[verdict] = counts.get(verdict, 0) + 1
     if answers:
-        store.event("checked", f"First check on {current}: " + ", ".join(f"{n} {v}" for v, n in counts.items()))
+        store.event("checked", f"First check on {current}: " + ", ".join(f"{n} {v}" for v, n in counts.items()) + _not_all_read(not_read))
     return counts
 
 
@@ -302,6 +340,7 @@ async def _mend_code(store: Store, answer: dict, detail: dict, release: Release,
         after = release.after.plus(*check["added"]) if check.get("added") else release.after  # the same extra packages as when it was proven
     except LabError:
         after = release.after  # one of them does not go with this release. The agent will find that out
+    fails, about = list(detail.get("calls") or []), [tuple(p) for p in detail.get("about") or []]  # what the release refuses although the import works
     row = {"method": "lookup", "status": "needs a person", "code": "", "message": "", "reason": "", "proof": {}, "steps": []}
 
     moves: dict[tuple[str, str], Move | None] = {}
@@ -318,13 +357,15 @@ async def _mend_code(store: Store, answer: dict, detail: dict, release: Release,
             compared = None
             if answer["check_kind"] != "proof":
                 compared = await asyncio.to_thread(compare, source, code, release.before, after)
-                proven["calls"] = compared.fit
-                if compared.broke:
-                    detail = detail | {"error": f"With the imports moved, {version} still refuses: {'; '.join(compared.broke)}"}  # the agent starts from here
-                    raise Rejected(f"on {version}, {'; '.join(compared.broke[:2])}")
+                proven |= {"calls": compared.fit, "calls_not_checked": list(compared.unread)[:12]}
+                if compared.fails:  # also a call that the release before refused: nobody is sent code that is known to fail
+                    fails, about = compared.fails, list(compared.about)
+                    detail = detail | {"error": f"With the imports moved, {version} still refuses: {'; '.join(fails)}"}  # the agent starts from here
+                    raise Rejected(f"on {version}, {'; '.join(fails[:2])}")
+                proven |= {"level": "imports", "level_says": level_says("imports", version, compared.fit, len(compared.unread))}
             else:
                 proven = (await asyncio.to_thread(prove, code, check["setup"], check["check"], after, gone)).dict() | {"setup": check["setup"], "check": check["check"], "added": check.get("added") or []}
-            row |= {"status": "repaired", "code": code, "proof": proven, "message": moved(package, version, found, code, on, answer["check_kind"] == "proof", proven.get("expects"), proven.get("model_calls", 0), left_out, again, compared, release.before.version),
+            row |= {"status": "repaired", "code": code, "proof": proven, "message": moved(package, version, found, code, on, answer["check_kind"] == "proof", proven.get("expects"), proven.get("model_calls", 0), left_out, again, compared, answer["question"]),
                     "steps": [{"step": "look up", "about": f"{m.old[0]}:{m.old[1]} is now {m.new[0]}, {m.found}{' (' + ' '.join(x for x in (m.package, m.package_version) if x) + ')' if m.package else ''}", "ok": True} for m in found]}  # fmt: skip
             if compared and compared.fit:
                 row["steps"].append({"step": "calls", "about": f"{compared.fit} call{'s' if compared.fit > 1 else ''} to the library with what {version} accepts", "ok": True})
@@ -332,7 +373,7 @@ async def _mend_code(store: Store, answer: dict, detail: dict, release: Release,
             row["steps"] = [{"step": "look up", "about": f"moving the imports was not enough: {str(why)[-250:]}", "ok": False}]
 
     if row["status"] != "repaired" and use_agent:
-        case = Case(answer["question"], answer["body"], gone, release.before, after, watch=watch, released=release.published, proven_before=proven_repairs(store, version, gone, answer["id"]))
+        case = Case(answer["question"], answer["body"], gone, release.before, after, watch=watch, released=release.published, fails=fails, about=about, proven_before=proven_repairs(store, version, gone, answer["id"]))
         if note:
             last = store.one("select code from repairs where answer=? and after_release=?", answer["id"], version)
             case.objection, case.objector = note, "the person who runs this support desk"
@@ -345,24 +386,24 @@ async def _mend_code(store: Store, answer: dict, detail: dict, release: Release,
         try:
             out = await _repair_and_review(case, answer)
         except LabDown as down:
-            row["reason"] = f"The test lab was down, so nothing could be proven: {str(down)[:200]}"
+            row["reason"] = f"The test lab was down, so nothing could be tested: {str(down)[:200]}"
         else:
             row |= {"method": "agent", "steps": [*row["steps"], *out.steps]}
             if isinstance(out.result, Repaired) and out.proof:
-                row |= {"status": "repaired", "code": out.result.code, "message": rewritten(package, version, out.result.explanation, out.result.lost, out.result.code, on, around(out), out.proof.real_replies, out.proof.model_calls, again),
+                row |= {"status": "repaired", "code": out.result.code, "message": rewritten(package, version, out.result.explanation, out.result.lost, out.result.code, on, around(out), out.proof.real_replies, out.proof.model_calls, again, answer["question"]),
                         "proof": {**out.proof.dict(), "removed": gone, "setup": out.result.setup, "check": out.result.check, "evidence": out.result.evidence, "seconds": out.seconds, "tokens": out.tokens,
                                   "dropped": out.dropped, "added": out.added, "need": out.need and out.need.model_dump(), "review": out.opinion and out.opinion.dict()}}  # fmt: skip
                 if out.opinion and out.opinion.does_the_job == "no":
                     row |= {"status": "needs a person", "reason": f"A repair ran, but a second model says it does not help this person: {' '.join(out.opinion.problems)}"}
             else:
                 row["proof"] = {"need": out.need and out.need.model_dump(), "seconds": out.seconds, "tokens": out.tokens}
-                row["reason"] = out.result.reason + (f" What to tell them instead: {out.result.instead}" if getattr(out.result, "instead", "") else "")
+                row["reason"] = out.result.reason + (f" {version} refuses: {'; '.join(fails[:2])}." if fails else "") + (f" What to tell them instead: {out.result.instead}" if getattr(out.result, "instead", "") else "")
                 if out.result.reason not in STOPPED.values():  # it looked and found no way. One that merely stopped waits for another try
-                    row |= {"status": "taken back", "message": withdrawn(package, version, gone, on, again)}
+                    row |= {"status": "taken back", "message": withdrawn(package, version, gone, on, again, fails, answer["question"])}
                     row["proof"] |= {"kind": "imports", "release": version, "imports": [], "taken_back": True}
     elif row["status"] != "repaired" and not row["reason"]:
         missing = [f"{m}:{n}" for (m, n), move in moves.items() if not move]
-        row["reason"] = f"No certain new home was found for {', '.join(missing)}." if missing else "Moving the imports did not make the code run."
+        row["reason"] = f"No certain new home was found for {', '.join(missing)}." if missing else f"{'Moving the imports is not enough' if gone else 'The imports still work, and the code does not'}. {version} refuses: {'; '.join(fails)}." if fails else "Moving the imports did not make the code run."
     return row
 
 

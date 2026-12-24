@@ -4,6 +4,7 @@ from __future__ import annotations
 import ast
 import re
 
+from .claims import NOT_A_SETTING
 from .lab import Lab
 from .moves import package_guesses
 from .proof import MODEL_HOMES, TEST_WORDS
@@ -29,21 +30,58 @@ def _trees(text: str) -> list[ast.Module]:
     return found
 
 
-def left_out(old: str, new: str) -> list[str]:
-    """Settings and providers in the person's own code or the old answer that the new answer neither uses nor mentions."""
+def _still_there(k: ast.keyword, new: str, settings: dict[str, set[str]]) -> bool:
+    """Is this argument in the new answer under another name? Then its texts and names are there, or a like-named setting has the same value: request_timeout=30 and timeout=30."""
+    leaves = [n.id if isinstance(n, ast.Name) else n.value for n in ast.walk(k.value) if isinstance(n, ast.Name) or isinstance(n, ast.Constant) and isinstance(n.value, str)]
+    if leaves:
+        return all(" ".join(leaf.split()) in " ".join(new.split()) for leaf in leaves)
+    return any(ast.unparse(k.value) in values and set(name.split("_")) & set(k.arg.split("_")) for name, values in settings.items())
+
+
+def _root(at: ast.expr) -> str:
+    while isinstance(at, (ast.Attribute, ast.Call, ast.Subscript, ast.Await)):
+        at = at.func if isinstance(at, ast.Call) else at.value
+    return at.id if isinstance(at, ast.Name) else ""
+
+
+def _from_a_package(tree: ast.Module) -> set[str]:
+    """Names that were imported, and names of what a call on one of those gave back."""
+    known = {a.asname or a.name.split(".")[0] for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names}
+    for n in sorted((n for n in ast.walk(tree) if isinstance(n, ast.Assign)), key=lambda n: n.lineno):
+        if _root(n.value) in known:
+            known |= {t.id for t in n.targets if isinstance(t, ast.Name)}
+    return known
+
+
+def gone_arguments(old: str, new: str) -> tuple[list[str], list[str]]:
+    """Every argument and provider in the person's own code or the old answer that the new answer neither uses nor mentions, in two lists.
+
+    First the settings: they decide where data goes, what it costs or how a package behaves, so the person hears of them. Then the rest, such as fields of their own data, for the operator."""
     has = lambda word: re.search(rf"(?<!\w){re.escape(word)}(?!\w)", new, re.I)  # noqa: E731
-    out: dict[str, None] = {}
+    first, then, rest, settings = {}, {}, {}, {}
+    for m in re.finditer(r"\b(\w+)\s*=\s*(-?[\d.]+|True|False)\b", new):
+        settings.setdefault(m[1], set()).add(m[2])
     for tree in _trees(old):
         homes = {a.asname or a.name: n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module for a in n.names if MODEL_HOMES.search(n.module) or "embedding" in n.module.lower()}
         called = {n.func.id for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
-        out |= dict.fromkeys(name for name in homes if name in called and not has(name))
+        first |= dict.fromkeys(name for name in homes if name in called and not has(name))
+        packaged = _from_a_package(tree)
         for call in (n for n in ast.walk(tree) if isinstance(n, ast.Call)):
-            for k in call.keywords:
+            for k in (k for k in call.keywords if k.arg):
+                value = getattr(k.value, "value", k.value)
                 if k.arg in WATCHED and not has(k.arg):
-                    out[k.arg] = None
-                elif k.arg in ("model", "model_name") and isinstance(k.value, ast.Constant) and isinstance(k.value.value, str) and not has(k.value.value):
-                    out[k.value.value] = None
-    return list(out)[:8]
+                    first[k.arg] = None
+                elif k.arg in ("model", "model_name"):
+                    first |= {value: None} if isinstance(value, str) and not has(value) else {}
+                elif k.arg not in NOT_A_SETTING and value is not None and not has(k.arg) and not _still_there(k, new, settings):
+                    (then if isinstance(value, (int, float, str)) and _root(call.func) in packaged else rest)[k.arg] = None
+    told = first | then
+    return list(told), [name for name in rest if name not in told]
+
+
+def left_out(old: str, new: str) -> list[str]:
+    """The settings and providers among them."""
+    return gone_arguments(old, new)[0]
 
 
 def unknown_names(text: str, known: str, before: Lab, after: Lab) -> list[str]:

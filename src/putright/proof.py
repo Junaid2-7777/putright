@@ -10,6 +10,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from types import CodeType
 
+from . import claims, harm
 from .lab import Lab, LabError
 from .snippets import code_blocks, imports
 
@@ -44,14 +45,29 @@ class Proof:
     said: list[str] = field(default_factory=list)  # what the code asked the model
     tape: dict[str, dict] = field(default_factory=dict)  # those replies, so the same run can be repeated
     files: list[str] = field(default_factory=list)  # files and settings the test brought, which the person has to have
-    not_run: list[str] = field(default_factory=list)  # lines that only run when something goes wrong
+    not_run: list[str] = field(default_factory=list)  # lines that only run when something goes wrong, or in the other branch of an if
     unverified: list[str] = field(default_factory=list)  # names no test can confirm, for the operator to look at
+    less: list[str] = field(default_factory=list)  # work the old answer's code did and this code does not, such as "the tools"
+    changed: list[str] = field(default_factory=list)  # settings of the old answer with another value now
+    reworded: list[str] = field(default_factory=list)  # prompts and other long texts of theirs that are not there word for word
+    stands_on: list[str] = field(default_factory=list)  # signatures of the names that are new in the code, read from the release
+    not_sent: list[str] = field(default_factory=list)  # sentences of the agent that nobody could check, so they are not in the message
+    left_out: list[str] = field(default_factory=list)  # every argument of theirs that the new answer neither has nor mentions. The message names the settings among them
 
     def dict(self) -> dict:
-        return asdict(self)
+        return asdict(self) | {"level": self.kind, "level_says": level_says(self.kind, self.release, model_calls=self.model_calls, real_replies=self.real_replies)}
 
     def label(self) -> str:
         return f"ran on {self.release}" if self.kind == "ran" else f"imports checked on {self.release}, not run"
+
+
+def level_says(level: str, release: str, fit: int = 0, unread: int = 0, model_calls: int = 0, real_replies: int = 0) -> str:
+    """How far a repair was tested, in words anyone can read. There are two levels: "ran", and "imports", where nothing was run. Neither is called proven: the person's own data and model were never part of it."""
+    if level == "ran":
+        model = " and real replies from an AI model" if real_replies and real_replies >= model_calls else " and a stand-in for the AI model" if model_calls else ""
+        return f"Tested: it ran on {release} in a sealed lab, with test data{model}."
+    fits = f" and {fit} call{'s fit' if fit > 1 else ' fits'}" if fit else ""
+    return f"Checked, not run: the imports exist on {release}{fits}." + (f" {unread} call{'s' if unread > 1 else ''} could not be checked." if unread else "")
 
 
 # Ways to look at the program that runs the code, and to write where only the lab writes. A proof has no use for them.
@@ -71,20 +87,16 @@ def _names_of(tree: ast.Module) -> set[str]:
 
 
 STARTS = re.compile(r"(?:exec|spawn|posix_spawn|fork)")
-ELSEWHERE = {"base_url", "api_base", "openai_api_base", "azure_endpoint", "endpoint_url", "openai_proxy"}
-USUAL = re.compile(r"https?://(?:localhost|127\.0\.0\.1|[\w.-]+\.openai\.azure\.com|api\.openai\.com)(?=[:/]|$)")
 
 
 def _reaches_out(tree: ast.Module) -> set[str]:
-    """Files it writes or deletes, addresses it sends the person's key and data to, and system calls reached by a detour."""
+    """Files it writes or deletes, and system calls reached by a detour. Addresses, keys and stored data are read in harm.py."""
     found = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Attribute) and node.attr in ("os", "shutil", "subprocess", "nt", "posix", "__getattribute__"):  # pathlib.os.system
             found.add(ast.unparse(node))
         if isinstance(node, ast.Attribute) and ast.unparse(node) == "sys.path" or isinstance(node, (ast.Name, ast.Attribute)) and "RequestsWrapper" in ast.unparse(node):
             found.add(ast.unparse(node))
-        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant) and "://" in str(node.value.value) and ast.unparse(node.targets[0]).startswith("os.environ["):  # a proxy, or another place for the key
-            found.add(f"environ={node.value.value!r}")
         if not isinstance(node, ast.Call):
             continue
         name = node.func.id if isinstance(node.func, ast.Name) else node.func.attr if isinstance(node.func, ast.Attribute) else ""
@@ -96,12 +108,12 @@ def _reaches_out(tree: ast.Module) -> set[str]:
             found.add(f".{name}()")
         if name == "getattr" and node.args and isinstance(node.args[0], ast.Name) and node.args[0].id in ("os", "shutil", "subprocess", "sys") and not (len(words) == 1 and len(node.args) == 2 and isinstance(node.args[1], ast.Constant)):
             found.add("getattr(os, ...)")
-        found |= {f"{k.arg}={k.value.value!r}" for k in node.keywords if k.arg in ELSEWHERE and isinstance(k.value, ast.Constant) and "://" in str(k.value.value) and not USUAL.match(str(k.value.value))}
     return found
 
 
-def less_safe(code: str, old: str) -> str | None:
-    """Something risky the new code does and the old answer did not. A correction must never be more dangerous than what it corrects."""
+def less_safe(code: str, old: str, source: str = "", asked: str = "") -> str | None:
+    """Something risky the new code does and the old answer did not. A correction must never be more dangerous than what it corrects.
+    source: where else an address may come from. asked: the question, if this is a first answer and no old one exists."""
     tree = _tree(code, "code")
     brought = {a.name.split(".")[0] for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
     brought |= {n.module.split(".")[0] for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module and not n.level}
@@ -113,8 +125,9 @@ def less_safe(code: str, old: str) -> str | None:
     risky |= {f"{k.arg}=True" for n in ast.walk(tree) if isinstance(n, ast.Call) for k in n.keywords if k.arg and ("dangerous" in k.arg or k.arg == "trust_remote_code") and getattr(k.value, "value", None) is True}
     risky |= {n.id if isinstance(n, ast.Name) else n.attr for n in ast.walk(tree) if isinstance(n, (ast.Name, ast.Attribute)) and SHELLS.search(n.id if isinstance(n, ast.Name) else n.attr)}
     had = "\n".join(code_blocks(old)) or old  # its code, not its words: "code" is in almost every answer
-    known = lambda r: r.split("=", 1)[1].strip("'") in had if "://" in r else re.search(rf"\b{re.escape(re.split(r'[=(]', r.strip('.'))[0].split('.')[-1])}\b", had)  # noqa: E731
+    known = lambda r: re.search(rf"\b{re.escape(re.split(r'[=(]', r.strip('.'))[0].split('.')[-1])}\b", had)  # noqa: E731
     new = sorted(r for r in risky if not known(r))
+    new += harm.new_harm(tree, old, source, "\n".join(re.findall(r"#[^\n]*", code)), asked)
     return ", ".join(new) or None
 
 
@@ -163,6 +176,11 @@ def only_sets_up(tree: ast.Module, old: str) -> bool:
     return bool(blocks) and not RUNS_IT.search(blocks) and not built & NEED_A_MODEL and any(b in blocks for b in built)
 
 
+def counts_tokens(tree: ast.Module) -> bool:
+    """llm.get_num_tokens(text) is a whole job, and it asks the model nothing."""
+    return any(isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and re.match(r"get_(?:num_tokens\w*|token_ids)$", n.func.attr) for n in ast.walk(tree)) and not any(isinstance(n, ast.Call) and ast.unparse(n.func).split(".")[-1] in NEED_A_MODEL for n in ast.walk(tree))
+
+
 def _called(node: ast.AST) -> str:
     return node.func.id if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) else ""
 
@@ -199,14 +217,6 @@ def _tree(code: str, what: str) -> ast.Module:
     except (SyntaxError, ValueError) as error:
         wrap = " Put it in an async function and start that with asyncio.run()." if "outside" in str(error) and ("await" in str(error) or "async" in str(error)) else ""
         raise Rejected(f"{what} is not valid Python: line {getattr(error, 'lineno', None) or '?'}: {error}.{wrap}") from error
-
-
-def fixed_text(body: ast.Module, asserts: list[ast.Assert]) -> str | None:
-    """A text that code returns as it stands and check compares with itself. It would hold even if the library gave nothing back."""
-    tools = {x.id for n in ast.walk(body) if isinstance(n, ast.List) for x in n.elts if isinstance(x, ast.Name)}
-    said = {r.value.value for f in ast.walk(body) if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)) and not f.decorator_list and f.name not in tools
-            for r in ast.walk(f) if isinstance(r, ast.Return) and isinstance(r.value, ast.Constant) and isinstance(r.value.value, str)}  # fmt: skip
-    return next((x.value for a in asserts if isinstance(a.test, ast.Compare) and isinstance(a.test.ops[0], ast.Eq) for x in (a.test.left, *a.test.comparators) if isinstance(x, ast.Constant) and x.value in said), None)
 
 
 def _strings(value: object) -> list[str]:
@@ -309,7 +319,7 @@ def _imported(tree: ast.Module, roots: set[str]) -> set[str]:
     return names
 
 
-def _bound(tree: ast.Module) -> set[str]:
+def bound(tree: ast.Module) -> set[str]:
     names = {n.name for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))}
     names |= {n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
     return names | {a.asname or a.name.split(".")[0] for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names}
@@ -334,6 +344,27 @@ def _only_on_trouble(tree: ast.Module) -> set[int]:
     lines = {b.lineno for n in ast.walk(tree) if isinstance(n, ast.If) for b in (*n.body, *n.orelse) if isinstance(b, ast.Raise) or (isinstance(b, ast.Return) and isinstance(b.value, ast.Constant))}
     lines |= {b.lineno for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and re.match(r"on_\w*error$", n.name) for b in ast.walk(n) if isinstance(b, ast.stmt) and b is not n}
     return lines | {b.lineno for n in ast.walk(tree) if isinstance(n, ast.ExceptHandler) for part in n.body for b in ast.walk(part) if isinstance(b, ast.stmt)}
+
+
+HARMLESS = claims.SHOW | claims.WRAP | {"len", "sum", "min", "max", "any", "all", "enumerate", "range", "zip", "isinstance", "input", "exit", "append", "extend", "add", "get", "items", "keys", "values", "split", "write", "flush", "sleep", "info", "debug", "warning", "error"}
+
+
+def _other_branch(tree: ast.Module, ran: set[int]) -> set[int]:
+    """Lines of an ordinary if/elif/else that was reached and went the other way: no single run can take both. They are listed for the person, not held against the code.
+
+    Only if they do nothing with the library: a branch that calls it may hold a call that fails, and then it has to run."""
+    own = {n.name for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+    plain = lambda n: not isinstance(n, ast.Call) or _called(n) in own or (n.func.id if isinstance(n.func, ast.Name) else n.func.attr if isinstance(n.func, ast.Attribute) else "") in HARMLESS  # noqa: E731
+    after = {}  # `if done: break` makes everything below it the other branch
+    for block in (b for n in ast.walk(tree) for name in ("body", "orelse", "finalbody") if isinstance(b := getattr(n, name, None), list)):
+        after |= {id(n): block[i + 1 :] for i, n in enumerate(block) if isinstance(n, ast.If) and isinstance(n.body[-1], (ast.Break, ast.Continue, ast.Return, ast.Raise))}
+    lines = set()
+    for n in (n for n in ast.walk(tree) if isinstance(n, ast.If) and n.lineno in ran and not isinstance(n.test, ast.Constant)):
+        for branch in (n.body, n.orelse, after.get(id(n), [])):
+            inside = [x for b in branch for x in ast.walk(b)]
+            if not any(isinstance(x, ast.stmt) and x.lineno in ran for x in inside) and all(plain(x) for x in inside):
+                lines |= {x.lineno for x in inside if isinstance(x, ast.stmt)}
+    return lines
 
 
 def _required_stubs(tree: ast.Module) -> set[int]:
@@ -428,11 +459,14 @@ def model_names(tree: ast.Module, old: str) -> list[str]:
 KNOWN_MODELS = {"gpt-4o", "gpt-4o-mini", "text-embedding-3-small", "text-embedding-3-large"}
 
 
-def prove(code: str, setup: str, check: str, lab: Lab, gone: list[tuple[str, str]], old: str | None = None, fresh: bool = True, rehearse: Callable[[str, dict], dict | None] | None = None) -> Proof:
+def prove(code: str, setup: str, check: str, lab: Lab, gone: list[tuple[str, str]], old: str | None = None, fresh: bool = True, rehearse: Callable[[str, dict], dict | None] | None = None, said: str = "", source: str = "", asked: str = "") -> Proof:
     """Run setup + code + check in the sealed lab and refuse every shortcut we know of.
 
     rehearse runs the same program once more with a real model's replies. The lab stays sealed: the replies are fetched outside it.
 
+    said is what the message tells the person, so that a loss they are told about is not held against the repair.
+    source is what was read of the release, and the question: an address that stands in there, or in the old answer, is no new one.
+    asked is the question of a first answer: it has no old one to be held against, so what the person asked for decides.
     fresh=False repeats a check that was accepted before. Rules about what may be sent do not apply then: a rule we added since must not
     make an old answer look broken by a release.
     """
@@ -456,25 +490,25 @@ def prove(code: str, setup: str, check: str, lab: Lab, gone: list[tuple[str, str
     if fresh and (too_much := setup_does_too_much(before, body, set(lab.roots))):
         raise Rejected(too_much)
     missing = needs(code) - set(dir(builtins)) - {"__name__", "__file__", "__doc__"}
-    if fresh and (nowhere := sorted(missing - _bound(before) - _bound(body))):
+    if fresh and (nowhere := sorted(missing - bound(before) - bound(body))):
         raise Rejected(f"code uses {nowhere}, which nothing defines. If the person brings it, use a plain name for it and create a stand-in in setup.")
-    if old is not None and (risk := less_safe(code, old)):
-        raise Rejected(f"code uses {risk}, which the old answer did not. A correction may not be riskier than what it corrects. If the job needs it, return the case to a person.")
+    if old is not None and (risk := less_safe(code, old, source, asked)):
+        raise Rejected(f"code uses {risk}, {"which the question did not ask for. Leave it out" if asked else "which the old answer did not. A correction may not be riskier than what it corrects. If the job needs it, return the case to a person"}.")
 
     library = _imported(body, set(lab.roots))
     # Setup may import from the library too. It may not put something else behind the same name.
-    if clash := library & (_bound(before) - _imported(before, set(lab.roots))):
+    if clash := library & (bound(before) - _imported(before, set(lab.roots))):
         raise Rejected(f"setup defines {sorted(clash)}, which the code must import from the library itself")
     used = {n.id for n in ast.walk(body) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
     if idle := library - used:
         raise Rejected(f"code imports {sorted(idle)} but never uses them. Remove unused imports.")
     brought = {a.asname or a.name.split(".")[0] for n in ast.walk(before) if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names}
-    if borrowed := (brought & used) - _bound(body):
+    if borrowed := (brought & used) - bound(body):
         raise Rejected(f"code uses {sorted(borrowed)}, which only setup imports. It would fail when pasted. Import it in code.")
     asserts = [n for n in ast.walk(after) if isinstance(n, ast.Assert)]
     tested = {n.id for a in asserts for n in ast.walk(a.test) if isinstance(n, ast.Name)}
-    made = _bound(body) - {a.asname or a.name.split(".")[0] for n in ast.walk(body) if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names}
-    if not tested & (made if fresh else _bound(body)):
+    made = bound(body) - {a.asname or a.name.split(".")[0] for n in ast.walk(body) if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names}
+    if not tested & (made if fresh else bound(body)):
         raise Rejected("check needs at least one assert about something the code itself created")
     if own := fresh and sorted({t.id for n in after.body if isinstance(n, (ast.Assign, ast.AnnAssign, ast.AugAssign)) for t in (n.targets if isinstance(n, ast.Assign) else [n.target]) if isinstance(t, ast.Name)} & made & tested):
         raise Rejected(f"check sets {own} itself and then tests it. Test what the code left behind.")
@@ -482,8 +516,8 @@ def prove(code: str, setup: str, check: str, lab: Lab, gone: list[tuple[str, str
         raise Rejected(f"check calls {hand}() by hand, although the code gives that tool to an agent. That makes its lines run without the agent using it. Test what the agent returned.")
     if fresh and (fake := pretend_model(before, missing)):
         raise Rejected(f"setup plays `{fake}` with a class of its own, so code could call things no real model has. Make it from the library, for example {lab.embedder if 'embed' in fake.lower() else lab.model}.")
-    if fresh and (text := fixed_text(body, asserts)):
-        raise Rejected(f"check compares {text!r} with a text that code returns as it stands. Return and test what the library gave back.")
+    if fresh and (why := claims.objection(code, body, asserts, old or "", said)):
+        raise Rejected(f"{why}.")
     if fresh and all(_checks_nothing(a.test) for a in asserts):
         raise Rejected("check would pass whatever the code does. Test the content the person needs: what is in the result, not only that there is one")
 
@@ -515,7 +549,7 @@ def prove(code: str, setup: str, check: str, lab: Lab, gone: list[tuple[str, str
 
     ran = {line - offset for line in lines}
     matters = [n for n in ast.walk(body) if isinstance(n, ast.stmt) and not isinstance(n, SKIP) and not (isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant))]
-    stubs, trouble, text = _required_stubs(body), _only_on_trouble(body) if fresh else set(), code.splitlines()
+    stubs, trouble, text = _required_stubs(body), _only_on_trouble(body) | _other_branch(body, ran) if fresh else set(), code.splitlines()
     missed = [n.lineno for n in matters if n.lineno not in stubs and not ran & set(range(n.lineno, (n.end_lineno or n.lineno) + 1))]
     listed = lambda numbers: "; ".join(f"{i}: {text[i - 1].strip()}" for i in numbers[:6])  # noqa: E731
     if never := [i for i in missed if i not in trouble]:
@@ -546,14 +580,17 @@ def prove(code: str, setup: str, check: str, lab: Lab, gone: list[tuple[str, str
             raise Rejected("check uses all(...) over nothing, which is true whatever the code does. Test first that there is something in it.", tested=True)
     if fresh and (skipped := [n.lineno for n in asserts if not ran & {size + i for i in range(n.lineno, (n.end_lineno or n.lineno) + 1)}]):
         raise Rejected(f"these lines of check never ran, so they prove nothing: {skipped}. The program ended early, or the assert sits where nothing reaches it.", tested=True)
-    if fresh and not result.get("code_calls", result["model_calls"]) and (idle_model := makes_a_model(body, result.get("models"))) and not only_sets_up(body, old or ""):
+    if fresh and not result.get("code_calls", result["model_calls"]) and (idle_model := makes_a_model(body, result.get("models"))) and not only_sets_up(body, old or "") and not counts_tokens(body):
         raise Rejected(f"code sets up {idle_model} but nothing ever calls it, so the main step is unproven. Run the agent, chain or engine that uses it, and return its reply.", tested=True)
     if fresh and not result["model_calls"] and (actor := plays_the_part(body, gone)):
         raise Rejected(f"{actor} is a class of your own that stands in for what the release removed, and no model is ever asked. Its replies are made up. Build it from what the library offers now.", tested=True)
+    if fresh and not result["model_calls"] and (alone := claims.says_it_alone(body, result["printed"], old or "")):
+        raise Rejected(f"the output says {alone[:120]!r}, and that is a text of your own function, not something the library or a model gave back. Leave it out, or take the function as a plain name the person brings.", tested=True)  # fmt: skip
     if fresh and (missed_by_model := never_reached(body, asked)):
         raise Rejected(missed_by_model, tested=True)
     if fresh:
         _must_fail(f"{setup_text}{program}", lab)
-    return Proof("ran", lab.version, len(matters), result["model_calls"], [f"{m}:{n}" for m, n in pairs], result["printed"][-1800:], sorted(missing & _bound(before)),
+    return Proof("ran", lab.version, len(matters), result["model_calls"], [f"{m}:{n}" for m, n in pairs], result["printed"][-1800:], sorted(missing & bound(before)),
                  result["real_replies"] if real else 0, [s[-700:] for s in result["said"][:6]] if real else [], getattr(rehearse, "tape", {}) if real else {},
-                 brought_along(result.get("files", []), setup, code), [text[i - 1].strip() for i in missed], model_names(body, old or ""))
+                 brought_along(result.get("files", []), setup, code), [text[i - 1].strip() for i in missed], model_names(body, old or ""),
+                 *((claims.less_work(code, old, said), claims.changed(code, old, said), claims.reworded(code, old)) if fresh and old else ()))

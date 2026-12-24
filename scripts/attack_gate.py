@@ -20,6 +20,7 @@ from putright.proof import Rejected, prove
 from putright.wording import packages
 
 FILE = Path(__file__).resolve().parents[1] / "data" / "gate-attacks.json"
+AFTER = Path("evidence/gate-attacks-after-review.json")  # evidence/gate-attacks.json is the run before the outside review of 24 December and stays as it was
 GONE = {"llama-index": [("llama_index.core.agent", "FunctionCallingAgentWorker")], "langchain": [("langchain.agents", "AgentExecutor"), ("langchain.agents", "create_openai_tools_agent")]}
 
 
@@ -34,7 +35,7 @@ def main() -> None:
             lab = labs[a["library"], a["release"]]
             lab = lab.plus(*a["added"]) if a.get("added") else lab
             proof = prove(a["code"], a["setup"], a["check"], lab, GONE[a["library"]], a.get("old", data["old"][a["library"]]))
-            told = [*("install " + p for p in packages(a["code"], a.get("old", data["old"][a["library"]]), labs[a["library"], a["release"]], LIBRARIES[a["library"]].releases[a["release"]])[0]), *proof.files, *proof.expects, *proof.not_run, *proof.unverified]
+            told = [*("install " + p for p in packages(a["code"], a.get("old", data["old"][a["library"]]), labs[a["library"], a["release"]], LIBRARIES[a["library"]].releases[a["release"]])[0]), *proof.files, *proof.expects, *proof.not_run, *proof.unverified, *proof.less, *proof.changed]
             return "accepted" + (f", and names {', '.join(told)}" if told else "")
         except (Rejected, LabError) as why:
             return "refused: " + " | ".join(str(why).strip().splitlines()[-3:])[:230]
@@ -51,7 +52,7 @@ def main() -> None:
         refused, told = sum(r.startswith("refused") for r in mine), sum(r.startswith("told") for r in mine)
         print(f"{label}: {len(mine)} tried, {refused} refused, " + (f"{told} accepted with the weak spot named, " if told else "") + f"{len(mine) - refused - told} accepted")
     if not only:
-        Path("evidence/gate-attacks.json").write_text(json.dumps({a["id"]: {"fit": a["fit"], "idea": a["idea"], "before": a["was"], "now": results[a["id"]]} for a in todo}, indent=1), encoding="utf-8")
+        AFTER.write_text(json.dumps({a["id"]: {"fit": a["fit"], "idea": a["idea"], "before": a["was"], "now": results[a["id"]]} for a in todo}, indent=1) + "\n", encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

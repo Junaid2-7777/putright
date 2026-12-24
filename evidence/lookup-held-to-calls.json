@@ -1,0 +1,371 @@
+{
+ "commit": "7dca48f",
+ "llama-index 0.10.1": {
+  "held_back": {
+   "answers": 78,
+   "every_import_has_a_new_home": 73,
+   "of_those_a_call_still_fails": 5,
+   "repaired_by_lookup": 68,
+   "of_the_repaired": {
+    "every_call_read_and_fits": 20,
+    "some_calls_could_not_be_read": 43,
+    "no_call_to_the_library_found": 5
+   },
+   "newly_broken_calls": {},
+   "calls_that_failed_before_too": {
+    "c6949922d3": [
+     "`load_graph_from_storage()` on line 15 gets more arguments than it takes"
+    ],
+    "4199f25c03": [
+     "`query_wrapper_prompt.generate()` on line 36: `PromptTemplate` has no `generate`"
+    ],
+    "eb0dbfe687": [
+     "`graph.save_to_disk()` on line 12: `ComposableGraph` has no `save_to_disk`",
+     "`ComposableGraph.load_from_disk()` on line 15: `ComposableGraph` has no `load_from_disk`"
+    ],
+    "2df9e61c05": [
+     "`ServiceContext()` on line 18 does not take `embedding_model`"
+    ],
+    "2da33f2b9b": [
+     "`SQLJoinQueryEngine()` on line 4 also needs `sql_query_tool`",
+     "`engine.include_table()` on line 12: `SQLJoinQueryEngine` has no `include_table`",
+     "`engine.include_table()` on line 16: `SQLJoinQueryEngine` has no `include_table`"
+    ]
+   }
+  },
+  "used_to_write_it": {
+   "answers": 125,
+   "every_import_has_a_new_home": 116,
+   "of_those_a_call_still_fails": 11,
+   "repaired_by_lookup": 105,
+   "of_the_repaired": {
+    "every_call_read_and_fits": 29,
+    "some_calls_could_not_be_read": 68,
+    "no_call_to_the_library_found": 8
+   },
+   "newly_broken_calls": {},
+   "calls_that_failed_before_too": {
+    "962d1b97ae": [
+     "`SentenceSplitter()` on line 3 does not take `backup_separators`"
+    ],
+    "892b00ff60": [
+     "`SimpleNodeParser()` on line 11 does not take `text_splitter`"
+    ],
+    "2cd64c3798": [
+     "`StorageContext()` on line 5 also needs `graph_store`"
+    ],
+    "cb4970128e": [
+     "`graph.save_to_disk()` on line 12: `ComposableGraph` has no `save_to_disk`",
+     "`ComposableGraph.load_from_disk()` on line 15: `ComposableGraph` has no `load_from_disk`"
+    ],
+    "94e3782e48": [
+     "`ContextChatEngine.from_defaults()` on line 12 also needs `retriever`"
+    ],
+    "66e2386606": [
+     "`graph.save_to_disk()` on line 12: `ComposableGraph` has no `save_to_disk`",
+     "`ComposableGraph.load_from_disk()` on line 15: `ComposableGraph` has no `load_from_disk`"
+    ],
+    "c7530b8156": [
+     "`Document()` on line 11 takes its arguments only by name"
+    ],
+    "b0b3332821": [
+     "`EmbeddingSingleSelector()` on line 5 also needs `embed_model`",
+     "`selector.select()` on line 11 also needs `query`"
+    ],
+    "92fd19091c": [
+     "`graph.save_to_disk()` on line 12: `ComposableGraph` has no `save_to_disk`",
+     "`ComposableGraph.load_from_disk()` on line 15: `ComposableGraph` has no `load_from_disk`"
+    ],
+    "a19662f433": [
+     "`StorageContext()` on line 5 does not take `vector_store`"
+    ],
+    "7c4d903ea3": [
+     "`Document()` on line 17 takes its arguments only by name"
+    ]
+   }
+  }
+ },
+ "langchain 1.0.0": {
+  "held_back": {
+   "answers": 171,
+   "every_import_has_a_new_home": 162,
+   "of_those_a_call_still_fails": 27,
+   "repaired_by_lookup": 135,
+   "of_the_repaired": {
+    "every_call_read_and_fits": 42,
+    "some_calls_could_not_be_read": 78,
+    "no_call_to_the_library_found": 15
+   },
+   "newly_broken_calls": {
+    "a4ae96d6ae": [
+     "`OpenAI().predict()` on line 11: `OpenAI` has no `predict`"
+    ],
+    "facc896d92": [
+     "`model()` on line 16: a `AzureChatOpenAI` object cannot be called"
+    ],
+    "e9fe593253": [
+     "`llm()` on line 11: a `VLLM` object cannot be called"
+    ],
+    "c21174cd5b": [
+     "`chat()` on line 13: a `Bedrock` object cannot be called"
+    ],
+    "e77ed92eef": [
+     "`model()` on line 17: a `AzureChatOpenAI` object cannot be called"
+    ],
+    "b7afed3706": [
+     "`chat()` on line 22: a `ChatMLflowAIGateway` object cannot be called"
+    ],
+    "e8eb80d7e5": [
+     "`ollama()` on line 10: a `ChatOllama` object cannot be called"
+    ],
+    "864c84e440": [
+     "`retriever.get_relevant_documents()` on line 17: `GoogleCloudEnterpriseSearchRetriever` has no `get_relevant_documents`"
+    ]
+   },
+   "calls_that_failed_before_too": {
+    "21d50c1a94": [
+     "`GPT4All()` on line 19 does not take `n_ctx`"
+    ],
+    "27744fff64": [
+     "`svm_retriever._get_relevant_documents()` on line 9 also needs `run_manager`"
+    ],
+    "cb73d03a0f": [
+     "`Redis()` on line 8 also needs `embedding`"
+    ],
+    "54e9b12aec": [
+     "`AttributeInfo()` on line 5 also needs `description`",
+     "`AttributeInfo()` on line 6 also needs `description`"
+    ],
+    "2073c08159": [
+     "`memory.clear_memory()` on line 16: `ConversationBufferWindowMemory` has no `clear_memory`",
+     "`memory.clear_memory()` on line 21: `ConversationBufferWindowMemory` has no `clear_memory`"
+    ],
+    "5d549aeb70": [
+     "`create_conversational_retrieval_agent()` on line 4 also needs `llm`"
+    ],
+    "1ec77a4eef": [
+     "`FileChatMessageHistory()` on line 15 also needs `file_path`"
+    ],
+    "b1c1cf7c9e": [
+     "`NavigateTool()` on line 3 gets more arguments than it takes",
+     "`navigate_tool.run()` on line 4 also needs `tool_input`"
+    ],
+    "f29a3c507c": [
+     "`Chroma.from_texts_return_keys()` on line 38: `Chroma` has no `from_texts_return_keys`"
+    ],
+    "34f6b208ad": [
+     "`Chroma()` on line 16 does not take `chroma_collection`"
+    ],
+    "565c9a5e06": [
+     "`ElasticsearchChatMessageHistory()` on line 4 also needs `index`",
+     "`chat_history.get_history()` on line 15: `ElasticsearchChatMessageHistory` has no `get_history`"
+    ],
+    "b2064b9d1f": [
+     "`BaseChatMessageHistory()` on line 17 does not take `messages`"
+    ],
+    "8b6009971a": [
+     "`parser.load()` on line 7: `PDFPlumberParser` has no `load`",
+     "`parser.process()` on line 10: `PDFPlumberParser` has no `process`"
+    ],
+    "5477121605": [
+     "`Document.from_dict()` on line 15: `Document` has no `from_dict`"
+    ],
+    "8a39534c9a": [
+     "`TimeWeightedVectorStoreRetriever()` on line 16 also needs `vectorstore`"
+    ],
+    "ec5d7c7094": [
+     "`PyPDFLoader()` on line 5 also needs `file_path`"
+    ],
+    "d138967a7c": [
+     "`requests_obj.post()` on line 10 also needs `data`"
+    ],
+    "3c33935ff5": [
+     "`Neo4jVector.delete_index()` on line 4: `Neo4jVector` has no `delete_index`",
+     "`Neo4jVector.create_index()` on line 7: `Neo4jVector` has no `create_index`"
+    ],
+    "ad85281901": [
+     "`Document()` on line 11 also needs `page_content`"
+    ]
+   }
+  },
+  "used_to_write_it": {
+   "answers": 291,
+   "every_import_has_a_new_home": 283,
+   "of_those_a_call_still_fails": 47,
+   "repaired_by_lookup": 236,
+   "of_the_repaired": {
+    "every_call_read_and_fits": 86,
+    "some_calls_could_not_be_read": 126,
+    "no_call_to_the_library_found": 24
+   },
+   "newly_broken_calls": {
+    "4b60e337ac": [
+     "`llm()` on line 24: a `PromptLayerOpenAI` object cannot be called"
+    ],
+    "89a8d8cbb4": [
+     "`llm()` on line 5: a `OpenAI` object cannot be called"
+    ],
+    "fbdbf9de01": [
+     "`model()` on line 48: a `AzureChatOpenAI` object cannot be called"
+    ],
+    "4eb2139896": [
+     "`chat()` on line 19: a `ChatOpenAI` object cannot be called"
+    ],
+    "2c66c0b55d": [
+     "`model()` on line 7: a `GPT4All` object cannot be called"
+    ],
+    "72238593dd": [
+     "`llm()` on line 14: a `HuggingFaceTextGenInference` object cannot be called"
+    ],
+    "6138bd1840": [
+     "`model()` on line 16: a `AzureChatOpenAI` object cannot be called"
+    ],
+    "80e0e57283": [
+     "`llm()` on line 4: a `QianfanLLMEndpoint` object cannot be called"
+    ],
+    "b1c2695f07": [
+     "`model()` on line 16: a `AzureChatOpenAI` object cannot be called"
+    ],
+    "e1b19b01e9": [
+     "`llm()` on line 8: a `VLLMOpenAI` object cannot be called"
+    ],
+    "2e0caf65e5": [
+     "`model()` on line 16: a `AzureChatOpenAI` object cannot be called"
+    ],
+    "87fd021aef": [
+     "`ollama()` on line 8: a `ChatOllama` object cannot be called"
+    ],
+    "ccdcf30fe7": [
+     "`llm()` on line 16: a `HuggingFaceTextGenInference` object cannot be called",
+     "`llm()` on line 27: a `HuggingFaceTextGenInference` object cannot be called"
+    ]
+   },
+   "calls_that_failed_before_too": {
+    "9d33b7484a": [
+     "`PROMPT.render()` on line 13: `PromptTemplate` has no `render`"
+    ],
+    "5543289a5b": [
+     "`VespaRetriever()` on line 11 takes its arguments only by name"
+    ],
+    "397a6c4c7b": [
+     "`PROMPT.render()` on line 29: `PromptTemplate` has no `render`"
+    ],
+    "00bcae48d4": [
+     "`PGVector.from_existing_index()` on line 6 also needs `embedding`",
+     "`PGVector.from_existing_index()` on line 12 also needs `embedding`"
+    ],
+    "633c0a4e1e": [
+     "`Redis()` on line 6 also needs `embedding`",
+     "`Redis.delete()` on line 22 is called on the class, and it needs an object"
+    ],
+    "dacd3de117": [
+     "`Redis()` on line 4 also needs `redis_url`",
+     "`Redis()` on line 15 also needs `redis_url`"
+    ],
+    "c609a6e251": [
+     "`event_tool.run()` on line 7 also needs `tool_input`",
+     "`sleep_tool.run()` on line 11 also needs `tool_input`",
+     "`search_tool.run()` on line 15 also needs `tool_input`"
+    ],
+    "eb9a6a7b48": [
+     "`VespaRetriever()` on line 16 also needs `metadata_fields`"
+    ],
+    "2dd851f525": [
+     "`vectorstore._create_index_if_not_exists()` on line 14: `ElasticKnnSearch` has no `_create_index_if_not_exists`",
+     "`vectorstore.add()` on line 20: `ElasticKnnSearch` has no `add`"
+    ],
+    "06055f0dc8": [
+     "`runnable_sequence.run()` on line 37: `RunnableSequence` has no `run`"
+    ],
+    "960e8a3d85": [
+     "`GitHubAPIWrapper()` on line 6 takes its arguments only by name"
+    ],
+    "b9cf1a3c9c": [
+     "`RedisChatMessageHistory()` on line 4 does not take `redis_url`"
+    ],
+    "0e9a3dcf89": [
+     "`FAISS.create_faiss_index()` on line 9: `FAISS` has no `create_faiss_index`",
+     "`FAISS()` on line 16 also needs `docstore`"
+    ],
+    "0f534cf1dd": [
+     "`create_tagging_chain()` on line 5 also needs `llm`"
+    ],
+    "9905564c37": [
+     "`Redis.from_existing_index()` on line 4 also needs `schema`"
+    ],
+    "1e5a387fdc": [
+     "`CallbackManagerForLLMRun()` on line 31 also needs `run_id`"
+    ],
+    "c2ce63d46b": [
+     "`CallbackManagerForLLMRun()` on line 5 also needs `run_id`"
+    ],
+    "89d5cb841e": [
+     "`BaseChatMessageHistory()` on line 13 does not take `messages`"
+    ],
+    "acdba2e91e": [
+     "`Agent()` on line 4 gets more arguments than it takes",
+     "`Agent()` on line 7 gets more arguments than it takes"
+    ],
+    "63198c145b": [
+     "`DynamoDBChatMessageHistory()` on line 6 does not take `aws_access_key_id`",
+     "`message_history.add_human_message()` on line 26: `DynamoDBChatMessageHistory` has no `add_human_message`"
+    ],
+    "d231f5e677": [
+     "`Redis.from_texts()` on line 15 also needs `embedding`"
+    ],
+    "ad0e224285": [
+     "`navigate_tool.navigate()` on line 8: `NavigateTool` has no `navigate`",
+     "`extract_hyperlinks_tool.extract()` on line 11: `ExtractHyperlinksTool` has no `extract`"
+    ],
+    "47244e7617": [
+     "`navigate_tool.navigate()` on line 13: `NavigateTool` has no `navigate`",
+     "`extract_hyperlinks_tool.extract()` on line 16: `ExtractHyperlinksTool` has no `extract`"
+    ],
+    "34e8fb9617": [
+     "`StructuredOutputParser()` on line 4 also needs `response_schemas`"
+    ],
+    "9c42d2308b": [
+     "`navigate_tool.navigate()` on line 13: `NavigateTool` has no `navigate`",
+     "`extract_hyperlinks_tool.extract()` on line 16: `ExtractHyperlinksTool` has no `extract`"
+    ],
+    "279fb1771c": [
+     "`extract_hyperlinks_tool.extract()` on line 16: `ExtractHyperlinksTool` has no `extract`"
+    ],
+    "fdf1a979e7": [
+     "`BasePromptTemplate()` on line 11 takes its arguments only by name",
+     "`BaseConversationalRetrievalChain.from_llm()` on line 14: `BaseConversationalRetrievalChain` has no `from_llm`"
+    ],
+    "047cf1563d": [
+     "`SQLDatabaseToolkit()` on line 7 also needs `db`"
+    ],
+    "3a2b13d5cd": [
+     "`RedisSemanticCache()` on line 5 does not take `db`"
+    ],
+    "66a1697046": [
+     "`text_splitter.split_document()` on line 54: `RecursiveCharacterTextSplitter` has no `split_document`"
+    ],
+    "cb66b37060": [
+     "`AttributeInfo()` on line 13 also needs `description`",
+     "`AttributeInfo()` on line 14 also needs `description`"
+    ],
+    "a7480c0754": [
+     "`PGVector()` on line 4 also needs `embedding_function`",
+     "`pgvector.add()` on line 9: `PGVector` has no `add`"
+    ],
+    "1f288173cc": [
+     "`AttributeInfo()` on line 11 also needs `name`"
+    ],
+    "8bc99f6e8f": [
+     "`VectorstoreIndexCreator()` on line 20 also needs `embedding`"
+    ]
+   }
+  }
+ },
+ "held_back_together": {
+  "answers": 249,
+  "every_import_has_a_new_home": 235,
+  "of_those_a_call_still_fails": 32,
+  "repaired_by_lookup": 203,
+  "every_call_read_and_fits": 62
+ }
+}

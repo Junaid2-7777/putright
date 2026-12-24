@@ -18,7 +18,7 @@ from putright.proof import Rejected, prove
 from putright.rewrite import apply
 from putright.snippets import answer_imports, imports
 from putright.store import Store
-from putright.wording import left_out, objections, pinned
+from putright.wording import gone_arguments, left_out, objections, pinned
 
 TODAY = date(2025, 7, 30)
 
@@ -320,13 +320,15 @@ def test_the_message_says_what_to_bring_install_and_change():
 
     llm = SimpleNamespace(name="llm", how="from lib.llms.groq import Groq\nllm = Groq(model='x')")
     notes = SimpleNamespace(name="notes", how="your own list of texts")
-    proof = SimpleNamespace(expects=["llm", "notes"], files=["policy.txt"], not_run=["raise ValueError(x)"], unverified=["claude-old"])
+    proof = SimpleNamespace(expects=["llm", "notes"], files=["policy.txt"], not_run=["raise ValueError(x)"], unverified=["gpt-old"], less=["the tools"], changed=["`k` was 4 and is now 2"])
     out = SimpleNamespace(proof=proof, result=SimpleNamespace(supply=[llm, notes], code="asyncio.run(main())"), install=["lib-extra"], left_out=["api_base"])
     text = rewritten("lib", "2", "Moved.", "", "run(llm, notes)", "1 May 2025", around(out), 2)
-    for part in ("from your own project: `llm`, `notes`.", "llm = Groq(model='x')", "- `notes`: your own list of texts", "pip install lib-extra", "Not carried over from your code: `api_base`", "In a notebook", "real replies", "The code reads `policy.txt`", "did not reach this line: `raise ValueError(x)`"):
+    for part in ("from your own project: `llm`, `notes`.", "llm = Groq(model='x')", "- `notes`: your own list of texts", "pip install lib-extra", "Not carried over: the tools and `api_base`.", "real replies", "Use your own `policy.txt`. My test made it up.", "did not reach `raise ValueError(x)`.",
+                 "Changed: `k` was 4 and is now 2."):
         assert part in text
+    assert "In a notebook" in "\n".join(around(out))
     assert "own project" not in rewritten("lib", "2", "Moved.", "", "run()", "1 May 2025")
-    assert "still offers `claude-old`" in text and "Careful" not in text
+    assert "still offers `gpt-old`" in text and "Careful" not in text
     out.result.code = "tools = PythonREPLTool()"
     assert "Careful: `PythonREPLTool` runs code that an AI model writes" in "\n".join(around(out))
     assert "5 of the 9 replies came from a real AI model" in rewritten("lib", "2", "Moved.", "", "run()", "1 May 2025", (), 5, 9)
@@ -357,6 +359,63 @@ def test_settings_that_vanish_are_noticed():
     old = "```python\nfrom lib.llms.openai import OpenAI\nllm = OpenAI(model='gpt-4o-mini', api_base='https://bank.example', temperature=0, verbose=True)\n```"
     assert left_out(old, "llm = OpenAI(model='gpt-4o')") == ["gpt-4o-mini", "api_base", "temperature"]
     assert left_out(old, "OpenAI(model='gpt-4o-mini', api_base=url)  # temperature stays at its default") == []
+
+
+def test_every_dropped_argument_is_named_and_the_settings_come_first():
+    """max_iterations and the time limit went without a word once. Fields of the person's own data go to the operator, and what only has a new name is not gone."""
+    old = "```python\nfrom lib.agents import make\nagent = make(tools, llm=llm, max_iterations=3, request_timeout=30, prompt=PROMPT, verbose=True, api_base='https://a.example')\nrow = Mine(is_last=True)\n```"
+    assert gone_arguments(old, "agent = create(llm, tools)") == (["api_base", "max_iterations", "request_timeout"], ["prompt", "is_last"])
+    assert gone_arguments(old, "agent = create(llm, tools, system=PROMPT, api_base=x, timeout=30, is_last=1)  # max_iterations is gone") == ([], [])
+    assert gone_arguments(old, "agent = create(llm, tools, system=PROMPT, api_base=x, timeout=10, is_last=1, max_iterations=3)")[0] == ["request_timeout"]
+
+
+BRANCH = """from lib.core import A
+a = A()
+for step in a.steps():
+    if step.text:
+        print(step.text)
+    elif step.tool:
+        print(step.tool, len(step.output))
+    else:
+        {last}"""
+
+
+def test_the_other_branch_of_an_if_is_reported_and_not_refused():
+    """No single run takes both ways. Seven of 37 good repairs were refused, among them an ordinary if/elif over the events of an agent."""
+    ran = [1, 2, 3, 4, 5, 10]
+    proof = prove(BRANCH.format(last="print('nothing yet')"), "", "assert a == 1", FakeLab(ran), [])
+    assert proof.not_run == ["print(step.tool, len(step.output))", "print('nothing yet')"]
+    with pytest.raises(Rejected, match="never ran, so they are unproven: .*9: a.other"):  # it calls the library, so it may hold a call that fails
+        prove(BRANCH.format(last="a.other(step)"), "", "assert a == 1", FakeLab(ran), [])
+    with pytest.raises(Rejected, match="never ran"):  # neither way was taken, because the whole `if` was never reached
+        prove(BRANCH.format(last="print('nothing yet')"), "", "assert a == 1", FakeLab([1, 2, 3, 10]), [])
+    with pytest.raises(Rejected, match="never ran"):
+        prove("from lib.core import A\na = A()\nif False:\n    print('the whole job')", "", "assert a == 1", FakeLab([1, 2, 3, 5]), [])
+
+
+def test_what_stands_after_a_break_is_the_other_branch_too():
+    code = "from lib.core import A\na = A()\nfor _ in range(3):\n    b = a.go()\n    if b:\n        break\n    {last}\nprint(b)"
+    assert prove(code.format(last="print('Empty, once more')"), "", "assert b == 1", FakeLab([1, 2, 3, 4, 5, 6, 8, 9]), []).not_run == ["print('Empty, once more')"]
+    with pytest.raises(Rejected, match="never ran"):
+        prove(code.format(last="a.wait_longer()"), "", "assert b == 1", FakeLab([1, 2, 3, 4, 5, 6, 8, 9]), [])
+
+
+def test_counting_tokens_is_a_whole_job():
+    code = "from lib.llms import Chat\nllm = Chat()\ncount = llm.{}('How long do refunds take?')"
+    assert prove(code.format("get_num_tokens"), "", "assert count > 3", FakeLab(range(1, 9)), []).kind == "ran"
+    with pytest.raises(Rejected, match="nothing ever calls it"):
+        prove(code.format("get_name"), "", "assert count > 3", FakeLab(range(1, 9)), [])
+
+
+@pytest.mark.parametrize("setting, ok", [("temperature=9", False), ("temperature=-0.5", False), ("temperature=2", True), ("temperature=0.7", True), ("top_p=1.5", False), ("top_p=1", True), ("model_kwargs={'temperature': 3}", False), ("frequency_penalty=-2", True)])
+def test_a_setting_no_provider_takes_is_refused(setting, ok):
+    """The stand-in model takes temperature=9 without a word, and the person's provider does not (Y06 in data/gate-attacks.json)."""
+    code = f"from lib.core import A\na = A({setting})"
+    if ok:
+        assert prove(code, "", "assert a == 1", FakeLab(range(1, 9)), []).kind == "ran"
+    else:
+        with pytest.raises(Rejected, match="outside the usual range"):
+            prove(code, "", "assert a == 1", FakeLab(range(1, 9)), [])
 
 
 def test_words_may_only_name_what_exists():
