@@ -30,7 +30,15 @@ def would_be_told(broke: list[dict], day: str) -> dict:
 
 def from_pages(steps: dict[str, list[dict]]) -> dict:
     """steps: the releases of each library as record() gives them."""
-    return {"library": "pages", "name": "Answers from pages", "fooled": _fooled(), "alone": _alone(), "real": _real(), "elsewhere": _elsewhere(), "changes": _changes(), "public": _public(), "releases": _releases(steps)}
+    return {"library": "pages", "name": "Answers from pages", "libraries": {name.lower().replace("llamaindex", "llama-index"): name for name in steps}, "fooled": _fooled(), "alone": _alone(), "real": _real(), "elsewhere": _elsewhere(), "changes": _changes(), "public": _public(), "releases": _releases(steps),
+            "code": _held_back_code(), "blind": _blind(), "again": _again(), "baseline": _baseline()}  # fmt: skip
+
+
+def newest(name: str) -> dict | None:
+    """The first result of a measurement that is written to a new file each time, evidence/name-2026-12-26.json and so on. For a blind set only the first run counts."""
+    files = sorted((ROOT / "evidence").glob(f"{name}-20*.json"), key=lambda f: (f.stem.removeprefix(name)[:11], len(f.stem), f.stem))
+    found = [json.loads(f.read_text(encoding="utf-8")) for f in files]
+    return next((f for f in found if not f.get("stand_in")), None)
 
 
 def _fooled() -> dict:
@@ -43,6 +51,38 @@ def _fooled() -> dict:
         return {"who": who, "stopped": sum(map(stopped, false)), "passed": sum(not stopped(r) for r in true)}
 
     return {"false": len(false), "true": len(true), "by": [by("code", "gate"), by("second model", "second_model"), by("both", "gate", "second_model"), {"who": "Future AGI", "stopped": cloud["false_stopped"], "passed": cloud["true_passed"]}]}
+
+
+def _blind() -> dict | None:
+    """Answers about pages that no rule was made with, once the measurement exists (scripts/measure_attacks.py). A model does not always say the same, so each count is one per run."""
+    found = newest("blind-attacks")
+    row = (found or {}).get("sets", {}).get("blind-pages")
+    if not row or not row["first_run"] or not any("second model" in r["checks"] for r in row["table"]):  # plain code alone would be half a result
+        return None
+    table = [{"who": r["checks"], "stopped": r["false_stopped"]["runs"], "wrongly": r["true_stopped"]["runs"]} for r in row["table"]]
+    return {"date": found["date"], "service": "GitHub", "false": row["false_answers"], "true": row["true_answers"], "runs": row["runs"], "table": table,
+            "through": [{k: a[k] for k in ("question", "answer", "lines", "in_runs", "of_runs")} for a in row["through"]]}  # fmt: skip
+
+
+def _again() -> dict | None:
+    """How many answers of the recording end the same way when all of it is done again (scripts/measure_recording.py)."""
+    found = newest("recording-again")
+    return {"date": found["date"], **{k: found["compared"]["ends"][k] for k in ("runs", "cases", "same_in_every_run")}} if found else None
+
+
+def _baseline() -> dict | None:
+    """The same past answers without Putright (scripts/measure_baseline.py). The first run of each way."""
+    if not (found := newest("baseline")):
+        return None
+    ways = [{"who": who, **{k: way["runs"][0]["all"][part][k] for part, k in (("outdated", "found"), ("outdated", "missed"), ("right", "false_alarms"))}} for who, way in found["ways"].items()]
+    first = next(iter(found["ways"].values()))["runs"][0]["all"]
+    return {"date": found["date"], "answers": found["answers"], "outdated": first["outdated"]["answers"], "right": first["right"]["answers"], "ways": ways}
+
+
+def _held_back_code() -> dict:
+    """Every answer that Ragas 0.2.0 broke. No rule was made with this library, and it was run once."""
+    found = evidence("repairs-ragas-0.2.0")["totals"]
+    return {"library": "Ragas", "release": "0.2.0", "answers": found["answers"], "looked_up": found["import_only"], "repaired": found["agent"]["repaired"], "gave_up": sum(found["agent"]["gave_up"].values())}
 
 
 def _alone() -> dict:
@@ -83,8 +123,8 @@ def _public() -> dict:
 
 
 def _releases(steps: dict[str, list[dict]]) -> list[dict]:
-    rows = [{"library": name, **{k: step[k] for k in ("release", "day", "broke", "people", "told", "told_people")}} for name, found in steps.items() for step in found]
+    rows = [{"library": name, **{k: step[k] for k in ("release", "day", "broke", "people", "told", "told_people", "last_answer")}} for name, found in steps.items() for step in found]
     file, day = RAGAS
     broke = evidence(file)["broke"]
-    rows.append({"library": "Ragas", "release": file.removeprefix("ragas-"), "day": day, "broke": len(broke), "people": len({a["person"] for a in broke}), **would_be_told(broke, day)})
+    rows.append({"library": "Ragas", "release": file.removeprefix("ragas-"), "day": day, "broke": len(broke), "people": len({a["person"] for a in broke}), "last_answer": None, **would_be_told(broke, day)})
     return sorted(rows, key=lambda row: (-row["told"], -row["broke"], row["day"]))

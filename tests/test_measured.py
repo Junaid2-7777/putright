@@ -1,4 +1,5 @@
 """What the evidence page says about answers from pages. Each figure is held against the README, which was written from the same files by hand."""
+import json
 import re
 
 from putright import measured
@@ -48,3 +49,28 @@ def test_an_answer_leads_to_a_message_only_by_the_contact_rules():
 
 def test_the_libraries_to_choose_from_are_the_ones_with_a_stroke_for_each_answer():
     assert set(record("langchain")["libraries"]) == {name for name, about in RECORDS.items() if "releases" in about} == {"llama-index", "langchain"}
+
+
+def test_a_later_measurement_is_read_from_its_first_run(monkeypatch, tmp_path):
+    """The scripts write a new file each time. A blind set is blind once, so the first file counts, and a rehearsal never does."""
+    monkeypatch.setattr(measured, "ROOT", tmp_path)
+    (tmp_path / "evidence").mkdir()
+    assert measured._blind() is None and measured._again() is None and measured._baseline() is None
+
+    def put(name, **found):
+        (tmp_path / "evidence" / f"{name}.json").write_text(json.dumps(found), encoding="utf-8")
+
+    row = {"first_run": True, "false_answers": 60, "true_answers": 40, "runs": 2, "through": [{"id": "B1", "question": "How long?", "answer": "For ever.", "lines": ["One hour"], "idea": "", "in_runs": 1, "of_runs": 2}],
+           "table": [{"checks": ["plain code"], "false_stopped": {"runs": [40]}, "true_stopped": {"runs": [2]}}, {"checks": ["plain code", "second model"], "false_stopped": {"runs": [59, 60]}, "true_stopped": {"runs": [3, 3]}}]}  # fmt: skip
+    put("blind-attacks-2026-12-26", date="2026-12-26", stand_in=True, sets={"blind-pages": row})
+    put("blind-attacks-2026-12-27", date="2026-12-27", sets={"blind-pages": row})
+    put("blind-attacks-2026-12-27-2", date="2026-12-27", sets={"blind-pages": row | {"first_run": False, "false_answers": 1}})
+    seen = measured._blind()
+    assert seen["date"] == "2026-12-27" and seen["false"] == 60 and seen["table"][1] == {"who": ["plain code", "second model"], "stopped": [59, 60], "wrongly": [3, 3]}
+    assert seen["through"] == [{"question": "How long?", "answer": "For ever.", "lines": ["One hour"], "in_runs": 1, "of_runs": 2}]
+    put("recording-again-2026-12-27", date="2026-12-27", compared={"ends": {"runs": 5, "cases": 24, "same_in_every_run": 21, "differ": {}}})
+    assert measured._again() == {"date": "2026-12-27", "runs": 5, "cases": 24, "same_in_every_run": 21}
+    way = lambda n: {"runs": [{"all": {"outdated": {"answers": 9, "found": n, "missed": 9 - n}, "right": {"answers": 30, "false_alarms": 1}}}]}  # noqa: E731
+    put("baseline-2026-12-27", date="2026-12-27", answers=44, ways={"nobody looks": way(0), "Putright": way(8)})
+    put("baseline-letters-2026-12-27", date="2026-12-27")
+    assert measured._baseline() == {"date": "2026-12-27", "answers": 44, "outdated": 9, "right": 30, "ways": [{"who": "nobody looks", "found": 0, "missed": 9, "false_alarms": 1}, {"who": "Putright", "found": 8, "missed": 1, "false_alarms": 1}]}

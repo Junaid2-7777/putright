@@ -262,3 +262,44 @@ def test_a_new_question_shows_its_answer_and_how_it_went():
 
 def test_a_question_is_played_back_with_its_real_times():
     assert reader(then="[took(known[0]), steps(known[0]).length, walk(steps(known[0]), {}).children.length]")["value"] == ["Answered in 14.2 s", 3, 3]
+
+
+def evidence_page(library="pages", then="", **more):
+    found = json.loads(json.dumps(record(library))) | more  # a copy, because record() keeps its own
+    return read("record.html", {f"/api/record?library={library}": found}, then, f"?library={library}")
+
+
+def test_the_evidence_page_says_first_what_got_through_and_where_it_is_weak():
+    m, seen = record("pages"), evidence_page(blind=None, again=None, baseline=None)
+    real, read_ = m["real"], m["alone"]["sets"]["fact-attacks-reviewer"]
+    assert seen["headline"] == "None of 36 false answers got past both checks." and "The price: the checks also stopped 7 of 24 true ones." in seen["under"]
+    assert f"On {real['answers']} long public answers Putright was right about {real['right']} and left {real['open']} to a person." in seen["beside"] and f"{real['untrue']} said something untrue" in seen["beside"]
+    assert f"got {read_['false_answers'] - read_['false_stopped']} of {read_['false_answers']} false answers past the plain code" in seen["beside"]
+    assert "AI readers called 8 of its 24 messages fit, 9 weak and 7 unfit." in seen["held-back"] and "gave its last answer here on 24 January 2025" in seen["code-note"]
+    assert not seen["newest"] and not seen["without"] and "undefined" not in json.dumps(seen) and "NaN" not in json.dumps(seen)
+
+
+def test_the_evidence_page_takes_in_the_newest_measurements_by_itself():
+    lines = ["Free: 60 hours a month"]
+    blind = {"date": "2026-12-27", "service": "GitHub", "false": 60, "true": 40, "runs": 3, "table": [{"who": ["plain code"], "stopped": [40], "wrongly": [2]}, {"who": ["plain code", "second model", "Future AGI"], "stopped": [58, 59, 58], "wrongly": [3, 3, 3]}],
+             "through": [{"question": "How long?", "answer": "For 90 hours.", "lines": lines, "in_runs": 2, "of_runs": 3}, {"question": "How many?", "answer": "All.", "lines": lines, "in_runs": 1, "of_runs": 3}]}  # fmt: skip
+    ways = [{"who": "nobody looks", "found": 0, "missed": 9, "false_alarms": 0}, {"who": "Putright", "found": 8, "missed": 1, "false_alarms": 1}]
+    seen = evidence_page(blind=blind, again={"date": "2026-12-27", "runs": 5, "cases": 24, "same_in_every_run": 21}, baseline={"date": "2026-12-27", "answers": 44, "outdated": 9, "right": 30, "ways": ways})
+    assert seen["headline"] == "2 of 60 false answers got past every check."
+    assert "Plain code, second model and Future AGI\n58, 59 and 58 of 60\n3 of 40" in seen["newest-rows"] and "Got through in 2 of 3 runs. The page says: “Free: 60 hours a month”" in seen["through"]
+    assert "Putright\n8 of 9\n1\n1 of 30" in seen["without-rows"] and "21 of 24\nanswers of the recording ended the same way each time when the whole run was done 5 more times." in seen["elsewhere"]
+
+
+def test_a_release_that_would_have_led_to_nobody_says_so():
+    """The bot of LangChain had stopped nine months before 1.0.0. The page may not sound as if somebody had been left alone."""
+    seen = evidence_page("langchain")
+    assert seen["headline"] == "LangChain 1.0.0 broke 462 answers that a support bot had given 315 people."
+    assert seen["under"] == "Putright would have written to nobody: every thread was closed and older than 30 days. The bot gave its last answer here on 24 January 2025."
+    seen = evidence_page("llama-index")
+    assert "Putright would have written about 62 of them, to 44 people" in seen["under"] and "The bot itself went back to 1 of the 175 threads." in seen["under"]
+    assert "of 686 answers with every import in place, it broke 5 in that way, and 38 had failed before" in seen["still"] and "Nobody ran these answers again." in seen["still"]
+
+
+def test_the_evidence_page_does_not_say_unmeasured_once_it_is_measured():
+    """scripts/measure_lessons.py writes evidence/lessons... Then the sentence has to go."""
+    assert ("is not measured" in (PAGES / "record.html").read_text(encoding="utf-8")) == (not list((ROOT / "evidence").glob("lessons*.json")))

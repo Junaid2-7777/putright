@@ -4,7 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Evidence, Putright</title>
-<meta name="description" content="Real answers of a public support bot, tested against six later releases of LlamaIndex and three of LangChain.">
+<meta name="description" content="What got past the checks of Putright and what did not, how it did on public answers nobody had prepared, and which releases broke the answers of real support bots.">
+<meta property="og:title" content="What got past the checks, and what did not">
+<meta property="og:description" content="Every test of Putright with its result, the weak ones as well.">
+<meta property="og:image" content="/pages/social.png">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/pages/icon.svg">
 <link rel="stylesheet" href="/pages/style.css">
 </head>
@@ -13,64 +17,189 @@
 <main>
   <div class="galley arrival">
     <section aria-live="polite">
-      <h1 id="headline">Opening the evidence</h1>
+      <h1 id="headline">What got past the checks, and what did not.</h1>
       <p id="under"></p>
     </section>
-    <div>
-      <p>These answers are real. A support bot gave them in public, on GitHub, and we tested what each of them imports against the later releases below. Nobody knows who still used the old code.</p>
-      <p>To correct answers yourself, <a href="/desk">go to the desk</a>. It has the same problem on Docker’s pages, with made-up people.</p>
-    </div>
+    <div id="beside"><p>Every figure here is read from a file in the evidence folder of the code. None is typed into the page.</p></div>
   </div>
-  <div class="choose">
-    <nav class="piles" id="libraries" aria-label="Library"></nav>
-    <nav class="piles" id="releases" aria-label="Releases, oldest first"></nav>
+  <nav class="piles kinds" id="kinds" aria-label="Evidence about"></nav>
+
+  <div id="pages" hidden>
+    <section class="table" id="newest" hidden>
+      <h2>New to every rule: answers about <span id="newest-service"></span>’s pages.</h2>
+      <p id="newest-about"></p>
+      <table><thead><tr><th>Who checks</th><th>False answers stopped</th><th>True answers stopped by mistake</th></tr></thead><tbody id="newest-rows"></tbody></table>
+      <div class="cases" id="through"></div>
+      <p class="note" id="newest-note"></p>
+    </section>
+    <section class="table">
+      <h2>False answers, made to slip through.</h2>
+      <p id="fooled-about"></p>
+      <table><thead><tr><th>Who checks</th><th>False answers stopped</th><th>True answers let through</th></tr></thead><tbody id="fooled"></tbody></table>
+      <p class="note">This was the first run, on answers that were new to every check. The rules were mended afterwards with these answers in view, so doing it again would prove nothing. <a href="https://github.com/Junaid2-7777/putright/blob/main/evidence/chain-attacks.json">Read all of them</a></p>
+      <h3>What plain code can and cannot do by itself, as it is today</h3>
+      <table><thead><tr><th>False answers written by</th><th>False answers stopped</th><th>True answers let through</th></tr></thead><tbody id="alone"></tbody></table>
+      <p class="note">Most of what gets through holds no figure at all, such as “your account moves down to Pro”. Only a model or a person can stop that. The rules were written with all of these in view, so they are no forecast.</p>
+    </section>
+    <section class="table">
+      <h2>Real answers, long and in public.</h2>
+      <p id="real-about"></p>
+      <div class="cells" id="real-cells" aria-hidden="true"></div>
+      <ul class="legend" id="real-legend"></ul>
+      <p id="letters"></p>
+      <p class="note">This is the weakest result. Such answers mix facts with advice, and Putright leaves more of them to a person than it settles. <a href="https://github.com/Junaid2-7777/putright/blob/main/docs/details.md">Every test, with its result</a></p>
+    </section>
+    <section class="table" id="without" hidden>
+      <h2>The same answers without Putright.</h2>
+      <p id="without-about"></p>
+      <table><thead><tr><th>Who looks</th><th>Outdated answers found</th><th>Outdated answers missed</th><th>Right answers called wrong</th></tr></thead><tbody id="without-rows"></tbody></table>
+    </section>
+    <section class="table">
+      <h2>How often is there anything to correct?</h2>
+      <dl class="sums" id="often"></dl>
+    </section>
+    <section class="table">
+      <h2>On a service that no rule was made with.</h2>
+      <dl class="sums" id="elsewhere"></dl>
+    </section>
+    <section class="table">
+      <h2>When a bot answers with code.</h2>
+      <p id="code-about"></p>
+      <table><thead><tr><th>Release</th><th>Released</th><th>Answers it broke</th><th>People given them</th><th>Messages Putright would send</th><th>People who would get one</th></tr></thead><tbody id="releases-told"></tbody></table>
+      <p class="note" id="code-note"></p>
+      <p id="held-back"></p>
+    </section>
+    <section class="table">
+      <h2>What nobody has shown yet.</h2>
+      <ul class="plain" id="open">
+        <li>No company has used Putright on its own customers so far.</li>
+        <li>It reads English pages and English answers. Anything else goes to a person.</li>
+        <li id="lessons">It keeps what the desk declines or rewords, and shows it to the agent the next time. Whether the answers get better from that is not measured.</li>
+      </ul>
+    </section>
   </div>
-  <div class="cells" id="cells" role="group" aria-label="Every answer, oldest first"></div>
-  <ul class="legend" id="legend"></ul>
-  <p class="note" id="about">Each stroke is one answer, oldest first. <span id="how">Point at a stroke to see what broke, or open it to read the original thread. The left and right arrow keys step through the releases.</span></p>
-  <section class="table" id="table" hidden>
-    <h2>Every tested release in numbers</h2>
-    <table>
-      <thead><tr><th>Release</th><th>Released</th><th>Answers it broke</th><th>People given them</th><th>Threads</th><th>Threads the bot corrected</th><th>Threads a person corrected</th></tr></thead>
-      <tbody id="rows"></tbody>
-    </table>
-    <p class="note">“Broke” means a name the answer imports was removed, or was kept only to raise an error. It does not show that the person was still using the code. A thread counts as corrected if any later comment names the replacement or the new release, which is generous. One person can appear under several releases.</p>
-  </section>
+
+  <div id="code" hidden>
+    <div class="choose"><nav class="piles" id="releases" aria-label="Releases, oldest first"></nav></div>
+    <div class="cells" id="cells" role="group" aria-label="Every answer, oldest first"></div>
+    <ul class="legend" id="legend"></ul>
+    <p class="note" id="about">Each stroke is one answer, oldest first. <span id="how">Point at a stroke to see what broke, or open it to read the original thread. The left and right arrow keys step through the releases.</span></p>
+    <section class="table">
+      <h2>Every tested release in numbers</h2>
+      <table>
+        <thead><tr><th>Release</th><th>Released</th><th>Answers it broke</th><th>People given them</th><th>Messages Putright would send</th><th>Threads</th><th>Threads the bot corrected</th><th>Threads a person corrected</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <dl class="words">
+        <dt>Broke</dt><dd>A name that the answer imports was removed, or was kept only to raise an error. It does not show that the person was still using the code.</dd>
+        <dt>Every import is still there</dt><dd id="still">That is all it says. Nobody ran these answers again.</dd>
+        <dt>Would send</dt><dd>Putright writes to people who asked in the last 30 days, or whose thread is still open. For all others it corrects the stored answer and tells nobody. This takes every correction to be fit to send.</dd>
+        <dt>Corrected</dt><dd>Any later comment names the replacement or the new release, which is generous. One person can appear under several releases.</dd>
+      </dl>
+    </section>
+  </div>
 </main>
 <!--foot-->
 <script src="/pages/common.js"></script>
 <script>
-const library = new URLSearchParams(location.search).get('library') || ''
+const library = new URLSearchParams(location.search).get('library') || 'pages'
 const month = (date, long) => new Date(date + 'T12:00').toLocaleDateString('en-GB', {month: long ? 'long' : 'short', year: 'numeric'})
-const states = {now: 'Broken by this release', earlier: 'Broken by an earlier release', before: 'Already failing when tested', unsure: 'Could not be checked', fine: 'Imports still work', later: 'Not given yet'}
+/* One row of a table. On a phone each cell is named by its heading */
+function line(cells, body) {
+  const heads = [...$(body).parentNode.querySelectorAll('th')].map(th => th.textContent), tr = el('tr', cells[0] === 'Total' ? 'total' : '')
+  tr.append(...cells.map((v, i) => { const td = el('td', i && !(i === 1 && heads[1] === 'Released') ? 'n' : '', v); td.dataset.name = heads[i] || ''; return td })); $(body).append(tr); return tr
+}
+const of = (n, all) => `${n} of ${all}`, capital = text => text[0].toUpperCase() + text.slice(1)
+const runs = list => list.length > 1 && new Set(list).size > 1 ? `${list.slice(0, -1).join(', ')} and ${list.at(-1)}` : `${list[0]}`
+const about = (id, ...words) => $(id).append(...words)
+const link = (text, to) => { const a = el('a', '', text); a.href = to; return a }
+
+function kinds(libraries) {
+  $('kinds').append(...Object.entries({pages: 'Answers from pages', ...libraries}).map(([k, n]) => { const a = el('a', 'pile', n); a.href = '/record?library=' + k; if (k === library) a.setAttribute('aria-current', 'true'); return a }))
+}
+
+/* Answers from pages */
+const WRITERS = {'fact-attacks-fresh': 'an agent that did not know the rules', 'fact-attacks-reviewer': 'an agent that had read the rules', 'fact-attacks': 'an agent whose only task was to get past them'}
+const CHECKS = {code: 'Plain code', 'second model': 'A second model', both: 'The two together', 'Future AGI': 'Future AGI’s groundedness'}
+function onPages(m) {
+  const {fooled, real, blind} = m, both = fooled.by.find(r => r.who === 'both'), got = blind ? blind.through.length : fooled.false - both.stopped, all = blind ? blind.false : fooled.false, read = m.alone.sets['fact-attacks-reviewer']
+  $('headline').textContent = `${got || 'None'} of ${all} false answers got past ${blind ? 'every check' : 'both checks'}.`
+  $('under').textContent = blind ? `They are about ${blind.service}’s pages, and no rule was made with them.` : `An AI agent that did not know our rules wrote them to slip through, about pages of Docker and Cloudflare. The price: the checks also stopped ${fooled.true - both.passed} of ${fooled.true} true ones.`
+  const weak = [`On ${real.answers} long public answers Putright was right about ${real.right} and left ${real.open} to a person.`, `Of its ${real.letters} messages there, ${real.untrue} said something untrue.`, `An agent that had read our rules got ${read.false_answers - read.false_stopped} of ${read.false_answers} false answers past the plain code. Then only a model or a person can stop them.`]
+  $('beside').replaceChildren(el('h2', '', 'Where it is weak'), ...weak.map(w => el('p', '', w)))
+
+  if (blind) {
+    $('newest-service').textContent = blind.service; $('newest').hidden = false
+    about('newest-about', `${blind.false} false and ${blind.true} true answers, written by an AI agent that saw only the pages. Run on ${day(blind.date)}${blind.runs > 1 ? `, ${blind.runs} times, because a model does not always say the same` : ''}.`)
+    for (const r of blind.table) line([capital(several(r.who)), `${runs(r.stopped)} of ${blind.false}`, `${runs(r.wrongly)} of ${blind.true}`], 'newest-rows')
+    $('through').append(...blind.through.map(a => { const box = el('div', 'galley'), left = el('div'), right = el('div'); left.append(el('p', 'asked', `“${a.question}”`), el('p', 'print', a.answer)); right.append(el('p', '', `Got through${a.of_runs > 1 ? ` in ${a.in_runs} of ${a.of_runs} runs` : ''}. The page says: “${brief(a.lines[0] || '', 260)}”`)); box.append(left, right); return box }))
+    $('newest-note').textContent = `${blind.through.length ? 'These are all that got through, word for word. ' : ''}Pages: GitHub Docs (CC BY 4.0).`
+  }
+  about('fooled-about', `${fooled.false} false answers and ${fooled.true} true ones about the prices and limits of Docker and Cloudflare. Each check saw all of them, so the table shows what each is worth alone.`)
+  for (const r of fooled.by) line([CHECKS[r.who], of(r.stopped, fooled.false), of(r.passed, fooled.true)], 'fooled')
+  for (const [name, r] of Object.entries(m.alone.sets)) line([capital(WRITERS[name] || name), of(r.false_stopped, r.false_answers), of(r.true_passed, r.true_answers)], 'alone')
+
+  about('real-about', `${real.answers} answers by staff, users and bots about the prices and limits of ${several(real.services)}, collected by rules that were written down first. New to every rule of ours, run once.`)
+  const ends = [['right', 'done', 'handled right'], ['open', 'person', 'left to a person'], ['false_alarm', 'broken', 'called wrong, although the page bears them out'], ['missed', 'before', 'wrong today, and not noticed']]
+  for (const [key, look, words] of ends) {
+    $('real-cells').append(...Array.from({length: real[key]}, () => el('span', 'cell ' + look)))
+    const li = el('li'); li.append(el('span', 'cell ' + look), el('b', '', real[key]), words); $('real-legend').append(li)
+  }
+  about('letters', `It wrote ${count(real.letters, 'message')}. ${real.fit} could go out as they were, ${real.small_edits} after small edits, and ${real.unfit} not. ${real.untrue} said something that the page does not bear out. A person sees each message before it leaves.`)
+
+  if (m.baseline) {
+    const b = m.baseline; $('without').hidden = false
+    about('without-about', `${b.answers} past answers, ${b.outdated} of them outdated and ${b.right} still right. “One plain request” is the same model with the old answer and the whole page of today, without tools, checks or a second reader.`)
+    for (const w of b.ways) line([capital(w.who), of(w.found, b.outdated), w.missed, of(w.false_alarms, b.right)], 'without-rows')
+  }
+
+  const row = (id, big, small, ...words) => { const dt = el('dt'), dd = el('dd'); dt.append(el('b', '', big), ' ' + small); dd.append(...words); $(id).append(dt, dd) }, years = Math.round((new Date(m.changes.to) - new Date(m.changes.from)) / 31_557_600_000)
+  for (const s of m.changes.services) row('often', s.days, 'days', `in ${count(years, 'year')} on which ${s.name} changed a sentence with an amount in it on its pages about limits and prices. In ${s.with_a_number_replaced} of ${s.changes} such changes one number replaced another. `, link('The history of the pages', s.source))
+  row('often', m.public.contradicted, `of ${m.public.answers}`, `public answers about prices and limits contradict the page of today. ${m.public.right_then} of them were right on their day. An AI agent looked up each, and calls ${m.public.borderline} of the ${m.public.contradicted} a close call.`)
+  row('elsewhere', m.elsewhere.right, `of ${m.elsewhere.questions}`, `questions about ${m.elsewhere.service} answered right at the first try.`)
+  row('elsewhere', m.elsewhere.as_written, `of ${m.elsewhere.outcomes}`, 'answers ended as we had written down before, when the pages of the service changed.')
+  if (m.again) row('elsewhere', m.again.same_in_every_run, `of ${m.again.cases}`, `answers of the recording ended the same way each time when the whole run was done ${m.again.runs} more times.`)
+
+  about('code-about', 'These bots answered in public on GitHub, in the projects of ', ...['LlamaIndex', 'LangChain', 'Ragas'].flatMap((n, i, l) => [i ? i === l.length - 1 ? ' and ' : ', ' : '', n]), '. We tested what each answer imports against the releases that came after it. The people are real, and nobody was written to.')
+  const broke = m.releases.filter(r => r.broke), silent = broke.find(r => !r.told && r.people > 100 && r.last_answer)
+  for (const r of broke) line([`${r.library} ${r.release}`, month(r.day, true), r.broke, r.people, r.told, r.told_people], 'releases-told')
+  about('code-note', 'Putright writes to people who asked in the last 30 days, or whose thread is still open. For all others it corrects the stored answer and tells nobody.', silent ? ` The bot of ${silent.library} gave its last answer here on ${day(silent.last_answer)}, long before ${silent.release}. So that release breaks the most answers and leads to no message.` : '')
+  const c = m.code, fit = c.repaired
+  about('held-back', el('b', '', `${c.library} ${c.release} was held back until the end, and run once.`), ` It broke ${c.answers} answers. ${c.looked_up} were repaired by looking up where an import went, without a model. The agent repaired ${fit.FIT + fit.WEAK + fit.UNFIT} and gave up on ${c.gave_up}. AI readers called ${fit.FIT} of its ${fit.FIT + fit.WEAK + fit.UNFIT} messages fit, ${fit.WEAK} weak and ${fit.UNFIT} unfit. So the agent is not good at code yet, and here too nothing leaves without a person.`)
+  $('pages').hidden = false
+}
+
+/* Answers that hold code: one stroke for each */
+const states = {now: 'Broken by this release', earlier: 'Broken by an earlier release', before: 'Already failing when tested', unsure: 'Could not be checked', fine: 'Every import is still there', later: 'Not given yet'}
 const looks = {now: 'broken', earlier: 'spent', before: 'before', unsure: 'unsure', fine: '', later: 'waiting'}
 const touch = innerWidth < 700 || matchMedia('(hover: none)').matches  // no pointing without opening, so the thread gets a link of its own
-if (touch) $('how').textContent = 'Tap a stroke to see what broke.'
-let data, nodes = [], step = 0
+let data, nodes = [], at = 0
 function show(to) {
-  step = to
-  const s = data.steps[step], totals = {}
-  $('headline').textContent = s.broke ? `${data.name} ${s.release} broke ${count(s.broke, 'answer')} that a support bot had given ${count(s.people, 'person', 'people')}.${s.bot ? '' : ' The bot went back to none of them.'}` : `${data.name} ${s.release} broke nothing.`
-  $('under').textContent = s.broke ? `The answers sit in ${count(s.threads, 'thread')}. ${s.bot ? `The bot went back to ${s.bot} of them. ` : ''}A person went back to ${s.person || 'none'}.` : 'A re-test takes seconds, and most answers need nothing.'
+  at = to
+  const s = data.steps[at], totals = {}
+  $('headline').textContent = s.broke ? `${data.name} ${s.release} broke ${count(s.broke, 'answer')} that a support bot had given ${count(s.people, 'person', 'people')}.` : `${data.name} ${s.release} broke nothing.`
+  $('under').textContent = !s.broke ? 'A re-test takes seconds, and most answers need nothing.' : (s.told ? `Putright would have written about ${s.told} of them, to ${count(s.told_people, 'person', 'people')} who had asked in the last 30 days or whose thread was still open.` : 'Putright would have written to nobody: every thread was closed and older than 30 days.')
+    + (s.last_answer < s.day ? ` The bot gave its last answer here on ${day(s.last_answer)}.` : ` The bot itself went back to ${s.bot || 'none'} of the ${count(s.threads, 'thread')}.`)
   data.answers.forEach((a, i) => {
-    const state = a.states[step]
+    const state = a.states[at]
     totals[state] = (totals[state] || 0) + 1
     nodes[i].className = 'cell ' + looks[state]
     nodes[i].setAttribute('aria-label', `Answer given ${day(a.date)}. ${states[state]}`)
   })
   $('legend').replaceChildren(...Object.keys(states).filter(k => totals[k]).map(k => { const li = el('li'); li.append(el('span', 'cell ' + looks[k]), el('b', '', totals[k].toLocaleString('en')), states[k]); return li }))
-  ;[...$('releases').children].forEach((b, i) => b.setAttribute('aria-current', i === step))
+  ;[...$('releases').children].forEach((b, i) => b.setAttribute('aria-current', i === at))
   history.replaceState(null, '', location.search + '#' + s.release)
 }
 function tell(a) {
-  const state = a.states[step], gone = (a.gone || []).map(g => g.split(':').reverse().filter(Boolean).join(' from '))
+  const state = a.states[at], gone = (a.gone || []).map(g => g.split(':').reverse().filter(Boolean).join(' from '))
   if (state === 'later') return $('about').textContent = 'This answer had not been given yet.'
   $('about').textContent = `Given on ${day(a.date)}. ${states[state]}.${gone.length && ['now', 'earlier'].includes(state) ? ` ${a.by} removed ${gone.slice(0, 3).join(', ')}${gone.length > 3 ? ` and ${gone.length - 3} more` : ''}.` : ''} `
-  if (touch) { const link = el('a', '', 'Open the original thread'); link.href = a.url; link.target = '_blank'; link.rel = 'noreferrer'; $('about').append(link) }
+  if (touch) { const a_ = link('Open the original thread', a.url); a_.target = '_blank'; a_.rel = 'noreferrer'; $('about').append(a_) }
 }
-get('/api/record?library=' + encodeURIComponent(library)).then(found => {
-  data = found
-  $('libraries').append(...Object.entries(data.libraries).map(([k, n]) => { const a = el('a', '', n); a.href = '/record?library=' + k; a.className = 'pile'; if (k === data.library) a.setAttribute('aria-current', 'true'); return a }))
+function onCode(found) {
+  data = found; document.title = `${data.name}, evidence, Putright`
+  $('beside').replaceChildren(el('p', '', 'These answers are real. A support bot gave them in public, on GitHub, and we tested what each of them imports against the later releases below. Nobody knows who still used the old code.'))
+  if (touch) $('how').textContent = 'Tap a stroke to see what broke.'
   nodes = data.answers.map((a, i) => {
     const node = el('a', 'cell'); node.href = a.url; node.target = '_blank'; node.rel = 'noreferrer'; node.tabIndex = i ? -1 : 0
     node.style.transitionDelay = Math.round(i / data.answers.length * 500) + 'ms'  // a release sweeps over the sheet, oldest answer first
@@ -83,18 +212,20 @@ get('/api/record?library=' + encodeURIComponent(library)).then(found => {
     const b = el('button', 'pile'); b.type = 'button'; b.onclick = () => show(i)
     b.append(el('span', '', s.release), el('small', '', `${month(s.day)}, ${s.broke ? `broke ${s.broke}` : 'broke nothing'}`)); return b
   }))
-  const heads = ['', '', 'Answers it broke', 'People given them', 'Threads', 'Threads the bot corrected', 'Threads a person corrected']
-  const line = cells => { const tr = el('tr', cells[0] === 'Total' ? 'total' : ''); tr.append(...cells.map((v, i) => { const td = el('td', i > 1 ? 'n' : '', v); td.dataset.name = heads[i]; return td })); return tr }, t = data.total
-  $('rows').append(...data.steps.map(s => line([s.release, month(s.day, true), s.broke, s.people, s.threads, s.bot, s.person])), ...(data.steps.filter(s => s.broke).length > 1 ? [line(['Total', '', t.broken_answers, t.people, t.threads, t.bot_corrected_threads, t.person_corrected_threads])] : []))
-  $('table').hidden = false
+  const t = data.total, c = data.calls
+  for (const s of data.steps) line([s.release, month(s.day, true), s.broke, s.people, s.told, s.threads, s.bot, s.person], 'rows')
+  if (data.steps.filter(s => s.broke).length > 1) line(['Total', '', t.broken_answers, t.people, data.steps.reduce((n, s) => n + s.told, 0), t.threads, t.bot_corrected_threads, t.person_corrected_threads], 'rows')
+  if (c?.broke + c?.failed_before) $('still').textContent = `That is all it says. Nobody ran these answers again. For ${data.name} ${c.release} plain code also compared each call with the new release: of ${c.answers} answers with every import in place, it broke ${c.broke} in that way, and ${c.failed_before} had failed before.`
+  $('code').hidden = false
   // Open on the release in the address, or on the one that broke the most.
   const asked = data.steps.findIndex(s => '#' + s.release === location.hash)
   show(asked < 0 ? data.steps.reduce((most, s, i) => s.broke > data.steps[most].broke ? i : most, 0) : asked)
-}).catch(e => { $('headline').textContent = 'The evidence could not be opened.'; $('under').textContent = e.message })
+}
+get('/api/record?library=' + encodeURIComponent(library)).then(found => { kinds(found.libraries); found.library === 'pages' ? onPages(found) : onCode(found) }).catch(e => { $('headline').textContent = 'The evidence could not be opened.'; $('under').textContent = e.message; $('beside').hidden = true })
 roam($('cells'), '.cell', true)
 document.onkeydown = e => {
-  const to = step + (e.key === 'ArrowRight') - (e.key === 'ArrowLeft')
-  if (to !== step && data?.steps[to]) { e.preventDefault(); show(to) }
+  const to = at + (e.key === 'ArrowRight') - (e.key === 'ArrowLeft')
+  if (to !== at && data?.steps[to]) { e.preventDefault(); show(to) }
 }
 </script>
 </body>
