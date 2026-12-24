@@ -651,9 +651,9 @@ def remembered(store: Store, question: str, version: str, most: int = 2) -> list
 
 
 def remembered_lines(store: Store, question: str, pages: Pages, most: int = 2) -> list[dict]:
-    """The same for answers from pages: where the corrected answers to questions like this one stand, as the numbers of statements on the pages of today.
+    """The same for answers from pages: where the corrected answers to questions like this one stand, as the numbers of statements on the pages of today. The agent is told that a person approved them, so one that closed itself is no such answer.
     One whose lines are no longer all there is left out. Neither the question nor the words of the other person are passed on."""
-    rows, number = store.rows("select id, question, check_data from answers where status='corrected' and check_kind='pages'"), {}
+    rows, number = store.rows("select id, question, check_data from answers a where status='corrected' and check_kind='pages' and exists (select 1 from repairs r where r.answer=a.id and r.approval='approved' and r.decided_by!=?)", PROGRAM), {}
     for i, s in enumerate(pages.statements()):
         number.setdefault((s.under, s.text), i)
     found = []

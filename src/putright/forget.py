@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import secrets
+import sqlite3
 from pathlib import Path
 
 from .store import Store, today
@@ -29,6 +30,23 @@ def answers_of(store: Store, person: str) -> list[str]:
     return [r["id"] for r in store.rows("select id from answers where person=? union select id from questions where person=?", person, person)]
 
 
+def _out_of_others(db: sqlite3.Connection) -> None:
+    """What the desk decided about this person's answers was given to the agent for the answers of others, and a copy stands beside those."""
+    learned = {r["id"] for r in db.execute("select id from lessons where answer in (select id from leaving)")}
+
+    def without(text: str) -> str:
+        found = json.loads(text)
+        if isinstance(found.get("answer"), dict) and isinstance(found.get("repair"), dict):  # how both stood before an approval
+            found["answer"]["check_data"], found["repair"]["proof"] = without(found["answer"]["check_data"]), without(found["repair"]["proof"])
+        elif found.get("lessons"):
+            found["lessons"] = [x for x in found["lessons"] if x["id"] not in learned]
+        return json.dumps(found)
+
+    for table, key, column in (("answers", "id", "check_data"), ("repairs", "id", "proof"), ("before_approval", "repair", "kept")) if learned else ():
+        for row in db.execute(f"select {key} as id, {column} as text from {table} where instr({column}, 'lessons')").fetchall():
+            db.execute(f"update {table} set {column}=? where {key}=?", (without(row["text"]), row["id"]))
+
+
 def forget(store: Store, person: str) -> dict[str, int]:
     """How many rows went from each table. All of it happens, or nothing."""
     theirs, mark, gone = answers_of(store, person), _mark(store, person), {}
@@ -46,6 +64,7 @@ def forget(store: Store, person: str) -> dict[str, int]:
             for table in ("before_approval", "deliveries"):
                 gone[table] = gone.get(table, 0) + db.execute(f"delete from {table} where repair=?", (repair,)).rowcount
         db.executemany("delete from settings where key=?", [(f"again {r}",) for r in repairs] + [(f"report {i}",) for i in theirs])
+        _out_of_others(db)
         db.execute("update answers set check_data=json_remove(check_data, '$.read_with') where json_extract(check_data, '$.read_with') in (select id from leaving)")
         db.execute("""update before_approval set kept=json_set(kept, '$.answer.check_data', json_remove(json_extract(kept, '$.answer.check_data'), '$.read_with'))
           where json_extract(json_extract(kept, '$.answer.check_data'), '$.read_with') in (select id from leaving)""")

@@ -59,7 +59,7 @@ def start_question(here: Shared, key: str, person: str, question: str) -> None:
 def left_open(here: Shared, job: dict, why: str, reason: str, version: str) -> None:
     """The question is kept with what was found, and it goes to the desk."""
     here.store.write("update questions set state=?, why=?, reason=?, said=?, steps=?, version=? where id=?", "closed" if why == "off topic" else "open", why, reason[:1000], instead(here, why, version), json.dumps(job["steps"]), version, job["id"])
-    here.store.event("declined", "A question was about something else." if why == "off topic" else f"A question is left for a person. {reason[:300]}")
+    here.store.event("declined", "A question was about something else." if why == "off topic" else f"A question is left for a person. {reason[:300]}", job["id"])
     here.jobs.pop(job["id"], None)
 
 

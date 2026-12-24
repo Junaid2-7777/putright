@@ -230,7 +230,39 @@ def test_a_guest_reads_neither_names_nor_who_decided(desk, advised):  # noqa: F8
         assert client.get(f"/api/question/{q['id']}").json()["person"] == "cat"
 
 
+def test_what_the_desk_said_about_a_forgotten_person_is_gone_everywhere(desk, advised):  # noqa: F811
+    with desk(on="2026.6.1") as client:
+        client.post("/api/answers", json=[given(10, "ann", question=HOW)]).raise_for_status()
+        (card,) = quiet(client)["repairs"]
+        client.post(f"/api/decline/{card['id']}", json={"reason": "Annabel Lee has the old contract."}).raise_for_status()
+        client.post("/api/answers", json=[given(10, "cat", question=ALIKE)]).raise_for_status()
+        quiet(client)
+        approve_all(client)
+        dump = lambda: "\n".join(client.store.db.iterdump())  # noqa: E731
+        assert "Annabel" in client.store.one("select proof from repairs order by id desc")["proof"], "the lesson was given to the agent for somebody else"
+        forget(client.store, "ann")
+        assert "Annabel" not in dump() and client.store.one("select count(*) as n from answers where person='cat'")["n"] == 1
+
+
+def test_why_a_question_had_no_answer_is_forgotten_with_the_person(desk, nobody_knows):  # noqa: F811
+    nobody_knows.reason = "Annabel asks about stickers."
+    with desk(on="2026.6.1") as client:
+        ask(client)
+        forget(client.store, client.store.one("select person from questions")["person"])
+        assert "Annabel" not in "\n".join(client.store.db.iterdump())
+
+
 # The agent and the bot
+
+
+def test_only_what_a_person_approved_is_called_so(desk):  # noqa: F811
+    with desk(on="2026.6.1") as client:
+        two(client)
+        approve_all(client)
+        lines = lambda: engine.remembered_lines(client.store, "How many exports a day do I get?", LIBRARIES["exporter"].lab("2026.6.1"))  # noqa: E731
+        assert lines() != []
+        client.store.write("update repairs set decided_by='Putright'")
+        assert lines() == []
 
 
 def test_a_question_answered_by_a_person_is_not_asked_again(desk, nobody_knows, monkeypatch):  # noqa: F811
