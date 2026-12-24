@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from putright import evals, facts
+from putright.cloud import NotAsked, Verdict
 from putright.fact_gate import Names
 from putright.pages import Statement
 
@@ -31,7 +32,9 @@ def named(scores):
 
 @pytest.fixture
 def every_judge(monkeypatch):
-    monkeypatch.setattr(evals, "cloud", cloud("Passed"))
+    monkeypatch.setattr(evals, "missing_keys", lambda: [])
+    monkeypatch.setattr(evals, "ask", verdict(1))
+    monkeypatch.setattr(evals, "_told", {})
     monkeypatch.setattr(evals, "reads", lambda: True)
     monkeypatch.setattr(evals, "kit", lambda: lambda metric, **given: SimpleNamespace(score=1, reason="2/2 claims supported."))
 
@@ -76,31 +79,34 @@ def test_a_correction_of_one_part_is_scored_by_its_new_words(every_judge, monkey
     assert [g["output"] for g in seen] == ["The limit is 200 pulls per 6 hours."]
 
 
-def cloud(output, reason="It is in the context.", asked=None):
-    def evaluate(**given):
+def verdict(score, why="It is in the context.", asked=None):
+    def ask(name, **given):
         if asked is not None:
             asked.append(given)
-        return SimpleNamespace(eval_results=[SimpleNamespace(output=output, reason=reason)])
-    return lambda: SimpleNamespace(evaluate=evaluate)
+        return Verdict(score, why)
+    return ask
 
 
-def test_groundedness_comes_from_the_cloud_with_the_lines_and_their_neighbours(monkeypatch):
+def test_groundedness_comes_from_the_cloud_with_the_lines_and_their_neighbours(every_judge, monkeypatch):
     asked = []
-    monkeypatch.setattr(evals, "cloud", cloud("Failed", "The rate is per 6 hours.", asked))
+    monkeypatch.setattr(evals, "ask", verdict(0, "The rate is per 6 hours.", asked))
     first = evals.score(ANSWER, row(), Page())[0]
     assert (first["name"], first["by"], first["score"]) == ("groundedness", "Future AGI", 0) and "per 6 hours" in first["why"]
-    named, others = asked[0]["inputs"]["context"].split("Other lines")
+    named, others = asked[0]["context"].split("Other lines")
     assert LINE in named and "Unauthenticated" in others and LINE not in others
 
 
-@pytest.mark.parametrize("verdict", [cloud(None, "limit reached"), lambda: SimpleNamespace(evaluate=lambda **given: 1 / 0)])
-def test_no_verdict_from_the_cloud_is_no_score(monkeypatch, verdict):
-    monkeypatch.setattr(evals, "cloud", verdict)
+def test_no_verdict_from_the_cloud_is_no_score(every_judge, monkeypatch):
+    def ask(name, **given):
+        raise NotAsked("the limit of the plan is reached")
+
+    monkeypatch.setattr(evals, "ask", ask)
     assert "groundedness" not in named(evals.score(ANSWER, row(), Page()))
 
 
-def test_without_the_keys_nothing_is_sent():
-    assert evals.cloud() is None and "groundedness" not in named(evals.score(ANSWER, row(), Page()))
+def test_without_the_keys_nothing_is_sent(monkeypatch):
+    monkeypatch.setattr(evals, "ask", lambda *_, **__: pytest.fail("nothing may be sent"))
+    assert "groundedness" not in named(evals.score(ANSWER, row(), Page()))
 
 
 def test_without_its_language_model_the_kit_is_never_loaded(monkeypatch):

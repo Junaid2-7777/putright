@@ -271,6 +271,8 @@ async def state(question: str, pages: Pages, watch: Callable[[dict], None] | Non
     """Answer from the pages, or say that they do not settle it. With old, correct an answer that stood on statements that are gone.
     only_part: old is the part of a longer answer that the pages speak of. The rest was advice, and nobody corrects it here. before: the pages that held those statements.
     lessons: what the person at the desk decided about answers like this one, newest first."""
+    from .evals import stopped  # it needs this file
+
     case = Asked(question, pages, watch, old, list(old_lines), before, was_wrong)
     prompt = f"Service: {pages.package}. Pages as they stood on {pages.version}. {meaning(pages)}\n\n<question>\n{question[:2500]}\n</question>"
     if old:
@@ -285,7 +287,7 @@ async def state(question: str, pages: Pages, watch: Callable[[dict], None] | Non
         prompt += "\n\nWhat the person who runs this desk decided about similar answers before. Follow it where it fits. It is no source for a fact:\n<earlier_decisions>\n" + "\n".join(f"- {x}" for x in lessons) + "\n</earlier_decisions>"
     replaced = "" if was_wrong or not old or not old_lines else " The lines it stood on are gone. So an answer that says what applies instead answers this, even if it does not name the old figure again: the message shows the person the old lines and the new ones."
     asked = f"Earlier they were told: {old[:1500]}\nWhat do the pages say about exactly that today?{replaced} The rest of what they had asked then is not the question here: {question[:500]}" if old else question
-    tokens, marks, result, history, settled, disputed, objection = 0, None, None, None, False, "", ""
+    tokens, marks, result, history, settled, disputed, objection, theirs = 0, None, None, None, False, "", "", ""
     for left in (1, 0):
         try:
             with span("page agent", "AGENT", prompt) as s:
@@ -314,10 +316,14 @@ async def state(question: str, pages: Pages, watch: Callable[[dict], None] | Non
             objection = disputed
             history, prompt = run.all_messages(), f"Another reader sees lines that disagree: {disputed}\nIf that is about something the person did not ask, leave it out of the answer. If it is about what they asked, return CannotSay and name both lines."
             continue
-        if not marks or (marks.supported and marks.answers_it):
+        if not marks:
             break
+        if marks.supported and marks.answers_it:  # Future AGI's cloud has the last word against an answer, and none for it
+            if not (theirs := await stopped(question, result.answer, result.because, pages, case.note, theirs, UNSEEN.format(" and ".join(gone)) if gone else "")):
+                break
+            marks = marks.model_copy(update={"supported": False, "problem": theirs})
         if not left:
-            result = CannotSay(off_topic=False, reason=f"A second model does not find the answer supported: {marks.problem}")
+            result = CannotSay(off_topic=False, reason=marks.problem if marks.problem == theirs else f"A second model does not find the answer supported: {marks.problem}")
             break
         objection = marks.problem or "this does not settle what the person asked"
         history, prompt = run.all_messages(), f"Another reader objects: {objection}\n" + (

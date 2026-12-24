@@ -370,7 +370,7 @@ def test_a_note_on_what_changed_never_holds_up_a_good_answer(monkeypatch, pages)
     gone = [{"page": "Limits", "under": "Pulls", "text": "The Free plan allows 40 pulls per hour."}]
     row = asyncio.run(facts.correct({"question": "How many pulls are free?", "body": FREE["answer"]}, {"lines": gone}, gone, pages[1], "1 May 2025", "1 June 2025"))
     assert row["status"] == "repaired" and len(asked) == 3 and "70" not in row["message"] and "What changed" not in row["message"]
-    assert answer_in(row["message"]) == good["answer"] and [s["step"] for s in row["steps"]] == ["search", "proof", "left out", "proof"]
+    assert answer_in(row["message"]) == good["answer"] and [s["step"] for s in row["steps"]] == ["search", "proof", "left out", "proof", "cloud check"]
 
 
 def test_a_line_from_a_page_without_a_name_starts_with_its_heading():

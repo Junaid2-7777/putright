@@ -1,6 +1,7 @@
 """Scores of every finished repair, each under the name of the one who judged it. What different judges say is never added up.
 
 - "Future AGI": a verdict of the models in its cloud. `groundedness` runs on every correction that stands on a page, once FI_API_KEY and FI_SECRET_KEY are set.
+  It is more than a score there: objection() asks for it while the answer is being made, and a failed verdict stops the answer.
 - "Future AGI kit": its evaluation kit on this computer. `faithfulness` needs the kit's language model for comparing texts, see reads(). Without that model
   it only counts words that two texts share, which failed right answers and passed false ones, so then there is no such score.
 - "Putright": our own second model, and our gate where it has not decided already.
@@ -9,6 +10,7 @@ A check that cannot fail is no score: the gate refuses a new answer before it ge
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 import re
@@ -17,17 +19,18 @@ import warnings
 from collections.abc import Callable
 from concurrent.futures import Future
 from concurrent.futures import TimeoutError as TooSlow
+from dataclasses import astuple
 from functools import cache
 from importlib.util import find_spec
 from typing import Any
 
+from .cloud import PASS, NotAsked, Verdict, ask, missing_keys
 from .fact_gate import Names, loose
 from .facts import answer_in, closest, meaning, shown
 from .pages import Pages
 from .tracing import span
 
 CLOUD, KIT, OURS = "Future AGI", "Future AGI kit", "Putright"
-PASS = 0.7
 NO_REMARK = re.compile(r"\W*(?:none|nothing|no (?:problems?|issues?|objections?)|n/?a|empty)?\W*", re.I)
 
 
@@ -99,25 +102,55 @@ def material(question: str, written: str, named: list[int], pages: Pages) -> str
     return f"{meaning(pages)}\n\nThe lines of the page that the answer names:\n{shown(pages, named)}\n\nOther lines of the same page:\n{shown(pages, near)}"
 
 
-@cache
-def cloud() -> Any:
-    """Future AGI's cloud evaluator, or None without the keys."""
-    if not (os.getenv("FI_API_KEY") and os.getenv("FI_SECRET_KEY")):
-        return None
+GUARDS = ("groundedness", "context_adherence")  # the evaluations that may stop an answer. On our 60 blind answers the first let 1 false one pass and refused no true one, the second 0 and 1
+_told: dict[tuple[str, str], tuple[str, Verdict]] = {}  # {(question, answer): (what it went by, verdict)}, so that a verdict is paid for once
+
+
+def grounded(question: str, written: str, context: str, name: str = "groundedness") -> Verdict:
+    """A verdict of Future AGI's cloud. NotAsked if there is none, and nobody guesses one. What was asked while the answer was made is not asked again."""
+    key = (question, written.strip())
+    if key in _told and name == GUARDS[0] and _told[key][0].startswith(context):
+        return _told[key][1]
+    verdict = ask(name, input=question, output=written, context=context)
+    if name == GUARDS[0]:
+        _told[key] = (context, verdict)
+        if len(_told) > 500:
+            _told.pop(next(iter(_told)))
+    return verdict
+
+
+def objection(question: str, answer: str, lines: str | list[str], note: Callable[..., None] | None = None, standing: str = "") -> str:
+    """What Future AGI's cloud holds against an answer that is about to leave, or nothing. It can stop an answer and never approve one: no keys, no reply and a passed
+    check all give "", and note(step, words, ok) says which of them it was. standing: its objection to the try before, which no missing reply takes back.
+    PUTRIGHT_CLOUD_CHECK=off switches it off, and PUTRIGHT_CLOUD_CHECK=context_adherence asks the stricter evaluation."""
+    name = os.getenv("PUTRIGHT_CLOUD_CHECK", "").strip().lower()
+    if name in ("off", "no", "false", "0"):
+        return ""
+    name, note = name if name in GUARDS else GUARDS[0], note or (lambda *_: None)
     try:
-        from fi.evals import Evaluator
-        return Evaluator(timeout=30)
-    except Exception as problem:
-        logging.getLogger("putright").warning("Future AGI's cloud evaluations are not in use: %s", problem)
-        return None
+        if missing_keys():
+            raise NotAsked("no keys for it are set")
+        with span(f"eval.{name}", "GUARDRAIL", {"question": question, "answer": answer}) as s:
+            try:
+                verdict = grounded(question, answer, lines if isinstance(lines, str) else "\n".join(lines), name)
+            except NotAsked as problem:
+                s.output(f"not asked: {problem}")
+                raise
+            s.output(verdict.why or ("passed" if verdict.passed else "failed"))
+            s.score(name, verdict.passed, f"{verdict.why} Judged by {CLOUD}.")
+    except NotAsked as problem:
+        note("cloud check", f"Future AGI has no part in this answer: {problem}", not standing)
+        return f"{standing} It gave no reply to the next try." if standing else ""
+    if verdict.passed:
+        note("cloud check", f"Future AGI's {name} finds the answer in the lines of the page", True)
+        return ""
+    note("cloud check", f"Future AGI's {name} objects: {verdict.why}", False)
+    return f"Future AGI's {name} does not find it in the lines of the page: {verdict.why[:600] or 'it gave no reason'}"
 
 
-def grounded(question: str, written: str, context: str) -> tuple[float, str]:
-    """Its own `groundedness`. If the cloud gives no verdict there is no score, and nobody guesses one."""
-    got = cloud().evaluate(eval_templates="groundedness", inputs={"output": written, "context": context, "input": question}, model_name="turing_flash", timeout=30).eval_results
-    if not got or got[0].output is None:
-        raise RuntimeError(str(got[0].reason if got else "no reply")[:200])
-    return float(str(got[0].output).lower().startswith("pass")), (got[0].reason or "").strip()
+async def stopped(question: str, answer: str, because: list[int], pages: Pages, note: Callable[..., None], standing: str = "", known: str = "") -> str:
+    """objection() to an answer of the page agent, without holding up anybody else. It sees what it saw in our tests: material(). known: what a rule has found out about the whole page."""
+    return await asyncio.to_thread(lambda: objection(question, answer, material(question, answer, because, pages) + known, note, standing))
 
 
 def score(answer: dict, row: dict, pages: Pages | None = None) -> list[dict]:
@@ -132,10 +165,10 @@ def score(answer: dict, row: dict, pages: Pages | None = None) -> list[dict]:
     else:
         written = said[1] if len(said) > 1 else said[0]
     context, asked = "\n".join(lines), []
-    if lines and pages and cloud():
+    if lines and pages and not missing_keys():
         here = {(line["under"], line["text"]) for line in proof["lines"]}
         context = material(question, written, [i for i, s in enumerate(pages.statements()) if (s.under, s.text) in here], pages)
-        asked.append(("groundedness", CLOUD, lambda: grounded(question, written, context)))
+        asked.append(("groundedness", CLOUD, lambda: astuple(grounded(question, written, context))[:2]))
     if lines and reads():
         asked.append(("faithfulness", KIT, lambda: faithful(question, written, lines)))
     if lines and proof.get("still_true") and not proof.get("tokens"):  # an old answer that stays, on other lines. Only its amounts were compared, so here the gate reads all of it

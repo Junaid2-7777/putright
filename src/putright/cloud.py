@@ -1,0 +1,93 @@
+"""One evaluation by Future AGI's models, asked at its documented address and answered while we wait: POST /sdk/api/v1/new-eval/.
+
+It takes the two keys and no package of theirs. Every way of not getting a verdict is a NotAsked with the reason in words, so nobody can take silence for a yes.
+Their free plan allows 300 evaluations an hour. Once a limit is reached, or the keys are refused, nothing is sent again before the time they name.
+"""
+from __future__ import annotations
+
+import os
+import time
+from dataclasses import dataclass
+from datetime import datetime
+
+import httpx
+
+MODEL, PASS = "turing_flash", 0.7
+TAKES = {"groundedness": ("input", "output", "context"), "context_adherence": ("output", "context"), "detect_hallucination": ("input", "output", "context"), "context_relevance": ("input", "context")}  # it refuses a field too many
+_rest = {"until": 0.0, "why": ""}
+
+
+class NotAsked(RuntimeError):
+    """There is no verdict. The text says why."""
+
+
+@dataclass(frozen=True)
+class Verdict:
+    score: float
+    why: str
+    output: object = None  # as it came
+    id: str = ""  # of the evaluation in their dashboard
+
+    @property
+    def passed(self) -> bool:
+        return self.score >= PASS
+
+
+def missing_keys() -> list[str]:
+    return [name for name in ("FI_API_KEY", "FI_SECRET_KEY") if not os.getenv(name)]
+
+
+def ask(name: str, limit: float = 20, **given: str) -> Verdict:
+    """name is one of TAKES. limit: seconds to wait for the verdict."""
+    if missing := missing_keys():
+        raise NotAsked(f"{' and '.join(missing)} {'is' if len(missing) == 1 else 'are'} not set")
+    if time.time() < _rest["until"]:
+        raise NotAsked(_rest["why"])
+    base = (os.getenv("FI_BASE_URL") or "https://api.futureagi.com").rstrip("/")
+    body = {"eval_name": name, "model": MODEL, "inputs": {field: given[field] for field in TAKES[name]}}
+    try:
+        reply = httpx.post(f"{base}/sdk/api/v1/new-eval/", json=body, headers={"X-Api-Key": os.environ["FI_API_KEY"], "X-Secret-Key": os.environ["FI_SECRET_KEY"]}, timeout=httpx.Timeout(limit, connect=5))
+    except httpx.TimeoutException:
+        raise _pause(60, f"no reply came within {limit:g} seconds") from None
+    except httpx.HTTPError as problem:
+        raise _pause(60, f"it could not be reached ({type(problem).__name__})") from None
+    if reply.status_code in (401, 403):
+        raise _pause(3600, "it refused the keys")
+    if reply.status_code in (402, 429):
+        raise _pause(_wait(reply), "the limit of the plan is reached")
+    if reply.status_code != 200:
+        raise NotAsked(f"it answered with the error {reply.status_code}")
+    return _read(reply)
+
+
+def _pause(seconds: float, why: str) -> NotAsked:
+    _rest.update(until=time.time() + seconds, why=why)
+    return NotAsked(why)
+
+
+def _wait(reply: httpx.Response) -> float:
+    """Until when their limit holds: they name the seconds, or the moment, or neither."""
+    try:
+        if named := reply.headers.get("retry-after"):
+            seconds = float(named)
+        else:
+            seconds = datetime.fromisoformat(str(reply.json()["reset_at"]).replace("Z", "+00:00")).timestamp() - time.time()
+    except (ValueError, KeyError, TypeError, OSError):
+        seconds = 600
+    return min(max(seconds, 10), 3600)
+
+
+def _read(reply: httpx.Response) -> Verdict:
+    try:
+        found = reply.json()["result"][0]
+        found = found["evaluations"][0] if "evaluations" in found else found
+        output, why = found["output"], str(found.get("reason") or "").strip()
+    except (ValueError, KeyError, IndexError, TypeError):
+        raise NotAsked("its reply holds no verdict") from None
+    if isinstance(output, int | float):
+        score = float(output)
+    elif str(output).lower().startswith(("pass", "fail")):
+        score = float(str(output).lower().startswith("pass"))
+    else:  # an evaluation that did not run has no output, and a word nobody knows is no yes and no no
+        raise NotAsked(f"it gave no verdict{f': {why[:200]}' if why else ''}")
+    return Verdict(score, why, output, str(found.get("eval_id") or ""))
