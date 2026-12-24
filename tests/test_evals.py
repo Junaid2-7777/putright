@@ -114,3 +114,40 @@ def test_without_its_language_model_the_kit_is_never_loaded(monkeypatch):
     monkeypatch.setattr(evals, "find_spec", lambda name: None)
     monkeypatch.setattr(evals, "_loading", lambda: pytest.fail("nobody may load the kit"))
     assert list(named(evals.score(ANSWER, row(), Page()))) == ["second_opinion"]
+
+
+def test_faithfulness_is_judged_by_the_kits_language_model(monkeypatch):
+    """The kit itself, with a stand-in for its model of 740 MB. A sentence that shares every word with the page and says the opposite must fail."""
+    pytest.importorskip("fi.evals")
+    from fi.evals.metrics.hallucination import nli
+
+    asked = []
+
+    def model(pair, **_):
+        asked.append(pair)
+        return {"label": "contradiction" if "free" in pair["text_pair"] else "entailment", "score": 0.98}
+
+    monkeypatch.setattr(nli, "_nli_pipeline", model)
+    evals._loading.cache_clear()
+    try:
+        page = ["Version checks do not count towards usage pricing.", "Version checks are not free for legacy plans."]
+        assert evals.faithful("Do checks count?", "Version checks do not count towards usage pricing.", page)[0] == 1
+        assert evals.faithful("Are they free?", "Version checks are free for legacy plans.", page)[0] < evals.PASS
+        assert {p["text_pair"] for p in asked} >= {"Version checks are free for legacy plans."}, "the model was asked, and no words were counted"
+    finally:
+        evals._loading.cache_clear()
+
+
+def test_a_kit_without_its_model_gives_no_score(monkeypatch):
+    """The kit falls back to counting words without a sign in its result. Then there is no kit for us."""
+    pytest.importorskip("fi.evals")
+    from fi.evals.metrics.hallucination import nli
+
+    monkeypatch.setattr(nli, "_nli_pipeline", False)
+    evals._loading.cache_clear()
+    try:
+        assert evals.kit() is None
+        with pytest.raises(RuntimeError):
+            evals.faithful("q", "Version checks are free.", ["Version checks are not free."])
+    finally:
+        evals._loading.cache_clear()
