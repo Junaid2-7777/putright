@@ -198,10 +198,13 @@ def test_the_replay_fits_the_smallest_recording_and_says_when_there_is_none():
 
 def test_code_has_the_same_loop_and_is_left_out_if_none_was_recorded():
     assert not watch(a_story())["code"]
-    one = {"library": "LangChain", "release": "1.0.0", "question": "How do I import it?", "url": "https://github.com/x/1", "old": "from langchain import A", "broke": "It moved.", "how": "agent", "new": "from langchain_classic import A", "level_says": "Tested: it ran.", "refused": 1, "seconds": 41.0,
+    one = {"library": "LangChain", "release": "1.0.0", "question": "How do I import it?", "url": "https://github.com/x/1", "old": "from langchain import A\nprint(A)", "broke": "It moved.", "how": "agent", "new": "from langchain_classic import A\nprint(A)", "level_says": "Tested: it ran.", "refused": 1, "seconds": 41.0,
            "steps": [step(1, "agent", "list", "langchain", True), step(3, "code", "refused", "it does not run", False)]}  # fmt: skip
     seen = watch(a_story(code=[one, one | {"how": "given up", "new": "", "steps": []}]))["code"]
     assert "An agent wrote the new code in 41.0 s, and was sent back once." in seen and "The agent gave up, and nothing is sent." in seen
+    assert "from langchain import A\nfrom langchain_classic import A" in seen and "print" not in seen.split("The whole code")[0] and "nobody was written to" in seen
+    back = watch(a_story(code=[one | {"how": "given up", "status": "taken back", "new": "", "reason": "no module offers it any more"}]))["code"]
+    assert "so the answer is taken back.\nNo module offers it any more." in back and "gave up" not in back
 
 
 LETTER = f'On 10 February 2025 I told you: "{OLD}" That is out of date, and I am sorry.\n\n{SECOND}\n\nThe page, as it stood on 22 February 2025, says:\n\n> Authenticated users with a free account: 100 pulls/hour\n\nA person can help at https://www.docker.com/support/'

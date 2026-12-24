@@ -40,7 +40,7 @@
   </section>
   <section class="more" id="code" hidden>
     <h2>The same loop for code</h2>
-    <p>If a bot answers with code, a release breaks it in the same way. Then the check is to run it: the old code on the new release, and the new code before anybody gets it. These answers are real and public.</p>
+    <p>If a bot answers with code, a release breaks it in the same way. Then the check is to run it: the old code on the new release, and the new code before anybody gets it. These answers are real and public, and nobody was written to.</p>
     <div id="code-runs"></div>
   </section>
 </main>
@@ -198,12 +198,25 @@ function choose(run, first) {
   $('again').textContent = 'Play the whole recording'
   restart(); if (!first) scrollTo({top: 0, behavior: still ? 'auto' : 'smooth'}); still ? toTheEnd() : play()
 }
+/* Only the lines that changed, because a whole answer can be long. If there is no new code, the lines with the name that is gone */
+function changedLines(c) {
+  const lines = (code, other) => { const same = new Set(other.split('\n').map(l => l.trim())); return code.split('\n').map(l => l.trim()).filter(l => l && !same.has(l)) }
+  const gone = c.new ? lines(c.old, c.new) : c.old.split('\n').map(l => l.trim()).filter(l => l.includes((c.broke || '\n').split(' ')[0]))
+  const box = el('div', 'code'), pre = el('pre'), inner = el('code'), few = (some, cls) => { inner.append(...some.slice(0, 6).map(l => el('span', cls, l))); if (some.length > 6) inner.append(el('span', '', `and ${count(some.length - 6, 'more line')}`)) }
+  few(gone, 'gone'); few(c.new ? lines(c.new, c.old) : [], 'fresh')
+  pre.tabIndex = 0; pre.setAttribute('aria-label', 'What changed in the code'); pre.append(inner); box.append(pre)
+  return inner.childNodes.length ? box : ''
+}
 function codeRun(c) {
   const box = el('div', 'galley'), text = el('div', 'prose'), margin = el('div', 'prose'), link = el('a', '', 'The original thread'); link.href = c.url; link.rel = 'noreferrer'
-  text.append(el('h3', '', c.question), codeBox(c.old, c.new || undefined, 'gone')); if (c.new) text.append(codeBox(c.new, c.old, 'fresh'))
-  if (c.steps?.length) { const steps = el('details'); steps.append(el('summary', '', 'How it was put right, step by step'), walk(c.steps, {before: c.old})); text.append(steps) }
-  margin.append(el('p', '', `${c.library} ${c.release} broke it. ${c.broke || ''}`), el('p', '', c.new ? c.how === 'looked up' ? 'The new place of the import was looked up, without a model.' : `An agent wrote the new code in ${seconds(c.seconds)}${c.refused ? `, and was sent back ${often(c.refused)}` : ''}.` : 'The agent gave up, and nothing is sent.'))
-  if (c.level_says) margin.append(el('p', '', c.level_says)); const p = el('p'); p.append(link); margin.append(p); box.append(text, margin); return box
+  const whole = el('details'); whole.append(el('summary', '', c.new ? 'The whole code, before and after' : 'The whole code'), codeBox(c.old, c.new || undefined, 'gone')); if (c.new) whole.append(codeBox(c.new, c.old, 'fresh'))
+  text.append(el('h3', '', c.question), changedLines(c))
+  if (c.steps?.length > 1) { const steps = el('details'); steps.append(el('summary', '', c.new ? 'How it was put right, step by step' : 'What the agent tried, step by step'), walk(c.steps, {before: c.old})); text.append(steps) }
+  text.append(whole)
+  margin.append(el('p', '', `${c.library} ${c.release} broke it. ${c.broke || ''}`), el('p', '', c.new ? c.how === 'looked up' ? 'The new place of the import was looked up, without a model.' : `An agent wrote the new code in ${seconds(c.seconds)}${c.refused ? `, and was sent back ${often(c.refused)}` : ''}.` : c.status === 'taken back' ? 'Nothing in this release takes its place, so the answer is taken back.' : 'The agent gave up, and nothing is sent.'))
+  if (!c.new && c.reason) margin.append(el('p', '', plainly(c.reason)))
+  if (c.level_says) margin.append(el('p', '', c.level_says))
+  const p = el('p'); p.append(link); margin.append(p); box.append(text, margin); return box
 }
 
 $('play').onclick = () => playing ? pause() : play()
