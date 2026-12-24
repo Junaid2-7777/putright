@@ -124,3 +124,16 @@ def test_what_the_example_settings_point_to_exists():
     for name in re.findall(r"(?m)^#? ?([A-Z][A-Z_]+)=", text):
         assert name in code or name.startswith("FI_"), name
 
+
+
+def test_the_short_look_begins_anew_with_three_answers(putright, no_key, monkeypatch, tmp_path, capsys):
+    """Nobody waits a quarter of an hour to see whether something works."""
+    monkeypatch.setattr(cli, "SHORT_LEDGERS", tmp_path)
+    apps = []
+    monkeypatch.setattr(cli, "run", lambda app, host, port, say, show="": (apps.append(app), print(say)))
+    putright("serve", "--short", "--port", a_port())
+    store, said = apps[0].state.store, capsys.readouterr().out
+    assert len(store.rows("select id from answers")) == 3
+    assert store.get("release") == "2025.1.21"
+    assert "with 2 April" in said and "Open the letter" in said
+    assert len(list(tmp_path.glob("*.db"))) == 1
