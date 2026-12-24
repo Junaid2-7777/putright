@@ -320,6 +320,17 @@ def test_a_reason_does_not_point_at_a_line_by_its_number(monkeypatch, pages):
     assert found["why"] == "A line on the page of 1 May 2025 gives no price." and "line 2" not in found["rest"]
 
 
+def test_a_reason_names_the_day_on_which_that_page_was_read(tmp_path):
+    """One page was down, so the version of September holds its copy of June. The letter said June and the reason on the desk September."""
+    (tmp_path / "2025-09-01").mkdir()
+    for name, text in (("limits", "The Free plan allows 5 exports per day."), ("prices", "The Pro plan costs $15 per month.")):
+        (tmp_path / "2025-09-01" / f"{name}.md").write_text(f"# {name}\n\n{text}\n", encoding="utf-8")
+    (tmp_path / "2025-09-01" / "carried.json").write_text('{"limits.md": "2025-06-01"}', encoding="utf-8")
+    here = Pages("x", tmp_path, "2025.9.1")
+    exports, price = (next(i for i, s in enumerate(here.statements()) if word in s.text) for word in ("exports", "costs"))
+    assert facts.in_the_open(f"Line {exports} says 5. [{price}] says $15.", here) == "A line on the page of 1 June 2025 says 5. A line on the page of 1 September 2025 says $15."
+
+
 def test_what_changed_may_name_the_old_rule():
     say = lambda text: loose(facts.NOT_ANY_MORE.sub(" instead of ", text), [PERSONAL, "Docker Personal allows 200 pulls per day."])  # noqa: E731
     assert not say("Docker Personal now allows 200 pulls per day, not 40 pulls per hour.")

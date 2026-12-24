@@ -512,11 +512,16 @@ def day_they_stood(lines: list[dict], pages: Pages, *versions: str | None) -> st
 
 
 def in_the_open(text: str, pages: Pages) -> str:
-    """The numbers of the lines are for the models only, and a reason outlives the page it speaks of: "Line 160 says" and "[160] says" become "A line on the page of 21 January 2025 says"."""
+    """The numbers of the lines are for the models only, and a reason outlives the page it speaks of: "Line 160 says" and "[160] says" become "A line on the page of 21 January 2025 says".
+    A page that was down that day has the day of its copy, as in a letter."""
+    every = pages.statements()
+
     def named(m: re.Match) -> str:
-        if not (m[1] or m[2]) and not all(int(n) < len(pages.statements()) for n in re.findall(r"\d+", m[0])):
+        known = [every[int(n)] for n in re.findall(r"\d+", m[0]) if int(n) < len(every)]
+        if not (m[1] or m[2]) and len(known) < len(re.findall(r"\d+", m[0])):
             return m[0]  # no line has this number
-        words = f"{(m[1] or 'lines').lower()} on the page of {in_words(pages.day)}" if m[1] or m[0].count("[") > 1 else f"a {(m[2] or 'line').lower()} on the page of {in_words(pages.day)}"
+        day = in_words(pages.read_on([{"under": s.under, "text": s.text} for s in known]))
+        words = f"{(m[1] or 'lines').lower()} on the page of {day}" if m[1] or m[0].count("[") > 1 else f"a {(m[2] or 'line').lower()} on the page of {day}"
         return words[0].upper() + words[1:] if m[0][0].isupper() or m[0][0] == "[" and re.search(r"(?:^|[.!?:] )$", text[: m.start()]) else words
 
     several = r"(?:,? and |,? or |, | ?[-–] ?| to )"
