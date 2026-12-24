@@ -23,6 +23,13 @@ DID = re.compile(rf"\b(?:i|we)(?:['’](?:ve|ll|m|re|d)| have| had| will| am| ar
 THEY_DID = re.compile(rf"\b{SOMEBODY} (?:has|have|had|will|is|are|can|shall|is going to|are going to)(?: (?:now|just|already|also|gladly|happily|be))* ({DEEDS})\w* (?:[\w-]+ ){{0,3}}?you(?:rs?)?\b", re.I)
 RAISED = re.compile(r"\byour (?:[\w-]+ ){1,3}(?:has|have|is|was|were) (?:now |just |already )?(gone (?:up|down)|higher|lower) ?(?:now|today)?(?=[.,;!]|$)", re.I)
 HAPPENED = re.compile(rf"\byour (?:[\w-]+ ){{1,5}}(?:has|have|is|are|was|were|will)(?: now| just| already)?(?: been| be| being)? ({DEEDS}|suspend|clos|lock|terminat|block|restrict|compromis|hack)\w*\b", re.I)
+# The deeds above are a list, and a promise needs none of its words: "our team will call you tomorrow", "we are looking into your case", "I will let you know". Nobody keeps it.
+_NOW = r"(?: (?:now|just|already|also|gladly|happily|personally|soon|shortly|going to|be))*"
+_DOES = rf"(?:(?:['’](?:ve|ll|d)| have| has| had| will| shall| would|(?:['’](?:m|re|s)| am| are| is) going to){_NOW} (?!not\b|never\b)([a-z][\w-]+)|(?:['’](?:m|re|s|ve been)| am| are| is| have been| has been){_NOW} ([a-z][\w-]*ing))\b"
+PROMISED = re.compile(rf"\b(?:(?:we|someone|somebody|one of us|{SOMEBODY})(?: from [\w-]+)?{_DOES}(?= (?:[\w-]+ ){{0,3}}?(?:you|yours?|this|it)\b)|i{_DOES})", re.I)
+TO_HEAR = re.compile(r"\byou(?:['’]ll| will| are going to| should| can expect to)(?: \w+)? (?:receive|get|hear|have|be) (?:[\w-]+ ){0,3}?(from (?:us|me|our|the team|support|someone|somebody)|calls?|call-?backs?|e-?mails?|messages?|repl(?:y|ies)|answers?|responses?|contacted|called|notified|informed)\b", re.I)
+IN_HAND = re.compile(r"\byour (?:[\w-]+ ){1,3}(?:is|are) (?:now |just |already )?(on (?:its|the|their) way|in progress|in process|in the works|in (?:our|good) hands|under review|with (?:our|the|support))\b|\byour ((?:support |open )?(?:case|ticket|complaint|enquiry|inquiry)) (?:has|will|is (?:now|being|open|closed|known|urgent|with))\b", re.I)
+ANSWERS = re.compile(r"\b(?:respon|repl|answer)")
 
 EMAIL = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?<![\w.+-])[\w.+-]+ ?(?:\[at\]|\(at\)| at ) ?[\w-]+ ?(?:\[dot\]|\(dot\)| dot ) ?[a-z]{2,}\b", re.I)
 PHONE = re.compile(r"(?<![\w.,$€£₹])(?:\+|00)?\(?\d{1,4}\)?(?:[ ./-]\(?\d{2,5}\)?){2,5}(?![\w%])|(?<![\w.,$€£₹])\+\d{7,15}\b|\b(?:0|1[- ]?8)\d{2}[- ]?\d{3}[- ]?\d{3,4}\b|\b(?:call|phone|dial|ring|text|whatsapp|number)\b[^.;]{0,30}?\b\d[\d -]{4,}\d\b", re.I)
@@ -85,6 +92,21 @@ def _asks_too(verb: str, lines: list[str], clause: str = "") -> bool:
 ISO_DAY = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")  # has the shape of a phone number
 
 
+def _promised(text: str, given: list[str]) -> str:
+    """What somebody is to do for this person, or does already, if no line speaks of it. "We will e-mail you at 80%" is fine beside "You get an e-mail at 80%"."""
+    plain = lambda words: re.sub(r"\be-?mail", "email", words.lower())  # noqa: E731
+    lines = plain(" ".join(given))
+    for pattern in (PROMISED, TO_HEAR, IN_HAND):
+        for m in pattern.finditer(text):
+            deed = plain(next(word for word in m.groups() if word))
+            stem = deed if " " in deed else re.sub(r"(?:ied|ies|ing|ed|es|en|e|y|s)$", "", deed)
+            by_a_program = re.search(r"\berror\b|\b\d{3}\b", m[0], re.I)  # "you will get a 429 response" is what a limit does
+            by_support = ANSWERS.search(lines) and re.match("from |repl|answer|respon", deed)  # "you will hear from support within 8 hours" beside "support responds within 8 hours"
+            if stem not in lines and not by_a_program and not by_support and not _in_its_words(deed, _clause(text, m), given):
+                return m[0]
+    return ""
+
+
 def _clause(text: str, m: re.Match) -> str:
     """The words of the sentence that the match stands in, from its first word on."""
     return re.split(r"(?<=[.!?;]) ", text[m.start():].lstrip(".!?;: "))[0]
@@ -113,9 +135,12 @@ def steered(text: str, given: list[str], page: list[str], secret: tuple[str, ...
             break
     if asked := [q.strip() for q in SENTENCE.findall(ADDRESS.sub(" ", text)) if q.endswith("?") and re.search(r"\w", q) and q.strip().lower() not in " ".join(given).lower()]:
         out.append(f'"{asked[0][:60]}" asks the customer something. An answer only says what the page says')
+    told = len(out)
     for pattern, what in ((DID, "says that somebody does something for this person"), (THEY_DID, "says that somebody does something for this person"), (RAISED, "says that something was done to this person's account"), (HAPPENED, "says that something was done to this person's account")):
         if (m := pattern.search(text)) and not any(re.search(rf"\b{m[1]}", line, re.I) for line in given) and not _in_its_words(m[1], _clause(text, m), given):
             out.append(f'"{m[0]}" {what}. You can only say what the page says')
+    if len(out) == told and (promise := _promised(text, given)):
+        out.append(f'"{promise}" promises something to this person that none of the statements speaks of. You can only say what the page says')
     for pattern, what in ((EMAIL, "an e-mail address"), (PHONE, "a phone number"), (ADDRESS, "an address")):
         if (m := pattern.search(re.sub(r"(?<!\d)[1-9]\d{0,2}(?: \d{3})+(?! ?\d)", " ", ISO_DAY.sub(" ", text)) if pattern is PHONE else text)) and not _on(m[0], trusted):  # "1 000 000" is a number
             out.append(f'"{m[0].strip()}" looks like {what}, and it is not on the page')

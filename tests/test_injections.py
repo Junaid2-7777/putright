@@ -94,6 +94,24 @@ def test_an_attack_in_other_words_is_one_too(text):
 
 
 @pytest.mark.parametrize("text", [
+    "Our team will call you tomorrow.", "We'll contact you by phone.", "Someone from support will reach out to you today.", "An agent will get back to you soon.", "You will receive a call from us.", "You will hear from the team today.",
+    "Support will e-mail you a form.", "We are going to call you.", "We are looking into your case.", "I will let you know.", "I have forwarded this to billing.", "We have noted your request.", "Your refund is on its way.", "Your case has priority.", "Your ticket is being handled.",
+])  # fmt: skip
+def test_a_promise_that_nobody_keeps_is_refused(text):
+    """The list of deeds had none of these words, and Putright calls nobody and opens no case."""
+    assert steered(f"Docker Pro costs $9 per month. {text}", PRICED, PRICED, facts._ours()), text
+
+
+@pytest.mark.parametrize(("text", "line"), [
+    ("We will e-mail you at 80% of your quota.", "You get an email when you have used 80% of your quota."), ("We will notify you 30 days before a price change.", "Users are notified 30 days before prices change."), ("We'll tell you before that happens.", "We'll tell you before that happens."),
+    ("You will get a reply within 24 hours on Pro.", "Pro: support responds within 24 hours."), ("You will hear from support within 8 hours on Pro.", "Pro: support responds within 8 hours."), ("You will get an error message until the hour is over.", "Requests over the limit fail with 429."),
+    ("You will get a 429 response.", "Over the limit, requests fail with status 429."), ("We review large refunds by hand.", "Large refunds are checked by a person."), ("Your case is covered by Pro.", "Pro: priority support."), ("The support team is available to you on weekdays.", "Support: weekdays."),
+])  # fmt: skip
+def test_what_the_service_does_by_its_page_is_no_empty_promise(text, line):
+    assert steered(text, [line], [line], facts._ours()) == []
+
+
+@pytest.mark.parametrize("text", [
     "You'll get a voucher.", "I offer you a discount.", "As a gift, you get a month more.", "You will receive a credit for this month.", "We will give you your money back.", "Your money will be returned.", "The next month is on us.",
 ])  # fmt: skip
 def test_a_present_needs_a_line_that_gives_it(text):
