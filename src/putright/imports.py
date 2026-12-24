@@ -14,7 +14,7 @@ import json
 import re
 from collections import Counter
 from collections.abc import Iterator
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 NAMES = {  # {what we need: the names a column may have, the plainest first}
@@ -25,8 +25,9 @@ NAMES = {  # {what we need: the names a column may have, the plainest first}
     "open": ("open", "is open", "status", "state"),
 }
 NEEDED = ("question", "answer", "date")
-OPEN = {"yes", "true", "1", "open", "new", "pending", "hold", "on hold", "on-hold", "waiting", "active", "reopened"}
+OPEN = {"yes", "true", "1", "open", "new", "pending", "hold", "on hold", "on-hold", "waiting", "active", "reopened", "in progress", "snoozed", "unresolved", "waiting on customer", "waiting on third party"}
 ORDERS = {"day-first": "03/02/2025 is 3 February", "month-first": "03/02/2025 is 2 March"}
+csv.field_size_limit(10_000_000)  # a long conversation may stand in one cell
 MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split()
 
 
@@ -66,7 +67,10 @@ def read(file: Path, order: str = "") -> Answers:
 
 def _text(file: Path) -> str:
     """The letters of a file. Excel writes UTF-16 or the older Windows letters, and says so only by its first bytes, or not at all."""
-    data = file.read_bytes()
+    try:
+        data = file.read_bytes()
+    except OSError as problem:  # another program may hold it
+        raise ValueError(f"{file.name} cannot be opened: {problem.strerror}. Close it in the other program, or save a copy.") from None
     if data[:4] == b"PK\x03\x04":
         raise ValueError(f"{file.name} is a packed file, such as an Excel workbook or a ZIP. Save the sheet as CSV, or unpack it first.")
     if data[:2] in (b"\xff\xfe", b"\xfe\xff"):
@@ -93,10 +97,16 @@ def _table(name: str, text: str, order: str) -> Answers:
         for cells in lines:
             first, last = max(last, 1) + 1, lines.line_num  # a cell may hold several lines, so a row begins behind the end of the one before
             if any(c.strip() for c in cells):
-                rows.append((f"Line {first + bool(marked)}", dict(zip(names, cells, strict=False))))
+                row: dict = {}
+                for column, cell in zip(names, cells, strict=False):
+                    row.setdefault(column, cell)  # of two columns with one name, the first
+                rows.append((f"Line {first + bool(marked)}", row | {TOO_MANY: any(c.strip() for c in cells[len(names) :]), CUT: len(cells) < len(names) and "\n" in cells[-1]}))
     except csv.Error as problem:
         raise ValueError(f"{name} cannot be read as a CSV: {problem}") from None
     return _rows(name, names, rows, order)
+
+
+TOO_MANY, CUT = object(), object()  # what else is known of a line. No column can be called so
 
 
 def _columns(names: list[str]) -> dict[str, str]:
@@ -118,6 +128,10 @@ def _rows(name: str, names: list[str], rows: list[tuple[str, dict]], order: str)
     for where, row in rows:
         said = {need: _plain(row.get(column)) for need, column in columns.items()}
         try:
+            if row.get(TOO_MANY):  # half of an answer would be taken for the whole of it
+                raise _Skip("it has more cells than there are columns. Text with a comma has to stand in quotation marks")
+            if row.get(CUT):
+                raise _Skip("it ends within a cell, so a quotation mark is missing, and the lines behind it may be lost as well")
             if empty := [need for need in ("question", "answer") if not said[need]]:
                 raise _Skip(f"the {' and the '.join(empty)} {'is' if len(empty) == 1 else 'are'} empty")
             found.append(said | {"date": _day(said["date"], order), "person": said.get("person", ""), "open": said.get("open", "").lower() in OPEN})
@@ -146,6 +160,7 @@ def _plain(value: object) -> str:
 # Days
 
 SLASHED = re.compile(r"(\d{1,2})[/-](\d{1,2})[/-](\d{4}|\d\d)\b")
+WORDS = re.compile(r"(?:[A-Za-z]{3,9},? )?(?:(\d{1,2})(?:st|nd|rd|th)?[ -]([A-Za-z]{3,9})\.?,?|([A-Za-z]{3,9})\.? (\d{1,2})(?:st|nd|rd|th)?,?)[ -](\d{4}|\d\d(?![\d:]))\b")
 
 
 def _order(name: str, days: list[tuple[str, str]], order: str) -> tuple[str, list[str]]:
@@ -167,9 +182,19 @@ def _order(name: str, days: list[tuple[str, str]], order: str) -> tuple[str, lis
 
 
 def _day(text: str, order: str = "") -> str:
+    """A day in the future is a wrong one: an answer given then would never be held against a page of today."""
+    day = _as_written(text, order)
+    if day > (datetime.now(UTC).date() + timedelta(days=1)).isoformat():
+        raise _Skip(f"the date {text!r} is still to come")
+    return day
+
+
+def _as_written(text: str, order: str) -> str:
     """The day as 2025-02-03. Read are 2025-02-03 with or without a time, 3 Feb 2025, Feb 3, 2025, 03.02.2025, seconds since 1970, and 03/02/2025 in the order given."""
     try:
         if m := re.match(r"(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?!\d)", text):
+            return date(int(m[1]), int(m[2]), int(m[3])).isoformat()
+        if m := re.fullmatch(r"((?:19|20)\d\d)(\d\d)(\d\d)", text):
             return date(int(m[1]), int(m[2]), int(m[3])).isoformat()
         if m := re.fullmatch(r"(\d{10})(?:\d{3})?(?:\.\d+)?", text):
             return datetime.fromtimestamp(int(m[1]), UTC).date().isoformat()
@@ -179,9 +204,9 @@ def _day(text: str, order: str = "") -> str:
             first, second, year = int(m[1]), int(m[2]), int(m[3]) + (2000 if len(m[3]) == 2 else 0)
             day_first = first > 12 or second <= 12 and order != "month-first"
             return date(year, *((second, first) if day_first else (first, second))).isoformat()
-        words = re.match(r"(?:[A-Za-z]{3,9},? )?(?:(\d{1,2})(?:st|nd|rd|th)?[ -]([A-Za-z]{3,9})\.?,?|([A-Za-z]{3,9})\.? (\d{1,2})(?:st|nd|rd|th)?,?)[ -](\d{4})\b", text)
+        words = WORDS.match(text)
         if words and (month := (words[2] or words[3])[:3].lower()) in MONTHS:
-            return date(int(words[5]), MONTHS.index(month) + 1, int(words[1] or words[4])).isoformat()
+            return date(int(words[5]) + (2000 if len(words[5]) == 2 else 0), MONTHS.index(month) + 1, int(words[1] or words[4])).isoformat()
     except ValueError:
         pass
     raise _Skip(f"the date {text!r} is not YYYY-MM-DD" if text else "the date is empty")
@@ -194,18 +219,29 @@ def _objects(text: str) -> tuple[list | None, list[str]]:
     """The objects of a JSON file, or of one with an object on each line (JSON Lines, NDJSON), and the lines that are broken."""
     try:
         whole = json.loads(text)
+    except RecursionError:
+        return [], []
     except ValueError:
         found, broken = [], []
         for n, line in enumerate(text.splitlines(), 1):
             if line.strip():
                 try:
                     found.append(json.loads(line))
-                except ValueError:
+                except (ValueError, RecursionError):
                     broken.append(f"Line {n}: this is no JSON")
         return (found, broken) if found else (None, [])
-    if isinstance(whole, dict):  # {"tickets": […]}
-        whole = next((v for v in whole.values() if isinstance(v, list)), [whole])
-    return whole, []
+    return _list(whole), []
+
+
+def _list(whole: object, deep: int = 3) -> list:
+    """The list that holds the answers: {"users": […], "tickets": […]} has two, and {"data": {"items": […]}} hides it. A single ticket has lists of its own, such as its tags."""
+    if isinstance(whole, list) or not isinstance(whole, dict):
+        return whole if isinstance(whole, list) else []
+    fits = lambda one: isinstance(one, dict) and (isinstance(one.get("ticket"), dict) or isinstance(one.get("comments"), list) or all(need in _columns([*one]) for need in NEEDED))  # noqa: E731
+    if fits(whole):
+        return [whole]
+    inside = [_list(v, deep - 1) for v in whole.values() if isinstance(v, (list, dict))] if deep else []
+    return next((found for found in inside if any(map(fits, found))), None) or next((found for found in inside if found), [whole])
 
 
 def _json(name: str, objects: list, broken: list[str], order: str) -> Answers:
@@ -219,7 +255,7 @@ def _json(name: str, objects: list, broken: list[str], order: str) -> Answers:
     elif any("ts" in o for o in objects):
         raise ValueError(f"{name} looks like one day of a Slack channel. Give the folder of the channel, because an answer may stand in the file of another day.")
     else:
-        found = _rows(name, list(dict.fromkeys(k for o in objects for k in o)), [(f"Object {n}", o) for n, o in enumerate(objects, 1)], order)
+        found = _rows(name, list(dict.fromkeys(str(k) for o in objects for k in o)), [(f"Object {n}", o) for n, o in enumerate(objects, 1)], order)
     found.skipped = broken + found.skipped
     return found
 
@@ -243,16 +279,18 @@ def zendesk(objects: list[dict]) -> Iterator[tuple[str, dict | str]]:
     A ticket has a requester, and comments with an author. A comment that is not public is a note among colleagues.
     A ticket of more than 1 MB comes without its comments. Zendesk leaves out the tickets of its own AI agents, so the answers of that bot need another way."""
     for one in objects:
-        ticket = one.get("ticket", one)
+        ticket = one["ticket"] if isinstance(one.get("ticket"), dict) else one
         number, asker, comments = str(ticket.get("id", "?")), _who(ticket, "requester"), ticket.get("comments")
         if not isinstance(comments, list):
             yield number, "it holds no comments"
             continue
-        others = {str(i) for i in ticket.get("collaborator_ids") or ()} | {str(i) for i in ticket.get("follower_ids") or ()}
-        public = sorted((c for c in comments if c.get("public", True)), key=lambda c: str(c.get("created_at", "")))
+        # Who is in copy may be a colleague of the customer. A follower is always an agent, and so is the one the ticket was given to, and both may be in copy as well.
+        others = _ids(ticket, "collaborator_ids") | _ids(ticket, "email_cc_ids")
+        others -= _ids(ticket, "follower_ids") | {_who(ticket, "assignee")}
+        public = sorted((c for c in comments if isinstance(c, dict) and c.get("public", True)), key=lambda c: str(c.get("created_at", "")))
         asked = [c for c in public if _who(c, "author") == asker]
         begin = str(asked[0].get("created_at", "")) if asked else str(ticket.get("created_at", ""))
-        reply = next((c for c in public if _who(c, "author") not in {asker, *others} and _role(c) != "end-user" and str(c.get("created_at", "")) >= begin), None)
+        reply = next((c for c in public if _is_agent(c, {asker, *others}) and _who(c, "author") != asker and str(c.get("created_at", "")) >= begin), None)
         if not reply:
             yield number, NOBODY
             continue
@@ -260,13 +298,19 @@ def zendesk(objects: list[dict]) -> Iterator[tuple[str, dict | str]]:
         yield number, _row(ticket.get("subject"), said, _body(reply), reply.get("created_at"), asker, str(ticket.get("status", "")).lower() in OPEN)
 
 
+def _ids(ticket: dict, which: str) -> set[str]:
+    return {str(i) for i in ticket.get(which) or ()} if isinstance(ticket.get(which), list) else set()
+
+
 def _who(thing: dict, role: str) -> str:
     return str(thing.get(f"{role}_id") or _plain(thing.get(role) or ""))
 
 
-def _role(comment: dict) -> str:
+def _is_agent(comment: dict, others: set[str]) -> bool:
+    """Some exports say it. If not, everybody is one who does not stand on the side of the customer."""
     author = comment.get("author")
-    return str(author.get("role", "")) if isinstance(author, dict) else ""
+    role = author.get("role") if isinstance(author, dict) else ""
+    return role in ("agent", "admin") or role != "end-user" and _who(comment, "author") not in others
 
 
 def _body(comment: dict) -> str:
@@ -275,6 +319,8 @@ def _body(comment: dict) -> str:
 
 ISSUES = "gh issue list --state all --limit 1000 --json number,title,body,author,comments,createdAt,state"
 STAFF = {"OWNER", "MEMBER", "COLLABORATOR"}
+A_BOT = re.compile(r"(?i)\[bot\]$|[-_]bot$|^dosubot$")  # the command above leaves "[bot]" out of the name, so a bot is known by what its name says without it
+NOT_AN_ANSWER = re.compile(r"(?i)\b(?:marked|labell?ed|closed|closing|locked)\b.{0,40}\b(?:stale|inactiv|automatically)|\bautomatically (?:marked|closed|locked)|\b(?:is|became|becomes) stale\b")
 
 
 def github(objects: list[dict]) -> Iterator[tuple[str, dict | str]]:
@@ -284,21 +330,28 @@ def github(objects: list[dict]) -> Iterator[tuple[str, dict | str]]:
         if "pull_request" in issue:
             yield number, "it is a pull request"
             continue
-        author, comments = issue.get("author") or issue.get("user") or {}, issue.get("comments")
-        asker = str(author.get("login", ""))
-        reply = next((c for c in comments if isinstance(c, dict) and not c.get("isMinimized") and _answers(c, asker)), None) if isinstance(comments, list) else None
+        comments, asker = issue.get("comments"), _author(issue)[0]
+        clean = lambda text: re.sub(r"<!--.*?-->", "", str(text or ""), flags=re.S).strip()  # noqa: E731
+        reply = next((c for c in comments if isinstance(c, dict) and not c.get("isMinimized") and _answers(c, asker, clean(c.get("body")))), None) if isinstance(comments, list) else None
         if not reply:
             yield number, "no reply by a bot or by somebody who belongs to the project"
             continue
-        clean = lambda text: re.sub(r"<!--.*?-->", "", str(text or ""), flags=re.S).strip()  # noqa: E731
         day, still_open = reply.get("createdAt") or reply.get("created_at"), str(issue.get("state", "")).lower() in OPEN
         yield number, _row(issue.get("title"), clean(issue.get("body")), clean(reply.get("body")), day, asker, still_open)
 
 
-def _answers(comment: dict, asker: str) -> bool:
-    author = comment.get("author") or comment.get("user") or {}
-    login = str(author.get("login", ""))
-    bot = login.endswith("[bot]") or author.get("type") == "Bot" or bool(author.get("is_bot"))
+def _author(thing: dict) -> tuple[str, bool]:
+    """The name, and whether it is a bot. Somebody who left GitHub has no name."""
+    author = next((a for a in (thing.get("author"), thing.get("user")) if isinstance(a, dict)), {})
+    login = str(author.get("login") or "")
+    return login, author.get("type") == "Bot" or bool(author.get("is_bot")) or bool(A_BOT.search(login))
+
+
+def _answers(comment: dict, asker: str, said: str) -> bool:
+    """A note that an issue is stale answers nothing, and neither does a comment that holds only a mark for a machine."""
+    login, bot = _author(comment)
+    if not said or bot and len(said) < 1500 and NOT_AN_ANSWER.search(said):
+        return False
     return login != asker and (bot or str(comment.get("authorAssociation") or comment.get("author_association") or "") in STAFF)
 
 
@@ -312,13 +365,14 @@ def slack(folder: Path) -> Iterator[tuple[str, dict | str]]:
     channels: dict[Path, list[dict]] = {}
     for file in days:
         try:
-            channels.setdefault(file.parent, []).extend(m for m in json.loads(file.read_text(encoding="utf-8")) if isinstance(m, dict))
-        except ValueError:
+            said = json.loads(file.read_text(encoding="utf-8"))
+            channels.setdefault(file.parent, []).extend(m for m in (said if isinstance(said, list) else ()) if isinstance(m, dict) and re.fullmatch(r"\d+(?:\.\d+)?", str(m.get("ts"))))
+        except (ValueError, RecursionError):
             yield f"in {file.name}", "the file is no JSON"
     for channel, messages in channels.items():
         threads: dict[str, list[dict]] = {}
         for m in messages:
-            if m.get("thread_ts") and m.get("subtype") in (None, "bot_message", "thread_broadcast", "file_share"):
+            if re.fullmatch(r"\d+(?:\.\d+)?", str(m.get("thread_ts"))) and m.get("subtype") in (None, "bot_message", "thread_broadcast", "file_share"):
                 threads.setdefault(m["thread_ts"], []).append(m)
         for ts, said in threads.items():
             first = next((m for m in said if m.get("ts") == ts), None)

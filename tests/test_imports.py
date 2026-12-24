@@ -1,5 +1,6 @@
 """Files of past answers as people really have them. The small exports here are made up, in the form that Zendesk, Slack and GitHub describe in public."""
 import json
+import random
 
 import pytest
 
@@ -145,3 +146,72 @@ def test_a_slack_channel(tmp_path):
     (tmp_path / "empty").mkdir()
     with pytest.raises(ValueError, match="it is no export of a Slack channel"):
         read(tmp_path / "empty")
+
+
+@pytest.mark.parametrize("more", [{"follower_ids": [9]}, {"collaborator_ids": [8, 9], "assignee_id": 9}, {"collaborator_ids": [8, 9], "email_cc_ids": [8], "follower_ids": [9]}])
+def test_an_agent_who_is_in_copy_still_answers(given, more):
+    """The later reply would be taken for the first one, and the one that the customer went by would never be looked at."""
+    lines = [ticket(1, [(7, True, "2025-02-03T09:00:00Z", "How many exports are free?"), (9, True, "2025-02-04T10:00:00Z", "Ten a day."), (5, True, "2025-02-05T10:00:00Z", "Anything else?")], **more)]
+    assert [r["answer"] for r in given("tickets.json", json.dumps(lines))] == ["Ten a day."]
+
+
+PLAIN = {"question": "How many?", "answer": "Ten a day.", "date": "2025-02-03"}
+TICKET = ticket(1, [(7, True, "2025-02-03T09:00:00Z", "How many?"), (9, True, "2025-02-03T10:00:00Z", "Ten a day.")], tags=["plan"])["ticket"]
+
+
+@pytest.mark.parametrize("whole", [PLAIN | {"tags": ["a"]}, TICKET, {"ticket": TICKET}, {"users": [{"id": 7, "name": "Ann"}], "tickets": [TICKET]}, {"meta": {"pages": [1, 2]}, "data": {"items": [PLAIN]}}, {"columns": ["a"], "rows": [PLAIN]}])
+def test_the_right_list_of_a_json_file_is_taken(given, whole):
+    assert [(r["answer"], r["date"]) for r in given("a.json", json.dumps(whole))] == [("Ten a day.", "2025-02-03")]
+
+
+def test_a_bot_whose_name_does_not_end_in_a_bracket(given):
+    """The command that the page names leaves "[bot]" out. A mark for a machine and a note that nobody was here are no answers."""
+    said = lambda login, role, text: {"author": {"login": login}, "authorAssociation": role, "body": text, "createdAt": "2025-02-04T10:00:00Z"}  # noqa: E731
+    issue = lambda number, *comments: {"number": number, "title": "How many?", "body": "", "author": {"login": "ann"}, "state": "OPEN", "comments": list(comments)}  # noqa: E731
+    found = given("issues.json", json.dumps([
+        issue(1, said("talbot", "NONE", "A hundred!"), said("dosubot", "NONE", "Ten a day.")),
+        issue(2, said("cat", "MEMBER", "<!-- triage -->"), said("stale-bot", "NONE", "This issue has been automatically marked as stale."), said("dan", "MEMBER", "Twenty a day.")),
+    ]))  # fmt: skip
+    assert [r["answer"] for r in found] == ["Ten a day.", "Twenty a day."]
+
+
+@pytest.mark.parametrize(("row", "why"), [
+    ("What, then?,2025-02-03,No, that is not so.", "more cells than there are columns"),
+    ('What?,2025-02-03,"Ten a day.\nMore?,2025-02-03,Yes.', "a quotation mark is missing"),
+    ("What?,2099-02-03,Ten a day.", "still to come"),
+])  # fmt: skip
+def test_half_an_answer_is_never_taken_for_the_whole(given, row, why):
+    text = f'question,date,answer{",open" if why.startswith("a quotation") else ""}\nHow many?,2025-02-03,Ten a day.\n{row}\n'
+    found = given("a.csv", text)
+    assert len(found) == 1 and why in found.skipped[0]
+
+
+def test_a_long_conversation_fits_in_a_cell(given):
+    assert len(given("a.csv", f'question,date,answer\nHow many?,2025-02-03,"{"a" * 200_000}"\n')[0]["answer"]) == 200_000
+
+
+def test_a_file_of_any_shape_is_read_or_refused_in_words(given, tmp_path):
+    """No list, name or number stands where it should. Whoever gave the file gets a sentence and no fault of the program."""
+    dice, odd = random.Random(5), [None, 5, "x", [], {}, [None], ["a"], {"id": 3}, True, 10**30]
+
+    def spoil(thing):
+        if dice.random() < 0.08:
+            return dice.choice(odd)
+        return {k: spoil(v) for k, v in thing.items()} if isinstance(thing, dict) else [spoil(v) for v in thing] if isinstance(thing, list) else thing
+
+    issue = {"number": 1, "title": "How?", "body": "b", "author": {"login": "ann"}, "state": "OPEN", "comments": [{"author": {"login": "dan"}, "authorAssociation": "MEMBER", "body": "So.", "createdAt": "2025-02-04T10:00:00Z"}] * 2}
+    thread = [{"user": "U1", "text": "How?", "ts": "1738584000.1", "thread_ts": "1738584000.1"}, {"bot_id": "B1", "text": "So.", "ts": "1738584001.1", "thread_ts": "1738584000.1"}]
+    (tmp_path / "help").mkdir()
+    for whole in [[PLAIN, PLAIN], {"tickets": [TICKET, {"ticket": TICKET}]}, [issue, issue], thread] * 250:
+        text = json.dumps(spoil(whole))
+        try:
+            if whole is thread:
+                (tmp_path / "help" / "2025-02-03.json").write_text(text, encoding="utf-8")
+                found = read(tmp_path / "help")
+            else:
+                found = given("a.json", text)
+            assert all(isinstance(r[k], str) for r in found for k in ("question", "answer", "date", "person")), text
+        except ValueError:
+            pass
+    with pytest.raises(ValueError, match="needs the columns"):
+        given("a.json", "[" * 100_000)
