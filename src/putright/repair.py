@@ -541,7 +541,7 @@ def worded(out: Outcome) -> dict:
     """What the examiner marks: the words the person would get, and what happened when the code ran."""
     r, p = out.result, out.proof
     body = [r.explanation, *([f"What you lose: {r.lost}"] if getattr(r, "lost", "") else []), "", "```python", r.code, "```", *around(out)]
-    return {"message": "\n".join(body), "code": r.code, "setup": r.setup, "printed": p.printed, "said": p.said, "dropped": out.dropped, "less": p.less, "changed": [*p.changed, *(f'this text is gone or reworded: "{t}"' for t in p.reworded)]}
+    return {"message": "\n".join(body), "code": r.code, "setup": r.setup, "printed": p.printed, "said": p.said, "dropped": out.dropped, "less": p.less, "not_run": p.not_run, "changed": [*p.changed, *(f'this text is gone or reworded: "{t}"' for t in p.reworded)]}
 
 
 async def answer(question: str, lab: Lab, watch: Callable[[dict], None] | None = None, model_name: str = "", known: list[dict] = (), released: str = "") -> Outcome:

@@ -267,6 +267,12 @@ def changed(code: str, old: str, said: str = "") -> list[str]:
     return [f"`{name}` was {_short(before[name])} and is now {_short(after[name])}" for name in before if not same(name) and not re.search(rf"\b{re.escape(name)}\b", said) and len(_short(before[name]) + _short(after[name])) < 90]
 
 
+def had_already(code: str, question: str) -> list[str]:
+    """Settings of the new code that the person's own code in the question has with the same value. Whatever fixes their problem, it is not these."""
+    pairs = [(n, v) for n, values in _settings(_parsed(code)).items() if n not in NOT_A_SETTING | {"model"} for v in values]
+    return [f"{n}={v!r}" for n, v in pairs if re.search(rf"\b{re.escape(n)}\s*=\s*{re.escape(repr(v))}(?![\w.])", question.replace('"', "'"))][:6]
+
+
 def reworded(code: str, old: str) -> list[str]:
     """Long texts of theirs, such as a prompt, that the new code does not hold word for word. Often this is right, so a person looks at it and no rule refuses it."""
     was, now = _parsed(old), _parsed(code)
