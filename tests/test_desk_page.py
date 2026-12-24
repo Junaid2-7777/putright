@@ -256,11 +256,13 @@ def test_after_a_decision_the_next_card_opens_and_undo_is_at_hand(desk):  # noqa
         mine = next(r for r in before["/api/desk"]["repairs"] if r["person"] == "ann")
         c.post(f"/api/approve/{mine['id']}", json={}).raise_for_status()
         after = all_replies(c)
-        script = do(f"await pick('{mine['answer']}'); const real = fetch, after = {json.dumps(after)}; fetch = async (url, o) => {{ if (o) {{ await real(url, o); fetch = async url => ({{ok: true, json: async () => after[url]}}); return {{ok: true, json: async () => ({{}})}} }} return real(url) }}; await press('Approve and tell')")
-        seen = read("desk.html", before, script)
+        script = f"await pick('{mine['answer']}'); const real = fetch, after = {json.dumps(after)}; fetch = async (url, o) => {{ if (o) {{ await real(url, o); fetch = async url => ({{ok: true, json: async () => after[url]}}); return {{ok: true, json: async () => ({{}})}} }} return real(url) }}; await press('Approve and tell')"
+        seen = read("desk.html", before, do(script))
         assert seen["sent"] == [[f"/api/approve/{mine['id']}", {"message": None, "by": ""}]]
         assert "Approved. ann gets this letter as soon as your helpdesk or your bot sends it." in line(seen["said"]) and "Undo" in seen["said"]
         assert "bob asked" in seen["panel"] and "ann asked" not in seen["panel"]
+        seen = read("desk.html", before, do(script + "; $('list').querySelectorAll('.item')[0].onclick(); await rest()"))
+        assert "bob asked" in seen["panel"] and seen["said"] == "", "the line about the last decision is gone when another card is opened"
 
 
 def test_the_words_can_be_changed_and_the_page_says_what_may_not(card):
