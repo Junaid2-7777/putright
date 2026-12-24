@@ -4,5 +4,6 @@ import tempfile
 
 os.environ["ADAPTION_API_KEY"] = "no-key-in-tests"
 os.environ["FI_API_KEY"] = os.environ["FI_SECRET_KEY"] = ""  # and no trace or evaluation of a test goes to Future AGI
+os.environ["PUTRIGHT_CLOUD_CHECK"] = os.environ["PUTRIGHT_COMMIT"] = ""  # what an operator chose for their own computer
 os.environ["PUTRIGHT_BASE_URL"] = "http://127.0.0.1:9/v1"
 os.environ["PUTRIGHT_PACE"] = os.path.join(tempfile.mkdtemp(prefix="putright-tests-"), "pace.db")  # else the tests stand in line behind a run that is going on
