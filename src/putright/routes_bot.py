@@ -19,7 +19,7 @@ class Given(BaseModel):
     answer: Text = Field(min_length=3, max_length=20_000)
     person: Text = Field(min_length=1, max_length=200)  # what the bot knows this person by
     date: day_type | None = None  # today, if left out
-    open: bool = True
+    open: bool | None = None  # is the conversation still going on? Left out, nobody knows, and only the age of the answer decides who is told
 
 
 class Complaint(BaseModel):
@@ -32,13 +32,13 @@ def routes(here: Shared) -> APIRouter:
 
     @api.post("/api/answers", dependencies=[Depends(here.bot), Depends(here.live_run)])
     async def take_over(given: list[Given]) -> dict:
-        """For a bot that already exists: it reports each answer it gives, and Putright watches over it from then on."""
+        """For a bot that already exists: it reports each answer it gives, and Putright watches over it from then on. The same answer reported again is kept once, and what it says about open is taken over."""
         if not 0 < len(given) <= 200:
             raise HTTPException(400, "Send between 1 and 200 answers at a time.")
         if any(g.date and g.date > today() + timedelta(days=1) for g in given):  # a day of room for clocks elsewhere
             raise HTTPException(400, "An answer is dated in the future.")
         rows = [{"question": g.question, "answer": g.answer, "person": g.person, "date": (g.date or today()).isoformat(), "open": g.open} for g in given]
-        took = hand_over(store, rows, here.releases, here.roots)
+        took = hand_over(store, rows, here.releases, here.roots, here.who_hears_now)
         read_new_ones(here)
         return took
 

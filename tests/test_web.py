@@ -156,7 +156,7 @@ def test_a_ledger_belongs_to_one_library(tmp_path):
 
 def test_every_operator_address_needs_the_key(app):
     """Read from the program itself, so that a new address cannot be forgotten here."""
-    mine = {"/", "/desk", "/record", "/connect", "/api/record", "/api/me", "/api/ask", "/api/job/{job_id}", "/api/stay/{answer_id}", "/api/failed/{answer_id}"}
+    mine = {"/", "/desk", "/record", "/connect", "/api/record", "/api/me", "/api/ask", "/api/job/{job_id}", "/api/stay/{answer_id}", "/api/failed/{answer_id}", "/api/object/{repair_id}"}
     app.headers.pop("x-desk-key")
     others = [r for r in app.app.routes if hasattr(r, "methods") and r.path not in mine]
     assert len(others) > 8
@@ -197,8 +197,8 @@ def test_a_bot_hands_over_its_answers(app, monkeypatch):
     code = "```python\nfrom langchain.chains import LLMChain\nLLMChain()\n```"
     app.headers["x-bot-key"] = app.app.state.bot_key
     given = [{"question": "How do I chain?", "answer": code, "person": "u-1", "date": "2025-08-01"}, {"question": "Who made it?", "answer": "A company did.", "person": "u-2"}]
-    assert app.post("/api/answers", json=given).json() == {"taken": 1, "known": 0, "without_code": 1}
-    assert app.post("/api/answers", json=given[:1]).json() == {"taken": 0, "known": 1, "without_code": 0}
+    assert app.post("/api/answers", json=given).json() == {"taken": 1, "known": 0, "without_code": 1, "updated": 0}
+    assert app.post("/api/answers", json=given[:1]).json() == {"taken": 0, "known": 1, "without_code": 0, "updated": 0}
     assert app.post("/api/answers", json=[]).status_code == 400
 
     def cell():
@@ -231,7 +231,7 @@ def test_an_open_desk_can_be_looked_at_and_nothing_else(monkeypatch, tmp_path):
     with TestClient(web.create(tmp_path / "ledger.db", history=False, library="langchain", open_desk=True), client=("127.0.0.1", 5000)) as client:
         assert client.get("/desk").status_code == 200 and client.get("/api/desk").json()["looking_only"] is True
         assert client.get("/desk?key=wrong", follow_redirects=False).status_code == 200, "a wrong key is not stored"
-        paths = [(m, r.path.replace("{repair_id}", "1")) for r in client.app.routes for m in getattr(r, "methods", None) or () if m == "POST" and r.path not in ("/api/ask", "/api/stay/{answer_id}", "/api/failed/{answer_id}")]
+        paths = [(m, r.path.replace("{repair_id}", "1")) for r in client.app.routes for m in getattr(r, "methods", None) or () if m == "POST" and r.path not in ("/api/ask", "/api/stay/{answer_id}", "/api/failed/{answer_id}", "/api/object/{repair_id}")]
         assert len(paths) >= 7
         for method, path in [*paths, ("GET", "/api/outbox.csv"), ("GET", "/api/corrections")]:
             assert client.request(method, path, json={}).status_code == 403, path

@@ -29,7 +29,7 @@ SCHEMA = f"""
 create table if not exists answers(
   id text primary key, source text not null, person text not null, question text not null, body text not null, answered text not null,
   release text not null, check_kind text not null, check_data text not null, thread_open integer not null, url text,
-  stays_on_old integer not null default 0, status text not null default 'confirmed', original_body text, original_release text, closed text);
+  stays_on_old integer not null default 0, status text not null default 'confirmed', original_body text, original_release text, closed text, open_known integer not null default 1);
 create table if not exists results(
   id integer primary key, answer text not null references answers(id), release text not null, verdict text not null, detail text not null, at text not null);
 create table if not exists repairs({REPAIRS});
@@ -77,6 +77,8 @@ class Store:
         self.db.executescript(SCHEMA)
         if "closed" not in {c["name"] for c in self.db.execute("pragma table_info(answers)")}:  # a ledger from before this was kept
             self.db.execute("alter table answers add column closed text")
+        if "open_known" not in {c["name"] for c in self.db.execute("pragma table_info(answers)")}:
+            self.db.execute("alter table answers add column open_known integer not null default 1")
         if "collected" not in {c["name"] for c in self.db.execute("pragma table_info(deliveries)")}:
             with self.db:
                 self.db.execute("alter table deliveries add column collected text")
@@ -122,9 +124,9 @@ class Store:
         self.write("insert into settings values(?,?) on conflict(key) do update set value=excluded.value", key, value)
 
     def add_answer(self, *, id: str, source: str, person: str, question: str, body: str, answered: str, release: str, check_kind: str,
-                   check: dict, thread_open: bool, url: str | None = None, status: str = "confirmed", closed: str | None = None) -> None:  # fmt: skip
-        self.write("insert or replace into answers(id,source,person,question,body,answered,release,check_kind,check_data,thread_open,url,status,closed) values(?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                   id, source, person, question, body, answered, release, check_kind, json.dumps(check), int(thread_open), url, status, closed)  # fmt: skip
+                   check: dict, thread_open: bool | None, url: str | None = None, status: str = "confirmed", closed: str | None = None) -> None:  # fmt: skip
+        self.write("insert or replace into answers(id,source,person,question,body,answered,release,check_kind,check_data,thread_open,url,status,closed,open_known) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                   id, source, person, question, body, answered, release, check_kind, json.dumps(check), int(bool(thread_open)), url, status, closed, int(thread_open is not None))  # fmt: skip
 
     def approve(self, repair: int, message: str | None = None) -> dict:
         """The only way anything reaches a person or a bot. One delivery per repair, however often the button is pressed. send says whether a person gets the letter, or only the bot learns of it."""

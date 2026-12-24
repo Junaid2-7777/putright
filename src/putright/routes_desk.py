@@ -244,10 +244,11 @@ def routes(here: Shared) -> APIRouter:
         not_while_testing()
         if waits and order.index(version) < (order.index(waits["after_release"]) if waits["after_release"] in order else -1):
             version = waits["after_release"]  # this person reported a break on a release that the desk has not loaded
-        if here.objected_to(answer_id):
-            row["thread_open"] = 1  # somebody who has just complained is there, however long ago they asked
         if not body.anyway and (stop := look_again(body.text, row["question"], version)):
             return stop
+        if here.objected_to(answer_id):
+            row |= {"thread_open": 1, "open_known": 1}  # somebody who has just complained is there, however long ago they asked
+            store.write("update answers set thread_open=1, open_known=1 where id=?", answer_id)
         found = doubts(body.text, row["question"], here.lab(version), here.roots) if body.anyway else []
         when = Release(here.lab(row["release"]), here.lab(version), here.releases[version], here.calendar(row["source"], version, arriving=False))
         repair = written_by_hand(store, row, body.text, when, here.roots, found)

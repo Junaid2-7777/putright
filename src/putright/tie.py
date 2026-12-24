@@ -72,7 +72,7 @@ class Parts(BaseModel):
 
 
 def read(file: Path) -> list[dict]:
-    """A CSV with the columns question, answer and date (YYYY-MM-DD). person and open (yes or no) may be there too."""
+    """A CSV with the columns question, answer and date (YYYY-MM-DD). person and open (yes or no) may be there too. An empty open means that nobody knows."""
     try:
         with file.open(encoding="utf-8-sig", newline="") as f:
             rows = [{(k or "").strip().lower(): (v or "").strip() for k, v in row.items() if k is not None} for row in csv.DictReader(f)]
@@ -92,7 +92,7 @@ def read(file: Path) -> list[dict]:
         same = hashlib.sha256("\0".join((row["question"], row["answer"], day.isoformat())).encode()).hexdigest()[:6]
         seen[same] += 1
         nameless = f"person-{same}" + (f"-{seen[same]}" if seen[same] > 1 else "")
-        out.append({"question": row["question"], "answer": row["answer"], "date": day.isoformat(), "person": row.get("person") or nameless, "open": row.get("open", "").lower() in ("yes", "true", "1", "open")})
+        out.append({"question": row["question"], "answer": row["answer"], "date": day.isoformat(), "person": row.get("person") or nameless, "open": row["open"].lower() in ("yes", "true", "1", "open") if row.get("open") else None})
     return out
 
 

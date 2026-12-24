@@ -16,11 +16,11 @@ class Decision:
 
 
 def decide(
-    *, status: str, repaired: bool, answered: date, today: date, thread_open: bool, told_before: bool = False,
+    *, status: str, repaired: bool, answered: date, today: date, thread_open: bool | None, told_before: bool = False,
     stays_on_old: bool = False, recent_days: int = RECENT_DAYS, still_true: bool = False, same_for_them: str = "", taken_back: bool = False, only_a_past_day: bool = False,
     broke: str = "the answer from {ago} fails on this release",
 ) -> Decision:  # fmt: skip
-    """status is the check result on the new release: fine, broken or unknown. broke: what happened to the answer, in words that are true of it."""
+    """status is the check result on the new release: fine, broken or unknown. thread_open: None if nobody said whether the conversation is still open, and then only the age counts. broke: what happened to the answer, in words that are true of it."""
     if status == "fine":
         return Decision(NOTHING, "The answer still works on the new release.")
     if status == "unknown":
@@ -44,4 +44,5 @@ def decide(
         return Decision(TELL, f"The conversation is still open, and {broke.format(ago=ago)}.")
     if age <= recent_days:
         return Decision(TELL, f"Answered {ago}, so the person may still be using it.")
-    return Decision(QUIET, f"Answered {ago} and closed. The stored answer is {'taken back' if taken_back else 'corrected'}, and nobody is messaged.")
+    closed = " and closed" if thread_open is False else ", and nobody said whether the conversation is still open"
+    return Decision(QUIET, f"Answered {ago}{closed}. The stored answer is {'taken back' if taken_back else 'corrected'}, and nobody is messaged.")

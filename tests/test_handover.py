@@ -25,7 +25,8 @@ def page(exports, price=12):
 
 
 def given(exports, person="ann", day="2026-01-06", **more):
-    return {"question": HOW, "answer": f"The Free plan allows {exports} exports per day.", "person": person, "date": day, **more}
+    """The conversation is still open, unless a test says otherwise."""
+    return {"question": HOW, "answer": f"The Free plan allows {exports} exports per day.", "person": person, "date": day, "open": True, **more}
 
 
 @pytest.fixture

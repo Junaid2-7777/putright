@@ -99,7 +99,7 @@ def load_history(here: Shared, history: bool) -> None:
 def load_file(here: Shared, answers: Path) -> None:
     """On every start, because the file may have grown. Those already here are skipped."""
     try:
-        took = hand_over(here.store, read(answers), here.releases, here.roots)
+        took = hand_over(here.store, read(answers), here.releases, here.roots, here.who_hears_now)
     except ValueError as problem:
         raise SystemExit(str(problem)) from problem
     if took["taken"]:
