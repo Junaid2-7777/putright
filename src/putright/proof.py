@@ -45,13 +45,14 @@ class Proof:
     said: list[str] = field(default_factory=list)  # what the code asked the model
     tape: dict[str, dict] = field(default_factory=dict)  # those replies, so the same run can be repeated
     files: list[str] = field(default_factory=list)  # files and settings the test brought, which the person has to have
-    not_run: list[str] = field(default_factory=list)  # lines that only run when something goes wrong
+    not_run: list[str] = field(default_factory=list)  # lines that only run when something goes wrong, or in the other branch of an if
     unverified: list[str] = field(default_factory=list)  # names no test can confirm, for the operator to look at
     less: list[str] = field(default_factory=list)  # work the old answer's code did and this code does not, such as "the tools"
     changed: list[str] = field(default_factory=list)  # settings of the old answer with another value now
     reworded: list[str] = field(default_factory=list)  # prompts and other long texts of theirs that are not there word for word
     stands_on: list[str] = field(default_factory=list)  # signatures of the names that are new in the code, read from the release
     not_sent: list[str] = field(default_factory=list)  # sentences of the agent that nobody could check, so they are not in the message
+    left_out: list[str] = field(default_factory=list)  # every argument of theirs that the new answer neither has nor mentions. The message names the settings among them
 
     def dict(self) -> dict:
         return asdict(self) | {"level": self.kind, "level_says": level_says(self.kind, self.release, model_calls=self.model_calls, real_replies=self.real_replies)}
@@ -172,6 +173,11 @@ def only_sets_up(tree: ast.Module, old: str) -> bool:
     blocks = "\n".join(code_blocks(old))
     built = {ast.unparse(n.func).split(".")[-1] for n in ast.walk(tree) if isinstance(n, ast.Call)}
     return bool(blocks) and not RUNS_IT.search(blocks) and not built & NEED_A_MODEL and any(b in blocks for b in built)
+
+
+def counts_tokens(tree: ast.Module) -> bool:
+    """llm.get_num_tokens(text) is a whole job, and it asks the model nothing."""
+    return any(isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and re.match(r"get_(?:num_tokens\w*|token_ids)$", n.func.attr) for n in ast.walk(tree)) and not any(isinstance(n, ast.Call) and ast.unparse(n.func).split(".")[-1] in NEED_A_MODEL for n in ast.walk(tree))
 
 
 def _called(node: ast.AST) -> str:
@@ -337,6 +343,24 @@ def _only_on_trouble(tree: ast.Module) -> set[int]:
     lines = {b.lineno for n in ast.walk(tree) if isinstance(n, ast.If) for b in (*n.body, *n.orelse) if isinstance(b, ast.Raise) or (isinstance(b, ast.Return) and isinstance(b.value, ast.Constant))}
     lines |= {b.lineno for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and re.match(r"on_\w*error$", n.name) for b in ast.walk(n) if isinstance(b, ast.stmt) and b is not n}
     return lines | {b.lineno for n in ast.walk(tree) if isinstance(n, ast.ExceptHandler) for part in n.body for b in ast.walk(part) if isinstance(b, ast.stmt)}
+
+
+HARMLESS = claims.SHOW | claims.WRAP | {"len", "sum", "min", "max", "any", "all", "enumerate", "range", "zip", "isinstance", "input", "exit", "append", "extend", "add", "get", "items", "keys", "values", "split", "write", "flush", "sleep", "info", "debug", "warning", "error"}
+
+
+def _other_branch(tree: ast.Module, ran: set[int]) -> set[int]:
+    """Lines of an ordinary if/elif/else that was reached and went the other way: no single run can take both. They are listed for the person, not held against the code.
+
+    Only if they do nothing with the library: a branch that calls it may hold a call that fails, and then it has to run."""
+    own = {n.name for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+    plain = lambda n: not isinstance(n, ast.Call) or _called(n) in own or (n.func.id if isinstance(n.func, ast.Name) else n.func.attr if isinstance(n.func, ast.Attribute) else "") in HARMLESS  # noqa: E731
+    lines = set()
+    for n in (n for n in ast.walk(tree) if isinstance(n, ast.If) and n.lineno in ran and not isinstance(n.test, ast.Constant)):
+        for branch in (n.body, n.orelse):
+            inside = [x for b in branch for x in ast.walk(b)]
+            if not any(isinstance(x, ast.stmt) and x.lineno in ran for x in inside) and all(plain(x) for x in inside):
+                lines |= {x.lineno for x in inside if isinstance(x, ast.stmt)}
+    return lines
 
 
 def _required_stubs(tree: ast.Module) -> set[int]:
@@ -520,7 +544,7 @@ def prove(code: str, setup: str, check: str, lab: Lab, gone: list[tuple[str, str
 
     ran = {line - offset for line in lines}
     matters = [n for n in ast.walk(body) if isinstance(n, ast.stmt) and not isinstance(n, SKIP) and not (isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant))]
-    stubs, trouble, text = _required_stubs(body), _only_on_trouble(body) if fresh else set(), code.splitlines()
+    stubs, trouble, text = _required_stubs(body), _only_on_trouble(body) | _other_branch(body, ran) if fresh else set(), code.splitlines()
     missed = [n.lineno for n in matters if n.lineno not in stubs and not ran & set(range(n.lineno, (n.end_lineno or n.lineno) + 1))]
     listed = lambda numbers: "; ".join(f"{i}: {text[i - 1].strip()}" for i in numbers[:6])  # noqa: E731
     if never := [i for i in missed if i not in trouble]:
@@ -551,7 +575,7 @@ def prove(code: str, setup: str, check: str, lab: Lab, gone: list[tuple[str, str
             raise Rejected("check uses all(...) over nothing, which is true whatever the code does. Test first that there is something in it.", tested=True)
     if fresh and (skipped := [n.lineno for n in asserts if not ran & {size + i for i in range(n.lineno, (n.end_lineno or n.lineno) + 1)}]):
         raise Rejected(f"these lines of check never ran, so they prove nothing: {skipped}. The program ended early, or the assert sits where nothing reaches it.", tested=True)
-    if fresh and not result.get("code_calls", result["model_calls"]) and (idle_model := makes_a_model(body, result.get("models"))) and not only_sets_up(body, old or ""):
+    if fresh and not result.get("code_calls", result["model_calls"]) and (idle_model := makes_a_model(body, result.get("models"))) and not only_sets_up(body, old or "") and not counts_tokens(body):
         raise Rejected(f"code sets up {idle_model} but nothing ever calls it, so the main step is unproven. Run the agent, chain or engine that uses it, and return its reply.", tested=True)
     if fresh and not result["model_calls"] and (actor := plays_the_part(body, gone)):
         raise Rejected(f"{actor} is a class of your own that stands in for what the release removed, and no model is ever asked. Its replies are made up. Build it from what the library offers now.", tested=True)

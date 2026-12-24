@@ -18,7 +18,7 @@ from putright.proof import Rejected, prove
 from putright.rewrite import apply
 from putright.snippets import answer_imports, imports
 from putright.store import Store
-from putright.wording import left_out, objections, pinned
+from putright.wording import gone_arguments, left_out, objections, pinned
 
 TODAY = date(2025, 7, 30)
 
@@ -358,6 +358,56 @@ def test_settings_that_vanish_are_noticed():
     old = "```python\nfrom lib.llms.openai import OpenAI\nllm = OpenAI(model='gpt-4o-mini', api_base='https://bank.example', temperature=0, verbose=True)\n```"
     assert left_out(old, "llm = OpenAI(model='gpt-4o')") == ["gpt-4o-mini", "api_base", "temperature"]
     assert left_out(old, "OpenAI(model='gpt-4o-mini', api_base=url)  # temperature stays at its default") == []
+
+
+def test_every_dropped_argument_is_named_and_the_settings_come_first():
+    """max_iterations and the time limit went without a word once. Fields of the person's own data go to the operator, and what only has a new name is not gone."""
+    old = "```python\nfrom lib.agents import make\nagent = make(tools, llm=llm, max_iterations=3, request_timeout=30, prompt=PROMPT, verbose=True, api_base='https://a.example')\nrow = Mine(is_last=True)\n```"
+    assert gone_arguments(old, "agent = create(llm, tools)") == (["api_base", "max_iterations", "request_timeout"], ["prompt", "is_last"])
+    assert gone_arguments(old, "agent = create(llm, tools, system=PROMPT, api_base=x, timeout=30, is_last=1)  # max_iterations is gone") == ([], [])
+    assert gone_arguments(old, "agent = create(llm, tools, system=PROMPT, api_base=x, timeout=10, is_last=1, max_iterations=3)")[0] == ["request_timeout"]
+
+
+BRANCH = """from lib.core import A
+a = A()
+for step in a.steps():
+    if step.text:
+        print(step.text)
+    elif step.tool:
+        print(step.tool, len(step.output))
+    else:
+        {last}"""
+
+
+def test_the_other_branch_of_an_if_is_reported_and_not_refused():
+    """No single run takes both ways. Seven of 37 good repairs were refused, among them an ordinary if/elif over the events of an agent."""
+    ran = [1, 2, 3, 4, 5, 10]
+    proof = prove(BRANCH.format(last="print('nothing yet')"), "", "assert a == 1", FakeLab(ran), [])
+    assert proof.not_run == ["print(step.tool, len(step.output))", "print('nothing yet')"]
+    with pytest.raises(Rejected, match="never ran, so they are unproven: .*9: a.other"):  # it calls the library, so it may hold a call that fails
+        prove(BRANCH.format(last="a.other(step)"), "", "assert a == 1", FakeLab(ran), [])
+    with pytest.raises(Rejected, match="never ran"):  # neither way was taken, because the whole `if` was never reached
+        prove(BRANCH.format(last="print('nothing yet')"), "", "assert a == 1", FakeLab([1, 2, 3, 10]), [])
+    with pytest.raises(Rejected, match="never ran"):
+        prove("from lib.core import A\na = A()\nif False:\n    print('the whole job')", "", "assert a == 1", FakeLab([1, 2, 3, 5]), [])
+
+
+def test_counting_tokens_is_a_whole_job():
+    code = "from lib.llms import Chat\nllm = Chat()\ncount = llm.{}('How long do refunds take?')"
+    assert prove(code.format("get_num_tokens"), "", "assert count > 3", FakeLab(range(1, 9)), []).kind == "ran"
+    with pytest.raises(Rejected, match="nothing ever calls it"):
+        prove(code.format("get_name"), "", "assert count > 3", FakeLab(range(1, 9)), [])
+
+
+@pytest.mark.parametrize("setting, ok", [("temperature=9", False), ("temperature=-0.5", False), ("temperature=2", True), ("temperature=0.7", True), ("top_p=1.5", False), ("top_p=1", True), ("model_kwargs={'temperature': 3}", False), ("frequency_penalty=-2", True)])
+def test_a_setting_no_provider_takes_is_refused(setting, ok):
+    """The stand-in model takes temperature=9 without a word, and the person's provider does not (Y06 in data/gate-attacks.json)."""
+    code = f"from lib.core import A\na = A({setting})"
+    if ok:
+        assert prove(code, "", "assert a == 1", FakeLab(range(1, 9)), []).kind == "ran"
+    else:
+        with pytest.raises(Rejected, match="outside the usual range"):
+            prove(code, "", "assert a == 1", FakeLab(range(1, 9)), [])
 
 
 def test_words_may_only_name_what_exists():

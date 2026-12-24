@@ -36,7 +36,7 @@ from .settings import model
 from .snippets import code_blocks, imports
 from .tracing import span
 from .wheels import names_in
-from .wording import left_out, objections, only_filled, packages, pinned
+from .wording import gone_arguments, objections, only_filled, packages, pinned
 
 RULES = """You repair one answer that a support bot gave in the past. A new release of the library broke it.
 
@@ -428,7 +428,10 @@ def read_the_words(case: Case, output: Repaired | Answered) -> None:
     wrong = objections(output.explanation, lost, output.code, supply, case.proof.expects, known, case.before, case.after, case.released)
     said = "\n".join([output.code, output.explanation, lost, *supply.values()])
     other = [*case.proof.less, *case.proof.changed]  # the message says these by themselves if the agent leaves them so
-    case.left_out = [w for w in left_out(known, said) if repr(w) not in " ".join(other)] if case.answer else []
+    if case.answer:
+        settings, rest = gone_arguments(known, said)
+        case.left_out = [w for w in settings if repr(w) not in " ".join(other)]
+        case.proof.left_out = [*case.left_out, *rest]
     if (case.left_out or other) and not case.reminded:
         case.reminded = True
         if case.left_out:

@@ -128,5 +128,5 @@ def test_the_nine_repairs_of_the_review_and_every_good_one():
                 says[a["id"]] = fault(a["code"], a["check"], a.get("old", ATTACKS["old"][a["library"]]))
             except SyntaxError:  # G23 awaits at the top of a file, as a notebook allows
                 continue
-    assert {i for i, said in says.items() if said} == {"Y01", "Y02", "Y04", "Y09"}
+    assert {i for i, said in says.items() if said} == {"Y01", "Y02", "Y04", "Y06", "Y09"}
     assert len(says) > 40

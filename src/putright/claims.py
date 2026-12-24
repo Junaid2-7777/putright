@@ -290,6 +290,24 @@ def _short(values: set) -> str:
     return " and ".join(sorted(repr(v)[:50] for v in values)[:3])
 
 
+USUAL_RANGE = {"temperature": (0, 2), "top_p": (0, 1), "presence_penalty": (-2, 2), "frequency_penalty": (-2, 2)}
+
+
+def out_of_range(tree: ast.Module) -> str | None:
+    """A setting no provider takes, such as temperature=9. The stand-in model takes anything, so the run does not show it."""
+    pairs = [(k.arg, k.value) for n in ast.walk(tree) if isinstance(n, ast.Call) for k in n.keywords]
+    pairs += [(k.value, v) for n in ast.walk(tree) if isinstance(n, ast.Dict) for k, v in zip(n.keys, n.values, strict=True) if isinstance(k, ast.Constant)]
+    pairs += [(t.id if isinstance(t, ast.Name) else t.attr, n.value) for n in ast.walk(tree) if isinstance(n, ast.Assign) for t in n.targets if isinstance(t, (ast.Name, ast.Attribute))]
+    for name, node in pairs:
+        if name not in USUAL_RANGE:
+            continue
+        value = node.value if isinstance(node, ast.Constant) else -node.operand.value if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub) and isinstance(node.operand, ast.Constant) else None
+        low, high = USUAL_RANGE[name]
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and not low <= value <= high:
+            return f"{name}={value} is outside the usual range, which is {low} to {high}"
+    return None
+
+
 def objection(code: str, tree: ast.Module, asserts: list[ast.Assert], old: str, said: str = "") -> str | None:
     """The first of these faults, as a note to the agent. said is what the message tells the person they lose."""
     if fact := made_up(tree, old):
@@ -298,6 +316,8 @@ def objection(code: str, tree: ast.Module, asserts: list[ast.Assert], old: str, 
         return f"check compares {fixed} with a value that code returns as it stands. Return and test what the library gave back"
     if promise := comment_contradicts(code, tree):
         return f"{promise}. A person will trust the comment. Make both say the same, and make it what they asked for"
+    if odd := out_of_range(tree):
+        return f"{odd}. A provider refuses it, and the stand-in model does not notice"
     if waste := thrown_away(tree):
         return f"{waste}. Use it in the result, or take the line out"
     if lost := [w for w in less_work(code, old, said) if w in MISSED]:
