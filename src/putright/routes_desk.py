@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 
 from .by_person import check, doubts, warning
 from .edited import answer as answer_within
-from .engine import doubted_by_hand, read_by_hand
+from .engine import Release, doubted_by_hand, read_by_hand, written_by_hand
 from .fact_gate import loose
 from .outbox import COLUMNS
 from .pages import Statement
@@ -195,6 +195,8 @@ def routes(here: Shared) -> APIRouter:
         """The operator says what is wrong with a repair, and the agent tries once more through the same gate."""
         if not (found := here.waiting_repair(repair_id)):
             raise HTTPException(409, "This repair is not open for another try.")
+        if found["method"] == "person":
+            raise HTTPException(409, "You wrote this one yourself. Write it anew, or decline it.")
         if found["answer"] in work["again"] or found["answer"] in here.reporting:
             raise HTTPException(409, "The agent is already working on this one.")
         if work["running"].startswith("Re-testing"):
@@ -223,10 +225,34 @@ def routes(here: Shared) -> APIRouter:
         start_again(here, here.waiting_repair(repair), body.note)
         return {"ok": True}
 
-    def look_again(text: str, question: str) -> JSONResponse | None:
+    def look_again(text: str, question: str, version: str) -> JSONResponse | None:
         """What stands against a text that a person wrote. They may send it all the same."""
-        found = doubts(text, question, here.lab(store.get("release")), here.roots)
+        found = doubts(text, question, here.lab(version), here.roots)
         return JSONResponse({"detail": warning(found), "warnings": found}, 409) if found else None
+
+    @api.post("/api/write/{answer_id}", response_model=None)
+    def write(answer_id: str, body: Written) -> dict | JSONResponse:
+        """The operator gives the right answer themselves, for anything that is open about an answer. Writing it is the decision, so nothing waits after it. It can be undone like any other approval."""
+        row, version, order = store.one("select * from answers where id=?", answer_id), store.get("release"), list(here.releases)
+        if not row:
+            raise HTTPException(404)
+        waits = store.one("select id, after_release from repairs where answer=? and approval='waiting' order by id desc", answer_id)
+        if not (waits or any(a["id"] == answer_id for a in [*here.to_read(), *here.unfinished()]) or here.objected_to(answer_id)):
+            raise HTTPException(409, "Nothing is open about this answer.")
+        if answer_id in work["again"] or answer_id in here.reporting or answer_id in work["steps"]:
+            raise HTTPException(409, "The agent is working on this one. Write your answer when it is done.")
+        not_while_testing()
+        if waits and order.index(version) < (order.index(waits["after_release"]) if waits["after_release"] in order else -1):
+            version = waits["after_release"]  # this person reported a break on a release that the desk has not loaded
+        if not body.anyway and (stop := look_again(body.text, row["question"], version)):
+            return stop
+        found = doubts(body.text, row["question"], here.lab(version), here.roots) if body.anyway else []
+        when = Release(here.lab(row["release"]), here.lab(version), here.releases[version], here.calendar(row["source"], version, arriving=False))
+        repair = written_by_hand(store, row, body.text, when, here.roots, found)
+        here.mind_who_stays(answer_id)
+        store.approve(repair)
+        store.event("written", "A person wrote the answer themselves.", answer_id)
+        return {"ok": True, "repair": repair, "action": store.one("select action from repairs where id=?", repair)["action"]}
 
     @api.post("/api/reply/{question_id}", response_model=None)
     def reply(question_id: str, body: Written) -> dict | JSONResponse:
@@ -235,7 +261,7 @@ def routes(here: Shared) -> APIRouter:
         if not found or found["state"] != "open":
             raise HTTPException(409, "This question is not waiting for an answer.")
         not_while_testing()
-        if not body.anyway and (stop := look_again(body.text, found["question"])):
+        if not body.anyway and (stop := look_again(body.text, found["question"], version)):
             return stop
         if not store.reply(question_id, body.text.strip(), *check(body.text, version, here.roots), version):
             raise HTTPException(409, "This question is not waiting for an answer.")

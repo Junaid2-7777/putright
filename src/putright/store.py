@@ -18,18 +18,20 @@ STAYS = "This person said they stay on the old release."  # the same words as in
 OVERTAKEN = "overtaken"  # a repair that nobody had decided on when a newer version came. It stays in the history
 CHANGES = ("body", "release", "status", "check_kind", "check_data", "original_body", "original_release")  # what an approval changes in an answer
 
-SCHEMA = """
+# round: 1, and one more each time a person writes an answer of their own after a decision about the same version
+REPAIRS = """
+  id integer primary key, answer text not null references answers(id), before_release text not null, after_release text not null,
+  method text not null, status text not null, code text not null default '', message text not null default '', reason text not null default '',
+  proof text not null default '{}', steps text not null default '[]', action text not null default '', action_reason text not null default '',
+  approval text not null default 'waiting', at text not null, round integer not null default 1, unique(answer, after_release, round)"""
+SCHEMA = f"""
 create table if not exists answers(
   id text primary key, source text not null, person text not null, question text not null, body text not null, answered text not null,
   release text not null, check_kind text not null, check_data text not null, thread_open integer not null, url text,
   stays_on_old integer not null default 0, status text not null default 'confirmed', original_body text, original_release text, closed text);
 create table if not exists results(
   id integer primary key, answer text not null references answers(id), release text not null, verdict text not null, detail text not null, at text not null);
-create table if not exists repairs(
-  id integer primary key, answer text not null references answers(id), before_release text not null, after_release text not null,
-  method text not null, status text not null, code text not null default '', message text not null default '', reason text not null default '',
-  proof text not null default '{}', steps text not null default '[]', action text not null default '', action_reason text not null default '',
-  approval text not null default 'waiting', at text not null, unique(answer, after_release));
+create table if not exists repairs({REPAIRS});
 create table if not exists deliveries(
   id integer primary key, repair integer not null unique references repairs(id), person text not null, message text not null, sent text not null, seen text, reply text, collected text, send integer not null default 1);
 create table if not exists events(id integer primary key, at text not null, kind text not null, answer text, text text not null);
@@ -78,11 +80,24 @@ class Store:
             with self.db:
                 self.db.execute("alter table deliveries add column collected text")
                 self.db.execute("update deliveries set collected=''")  # nobody wrote down whether these were
+        if "round" not in {c["name"] for c in self.db.execute("pragma table_info(repairs)")}:
+            self._allow_a_second_round()
         if "send" not in {c["name"] for c in self.db.execute("pragma table_info(deliveries)")}:
             with self.db:
                 self.db.execute("alter table deliveries add column send integer not null default 1")
                 self.db.execute("""insert into deliveries(repair,person,message,sent,send) select r.id, a.person, r.message, r.at, 0 from repairs r join answers a on a.id=r.answer
                   where a.source='file' and r.approval='approved' and r.id not in (select repair from deliveries) order by r.id""")  # the bot was never told of these
+
+    def _allow_a_second_round(self) -> None:
+        """A ledger from before this holds one repair for each answer and version at most. SQLite cannot change such a rule, so the table is copied. All of it happens, or nothing."""
+        names = ", ".join(c["name"] for c in self.db.execute("pragma table_info(repairs)"))
+        self.db.execute("pragma foreign_keys = off")
+        try:
+            self.db.executescript(f"begin; create table repairs_anew({REPAIRS}); insert into repairs_anew({names}) select {names} from repairs; drop table repairs; alter table repairs_anew rename to repairs; commit;")
+        finally:
+            if self.db.in_transaction:
+                self.db.rollback()
+            self.db.execute("pragma foreign_keys = on")
 
     def write(self, sql: str, *args) -> int:
         with self.lock, self.db:
@@ -141,9 +156,9 @@ class Store:
             if "check" in proof:
                 self.db.execute("update answers set check_kind='proof', check_data=? where id=?", (json.dumps({"code": row["code"], "setup": proof["setup"], "check": proof["check"], "added": proof.get("added") or []}), row["answer"]))
             elif "lines" in proof:
-                self.db.execute("update answers set check_kind='pages', check_data=? where id=?", (json.dumps({"lines": proof.get("watched", proof["lines"])} | {k: proof[k] for k in ("taken_back", "parts", "unchecked") if proof.get(k)}), row["answer"]))
+                self.db.execute("update answers set check_kind='pages', check_data=? where id=?", (json.dumps({"lines": proof.get("watched", proof["lines"])} | {k: proof[k] for k in ("taken_back", "parts", "unchecked", "standing", "by_hand", "by_person") if proof.get(k)} | ({"why": ""} if proof.get("by_person") else {})), row["answer"]))
             elif "imports" in proof:
-                self.db.execute("update answers set check_kind='imports', check_data=? where id=?", (json.dumps({"imports": proof["imports"]}), row["answer"]))
+                self.db.execute("update answers set check_kind='imports', check_data=? where id=?", (json.dumps({"imports": proof["imports"]} | ({"by_person": True} if proof.get("by_person") else {})), row["answer"]))
             if row["action"] == "tell" and row["source"] != "history" and row["stays_on_old"]:  # they said so after this was written
                 self.db.execute("update repairs set action=?, action_reason=? where id=?", (QUIET, STAYS, repair))
             elif row["source"] == "file" or row["action"] == "tell" and row["source"] != "history":

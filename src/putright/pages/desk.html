@@ -259,7 +259,8 @@ function draw(a, live) {
   if (put.length) fact(facts, 'What it uses now', names(put, 'put'))
   if (p.need && !again) fact(facts, 'What they need', p.need.wants)
   if (taken && !again) fact(facts, 'What is offered instead', nothingFound(r))
-  if (fixed && !taken && !again) {
+  if (fixed && p.by_person && !again) fact(facts, 'Written by', 'A person. No program has checked it.')
+  else if (fixed && !taken && !again) {
     fact(facts, 'How it was tested', ranWith(p))
     if (r.method === 'agent') fact(facts, 'Second opinion', ...opinion(p))
     if (p.evals) fact(facts, 'Future AGI evals', evals(p.evals))
@@ -271,7 +272,7 @@ function draw(a, live) {
     [el('p', '', `${earlier ? 'First answered ' : 'Answered '}${day(a.answered)}, last tested on ${last}.`)]))
   if (fixed && !again) {
     const text = slip(r.message, was, family, stage(r, waits), label(r), !sent)
-    const how = el('p', '', taken ? p.edited ? 'Changed by a person.' : 'Fixed text. No AI wrote it.' : p.kind !== 'ran' ? 'Imports checked, not run.' : p.real_replies ? `Ran on ${p.release} with real AI replies.` : p.model_calls ? `Ran on ${p.release} with a stand-in model.` : `Ran on ${p.release}.`)
+    const how = el('p', '', taken ? p.edited ? 'Changed by a person.' : 'Fixed text. No AI wrote it.' : p.by_person ? 'Written by a person, and not checked.' : p.kind !== 'ran' ? 'Imports checked, not run.' : p.real_replies ? `Ran on ${p.release} with real AI replies.` : p.model_calls ? `Ran on ${p.release} with a stand-in model.` : `Ran on ${p.release}.`)
     const words = change(r, text, waits, 22, `Change any words you like.${taken ? '' : ' The code must stay exactly as it was tested.'}`)
     parts.push(galley([el('h3', '', heading(r, sent)), text, ...words], [...(waits ? [el('p', '', verdict), el('p', '', reasons)] : []), how]))
     if (waits) parts.push(...(r.blocked ? [] : careful(p, r)), decide(r, sent))
@@ -328,7 +329,8 @@ function drawPage(a, r, {facts, parts, check, detail, p, fixed, taken, again, ac
     const box = slip(r.message, was, '-', stage(r, waits), label(r), !sent)
     const checks = el('ul', 'checks'), add = (name, ...text) => { const li = el('li'); li.append(el('b', '', name + ' '), ...text); checks.append(li) }
     if (p.edited) add('Changed by a person.', `The numbers and the quoted lines are as they were. ${taken ? 'Nobody checked the other words.' : 'The checks below read the words before that.'}`)
-    if (taken) p.edited || add('Fixed text.', 'No AI wrote it.')
+    if (p.by_person) add('Written by a person.', 'No program has checked it.')
+    else if (taken) p.edited || add('Fixed text.', 'No AI wrote it.')
     else {
       add('Checked by plain code.', p.same_for_them ? 'Every number, unit and name was compared with the page and the question. A second model says that the change does not matter to this person.' : p.still_true ? 'Every amount in it was compared with the page. It stays as it was, and stands on new lines.' : 'Every number, unit and name was compared with the page and the question.')
       add('Second opinion.', m ? (m.supported ? 'Another AI model finds it supported by the page.' : `Another AI model objects: ${m.problem}`) : 'None. The second model did not answer, so read this one closely.')
@@ -351,7 +353,7 @@ function drawPage(a, r, {facts, parts, check, detail, p, fixed, taken, again, ac
   if (gone.length) fact(facts, always ? (stood.before_the_pages ? 'What the page says' : 'What the page said all along') : 'What the page no longer says', quote(gone))
   if (detail.error && !open) fact(facts, check.verdict === 'unknown' ? 'Why it is open' : 'What is wrong with it', detail.error)
   if (taken && !again) fact(facts, 'What it says now', nothingFound(r))
-  if (shows && !taken && (!always || p.lines.some(l => !gone.some(g => g.text === l.text)))) fact(facts, 'What it says now', quote(p.lines))
+  if (shows && !taken && p.lines.length && (!always || p.lines.some(l => !gone.some(g => g.text === l.text)))) fact(facts, 'What it says now', quote(p.lines))
   parts.push(facts)
   if (fixed && !active && !pending && r.steps.length) parts.push(timeline(r.steps, false, false))
   parts.push(trace(a.id))

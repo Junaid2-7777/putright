@@ -30,7 +30,10 @@ def clean(message: str, code: str, on_pages: bool) -> str:
 
 def now_says(repair: dict) -> str:
     """The clean answer of an approved repair. Nothing if it took the answer back."""
-    return "" if repair["status"] == "taken back" else clean(repair["message"], repair["code"], "lines" in json.loads(repair["proof"]))
+    proof = json.loads(repair["proof"])
+    if proof.get("by_person"):
+        return proof["text"]
+    return "" if repair["status"] == "taken back" else clean(repair["message"], repair["code"], "lines" in proof)
 
 
 def row(delivery: dict, approved: list[dict], had: list[dict]) -> dict:

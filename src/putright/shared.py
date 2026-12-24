@@ -195,6 +195,9 @@ class Shared:
             found = [q | {"reason": q["reason"].split(":")[0] if q["why"] in ("lab", "error") else q["reason"], "person": q["person"] if q["person"].startswith("visitor-") else "Somebody"} for q in found]
         return found
 
+    def objected_to(self, answer_id: str) -> bool:
+        return bool(self.store.one("select 1 from questions where kind='objection' and answer=? and state='open'", answer_id))
+
     def unfinished(self) -> list[dict]:
         """Broken answers with no repair yet. A person can report a break on a release not loaded here, so a repair for a later release counts as well, and so does one for the release on which it was found broken."""
         order, repairs = {version: n for n, version in enumerate(self.releases)}, self.store.rows("select answer, after_release from repairs")

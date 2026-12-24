@@ -13,7 +13,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import date
 
-from . import evals
+from . import by_person, evals
 from .by_person import plain
 from .calls import calls, compare, verdicts
 from .decide import QUIET, TELL, Decision, decide
@@ -388,26 +388,28 @@ async def _mend_code(store: Store, answer: dict, detail: dict, release: Release,
     return row
 
 
-def _keep(store: Store, answer: dict, release: Release, row: dict, lines_gone: bool) -> dict:
-    """Decide who hears about it, and write the result down for the operator."""
+def _keep(store: Store, answer: dict, release: Release, row: dict, lines_gone: bool, round: int = 1) -> dict:
+    """Decide who hears about it, and write the result down for the operator. round: more than 1 if there was a decision about this answer and this version before, and a person writes again."""
     broke = {}
-    if answer["check_kind"] == "pages":  # a page that falls silent does not say that the answer was wrong
+    if row["method"] == "person":
+        broke = {"broke": "a person at this desk says that the answer from {ago} is wrong"}
+    elif answer["check_kind"] == "pages":  # a page that falls silent does not say that the answer was wrong
         broke = {"broke": "the answer from {ago} does not match the page" if json.loads(answer["check_data"]).get("standing") == WRONG else f"a line under the answer from {{ago}} is not on the pages of {in_words(date.fromisoformat(release.published))}" if lines_gone else "a person at this desk says that the answer from {ago} is wrong"}
     version, day = release.after.version, date.fromisoformat(answer["answered"][:10])
     open_now = bool(answer["thread_open"]) if answer["source"] != "history" else _still_open(answer.get("closed"), release.today)
     told = store.one("select 1 from deliveries d join repairs r on r.id=d.repair where d.send=1 and d.person=? and r.answer=? and r.after_release=?", answer["person"], answer["id"], version)
     facts = {"repaired": row["status"] == "repaired", "answered": str(day), "today": str(release.today), "thread_open": open_now, "taken_back": row["status"] == "taken back"}
     with span("decide who to tell", "CHAIN", facts) as s:
-        choice = decide(status="broken", repaired=row["status"] == "repaired", answered=day, today=release.today, thread_open=open_now, told_before=bool(told), stays_on_old=bool(answer["stays_on_old"]), still_true=bool(row["proof"].get("still_true")), same_for_them=row["proof"].get("same_for_them", ""), taken_back=row["status"] == "taken back", only_a_past_day=bool(row["proof"].get("only_a_past_day")), **broke)
+        choice = decide(status="broken", repaired=row["status"] == "repaired", answered=day, today=release.today, thread_open=open_now, told_before=bool(told) and round == 1, stays_on_old=bool(answer["stays_on_old"]), still_true=bool(row["proof"].get("still_true")), same_for_them=row["proof"].get("same_for_them", ""), taken_back=row["status"] == "taken back", only_a_past_day=bool(row["proof"].get("only_a_past_day")), **broke)
         if choice.action == TELL and answer["source"] == "history" and _later_in_thread(store, answer):
             choice = Decision(QUIET, "This person got a later answer in the same conversation that broke as well. They get one message, about that one.")
         s.output({"action": choice.action, "reason": choice.reason})
     row["id"] = store.write(
-        "insert into repairs(answer,before_release,after_release,method,status,code,message,reason,proof,steps,action,action_reason,at) values(?,?,?,?,?,?,?,?,?,?,?,?,?) "
-        "on conflict(answer,after_release) do update set method=excluded.method,status=excluded.status,code=excluded.code,message=excluded.message,reason=excluded.reason,proof=excluded.proof,steps=excluded.steps,action=excluded.action,action_reason=excluded.action_reason,at=excluded.at where approval='waiting'",
-        answer["id"], release.before.version, version, row["method"], row["status"], row["code"], row["message"], row["reason"], json.dumps(row["proof"]), json.dumps(row["steps"]), choice.action, choice.reason, now(),
+        "insert into repairs(answer,before_release,after_release,method,status,code,message,reason,proof,steps,action,action_reason,at,round) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
+        "on conflict(answer,after_release,round) do update set method=excluded.method,status=excluded.status,code=excluded.code,message=excluded.message,reason=excluded.reason,proof=excluded.proof,steps=excluded.steps,action=excluded.action,action_reason=excluded.action_reason,at=excluded.at where approval='waiting'",
+        answer["id"], release.before.version, version, row["method"], row["status"], row["code"], row["message"], row["reason"], json.dumps(row["proof"]), json.dumps(row["steps"]), choice.action, choice.reason, now(), round,
     )  # fmt: skip
-    if store.one("select approval from repairs where answer=? and after_release=?", answer["id"], version)["approval"] == "waiting":  # else a person decided meanwhile, and nothing was written
+    if store.one("select approval from repairs where answer=? and after_release=? and round=?", answer["id"], version, round)["approval"] == "waiting":  # else a person decided meanwhile, and nothing was written
         store.event("repair", f"{row['status']} by {row['method']}; {choice.action}: {choice.reason}", answer["id"])
     return row | {"action": choice.action, "action_reason": choice.reason}
 
@@ -425,10 +427,24 @@ def read_by_hand(store: Store, answer: dict, version: str) -> None:
 def doubted_by_hand(store: Store, answer: dict, version: str, note: str) -> int:
     """The person says it is wrong. The agent gets the note, and what it writes passes the same gate and waits for approval like every other correction."""
     store.write("insert into repairs(answer,before_release,after_release,method,status,reason,action,action_reason,at) values(?,?,?,'none','needs a person',?,'needs a person','You said that this answer is wrong.',?) "
-                "on conflict(answer,after_release) do update set reason=excluded.reason, approval='waiting', at=excluded.at where approval='declined'", answer["id"], answer["release"], version, f"You wrote: {note}", now())  # fmt: skip
+                "on conflict(answer,after_release,round) do update set reason=excluded.reason, approval='waiting', at=excluded.at where approval='declined'", answer["id"], answer["release"], version, f"You wrote: {note}", now())  # fmt: skip
     store.write("update answers set check_data=json_set(check_data, '$.doubted', ?) where id=?", note, answer["id"])
     store.event("read", f"The operator says an answer is wrong: {note}", answer["id"])
     return store.one("select id from repairs where answer=? and after_release=?", answer["id"], version)["id"]
+
+
+def written_by_hand(store: Store, answer: dict, text: str, release: Release, roots: tuple[str, ...], doubts: list[str]) -> int:
+    """A person at the desk gives the answer themselves. The contact rules decide who gets it as a letter. What the agent had proposed is kept beside it. Returns the number of the repair, which still has to be approved."""
+    version = release.after.version
+    last = store.one("select round, approval, method, status, message, reason from repairs where answer=? and after_release=? order by round desc", answer["id"], version)
+    kind, check = by_person.check(text, version, roots)
+    proof = check | {"kind": kind, "release": version, "text": text.strip(), "doubts": doubts}
+    if last and last["approval"] == "waiting":
+        proof["instead_of"] = {k: last[k] for k in ("method", "status", "message", "reason")}
+    row = {"method": "person", "status": "repaired", "code": "", "message": by_person.letter(text, in_words(date.fromisoformat(answer["answered"][:10]))), "reason": "", "proof": proof, "steps": []}
+    round = 1 if not last else last["round"] if last["approval"] == "waiting" else last["round"] + 1
+    _keep(store, answer, release, row, False, round)
+    return store.one("select id from repairs where answer=? and after_release=? and round=?", answer["id"], version, round)["id"]
 
 
 async def reported(store: Store, answer: dict, note: str, release: Release, watch=None) -> str:
@@ -445,7 +461,7 @@ async def reported(store: Store, answer: dict, note: str, release: Release, watc
         return BROKEN
     why = f"The person says this did not work on {version}, but its check still passes there. They wrote: {note}" if verdict == FINE else f"The person says this did not work on {version}, and it could not be re-tested. They wrote: {note}"
     store.write("insert into repairs(answer,before_release,after_release,method,status,reason,action,action_reason,at) values(?,?,?,'none','needs a person',?,'needs a person','The check and the person disagree, so a person decides.',?) "
-                "on conflict(answer,after_release) do update set reason=excluded.reason, action_reason=excluded.action_reason where approval='waiting' and status not in ('repaired','taken back')", answer["id"], answer["release"], version, why, now())  # fmt: skip
+                "on conflict(answer,after_release,round) do update set reason=excluded.reason, action_reason=excluded.action_reason where approval='waiting' and status not in ('repaired','taken back')", answer["id"], answer["release"], version, why, now())  # fmt: skip
     store.event("reported", f"A person said an answer failed on {version}, " + ("but its check passes" if verdict == FINE else "and it could not be re-tested") + ". Sent to the operator.", answer["id"])
     return verdict
 

@@ -401,7 +401,7 @@ def test_a_silent_model_leaves_the_answer_unread_and_carry_on_reads_it(desk, ask
 
 
 def test_one_fault_does_not_stop_the_others_or_let_a_release_in(desk, asked):
-    asked.fails_on, asked.slow = "allows 66", 0.1
+    asked.fails_on, asked.slow = "allows 66", 0.4
     with desk() as client:
         client.post("/api/answers", json=[given(66, "x"), *(given(10, f"p{n}") for n in range(8))]).raise_for_status()
         time.sleep(0.15)
