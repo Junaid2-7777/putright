@@ -1,6 +1,7 @@
 """A person at the desk writes the answer themselves. It goes out at once, it says who wrote it, and it is watched like any other. No model and no network."""
 import json
 import sqlite3
+import time
 
 import pytest
 from test_handover import asked, desk, folder, given, load, mine, more_versions, page, quiet, rows  # noqa: F401
@@ -54,6 +55,17 @@ def test_it_can_be_undone_as_long_as_nobody_has_it(card):
     card.post(f"/api/undo/{repair}").raise_for_status()
     assert rows(card) == [] and answer(card)["status"] == "broken"
     assert card.post(f"/api/again/{repair}", json={"note": "Try again."}).status_code == 409, "the agent does not rewrite what a person wrote"
+
+
+def test_i_can_write_it_myself_after_the_agent_tried_once_more(card):
+    """What was done on the second try stayed listed as work in hand, so the desk showed the agent at work for ever and refused every answer of a person."""
+    key = answer(card)["id"]
+    card.post(f"/api/again/{card.store.one('select id from repairs')['id']}", json={"note": "Say it shorter."}).raise_for_status()
+    for _ in range(500):
+        if not (doing := card.get("/api/desk").json()["work"])["again"]:
+            break
+        time.sleep(0.02)
+    assert doing["steps"] == {} and card.post(f"/api/write/{key}", json={"text": OWN}).status_code == 200
 
 
 def test_an_answer_that_waits_to_be_read_can_be_written_anew(desk, monkeypatch):  # noqa: F811

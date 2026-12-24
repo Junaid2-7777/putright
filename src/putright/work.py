@@ -263,6 +263,7 @@ async def run_again(here: Shared, found: dict, note: str) -> None:
     except Exception as error:
         here.store.event("error", f"The second try stopped: {type(error).__name__}: {str(error)[:200]}", found["answer"])
     finally:
+        here.work["steps"].pop(found["answer"], None)  # before the next line, because whoever sees that the work is over may write their own answer at once
         here.work["again"].remove(found["answer"])
 
 
