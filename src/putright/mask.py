@@ -72,6 +72,14 @@ def _is_written_out(found: str, before: str, after: str) -> bool:
     return _is_secret(found) and not A_NAME_OR_WORD.fullmatch(found) and not (":" in before[-2:] and A_LENGTH.fullmatch(found))
 
 
+A_KIND = re.compile(r"(?i)(?:secret)?str(?:ing)?|text|bytes|none|null|undefined|boolean|required|optional|missing|invalid|incorrect|expired|hidden|disabled|enabled|unchanged|forgotten")
+
+
+def _stands_alone(found: str, *_: str) -> bool:
+    """One word after "password:" and nothing behind it is the password, unless it is the name of a kind or of a variable."""
+    return _is_secret(found) and not A_KIND.fullmatch(found) and not re.search(r"(?i)pass|pwd|key|token|secret|cred|[._\[]", found)
+
+
 def _is_told(found: str, *_: str) -> bool:
     return _is_secret(found) and not A_LENGTH.fullmatch(found)
 
@@ -93,6 +101,8 @@ RULES: list[tuple[str, re.Pattern, Callable[..., bool] | None]] = [  # `it` is w
     (KEY, re.compile(r"\b[a-z][a-z+]*://[^\s/:@\"']+:(?P<it>[^\s/@\"']{4,})@"), _is_secret),
     (KEY, re.compile(r"(?i)\b(?:\w+_)?(?:password|passwd|pwd|passphrase|secret|api[ _-]?key|(?:access|auth|refresh)[ _-]?token|token)\s?(?:=|:)\s?(?P<quote>[\"'])(?P<it>[^\s\"']{6,})(?P=quote)"), _is_secret),
     (KEY, re.compile(r"(?i)\b(?:\w+_)?(?:password|passwd|pwd|passphrase|secret|api[ _-]?key|(?:access|auth|refresh)[ _-]?token|token)\s?(?:=|:)\s?(?P<it>[^\s\"'(),;]{6,})(?=[\s\"',;.)]|$)"), _is_written_out),
+    (KEY, re.compile(r"(?i)\b(?:password|passwd|pwd|passphrase)\s?:[ \t]?(?P<it>[^\s\"'(),;]{6,}?)(?=[.,;]?[ \t]*(?:[\r\n]|$))"), _stands_alone),
+    (KEY, re.compile(r"(?i)\bmy (?:\w+ ){0,2}(?:password|passwd|passphrase|secret|token|api[ _-]?key)\s?[:=]\s?(?P<it>[^\s\"'(),;]{6,}?)(?=[.,;!?]?(?:\s|$))"), _stands_alone),
     (KEY, re.compile(r"(?i)\b(?:(?:password|passcode|passphrase|pin(?: code)?)(?:\s?[:=]\s?| (?:is|was):? )|(?:otp|cvv|cvc|security code)(?: (?:is|was))?[:= ]{1,3})(?P<it>\d{3,12})(?!\w|[.,-]\d)"), _is_code),
     (KEY, re.compile(r"(?i)\b(?:token|secret|api[ _-]?key)(?: is)?[:= ]{1,3}(?P<it>[0-9a-f]{24,})(?!\w)"), _is_secret),
     (KEY, re.compile(r"(?i)\b(?:password|passphrase|pin|secret|api key|token)(?: here)? (?:is|was)[: ]+[\"'`]?(?P<it>(?=[^\s\"'`]*[\d!@#$%^&*])[^\s\"'`,;]{4,}[^\s\"'`,;.?])"), _is_told),
