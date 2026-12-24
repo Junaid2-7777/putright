@@ -6,6 +6,8 @@
   it only counts words that two texts share, which failed right answers and passed false ones, so then there is no such score.
 - "Putright": our own second model, and our gate where it has not decided already.
 
+An answer that is taken back is held against today's page by the first of them: `rightly_taken_back`.
+
 A check that cannot fail is no score: the gate refuses a new answer before it gets here, and the program itself copies the lines into each message.
 """
 from __future__ import annotations
@@ -102,6 +104,11 @@ def material(question: str, written: str, named: list[int], pages: Pages) -> str
     return f"{meaning(pages)}\n\nThe lines of the page that the answer names:\n{shown(pages, named)}\n\nOther lines of the same page:\n{shown(pages, near)}"
 
 
+def nearby(question: str, answer: str, pages: Pages) -> str:
+    """For an answer that names no line of this page: the 30 lines that come closest to it."""
+    return f"{meaning(pages)}\n\nThe closest lines of the page:\n{shown(pages, closest(pages, f'{question} {answer}', 30))}"
+
+
 GUARDS = ("groundedness", "context_adherence")  # the evaluations that may stop an answer. On our 60 blind answers the first let 1 false one pass and refused no true one, the second 0 and 1
 _told: dict[tuple[str, str], tuple[str, Verdict]] = {}  # {(question, answer): (what it went by, verdict)}, so that a verdict is paid for once
 
@@ -153,9 +160,17 @@ async def stopped(question: str, answer: str, because: list[int], pages: Pages, 
     return await asyncio.to_thread(lambda: objection(question, answer, material(question, answer, because, pages) + known, note, standing))
 
 
+def gone(question: str, old: str, pages: Pages) -> tuple[float, str]:
+    """Was an answer rightly taken back? Not if Future AGI's groundedness finds it on the page of today. A person should look then, before the message leaves."""
+    found = grounded(question, old, nearby(question, old, pages))
+    return float(not found.passed), found.why if not found.passed else f"Future AGI finds the old answer on the page of today, so look before you send this. {found.why}"
+
+
 def score(answer: dict, row: dict, pages: Pages | None = None) -> list[dict]:
     """[{name, metric, by, score, why}] of one finished repair, and the same in the trace. A score in a ledger from before 24 December 2026 has no `by`."""
     proof, question = row["proof"], answer["question"]
+    if row["status"] == "taken back" and pages and answer.get("body") and not missing_keys():
+        return _scores(answer, [("rightly_taken_back", CLOUD, lambda: gone(question, answer["body"], pages))], question=question, answer=answer["body"])
     if row["status"] != "repaired":
         return []
     lines = [line["text"] for line in proof.get("lines", [])]
@@ -175,8 +190,12 @@ def score(answer: dict, row: dict, pages: Pages | None = None) -> list[dict]:
         asked.append(("stands_on_the_page", OURS, lambda: stands(question, written, lines, pages.names if pages else Names())))
     if row["method"] == "agent":
         asked.append(("second_opinion", OURS, lambda: opinion(proof)))
-    with span("score the repair", "EVALUATOR", {"answer": written}, session=answer["id"]) as s:
-        s.fields(question=question, answer=written, proof="\n".join(lines) or row["code"], context=context, proven_by="the page" if lines else "the code")
+    return _scores(answer, asked, question=question, answer=written, proof="\n".join(lines) or row["code"], context=context, proven_by="the page" if lines else "the code")
+
+
+def _scores(case: dict, asked: list[tuple[str, str, Callable]], /, **fields: str) -> list[dict]:
+    with span("score the repair", "EVALUATOR", {"answer": fields["answer"]}, session=case["id"]) as s:
+        s.fields(**fields)
         found = [given for name, by, judge in asked if (given := _judged(name, by, judge))]
         for f in found:
             s.score(f["name"], f["score"] >= PASS, f"{f['why']} Judged by {f['by']}.")

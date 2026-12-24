@@ -162,3 +162,12 @@ def test_nobody_waits_for_a_kit_that_is_still_loading(every_judge, monkeypatch):
     assert evals.kit(wait=0.01) is None
     monkeypatch.setattr(evals, "kit", lambda: KIT(wait=0.01))
     assert list(named(evals.score(ANSWER, row(), Page()))) == ["groundedness", "second_opinion"]
+
+
+@pytest.mark.parametrize(("found", "points"), [(1, 0), (0, 1)])
+def test_an_answer_that_still_stands_on_the_page_was_taken_back_without_need(every_judge, monkeypatch, found, points):
+    asked = []
+    monkeypatch.setattr(evals, "ask", verdict(found, "Line 1.", asked))
+    [said] = evals.score(ANSWER | {"body": OLD}, row() | {"status": "taken back"}, Page())
+    assert (said["name"], said["by"], said["score"]) == ("rightly_taken_back", "Future AGI", points) and ("look before you send" in said["why"]) == bool(found)
+    assert asked[0]["output"] == OLD and LINE in asked[0]["context"]

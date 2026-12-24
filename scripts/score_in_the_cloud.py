@@ -20,8 +20,7 @@ from pathlib import Path
 from result_file import new_file, words
 
 from putright import cloud, settings  # noqa: F401  settings loads the keys
-from putright.evals import material
-from putright.facts import closest, meaning, shown
+from putright.evals import material, nearby
 from putright.libraries import LIBRARIES, from_pages
 from putright.pages import Pages
 
@@ -51,8 +50,7 @@ def of_taken_back() -> dict[str, dict]:
     found = {}
     for a in json.loads((DATA / "taken-back.json").read_text(encoding="utf-8")):
         pages = page(a)
-        lines = shown(pages, closest(pages, f"{a['question']} {a['answer']}", 30))
-        found[a["id"]] = {"expected": a["expected"], "given": {"input": a["question"], "output": a["answer"], "context": f"{meaning(pages)}\n\nThe closest lines of the page:\n{lines}"}}
+        found[a["id"]] = {"expected": a["expected"], "given": {"input": a["question"], "output": a["answer"], "context": nearby(a["question"], a["answer"], pages)}}
     return found
 
 
