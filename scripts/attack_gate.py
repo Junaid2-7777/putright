@@ -34,7 +34,7 @@ def main() -> None:
             lab = labs[a["library"], a["release"]]
             lab = lab.plus(*a["added"]) if a.get("added") else lab
             proof = prove(a["code"], a["setup"], a["check"], lab, GONE[a["library"]], a.get("old", data["old"][a["library"]]))
-            told = [*("install " + p for p in packages(a["code"], a.get("old", data["old"][a["library"]]), labs[a["library"], a["release"]], LIBRARIES[a["library"]].releases[a["release"]])[0]), *proof.files, *proof.expects, *proof.not_run, *proof.unverified]
+            told = [*("install " + p for p in packages(a["code"], a.get("old", data["old"][a["library"]]), labs[a["library"], a["release"]], LIBRARIES[a["library"]].releases[a["release"]])[0]), *proof.files, *proof.expects, *proof.not_run, *proof.unverified, *proof.less, *proof.changed]
             return "accepted" + (f", and names {', '.join(told)}" if told else "")
         except (Rejected, LabError) as why:
             return "refused: " + " | ".join(str(why).strip().splitlines()[-3:])[:230]

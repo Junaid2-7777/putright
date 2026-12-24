@@ -10,6 +10,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from types import CodeType
 
+from . import claims
 from .lab import Lab, LabError
 from .snippets import code_blocks, imports
 
@@ -46,6 +47,9 @@ class Proof:
     files: list[str] = field(default_factory=list)  # files and settings the test brought, which the person has to have
     not_run: list[str] = field(default_factory=list)  # lines that only run when something goes wrong
     unverified: list[str] = field(default_factory=list)  # names no test can confirm, for the operator to look at
+    less: list[str] = field(default_factory=list)  # work the old answer's code did and this code does not, such as "the tools"
+    changed: list[str] = field(default_factory=list)  # settings of the old answer with another value now
+    reworded: list[str] = field(default_factory=list)  # prompts and other long texts of theirs that are not there word for word
 
     def dict(self) -> dict:
         return asdict(self)
@@ -199,14 +203,6 @@ def _tree(code: str, what: str) -> ast.Module:
     except (SyntaxError, ValueError) as error:
         wrap = " Put it in an async function and start that with asyncio.run()." if "outside" in str(error) and ("await" in str(error) or "async" in str(error)) else ""
         raise Rejected(f"{what} is not valid Python: line {getattr(error, 'lineno', None) or '?'}: {error}.{wrap}") from error
-
-
-def fixed_text(body: ast.Module, asserts: list[ast.Assert]) -> str | None:
-    """A text that code returns as it stands and check compares with itself. It would hold even if the library gave nothing back."""
-    tools = {x.id for n in ast.walk(body) if isinstance(n, ast.List) for x in n.elts if isinstance(x, ast.Name)}
-    said = {r.value.value for f in ast.walk(body) if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)) and not f.decorator_list and f.name not in tools
-            for r in ast.walk(f) if isinstance(r, ast.Return) and isinstance(r.value, ast.Constant) and isinstance(r.value.value, str)}  # fmt: skip
-    return next((x.value for a in asserts if isinstance(a.test, ast.Compare) and isinstance(a.test.ops[0], ast.Eq) for x in (a.test.left, *a.test.comparators) if isinstance(x, ast.Constant) and x.value in said), None)
 
 
 def _strings(value: object) -> list[str]:
@@ -428,11 +424,12 @@ def model_names(tree: ast.Module, old: str) -> list[str]:
 KNOWN_MODELS = {"gpt-4o", "gpt-4o-mini", "text-embedding-3-small", "text-embedding-3-large"}
 
 
-def prove(code: str, setup: str, check: str, lab: Lab, gone: list[tuple[str, str]], old: str | None = None, fresh: bool = True, rehearse: Callable[[str, dict], dict | None] | None = None) -> Proof:
+def prove(code: str, setup: str, check: str, lab: Lab, gone: list[tuple[str, str]], old: str | None = None, fresh: bool = True, rehearse: Callable[[str, dict], dict | None] | None = None, said: str = "") -> Proof:
     """Run setup + code + check in the sealed lab and refuse every shortcut we know of.
 
     rehearse runs the same program once more with a real model's replies. The lab stays sealed: the replies are fetched outside it.
 
+    said is what the message tells the person, so that a loss they are told about is not held against the repair.
     fresh=False repeats a check that was accepted before. Rules about what may be sent do not apply then: a rule we added since must not
     make an old answer look broken by a release.
     """
@@ -482,8 +479,8 @@ def prove(code: str, setup: str, check: str, lab: Lab, gone: list[tuple[str, str
         raise Rejected(f"check calls {hand}() by hand, although the code gives that tool to an agent. That makes its lines run without the agent using it. Test what the agent returned.")
     if fresh and (fake := pretend_model(before, missing)):
         raise Rejected(f"setup plays `{fake}` with a class of its own, so code could call things no real model has. Make it from the library, for example {lab.embedder if 'embed' in fake.lower() else lab.model}.")
-    if fresh and (text := fixed_text(body, asserts)):
-        raise Rejected(f"check compares {text!r} with a text that code returns as it stands. Return and test what the library gave back.")
+    if fresh and (why := claims.objection(code, body, asserts, old or "", said)):
+        raise Rejected(f"{why}.")
     if fresh and all(_checks_nothing(a.test) for a in asserts):
         raise Rejected("check would pass whatever the code does. Test the content the person needs: what is in the result, not only that there is one")
 
@@ -550,10 +547,13 @@ def prove(code: str, setup: str, check: str, lab: Lab, gone: list[tuple[str, str
         raise Rejected(f"code sets up {idle_model} but nothing ever calls it, so the main step is unproven. Run the agent, chain or engine that uses it, and return its reply.", tested=True)
     if fresh and not result["model_calls"] and (actor := plays_the_part(body, gone)):
         raise Rejected(f"{actor} is a class of your own that stands in for what the release removed, and no model is ever asked. Its replies are made up. Build it from what the library offers now.", tested=True)
+    if fresh and not result["model_calls"] and (alone := claims.says_it_alone(body, result["printed"], old or "")):
+        raise Rejected(f"the output says {alone[:120]!r}, and that is a text of your own function, not something the library or a model gave back. Leave it out, or take the function as a plain name the person brings.", tested=True)  # fmt: skip
     if fresh and (missed_by_model := never_reached(body, asked)):
         raise Rejected(missed_by_model, tested=True)
     if fresh:
         _must_fail(f"{setup_text}{program}", lab)
     return Proof("ran", lab.version, len(matters), result["model_calls"], [f"{m}:{n}" for m, n in pairs], result["printed"][-1800:], sorted(missing & _bound(before)),
                  result["real_replies"] if real else 0, [s[-700:] for s in result["said"][:6]] if real else [], getattr(rehearse, "tape", {}) if real else {},
-                 brought_along(result.get("files", []), setup, code), [text[i - 1].strip() for i in missed], model_names(body, old or ""))
+                 brought_along(result.get("files", []), setup, code), [text[i - 1].strip() for i in missed], model_names(body, old or ""),
+                 *((claims.less_work(code, old, said), claims.changed(code, old, said), claims.reworded(code, old)) if fresh and old else ()))

@@ -358,7 +358,7 @@ def build(lab: Lab, model_name: str = "", answering: bool = False) -> Agent:
         with span("proof gate", "GUARDRAIL", {"code": output.code, "setup": output.setup, "check": output.check}) as s:
             try:
                 rehearsal = Rehearsal(case.after, case.loop) if case.loop else None
-                case.proof = prove(output.code, output.setup, output.check, case.after, case.gone, case.answer, rehearse=rehearsal)
+                case.proof = prove(output.code, output.setup, output.check, case.after, case.gone, case.answer, rehearse=rehearsal, said=f"{output.explanation}\n{getattr(output, 'lost', '')}")
                 read_the_words(case, output)
             except Rejected as why:
                 if why.failed_test and why.failed_test not in case.failed_tests:
@@ -401,10 +401,14 @@ def read_the_words(case: Case, output: Repaired | Answered) -> None:
     lost = getattr(output, "lost", "")
     wrong = objections(output.explanation, lost, output.code, supply, case.proof.expects, known, case.before, case.after, case.released)
     said = "\n".join([output.code, output.explanation, lost, *supply.values()])
-    case.left_out = left_out(known, said) if case.answer else []
-    if case.left_out and not case.reminded:
+    other = [*case.proof.less, *case.proof.changed]  # the message says these by themselves if the agent leaves them so
+    case.left_out = [w for w in left_out(known, said) if repr(w) not in " ".join(other)] if case.answer else []
+    if (case.left_out or other) and not case.reminded:
         case.reminded = True
-        wrong.append(f"the person's own code or the old answer had {', '.join(case.left_out)}. Keep them in `code`, or say in `lost` what happened to them")
+        if case.left_out:
+            wrong.append(f"the person's own code or the old answer had {', '.join(case.left_out)}. Keep them in `code`, or say in `lost` what happened to them")
+        if other:
+            wrong.append(f"compared with the old answer's code, this is gone or different: {'; '.join(other)}. Put it back as it was. If the new release forces the change, name it in `lost`")
     if (idle := only_filled(output.code)) and not case.tidied:
         case.tidied = True
         wrong.append(f"`code` fills {', '.join(idle)} and never uses it, so it is there only for the check. Take it out, and test what the library gave back, such as the tool calls in the result")
@@ -537,7 +541,7 @@ def worded(out: Outcome) -> dict:
     """What the examiner marks: the words the person would get, and what happened when the code ran."""
     r, p = out.result, out.proof
     body = [r.explanation, *([f"What you lose: {r.lost}"] if getattr(r, "lost", "") else []), "", "```python", r.code, "```", *around(out)]
-    return {"message": "\n".join(body), "setup": r.setup, "printed": p.printed, "said": p.said, "dropped": out.dropped}
+    return {"message": "\n".join(body), "code": r.code, "setup": r.setup, "printed": p.printed, "said": p.said, "dropped": out.dropped, "less": p.less, "changed": [*p.changed, *(f'this text is gone or reworded: "{t}"' for t in p.reworded)]}
 
 
 async def answer(question: str, lab: Lab, watch: Callable[[dict], None] | None = None, model_name: str = "", known: list[dict] = (), released: str = "") -> Outcome:

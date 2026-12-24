@@ -320,10 +320,11 @@ def test_the_message_says_what_to_bring_install_and_change():
 
     llm = SimpleNamespace(name="llm", how="from lib.llms.groq import Groq\nllm = Groq(model='x')")
     notes = SimpleNamespace(name="notes", how="your own list of texts")
-    proof = SimpleNamespace(expects=["llm", "notes"], files=["policy.txt"], not_run=["raise ValueError(x)"], unverified=["claude-old"])
+    proof = SimpleNamespace(expects=["llm", "notes"], files=["policy.txt"], not_run=["raise ValueError(x)"], unverified=["claude-old"], less=["the tools"], changed=["`k` was 4 and is now 2"])
     out = SimpleNamespace(proof=proof, result=SimpleNamespace(supply=[llm, notes], code="asyncio.run(main())"), install=["lib-extra"], left_out=["api_base"])
     text = rewritten("lib", "2", "Moved.", "", "run(llm, notes)", "1 May 2025", around(out), 2)
-    for part in ("from your own project: `llm`, `notes`.", "llm = Groq(model='x')", "- `notes`: your own list of texts", "pip install lib-extra", "Not carried over from your code: `api_base`", "In a notebook", "real replies", "The code reads `policy.txt`", "did not reach this line: `raise ValueError(x)`"):
+    for part in ("from your own project: `llm`, `notes`.", "llm = Groq(model='x')", "- `notes`: your own list of texts", "pip install lib-extra", "Not carried over from your code: `api_base`", "In a notebook", "real replies", "The code reads `policy.txt`", "did not reach this line: `raise ValueError(x)`",
+                 "My old answer also had the tools. This code does not.", "Different from my old answer: `k` was 4 and is now 2."):
         assert part in text
     assert "own project" not in rewritten("lib", "2", "Moved.", "", "run()", "1 May 2025")
     assert "still offers `claude-old`" in text and "Careful" not in text

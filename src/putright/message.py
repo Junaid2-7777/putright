@@ -87,6 +87,10 @@ def around(out: Outcome) -> list[str]:
     lines = supplied(out.proof.expects, {s.name: s.how for s in out.result.supply})
     if out.proof.files:
         lines += ["", f"The code reads {quoted(out.proof.files)}. My test made {'these' if len(out.proof.files) > 1 else 'this'} up, so use your own."]
+    if out.proof.less:
+        lines += ["", f"My old answer also had {_listed(out.proof.less)}. This code does not."]
+    if out.proof.changed:
+        lines += ["", f"Different from my old answer: {_listed(out.proof.changed)}."]
     if out.left_out:
         lines += ["", f"Not carried over from your code: {quoted(out.left_out)}. Add them back where you still need them."]
     if out.install:
