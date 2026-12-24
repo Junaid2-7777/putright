@@ -11,7 +11,7 @@ import re
 from .snippets import code_blocks
 
 SHOW = {"print", "pprint", "display"}
-WRAP = {"str", "repr", "dict", "list", "tuple", "set", "sorted", "dumps", "join", "format", "strip", "round", "int", "float", "upper", "lower", "title"}  # they hand on what they are given
+WRAP = {"str", "repr", "dict", "list", "tuple", "set", "sorted", "dumps", "join", "format", "strip", "round", "int", "float", "upper", "lower", "title", "replace"}  # they hand on what they are given
 FILLS = {"append", "extend", "insert", "add", "update", "setdefault"}  # they put something into a list or a dict of the code's own
 RUNNER = re.compile(r"asyncio\.(?:run|gather|wait_for)|\w+\.run_until_complete")  # asyncio.run(main()) gives back what main() returns
 STEP = re.compile(r"(?i)\b(?:step|part|option|example|case|question|query|test|run|round|turn|top|page|doc|document|chunk|node|result|source|agent|message|v)s?[ _#-]*\d+|^\W*\d+[.):]|#\d+")
@@ -41,6 +41,12 @@ def _values(tree: ast.Module) -> dict[str, ast.expr]:
     return {t.id: n.value for n in ast.walk(tree) if isinstance(n, (ast.Assign, ast.AnnAssign)) and n.value for t in (n.targets if isinstance(n, ast.Assign) else [n.target]) if isinstance(t, ast.Name)}
 
 
+def _pairs(n: ast.Assign) -> list[tuple[ast.expr, ast.expr]]:
+    """(target, value) of `a = 1`, and of each half of `a, b = 1, 2`."""
+    both = lambda t: zip(t.elts, n.value.elts, strict=False) if isinstance(t, ast.Tuple) and isinstance(n.value, ast.Tuple) else [(t, n.value)]  # noqa: E731
+    return [pair for t in n.targets for pair in both(t)]
+
+
 def _parts(call: ast.Call) -> list[ast.expr]:
     return [*call.args, *(k.value for k in call.keywords)]
 
@@ -51,6 +57,7 @@ class Reader:
     def __init__(self, tree: ast.Module, everything_counts: bool = False):
         self.tree, self.values = tree, _values(tree)
         self.classes = {n.name for n in tree.body if isinstance(n, ast.ClassDef)}
+        self.fields = {c.name: [(t.attr, v) for n in ast.walk(c) if isinstance(n, ast.Assign) for t, v in _pairs(n) if isinstance(t, ast.Attribute)] for c in tree.body if isinstance(c, ast.ClassDef)}  # self.refund_days = 30
         self.returned = {f.name: [r.value for r in ast.walk(f) if isinstance(r, ast.Return) and r.value] for f in ast.walk(tree) if isinstance(f, Functions)}
         self.added: dict[str, list[tuple[str | None, ast.expr]]] = {}  # what was put in later: result["days"] = 30, text += "...", lines.append("...")
         for n in ast.walk(tree):
@@ -84,7 +91,7 @@ class Reader:
             v = node.value
             is_label = isinstance(v, str) and (v.rstrip().endswith("?") or label and v.rstrip().endswith((":", "=")))
             return [(v, label)] if isinstance(v, (str, int, float)) and not isinstance(v, bool) and not is_label else []
-        if isinstance(node, ast.Await):
+        if isinstance(node, (ast.Await, ast.NamedExpr)):
             return go(node.value)
         if isinstance(node, ast.Name):
             if node.id in seen or node.id in self.input_names:
@@ -97,6 +104,8 @@ class Reader:
             return go(*node.elts)
         if isinstance(node, ast.JoinedStr):
             return go(*(v if isinstance(v, ast.Constant) else v.value for v in node.values))
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mod) and isinstance(node.left, ast.Constant) and isinstance(node.left.value, str):
+            return go(node.left, node.right)  # "%s Refunds take %d days" % (reply, 30)
         if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Mod)):
             return [c for c in go(node.left, node.right) if isinstance(c[0], str)]  # a number in a sum is no fact
         if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
@@ -105,7 +114,7 @@ class Reader:
             return go(*node.values)
         if isinstance(node, ast.IfExp):
             return go(node.body, node.orelse)
-        if isinstance(node, ast.Subscript):
+        if isinstance(node, (ast.Subscript, ast.Attribute)):
             return [c for v in self.under(node, seen) for c in go(v, label=False)]
         if isinstance(node, ast.Call):
             return self._of_a_call(node, label, seen, go)
@@ -120,7 +129,8 @@ class Reader:
         if name not in WRAP | self.classes:
             return []
         data = [k.value for k in node.keywords if name in {"dict", "format"} | self.classes and not self._echo(k.arg, k.value)]  # the others are options, such as indent=2
-        return go(*node.args, *data, *([node.func.value] if isinstance(node.func, ast.Attribute) else []), label=label and name not in self.classes and name != "dict")
+        args = node.args[1:] if name == "replace" else node.args if name in {"dict", "format", "join"} | self.classes else node.args[:1] if isinstance(node.func, ast.Name) or name == "dumps" else []  # the 2 of round(score, 2) is no fact
+        return go(*args, *data, *([node.func.value] if isinstance(node.func, ast.Attribute) else []), label=label and name not in self.classes and name != "dict")
 
     def _echo(self, key: object, value: ast.expr) -> bool:
         """{"temperature": 0.2} beside Model(temperature=0.2) repeats a setting, and {"id": 7} names something."""
@@ -145,7 +155,7 @@ class Reader:
         if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
             return [*self.entries(node.left, seen), *self.entries(node.right, seen)]
         if isinstance(node, ast.Call) and _name(node) in {"dict"} | self.classes:
-            return [*((k.arg, k.value) for k in node.keywords), *(e for a in node.args for e in self.entries(a, seen))]
+            return [*((k.arg, k.value) for k in node.keywords), *(e for a in node.args for e in self.entries(a, seen)), *self.fields.get(_name(node), [])]
         if isinstance(node, ast.Call) and _name(node) in WRAP and node.args:
             return self.entries(node.args[0], seen)
         if isinstance(node, ast.Call) and node.args and RUNNER.fullmatch(ast.unparse(node.func)):
@@ -288,6 +298,9 @@ def comment_contradicts(code: str, tree: ast.Module) -> str | None:
                 return f"the comment {said[:90]!r} says {one!r}, but the code under it says {other!r}"
         for k in (k for n in ast.walk(head) if isinstance(n, ast.Call) for k in n.keywords if k.arg and isinstance(k.value, ast.Constant) and isinstance(k.value.value, bool)):
             named = re.search(rf"({OFF}\W+(?:\w+\W+){{0,2}})?\b{re.escape(k.arg.split('_')[-1][:6])}\w*", said, re.I)
+            state = re.search(rf"\b{re.escape(k.arg.split('_')[-1][:6])}\w*\W+(?:is|are|stays?)\W+(?:now\W+)?(on|enabled|off|disabled)\b(?!\W+(?:by default|if|when|unless))", said, re.I)
+            if state and (state[1].lower() in ("on", "enabled")) is not k.value.value:
+                return f"the comment {said[:90]!r} says that {k.arg} is {state[1].lower()}, but the code sets it to {k.value.value}"
             if named and k.value.value is True and named[1] and not explains:
                 return f"the comment {said[:90]!r} says that {k.arg} is off, but the code sets it to True"
         numbers = [COUNT.get(m.lower(), None) or float(m.replace(",", "")) for m in LIMIT.findall(VERSION.sub(" ", MARK.sub(" ", said)))]
@@ -298,7 +311,7 @@ def comment_contradicts(code: str, tree: ast.Module) -> str | None:
 
 
 ASKS = re.compile(r"^a?(?:similarity_search\w*|max_marginal_relevance_search\w*|search\w*|retrieve\w*|get_relevant_documents|query|invoke|run|predict\w*|chat|complete|call|batch|rerank\w*|postprocess_nodes|compress_documents)$")
-FINDS = re.compile(r"^a?(?:similarity_search\w*|max_marginal_relevance_search\w*|search|retrieve|get_relevant_documents|rerank\w*|postprocess_nodes|compress_documents)$")  # they look something up and change nothing
+FINDS = re.compile(r"^a?(?:similarity_search\w*|max_marginal_relevance_search\w*|search|retrieve|get_relevant_documents|postprocess_nodes|compress_documents)$")  # they look something up and change nothing
 ONLY_RETURNS = re.compile(r"^(?:with_\w+|bind(?:_tools|_functions)?|trim_messages|filter_messages|merge_message_runs|split_(?:text|documents)|create_documents|format(?:_\w+)?|partial|sorted|assign|pick|as_\w+|get_nodes_from_documents|model_copy|replace|strip|lower|upper)$")
 
 

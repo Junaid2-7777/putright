@@ -174,3 +174,22 @@ def test_a_temperature_no_model_takes_is_refused(given):
 @pytest.mark.parametrize("tool", ["return {'city': city, 'temperature': 22}", "temperature = 22\n    return f'{temperature} in {city}'"])
 def test_a_weather_tool_has_a_temperature_of_its_own(tool):
     assert fault(f"from lib.agents import create_agent\ndef get_weather(city):\n    {tool}\nprint(create_agent('m', tools=[get_weather]).invoke('x'))") is None
+
+
+@pytest.mark.parametrize("ending", [
+    "print('%s Refunds take %d days.' % (reply, 30))", "print((note := 'Refunds take 30 days.'), reply)", "print(str(reply).replace('x', 'Refunds take 30 days.'))", "r = {'answer': reply}\nr.setdefault('refund_days', 30)\nprint(r)",
+    "class Result:\n    def __init__(self, a):\n        self.answer, self.refund_days = a, 30\nr = Result(reply)\nprint(r.answer, r.refund_days)",
+])  # fmt: skip
+def test_a_fact_in_a_text_with_gaps_or_on_an_object_is_found(ending):
+    assert "nothing looked it up" in fault(ASK + ending)
+
+
+@pytest.mark.parametrize("shown", ["round(score('a', 'b'), 2)", "json.dumps(score('a', 'b'), indent=2)", "str(score('a', 'b')).strip('12')", "sorted(score('a', 'b'), key=len)[:3]", "'%.2f' % score('a', 'b')", "f\"{score('a', 'b'):.2f}\""])
+def test_how_a_result_is_rounded_or_laid_out_is_no_fact(shown):
+    """round(score, 2) was refused, because the 2 looked like something the code claims."""
+    assert fault(f"import json\nfrom lib.metrics import score\nprint({shown})", "assert score") is None
+
+
+@pytest.mark.parametrize(("comment", "given", "wrong"), [("# streaming is off", "streaming=True", True), ("# streaming is enabled here", "streaming=False", True), ("# streaming is on", "streaming=True", False), ("# streaming is off by default", "streaming=True", False)])
+def test_a_comment_about_on_and_off_is_held_against_the_setting(comment, given, wrong):
+    assert bool(fault(f"from lib.chat import Model\n{comment}\nm = Model({given})\nprint(m.invoke('q'))")) is wrong

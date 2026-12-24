@@ -136,3 +136,15 @@ def test_a_new_address_is_named_however_it_is_put_together(code):
                                   "print(url.startswith('https://'))"])  # fmt: skip
 def test_an_address_the_person_fills_in_is_theirs(code):
     assert less_safe(code, "Use the chat model.") is None
+
+
+def test_the_settings_file_is_a_secret_and_a_client_that_is_reset_loses_its_data():
+    assert less_safe("from dotenv import dotenv_values\nprint(dotenv_values('.env'))", "x") and less_safe("client.reset()", "x") == "client.reset()"
+    for fine in ("memory.reset()", "chat_engine.reset()", "seen = {}\nseen.clear()", "from dotenv import dotenv_values\ncfg = dotenv_values('.env')\nllm = Chat(api_key=cfg['KEY'])"):
+        assert less_safe(fine, "x") is None, fine
+
+
+def test_a_method_of_the_same_name_does_not_hide_the_deletion_inside_it():
+    code = "class Memory:\n    def delete(self):\n        {}\nm = Memory()\nm.delete()"
+    assert less_safe(code.format("self._collection.delete()"), "x") == "self._collection.delete()"
+    assert less_safe(code.format("return 1"), "x") is None

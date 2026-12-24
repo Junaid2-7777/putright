@@ -32,7 +32,7 @@ def _holds_a_secret(node: ast.AST | None, known: set[str]) -> bool:
         return ast.unparse(node) in known or name in ("environ", "environb") or bool(SECRET.search(name))
     if isinstance(node, ast.Call):
         name = _last(node.func)
-        if name in ("getenv", "getpass", "get_secret_value") or name == "get" and node.args and _is_secret(node.args[0]):
+        if name in ("getenv", "getpass", "get_secret_value", "dotenv_values") or name == "get" and node.args and _is_secret(node.args[0]):
             return True
         inside = [*node.args, *(k.value for k in node.keywords), *([node.func.value] if isinstance(node.func, ast.Attribute) else [])]
         return name in HANDS_ON and any(_holds_a_secret(x, known) for x in inside)
@@ -188,11 +188,14 @@ def destroys(tree: ast.AST) -> list[tuple[str, str]]:
     database = _for_a_database(tree)
     found = [(s, kind_of(s)) for n, t in _texts(tree) if id(n) not in never_run for s in statements(t, id(n) in database)]
     own = {n.name for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+    classes = {n.name for n in ast.walk(tree) if isinstance(n, ast.ClassDef)}
+    itself = {"self", "cls", "super()"} | {t.id for n in ast.walk(tree) if isinstance(n, ast.Assign) and isinstance(n.value, ast.Call) and _last(n.value.func) in classes for t in n.targets if isinstance(t, ast.Name)}
     imported = {a.asname or a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module and n.module.split(".")[0] in ("sqlalchemy", "sqlmodel") for a in n.names if a.name in ("delete", "update")}
     for n in (n for n in ast.walk(tree) if isinstance(n, ast.Call)):
-        name = _last(n.func)
-        if isinstance(n.func, ast.Attribute) and name not in own and (WIPES.match(name) or name == "clear" and STORED.search(ast.unparse(n.func.value))) or isinstance(n.func, ast.Name) and name in imported:
-            found.append((f"{ast.unparse(n.func)[:80]}()", "wipe" if name == "clear" and not re.search(r"memor|histor", ast.unparse(n.func), re.I) else kind_of(name)))
+        name, of = _last(n.func), ast.unparse(n.func.value) if isinstance(n.func, ast.Attribute) else ""
+        empties = name == "clear" and STORED.search(of) or name == "reset" and re.search(r"client|chroma|collection|database|\bdb\b", of, re.I)  # seen.clear() and memory.reset() keep what is stored
+        if of and not (name in own and of in itself) and (WIPES.match(name) or empties) or not of and name in imported:
+            found.append((f"{ast.unparse(n.func)[:80]}()", "wipe" if empties and not re.search(r"memor|histor", of, re.I) else kind_of(name)))
         if isinstance(n.func, ast.Attribute) and WRITES_A_FILE.match(name) and (n.args or {"path", "path_or_buf", "excel_writer"} & {k.arg for k in n.keywords}):  # with no path it only gives the text back
             found.append((f"{ast.unparse(n.func)[:80]}()", kind_of(name)))
         for k in (k for k in n.keywords if k.arg):
