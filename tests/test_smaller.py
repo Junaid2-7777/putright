@@ -105,7 +105,7 @@ def test_forget_on_the_command_line(tmp_path, monkeypatch, capsys):
     capsys.readouterr()
     typed("forget", "ann", "--db", ledger)
     said = capsys.readouterr().out
-    assert said.startswith("Deleted: 1 answers.") and "Future AGI" in said and b"ann" not in ledger.read_bytes()
+    assert said.startswith("Deleted: 1 answer.") and "Future AGI" in said and b"ann" not in ledger.read_bytes()
 
 
 def test_a_number_that_belongs_to_no_repair_is_said_to_be_none(three):

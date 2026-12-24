@@ -123,7 +123,13 @@ def _version(name: str) -> str:
 
 def service(folder: Path) -> dict:
     """What service.json says, and the versions of the pages, oldest first."""
-    about = json.loads((folder / "service.json").read_text(encoding="utf-8"))
+    file = folder / "service.json"
+    try:
+        about = json.loads(file.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise ValueError(f"There is no file {file}. Look at the name of the folder, or set up a new one with putright new.") from None
+    except ValueError as why:  # people fill in its words by hand
+        raise ValueError(f"{file} is not valid JSON. {why}") from why
     versions = sorted((_version(d.name) for d in folder.iterdir() if d.is_dir() and FOLDER.fullmatch(d.name)), key=lambda v: (day_of(v), v.split(".")[3:]))
     if not versions:
         raise ValueError(f"{folder} holds no folder named after a day, such as 2025-01-21")

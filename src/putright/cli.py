@@ -18,7 +18,10 @@ from .libraries import LIBRARIES, from_pages
 from .replay import load, replay
 
 ROOT = Path(__file__).resolve().parents[2]
-TABLES = {"results": "test results", "events": "lines of the log", "deliveries": "letters", "before_approval": "earlier texts", "lessons": "things learned from the desk"}
+TABLES = {  # what the tables of a ledger hold: one of it, and more
+    "answers": ("answer", "answers"), "questions": ("question", "questions"), "repairs": ("repair", "repairs"), "readings": ("reading", "readings"), "results": ("test result", "test results"),
+    "events": ("line of the log", "lines of the log"), "deliveries": ("letter", "letters"), "before_approval": ("earlier text", "earlier texts"), "lessons": ("lesson", "lessons"),
+}  # fmt: skip
 IMPORT_ROOTS = {"llama-index": "llama_index", "llama-index-core": "llama_index.core"}
 
 
@@ -171,7 +174,10 @@ def main() -> None:
 
         if args.pages:
             args.library = args.pages.resolve().name
-            LIBRARIES[args.library] = from_pages(args.pages)
+            try:
+                LIBRARIES[args.library] = from_pages(args.pages)
+            except ValueError as why:
+                raise SystemExit(str(why)) from why
         args.db = args.db or ROOT / f"putright-{args.library}.db"  # a ledger belongs to one library
         with alone(args.db):
             serve(args, create)
@@ -191,11 +197,17 @@ def main() -> None:
             store.db.close()
         if not rows:
             raise SystemExit(f"Nobody with this name is in {ledger.name}. The desk shows the names as your bot or your file gave them.")
-        print("Deleted: " + ", ".join(f"{count} {TABLES.get(table, table)}" for table, count in rows.items()) + (f", {steps} steps of agent runs" if steps else "") + ".")
+        deleted = [f"{count} {TABLES[table][count != 1]}" for table, count in rows.items()] + ([f"{steps} step{'s' if steps != 1 else ''} of agent runs"] if steps else [])
+        print(f"Deleted: {', '.join(deleted)}.")
         print(ELSEWHERE)
 
     if args.command == "replay":
-        answers = [a for path in args.answers for a in load(path)]
+        try:
+            answers = [a for path in args.answers for a in load(path)]
+        except FileNotFoundError as missing:
+            raise SystemExit(f"There is no file {missing.filename}. Look at the name and the folder.") from missing
+        except (KeyError, TypeError, ValueError) as why:
+            raise SystemExit("These are no stored answers. Such a file has one JSON object on each line, as in data/answers.jsonl.") from why
         if args.given_before:
             answers = [a for a in answers if a["date"] < args.given_before]
         try:

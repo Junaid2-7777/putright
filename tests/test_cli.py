@@ -98,6 +98,19 @@ def test_replay_without_docker_says_so(putright, monkeypatch):
         putright("replay", "--package", "llama-index", "--before", "0.12.52", "--after", "0.13.0")
 
 
+def test_a_file_that_is_missing_or_broken_is_named(putright, tmp_path):
+    with pytest.raises(SystemExit, match="There is no file .*gone.jsonl"):
+        putright("replay", "--before", "1", "--after", "2", "--answers", tmp_path / "gone.jsonl")
+    (tmp_path / "notes.txt").write_text("Dear diary\n", encoding="utf-8")
+    with pytest.raises(SystemExit, match="These are no stored answers"):
+        putright("replay", "--before", "1", "--after", "2", "--answers", tmp_path / "notes.txt")
+    with pytest.raises(SystemExit, match="There is no file .*service.json"):
+        putright("serve", "--pages", tmp_path / "nowhere", "--port", a_port())
+    (tmp_path / "service.json").write_text('{"name": "Exporter",, }', encoding="utf-8")
+    with pytest.raises(SystemExit, match="service.json is not valid JSON.*line 1"):
+        putright("serve", "--pages", tmp_path, "--port", a_port())
+
+
 def test_a_new_service_without_a_key_keeps_its_folder(no_key, putright, monkeypatch, tmp_path, capsys):
     from putright import onboard
 
