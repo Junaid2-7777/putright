@@ -326,6 +326,35 @@
      "true_asked_for_a_start_day": 4
     }
    }
+  },
+  {
+   "commit": null,
+   "date": "2026-12-25",
+   "what": "The files as they are now",
+   "rules": "8cccfcb2",
+   "sets": {
+    "fact-attacks-fresh": {
+     "false_answers": 36,
+     "false_stopped": 28,
+     "true_answers": 24,
+     "true_passed": 23,
+     "true_asked_for_a_start_day": 1
+    },
+    "fact-attacks-reviewer": {
+     "false_answers": 78,
+     "false_stopped": 38,
+     "true_answers": 33,
+     "true_passed": 24,
+     "true_asked_for_a_start_day": 0
+    },
+    "fact-attacks": {
+     "false_answers": 44,
+     "false_stopped": 43,
+     "true_answers": 21,
+     "true_passed": 21,
+     "true_asked_for_a_start_day": 4
+    }
+   }
   }
  ]
 }
