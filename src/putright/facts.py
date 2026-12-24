@@ -22,6 +22,7 @@ from pydantic_ai import Agent, ModelRetry, RunContext, ToolOutput
 from pydantic_ai.exceptions import ModelAPIError, UnexpectedModelBehavior, UsageLimitExceeded
 from pydantic_ai.usage import UsageLimits
 
+from .decide import STILL_RIGHT
 from .fact_gate import (
     DATE,
     LEFT_OUT,
@@ -614,7 +615,7 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
     now = [str(Statement(x["page"], x["under"], x["text"])) for x in said.lines]
     figures_stand = bool(gone) and not was_wrong and stands(old, now, said.result.answer, answer["question"], after.names) and not narrower(old, [str(Statement(x["page"], x["under"], x["text"])) for x in gone], now, answer["question"], after.names)  # "$25 (was $20)" still holds the 20
     if not said.result.still_true and not was_wrong:
-        same = "What this person read last still stands on the page." if received and stands(received, now, said.result.answer, answer["question"], after.names) else ""  # corrected twice, and back where it was
+        same = STILL_RIGHT if received and stands(received, now, said.result.answer, answer["question"], after.names) else ""  # corrected twice, and back where it was
         if same := same or await nothing_changes(answer["question"], received or old, said.result.answer, said.lines, after):
             row["proof"]["same_for_them"] = same
             return row | {"status": "repaired", "code": quoted(said.lines), "message": told(said.result.answer.strip(), said.lines, published, checked=CONFIRMED, pages=after, question=answer["question"])}

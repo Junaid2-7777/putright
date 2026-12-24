@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from test_facts import FREE, YES, pages, script  # noqa: F401  (the page of a service and its stand-in models)
 
-from putright import facts, letters
+from putright import decide, facts, letters
 from putright.fact_gate import Names
 from putright.pages import Pages
 
@@ -111,6 +111,8 @@ def test_every_letter_says_how_to_reach_a_person_if_there_is_one(monkeypatch, sh
 
 
 def test_the_contact_of_the_service_reaches_the_letters_of_the_agent(monkeypatch, pages):  # noqa: F811
+    whole = replace(pages[1], contact="A person can help at https://service.example/support")
+    assert mend(monkeypatch, whole)["message"].endswith(f"{letters.APPROVED}\n\nA person can help at https://service.example/support"), "a sentence needs no words of ours before it"
     here = replace(pages[1], contact="write to help@service.example")
     assert mend(monkeypatch, here)["message"].endswith("\n\nAsk a person: write to help@service.example")
     script(monkeypatch, ("search", {"words": "free pulls"}), ("cannot_say", {"off_topic": False, "reason": "Gone."}))
@@ -120,7 +122,7 @@ def test_the_contact_of_the_service_reaches_the_letters_of_the_agent(monkeypatch
 
 def test_a_letter_without_a_line_of_the_page_can_be_read_back_too():
     """A person at the desk may write an answer that no line bears out."""
-    text = letters.told("Ask your account manager for a quote.\n\nIt takes two days.", [], DAYS[1], checked="A person wrote this answer. No program has checked it.", pages=HERE)
+    text = letters.told("Ask your account manager for a quote.\n\nIt takes two days.", [], DAYS[1], checked="A person wrote this answer. No program has checked it.", pages=replace(HERE, contact="A person can help at https://service.example/support"))
     assert "The page" not in text and "A person wrote this answer. No program has checked it." in text and letters.answer_in(text) == "Ask your account manager for a quote.\n\nIt takes two days."
 
 
@@ -163,7 +165,7 @@ def test_a_person_who_was_not_told_reads_what_they_really_got(monkeypatch, pages
     assert said.startswith('On 1 May 2025 I told you: "The Free plan allows 9 pulls per hour." That does not match the page today, and I am sorry.') and "40" not in said
     script(monkeypatch, ("search", {"words": "free pulls"}), ("stated", NOW), marks=YES)
     again = fix(original_body="The Free plan allows 200 pulls per 6 hours.")
-    assert again["proof"]["same_for_them"] and "sorry" not in again["message"], "the page is back where it was, so what they read is right"
+    assert again["proof"]["same_for_them"] == decide.STILL_RIGHT and "sorry" not in again["message"], "the page is back where it was, so what they read is right"
 
 
 @pytest.mark.parametrize("words", ["I know", "guarantee", "correct", "verified"])

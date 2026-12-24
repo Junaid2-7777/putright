@@ -7,6 +7,7 @@ from datetime import date
 
 TELL, QUIET, PERSON, NOTHING = "tell", "correct quietly", "needs a person", "nothing"
 RECENT_DAYS = 30
+STILL_RIGHT = "What this person read last stands on the page again, so there is nothing to tell them."
 
 
 @dataclass(frozen=True)
@@ -34,6 +35,8 @@ def decide(
         return Decision(PERSON, "The answer is broken and no repair could be proven." if live else "Broken with no proven repair. The answer is old and closed, so this can wait.")
     if still_true:
         return Decision(QUIET, "The pages still say what was checked in the answer on record, so nobody is messaged.")
+    if same_for_them == STILL_RIGHT:  # code saw that, and no model was asked
+        return Decision(QUIET, STILL_RIGHT)
     if same_for_them:
         return Decision(QUIET, f"A second model compared the old answer with the new one, and says that the change does not matter to this person: {same_for_them}")
     if taken_back and only_a_past_day:

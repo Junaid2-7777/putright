@@ -88,12 +88,13 @@ function fact(list, label, ...values) {
   const value = el('dd'); value.append(...values); list.append(el('dt', '', label), value)
 }
 // Only the sentences on where to look and whom to ask get links. This program wrote them, below everything else. Old answers and lines of a page are other people's text.
+const CLOSING = /^(?:A program compared every |Only this part of the answer was checked: |A person approved this message\.|A person wrote this answer|Before a person changed the wording of this message, )/
 function linked(box) {
-  for (const own of ['You can look for yourself: ', 'Ask a person: ', 'Please ask a person instead: ']) {
-    const last = [...box.children].findLast(p => p.tagName === 'P' && p.textContent.startsWith(own))
-    if (!last) continue
-    const parts = last.textContent.slice(own.length).split(/(https?:\/\/\S+)/)
-    last.replaceChildren(own, ...parts.map((part, i) => { if (i % 2 === 0) return part; const a = el('a', '', part); a.href = part; a.rel = 'noreferrer'; a.target = '_blank'; return a }))
+  const all = [...box.children], own = 'You can look for yourself: ', end = all.findLastIndex(p => p.tagName === 'P' && CLOSING.test(p.textContent))
+  for (const p of [all.find((p, i) => p.textContent.startsWith(own) && (i === end - 1 || i === all.length - 1)), end > 0 && end === all.length - 2 ? all[end + 1] : null]) {
+    if (p?.tagName !== 'P') continue
+    const parts = p.textContent.split(/(https?:\/\/[^\s<>]*[^\s<>.,;:!?)])/)
+    p.replaceChildren(...parts.map((part, i) => { if (i % 2 === 0) return part; const a = el('a', '', part); a.href = part; a.rel = 'noreferrer'; a.target = '_blank'; return a }))
   }
   return box
 }

@@ -23,11 +23,11 @@ APPROVED = f"{COMPARED}, {READ}, and a person approved this message."  # a corre
 AMOUNTS = "A program compared every amount in this answer with these lines."  # an old answer held against lines that were only written anew
 SENT = "A person approved this message."  # an answer taken back holds nothing that a program could compare
 LOOK = "You can look for yourself: "
-ASK, ASK_INSTEAD = "Ask a person: ", "Please ask a person instead: "  # with the contact that service.json gives. Without one nobody is promised a person
+ASK, ASK_INSTEAD = "Ask a person: ", "Please ask a person instead: "  # before the contact that service.json gives, unless that is a sentence of its own. Without one nobody is promised a person
 NOW = "This is what the page says about that now"
 NOT_ANY_MORE = "Please do not rely on "
 NOTES = ("What changed: ", "What was wrong: ", "What differs: ", "What is different: ")
-OURS = ("A program compared every ", "Only this part of the answer was checked: ", "A person approved this message.", "A person wrote this answer", LOOK, ASK, ASK_INSTEAD)  # the sentences below an answer
+OURS = ("A program compared every ", "Only this part of the answer was checked: ", "A person approved this message.", "A person wrote this answer", LOOK)  # the sentences below an answer. The contact comes last
 # How a correction begins, today and in the letters of older versions. The old answer stands between the two quotation marks, and holds none itself.
 TOLD = re.compile(r'On \d{1,2} \w+ \d{4} (?:I|we) (?:told|answered) you\b[^"\n]*: "([^"\n]*)" ?')
 MOST_WORDS, LONG_LINE = 40, 18  # of an old answer in a letter, and of a line of the page before the rest of its row is left out
@@ -127,7 +127,10 @@ def _look(lines: list[dict], pages: Pages | None) -> list[str]:
 
 def _ask(pages: Pages | None, instead: bool = False) -> list[str]:
     """How a person is reached. Whoever loses an answer needs that most."""
-    return [f"{ASK_INSTEAD if instead else ASK}{pages.contact}"] if pages and pages.contact else []
+    if not (pages and pages.contact):
+        return []
+    whole = re.match(r"[A-Z][\w'’]* \w", pages.contact)  # "A person can help at https://..." says it all. "support@service.example" does not
+    return [pages.contact if whole else f"{ASK_INSTEAD if instead else ASK}{pages.contact}"]
 
 
 def _more(checked: str, left_out: int) -> str:
@@ -194,7 +197,7 @@ def withdrawn(old: str, lines: list[dict], answered: str, on: str, was_wrong: bo
 def answer_in(body: str) -> str:
     """The answer inside a stored message, without the lines and the frame around it. Of an answer taken back it is the old one, which is all the person has."""
     parts = re.split(r"\n\nThe page, as (?:it stood|published) on ", body)[0].split("\n\n")
-    parts = [p for i, p in enumerate(parts) if i == 0 or not p.startswith(OURS)]  # a letter that quotes no page ends in them as well
+    parts = parts[: next((i for i, p in enumerate(parts) if i and p.startswith(OURS)), len(parts))]  # a letter that quotes no page ends in them as well
     if begins := TOLD.match(parts[0]):
         return begins[1] if NOT_ANY_MORE in parts[0] else "\n\n".join(p for p in parts[1:] if not p.startswith(NOTES))
     # Older letters. They are in the ledgers people have
