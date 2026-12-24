@@ -46,7 +46,7 @@ SAME = [(re.compile(pattern, re.I), put) for pattern, put in [
     (r"n['’]t\b|(?<=can)not\b", " not"),
     (r"\b(?:not|without|no|never) (?:\w+ )?(?:sign\w*|log\w*)[ -]?in\b|\b(?:without|no) (?:an? )?(?:\w+ )?account\b|\banonymous\w*|\bnot authenticated\b", "unauthenticated"),
     (r"\b(?:no|not \w+) more than\b", "up to"),
-    (r"\b(?:no|without|not have)(?: an?| any)? ((?:[\w-]+ ){0,6}?)(?:limits?|restrictions?)\b(?! of \d)", r"unlimited \1"),  # "no longer a limit of 5" may mean one of 20
+    (r"\b(?:no|without|not have)(?: an?| any)? ((?:[\w-]+ ){0,6}?)(?:limits?|restrictions?|caps?)\b(?! of \d)", r"unlimited \1"),  # "no longer a limit of 5" may mean one of 20
     (r"\blimits? (?:are|is) removed\b|\bnot limited\b", "unlimited"),
     (r"\b(hour|week|month|year)ly\b", r"per \1"),
     (r"\bas (?:many|much) ((?:[\w-]+ ){0,3}?)as (?:you|they|we|I) (?:like|want|need|wish)\b", r"unlimited \1"),
@@ -75,7 +75,7 @@ SAME = [(re.compile(pattern, re.I), put) for pattern, put in [
     (r" ?/ ?(?=1000(?:000)?\b)", " per "),
     (r"\s?(?:%|\bper ?cent\b)", "%"),
     (r"\bIPs?\b(?! address)", "IP address"),
-    (r"\b(?:roll|carry|carried)[ -]?over\b", "rollover"),
+    (r"\b(?:rolls?|carry|carries|carried)[ -]?over\b", "rollover"),
 ]]  # fmt: skip
 
 
@@ -310,7 +310,7 @@ class Cell:
         unit = NAMES.get().units.get(claim.unit, "")
         return (
             claim.value in {m[0].lower() for m in VALUE.finditer(self.text)}
-            and (claim.direct in times(self.text) if claim.direct else not often or not claim.near or bool(claim.near & times(self.text)))
+            and (claim.direct in times(self.text) or claim.value == "unlimited" and not often if claim.direct else not often or not claim.near or bool(claim.near & times(self.text)))
             and (not claim.floor or bool(re.search("minimum|at least", self.text, re.I)))
             and bool(re.search(rf"\b(?:{unit})\b", bare, re.I) or re.search(rf"\b{claim.value}[ -]?(?:{unit})\b", self.text, re.I) or claim.unit and claim.value in self.bare(unit))
         )
@@ -488,13 +488,68 @@ def turned(clause: str, statements: list[list[Cell]]) -> str:
     """The words on the page nearest to the clause, if one of the two says "not" and the other does not."""
     halves = lambda text: re.split(r",? (?:and|but|while|although) ", text)  # noqa: E731
     denies = lambda text: bool(re.search(r"\b(?:no|not(?! [^.]*\buntil\b)|never|none|nor|neither|without|unlimited)\b", text, re.I))  # noqa: E731  "not started until" is "waits until"
+    goes_on = re.compile(r"\W*(?:do(?:es)?|is|are|was|were|will|can|may|must|has|have|not|never|cannot|unlimited)\b", re.I)
+    mixed = [stems(c.text) for row in statements for c in row if any(goes_on.match(half) and denies(half) for half in halves(c.text)[1:])]
+    clause = re.sub(rf",? not (?=(?:the |an? )?(?:\d|(?:{MONTHS})\b))[^,;]*", "", clause)  # "April 1, not March 1" denies the old day
     page = [(stems(half), None if re.search(r"\bonly\b", half, re.I) else denies(half), half) for row in statements for c in row for half in halves(c.text)]
     for half in halves(nameless(clause)):
         words = stems(half)
         most = max((len(words & there) for there, *_ in page), default=0)
         near = [(no, text) for there, no, text in page if len(words & there) == most]
+        if any(len(words & there) > most for there in mixed):
+            continue  # "Unused minutes are lost and do not roll over": what the second half denies is said of the first one's subject
         if len(words) > 2 and most >= 0.6 * len(words) and all(no is not None and no != denies(half) for no, _ in near):
             return near[0][1].strip()
+    return ""
+
+
+# A sentence that only says what the page leaves out: "the page no longer states a storage limit". That is not the same as "there is no storage limit".
+LEFT_OUT = re.compile(r"\bpages? (?:\w+ ){0,2}?(?:(?:give|state|list|name|mention|say)s? (?:no|nothing)\b|(?:no longer|(?:do(?:es)?|did)(?: not|n['’]t)(?: any ?more)?) (?:\w+ )?(?:state|give|list|say|mention|name|specify|show|include|contain|speak|describe|set|answer)|(?:is|are) silent)|\bno (?:longer )?(?:stated|mentioned|listed|given)\b|\bnot (?:stated|given|listed|mentioned)\b|\bno (?:[\w-]+ ){1,5}(?:is|are) (?:now )?(?:stated|given|listed|mentioned)\b", re.I)
+NEGATES = re.compile(r"\b(?:not|no|never|none|neither|nor|without|nothing|nobody|cannot)\b", re.I)
+HOLDS_BACK = re.compile(r"\b(?:not|no|never|none|neither|nor|without|nothing|nobody|cannot|only|until|unless|except\w*|exclud\w*|requires?|required|instead|rather than|up to|at most|maximum|limited|unavailable|unsupported|disabled|disallowed|prohibited|forbidden|blocked|prevents?|avoid\w*|discontinued|retired|removed|stops?|ends?|expires?|fails?|error|ignored|lost|must|non-?\w+)\b|\bn/a\b|\bNot applicable\b|: (?:no|none|-|–|—|✗|✕|❌)\.", re.I)
+MONEY_TALK = re.compile(r"\b(?:costs?|charge[ds]?|charging|bill(?:ed|ing|s)?|fees?|pa(?:y|ys|id|yments?)|pric(?:e|es|ed|ing)|free)\b", re.I)
+_EMPTY = stems("how many much the its this these those there here one any all more much also just will would does did been being way time when while because only even either both such some other still yet anything something thing them they their you your our get gets have has own")
+
+
+ALIKE = [(MONEY_TALK, "money"), (re.compile(r"\b(?:(?:un)?limit(?:s|ed)?|caps?|capped|ceilings?|quotas?|restrictions?)\b", re.I), "limit"), (re.compile(r"\b(?:buy\w*|bought|purchas\w*|order\w*|sell\w*|sold)\b", re.I), "buy"), (re.compile(r"\b(?:non-?)?(?:chang(?:e|es|ed|ing|eable)|configur\w*|adjust\w*)\b", re.I), "change")]
+
+
+def _denied(text: str) -> set[str]:
+    """The words of a denial that say what is denied, with one word for all that cost money, for all that set a limit, and so on."""
+    return {next((put for pattern, put in ALIKE if pattern.search(w)), x) for w in re.findall(r"[a-z]{3,}", nameless(text).lower()) for x in stems(w)} - _EMPTY - {x[:-1] if x.endswith("s") else x for x in NO_SUBJECT} - stems("not never none neither nor without nothing nobody cannot longer")
+
+
+def denies_alone(answer: str, statements: list[list[Cell]], question: str = "") -> list[str]:
+    """What the answer denies although no statement does. "The page no longer mentions a charge" does not mean that there is no charge: another page, or the invoice, may say otherwise."""
+    held = [(c, _denied(c.text) | _denied(c.column)) for row in statements for c in row if HOLDS_BACK.search(c.text)]
+    out = []
+    for clause in re.split(r"(?<=[.!?;:]) |,? (?:while|whereas|but|although|though|and|so)\b ", answer):
+        clause = re.sub(r"^\W*(?:yes|no)\b(?:[,.:;!]+ ?|$)", "", clause, flags=re.I)
+        said = re.sub(r"\b(?:if|when|unless|whether|in case|as long as|until) [^,]*,?", " ", clause, flags=re.I)  # a condition denies nothing
+        if LEFT_OUT.search(clause) or not (m := NEGATES.search(said)):
+            continue
+        if re.search(r"\bnot(?: only| just|e\b)|\bno (?:matter|more than|less than)\b|\bnot (?:more|less|fewer|over|above|(?:the |an? |on |from |by |in )?(?:\w+ )?(?:\d|(?:" + MONTHS + r")\b))", said, re.I):
+            continue  # "no more than 5" is a limit, "not March 1" names the old day, and numbers and days are compared elsewhere
+        what = _denied(said[m.end():]) or _denied(said[: m.start()]) if len(said.split()) > 2 else set()  # "Sorry, no." answers, and the next sentence says what
+        about = what | _denied(said[: m.start()])
+        if not what:
+            continue
+        enough = 1 if len(what) < 4 else 2
+        if any(len(what & there) >= enough or len(what & there) and len(about & there) > 1 for _, there in held):
+            continue
+        there = lambda c, word: len(what - {word}) < 2 or len(about & (_denied(c.whole) | {word})) > 1  # noqa: E731, B023
+        if any(word in what and re.search(says, c.text, re.I) and there(c, word) for word, says in (("money", r"\bfree\b"), ("limit", r"\bunlimited\b")) for row in statements for c in row):
+            continue  # what is free costs nothing, and what is unlimited has no cap
+        out.append(f'"{clause.strip()}" denies something that no statement denies. That a page says nothing about it does not mean that it is so. If the pages have dropped it, write "the page no longer states ...", or else leave it out')
+    return out
+
+
+def endless_rate(text: str) -> str:
+    """ "Unlimited pulls per 6 hours": what is unlimited has no period, and a customer asks what the 6 hours are for. "No hourly limit" says something, and so does "unlimited pulls for $9 a month"."""
+    for m in re.finditer(rf"\bunlimited\b{_SAME_HALF}", spelled_out(text), re.I):
+        rate = RATE.search(m[0]) or re.search(r"\b(?:hour|week|month|year|dai)ly\b", m[0], re.I)
+        if rate and not VALUE.search(m[0][len("unlimited") : rate.start()]):
+            return m[0][: rate.end()].strip()
     return ""
 
 
@@ -580,7 +635,8 @@ def _loose(answer: str, lines: list[str], question: str) -> list[str]:
         out.append(f"the answer holds {', '.join(code)}, which looks like a command and is in none of the statements")
     if len(answer.split()) > 110:
         out.append("the answer is longer than 110 words")
-    return out + unsaid(said, given, [cells(line) for line in lines], wording(question))
+    rows = [cells(line) for line in lines]
+    return out + unsaid(said, given, rows, wording(question)) + denies_alone(said, rows, wording(question))
 
 
 def loosely(text: str) -> str:

@@ -24,11 +24,13 @@ from pydantic_ai.usage import UsageLimits
 
 from .fact_gate import (
     DATE,
+    LEFT_OUT,
     RATE,
     another_kind,
     bears,
     clash,
     dates,
+    endless_rate,
     figures,
     gone_amounts,
     has_amount,
@@ -200,6 +202,46 @@ def shown(pages: Pages, picked: list[int]) -> str:
     return "\n".join(f"[{i}] ({every[i].page}) {str(every[i])[:2000]}" for i in picked)  # a line as long as a book is a fault of the page
 
 
+def objections(case: Asked, out: Stated) -> tuple[list[str], list[str]]:
+    """Everything the gate has against a result, without a model: what is wrong with the answer, and what is wrong only with the sentence on what changed."""
+    every, names = case.pages.statements(), case.pages.names
+    if wrong := [f"no statement has the number {i}" for i in out.because if not 0 <= i < len(every)]:
+        return wrong, []
+    given = [str(every[i]) for i in out.because]
+    if out.still_true and case.was_wrong:
+        wrong.append("the old answer was wrong, so still_true cannot be true")
+    elif out.still_true and case.old and out.answer.strip() != case.old.strip():
+        wrong.append("still_true means the old answer stands as it was, so repeat it word for word or set still_true to false")
+    if kind := another_kind(case.question, given, names):
+        wrong.append(f'they ask about "{kind}", and none of the statements speaks of old plans. What holds today need not hold for theirs. Find a statement that does, or return CannotSay')
+    corrects = bool(case.old) and not out.still_true
+    if not out.still_true:  # an old answer that still holds is not written anew for its style
+        wrong += unreadable(out.answer)
+    if corrects and case.before and (known := called_new(out.answer, case.before)):
+        wrong.append(f'"{known}" is called new, and the page said so before it changed. Say it without "now"')
+    wrong += loose(out.answer, given, case.question, names) or too_early(out.answer, list(every), case.pages.day, case.question, names)
+    return wrong, _slips(case, out, given) if corrects else []
+
+
+def unreadable(text: str) -> list[str]:
+    """Words that mean nothing to a customer."""
+    out = [f'"{ours[0]}" {NOT_THEIRS}'] if (ours := OUR_WORDS.search(text)) else []
+    return out + ([f'"{endless}" makes no sense: what is unlimited has no period. Leave the period out'] if (endless := endless_rate(text)) else [])
+
+
+def _slips(case: Asked, out: Stated, given: list[str]) -> list[str]:
+    if not out.changed.strip():
+        return ["`changed` is empty"]
+    names, before = case.pages.names, [str(Statement("", x["under"], x["text"])) for x in case.old_lines]
+    said = NOT_ANY_MORE.sub(lambda m: " instead of " if m[0][0] == "," else " ", out.changed)
+    slips = [f"in `changed`, {w}" for w in [*loose(said, [*given, *before, case.old], f"{case.question}\n{out.answer}", names), *unreadable(out.changed)]]
+    if SAME_AS_BEFORE.search(out.changed) and bears(case.old, given, case.question, names):
+        slips.append("`changed` says itself that the amount is the same, and the statements bear out the old answer. If nothing is different for this person, set still_true to true and repeat the old answer word for word. If something is, say only that")
+    if case.before and (known := no_news(out.changed, case.before) or called_new(out.changed, case.before)):
+        slips.append(f'`changed` gives "{known}" as new, and the page said so before it changed. Say only what is different, or what is gone')
+    return slips
+
+
 def _agent() -> Agent:
     agent = Agent(model(), deps_type=Asked, output_type=[ToolOutput(Stated, name="stated"), ToolOutput(CannotSay, name="cannot_say")], retries={"tools": 2, "output": 5}, model_settings={"temperature": 0.1, "max_tokens": 8000})
 
@@ -238,39 +280,18 @@ def _agent() -> Agent:
 
     @agent.output_validator
     def gate(ctx: RunContext[Asked], out: Stated | CannotSay) -> Stated | CannotSay:
-        case, every = ctx.deps, ctx.deps.pages.statements()
+        case = ctx.deps
         if isinstance(out, CannotSay):
             if not out.off_topic and not case.lookups:
                 raise ModelRetry("Look at the pages first.")
             return out
         with span("fact gate", "GUARDRAIL", out.model_dump()) as s:
-            wrong = [f"no statement has the number {i}" for i in out.because if not 0 <= i < len(every)]
-            if not wrong:
-                given = [str(every[i]) for i in out.because]
-                if out.still_true and case.was_wrong:
-                    wrong.append("the old answer was wrong, so still_true cannot be true")
-                elif out.still_true and case.old and out.answer.strip() != case.old.strip():
-                    wrong.append("still_true means the old answer stands as it was, so repeat it word for word or set still_true to false")
-                if kind := another_kind(case.question, given, case.pages.names):
-                    wrong.append(f'they ask about "{kind}", and none of the statements speaks of old plans. What holds today need not hold for theirs. Find a statement that does, or return CannotSay')
-                if ours := OUR_WORDS.search(out.answer):
-                    wrong.append(f'"{ours[0]}" {NOT_THEIRS}')
-                wrong += loose(out.answer, given, case.question, case.pages.names) or too_early(out.answer, list(every), case.pages.day, case.question, case.pages.names)
-                if case.old and not out.still_true:
-                    before = [str(Statement("", x["under"], x["text"])) for x in case.old_lines]
-                    said = NOT_ANY_MORE.sub(lambda m: " instead of " if m[0][0] == "," else " ", out.changed)
-                    slips = [f"in `changed`, {w}" for w in loose(said, [*given, *before, case.old], f"{case.question}\n{out.answer}", case.pages.names)] if said.strip() else ["`changed` is empty"]
-                    if ours := OUR_WORDS.search(out.changed):
-                        slips.append(f'in `changed`, "{ours[0]}" {NOT_THEIRS}')
-                    if SAME_AS_BEFORE.search(out.changed) and bears(case.old, given, case.question, case.pages.names):
-                        slips.append("`changed` says itself that the amount is the same, and the statements bear out the old answer. If nothing is different for this person, set still_true to true and repeat the old answer word for word. If something is, say only that")
-                    if case.before and (known := no_news(out.changed, case.before)):
-                        slips.append(f'`changed` gives "{known}" as new, and the page said so before it changed. Say only what is different, or what is gone')
-                    if slips and not wrong and case.notes_refused:  # the message shows both versions of the page, so it can do without this sentence
-                        case.note("left out", "the sentence on what changed, because it was refused twice. The message shows both versions of the page")
-                        out.changed, slips = "", []
-                    case.notes_refused += bool(slips and not wrong)
-                    wrong += slips
+            wrong, slips = objections(case, out)
+            if slips and not wrong and case.notes_refused:  # the message can do without this sentence
+                case.note("left out", "the sentence on what changed, because it was refused twice")
+                out.changed, slips = "", []
+            case.notes_refused += bool(slips and not wrong)
+            wrong += slips
             s.output("; ".join(wrong) or "no objection", ok=not wrong)
             s.score("facts_on_the_page", not wrong, "; ".join(wrong) or "The gate passed.")
         if wrong:
@@ -356,7 +377,7 @@ async def state(question: str, pages: Pages, watch: Callable[[dict], None] | Non
         if isinstance(result, CannotSay):
             why = "off topic" if result.off_topic else "disputed" if disputed else "silent"  # two lines that disagree are for a person to settle
             break
-        gone = gone_amounts(old, [str(s) for s in pages.statements()], pages.names) if replaced and DROPPED.search(result.answer) else []
+        gone = gone_amounts(old, [str(s) for s in pages.statements()], pages.names) if replaced and LEFT_OUT.search(result.answer) else []
         marks = await second_look(asked + (UNSEEN.format(" and ".join(gone)) if gone else ""), result.answer, pages, result.because)
         if not marks:  # no reply is not a yes. After an objection it still stands, and without one nobody has read the answer for its meaning
             why = "unchecked"
@@ -409,9 +430,10 @@ def in_the_open(text: str, pages: Pages) -> str:
 
 
 def _bears_it(text: str, question: str, pages: Pages) -> bool:
+    """Does the page say this, in one of its lines or in a few of them together?"""
     every = [str(s) for s in pages.statements()]
-    near = dict.fromkeys([*same_amounts(text, every, pages.names), *closest(pages, text, 12)])
-    return not loose(text, [every[i] for i in near], question, pages.names)
+    near = [every[i] for i in dict.fromkeys([*same_amounts(text, every, pages.names), *closest(pages, text, 12)])]
+    return any(not loose(text, lines, question, pages.names) for lines in (near, *([x] for x in near)))
 
 
 OLD_NEWS = re.compile(r"\b(?:no longer|gone|not any ?more|removed|dropped|instead|was|were|used to|previously|formerly|replac\w*|rather|before|old|still|also|remains?|not \d)", re.I)  # it names the old side, or says itself that something stayed
@@ -422,6 +444,22 @@ def no_news(changed: str, before: Pages) -> str:
     for part in re.split(r"(?<=[.;]) |,? (?:and|while|but|so) ", changed):
         endless = re.search(r"\bunlimited\b", part, re.I)
         if (endless or re.search(r"\d", part)) and not OLD_NEWS.search(part) and any(_bears_it(x, "", before) for x in ([part, RATE.sub(" ", part)] if endless else [part])):
+            return part.strip(" .;")
+    return ""
+
+
+CALLED_NEW = re.compile(r"\b(?:now|newly|from now on|as of today)\b", re.I)
+
+
+def called_new(text: str, before: Pages) -> str:
+    """The first part of a text that says "now" about something the page of before said already. A word is enough to be wrong here: "storage is now subject to fair use" was no news."""
+    every = [_stems(f"{s.under} {s.text}") for s in before.statements()]
+    for part in re.split(r"(?<=[.;]) |,? (?:and|while|but|so) ", text):
+        if not CALLED_NEW.search(part) or OLD_NEWS.search(part) or LEFT_OUT.search(part) or re.search(r"\bnow (?:only|gone)\b", part, re.I):
+            continue
+        bare = CALLED_NEW.sub(" ", part)
+        words = _stems(bare) - _stems("the page pages says say state is are has have a an it its this that you your of to for on in with and or be by as at under")
+        if _bears_it(bare, "", before) if re.search(r"\d|\bunlimited\b", bare, re.I) else len(words) > 1 and any(words <= there for there in every):
             return part.strip(" .;")
     return ""
 
@@ -459,7 +497,7 @@ def corrected(said: Said, old_lines: list[dict], answered: str, on: str, was_wro
     then: the day of the page that held the old lines. What the page said on the day of the answer nobody knows.
     where: the addresses of the pages. Someone whose figure is gone learns that only these were read."""
     note, held = said.result.changed.strip(), f"The page of {then} said:" if then else "Before that, it said:"
-    silent = DROPPED.search(said.result.answer) or DROPPED.search(note) and not numbers(DATE.sub(" ", said.result.answer))  # with a new figure beside it, the old one is out of date
+    silent = LEFT_OUT.search(said.result.answer) or LEFT_OUT.search(note) and not numbers(DATE.sub(" ", said.result.answer))  # with a new figure beside it, the old one is out of date
     old_news = "is no longer borne out by the page" if silent else "is out of date"  # a page that falls silent does not make an answer wrong
     end = [f"{CHECKED} Another page may still give the figure.", f"{LOOK}{' and '.join(where)}"] if silent and where else [CHECKED]
     if part:
@@ -523,7 +561,6 @@ def names_only_past_days(answer: str, today: date) -> bool:
     return bool(days) and all(d and d < today for d in days) and only_when and not numbers(DATE.sub(" ", answer))
 
 
-DROPPED = re.compile(r"\bpages? (?:give|state|list|name|mention)s? no\b|\bpages? (?:no longer|do(?:es)? not(?: any more)?|don't|doesn't) (?:state|give|list|say|mention|name|specify|show)|\bno (?:longer )?stated\b|\bno (?:[\w-]+ ){1,5}(?:is|are) (?:now )?(?:stated|given|listed|mentioned)\b", re.I)
 OUR_WORDS = re.compile(r"\b(?:gone|given|numbered|closest) (?:statement|line)s?\b|\bstatements? \d+\b", re.I)
 NOT_THEIRS = "means nothing to a customer, who has not seen these lists. Say it in plain words"
 SAME_AS_BEFORE = re.compile(r"\bunchanged\b|\b(?:is|are|stays?|remains?) (?:still )?the same\b|\b(?:has|have|did|does|do) not chang", re.I)

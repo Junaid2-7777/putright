@@ -1,0 +1,90 @@
+"""That a page no longer mentions something does not mean that it does not happen. And what the page said before is no news."""
+import asyncio
+
+import pytest
+from test_facts import pages, script  # noqa: F401  (the page of a service and its stand-in models)
+
+from putright.fact_gate import Names, endless_rate, loose
+from putright.facts import CannotSay, state
+from putright.pages import Pages
+
+N = Names(brand=("Svc",), plans=("Free", "Pro"), paid=("Pro",), free="Free", counted=(("pull", "pulls?"), ("project", "projects?")))
+UNLIMITED = "User type: Pro. Pull rate limit per 6 hours: Unlimited."
+FAIR = "Fair use: Excessive data transfer or pull rates can lead to throttling, or additional charges."
+
+
+def refused(answer, *lines, question="What happens?"):
+    return [w for w in loose(answer, list(lines), question, N) if "no statement denies" in w or "turns a statement round" in w]
+
+
+@pytest.mark.parametrize(("answer", "lines"), [
+    ("Pro has an unlimited pull rate, so going over an included amount does not incur an on-demand pull charge.", [UNLIMITED, FAIR]),  # the page had only stopped speaking of the charge
+    ("There are no charges for extra pulls.", [UNLIMITED]),
+    ("You can go over it without a fee.", [UNLIMITED, FAIR]),
+    ("You will not see an error.", ["When you are over the limit, the registry returns a 429 response."]),
+    ("We take no requests to change it.", ["To request a higher limit, fill in the form for limit increases."]),
+    ("Your data is never deleted.", ["Data is kept for 30 days on the Free plan."]),
+])  # fmt: skip
+def test_a_denial_needs_a_line_that_denies_it(answer, lines):
+    assert any("the page no longer states" in why for why in refused(answer, *lines)), "refused, and the agent is told how to word it"
+
+
+@pytest.mark.parametrize(("answer", "line"), [
+    ("Version checks do not count towards the pull limit.", "Version checks do not count towards usage pricing or the pull limit."),
+    ("You can't raise that limit on the Free plan.", "Free plan: this limit is not configurable."),
+    ("You cannot buy it any more.", "Bundled is no longer available for purchase."),
+    ("Unused minutes do not roll over.", "Unused minutes are lost at the end of the month and don't rollover."),
+    ("You don't pay for them.", "Requests to static assets are free and unlimited."),
+    ("Requests to static assets have no cap.", "Requests to static assets are free and unlimited."),
+    ("Without an account you can pull 10 images per hour.", "Pulls without an account: 10 per hour."),
+    ("The page no longer states a charge for extra pulls.", UNLIMITED),
+    ("The pages do not give a storage size.", UNLIMITED),
+    ("If you do not sign in, the limit is lower.", "The limit is lower for users who are not signed in."),
+    ("It allows no more than 3 projects.", "Free: up to 3 projects."),
+    ("The limits start on April 1, not March 1.", "The limits start on April 1."),
+    ("No. Projects are deleted after a week.", "Projects are deleted after 7 days."),
+])  # fmt: skip
+def test_a_true_denial_passes(answer, line):
+    assert not refused(answer, line)
+
+
+@pytest.mark.parametrize(("text", "bad"), [
+    ("Pro has an unlimited pull rate per 6 hours.", True), ("You get unlimited pulls an hour.", True), ("Pulls are unlimited on a monthly basis.", True),
+    ("Pro has no hourly limit.", False), ("Pro has an unlimited pull rate.", False), ("You get unlimited pulls for 9 USD a month.", False), ("Repositories are unlimited, and you get 200 pulls per 6 hours.", False),
+])  # fmt: skip
+def test_what_is_unlimited_has_no_period(text, bad):
+    assert bool(endless_rate(text)) is bad
+
+
+def two_versions(tmp_path, before, now):
+    out = []
+    for day, text in (("2025-05-01", before), ("2025-06-01", now)):
+        (tmp_path / day).mkdir()
+        (tmp_path / day / "limits.md").write_text("# Limits\n\n" + text + "\n", encoding="utf-8")
+        out.append(Pages("Svc", tmp_path, day, N))
+    return out
+
+
+BEFORE = "- Pro: 25,000 pulls per month. Pro has an unlimited pull rate per hour.\n\n- Storage is subject to fair use.\n"
+NOW = "- Pro has an unlimited pull rate per 6 hours.\n\n- Storage is subject to fair use.\n"
+
+
+@pytest.mark.parametrize(("answer", "changed", "why"), [
+    ("Pro has an unlimited pull rate.", "The figure of 25,000 pulls per month is gone.", ""),
+    ("Pro has an unlimited pull rate per 6 hours.", "The figure of 25,000 pulls per month is gone.", "makes no sense"),
+    ("Pro now has an unlimited pull rate.", "The figure of 25,000 pulls per month is gone.", "is called new"),
+    ("Pro has an unlimited pull rate. Storage is now subject to fair use.", "The figure of 25,000 pulls per month is gone.", "is called new"),
+    ("Pro has an unlimited pull rate.", "The figure of 25,000 pulls per month is gone; Pro has an unlimited pull rate, subject to fair use.", "as new"),
+    ("Pro has an unlimited pull rate.", "Storage is now subject to fair use.", "as new"),
+])  # fmt: skip
+def test_what_the_old_page_said_is_no_news(monkeypatch, tmp_path, answer, changed, why):
+    before, now = two_versions(tmp_path, BEFORE, NOW)
+    script(monkeypatch, ("search", {"words": "pull rate storage"}), ("stated", {"answer": answer, "because": [0, 1], "changed": changed}))
+    gone = [{"page": "Limits", "under": "Limits", "text": before.statements()[0].text}]
+    said = asyncio.run(state("How many pulls does Pro include?", now, None, "Pro includes 25,000 pulls per month.", gone, before=before))
+    refusals = " ".join(step["about"] for step in said.steps if not step["ok"])
+    assert why in refusals and bool(why) is bool(refusals), refusals or said.result
+    if why == "as new":
+        assert said.result.changed == "", "the message does without a sentence that was refused twice"
+    elif why:
+        assert isinstance(said.result, CannotSay)
