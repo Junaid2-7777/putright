@@ -4,9 +4,11 @@ import contextlib
 import importlib
 import io
 import json
+import re
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date
+from types import SimpleNamespace
 
 import pytest
 
@@ -14,7 +16,7 @@ from putright import engine, lab
 from putright.calls import Compared, calls, compare
 from putright.engine import Release
 from putright.lab import LabError
-from putright.message import moved
+from putright.message import around, beside, moved, opening, rewritten, topic
 from putright.moves import RELEASE, Move
 from putright.proof import Proof
 from putright.repair import CannotRepair, Outcome, _brief
@@ -287,7 +289,7 @@ def test_code_that_is_known_to_fail_is_not_called_repaired(labs, monkeypatch):
 def test_a_correction_without_calls_reads_as_before():
     move = Move(("lib.old", "Maker"), ("lib.new", "Maker"), RELEASE)
     text = moved("lib", "2", [move], "from lib.new import Maker", "10 July 2024", compared=Compared(0, [], []))
-    assert "I checked that the new imports exist. I did not run the rest of your code." in text and "compared" not in text
+    assert "I checked that the new imports exist on 2. I did not run the code." in text and "compared" not in text
 
 
 IMPORT = "from lib.old import Bent, Chat\n"
@@ -366,3 +368,34 @@ def test_a_broken_call_goes_to_the_agent_with_the_line_that_fails(labs, monkeypa
     assert "Every import of the old answer still works." in prompt and "Calls the new release refuses: `Chat().predict()`" in prompt and "NEW lib.old:Chat()\nmethods: ask" in prompt
     row = asyncio.run(engine.mend(store, store.one("select * from answers"), found_out(store, "gone")[1], release, use_agent=False))
     assert row["reason"] == "The imports still work, and the code does not. 2 refuses: `Chat().predict()` on line 2: `Chat` has no `predict`."
+
+
+def test_a_letter_about_code_is_short_and_has_the_parts_of_every_letter(labs, monkeypatch):
+    """The day, what it was about, sorry, what changed, the code, what was tested and what was not. Under 90 words beside the code."""
+    code = "from lib.old import Bent, Loose, Maker\nm = Maker(1)\nLoose(1).any()\nBent().go()"
+    text = mended(code, labs, monkeypatch)["message"]
+    assert text.startswith('On 10 July 2024 I gave you code') and "It fails on lib 2, and I am sorry." in text
+    for part in ("What changed: th", "- `Maker`: from `lib.old` to `lib.new`", "1 call fits what it accepts. I did not run the code. I could not check `Loose()`, `Loose().any()`, `Bent()` and `Bent().go()`.", "Not on 2? Then keep the code that works."):
+        assert part in text, text
+    assert beside(text) < 90 and not re.search(r"!|\u2014|\bprove", text)
+
+
+@pytest.mark.parametrize("question, says", [
+    ("How do I ask the model?", "How do I ask the model?"), ("## [Bug]: `load_qa` fails\n\nTraceback (most recent call last)", "load_qa fails"), ("", ""), ("```python\nx = 1\n```", ""), ("from lib import a", ""), ("https://a.example/b c d", ""),
+    ('Why does "x" say no "y"', "Why does 'x' say no 'y'"), ("I want to load many documents from a folder and then ask questions about them", "I want to load many documents from a folder..."), ("help", ""), ("Getting error 'KeyError: missing variable' when I run the agent", "Getting error...")])  # fmt: skip
+def test_the_old_answer_is_named_by_what_they_asked(question, says):
+    assert topic(question) == says
+    assert opening("lib", "2", "1 May 2025", False, question) == (f'On 1 May 2025 I gave you code for "{says}". ' if says else "On 1 May 2025 I gave you code. ") + "It fails on lib 2, and I am sorry."
+    assert "later I corrected it" in opening("lib", "2", "1 May 2025", True, question)
+
+
+def test_a_letter_with_many_remarks_stays_short():
+    names = [f"setting_{i}" for i in range(9)]
+    proof = Proof("ran", "2", 9, 2, [], expects=["llm"], files=["a.txt", "b.txt"], not_run=["print('a')", "print('b')", "print('c')"], unverified=["gpt-9"], less=["the tools"], changed=["`k` was 5 and is now 2"])
+    out = SimpleNamespace(proof=proof, result=SimpleNamespace(supply=[], code="asyncio.run(main())"), install=["lib-extra==1.0"], left_out=names)
+    text = rewritten("lib", "2", "`Old` from `lib.agents` works on 1 and no longer on 2. The new code uses `new` from `lib.agents`.", "", "asyncio.run(main())", "1 May 2025", around(out), question="How do I ask the model?")
+    assert "Not carried over: the tools, `setting_0`, `setting_1`, `setting_2` and 6 more." in text and "My test did not reach `print('a')` and 2 more lines." in text
+    assert "It has not run with your data." in text and beside(text) < 150, "every remark at once"
+    assert "notebook" in "\n".join(around(out)) and "notebook" not in text, "a tip is the first thing to go"
+    plain = SimpleNamespace(proof=Proof("ran", "2", 9, 2, []), result=SimpleNamespace(supply=[], code="x"), install=["lib-extra==1.0"], left_out=names[:1])
+    assert beside(rewritten("lib", "2", "`Old` from `lib.agents` works on 1 and no longer on 2. The new code uses `new` from `lib.agents`.", "", "x", "1 May 2025", around(plain), question="How do I ask the model?")) < 90

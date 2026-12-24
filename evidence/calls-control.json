@@ -1,0 +1,188 @@
+{
+ "commit": "c7641c3",
+ "llama-index-2024 0.10.1": {
+  "calls": 509,
+  "not_compared": 81,
+  "refused": {
+   "calls": 23,
+   "different_calls": 15,
+   "any_error": 15,
+   "an_error_about_the_call_itself": 15,
+   "errors": {
+    "TypeError": 11,
+    "AttributeError": 4
+   },
+   "the_error_the_check_named": 14,
+   "others": [
+    [
+     "llama_index.core:ServiceContext ServiceContext",
+     "got an unexpected keyword argument 'embedding_model'",
+     "TypeError: ServiceContext.__init__() missing 6 required positional arguments: 'llm_predictor', 'prompt_helper', 'embed_model', 'transformations', 'llama_logger', and 'callback_manager'"
+    ]
+   ]
+  },
+  "taken": {
+   "calls": 405,
+   "different_calls": 226,
+   "any_error": 156,
+   "an_error_about_the_call_itself": 0,
+   "errors": {
+    "AttributeError": 50,
+    "ValueError": 43,
+    "ValidationError": 28,
+    "TypeError": 24,
+    "FileNotFoundError": 3,
+    "AssertionError": 3,
+    "ImportError": 2,
+    "KeyError": 1,
+    "NoInspectionAvailable": 1,
+    "the lab gave no answer": 1
+   },
+   "about_the_call": []
+  }
+ },
+ "llama-index 0.13.0": {
+  "calls": 4,
+  "not_compared": 0,
+  "refused": {
+   "calls": 0,
+   "different_calls": 0,
+   "any_error": 0,
+   "an_error_about_the_call_itself": 0,
+   "errors": {},
+   "the_error_the_check_named": 0,
+   "others": []
+  },
+  "taken": {
+   "calls": 4,
+   "different_calls": 3,
+   "any_error": 3,
+   "an_error_about_the_call_itself": 0,
+   "errors": {
+    "ValidationError": 3
+   },
+   "about_the_call": []
+  }
+ },
+ "langchain 1.0.0": {
+  "calls": 1144,
+  "not_compared": 230,
+  "refused": {
+   "calls": 94,
+   "different_calls": 75,
+   "any_error": 75,
+   "an_error_about_the_call_itself": 69,
+   "errors": {
+    "TypeError": 44,
+    "AttributeError": 23,
+    "ValidationError": 7,
+    "ImportError": 1
+   },
+   "the_error_the_check_named": 69,
+   "others": [
+    [
+     "langchain_community.llms:GPT4All GPT4All",
+     "got an unexpected keyword argument 'n_ctx'",
+     "ImportError: Could not import gpt4all python package. Please install it with `pip install gpt4all`."
+    ],
+    [
+     "langchain_core.chat_history:BaseChatMessageHistory BaseChatMessageHistory",
+     "got an unexpected keyword argument 'messages'",
+     "TypeError: BaseChatMessageHistory() takes no arguments"
+    ],
+    [
+     "langchain_classic.agents:Agent Agent",
+     "too many positional arguments",
+     "TypeError: Can't instantiate abstract class Agent without an implementation for abstract methods '_get_default_output_parser', 'create_prompt', 'llm_prefix', 'observation_prefix'"
+    ],
+    [
+     "langchain_core.documents:Document Document.from_dict",
+     "'Document' has no 'from_dict'",
+     "AttributeError: from_dict"
+    ],
+    [
+     "langchain_core.prompts:BasePromptTemplate BasePromptTemplate",
+     "takes no arguments by position",
+     "TypeError: Can't instantiate abstract class BasePromptTemplate without an implementation for abstract methods 'format', 'format_prompt'"
+    ],
+    [
+     "langchain_classic.chains.conversational_retrieval.base:BaseConversationalRetrievalChain BaseConversationalRetrievalChain.from_llm",
+     "'BaseConversationalRetrievalChain' has no 'from_llm'",
+     "AttributeError: from_llm"
+    ]
+   ]
+  },
+  "taken": {
+   "calls": 820,
+   "different_calls": 463,
+   "any_error": 394,
+   "an_error_about_the_call_itself": 1,
+   "errors": {
+    "AttributeError": 121,
+    "ValidationError": 81,
+    "ImportError": 78,
+    "ValueError": 46,
+    "TypeError": 38,
+    "ModuleNotFoundError": 18,
+    "PydanticUserError": 5,
+    "RuntimeError": 1,
+    "OutputParserException": 1,
+    "PydanticSchemaGenerationError": 1,
+    "UnboundLocalError": 1,
+    "NoInspectionAvailable": 1,
+    "KeyError": 1,
+    "OpenAIError": 1
+   },
+   "about_the_call": [
+    [
+     "langchain.agents.middleware.types:BaseMessage BaseMessage",
+     "missing type",
+     "ValidationError: 1 validation error for BaseMessage\ntype\n  Field required [type=missing, input_value={'content': <MagicMock id...k id='139642825635120'>}, input_type=dict]\n    For further information "
+    ]
+   ]
+  }
+ },
+ "ragas 0.2.0": {
+  "calls": 12,
+  "not_compared": 0,
+  "refused": {
+   "calls": 7,
+   "different_calls": 6,
+   "any_error": 6,
+   "an_error_about_the_call_itself": 6,
+   "errors": {
+    "TypeError": 5,
+    "AttributeError": 1
+   },
+   "the_error_the_check_named": 6,
+   "others": []
+  },
+  "taken": {
+   "calls": 5,
+   "different_calls": 5,
+   "any_error": 4,
+   "an_error_about_the_call_itself": 0,
+   "errors": {
+    "ValidationError": 2,
+    "ValueError": 1,
+    "NameError": 1
+   },
+   "about_the_call": []
+  }
+ },
+ "together": {
+  "refused": {
+   "calls": 124,
+   "different_calls": 96,
+   "any_error": 96,
+   "an_error_about_the_call_itself": 90,
+   "the_error_the_check_named": 89
+  },
+  "taken": {
+   "calls": 1234,
+   "different_calls": 697,
+   "any_error": 557,
+   "an_error_about_the_call_itself": 1
+  }
+ }
+}

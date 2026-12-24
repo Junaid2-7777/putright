@@ -364,7 +364,7 @@ async def _mend_code(store: Store, answer: dict, detail: dict, release: Release,
                 proven |= {"level": "imports", "level_says": level_says("imports", version, compared.fit, len(compared.unread))}
             else:
                 proven = (await asyncio.to_thread(prove, code, check["setup"], check["check"], after, gone)).dict() | {"setup": check["setup"], "check": check["check"], "added": check.get("added") or []}
-            row |= {"status": "repaired", "code": code, "proof": proven, "message": moved(package, version, found, code, on, answer["check_kind"] == "proof", proven.get("expects"), proven.get("model_calls", 0), left_out, again, compared),
+            row |= {"status": "repaired", "code": code, "proof": proven, "message": moved(package, version, found, code, on, answer["check_kind"] == "proof", proven.get("expects"), proven.get("model_calls", 0), left_out, again, compared, answer["question"]),
                     "steps": [{"step": "look up", "about": f"{m.old[0]}:{m.old[1]} is now {m.new[0]}, {m.found}{' (' + ' '.join(x for x in (m.package, m.package_version) if x) + ')' if m.package else ''}", "ok": True} for m in found]}  # fmt: skip
             if compared and compared.fit:
                 row["steps"].append({"step": "calls", "about": f"{compared.fit} call{'s' if compared.fit > 1 else ''} to the library with what {version} accepts", "ok": True})
@@ -389,7 +389,7 @@ async def _mend_code(store: Store, answer: dict, detail: dict, release: Release,
         else:
             row |= {"method": "agent", "steps": [*row["steps"], *out.steps]}
             if isinstance(out.result, Repaired) and out.proof:
-                row |= {"status": "repaired", "code": out.result.code, "message": rewritten(package, version, out.result.explanation, out.result.lost, out.result.code, on, around(out), out.proof.real_replies, out.proof.model_calls, again),
+                row |= {"status": "repaired", "code": out.result.code, "message": rewritten(package, version, out.result.explanation, out.result.lost, out.result.code, on, around(out), out.proof.real_replies, out.proof.model_calls, again, answer["question"]),
                         "proof": {**out.proof.dict(), "removed": gone, "setup": out.result.setup, "check": out.result.check, "evidence": out.result.evidence, "seconds": out.seconds, "tokens": out.tokens,
                                   "dropped": out.dropped, "added": out.added, "need": out.need and out.need.model_dump(), "review": out.opinion and out.opinion.dict()}}  # fmt: skip
                 if out.opinion and out.opinion.does_the_job == "no":
@@ -398,7 +398,7 @@ async def _mend_code(store: Store, answer: dict, detail: dict, release: Release,
                 row["proof"] = {"need": out.need and out.need.model_dump(), "seconds": out.seconds, "tokens": out.tokens}
                 row["reason"] = out.result.reason + (f" {version} refuses: {'; '.join(fails[:2])}." if fails else "") + (f" What to tell them instead: {out.result.instead}" if getattr(out.result, "instead", "") else "")
                 if out.result.reason not in STOPPED.values():  # it looked and found no way. One that merely stopped waits for another try
-                    row |= {"status": "taken back", "message": withdrawn(package, version, gone, on, again, fails)}
+                    row |= {"status": "taken back", "message": withdrawn(package, version, gone, on, again, fails, answer["question"])}
                     row["proof"] |= {"kind": "imports", "release": version, "imports": [], "taken_back": True}
     elif row["status"] != "repaired" and not row["reason"]:
         missing = [f"{m}:{n}" for (m, n), move in moves.items() if not move]

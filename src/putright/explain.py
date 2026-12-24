@@ -95,17 +95,24 @@ def what_changed(gone: Pairs, code: str, old: str, before: Lab, after: Lab, fail
     except LabError:
         worked = set()
     said = []
-    for since, pairs in ((True, [p for p in gone if p in worked]), (False, [p for p in gone if p not in worked])):
-        for module, names in list(_by_module(pairs).items())[:2]:
-            what = f"{listed(n for n in names if n)} from `{module}`" if any(names) else f"`{module}`"
-            many = len([n for n in names if n]) > 1
-            said.append(f"{what} {'work' if many else 'works'} on {before.version} and no longer on {after.version}." if since else f"{what} {'do' if many else 'does'} not work on {after.version}.")
+    if had := [p for p in gone if p in worked]:
+        said.append(f"{_places(had)} worked on {before.version} and no longer {'do' if len(had) > 1 else 'does'}.")
+    if never := [p for p in gone if p not in worked]:
+        said.append(f"{_places(never)} {'do' if len(never) > 1 else 'does'} not work on {after.version}.")
     said += refusals(list(fails), after.version)
-    new = [p for p in imports(code, after.roots) if p not in set(answer_imports(old, after.roots)) and p[1]]
-    if new:
-        places = [f"{listed(names)} from `{module}`" for module, names in list(_by_module(new).items())[:2]]
-        said.append(f"{'The new' if gone or fails else 'This'} code uses {' and '.join(places)}.")
+    new = [name for module, name in imports(code, after.roots) if name and (module, name) not in set(answer_imports(old, after.roots))]
+    if new:  # from where is in the code, a few lines below
+        said.append(f"{'The new' if gone or fails else 'This'} code uses {listed(new)}.")
     return " ".join(said)
+
+
+def _places(pairs: Pairs, most: int = 2) -> str:
+    """`A` and `B` from `lib.agents`, `C` from `lib.chains` and 3 more."""
+    groups = list(_by_module(pairs).items())
+    parts = [f"{listed(n for n in names if n)} from `{module}`" if any(names) else f"`{module}`" for module, names in groups[:most]]
+    if more := sum(len(names) for _, names in groups[most:]):
+        parts.append(f"{more} more")
+    return " and ".join([", ".join(parts[:-1]), parts[-1]]) if len(parts) > 1 else parts[0]
 
 
 def stands_on(code: str, old: str, after: Lab, most: int = 4) -> list[str]:

@@ -66,10 +66,12 @@ WAS = "```python\nfrom lib.agents import AgentExecutor, create_tools_agent\nAgen
 
 
 def test_what_changed_is_said_from_what_the_lab_tried():
-    assert what_changed(GONE, CODE, WAS, OLD, NEW) == "`AgentExecutor` and `create_tools_agent` from `lib.agents` work on 0.3 and no longer on 1.0. The new code uses `create_agent` from `lib.agents`."
+    assert what_changed(GONE, CODE, WAS, OLD, NEW) == "`AgentExecutor` and `create_tools_agent` from `lib.agents` worked on 0.3 and no longer do. The new code uses `create_agent`."
     never = Lab("0.3", [])
     assert what_changed(GONE[:1], CODE, WAS, never, NEW).startswith("`AgentExecutor` from `lib.agents` does not work on 1.0."), "it is not blamed on the release if it did not work before either"
-    assert what_changed([("lib.old", "")], CODE, WAS, Lab("0.3", []), NEW).startswith("`lib.old` works on 0.3")
+    assert what_changed([("lib.old", "")], CODE, WAS, Lab("0.3", []), NEW).startswith("`lib.old` worked on 0.3 and no longer does.")
+    many = [("lib.a", "A"), ("lib.b", "B"), ("lib.c", "C"), ("lib.d", "D")]
+    assert "`A` from `lib.a`, `B` from `lib.b` and 2 more" in what_changed(many, CODE, WAS, Lab("0.3", []), NEW)
     assert stands_on(CODE, WAS, NEW) == ["lib.agents:create_agent(model, tools, *, system_prompt=None)"]
 
 
@@ -77,7 +79,7 @@ def test_the_gate_writes_the_explanation_itself():
     case = repair.Case("How do I give an agent a tool?", WAS, GONE, OLD, NEW, proof=Proof("ran", "1.0", 3, 1, []), read=[READ], reminded=True)
     out = repair.Repaired(code=CODE, check="assert reply", evidence=[], explanation="AgentExecutor was removed because it was slow. Pass your instructions as `system_prompt`.", lost="You can no longer use MagicTools.")
     repair.read_the_words(case, out)
-    assert out.explanation == "`AgentExecutor` and `create_tools_agent` from `lib.agents` work on 0.3 and no longer on 1.0. The new code uses `create_agent` from `lib.agents`. Pass your instructions as `system_prompt`."
+    assert out.explanation == "`AgentExecutor` and `create_tools_agent` from `lib.agents` worked on 0.3 and no longer do. The new code uses `create_agent`. Pass your instructions as `system_prompt`."
     assert out.lost == "" and len(case.proof.not_sent) == 2 and "MagicTools" in case.proof.not_sent[1]
     assert case.proof.stands_on and "because" not in rewritten("lib", "1.0", out.explanation, out.lost, CODE, "1 May 2025")
 
@@ -109,4 +111,4 @@ def test_an_answer_keeps_the_sentences_that_can_be_checked():
     assert out.explanation == "Pass them as `system_prompt`." and SimpleNamespace(**case.proof.dict()).not_sent
     out.explanation = "This is the best way."
     repair.read_the_words(case, out)
-    assert out.explanation == "This code uses `create_agent` from `lib.agents`."
+    assert out.explanation == "This code uses `create_agent`."

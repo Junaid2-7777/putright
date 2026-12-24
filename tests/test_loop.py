@@ -65,7 +65,7 @@ def test_a_moved_import_is_repaired_without_a_model(world, monkeypatch):
     row = asyncio.run(engine.mend(store, store.one("select * from answers where id='broke'"), {"gone": [OLD]}, release))
     assert (row["status"], row["method"], row["action"]) == ("repaired", "lookup", "tell")
     assert row["code"] == "from lib.core.new import Old\nx = Old()" and row["code"] in row["message"]
-    assert "I did not run the rest of your code" in row["message"]
+    assert "I did not run the code" in row["message"]
     assert store.inbox("broke") == [], "nothing is sent before a person approves"
 
 
