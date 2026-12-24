@@ -6,6 +6,7 @@
 .desk #under{margin:0}
 .state #recorded{flex-basis:100%;display:block}
 .state:has(#again:not([hidden])) #recorded{flex:1 1 60%}
+.state #again .link{margin-block:-12px}  /* its room to press reaches over the lines around it, so nothing below moves when it appears */
 .state .link{min-height:0;padding:4px 0;font-size:15.5px}
 .notice{padding:9px 0;border-top:1px solid var(--line);font-size:16px}
 .notice .link{min-height:0;padding:4px 0;font-weight:700}
@@ -163,6 +164,7 @@ kbd{font:inherit;font-weight:700;color:var(--ink)}
   .days b::after{content:attr(data-short);font-size:14.5px;line-height:1.25}
   .days button:hover b{text-decoration:none}
   .state #recorded,.state:has(#again:not([hidden])) #recorded{flex:1 1 100%}
+  .state #again .link{margin-block:0}
   .days span{display:none}
   .days button[aria-pressed=true] span{display:block;position:absolute;left:0;right:0;bottom:8px;font-size:15px}
   .pair blockquote+blockquote{padding:12px 0 0;border-left:0;border-top:1px solid var(--line)}
