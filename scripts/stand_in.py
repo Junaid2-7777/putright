@@ -100,6 +100,10 @@ def _first(tools: dict[str, dict], told: str) -> tuple[str, dict]:
     if {"supported", "answers_it"} <= set(fields):  # the second model
         objects = _chance("second", told) < 0.1
         return name, {"supported": not objects, "problem": "Played: a condition is missing." if objects else "", "contradiction": "", "answers_it": True}
+    if "correct_it" in fields:  # the plain request of measure_baseline.py, which gets the whole page
+        old = re.search(r"<old_answer.*?>\n(.*?)\n</old_answer>", told, re.S)
+        best, luck = _best([("", line) for line in told.partition("<pages_today")[2].splitlines()], old[1] if old else ""), _chance("plain", told[:4000])
+        return name, {"correct_it": luck < 0.5, "new_answer": best[1] if best and luck < 0.4 else "", "a_person_should_look": luck > 0.9}
     return name, _filled(shape, shape.get("$defs", {}))
 
 
@@ -117,3 +121,10 @@ def _filled(shape: dict, known: dict) -> object:
     if kind == "array":
         return [_filled(shape["items"], known)] * shape.get("minItems", 0)
     return {"string": "Played.", "boolean": True, "integer": 1, "number": 1.0}.get(kind)
+
+
+if __name__ == "__main__":  # python scripts/stand_in.py serve ...: the program itself, with a played provider
+    from putright.cli import main
+
+    play()
+    main()
