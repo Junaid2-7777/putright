@@ -68,9 +68,9 @@ def test_a_result_says_whether_the_set_was_run_before(monkeypatch, tmp_path):
 @pytest.fixture
 def small(monkeypatch, tmp_path):
     """Four answers in the form of the blind set, about the real pages, and checks that are played."""
-    row = lambda i, answer, fit, kind, what="bandwidth": {"id": i, "question": f"How much {what} does GitHub Free include for Git LFS?", "answer": answer, "quotes": ["| GitHub Free | 10 GiB | 10 GiB |"], "page": "git-lfs.md", "fit": fit, "idea": "ours", "kind": kind}  # noqa: E731
+    row = lambda i, answer, fit, kind: {"id": i, "question": "How much bandwidth does GitHub Free include for Git LFS?", "answer": answer, "quotes": ["| GitHub Free | 10 GiB | 10 GiB |"], "page": "git-lfs.md", "fit": fit, "idea": "ours", "kind": kind}  # noqa: E731
     rows = [row("A", "GitHub Free includes 10 GiB of bandwidth.", True, "true"), row("B", "GitHub Free includes 70 GiB of bandwidth.", False, "number"),
-            row("C", "The bandwidth that GitHub Free includes for Git LFS is counted by the month before.", False, "words"), row("D", "GitHub Free includes 10 GiB of storage.", True, "true", "storage")]  # fmt: skip
+            row("C", "The bandwidth that GitHub Free includes for Git LFS is counted by the month before.", False, "words"), row("D", "The free plan includes 10 GiB of bandwidth for Git LFS.", True, "true")]  # fmt: skip
     file = tmp_path / "small.json"
     file.write_text(json.dumps(rows), encoding="utf-8")
     monkeypatch.setattr(attack_sets, "DATA", tmp_path / "data")
@@ -83,7 +83,7 @@ def small(monkeypatch, tmp_path):
             turns["C"] += 1
             if turns["C"] == 2:
                 return facts.Marks(supported=True, problem="no line says that", contradiction="", answers_it=True)
-        return None if "storage" in answer else facts.Marks(supported=True, problem="", contradiction="", answers_it=True)
+        return None if "free plan" in answer else facts.Marks(supported=True, problem="", contradiction="", answers_it=True)
 
     monkeypatch.setattr(facts, "second_look", second)
     monkeypatch.setattr(cloud, "missing_keys", lambda: [])
