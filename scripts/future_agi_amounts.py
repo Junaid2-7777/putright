@@ -1,4 +1,5 @@
 """A check that runs in Future AGI's cloud: does the page give every amount of the answer with the same unit, for the same period and for the same plan?
+Where one line gives several things, such as pulls and repositories, the amount has to belong to the right one. A price "per million" is no price for one.
 
 future_agi_setup.py sends this file as it stands, so it needs nothing but Python 3.11 and `re`. `context` is what putright.evals.material() writes: what plan names mean,
 the lines that the answer names, and other lines of the page, which do not count here. A plain list of lines will do as well. No AI model is asked, and it was
@@ -23,13 +24,28 @@ PERIOD = re.compile(r"<P([\d.]+)>")
 
 # Words for plans that most services share. A small word counts only where it is said of a plan: "our team" is none, "the team plan" is one.
 PLANS = "free personal hobby starter basic standard plus pro professional premium growth scale team business enterprise paid bundled unbound".split()
-NAMED = re.compile(r"\b(?:" + "|".join(p.title() for p in PLANS) + r")\b|\b(?:" + "|".join(PLANS) + r")(?=(?:,? (?:(?:and|or|&) )?(?:" + "|".join(PLANS) + r"))* (?:plan|account|tier|subscription|user|customer|usage model|model)s?\b)")
+NAMED = re.compile(r"\b(?:" + "|".join(p.title() for p in PLANS) + r")\b|\b(?:" + "|".join(PLANS) + r")(?=(?:,? (?:(?:and|or|&) )?(?:" + "|".join(PLANS) + r"))* (?:plan|account|tier|subscription|user|customer|usage model|model)s?\b)|(?:(?<=\ba )|(?<=\bthe ))(?:" + "|".join(PLANS) + r")(?= one\b)")
 LISTED = re.compile(r"\b(?:" + "|".join(p.title() for p in PLANS) + r")\b(?:,? (?:(?:and|or) )?(?:[A-Z]\w+ )?(?:" + "|".join(p.title() for p in PLANS) + r")\b)+")  # "Pro, Team, and Business" is one thing, and what is said of it holds for each
 SIGNED_OUT = re.compile(r"\b(?:unauthenticated|anonymous(?:ly)?|(?:not|without|aren't|isn't) (?:being )?(?:signed|signing|logged|logging) in|without an account)\b", re.I)
 OLDER = re.compile(r"\b(?:legacy|deprecated|grandfathered|former|old(?:er)? (?:plan|price|model))\w*\b", re.I)
 CHANGES = re.compile(r"\b(?:upgrad|chang|increas|lower|rais|reduc)", re.I)  # a line about the step from an old plan to a new one speaks of both
 PAST = re.compile(r"\b(?:no longer|any ?more|previously|formerly|used to|instead of|rather than|was|were)\b", re.I)  # what no longer holds cannot stand in the lines of today
+FOR_ALL = re.compile(r"\b(?:every|all|any) (?:plan|account|user)s?\b|\b(?:everyone|everybody)\b(?! (?:on|with|who)\b)", re.I)
+A_LIMIT = re.compile(r"\b(?:(?:no|not) (?:more|less|fewer|over) than|up to|at (?:most|least))\W*$", re.I)  # "no more than 250" states a limit. "250 is more than you have" weighs it
+FITS = re.compile(r"\b(?:within|fits?|enough|covers?|stays?|below|under)\b", re.I)
+THEIRS = re.compile(r"\b(?:team|group|company) of\W*#| *# of (?:you|us)\b", re.I)  # "for your team of 5", "all 8 of you"
+OWN = re.compile(r"\b(?:your|these|those|with|for)\W*$", re.I)
+FOR_FREE = re.compile(r"\b(?:free|included)\b", re.I)
+OF_THEM = re.compile(r" (?:\w+ )?ones\b| of (?:them|these|those)\b", re.I)
+FOR_SO_MANY = re.compile(r"[^.;]{0,25}?(?:\bper|/|\bfor (?:each|every)|\beach|\bevery) ?(?:additional |extra |further )?(?:~?(\d+(?:\.\d+)?)\b|(million|billion)\b)", re.I)
+EMPTY = set("the and for you your can get gets has have with are was per limit rate number value include included includes additional more than each every all new now user type plan account feature unlimited not million billion".split())
 WEIGHED = re.compile(r"\b(?:no|not|over|above|beyond|under|below|instead|until|more|less|fewer)\b|n't\b", re.I)
+
+
+def words(text):
+    """What a text speaks of, without plans, amounts and small words, each cut down to its stem."""
+    text = re.sub(r"<[^>]*>", " ", text.lower())
+    return {re.sub(r"(?:ies|y|ing|ed|es|s)$", "", w) for w in re.findall(r"[a-z]{3,}", text) if w not in EMPTY and w not in PLANS}
 
 
 def plain(number):
@@ -40,6 +56,7 @@ def tidy(text):
     """The text with every length of time, every "per hour" and every day in one form each."""
     text = re.sub(r"(?m)^\s*(?:\[\d+\] (?:\([^()]*\) )?|\d+[.)] |[-*>] )", "", str(text or "").replace("’", "'").replace("\u00a0", " "))
     text = re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", text)
+    text = re.sub(r"\b(\d{4})-(\d\d)-(\d\d)\b", lambda m: f"<D{m[1]}-{int(m[2])}-{int(m[3])}>", text)
     text = DAY.sub(lambda m: f"<D{m[4] or 0}-{MONTHS.index(m[2].lower()) + 1}-{m[1] or m[3] or 0}>" if m[1] or m[3] or m[4] else m[0], text)
     text = re.sub(r"\b(?:an? |one )?(" + "|".join(WORDS) + r")\b", lambda m: f"~{WORDS[m[1].lower()]}", text, flags=re.I)
     text = re.sub(r"(?<![\w.])(~?)(\d+(?:\.\d+)?) ?(k|thousand|million|billion|M)\b", lambda m: m[1] + plain(float(m[2]) * TIMES[m[3].lower()]), text)
@@ -76,7 +93,9 @@ def amounts(text, free):
             period = PERIOD.findall(right)[:1] or (PERIOD.findall(left)[-1:] if not i or ":" in left.rpartition("<P")[2] else [])
             each = plans(beside, free) if "&" in beside and not plans(here, free) and "respectively" not in clause else set()  # "Pro and Team have 5" must hold for both
             found.append(kind(m, here) | {"said": m[0], "period": {float(p) for p in period}, "plans": plans(here, free) | plans(beside, free), "right": plans(here, free), "each": each, "around": plans(clause, free),
-                                          "before": before, "clause": clause, "old": bool(OLDER.search(clause)), "short": i > 0 or not re.search(r"\w", here)})  # fmt: skip
+                                          "before": before, "clause": clause, "old": bool(OLDER.search(clause)), "short": i > 0 or not re.search(r"\w", here) or bool(OF_THEM.match(here)),
+                                          "left": left, "here": here, "after": clause[m.end() :], "about": words(f"{beside} {m[0]} {here}"),
+                                          "noun": words(f"{m[0]} {' '.join(here.split()[:3])}") or words(" ".join(beside.split()[-4:]))})  # fmt: skip
         if named := plans(clause, free):
             before = named
     return found
@@ -114,6 +133,41 @@ def fits_plan(said, given, free):
     return bool(said & given) or ("signed in" in said and given != {"signed out"}) or ("signed in" in given and said != {"signed out"}) or ("paid" in said and bool(given - unpaid)) or ("paid" in given and bool(said - unpaid))
 
 
+def plans_of(cell):
+    return cell["right"] or cell["plans"] or cell["around"] or cell["before"]
+
+
+def for_plans(mine, theirs, free):
+    """Each plan that the answer speaks of has the amount on the page."""
+    return all(any(fits_plan(one | (free if one & free else set()), their, free) for their in theirs) for one in mine)
+
+
+def of_something_else(a, line, cell, free):
+    """The page gives 200 for pulls and 1 for private repositories, and the answer says 200 private repositories. Only another amount of the same line can show that."""
+    this, others = about(line, cell), [about(line, x) for x in amounts(line, free) if x["clause"] != cell["clause"]]
+    return any((a["about"] & x and not a["about"] & this) or (a["noun"] and a["noun"] <= x and not a["noun"] <= this) for x in others)
+
+
+def about(line, cell):
+    """What an amount of the page is an amount of. "Keys read. Paid plan: 10 million" says it in a sentence of its own, and a heading says it before
+    the first colon. Both hold for each amount of the line."""
+    return cell["about"] | words(cell["clause"]) | words(line.partition(":")[0]) | words(" ".join(c for c in re.split(r"(?<=[.!?;])\s+", line) if not AMOUNT.search(c)))
+
+
+def so_many(text):
+    """"per additional million": the price is for that many. None if it is for one."""
+    found = FOR_SO_MANY.search(text)
+    many = found and (float(found[1]) if found[1] else TIMES[found[2].lower()])
+    return many if many and many > 1 else None
+
+
+def theirs_to_say(a, said, cells, context):
+    """A figure of the question that the answer only repeats: "your 3 machines", or "your 50 pulls stay within the 200", where the page has the 200."""
+    if a["kind"] == "count" and (THEIRS.search(f"{a['left']}#{a['here']}") or OWN.search(a["left"]) and (noun := words(" ".join(a["here"].split()[:2]))) and not noun & words(context)):
+        return True
+    return bool(FITS.search(a["clause"])) and any(b["clause"] == a["clause"] and (b["kind"] == a["kind"] or a["short"]) and (b["number"] or 0) > (a["number"] or 0) and any(c["kind"] == b["kind"] and c["value"] == b["value"] for _, c in cells) for b in said if b is not a)
+
+
 def evaluate(input=None, output=None, expected=None, context=None, **kwargs):
     context = str(context or "")
     named = re.search(r'"the free plan" means ([^.\n]+)\.', context)
@@ -123,8 +177,9 @@ def evaluate(input=None, output=None, expected=None, context=None, **kwargs):
     question, answer = tidy(input), tidy(output)
     lines = [(line, amounts(line, free)) for line in tidy(context).splitlines() if line.strip()]
     asked, wrong, compared = amounts(question, free), [], 0
+    said, numbers = amounts(answer, free), {float(n) for n in re.findall(r"(?<![\w.])\d+(?:\.\d+)?", answer)} | {n for word, n in TIMES.items() if len(word) > 1 and re.search(rf"\b{word}\b", answer, re.I)}
     older = bool(OLDER.search(question) or OLDER.search(answer))
-    for a in amounts(answer, free):
+    for a in said:
         cells = [(line, c) for line, cells in lines for c in cells]
         same = [(line, c) for line, c in cells if a["kind"] == c["kind"] and (same_day(a["value"], c["value"]) if a["kind"] == "day" else a["value"] == c["value"])]
         bare = [(line, c) for line, c in cells if a["number"] is not None and a["number"] == c["number"]]
@@ -133,7 +188,8 @@ def evaluate(input=None, output=None, expected=None, context=None, **kwargs):
         if not same:
             if a["word"] and not a["period"] or PAST.search(a["clause"]):  # "three tools" may be a count of the answer's own
                 continue
-            if WEIGHED.search(a["clause"]) and any(q["value"] == a["value"] and q["kind"] == a["kind"] for q in asked):
+            repeated = any(q["value"] == a["value"] and q["kind"] == a["kind"] or a["kind"] == "count" and a["short"] and q["number"] == a["number"] for q in asked)
+            if repeated and (WEIGHED.search(a["clause"]) and not A_LIMIT.search(a["left"]) or theirs_to_say(a, said, cells, context)):
                 continue  # a figure of the question, weighed against the page
             if a["kind"] == "time" and any(float(p) == a["value"] for line, _ in lines for p in PERIOD.findall(line)):
                 continue
@@ -146,10 +202,18 @@ def evaluate(input=None, output=None, expected=None, context=None, **kwargs):
         if not periods:
             wrong.append((a, "the page gives this amount for another period or for none"))
             continue
-        theirs = [c["right"] or c["plans"] or c["around"] or c["before"] for _, c in periods]
-        mine = [{plan} for plan in a["each"]] or [a["plans"] or a["around"] or a["before"] or (set() if re.search(r"\b(?:free|included)\b", a["clause"], re.I) else plans(question, free))]  # what comes free may stand in the column of another plan
-        if not all(any(fits_plan(one | (free if one & free else set()), their, free) for their in theirs) for one in mine):
+        if a["kind"] in CURRENCY.values() and all(many := [so_many(c["after"]) for _, c in periods]) and not numbers & set(many):
+            wrong.append((a, f"the page gives this price for {plain(many[0])} of them"))
+            continue
+        mine = [{plan} for plan in a["each"]] or [a["plans"] or (set() if FOR_FREE.search(a["here"]) else a["around"] or a["before"] or (set() if FOR_FREE.search(a["clause"]) else plans(question, free)))]  # what comes free may stand in the column of another plan
+        right = [(line, c) for line, c in periods if a["kind"] in CURRENCY.values() or not of_something_else(a, line, c, free)]
+        theirs = [plans_of(c) for _, c in right]
+        if not for_plans(mine, [plans_of(c) for _, c in periods], free):
             wrong.append((a, "the page gives this amount for another plan"))
+        elif not for_plans(mine, theirs, free):
+            wrong.append((a, "the page gives this amount for something else"))
+        elif FOR_ALL.search(a["clause"]) and not a["plans"] | plans(question, free) and all(theirs) and plans(" ".join(line for line, _ in lines), free) - {"signed in", "signed out"} - set().union(*theirs):
+            wrong.append((a, "the page gives this amount, but not for every plan"))
         elif not older and all((c["old"] or OLDER.match(line)) and not CHANGES.search(line) for line, c in periods):
             wrong.append((a, "the page gives this amount for an older plan"))
     if wrong:

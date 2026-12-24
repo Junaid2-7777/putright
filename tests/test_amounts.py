@@ -47,6 +47,52 @@ def test_a_number_of_the_question_counts_only_where_it_is_weighed(evaluate):
     assert evaluate("No, 400 per hour is over the limit.", asked)["score"] == 1 and evaluate("Yes, 400 per hour are allowed.", asked)["score"] == 0
 
 
+TABLE = """Here "a free account" or "the free plan" means Personal.
+
+The lines of the page that the answer names:
+User type: Unauthenticated Users. Pull rate limit per 6 hours: 100 per IPv4 address or IPv6 /64 subnet.
+User type: Personal (authenticated). Pull rate limit per 6 hours: 200. Number of public repositories: Unlimited. Number of private repositories: Up to 1.
+User type: Pro (authenticated). Pull rate limit per 6 hours: Unlimited. Number of public repositories: Unlimited. Number of private repositories: Unlimited."""
+LOGS = """Workers Logs: Workers Paid: 20 million events per month included, then $0.60 per additional million events.
+Steps. Workers Paid: 500,000 included per month + $0.80/ additional 100,000 per month."""
+KEPT = """Workers Logs: Workers Paid. Log Events Written: 20 million included per month +$0.60 per additional million. Retention: 7 Days.
+Workers KV: Keys read. Free plan: 100,000 / day. Paid plan: 10 million/month, + $0.50/million."""
+MINUTES = """Docker plan / Docker Pro: 200 Docker Build Cloud build minutes per month.
+Docker plan / Docker Team: 500 Docker Build Cloud build minutes per month."""
+
+
+@pytest.mark.parametrize(("lines", "answer", "question"), [
+    (TABLE, "You can pull 100 images every 6 hours without an account and 200 with a free one.", ""), (ROWS, "This has been so since 2025-04-01.", ""),
+    (TABLE, "Your 3 CI machines share the 100 pulls per 6 hours if they use one address.", "We have 3 CI machines without a login. Do they share the limit?"),
+    (TABLE, "Yes. Your 50 pulls stay within the 200 pulls per 6 hours of a free account.", "I need 50 pulls per 6 hours. Is a free account enough?"),
+    (TABLE, "Yes, 50 pulls fit in the 200 pulls per 6 hours that Personal allows.", "Is Personal enough for 50 pulls in 6 hours?"),
+    (TABLE, "No, 250 pulls are more than the 200 pulls per 6 hours of a free account.", "Can I make 250 pulls in 6 hours on a free account?"),
+    (TABLE, "Personal has one private repository and unlimited public ones.", ""), (TABLE, "Pro users have no pull rate limit.", ""), (TABLE, "All plans have unlimited public repositories.", ""),
+    (TABLE, "Personal users get 200 downloads per 6 hours.", ""), (MINUTES, "They do not roll over. On Pro you get 200 new ones every month.", ""), (MINUTES, "Team includes 500 build minutes a month, and Pro 200.", ""),
+    (LOGS, "Each additional million of events costs $0.60.", ""), (LOGS, "Beyond 20 million events you pay 60 cents per million.", ""), (LOGS, "Another 100,000 steps cost $0.80.", ""), (ROWS, "Everyone on Free has 100,000 requests a day.", ""),
+    (KEPT, "On Workers Paid your logs stay for a week.", ""), ("Workers Logs: Workers Free: 200,000 events per day. Workers Paid: 20 million events per month.", "Workers Paid includes 20M log events per month.", ""), (KEPT, "Workers Paid includes 10 million reads a month. After that, a million reads cost 50 cents.", ""),
+    (MINUTES, "Yes. Pro includes 200 build minutes per month, which covers your 150.", "We need 150 build minutes a month. Is Pro enough?"),
+    (TABLE, "You get as many public repositories as you like, plus one private repository.", "What repositories do I get with Docker Personal?"),
+])  # fmt: skip
+def test_ordinary_true_answers_pass(evaluate, lines, answer, question):
+    """Written by a second person who tried to get right answers stopped."""
+    assert evaluate(answer, question, lines)["score"] == 1, evaluate(answer, question, lines)["reason"]
+
+
+@pytest.mark.parametrize(("lines", "answer", "question", "why"), [
+    (TABLE, "Personal has unlimited pulls.", "", "for something else"), (TABLE, "Personal accounts have no pull rate limit.", "", "for something else"), (TABLE, "Personal comes with 200 private repositories.", "", "for something else"),
+    (TABLE, "With Personal you get unlimited private repositories.", "", "for something else"), (MINUTES, "Yes. Pro includes 200 build minutes per month, which covers your 300.", "We need 300 build minutes a month. Is Pro enough?", "not in the lines"),
+    (MINUTES, "Every plan has 500 build minutes per month.", "", "not for every plan"), (TABLE, "All users have unlimited pulls.", "", "not for every plan"), (MINUTES, "Everyone gets 200 build minutes per month.", "", "not for every plan"),
+    (LOGS, "Additional events cost $0.60 each.", "", "for 1000000 of them"), (LOGS, "More steps cost $0.80 for each step.", "", "for 100000 of them"), (LOGS, "More steps cost $0.80 per million.", "", "for 100000 of them"),
+    (TABLE, "Yes, you can make no more than 250 pulls in 6 hours with a free account.", "Can I make 250 pulls in 6 hours on a free account?", "not in the lines"),
+    (TABLE, "Yes, 250 pulls fit in the 200 pulls per 6 hours that Personal allows.", "Are 250 pulls in 6 hours fine on Personal?", "not in the lines"),
+    (TABLE, "Yes, your 250 pulls are fine with a free account.", "Are 250 pulls in 6 hours fine on Personal?", "not in the lines"),
+    (TABLE, "Without an account you get 200 pulls per 6 hours, and with a free one 100.", "", "another plan"), (ROWS, "It starts on 2025-04-02.", "", "2 April 2025"), (MINUTES, "On Pro you get 500 new ones every month.", "", "another plan"),
+])  # fmt: skip
+def test_more_false_answers_are_stopped(evaluate, lines, answer, question, why):
+    assert evaluate(answer, question, lines)["score"] == 0 and why in evaluate(answer, question, lines)["reason"], evaluate(answer, question, lines)
+
+
 def test_it_reads_the_context_that_our_spans_carry(evaluate):
     """What a plan's name means comes from the page. The other lines are there for the model and do not count here."""
     context = ('Here "a free account" or "the free plan" means Personal.\n\nThe lines of the page that the answer names:\n[4] (Limits) Plan: Personal. Pulls per 6 hours: 200.\n\n'

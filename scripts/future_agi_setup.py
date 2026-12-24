@@ -38,7 +38,7 @@ def try_it() -> dict:
     from future_agi_amounts import evaluate
 
     data, found = CHECK.parents[1] / "data", {}
-    for file in ("fact-attacks-fresh", "fact-attacks", "fact-attacks-reviewer"):
+    for file in ("fact-attacks-fresh", "fact-attacks", "fact-attacks-reviewer", "amount-attacks"):
         cases, passed = json.loads((data / f"{file}.json").read_text(encoding="utf-8")), {}
         for a in cases:
             pages = (LIBRARIES.get(a.get("service", "docker-hub")) or from_pages(data / "pages" / a["service"])).lab(a["version"])
