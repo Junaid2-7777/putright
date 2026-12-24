@@ -434,7 +434,7 @@ class _Cutter:
         names = []
         for cell in cells:
             price = MONEY.search(cell)
-            before, behind = (cell[: price.start()].strip(" (:"), cell[price.end() :].strip()) if price else ("", "")
+            before, behind = (cell[: price.start()].strip(" (:;"), cell[price.end() :].strip()) if price else ("", "")
             if price and re.search(r"[a-zA-Z]", before) and kind_of(cell) != "price" and (not behind or QUALIFIES.match(behind) or cell[price.start() - 1] == "("):
                 self.out.append(Statement(self.title, self.under(), f"{before}: {cell[price.start() :].strip(' ()')}"))
                 cell = before

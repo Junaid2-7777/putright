@@ -316,6 +316,7 @@ class _Shape:
                     whole, next_one = last.strip(), value.strip()
                     two = closed and opened and re.search(r"[a-z\d+%)]$", whole) and re.match(rf"[A-Z{SIGNS}]", next_one)
                     two = two or closed and opened and (re.search(r"[a-z)]{2}$", whole) and next_one[:1].isdigit() or MONEY.fullmatch(whole) and re.match(r"\d.* ", next_one))  # "Seats" "3" and "$5" "1 site"
+                    two = two or closed and opened and len(whole.split()) > 2 and len(next_one.split()) > 1 and re.search(r"\w$", whole) and next_one[0].isalpha()  # "8 GB per project included" "then $0.125 per GB"
                     amount = closed and (MONEY.fullmatch(whole) or kind_of(whole) == "count" and not whole.isdigit())
                     counted = closed and opened and re.search(r"\d$", whole) and re.match(r"(?:[a-z]{3}|[KMGT]i?B\b)", next_one)  # "10" "users", and not "1" "st"
                     if two or counted or opened and BADGE.match(next_one) or amount and re.match(r"[a-z]{2}|an? ", next_one):
