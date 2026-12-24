@@ -234,7 +234,7 @@ def test_the_customer_reads_the_correction_and_can_say_that_it_is_not_right():
 
 def test_an_objection_goes_to_the_repair_and_not_to_the_delivery():
     then = "(() => { const form = $('thread').querySelector('form'); form.querySelector('textarea').value = 'It still stops.'; return form.onsubmit({preventDefault() {}}) })()"
-    assert reader([correction()], then=then)["sent"] == [["/api/object/7", '{"note":"It still stops."}']]
+    assert reader([correction()], then=then)["sent"] == [["/api/object/7", {"note": "It still stops."}]]
 
 
 def test_our_words_and_those_of_the_person_are_kept_apart():

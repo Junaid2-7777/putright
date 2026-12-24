@@ -12,7 +12,7 @@ def marked(before, after, lines=""):
     """What is struck in the old answer, and what is new in the correction."""
     words = "box.querySelectorAll('{}').map(n => n.textContent)"
     then = f"(() => {{ const out = []; let box = struck({json.dumps(before)}, {json.dumps(after)}, {json.dumps(lines)}); out.push({words.format('del')}, box.textContent); box = written({json.dumps(after)}, {json.dumps(before)}); out.push({words.format('ins')}, box.textContent); return out }})()"
-    struck, old, new, now = read("closed.html", {}, then)["value"]
+    struck, old, new, now = read("missing.html", {}, then)["value"]
     assert old == before and now == after, "a mark may never change a word"
     return struck, new
 

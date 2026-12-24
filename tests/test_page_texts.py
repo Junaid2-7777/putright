@@ -24,13 +24,14 @@ NAV = "<nav>" + "".join(f'<a href="{to}"></a>' for to in ("/", "/watch", "/desk"
 
 
 def read(name, replies, then="", search="", more=(), path="/"):
-    """{id: what can be read there}, what `then` gave, and what was sent."""
-    html = (PAGES / name).read_text(encoding="utf-8").replace("<!--top-->", NAV)
-    scripts = [(PAGES / script).read_text(encoding="utf-8") for script in ("common.js", *more)] + [*re.findall(r"(?s)<script>(.*?)</script>", html)]
+    """{id: what can be read there}, and what `then` gave. The scripts run in the order of the page, and `more` stands behind common.js as in the recording."""
+    html, scripts = (PAGES / name).read_text(encoding="utf-8").replace("<!--top-->", NAV), []
+    for file, text in re.findall(r'(?s)<script(?: src="/pages/([\w.]+)")?>(.*?)</script>', html):
+        scripts += [(PAGES / script).read_text(encoding="utf-8") for script in ((file, *more) if file == "common.js" else (file,))] if file else [text]
     found = subprocess.run(["node", str(HERE / "browser.js")], input=json.dumps({"html": html, "scripts": scripts, "replies": replies, "then": then, "search": search, "path": path}), capture_output=True, text=True, encoding="utf-8")
     assert found.returncode == 0 and not found.stderr, found.stderr[-1500:]
     out = json.loads(found.stdout)
-    return out["text"] | {"value": out["value"], "sent": out["sent"]}
+    return out["text"] | {"value": out["value"], "sent": [[url, json.loads(body or "{}")] for url, body in out["sent"]]}
 
 
 def on_the_desk(client, open_answer=""):
