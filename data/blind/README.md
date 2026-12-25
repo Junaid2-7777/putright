@@ -24,6 +24,7 @@ The sums are of the files with plain line ends, as Git keeps them. `tests/test_a
 - The pages are by GitHub, Inc. and contributors, under Creative Commons Attribution 4.0. [`github-limits/SOURCE.md`](github-limits/SOURCE.md) names the commit and every edit.
 - `github-limits/service.json` holds the words that the gate needs, such as the names of the plans. They were written on 25 December 2026 from the four pages alone, before any run. In the product a model proposes them and a person checks them.
 - Whoever wrote the script that runs the sets saw field names, counts and the labels in `kind`, and none of the texts.
+- On 26 December 2026, shortly before the first run, a search of the whole repository for private paths printed the first 200 letters of three old answers in `code-attacks.json` to the agent that joins the code. It saw none of the repairs, and no rule was changed after that.
 
 ## How they are run
 
