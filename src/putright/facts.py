@@ -58,6 +58,7 @@ from .letters import (
     CONFIRMED,
     answer_in,
     corrected,
+    cut_to,
     in_words,
     quoted,
     told,
@@ -92,18 +93,19 @@ The question tells you what this was about. Your task is what the old answer sai
 they name other plans now. Return CannotSay only if they say nothing any more about what the old answer said.
 Set `still_true` to true only if everything the old answer says is still right, for example because the page was only reworded. Then repeat the old answer in `answer`
 word for word and list the statements it stands on now. Otherwise write the new answer. If the pages no longer give the old figure but say what applies instead, now or from a later day, that is the new answer: name the day.
-Write one or two short sentences: they stand in a letter that quotes the old answer above them. This person was already a customer. If the pages give something to new accounts only, or keep older terms for earlier customers, the answer says for whom it holds.
+Write one or two short sentences, at most 40 words together, and never without a condition that matters to them: they stand in a letter that quotes the old answer above them. This person was already a customer. If the pages give something to new accounts only, or keep older terms for earlier customers, the answer says for whom it holds.
 In `changed`, tell the person in one sentence what is different now. What the gone statements gave as well is not new: name only what is different, or what is gone."""
 
 WRONG = """
 
 You are correcting an answer this service's bot gave before. The page contradicts it.
-Write the right answer about the same thing. Leave `still_true` false. In `changed`, tell the person in one plain sentence how the page differs from the old answer."""
+Write the right answer about the same thing in one or two short sentences, at most 40 words together, and never without a condition that matters to them. Leave `still_true` false. In `changed`, tell the person in one plain sentence how the page differs from the old answer."""
 
 DOUBTED = """
 
 You are looking again at an answer you gave before. The page has not changed, but a person says that something is wrong with the answer.
-Set `still_true` to true only if the pages bear out all of it. Then repeat it in `answer` word for word. Otherwise write a better answer, and say in `changed`, in one sentence, what is different."""
+Set `still_true` to true only if the pages bear out all of it. Then repeat it in `answer` word for word. Otherwise write a better answer in one or two short sentences, at most 40 words together, and never without a condition that matters to them.
+Say in `changed`, in one sentence, what is different."""
 
 
 PART = """
@@ -756,7 +758,7 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
             row["proof"] |= {"kind": "pages", "release": after.version, "lines": [], "taken_back": True} | (keep("", []) if part else {})
             lost, still = what_still_holds(received or old, plain(gone), [str(s) for s in every], answer["question"], after.names) if gone and not was_wrong and not note else ([], [])
             about = on_the_matter(received or old, [str(s) for s in every], after.names)[:1] if gone and not was_wrong and not note else []
-            still, about = ([every[i].line() for i in some] for some in (still, [i for i in about if i not in still]))
+            still, about = [every[i].line() for i in still], [cut_to(every[i].line(), sentence) for i, sentence in about if i not in still]
             row |= {"status": "taken back", "message": withdrawn(received or old, gone, on, published if was_wrong and gone else with_copies(after, published), was_wrong, earlier, bool(part) and not received, then, after, answer["question"], lost, still, about)}
             row["proof"]["only_a_past_day"] = names_only_past_days(old, after.day)
         return row

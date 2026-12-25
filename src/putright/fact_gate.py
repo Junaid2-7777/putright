@@ -1494,18 +1494,19 @@ def has_another(old: str, new: str, every: list[str], names: Names | None = None
 A_RULE = re.compile(r"\b(?:subject to|fair use|throttl\w*|charge[ds]?|bill(?:ed|ing)|restrict\w*|limit(?:s|ed)?|unlimited|exceed\w*|excess\w*|includ\w*|allow\w*|require\w*|sold|optional|add-?ons?|delet\w*|kept|paid|free|pay)\b", re.I)
 
 
-def on_the_matter(old: str, every: list[str], names: Names | None = None) -> list[int]:
-    """Which lines hold a rule about the thing for which the old answer gave a figure that is gone, for the same people or for everybody. The closest one comes first."""
+def on_the_matter(old: str, every: list[str], names: Names | None = None) -> list[tuple[int, str]]:
+    """Which lines hold a rule about the thing for which the old answer gave a figure that is gone, for the same people or for everybody, and the sentence that holds it. The closest one comes first."""
     token = NAMES.set(names or Names())
     try:
         things, mine = {x for lost in _lost(old, every) if (x := _thing(*lost))}, frozenset().union(*(kinds for *_, kinds in who(wording(old))))
         found, words = [], stems(nameless(VALUE.sub(" ", RATE.sub(" ", wording(old)))))
         for i, line in enumerate(every):
-            text, theirs = wording(line), frozenset().union(*(kinds for *_, kinds in who(wording(line))))
-            says = [x for x in re.split(r"(?<=[.!?;]) ", text) if things & stems(x) and A_RULE.search(x)]
+            theirs = frozenset().union(*(kinds for *_, kinds in who(wording(line))))
+            says = [x for x in re.split(r"(?<=[.!?;]) (?=[A-Z])", line) if things & stems(wording(x)) and A_RULE.search(x)]
             if says and not EXAMPLE.search(line) and (not theirs or not mine or mine & theirs):
-                found.append((-len(words & stems(nameless(" ".join(says)))), len(line), i))
-        return [i for *_, i in sorted(found)]
+                near = lambda x: len(words & stems(nameless(wording(x))))  # noqa: E731
+                found.append((-near(best := max(says, key=near)), len(best), i, best))
+        return [(i, best) for *_, i, best in sorted(found)]
     finally:
         NAMES.reset(token)
 

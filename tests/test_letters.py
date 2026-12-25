@@ -10,6 +10,7 @@ from test_facts import FREE, YES, pages, script  # noqa: F401  (the page of a se
 
 from putright import by_person, decide, facts, letters
 from putright.fact_gate import Names
+from putright.libraries import LIBRARIES
 from putright.pages import Pages
 
 GONE = [{"page": "Limits", "under": "Pulls", "text": "The Free plan allows 40 pulls per hour."}]
@@ -77,12 +78,12 @@ SHAPES = {
 
 @pytest.mark.parametrize("shape", SHAPES)
 def test_a_letter_is_short(shape):
-    """Under 120 words without the old answer it quotes, and at most two lines of the page. Nothing of the page of that time: the desk has it."""
+    """At most 120 words without the old answer it quotes, and at most two lines of the page. Nothing of the page of that time: the desk has it."""
     text = SHAPES[shape]()
     old = letters.TOLD.search(text)
     assert (old is not None) is (not shape.startswith(("first", "still", "written", "one part checked"))), text
     words = [w for w in text.replace(old[1] if old else "\0", "").split() if w != ">"]
-    assert len(words) < 120, f"{len(words)} words\n{text}"
+    assert len(words) <= 120 and len(words) == letters.length(text), f"{len(words)} words\n{text}"
     assert sum(line.startswith("> ") for line in text.split("\n")) <= 2 and "per hour: 40" not in text
     assert "!" not in text and "—" not in text and "  " not in text and "\n\n\n" not in text
     assert text.count("https://docs.example/pulls/") == 1
@@ -171,10 +172,9 @@ def test_a_letter_without_a_line_of_the_page_can_be_read_back_too():
     assert "The page" not in text and "A person wrote this answer. No program has checked it." in text and letters.answer_in(text) == "Ask your account manager for a quote.\n\nIt takes two days."
 
 
-def test_the_lines_that_decide_come_first_and_the_others_are_counted():
+def test_the_lines_that_decide_are_shown():
     text = SHAPES["out of date"]()
-    assert "> Limits: User type: Personal (authenticated). Pull rate limit per 6 hours: 200. …" in text and "with these lines and 2 more" in text
-    assert "with these lines," in letters.corrected(written(lines=LINES[:1]), WAS, *DAYS, old=OLD, pages=HERE)
+    assert "> Limits: User type: Personal (authenticated). Pull rate limit per 6 hours: 200. …" in text and text.count("\n> ") == 1
     assert [x["text"] for x in letters.deciding("Every pull counts for the account that is signed in.", LINES, "", HERE)] == [LINES[1]["text"]]
     both = letters.deciding("You can pull 200 images per 6 hours with Personal, and the limit does not begin anew at midnight.", LINES, "", HERE)
     assert [x["text"] for x in both] == [LINES[0]["text"], LINES[2]["text"]]
@@ -225,7 +225,7 @@ def test_the_letter_after_a_letter_quotes_the_answer_and_not_the_letter(monkeypa
     """A person wrote the last one themselves, or put a greeting above it. The next one then quoted all of it, with the day of a twin and an answer that had been taken back."""
     first, own = "The Free plan allows 9 pulls per hour.", "The Free plan allows 40 pulls per hour. Failed ones do not count."
     written_by_hand, sent = by_person.letter(own, "1 May 2025"), mend(monkeypatch, pages[1], body=first)["message"].replace("200 pulls per 6 hours", "40 pulls per hour")
-    for body, last, told in ((own, written_by_hand, own), (f"Hi Ann,\n\n{sent}", f"Hi Ann,\n\n{sent}", FREE["answer"]), (sent.replace("I told you:", "we told you this:"), sent, FREE["answer"])):
+    for body, last, told in ((own, written_by_hand, "The Free plan allows 40 pulls per hour. …"), (f"Hi Ann,\n\n{sent}", f"Hi Ann,\n\n{sent}", FREE["answer"]), (sent.replace("I told you:", "we told you this:"), sent, FREE["answer"])):
         script(monkeypatch, ("search", {"words": "free pulls"}), ("stated", NOW), marks=YES)
         row = {"question": "How many pulls are free?", "body": body, "original_body": first, "answered": "2025-05-01"}
         said = asyncio.run(facts.correct(row, {"lines": GONE}, GONE, pages[1], "1 May 2025", "1 June 2025", last_told=last))["message"]
@@ -241,8 +241,9 @@ def test_a_correction_is_compared_with_the_version_it_was_written_for(monkeypatc
     lines = [{"page": s.page, "under": s.under, "text": s.text} for s in second.statements()]
     script(monkeypatch, ("search", {"words": "exports"}), ("stated", {"answer": "The Free plan allows 4 exports per day.", "because": [0], "changed": "x"}), marks=YES)
     row = {"question": "How many exports are free?", "body": lines[0]["text"], "original_body": "The Free plan allows 10 exports per day.", "answered": "2025-02-01", "release": "2025.5.1"}
-    said = asyncio.run(facts.correct(row, {"lines": lines}, lines, now, "1 February 2025", "1 June 2025", last_told=lines[0]["text"], before=first))["message"]
-    assert "What changed: The page said 5 exports per day. It now says 4 exports per day." in said
+    said = asyncio.run(facts.correct(row, {"lines": lines}, lines, now, "1 February 2025", "1 June 2025", last_told=lines[0]["text"], before=first))
+    assert said["proof"]["changed"] == "The page said 5 exports per day. It now says 4 exports per day."
+    assert "What changed" not in said["message"] and 'said: "The Free plan allows 5 exports per day." That is out of date' in said["message"], "the first two sentences of the letter say it already"
 
 
 def test_the_old_answer_in_a_letter_that_took_it_back():
@@ -252,3 +253,106 @@ def test_the_old_answer_in_a_letter_that_took_it_back():
     earlier = {id: [letters.answer_in(m) for (m,) in ledger.execute("select message from repairs where answer = ? and id < ? and approval = 'approved'", (answer, id))] for id, answer, _, _ in rows}
     ledger.close()
     assert rows and all(letters.answer_in(message) in (body, *earlier[id]) for id, _, body, message in rows), "it is the answer, or the correction that was sent in its place"
+
+
+DOCKER = {  # what the old answer said, the new one, the note on what changed, words of the lines in the proof, and what the letter shows of them
+    "a code": ("Docker Hub answers with a 503 response code when a pull is over the limit.",
+               "Docker Hub returns a 429 response code when you issue a pull and you are over the pull limit. The pull limit's 429 carries a longer error message that includes a link to documentation, which is how you tell it apart from the abuse rate limit's simple 429 Too Many Requests response.",
+               "The page says an over-limit pull returns a 429 response code, not a 503.", ["you are over the limit, Docker Hub returns a 429", "The abuse limit returns a simple 429"], ["you are over the limit, Docker Hub returns a 429"], "2025.1.21"),
+    "a day in front": ("From March 1, 2025, you can pull 40 images per hour when you are signed in with a free Docker Personal account.", "With a free Docker Personal account you get 100 pulls per hour starting April 1, 2025.",
+                       "The page said 40 pulls per hour. It now says 100 pulls per hour.", ["Authenticated users with a free account: 100 pulls/hour"], ["Starting April 1, 2025, … Unauthenticated users and users with a free Personal account have the following pull limits: Authenticated users with a free account: 100 pulls/hour"], "2025.2.22"),
+    "no limit any more": ("From March 1, 2025, Docker Pro includes 25,000 pulls per month, with no hourly pull rate limit. Anything above that is charged at an on-demand rate.",
+                          "Starting April 1, 2025, Docker Pro has unlimited Docker Hub pulls with fair use. Excessive use can still lead to throttling or additional charges.",
+                          "The page said 25,000 pulls per month. It no longer gives that figure.", ["have the following pull limits: Unauthenticated users: 10 pulls/hour", "excessive data transfer, pull rates, or data storage can lead to throttling"],
+                          ["Starting April 1, 2025, all users with a Pro, Team, or Business subscription will have unlimited Docker Hub pulls with fair use. …"], "2025.2.22"),
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("case", DOCKER)
+def test_a_letter_with_real_lines_of_a_page_is_short(case):
+    """These lines are what Docker's pages say, up to 60 words long. The letters of a trial had 115 to 256 words."""
+    old, answer, changed, proof, shows, version = DOCKER[case]
+    here = LIBRARIES["docker-hub"].lab(version)
+    lines = [next(s for s in here.statements() if words in s.text).line() for words in proof]
+    text = letters.corrected(written(answer, changed, lines), WAS, "10 February 2025", "22 February 2025", was_wrong=case == "a code", old=old, pages=here, question="What is my limit?")
+    quotes = [line for line in text.split("\n") if line.startswith("> ")]
+    assert letters.length(text) <= 120 and len(quotes) == len(shows) and all(words in line for words, line in zip(shows, quotes, strict=True)), text
+    assert all(len(line.split()) <= letters.MOST_OF_A_LINE + 1 for line in quotes) and "What " not in text, text
+    assert text.count("https://docs.docker.com/") == 1 and text.count("https://www.docker.com/support/") == 1 and letters.answer_in(text) == answer
+    assert all(any(piece in line["text"] or piece == line["under"] or f"{line['under']}: " in piece for line in lines) for piece in letters.quotes(text)), "and every word of it is on the page"
+
+
+def test_a_letter_that_would_be_too_long_says_less_around_the_answer():
+    """The answer, its figures and its conditions stay as they are."""
+    ends = []
+    for more in range(60):
+        answer = f"{NEWS} It counts only if you are signed in{' and well' * (more // 2)}{' too' * (more % 2)}."
+        text = letters.corrected(written(answer), WAS, *DAYS, old=OLD, pages=HERE)
+        ends.append("whole" if letters.APPROVED in text else "short" if ", and I am sorry." in text else "bare")
+        assert answer in text and "Pull rate limit per 6 hours: 200." in text and (letters.SENT in text) is (ends[-1] != "whole") and ("> Limits: " in text) is (ends[-1] != "bare")
+        assert letters.length(text) <= 120 or ends[-1] == "bare", "the answer itself is never cut"
+    assert list(dict.fromkeys(ends)) == ["whole", "short", "bare"] and ends == sorted(ends, key=["whole", "short", "bare"].index)
+
+
+@pytest.mark.parametrize("closing", [letters.CHECKED, letters.CONFIRMED, letters.APPROVED, letters.AMOUNTS, letters.SENT, letters.by_script(letters.APPROVED), letters.by_script(letters.SENT)])
+def test_the_closing_sentence_is_short(closing):
+    assert len(closing.split()) <= 20 and ("person approved" in closing) is (closing in (letters.APPROVED, letters.SENT))
+
+
+@pytest.mark.parametrize(("old", "now", "quoted"), [
+    ("Yes. On Pro, storage is capped at 5 GB. These limits start on March 1, 2025.", "Yes. Pro has no cap.", "Yes. On Pro, storage is capped at 5 GB. …"),
+    ("Pro includes 5 seats. It costs $9.", "Pro includes 5 seats. It costs $12.", "… It costs $9."),
+    ("Pro includes 5 seats. The limits start on March 1, 2025.", "Pro includes 5 seats. The limits start on April 1, 2025.", "… The limits start on March 1, 2025."),
+    ("Seats are free. Guests are free.", "Seats are free. Guests are not.", "Seats are free. Guests are free."),
+])  # fmt: skip
+def test_of_the_old_answer_the_letter_quotes_what_changed(old, now, quoted):
+    text = letters.corrected(written(now, "", [{"page": "p", "under": "", "text": now}]), WAS, *DAYS, old=old)
+    assert letters.TOLD.search(text)[1] == quoted
+
+
+@pytest.mark.parametrize(("note", "stays"), [
+    ("The page said 40 pulls per hour. It now says 200 pulls per 6 hours.", False),
+    ("The limit was 40 images per hour, not 200.", False),
+    ("It now counts only if you are signed in.", True),  # a condition that the answer does not name
+    ("The page now gives 200 pulls per 6 hours, and 300 from May.", True),
+    ("The page now speaks of tokens as well.", True),
+])  # fmt: skip
+def test_the_note_on_what_changed_stays_if_it_says_more(note, stays):
+    assert (f"What changed: {note}" in letters.corrected(written(NEWS.replace(" when signed in", ""), note, LINES[:1]), WAS, *DAYS, old=OLD.replace(" when signed in", ""), pages=HERE)) is stays
+
+
+def test_a_figure_that_is_gone_is_named_as_gone():
+    """The answer speaks of the number of repositories, and the person was told a size."""
+    lines = [{"page": "Plans", "under": "", "text": "Docker Pro has unlimited private repositories."}]
+    say = lambda answer: letters.corrected(written(answer, "The page said 5 GB for private storage. It no longer gives that figure.", lines), WAS, *DAYS, old="On Docker Pro you get private repositories with up to 5 GB of storage.", pages=HERE)  # noqa: E731
+    assert "What changed: The page said 5 GB for private storage. It no longer gives that figure." in say("Docker Pro has unlimited private repositories.")
+    assert "What changed" not in say("Docker Pro has unlimited private repositories. The page no longer states a size for them."), "the answer says it itself"
+
+
+def test_a_cut_never_takes_a_condition_away():
+    said, long = "Pro includes 200 builds per month.", "Starting April 1, 2025, only for teams that pay by the year, seats are free. Pro includes 200 builds per month."
+    line = {"page": "", "under": "", "text": long}
+    assert letters._tighter(line, f"From April 1, 2025, {said}")["text"] == long
+    assert letters._tighter(line | {"text": long.replace("only for", "for")}, f"From April 1, 2025, {said}")["text"] == f"Starting April 1, 2025, … {said}"
+    many = "Pro includes 200 builds per month for each workspace that belongs to the account of the person who pays, and our team in Berlin is proud of how quickly all of them run on the machines there, but only if the workspace is not archived; archived ones have none."
+    assert letters._tighter(line | {"text": many}, said)["text"] == many.replace("and our team in Berlin is proud of how quickly all of them run on the machines there,", "…").replace(" archived ones have none.", " …")
+
+
+def test_the_link_leads_to_a_page_that_holds_the_line(tmp_path):
+    """service.json names no address for the page on storage. The letter then named every page that was read, three links in a row."""
+    (tmp_path / "2025-06-01").mkdir()
+    texts = {"storage": "# Storage\n\n| Plan | Seats | Storage |\n|---|---|---|\n| Pro | 9 | 5 GB |\n", "usage": "# Usage\n\n| User type | Pulls | Storage |\n|---|---|---|\n| Pro (signed in) | 7 | 5 GB |\n", "other": "# Other\n\nWe like whales.\n"}
+    for name, text in texts.items():
+        (tmp_path / "2025-06-01" / f"{name}.md").write_text(text, encoding="utf-8")
+    sources = {"other.md": "https://a.example/other/", "usage.md": "https://a.example/usage/"}
+    (tmp_path / "service.json").write_text(json.dumps({"name": "x", "sources": sources}), encoding="utf-8")
+    there = Pages("x", tmp_path, "2025.6.1", Names(plans=("Pro",)), where=tuple(sources.values()))
+    row = next(s for s in there.statements() if s.page == "Storage").line()
+    assert letters._look([row], there) == [f"{letters.LOOK}https://a.example/other/ and https://a.example/usage/"], "it says 9 seats, and no other page does"
+    assert letters._look([row | {"text": "Plan: Pro. … Storage: 5 GB."}], there) == [f"{letters.LOOK}https://a.example/usage/"]
+
+
+def test_a_letter_that_the_script_of_a_recording_approved_names_no_person():
+    for write in SHAPES.values():
+        text = letters.by_script(write())
+        assert "person approved" not in text and letters.by_script(text) == text and letters.answer_in(text) == letters.answer_in(write())

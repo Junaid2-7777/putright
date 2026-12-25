@@ -290,7 +290,7 @@ def test_a_question_belongs_to_the_visitor_who_asked_it(built):
 def test_a_letter_that_the_script_approved_does_not_speak_of_a_person(program):
     """The page says above it who approved it, and the letter said something else."""
     sent = [c for p in ("visitor-15", "visitor-05") for a in program.get(f"/api/me?as={p}").json()["answers"] for c in a["corrections"] if c["by_script"]]
-    assert sent and all("approved this message" not in c["message"] and "and the script that made this recording approved it." in c["message"] for c in sent)
+    assert sent and all("approved this message" not in c["message"] and "and this recording's script approved it." in c["message"] for c in sent)
 
 
 @NODE

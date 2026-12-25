@@ -117,7 +117,7 @@ function turned(before, after, names) {
 }
 function signed(message) {
   const said = message.replace(/\b(I|[Ww]e|A program) compared every\b/g, (_, who) => `Before a person changed the wording of this message, ${who === 'A program' ? 'a program' : who} compared every`)
-    .replaceAll(', a second AI model read it for missing conditions, and a person approved this message.', ', and a second AI model read it for missing conditions. The person who changed it approved it as it is now.')
+    .replace(/, a second AI model read it( for missing conditions)?, and a person approved this message\./g, (_, more = '') => `, and a second AI model read it${more}. The person who changed it approved it as it is now.`)
   return said !== message ? said : message.trimEnd() + '\n\nA person changed the wording of this message.'
 }
 /* What stands against a text that a visitor wrote. A running copy holds it against the whole gate, this against the lines of the day's pages near it */

@@ -16,6 +16,7 @@ from packaging.version import Version
 from . import outbox as taken
 from .decide import QUIET
 from .edited import moved, signed
+from .letters import by_script
 
 CLOSED_ITSELF = "Putright confirmed an answer by itself. What was checked in it still stands, so nothing changed and nobody was messaged."
 STAYS = "This person said they stay on the old release."  # the same words as in decide.py
@@ -237,6 +238,8 @@ class Store:
                 raise ValueError(why)
         if edited:
             text, proof["edited"] = signed(text), True
+        if by == SCRIPT:
+            text = by_script(text)  # the letter names a person, because outside a recording nobody else can approve one
         stood = dict(self.db.execute(f"select {', '.join(CHANGES)} from answers where id=?", (row["answer"],)).fetchone())
         self.db.execute("insert or replace into before_approval values(?,?)", (repair, json.dumps({"answer": stood, "repair": {k: row[k] for k in ("message", "proof", "action", "action_reason")}})))
         self.db.execute("update repairs set approval='approved', message=?, proof=?, decided_by=? where id=?", (text, json.dumps(proof), by, repair))

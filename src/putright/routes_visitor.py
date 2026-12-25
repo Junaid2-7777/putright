@@ -11,6 +11,7 @@ from pydantic import BaseModel, BeforeValidator, Field
 
 from .by_person import signed
 from .decide import QUIET, TELL
+from .letters import by_script
 from .pace import pause
 from .questions import start_question
 from .shared import Number, Shared, Text
@@ -60,7 +61,7 @@ def routes(here: Shared) -> APIRouter:
                 for d in a["corrections"]:
                     d["by_script"] = bool(store.one("select 1 from repairs where id=? and (decided_by=? or before_release=after_release)", d["repair"], SCRIPT))
                     if d["by_script"]:  # the program closes every correction with this line, because outside a recording only a person can approve one
-                        d["message"] = d["message"].replace("and a person approved this message.", "and the script that made this recording approved it.")
+                        d["message"] = by_script(d["message"])
             for d in a["corrections"]:
                 d["objection"] = store.one("select reason as note, asked, state, said, reply, replied from questions where kind='objection' and repair=? order by rowid desc", d["repair"])
                 if not getattr(flags, "shared", False):  # a ledger that many people read must not remember who has read what

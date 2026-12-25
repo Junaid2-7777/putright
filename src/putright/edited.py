@@ -18,7 +18,7 @@ OPENS = re.compile(rf"{TOLD.pattern}|On \d{{1,2}} \w+ \d{{4}} (?:I|we) gave you 
 NOTE = re.compile(r"What (?:changed|was wrong|differs|is different): ")
 GREETING = re.compile(r"^(?:Hi|Hello|Hey|Dear|Good (?:morning|afternoon|evening))(?: [A-Z][\w'’-]*){0,3}[.,!]\s*", re.M)  # the name of the person is on no page
 CLAIM = re.compile(r"\b(I|[Ww]e|A program) compared every\b")
-ALL_THREE = ", a second AI model read it for missing conditions, and a person approved this message."  # how a correction ends
+ALL_THREE = re.compile(r", a second AI model read it( for missing conditions)?, and a person approved this message\.")  # how a correction ends, today and in older letters
 BY_HAND = "A person changed the wording of this message."
 
 
@@ -69,5 +69,5 @@ def moved(before: str, now: str) -> str:
 def signed(message: str) -> str:
     """A check that came before the change is not claimed for the new words."""
     said = CLAIM.sub(lambda m: f"Before a person changed the wording of this message, {'a program' if m[1] == 'A program' else m[1]} compared every", message)
-    said = said.replace(ALL_THREE, ", and a second AI model read it for missing conditions. The person who changed it approved it as it is now.")
+    said = ALL_THREE.sub(lambda m: f", and a second AI model read it{m[1] or ''}. The person who changed it approved it as it is now.", said)
     return said if said != message else f"{message.rstrip()}\n\n{BY_HAND}"
