@@ -16,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import routes_bot, routes_desk, routes_visitor
 from .engine import hand_over, import_threads
+from .keep import days, every_day, tidy, without_old
 from .libraries import LIBRARIES
 from .record import RECORDS, record
 from .replay import load
@@ -49,6 +50,7 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
     recorded: a run that is over. Its corrections can be approved and read, and nothing that would ask a model can be started.
     begin: the version a new ledger stands on. Without it, that is the newest one of a page and the first one of a library: see first_version()."""
     check_proxies()
+    keep_for = 0 if recorded else days()
     store, to_tell = open_ledger(db, library), "" if recorded else webhook()
 
     @asynccontextmanager
@@ -59,6 +61,9 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
         store.event("tracing", f"Traces go to {start_tracing()}.")
         name_a_missing_key(here)
         gone_versions(here)
+        if keep_for:
+            tidy(here, keep_for)  # before anything is read or repaired again
+            here.background(every_day(here, keep_for))
         carry_on(here)
         ask_again(here)
         read_new_ones(here)  # nothing happens if a re-test is being carried on. It is followed by this anyway
@@ -134,11 +139,13 @@ def load_file(here: Shared, answers: Path, dates: str = "") -> None:
     """On every start, because the file may have grown. Those already here are skipped, and one whose conversation the bot has closed since is not opened again by an old file.
     dates: "day-first" or "month-first", for days such as 03/02/2025."""
     try:
-        took = hand_over(here.store, rows := read(answers, dates), here.releases, here.roots, here.who_hears_now, reopens=False)
+        took = hand_over(here.store, new := without_old(here, rows := read(answers, dates)), here.releases, here.roots, here.who_hears_now, reopens=False)
     except ValueError as problem:
         raise SystemExit(str(problem)) from problem
     for note in rows.told():
         here.store.event("imported", f"{answers.name}: {note}")
+    if left := len(rows) - len(new):
+        here.store.event("imported", f"{answers.name}: {how_many(left, 'answer')} older than {how_many(days(), 'day')} {'was' if left == 1 else 'were'} not taken in, as PUTRIGHT_KEEP_DAYS says.")
     if took["taken"]:
         name = here.about.name
         here.store.event("imported", f"Loaded {how_many(took['taken'], 'past answer')} from {answers.name}." + (f" {took['without_code']} hold{'s' if took['without_code'] == 1 else ''} no code that imports {name}, so no release can break them." if took["without_code"] else ""))
