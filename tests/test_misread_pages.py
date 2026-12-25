@@ -151,6 +151,16 @@ TABLES = {  # whatever box a table stands in, no cell of it is the name of that 
 empty = "<thead><tr><th></th><th></th><th></th></tr></thead>"
 NO_HEAD = {  # which row holds the names, if the page does not mark it? A fact taken for a name goes wrong in every row below it
     "facts in words and numbers": (table("Support | Community forum", "Memory | 8 GB", "Region | Any", head="td"), {"Support: Community forum.", "Memory: 8 GB.", "Region: Any."}, ()),
+    "a fact in words above values": (table("Support | Community forum", "Memory | 8 GB", "Disk | 5 GB", head="td"), {"Support: Community forum.", "Memory: 8 GB.", "Disk: 5 GB."}, ()),
+    "facts in the box of a plan": (plans(*(f"<h3>{name}</h3><p>{price} a month</p>{table(f'Support | {how}', f'Memory | {memory}', head='td')}" for name, price, how, memory in (("Hobby", "$5", "Forum", "8 GB"), ("Pro", "$20", "Mail", "32 GB")))),
+        {"Hobby: Support: Forum.", "Hobby: Memory: 8 GB.", "Pro: Support: Mail.", "Pro: Memory: 32 GB."}, ()),
+    "a fact that ends like the name of a column": ("".join(table(row, "Seats | 5", head="td") for row in ("Billing | Flat rate", "Setup | No fee", "Storage | Object storage", "Region | Any")), {"Billing: Flat rate.", "Setup: No fee.", "Storage: Object storage.", "Region: Any.", "Seats: 5."}, ()),
+    "a plan with words above plans with prices": (table("Free | Community support", "Hobby | $5 a month", head="td"), {"Free: Community support.", "Hobby: $5 a month."}, ()),
+    "names of two columns": (table("Resource | Limit", "Memory | 8 GB", head="td") + table("File type | Max file size", "Pictures | 5 MB", head="td") + table("Region | Price per month", "US | $1", head="td") + table("Status | Meaning", "Active | It runs", head="td"),
+        {"Resource: Memory. Limit: 8 GB.", "File type: Pictures. Max file size: 5 MB.", "Region: US. Price per month: $1.", "Status: Active. Meaning: It runs."}, ()),
+    "all in bold": (table("<b>Support</b> | <b>Forum</b>", "<b>Memory</b> | <b>8 GB</b>", head="td"), {"Support: Forum.", "Memory: 8 GB."}, ()),
+    "plans beside each other in one row": (table("<h3>Hobby</h3><p>$5 a month</p><p>8 GB of memory</p> | <h3>Pro</h3><p>$20 a month</p><p>32 GB of memory</p>", head="td"), {"Hobby; $5 a month; 8 GB of memory.", "Pro; $20 a month; 32 GB of memory."}, ("memory: Pro",)),
+    "plans beside each other, and below each what it has": (table("<h3>Hobby</h3><p>$5 a month</p> | <h3>Pro</h3><p>$20 a month</p>", "8 GB of memory | 32 GB of memory", head="td"), {"Hobby: $5 a month", "Pro: $20 a month", "Hobby: 8 GB of memory. Pro: 32 GB of memory."}, ()),
     "plans in short words": (table("Free | Small apps", "Hobby | One person", head="td"), {"Free: Small apps.", "Hobby: One person."}, ()),
     "names in bold": (table("<b>Plan</b> | <b>Support</b>", "Free | Forum", "Hobby | Mail", head="td"), {"Plan: Free. Support: Forum.", "Plan: Hobby. Support: Mail."}, ()),
     "facts with their names in bold": (table("<b>Free</b> | Small apps", "<b>Hobby</b> | One person", head="td"), {"Free: Small apps.", "Hobby: One person."}, ()),
