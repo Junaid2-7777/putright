@@ -24,10 +24,14 @@ def remember(person: str, question: str, answer: str, open: bool = True, day: st
 def replace(question: str, old: str, new: str, part: str = "") -> None:
     """The bot stops repeating the old answer. new is empty if it was taken back: then the bot has no answer to this question, and a person should give one.
     part: if only some words of a longer answer were wrong, one line for each place. new stands for them alone, and the rest of the answer stays."""
-    places = part.split("\n")
+    places, rest = part.split("\n"), old
+    for words in places if part else []:
+        rest = rest.replace(f"{words} ", "").replace(words, "")
     for asked, said in answers.items():
         only_part = bool(part) and all(words in said for words in places)
-        if said == old or asked == question and (not said or only_part or old in said):  # any other answer to this question is newer than the old one
+        if part and new and said and said == rest.strip() and asked == question:  # these words were taken back before, and now there is something to say in their place
+            answers[asked] = f"{new} {said}"
+        elif said == old or asked == question and (not said or only_part or old in said):  # any other answer to this question is newer than the old one
             if only_part:
                 for words in places[1:] if new else places:
                     said = said.replace(f"{words} ", "").replace(words, "")

@@ -56,6 +56,9 @@ from .language import foreign
 from .letters import (
     AMOUNTS,
     CONFIRMED,
+    CORRECTED_BEFORE,
+    TAKEN,
+    TAKEN_AFTER_ALL,
     answer_in,
     corrected,
     in_words,
@@ -110,6 +113,11 @@ PART = """
 
 The question is only there so that you know what this was about. Your answer then was longer, and the rest of it was advice that no page settles. Correct only the part below:
 say in one or two sentences what the pages say about that today. If they say nothing about it any more, return CannotSay."""
+
+OWED = """
+
+You gave the answer below, and then you took it back, because the pages had stopped saying it and gave nothing instead. The pages are new since then. What do they say today about what the old answer said?
+Set `still_true` to true only if they say all of it again. Then repeat it in `answer` word for word. Otherwise write what they say about it now, in one or two short sentences, and in `changed`, in one sentence, what is different from the old answer. If they still leave it open, return CannotSay: this person was told once that there is no answer, and nobody writes to them again to say so."""
 
 
 class Stated(BaseModel):
@@ -190,6 +198,7 @@ class Asked:
     old_lines: list[dict] = field(default_factory=list)
     before: Pages | None = None  # the pages those lines are from
     was_wrong: bool = False  # from the start, so no page changed under it
+    owed: bool = False  # it was taken back, and nobody has given them another one
     log: list[dict] = field(default_factory=list)
     began: float = field(default_factory=time.time)
     lookups: int = 0
@@ -312,7 +321,7 @@ def overlooked(case: Asked) -> str:
 
 def _ours() -> tuple[str, ...]:
     """What the models are told. Nobody outside reads a part of it."""
-    return RULES, AGAIN, WRONG, DOUBTED, PART, MARKING
+    return RULES, AGAIN, WRONG, DOUBTED, PART, OWED, MARKING
 
 
 def unreadable(text: str) -> list[str]:
@@ -342,7 +351,7 @@ def _agent() -> Agent:
 
     @agent.instructions
     def rules(ctx: RunContext[Asked]) -> str:
-        return RULES + (WRONG if ctx.deps.was_wrong else "" if not ctx.deps.old else AGAIN if ctx.deps.old_lines else DOUBTED)
+        return RULES + (WRONG if ctx.deps.was_wrong else "" if not ctx.deps.old else AGAIN if ctx.deps.old_lines else OWED if ctx.deps.owed else DOUBTED)
 
     def spend(ctx: RunContext[Asked]) -> None:
         ctx.deps.lookups += 1
@@ -487,15 +496,15 @@ def not_english(question: str, old: str = "") -> str:
     return f"The {what} is not in English ({other}). The checks read English only, so a person has to answer it." if what else ""
 
 
-async def state(question: str, pages: Pages, watch: Callable[[dict], None] | None = None, old: str = "", old_lines: list[dict] = (), note: str = "", was_wrong: bool = False, only_part: bool = False, before: Pages | None = None, lessons: tuple[str, ...] = (), plan: dict | None = None) -> Said:
+async def state(question: str, pages: Pages, watch: Callable[[dict], None] | None = None, old: str = "", old_lines: list[dict] = (), note: str = "", was_wrong: bool = False, only_part: bool = False, before: Pages | None = None, lessons: tuple[str, ...] = (), plan: dict | None = None, owed: bool = False) -> Said:
     """Answer from the pages, or say that they do not settle it. With old, correct an answer that stood on statements that are gone.
     only_part: old is the part of a longer answer that the pages speak of. The rest was advice, and nobody corrects it here. before: the pages that held those statements.
-    lessons: what the person at the desk decided about answers like this one, newest first. plan: the one of an earlier try at this answer, as Said.plan holds it."""
+    lessons: what the person at the desk decided about answers like this one, newest first. plan: the one of an earlier try at this answer, as Said.plan holds it. owed: old was taken back, and there was no better answer then."""
     if reason := not_english(question, old):
         return Said(CannotSay(off_topic=False, reason=reason), [], None, [], 0.0, 0, why="language")
     from .evals import stopped  # it needs this file
 
-    case, near = Asked(question, pages, watch, old, list(old_lines), before, was_wrong), []
+    case, near = Asked(question, pages, watch, old, list(old_lines), before, was_wrong, owed), []
     if plan:
         case.plan = Plan.of(plan)
         case.note("plan", case.plan.words())
@@ -738,8 +747,9 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
     if same:  # the page was only written anew
         return {"method": "agent", "status": "repaired", "code": quoted(same), "message": told(old, same, published, unread, AMOUNTS, after, answer["question"]), "reason": "", "steps": [{"step": "proof", "about": f"the page still says it, in {len(same)} other line{'s' if len(same) > 1 else ''}", "ok": True, "at": 0}],
                 "proof": {"seconds": 0, "tokens": 0, "was": check["lines"], "marks": marks.model_dump(), "kind": "pages", "release": after.version, "lines": [*(x for x in check["lines"] if x not in gone), *same], "still_true": True, "changed": "", "unchecked": check.get("unchecked") or []} | keep(part or old, same, False) | ({"part": part} if part else {})}  # fmt: skip
+    part = check.get("owed_part") or (old if check.get("owed") and others else part)  # only this was taken back. What is found now stands beside the others, and they are watched as before
     old = part or old
-    said = await state(answer["question"], after, watch, old, gone, note, was_wrong, bool(part), before if gone and not was_wrong else None, lessons, **({"plan": check["plan"]} if check.get("plan") else {}))
+    said = await state(answer["question"], after, watch, old, gone, note, was_wrong, bool(part), before if gone and not was_wrong else None, lessons, **({"plan": check["plan"]} if check.get("plan") else {}), **({"owed": True} if check.get("owed") else {}))
     row = {"method": "agent", "status": "needs a person", "code": "", "message": "", "reason": "", "steps": said.steps,
            "proof": {"seconds": said.seconds, "tokens": said.tokens, "was": check["lines"], "marks": said.marks and said.marks.model_dump()} | ({"plan": said.plan} if said.plan else {})}  # fmt: skip
     plain = lambda some: [str(Statement(x["page"], x["under"], x["text"])) for x in some]  # noqa: E731
@@ -752,20 +762,20 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
         row["proof"]["by_rule"] = True
     every = after.statements()
     if owed and isinstance(said.result, Stated):
-        earlier = "taken back"
+        earlier = TAKEN_AFTER_ALL if CORRECTED_BEFORE in last_told.split('"')[0] else TAKEN
         if said.result.still_true:  # the pages say again what they had dropped, and that is news to whoever was told not to rely on it
             said = replace(said, result=said.result.model_copy(update={"answer": old, "still_true": False, "changed": ""}))
     if by_rule or isinstance(said.result, CannotSay):
         row["reason"], row["proof"]["why"] = (said.result.answer, "silent") if by_rule else (said.result.reason, said.why)
         if by_rule or said.settled and (gone or note):  # with a note, a person at the desk says that it is wrong
-            row["proof"] |= {"kind": "pages", "release": after.version, "lines": [], "taken_back": True} | (keep("", []) if part else {})
+            row["proof"] |= {"kind": "pages", "release": after.version, "lines": [], "taken_back": True} | (keep("", []) | {"part": part} if part else {})
             lost, still = what_still_holds(received or old, plain(gone), [str(s) for s in every], answer["question"], after.names) if gone and not was_wrong and not note else ([], [])
             row |= {"status": "taken back", "message": withdrawn(received or old, gone, on, published if was_wrong and gone else with_copies(after, published), was_wrong, earlier, bool(part) and not received, then, after, answer["question"],
                                                                  lost, [{"page": every[i].page, "under": every[i].under, "text": every[i].text} for i in still])}  # fmt: skip
             row["proof"]["only_a_past_day"] = names_only_past_days(old, after.day)
             row["proof"]["weighs"] = weighs(received or old, plain(gone), "", [], [str(s) for s in every], answer["question"], after.names)
         return row
-    row["proof"] |= {"kind": "pages", "release": after.version, "lines": said.lines, "still_true": said.result.still_true, "changed": said.result.changed, "changed_by": said.changed_by} | (keep(said.result.answer.strip(), said.lines) if part else {}) | ({"part": part} if part else {})
+    row["proof"] |= {"kind": "pages", "release": after.version, "lines": said.lines, "still_true": said.result.still_true, "changed": said.result.changed, "changed_by": said.changed_by} | (keep(said.result.answer.strip(), said.lines) if part else {}) | ({"part": part} if part else {}) | ({"owed": True} if check.get("owed") else {})
     now = plain(said.lines)
     if gone and not was_wrong and (leap := jump(old, plain(gone), said.result.answer, now, answer["question"], after.names, [str(s) for s in before.statements()] if before else ())):
         row["proof"]["jump"] = leap  # the page may have a slip in it. The person at the desk is shown both figures

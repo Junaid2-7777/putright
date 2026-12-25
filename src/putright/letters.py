@@ -35,6 +35,8 @@ NOTES = ("What changed: ", "What was wrong: ", "What differs: ", "What is differ
 OURS = ("A program compared every ", "Only this part of the answer was checked: ", "A person approved this message.", "A person wrote this answer", LOOK, NO_ANSWER)  # the sentences below an answer. The contact comes last
 # How a correction begins, today and in the letters of older versions. The old answer stands between the two quotation marks, and holds none itself.
 TOLD = re.compile(r'On \d{1,2} \w+ \d{4} (?:I|we) (?:told|answered) you\b[^"\n]*: "([^"\n]*)" ?')
+CORRECTED_BEFORE = "answered you. My correction said"  # what a letter quotes is not what they were told on the day it names
+TAKEN, TAKEN_AFTER_ALL = "taken back", "told, and then taken back"  # what the person heard before, see corrected()
 MOST_WORDS, LONG_LINE = 40, 18  # of an old answer in a letter, and of a line of the page before the rest of its row is left out
 
 
@@ -182,8 +184,8 @@ def _then(answered: str, old: str, part: str, earlier: str, lines: list[dict], p
     said = brief(part or old, page=[*(x["text"] for x in lines), *(str(s) for s in (pages.statements() if pages else ()))])
     if not said:
         return f"On {answered} I gave you an answer."
-    again = earlier in ("told", "both")
-    how = ("answered you. My correction said" if again else "told you") + (", in part" if part else "")
+    again = earlier in ("told", "both", TAKEN_AFTER_ALL)
+    how = (CORRECTED_BEFORE if again else "told you") + (", in part" if part else "")
     return f'On {answered} I {how}: "{said}"'
 
 
@@ -191,12 +193,12 @@ def corrected(said: Said, old_lines: list[dict], answered: str, on: str, was_wro
               old: str = "", pages: Pages | None = None, question: str = "") -> str:  # fmt: skip
     """old: what the person last read from us. old_lines: what the page said then, and says no more. Without them nobody says that the page changed.
     before_the_pages: the lines are from a later page than the answer, so we cannot say that it was wrong then.
-    earlier: "told" if this person already got a correction of the answer, "quiet" if it was corrected without telling them, "both" if first the one and then the other, "taken back" if the last letter had no better answer.
+    earlier: "told" if this person already got a correction of the answer, "quiet" if it was corrected without telling them, "both" if first the one and then the other, TAKEN if the last letter had no better answer, TAKEN_AFTER_ALL if that letter took a correction back.
     part: the words of a longer answer that this is about. figures_stand: the page still gives every number of it, so it is not called out of date."""
     answer, note = said.result.answer.strip(), said.result.changed.strip()
     fresh = numbers(DATE.sub(" ", answer)) - numbers(old)  # with a new figure beside it, the old one is out of date
     silent = not fresh and (LEFT_OUT.search(answer) or LEFT_OUT.search(note))
-    if earlier == "taken back":
+    if earlier in (TAKEN, TAKEN_AFTER_ALL):
         verdict, label, note = "Later I took that back and had no better answer. The pages give one now.", "", ""
     elif earlier in ("quiet", "both") and old:  # it was corrected since, and nobody told them. What the page said in between is no news to them, and no fault of the page
         verdict, label, note = "That does not match the page today, and I am sorry.", "", ""

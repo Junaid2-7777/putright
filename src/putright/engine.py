@@ -26,7 +26,7 @@ from .lessons import alike_questions, closest, for_the_agent
 from .message import around, moved, rewritten, withdrawn
 from .moves import Move, find_move, look_ahead
 from .outbox import now_says, without_salutation
-from .owed import DONE, is_owed, still_owed
+from .owed import DONE, is_owed, part_of, still_owed
 from .pages import Pages
 from .proof import Rejected, level_says, prove
 from .repair import STOPPED, Case, Outcome, Repaired, fresh_start, repair, worded
@@ -219,7 +219,7 @@ def retest(store: Store, release: Release, watch: Callable[[dict, str], None] | 
     declined = _declined(store) - again
     by_imports = _compare_imports([a for a in answers if a["check_kind"] == "imports"], release.before, release.after)
     held = hold_calls([a for a in answers if a["id"] in by_imports and by_imports[a["id"]][0] == FINE], release.before, release.after)
-    owed = {r["answer"] for same in still_owed(store) for r in same} - declined - settled
+    owed = {r["answer"] for same in still_owed(store) for r in same if r["last"]} - settled  # also if a person turned an earlier proposal down: only new lines near the question make the agent look
     counts, not_read = {}, 0  # not_read: fine by their imports, with calls that nobody could compare
     for answer in answers:
         waits = answer["status"] == BROKEN and answer["id"] not in declined or answer["id"] in again
@@ -261,12 +261,30 @@ def retest(store: Store, release: Release, watch: Callable[[dict, str], None] | 
     return counts
 
 
+NO_BETTER = "The new pages hold no better answer either."  # for people who are owed one, see owed.py. Nothing is written down for this reason, and no card says so
+
+
+def found_none(row: dict | None) -> bool:
+    return bool(row) and row["action_reason"] == NO_BETTER
+
+
+def still_taken_back(store: Store, answer: str, version: str) -> None:
+    """The agent had looked for a better answer for somebody who is owed one, and nothing came of it. So the answer is as it was before: taken back, and the letter that says so still holds."""
+    if store.one("select 1 from results where answer=? and release=? and json_extract(detail, '$.owed')", answer, version):
+        store.write("update answers set status='corrected' where id=? and status=?", answer, BROKEN)
+        store.write("update results set verdict=? where answer=? and release=? and verdict=?", FINE, answer, version, STILL)
+
+
 def still_no_answer(store: Store, same: list[dict], version: str) -> None:
-    """The agent looked for a better answer on the new pages for people who are owed one, and found none. No card says so: it stays open on the desk as it was."""
+    """The agent found no better answer on the new pages. It stays open on the desk as it was. A proposal that a person had sent back is closed: they said that it is wrong, and nothing took its place."""
+    closed = 0
     for answer in same:
-        store.write("update answers set status='corrected' where id=? and status=?", answer["id"], BROKEN)
-        store.write("update results set verdict=? where answer=? and release=? and verdict=?", FINE, answer["id"], version, STILL)
-    store.event("owed", f"The agent looked on the pages of {version} for a better answer than the one that was taken back, and found none.", same[0]["id"])
+        still_taken_back(store, answer["id"], version)
+        store.write(f"delete from repairs as r where r.answer=? and r.after_release=? and {HELD_UP}", answer["id"], version)  # it said that the model could not be reached, and that is over
+        with store.lock, store.db as db:
+            closed += db.execute("update repairs set approval='declined', decided_by=? where answer=? and after_release=? and approval='waiting' and status='repaired'", (PROGRAM, answer["id"], version)).rowcount
+    found = f"The agent looked on the pages of {version} for a better answer than the one that was taken back, and found none."
+    store.event("owed", found + (" The proposal that you sent back is closed." if closed else ""), same[0]["id"])
 
 
 def _not_all_read(unread: int) -> str:
@@ -453,7 +471,7 @@ async def _mend(store: Store, answer: dict, detail: dict, release: Release, know
         on, published, check = in_words(date.fromisoformat(answer["answered"][:10])), in_words(date.fromisoformat(release.published)), json.loads(answer["check_data"])
         last = store.one("select proof from repairs where answer=? and after_release=? order by id desc", answer["id"], release.after.version) if note else None
         check["plan"] = json.loads(last["proof"]).get("plan") if last else None  # a person sent it back, so the agent goes on with the plan it had. What it had planned for a visitor's first answer is another task
-        check["owed"] = bool(detail.get("owed"))
+        check |= {"owed": True, "owed_part": part_of(store, answer["id"])} if detail.get("owed") else {}
         lines = detail.get("lines") or []
         detail = detail | {"lines": lines if check.get("standing") == WRONG else release.after.missing(lines)}  # an answer that no line settles comes with all of its lines, and most may still be there
         given = closest(store, answer["question"], answer["id"], note)
@@ -466,7 +484,7 @@ async def _mend(store: Store, answer: dict, detail: dict, release: Release, know
     if row["proof"].get("why") in DOWN and store.one(f"select 1 from repairs r where answer=? and after_release=? and not {HELD_UP}", answer["id"], release.after.version):
         raise HeldUp(row["reason"])
     if detail.get("owed") and row["status"] != "repaired" and row["proof"].get("why") not in DOWN:
-        return row | {"action": NOTHING, "action_reason": "The new pages hold no better answer either."}  # see still_no_answer()
+        return row | {"action": NOTHING, "action_reason": NO_BETTER}  # see still_no_answer()
     if scores := await asyncio.to_thread(evals.score, answer, row, release.after if answer["check_kind"] == "pages" else None):
         row["proof"]["evals"] = scores
     if note:
@@ -614,7 +632,7 @@ def who_hears(store: Store, answer: dict, row: dict, version: str, published: st
     told = store.one("select 1 from deliveries d join repairs r on r.id=d.repair where d.send=1 and d.person=? and r.answer=? and r.after_release=?", answer["person"], answer["id"], version)
     facts = {"repaired": row["status"] == "repaired", "answered": str(day), "today": str(today), "thread_open": open_now, "taken_back": row["status"] == "taken back"}
     with span("decide who to tell", "CHAIN", facts) as s:
-        choice = decide(status="broken", repaired=row["status"] == "repaired", answered=day, today=today, thread_open=open_now, told_before=bool(told) and round == 1, stays_on_old=bool(answer["stays_on_old"]), still_true=bool(row["proof"].get("still_true")), same_for_them=row["proof"].get("same_for_them") or chosen.get("same_for_them", ""), taken_back=row["status"] == "taken back", only_a_past_day=bool(row["proof"].get("only_a_past_day")), days=days, weighs=row["proof"].get("weighs", ""), owed=is_owed(store, answer["id"]), **broke)
+        choice = decide(status="broken", repaired=row["status"] == "repaired", answered=day, today=today, thread_open=open_now, told_before=bool(told) and round == 1, stays_on_old=bool(answer["stays_on_old"]), still_true=bool(row["proof"].get("still_true")), same_for_them=row["proof"].get("same_for_them") or chosen.get("same_for_them", ""), taken_back=row["status"] == "taken back", only_a_past_day=bool(row["proof"].get("only_a_past_day")), days=days, weighs=row["proof"].get("weighs", ""), owed=is_owed(store, answer["id"], row["proof"]), **broke)
         if choice.action == TELL and answer["source"] == "history" and _later_in_thread(store, answer):
             choice = Decision(QUIET, "This person got a later answer in the same conversation that broke as well. They get one message, about that one.", final=True)
         if chosen and not choice.final and choice.action in (TELL, QUIET) and choice.action != chosen["action"]:

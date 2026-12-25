@@ -19,7 +19,7 @@ from .by_person import check, doubts, warning
 from .decide import QUIET, TELL
 from .edited import answer as answer_within
 from .edited import signed
-from .engine import Release, doubted_by_hand, in_words, read_by_hand, written_by_hand
+from .engine import Release, doubted_by_hand, in_words, read_by_hand, still_taken_back, written_by_hand
 from .fact_gate import loose
 from .jumps import looked_at
 from .outbox import COLUMNS, TO_ANYBODY, for_somebody_else, without_salutation
@@ -540,6 +540,7 @@ def routes(here: Shared) -> APIRouter:
             store.event("decided", f"A person declined a repair{f': {reason}' if reason else '.'}", same[0]["answer"], by)
         for r in same if about.pages else []:  # it may have been about other pages than those in use, which still say what the answer says
             store.write("update answers set status='fine' where id=? and status='broken' and (select verdict from results where answer=answers.id and release=? order by id desc limit 1)='fine'", r["answer"], store.get("release"))
+            still_taken_back(store, r["answer"], r["after_release"])  # it was a better answer for somebody who is owed one
         for r in same:
             if r["source"] == "file":
                 here.who_hears_now(r["answer"])  # another letter to this person may have waited behind this one
