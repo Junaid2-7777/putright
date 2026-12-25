@@ -89,7 +89,7 @@ It takes an answer apart, clause by clause.
 - A promise, such as "we will call you", needs a line that speaks of it.
 - An answer may not ask the customer for a password or a code, and may not hold an address that is not on the page.
 
-[Every rule of the two gates, with an example of what it stops and what it lets through](gate.md)
+[The rules of the two gates, with examples of what they stop and what they let through](gate.md)
 
 The sentence "What changed: the page said 100 pulls per hour. It now says 200 pulls per 6 hours." is written by code from the two versions of the page wherever the two figures belong together. Elsewhere the agent writes it, and it passes the same gate.
 
