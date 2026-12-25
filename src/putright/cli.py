@@ -119,7 +119,7 @@ def main() -> None:
     page.add_argument("--pages", type=Path, metavar="FOLDER", help="your own service: a folder with service.json and one folder of Markdown pages for each day they changed")
     page.add_argument("--answers", type=Path, metavar="FILE", help="past answers to go over: a CSV or JSON file with question, answer, date, and if you have them person and open, or an export of Zendesk (JSON), GitHub issues (JSON) or a Slack channel (its folder)")
     page.add_argument("--dates", choices=("day-first", "month-first"), default="", help="how to read days such as 03/02/2025 in that file")
-    page.add_argument("--look-every", type=float, default=0, metavar="HOURS", help="read the live pages this often, and re-test by itself when they change. For a library: ask the package index for a newer release. Nothing is sent without approval")
+    page.add_argument("--look-every", type=float, default=0, metavar="HOURS", help="read the live pages this often, and re-test by itself when they change. For a library: ask the package index for a newer release, and go straight to the newest. Nothing is sent without approval")
     page.add_argument("--open-desk", action="store_true", help="for a public demonstration: anyone may look at the desk, and only the key can decide")
     page.add_argument("--from", dest="begin", default="", metavar="VERSION", help="the version a new ledger begins with, such as 2025.1.21, to watch the later ones arrive. Left out, it is the newest version of a page and the first release of a library")
     page.add_argument("--no-history", action="store_true", help="start with an empty ledger")
