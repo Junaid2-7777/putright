@@ -308,7 +308,7 @@ def test_numbers_are_compared_as_in_the_program(built):
     """moved() stands twice, in edited.py and in recording.js."""
     card = card_of(built, FREE)
     told = in_the_browser(built, [(f"/api/answer/{card['answer']}", None)])[0]["repairs"][-1]["message"]
-    for new in (told.replace("200 pulls per 6 hours", "200 pulls per 6 days", 1), told.replace("200 pulls per 6 hours", "6 pulls per 200 hours", 1), told.replace("> User", "> Any user"), told + "\n\nThat is half of it.", told.replace("100 images", "100 files", 1)):
+    for new in (told.replace("200 pulls per 6 hours", "200 pulls per 6 days", 1), told.replace("200 pulls per 6 hours", "6 pulls per 200 hours", 1), told.replace("a table: User", "a table: Any user"), told + "\n\nThat is half of it.", told.replace("100 images", "100 files", 1)):
         said = in_the_browser(built, [(f"/api/approve/{card['id']}", {"message": new})])[0]
         assert said.get("refused", "") == edited.moved(told, new) != "", new
 
