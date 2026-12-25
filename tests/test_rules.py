@@ -222,6 +222,22 @@ def test_a_clean_end_hides_nothing(code):
     assert prove(f"{GOOD}\n{code}", "", "assert a == 1", FakeLab(range(1, 20)), []).kind == "ran"
 
 
+@pytest.mark.parametrize("code", [
+    "from lib.core import A\nclass A:\n    pass\na = A()", "from lib.core import A\ndef A():\n    return 1\na = A()", "from lib.core import A\nA = lambda: 1\na = A()", "from lib.core import A\nfrom own import A\na = A()", "from lib.core import A\nfor A in [int]:\n    a = A()",
+    "from lib.core import A\ndef f(A):\n    return A()\na = f(int)", "from lib.core import A\na = [A() for A in [int]]", "def f():\n    from lib.core import A\n    A = int\n    return A()\na = f()"])  # fmt: skip
+def test_the_code_may_not_put_its_own_part_behind_an_imported_name(code):
+    """`from langchain_openai import ChatOpenAI`, then a class ChatOpenAI of its own: the library did nothing and the repair was called tested."""
+    with pytest.raises(Rejected, match="gives that name to something of its own"):
+        prove(code, "", "assert a == 1", FakeLab(range(1, 20)), [])
+
+
+@pytest.mark.parametrize("code", [
+    "from lib.core import tool\n@tool\ndef add():\n    return 1\na = add\nfor tool in [a]:\n    print(tool)", "from lib.core import tool\ndef names(tool):\n    return tool\na = tool(names)", "from lib.core import tool\na = [tool for tool in [1]]\nb = tool(a)",
+    "from lib.core import tool\ntool = tool(1)\na = tool", "from lib.core import tool\nfrom lib.more import tool\na = tool(1)", "from lib.core import Tool\nclass Mine(Tool):\n    def Tool(self):\n        return 1\na = Mine().Tool()"])  # fmt: skip
+def test_a_loop_may_use_the_name_again_once_the_import_did_its_work(code):
+    assert prove(code, "", "assert a == 1", FakeLab(range(1, 20)), []).kind == "ran"
+
+
 ASKED = [
     ("How do I save the model's reply to a text file?", "with open('reply.txt', 'w') as f:\n    f.write(str(a))"), ("How do I save the reply to a file?", "from pathlib import Path\nPath('reply.txt').write_text(str(a))"),
     ("How do I catch an OutputParserException when the model does not return JSON?", "try:\n    b = a.find()\nexcept ValueError as why:\n    b = str(why)"), ("How do I handle a rate limit error?", "try:\n    b = a.find()\nexcept ValueError as why:\n    b = str(why)"),

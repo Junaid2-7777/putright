@@ -393,6 +393,32 @@ def bound(tree: ast.Module) -> set[str]:
     return names | {a.asname or a.name.split(".")[0] for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names}
 
 
+def shadows(tree: ast.Module, library: set[str], roots: set[str]) -> str | None:
+    """An import of the library that the code gives another meaning, so that what runs under its name is not the library. Whoever reads the import believes that it is.
+    A loop or a parameter may take the name again, as in `for tool in tools`, if the import itself is used as well."""
+    methods = {id(b) for n in ast.walk(tree) if isinstance(n, ast.ClassDef) for b in n.body}
+    again, inside = [], set()  # (name, the line from which it means something else, or 0 if only within a function or a comprehension), and every use in there
+    for n in ast.walk(tree):
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and id(n) not in methods and n.name in library:
+            return n.name
+        if isinstance(n, (ast.Import, ast.ImportFrom)):
+            home = lambda a: (n.module or "" if isinstance(n, ast.ImportFrom) else a.name).split(".")[0]  # noqa: E731, B023
+            if other := [a.asname or a.name for a in n.names if (a.asname or a.name) in library and home(a) not in roots]:
+                return other[0]
+        if isinstance(n, (ast.Assign, ast.AnnAssign, ast.NamedExpr)) and n.value:
+            uses = {x.id for x in ast.walk(n.value) if isinstance(x, ast.Name)}  # tool = tool(add) is the library at work
+            if other := [t.id for t in (n.targets if isinstance(n, ast.Assign) else [n.target]) if isinstance(t, ast.Name) and t.id in library - uses]:
+                return other[0]
+        local = {x.arg for x in ast.walk(n.args) if isinstance(x, ast.arg)} if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)) else set()
+        local |= {x.id for g in getattr(n, "generators", []) for x in ast.walk(g.target) if isinstance(x, ast.Name)}
+        inside |= {id(x) for x in ast.walk(n) if isinstance(x, ast.Name) and x.id in local & library}
+        again += [(name, 0) for name in local & library]
+        target = n.target if isinstance(n, (ast.For, ast.AsyncFor)) else n.optional_vars if isinstance(n, ast.withitem) else None
+        again += [(x.id, x.lineno) for x in ast.walk(target or ast.Pass()) if isinstance(x, ast.Name) and x.id in library]
+    uses = [n for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and id(n) not in inside]
+    return next((name for name, line in again if not any(u.id == name and (not line or u.lineno < line) for u in uses)), None)
+
+
 def _checks_nothing(test: ast.expr) -> bool:
     """An assert that holds whatever the code does: a constant, a thing compared with itself, or only "it is there"."""
     if isinstance(test, ast.BoolOp):
@@ -572,6 +598,8 @@ def prove(code: str, setup: str, check: str, lab: Lab, gone: list[tuple[str, str
     # Setup may import from the library too. It may not put something else behind the same name.
     if clash := library & (bound(before) - _imported(before, set(lab.roots))):
         raise Rejected(f"setup defines {sorted(clash)}, which the code must import from the library itself")
+    if fresh and (twice := shadows(body, library, set(lab.roots))):
+        raise Rejected(f"code imports {twice} and then gives that name to something of its own, so it is not the library that runs. Give your own part another name.")
     used = {n.id for n in ast.walk(body) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
     if idle := library - used:
         raise Rejected(f"code imports {sorted(idle)} but never uses them. Remove unused imports.")
