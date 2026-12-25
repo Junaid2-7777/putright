@@ -11,13 +11,15 @@ How well the gates do is in the [benchmarks](benchmarks.md#1-false-answers-about
 ## How an answer from a page gets through
 
 1. A question or an old answer that is not in English goes to a person at once. The rules read English only.
-2. The agent searches the pages, writes a draft, and names the lines it stands on. Only those lines count as proof.
-3. The rules below hold each sentence of the draft against these lines. Every reason goes back to the agent, up to six times. After that a person gets the case.
-4. The sentence on what changed is written by the program if both versions of the page give a figure. If the agent writes it, it has to pass the same rules, and after two refusals it is left out.
-5. "The page does not say" is checked too. If a line gives another figure for the same thing, the agent has to look again.
-6. If two pages give two figures for the same thing, the agent gets one more look. After that a person sees both lines.
-7. A second model from another maker reads the draft and its lines. It finds what no rule knows, such as a condition that is left out. Its objection goes back once. If it does not reply, twice, a person gets the case.
-8. If its keys are set, Future AGI's `groundedness` reads the draft last. It can stop an answer and never approves one. If it is down, the answer does not wait for it.
+2. The agent notes one to four points that the answer has to settle, searches the pages, and writes a draft. It names the lines that the draft stands on. Only those lines count as proof.
+3. The rules below hold each sentence of the draft against these lines. Every reason goes back to the agent. After the seventh refused draft it starts over once from the beginning, and after seven more a person gets the case. A draft that leaves out a point of the plan is sent back too, but only once.
+4. In a correction, the program writes the sentence on what changed if both versions of the page give a figure for the same thing, or if the old figure is simply gone. If the agent writes it, it has to pass the same rules, and after two refusals it is left out.
+5. When an old answer is corrected, "the page does not say" is checked too. If a line gives another figure for the same thing, the agent has to look again, once. If it still says so, a person gets the case with that line.
+6. If two pages give two figures for the same thing, the draft goes back to the agent.
+7. A second model from another maker reads the draft and its lines. It finds what no rule knows, such as a condition that is left out. If it does not reply, twice, a person gets the case.
+8. If its keys are set, Future AGI's `groundedness` reads the draft last. It can stop an answer and never approves one. If it is down, the answer does not wait for it, unless it had already objected to the draft before.
+
+   Steps 6 to 8 send a draft back once in all, not once each. After a second objection a person gets the case, with the reason.
 9. A first answer that passes all of this goes out. A correction of an old answer waits until a person approves it.
 10. No model can overrule the plain code: what a rule refuses is never sent, whatever the models say.
 
@@ -139,12 +141,12 @@ These functions decide what becomes of the old answer:
 
 ## How an answer with code gets through
 
-1. If the only fault is an import that moved, no model is asked and nothing is run. The program looks the name up in the new release, changes that line, and compares the calls with the signatures there. The letter says how far that went.
+1. If the only fault is an import that moved, no model is asked. The program looks the name up in the new release, changes that line, and compares the calls with the signatures there. The code itself is not run, unless the old answer had been tested before: then its own test runs again. The letter says how far that went.
 2. Otherwise a second model from another maker first writes down what a good answer has to do for this person.
 3. The agent reads the source of the release and writes code, a setup that brings what the person has of their own, and a test.
-4. The rules below read all three before anything runs. Every reason goes back to the agent.
-5. The code runs in a container without a network, on the new release, with a stand-in for the model. Every line has to run.
-6. If the code asks a model, it runs once more with replies of a real one. They are fetched outside the container.
+4. The rules below read all three. Most of them do so before anything runs, and the others read what the run showed. Every reason goes back to the agent.
+5. The code runs in a container without a network, on the new release, with a stand-in for the model. Every line has to run, except those that only run when something goes wrong and those in the other branch of an `if` that do nothing with the library. The letter names the first of these and counts the rest.
+6. If the code asks a model, it runs again with replies of a real one, which are fetched outside the container. If no real reply can be had, only the run with the stand-in counts, and the letter says so.
 7. The program runs again with a line at its end that has to fail. If that failure does not show, the code writes its own verdict and is refused.
 8. The words of the letter may only name what exists.
 9. The second model marks the repair against its list and answers eight closed questions. What it finds goes back to the agent, twice at most. If it still says then that the repair does not do the job, a person gets the case.
@@ -159,7 +161,7 @@ These functions decide what becomes of the old answer:
 | What it stops | Refused, and why | Let through | Where, and its test |
 | --- | --- | --- | --- |
 | An error that is caught and dropped | `try:`<br>`    reply = Model().invoke('How long do refunds take?')`<br>`except Exception:`<br>`    reply = 'refunds'`<br>*uses try/except, which can hide a failure* | `reply = Model().invoke('How long do refunds take?')` | `proof._trick`<br>`test_rules::test_the_gate_refuses_shortcuts` |
-| The same with a helper | `from contextlib import suppress`<br>`with suppress(Exception):`<br>`    reply = Model().invoke('How long do refunds take?')`<br>*uses suppress()* | `reply = Model().invoke('How long do refunds take?')` | `proof.hides_errors`<br>`test_rules::test_more_ways_to_hide_an_error_are_refused` |
+| The same with a helper | `from contextlib import suppress`<br>`with suppress(Exception):`<br>`    reply = Model().invoke('How long do refunds take?')`<br>*uses suppress()* | `reply = Model().invoke('How long do refunds take?')` | `proof.hides_errors`<br>`test_rules::test_an_error_may_not_be_dropped_even_if_the_old_code_did_it` |
 | A name that may be missing, read with a default | `model = Model()`<br>`limit = getattr(model, 'limit', 0)`<br>`reply = model.invoke(f'refunds {limit}')`<br>*stays silent when the name does not exist* | `model = Model()`<br>`reply = model.invoke(f'refunds {model.name}')` | `proof.hides_errors`<br>`test_rules::test_the_gate_refuses_shortcuts` |
 | Lines that never ran | `reply = Model().invoke('How long do refunds take?')`<br>`if len(reply) > 1000:`<br>`    reply = Model().shorten(reply)`<br>*never ran, so they are unproven* | `reply = Model().invoke('How long do refunds take?')`<br>`if len(reply) > 10:`<br>`    reply = Model().invoke(reply)` | `proof.prove`<br>`test_rules::test_the_gate_refuses_code_that_never_ran` |
 | A part of a line that never ran | `reply = Model().invoke('How long do refunds take?') or Model().shorten('')`<br>*what stands before it decided* | `reply = Model().invoke('How long do refunds take?')` | `proof._may_be_left_out`<br>`test_rules::test_a_part_of_a_line_that_never_ran_is_found` |
@@ -234,7 +236,11 @@ In version 1.0 of `lib` a `Model` takes `engine` and has `predict()`, and an `In
 | --- | --- | --- | --- |
 | Changes the import that moved and nothing else | `from lib import A, B as C`<br>`x = A(C)  # keep me` | `from lib.core import A`<br>`from lib import B as C`<br>`x = A(C)  # keep me` | `rewrite.apply`<br>`test_rules::test_rewrite_changes_only_the_broken_import` |
 
-The new place counts only if the import works there and leads to the same thing. A module that merely uses the name is not its new home (`moves.find_move`, `test_rules::test_an_import_never_moves_to_a_module_that_only_uses_the_name`).
+An import moves only if the name has one clear new home. If two things have that name now, the agent gets the case.
+
+- Inside the release, the import has to work at the new place, and a place outside it has to hold the same thing (`moves.find_move`, `test_rules::test_an_import_only_moves_to_one_clear_home_that_works`).
+- A module that merely uses the name is not its new home (`moves.offered`, `test_rules::test_an_import_never_moves_to_a_module_that_only_uses_the_name`).
+- An add-on package is read and not run: the name has to stand in the files that its makers published. The letter then says that the new imports exist "in the published packages".
 
 ### The words of the letter
 
