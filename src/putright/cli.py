@@ -184,10 +184,11 @@ def main() -> None:
             print(f"The recorded run is in {args.to} as {count} plain files. Any web host can serve them, and nothing runs on a server.")
             return
         free(args.host, args.port)
-        from . import plain
+        from . import plain, site
 
+        folder = plain.ready()
         address = f"http://{args.host}:{args.port}/"
-        run(plain.serve(plain.ready()), args.host, args.port, f"Putright, a recorded run  {address}\n24 made-up answers met Docker's own pages of January to April 2025, as they changed. No model is asked now, and what you decide stays in your browser.", show=address)
+        run(plain.serve(folder), args.host, args.port, f"Putright, a recorded run  {address}\n{site.in_short(folder)} No model is asked now, and what you decide stays in your browser.", show=address)
 
     if args.command == "serve":
         free(args.host, args.port)

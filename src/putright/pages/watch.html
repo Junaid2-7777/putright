@@ -136,7 +136,7 @@ function oneDay(d) {
     if (first && asked.length) counted.append(` The bot gave these answers between ${shortDay(asked[0], asked.at(-1))} and ${day(asked.at(-1))}, while this page was in use.`)
     stage.append(counted, his(story.days[story.days.indexOf(d) - 1]?.day || '', first && !here.some(r => r.answer === story.question.answer) ? 'It agreed with the page.' : ''))
   })
-  if (!here.length) { add(1000, () => { stage.querySelector('.counted').append(' No answer broke.') }); return out }
+  if (!here.length) { add(1000, () => { stage.querySelector('.counted').append(d.answers.stood + d.answers.broke + d.answers.open ? ' No answer broke.' : ' No answer was tested on these pages.') }); return out }
   here.forEach((r, n) => add(n ? 1300 / here.length : 1300, () => { mark(r.person, 'broken'); if (n === here.length - 1) $('days').children[story.days.indexOf(d)].firstChild.lastChild.textContent = `${count(here.length, 'answer')} broke` }))
   here.forEach((r, n) => add(n ? 1500 / here.length : 900, () => mark(r.person, STROKE[r.ended] || '', ENDED[r.ended] || '')))
   add(300, () => {

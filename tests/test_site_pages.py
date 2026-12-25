@@ -197,6 +197,12 @@ def ends_beside(seen):
     return {end: seen.count(end) for end in ("corrected", "taken back", "still true", "to a person")}
 
 
+def test_the_replay_says_that_no_answer_broke_only_if_one_was_tested():
+    quiet, untested = a_day("2025-03-01", "A page has new words."), {"answers": {"stood": 0, "broke": 0, "open": 0}}
+    says = lambda day: watch(a_story(days=[day]), "(() => { while (!/ No answer /.test($('stage').textContent)) next(); return $('stage').textContent })()")["value"]  # noqa: E731
+    assert "No answer broke." in says(quiet) and "No answer was tested on these pages." in says(quiet | untested)
+
+
 def test_the_replay_and_the_start_page_count_the_same_ends():
     """An answer that never broke, because no page ever settled it, was left to a person as well. Both pages have to say so."""
     story = a_story()

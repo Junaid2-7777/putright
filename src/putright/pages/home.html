@@ -108,7 +108,7 @@ function first(story) {
   if (texts.length > 2) $('right-answers').textContent = `One question had ${inWords(texts.length)} right answers in ${inWords(weeks)} weeks.`
   const versions = days.filter(d => !d.check)
   $('dates').replaceChildren(...versions.map((d, i) => {
-    const li = el('li', d.disputed.length ? 'stop' : ''), said = curly(brief(d.note, 90)), n = d.disputed.length
+    const li = el('li', d.disputed.length ? 'stop' : ''), said = d.note ? curly(brief(d.note, 90)) : i ? 'The page had changed.' : '', n = d.disputed.length
     li.append(el('b', '', shortDay(d.day, versions[i - 1]?.day)), said)
     if (n) li.append(d.disputed.some(x => x.answer === question.answer) ? ' Putright does not choose. A person sees both lines.' : ` Putright does not choose, and leaves ${count(n, 'answer')} to a person.`)
     return li
