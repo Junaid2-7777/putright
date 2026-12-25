@@ -6,7 +6,7 @@ The newest version stands first. Results are in [docs/benchmarks.md](docs/benchm
 
 **Answers from pages**
 
-- The checks in plain code know many more ways to be wrong: a figure with the wrong plan, unit, period, condition or day, a "no" that the page does not say, a promise nobody made, an answer in another language. [docs/gate.md](docs/gate.md) lists the rules, each with an example.
+- The checks in plain code know many more ways to be wrong: a figure with the wrong plan, unit, period, condition or day, a "no" that the page does not say, a promise nobody made, an answer in another language. [docs/gate.md](docs/gate.md) lists the rules, with an example for nearly all of them.
 - The agent first writes down what the question asks for. A point that the pages leave open is named in the answer.
 - If two pages give two figures for the same thing, no answer leaves, and a person sees both lines.
 - Future AGI's `groundedness` can read every answer from a page before it leaves (optional). It can stop one and never approves one.
