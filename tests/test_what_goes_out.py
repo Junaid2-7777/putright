@@ -232,6 +232,20 @@ def test_the_second_of_two_windows_hears_that_it_came_too_late(desk, folder, rea
         assert late.status_code == 400 and "your own words were not used" in late.json()["detail"] and "Good news" in sent(client)[0]["message"]
 
 
+def test_a_correction_that_somebody_disputes_is_marked_for_the_next_one_too(desk, folder, real):  # noqa: F811
+    with desk() as client:
+        report(client, given(10))
+        load(client, "2026.6.1")
+        approve_all(client)
+        rows(client)
+        client.post("/api/objections", json={"number": 1, "note": "That is wrong, I still get 10."}).raise_for_status()
+        (card,) = [c for c in report(client, given(10, "cat", open=False))["repairs"] if c["person"] == "cat"]
+        assert card["flags"] == [shared.SAME_DISPUTED] and not card["together"] and "alike" not in card
+        assert client.post("/api/approve-quiet").json() == {"approved": 0}
+        client.post(f"/api/close/{client.get('/api/desk').json()['questions'][0]['id']}").raise_for_status()
+        assert client.post("/api/approve-quiet").json() == {"approved": 1}, "a person has read the objection"
+
+
 # A letter that was given back
 
 

@@ -28,6 +28,7 @@ from .store import HELD_UP, NEVER_SENT, OVERTAKEN, STAYS, Store, overtaken, toda
 from .twins import grouped, said, state
 
 QUESTIONS_PER_HOUR, QUESTIONS_PER_HOUR_FROM_ALL = 8, 60
+SAME_DISPUTED = "Somebody else got this same correction and said that something is wrong with it."
 
 # JSON can hold half of an emoji. No file or database takes that.
 Text = Annotated[str, BeforeValidator(lambda text: text.encode("utf-8", "replace").decode() if isinstance(text, str) else text)]
@@ -226,12 +227,15 @@ class Shared:
         what a person should look at first, and whether it can be approved together with others. Also, for every answer that is not shown, the one that speaks for it."""
         out, spoken_for = [], {}
         flags = levels.flags_of(self.store)
+        disputed = {r["alike"] for r in self.store.rows("select r.alike from questions q join repairs r on r.id=q.repair where q.kind='objection' and q.state='open' and r.alike!=''")}
         for same in grouped(repairs, lambda r: (r["same_as"], r["approval"], r["after_release"])):
             shown = next((r for r in same if r["action"] == TELL), same[0])
             letters = {r["person"] for r in same if r["action"] == TELL} if shown["source"] != "history" else ()
             about = {"flags": list(dict.fromkeys(f for r in same for f in flags.get(r["id"], [])))}
+            if shown["approval"] == "waiting" and any(r["alike"] in disputed for r in same):
+                about["flags"].append(SAME_DISPUTED)
             about["together"] = shown["approval"] == "waiting" and all(levels.level(r["status"], r["action"], bool(r["still_true"]), bool(about["flags"])) != levels.ALONE and not r["blocked"] for r in same)
-            out.append({k: v for k, v in shown.items() if k != "same_as"} | {"answers": len(same), "people": len({r["person"] for r in same}), "letters": len(letters)} | about)
+            out.append({k: v for k, v in shown.items() if k not in ("same_as", "alike")} | {"answers": len(same), "people": len({r["person"] for r in same}), "letters": len(letters)} | about)
             spoken_for |= {r["answer"]: shown["answer"] for r in same if r is not shown}
         return out, spoken_for
 
