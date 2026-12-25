@@ -22,7 +22,7 @@ WAS, NOW = ({"page": "Limits", "under": "Pulls", "text": f"The Free plan allows 
 SAID, NEW = WAS["text"], NOW["text"]
 
 
-def test_a_ledger_of_the_first_version_opens_and_goes_on(tmp_path):
+def test_a_ledger_of_the_first_version_opens_and_goes_on(tmp_path, monkeypatch):
     with sqlite3.connect(tmp_path / "old.db") as db:
         db.executescript(TABLES)
         db.executemany("insert into settings values(?,?)", [("library", "demo"), ("release", "2026.12.23"), ("release_before", "2025.1.21")])
@@ -38,6 +38,7 @@ def test_a_ledger_of_the_first_version_opens_and_goes_on(tmp_path):
     app = web.create(tmp_path / "old.db", library="demo", history=False)
     columns = lambda store: {t: {c["name"] for c in store.rows(f"pragma table_info({t})")} for t in ("answers", "results", "repairs", "deliveries", "events", "settings")}  # noqa: E731
     assert columns(app.state.store) == columns(Store(":memory:"))
+    monkeypatch.setattr(web, "start_tracing", lambda: "nowhere")
     with TestClient(app, headers={"x-desk-key": app.state.desk_key, "x-bot-key": app.state.bot_key}) as client:
         for path in ("/", "/desk", "/record", "/api/desk", "/api/record", "/api/lessons", "/api/outbox.csv", "/api/objections", "/api/answer/a1", "/api/answer/a2", "/api/twins/2"):
             assert client.get(path).status_code == 200, path
