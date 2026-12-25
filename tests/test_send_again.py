@@ -113,7 +113,7 @@ def test_starting_it_twice_sends_nothing_twice(typed, tmp_path, monkeypatch):
     file = recorded(tmp_path / "traces.jsonl")
     assert len(typed(file, "--send")[1]) == 4 and not typed(file, "--send")[1]
     kept = json.loads(send_again.SENT.read_text(encoding="utf-8"))
-    send_again.SENT.write_text(json.dumps([line | {"began": (send_again.moment(line["began"]) - timedelta(days=14)).isoformat()} for line in kept]), encoding="utf-8")
+    send_again.SENT.write_text(json.dumps([line | {"sent": (send_again.moment(line["sent"]) - timedelta(days=14)).isoformat()} for line in kept]), encoding="utf-8")
     assert len(typed(file, "--send")[1]) == 4, "14 days later the copy is gone as well"
     monkeypatch.setenv("FI_TRACES_URL", "http://127.0.0.1:9")
     assert len(typed(file, "--send")[1]) == 4, "another address knows nothing of it"
@@ -138,9 +138,11 @@ def test_a_number_of_its_own_is_the_same_all_day(typed, tmp_path):
 
 
 def test_the_times_may_stay(typed, tmp_path):
+    """Then too a second start sends nothing: how old the times are does not say whether the copy is gone."""
     file = recorded(tmp_path / "traces.jsonl")
     said, arrived = typed(file, "--send", "--same-times")
     assert "gone at once" in said and {s.start_time for s in arrived} == {send_again.nanoseconds(send_again.moment(s["start_time"])) for s in lines(file)}
+    assert not typed(file, "--send", "--same-times")[1]
 
 
 def test_the_whole_texts_come_from_the_uncut_files(typed, tmp_path):

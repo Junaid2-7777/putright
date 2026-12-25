@@ -13,7 +13,7 @@ What arrives is a copy, and every step of it says so: putright.copy tells the da
 the time of the step, and the tag "copy" lets the dashboard filter them. Nothing is run again and no model is asked. What the steps say, how long they took and which version made them stays as it was.
 
 A run is left out while Future AGI probably still has it: for 14 days after it was recorded, and for 14 days after its last copy. The copies are written down in .cache/sent-again.json
-as they arrive, so this can be started twice, and after a break the same command goes on. Its keys are FI_API_KEY and FI_SECRET_KEY.
+as they arrive, so this can be started twice, and after a break the same command goes on. To send, it needs FI_API_KEY and FI_SECRET_KEY.
 """
 from __future__ import annotations
 
@@ -171,8 +171,8 @@ def write_down(line: dict) -> None:
 
 
 def there_until(run: Run, new_numbers: bool, to: str, sent: list[dict]) -> datetime:
-    """When Future AGI has probably dropped the last trace that this copy could be taken for."""
-    copies = [moment(s["began"]) for s in sent if s["run"] == run.number and s["to"] == to and (s["as"] != run.number) == new_numbers]
+    """When Future AGI has probably dropped the last trace that this copy could be taken for. A copy with its old times may be dropped sooner, but nobody knows that."""
+    copies = [moment(s["sent"]) for s in sent if s["run"] == run.number and s["to"] == to and (s["as"] != run.number) == new_numbers]
     return max([*copies, *([] if new_numbers else [run.began])], default=EPOCH) + KEPT
 
 
