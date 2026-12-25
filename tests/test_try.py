@@ -13,7 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 from test_site import built  # noqa: F401  the exported site, as a fixture
 
-from putright import by_code, plain, try_it, web
+from putright import by_code, letters, plain, try_it, web
 from putright.by_code import Line, look, refusals
 from putright.facts import Asked, Stated, objections
 from putright.libraries import LIBRARIES, from_pages
@@ -118,6 +118,13 @@ def test_the_page_does_not_say_that_a_line_is_missing_when_it_is_there():
     assert not half["passes"] and not half["absent"] and line(half) == ["User type: Unauthenticated Use"] and not denied["absent"] and line(denied) == ["Unauthenticated and Docker Per"]
     assert too_much["absent"] and not too_much["lines"] and not said("yes")["absent"] and not said("Your account will be blocked after 200 pulls.")["absent"]
     assert "else if (said.absent) box.append" in (PAGES / "try.html").read_text(encoding="utf-8")
+
+
+def test_the_page_promises_no_person_for_a_first_answer():
+    """The customer on this page asks for the first time, and first answers go out without a person. Only a correction waits for one."""
+    text = (PAGES / "try.html").read_text(encoding="utf-8")
+    assert "the next three checks" not in text and "an answer that corrects an old one waits for a person as well" in text
+    assert "No person has read it" in letters.CHECKED, "what a first answer says of itself. If this changes, the page has to follow"
 
 
 def test_places_are_counted_in_letters_and_not_in_bytes():
@@ -250,7 +257,7 @@ def test_a_real_browser_runs_the_checks_from_the_plain_files(built):  # noqa: F8
     assert "True all the same?" in seen["strict"] and "None of these lines says that" in seen["strict"] and "True all the same?" not in seen["wrong"], "said of what they wrote, and not of our own wrong answers"
     assert seen["wide"][0] <= seen["wide"][1] and seen["full"] == "These are 600 letters, and more do not fit."
     assert seen["slow"][0].startswith("Nothing more of Python came for 45 seconds") and seen["slow"][1] > 3000, "a slow line is given its time, as long as something comes"
-    assert "in a real run the next three checks" in seen["own"].lower() and "you have fooled the first one" in seen["own"] and "had nothing to hold against the page" in seen["own"]
+    assert "in a real run a second model and future agi would read it next" in seen["own"].lower() and "you have fooled the first one" in seen["own"] and "had nothing to hold against the page" in seen["own"]
     assert "Docker stops <b>each</b> pull." in seen["markup"][0] and seen["markup"][1] == 0, "what they type is text and never markup"
     assert "it passes, in" in seen["blind"] and "A second model says no" in seen["blind"] and "Future AGI says no" in seen["blind"]
     assert seen["late"] == ["The check took more than five seconds, so it was stopped. Please try a shorter answer.", 1, True, False] and seen["broken"][0].startswith("The check could not start") and seen["broken"][1] == 2

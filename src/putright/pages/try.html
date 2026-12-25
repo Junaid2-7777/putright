@@ -96,7 +96,7 @@
 
   <section class="more" id="blind">
     <h2>What this check cannot see.</h2>
-    <p>Plain code knows numbers, plans and words. It does not know what a sentence means. A false one without a number can get past it, and so can a made-up condition beside a true number. That is why it is only the first of four. After it come a second model from another maker, the groundedness check of Future AGI, and a person. Each of them can stop an answer, and none can wave one through.</p>
+    <p>Plain code knows numbers, plans and words. It does not know what a sentence means. A false one without a number can get past it, and so can a made-up condition beside a true number. That is why it is only the first of four. After it come a second model from another maker and the groundedness check of Future AGI, and an answer that corrects an old one waits for a person as well. Each of them can stop an answer, and none can wave one through.</p>
     <div class="galley">
       <div>
         <p class="asked" id="blind-question"></p>
@@ -192,8 +192,8 @@ function show(said) {
   else if (said.absent) box.append(el('p', '', 'None of these lines says that, and a bot may not add it.'))
   if (known?.note) box.append(el('p', '', known.note))
   if (said.passes && !known) box.append(el('p', '', said.compared
-    ? 'That does not make it true. Plain code found nothing against it, and in a real run the next three checks would read it. If your answer is wrong, you have fooled the first one.'
-    : 'It holds no number, no period and no day, so plain code had nothing to hold against the page. In a real run the next three checks would have to read it. If your answer is wrong, you have fooled the first one.'))
+    ? 'That does not make it true. Plain code found nothing against it, and in a real run a second model and Future AGI would read it next. If your answer is wrong, you have fooled the first one.'
+    : 'It holds no number, no period and no day, so plain code had nothing to hold against the page. In a real run a second model and Future AGI would read it next. If your answer is wrong, you have fooled the first one.'))
   if (!said.passes && !known) box.append(el('p', 'note', 'True all the same? This check knows words and not what they mean, so it stops some true answers too. The agent then has to write it again, closer to the page, and no customer sees the first try.'))
   const next = el('div', 'act'), button = (text, then) => { const b = el('button', 'plain', text); b.type = 'button'; b.onclick = then; next.append(b) }
   if (!said.passes) button('Now a true one', () => { choose(about.answers.find(a => a.true)); run() })
