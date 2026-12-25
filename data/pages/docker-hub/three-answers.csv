@@ -1,0 +1,4 @@
+person,date,open,question,answer
+visitor-01,2025-01-22,no,Is there a limit if I just pull images without an account?,"Yes. From March 1, 2025, you can pull 10 images per hour without signing in, and that is counted per IP address."
+visitor-07,2025-01-29,no,What does my CI get back when it is over the limit?,Docker Hub answers with a 429 response code when a pull is over the limit.
+visitor-15,2025-02-10,yes,I use a free account and log in on my laptop. How often can I pull?,"From March 1, 2025, you can pull 40 images per hour when you are signed in with a free Docker Personal account."

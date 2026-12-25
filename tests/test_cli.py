@@ -190,3 +190,16 @@ cli.main()
     done = subprocess.run([sys.executable, "typed.py"], cwd=tmp_path, capture_output=True, env={**os.environ, "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}, timeout=300)
     assert done.returncode == 0, done.stderr.decode("utf-8", "replace")[-600:]
     assert "→ the Pro plan ≥ 100 for ₹900" in done.stdout.decode("utf-8")
+
+
+def test_the_short_look_begins_anew_with_three_answers(putright, no_key, monkeypatch, tmp_path, capsys):
+    """Nobody waits a quarter of an hour to see whether something works."""
+    monkeypatch.setattr(cli, "SHORT_LEDGERS", tmp_path)
+    apps = []
+    monkeypatch.setattr(cli, "run", lambda app, host, port, say, show="": (apps.append(app), print(say)))
+    putright("serve", "--short", "--port", a_port())
+    store, said = apps[0].state.store, capsys.readouterr().out
+    assert len(store.rows("select id from answers")) == 3
+    assert store.get("release") == "2025.1.21"
+    assert "with 2 April" in said and "Open the letter" in said
+    assert len(list(tmp_path.glob("*.db"))) == 1

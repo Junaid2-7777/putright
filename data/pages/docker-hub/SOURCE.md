@@ -12,3 +12,5 @@ Docker's public documentation, https://github.com/docker/docs, Apache License 2.
 They are old versions, kept to show what happens to an answer when a page changes. Do not use them to look up Docker's limits today.
 
 The full licence is in `LICENSE` in this folder.
+
+`three-answers.csv` holds three of the made-up answers in `past-answers.csv`, for the short look at the live loop: `uv run putright serve --short`.
