@@ -458,7 +458,9 @@ def seeded(source="live", action="tell", status="repaired"):
 def test_approving_twice_sends_once():
     s, r = seeded()
     s.approve(r)
-    s.approve(r, "a different text")
+    s.approve(r)
+    with pytest.raises(ValueError, match="your own words were not used"):
+        s.approve(r, "a different text")
     assert [d["message"] for d in s.inbox("p1")] == ["new text"]
     assert s.one("select body, original_body from answers") == {"body": "new text", "original_body": "old"}
 

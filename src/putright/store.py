@@ -260,6 +260,13 @@ class Store:
         with self.lock, self.db:
             return self.db.executemany("update repairs set approval='declined', decided_by=? where id=? and approval='waiting'", [(by, r) for r in repairs]).rowcount
 
+    def decided(self, repair: int) -> tuple[str, str]:
+        """When a repair or its twins were approved or declined, as the log has it, and who did, if they gave a name. "" for what nobody wrote down: a card without a proposal is closed without a line in the log."""
+        this = self.one("select coalesce(same_as, id) as first, approval, decided_by, at from repairs where id=?", repair)
+        kinds = ("approved", "confirmed") if this["approval"] == "approved" else ("decided", "")
+        line = self.one("select at from events where kind in (?,?) and at>=? and answer in (select answer from repairs where id=? or same_as=?) order by id desc", *kinds, this["at"], this["first"], this["first"])
+        return line["at"] if line else "", this["decided_by"]
+
     def twins(self, repair: int) -> list[dict]:
         """A repair and its copies for other people, as long as they are in the same state. One decision is about all of them. The one asked for comes first."""
         if not (this := self.one("select id, coalesce(same_as, id) as first, approval, after_release from repairs where id=?", repair)):

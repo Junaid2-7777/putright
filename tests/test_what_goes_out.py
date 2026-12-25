@@ -225,11 +225,13 @@ def test_the_second_of_two_windows_hears_that_it_came_too_late(desk, folder, rea
         text = cards(client)[0]["message"]
         client.post("/api/decline/2", json={}).raise_for_status()
         late = client.post("/api/approve/2", json={})
-        assert late.status_code == 400 and "declined meanwhile" in late.json()["detail"]
+        assert late.status_code == 409 and late.json()["detail"] == "Somebody declined this a moment ago, so nothing goes out. If that was a mistake, undo it first."
         mine = text.replace("The Free plan allows 5", "Good news: the Free plan allows 5", 1)
         assert [client.post("/api/approve/1", json={"message": m}).status_code for m in (mine, mine)] == [200, 200], "the same button pressed twice"
-        late = client.post("/api/approve/1", json={"message": text.replace("The Free plan allows 5", "Sorry, the Free plan allows 5", 1)})
-        assert late.status_code == 400 and "your own words were not used" in late.json()["detail"] and "Good news" in sent(client)[0]["message"]
+        for other in (text.replace("The Free plan allows 5", "Sorry, the Free plan allows 5", 1), None):
+            late = client.post("/api/approve/1", json={"message": other})
+            assert late.status_code == 409 and late.json()["detail"] == "Somebody approved this a moment ago, with other words than those on your screen. The approved words stay."
+        assert "Good news" in sent(client)[0]["message"]
 
 
 def test_a_correction_that_somebody_disputes_is_marked_for_the_next_one_too(desk, folder, real):  # noqa: F811
