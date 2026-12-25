@@ -33,10 +33,33 @@ def test_an_answer_counts_only_if_it_was_right_on_its_day_and_the_page_still_spe
     assert work.of_answers("x") == [(pytest.approx(1, abs=0.01), True), (pytest.approx(1, abs=0.01), False)]
 
 
+def test_an_answer_goes_out_of_date_only_once():
+    """A yearly rate is no share. At a rate of 0.333 about 28 of 100 answers are out of date after a year, and at a rate of 3 there are not three outdated answers for each one given."""
+    assert work.gone(0.333, 365) == pytest.approx(0.283, abs=0.001) and work.gone(0.069, 30) == pytest.approx(0.0057, abs=0.0001)
+    fast = {"pages": {"A": {"a_year_for_one_page": 1, "outdated_a_year": 3.0}, "B": {"a_year_for_one_page": 1, "outdated_a_year": 3.0}}, "public_answers": {}}
+    found = work.estimate(fast, 20, 2000)
+    said = found["answers_a_month_that_state_such_a_value"]
+    assert all(12 * month * 0.94 < hit < 12 * month * 0.97 for month, hit in zip(said, found["answers_a_year_that_go_out_of_date_within_365_days"], strict=True))
+
+
+def test_the_low_end_counts_answers_and_not_threads():
+    """The bot often answers more than once in a thread, and only one of its answers was looked for. So of 348 answers 31 are known to give such a value, and not 31 of 210."""
+    counted = json.loads((ROOT / "evidence/how-much-work.json").read_text(encoding="utf-8"))["counted"]
+    low, high = work.estimate(counted, 20, 100_000)["answers_a_month_that_state_such_a_value"]
+    assert (low, high) == (round(100_000 * 31 / 348 * 4157 / 36610), round(100_000 * 31 / 210))
+
+
+def test_a_number_that_was_only_announced_is_told_apart():
+    """Docker's hourly limits never applied, and Cloudflare's new price for storage comes a week after the two years that were counted. Each of these changes has to be one that somebody read as real."""
+    counted = json.loads((ROOT / "evidence/how-much-work.json").read_text(encoding="utf-8"))["counted"]["pages"]
+    assert {name: row["of_these_about_a_number_only_announced"] for name, row in counted.items()} == {"Docker": 2, "Cloudflare Workers": 1}
+    assert all(work.READ[commit] for commit in work.ONLY_ANNOUNCED)
+
+
 def test_twice_the_answers_are_twice_the_work_and_the_range_is_from_low_to_high():
     counted = json.loads((ROOT / "evidence/how-much-work.json").read_text(encoding="utf-8"))["counted"]
     one, two = work.estimate(counted, 20, 200_000), work.estimate(counted, 40, 400_000)
-    for key in ("changes_of_a_number_a_year", f"of_these_given_in_the_last_{work.RECENT_DAYS}_days"):
+    for key in ("changes_of_a_number_a_year", f"answers_a_year_that_go_out_of_date_within_{work.RECENT_DAYS}_days"):
         assert two[key] == pytest.approx([2 * n for n in one[key]], rel=0.01) and one[key][0] < one[key][1]
 
 
