@@ -201,14 +201,16 @@ class Read:
         walk = list(ast.walk(self.tree))
         self.defined = {n.name for n in walk if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))}
         self.in_functions = {id(x) for n in walk if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)) for x in ast.walk(n)}
-        self.names, self.foreign = {}, set()  # imported from the library, and from somewhere else
-        for node in walk:
+        self.names, self.foreign = {}, set()  # imported from the library, with every line that does so, and from somewhere else
+        for node in sorted((n for n in walk if isinstance(n, (ast.Import, ast.ImportFrom))), key=lambda n: n.lineno):
+            new = {}
             if isinstance(node, ast.ImportFrom) and node.module and not node.level and self._ours(node.module):
-                self.names |= {a.asname or a.name: (node.module, a.name, []) for a in node.names if a.name != "*"}
+                new = {a.asname or a.name: (node.module, a.name, []) for a in node.names if a.name != "*"}
             elif isinstance(node, ast.Import):
-                self.names |= {a.asname: (a.name, "", []) for a in node.names if a.asname and self._ours(a.name)}
-            if isinstance(node, (ast.Import, ast.ImportFrom)):
-                self.foreign |= {a.asname or a.name.split(".")[0] for a in node.names if isinstance(node, ast.ImportFrom) and (node.level or not self._ours(node.module or "")) or isinstance(node, ast.Import) and not self._ours(a.name)}
+                new = {a.asname: (a.name, "", []) for a in node.names if a.asname and self._ours(a.name)}
+            for name, of in new.items():
+                self.names.setdefault(name, []).append((node.lineno, of, node in self.tree.body))
+            self.foreign |= {a.asname or a.name.split(".")[0] for a in node.names if isinstance(node, ast.ImportFrom) and (node.level or not self._ours(node.module or "")) or isinstance(node, ast.Import) and not self._ours(a.name)}
         # A name that the code itself defines, or gives a second meaning, is not surely the library's.
         self.stored = [n.id for n in walk if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)]
         self.other = self.defined | self.foreign | {n.name for n in walk if isinstance(n, (ast.ExceptHandler, ast.MatchAs, ast.MatchStar)) and n.name} | {a.arg for a in walk if isinstance(a, ast.arg)}
@@ -236,8 +238,12 @@ class Read:
 
     def meaning(self, name: str, at: ast.AST) -> tuple | None:
         """(module, imported name, steps so far) of a name where it is used. Inside a function nobody knows when that runs, so there it must always mean the same."""
-        if name in self.names:
-            return self.names[name]
+        if places := self.names.get(name):  # one answer may show the old class and the new one, both under the same name
+            if all(of == places[0][1] for _, of, _ in places):
+                return places[0][1]
+            if id(at) in self.in_functions or not all(top for _, _, top in places):  # imported in one of two branches
+                return None
+            return next((of for line, of, _ in reversed(places) if line <= at.lineno), places[0][1])
         found = self.set_at.get(name, [])
         always = found[0][1] if found and all(f[1] == found[0][1] for f in found) else None
         if id(at) in self.in_functions:

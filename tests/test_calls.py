@@ -251,6 +251,16 @@ def test_an_argument_that_may_still_be_used_under_its_old_name_is_not_held_again
     assert found.fit == 2 and found.unread == ("Passed", "Open", "Chat"), "kwargs.pop('memory') still takes it, and nobody can tell of the others"
 
 
+def test_a_name_imported_from_two_places_means_the_last_one_above_the_call(labs):
+    """"With the old class ... or with the new one": the calls of the first block were held against the class of the second, and the answer was called already broken."""
+    more = "class Maker2(Maker): pass"
+    code = "from lib.old import Maker\nm = Maker.from_model(1)\nfrom lib.old import Maker2 as Maker\nn = Maker(1)\nm.make([], 5)\ndef go():\n    return Maker(2)"
+    assert [(c["name"], c["said"]) for c in calls(code, ("lib",))] == [("Maker", "Maker.from_model"), ("Maker2", "Maker"), ("Maker", "m.make")]
+    assert unseen(code, ("lib",)) == ["Maker"], "nobody knows when a function runs"
+    two = "from lib.old import Maker\nm = Maker(1)\nm.gone()\nfrom lib.old import Loose as Maker\nMaker()"
+    assert held(labs, two, more=more).broke == ["`m.gone()` on line 3: `Maker` has no `gone`"]
+    guarded = "try:\n    from lib.old import Maker\nexcept ImportError:\n    from lib.old import Maker2 as Maker\nMaker(1).gone()"
+    assert calls(guarded, ("lib",)) == [] and unseen(guarded, ("lib",)) == ["Maker", "Maker().gone"], "either of them may be in force"
 
 
 def test_each_call_is_looked_up_once_and_a_lab_that_stops_holds_nothing_against_anybody(labs):
