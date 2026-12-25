@@ -156,6 +156,8 @@ def _voice(said: dict, file: Path) -> dict[str, str]:
     """The greeting and the signature of all letters, from "letters" in service.json. They go out as they stand there, so what cannot go out is said when the folder is read, and not by a customer."""
     if not isinstance(said, dict) or not all(what in MOST_OF_A_VOICE and isinstance(words, str) for what, words in said.items()):
         raise ValueError(f'{file}: "letters" may hold a "greeting" and a "signature", each as text, and nothing else.')
+    from .outbox import TO_ANYBODY  # it reads pages as well
+
     out = {}
     for what, (most_lines, most_words) in MOST_OF_A_VOICE.items():
         lines = [line.strip() for line in said.get(what, "").splitlines() if line.strip()]
@@ -163,7 +165,8 @@ def _voice(said: dict, file: Path) -> dict[str, str]:
         why = ("holds a placeholder, and nothing fills it in" if NOBODY_FILLS_IT.search(out[what]) else
                f"is longer than {most_words} words or {most_lines} line{'s' if most_lines > 1 else ''}" if len(lines) > most_lines or len(out[what].split()) > most_words else
                'holds an address or a number. How to reach a person belongs in "contact"' if re.search(r"https?:|www\.|@|\d", out[what]) else
-               "holds a quotation mark, and in a letter those stand around the old answer" if '"' in out[what] else "")  # fmt: skip
+               "holds a quotation mark, and in a letter those stand around the old answer" if '"' in out[what] else
+               'has to fit everybody, like "Hi," or "Dear customer,", because it stands above every letter' if what == "greeting" and out[what] and not TO_ANYBODY.fullmatch(out[what]) else "")  # fmt: skip
         if why:
             raise ValueError(f"{file}: the {what} of the letters {why}.")
     return out

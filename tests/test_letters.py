@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from test_facts import FREE, YES, pages, script  # noqa: F401  (the page of a service and its stand-in models)
 
-from putright import by_person, decide, edited, evals, facts, letters, outbox
+from putright import by_person, decide, edited, evals, facts, letters, outbox, twins
 from putright.fact_gate import Names
 from putright.libraries import LIBRARIES, from_pages
 from putright.pages import Pages
@@ -365,7 +365,7 @@ def test_a_letter_that_the_script_of_a_recording_approved_names_no_person():
         assert "person approved" not in text and letters.by_script(text) == text and letters.answer_in(text) == letters.answer_in(write())
 
 
-@pytest.mark.parametrize("greeting", ["Hi,", "Hello,", "A good day to you,"])
+@pytest.mark.parametrize("greeting", ["Hi,", "Dear customer,", "Good day,"])
 @pytest.mark.parametrize("shape", SHAPES)
 def test_a_service_may_greet_and_sign(monkeypatch, shape, greeting):
     """Every reader of a letter still finds the answer in it, and a first answer in a chat has neither."""
@@ -379,6 +379,7 @@ def test_a_service_may_greet_and_sign(monkeypatch, shape, greeting):
     assert letters.answer_in(text) == letters.answer_in(plain) and outbox.clean(text, "", True) == outbox.clean(plain, "", True) and letters.quotes(text) == letters.quotes(plain)
     assert evals.withdrawn_words(text) == evals.withdrawn_words(plain) and (edited.answer(text) == edited.answer(plain) or "The page, as it stood" not in plain)
     assert not edited.moved(text, text) and outbox.for_somebody_else(text) == text
+    assert twins.for_day(text, text, "2025-02-10", "2025-02-12").startswith(f"{greeting}\n\nOn 12 February 2025 I "), "the next customer with the same answer got it on another day"
 
 
 def test_the_greeting_comes_from_the_file_of_the_service(tmp_path):
@@ -395,7 +396,7 @@ def test_the_greeting_comes_from_the_file_of_the_service(tmp_path):
     ({"greeting": "Hi {name},"}, "the greeting of the letters holds a placeholder"), ({"greeting": "Dear [customer],"}, "holds a placeholder"), ({"signature": "<your team>"}, "the signature of the letters holds a placeholder"),
     ({"greeting": "Hi %s,"}, "holds a placeholder"), ({"greeting": "Dear customer name,"}, "holds a placeholder"),
     ({"greeting": "Hi,\nand welcome"}, "longer than 6 words or 1 line."), ({"signature": "One\nTwo\nThree"}, "longer than 12 words or 2 lines."), ({"signature": "word " * 13}, "longer than 12 words"),
-    ({"signature": "Call us, 0800 123"}, 'belongs in "contact"'), ({"signature": "help@service.example"}, 'belongs in "contact"'), ({"greeting": 'Hi "you",'}, "quotation mark"),
+    ({"signature": "Call us, 0800 123"}, 'belongs in "contact"'), ({"signature": "help@service.example"}, 'belongs in "contact"'), ({"greeting": 'Hi "you",'}, "quotation mark"), ({"greeting": "Hi Ann,"}, "has to fit everybody"), ({"greeting": "Thanks for asking,"}, "has to fit everybody"),
     ({"greeting": 5}, "each as text"), ({"farewell": "Bye"}, "and nothing else"), ("Hi,", "and nothing else"),
 ])  # fmt: skip
 def test_a_greeting_that_cannot_go_out_is_refused_when_the_folder_is_read(tmp_path, said, why):

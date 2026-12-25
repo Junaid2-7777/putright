@@ -32,7 +32,7 @@ def without_day(message: str, answered: str) -> str:
 
 def for_day(text: str, written: str, theirs: str, mine: str) -> str:
     """The letter to one person as another one gets it. written: how the program wrote it. If that names no day of an answer, neither does the text, and a day in it belongs to a page."""
-    return text.replace(_day(theirs), _day(mine), 1) if written.startswith(f"On {_day(theirs)}") else text
+    return text.replace(_day(theirs), _day(mine), 1) if without_salutation(written).startswith(f"On {_day(theirs)}") else text
 
 
 def _key(*parts: object) -> str:

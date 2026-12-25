@@ -128,7 +128,7 @@ def test_an_answer_that_is_all_facts_is_kept_if_the_new_page_still_says_them(mon
 
 
 def test_nobody_is_told_that_it_was_wrong_if_no_page_of_that_day_says_so():
-    said = facts.Said(facts.Stated(answer="It is 3 MB.", because=[1], changed="The page gives 3 MB."), [{"page": "", "under": "Limits", "text": "3 MB."}], None, [], 1, 1)
+    said = facts.Said(facts.Stated(answer="It is 3 MB.", because=[1], changed="The page gives 3 MB for each file."), [{"page": "", "under": "Limits", "text": "3 MB."}], None, [], 1, 1)
     message = facts.corrected(said, [], "1 May 2025", "1 January 2026", was_wrong=True, before_the_pages=True, part="the 2 MB limit")
     assert "does not match the page" in message and "What differs: " in message and "wrong" not in message
 
