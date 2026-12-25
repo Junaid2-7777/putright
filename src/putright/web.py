@@ -3,6 +3,7 @@ What each side can do is in routes_visitor.py, routes_desk.py and routes_bot.py,
 from __future__ import annotations
 
 import json
+import sqlite3
 from contextlib import asynccontextmanager
 from datetime import date
 from pathlib import Path
@@ -17,7 +18,7 @@ from .engine import hand_over, import_threads
 from .libraries import LIBRARIES
 from .record import RECORDS, record
 from .replay import load
-from .settings import ROOT
+from .settings import ROOT, check_proxies
 from .shared import Shared
 from .store import Store, how_many
 from .tie import read
@@ -46,6 +47,7 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
     """open_desk: anyone may look at the desk, for a public demonstration. Deciding still needs the key.
     recorded: a run that is over. Its corrections can be approved and read, and nothing that would ask a model can be started.
     begin: the version a new ledger stands on. Without it, that is the newest one of a page and the first one of a library: see first_version()."""
+    check_proxies()
     store, to_tell = open_ledger(db, library), "" if recorded else webhook()
 
     @asynccontextmanager
@@ -79,10 +81,17 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
     return app
 
 
+def opened(db: Path | str) -> Store:
+    try:
+        return Store(db)
+    except sqlite3.DatabaseError as why:
+        raise SystemExit(f"{db} cannot be opened as a ledger: {why}. Look at the name after --db. If the file is not there yet, it is made.") from why
+
+
 def open_ledger(db: Path | str, library: str) -> Store:
-    store, releases = Store(db), LIBRARIES[library].releases
-    if store.get("library", library) != library:
-        raise SystemExit(f"This ledger holds {store.get('library')} answers. Use another file with --db for {library}.")
+    store, releases = opened(db), LIBRARIES[library].releases
+    if (held := store.get("library", library)) != library:
+        raise SystemExit(f"This ledger holds {held} answers. Use another file with --db for {library}{f', or start with --library {held}' if held in LIBRARIES else ''}.")
     store.put("library", library)
     if store.get("release", next(iter(releases))) not in releases:
         raise SystemExit(f"This ledger stands on version {store.get('release')}, which is not among the versions of {LIBRARIES[library].name}. Put it back, or use another file with --db.")
