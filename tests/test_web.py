@@ -278,3 +278,23 @@ def test_the_scripts_of_the_pages_can_be_read(page, tmp_path):
     file.write_text(text if page.endswith(".js") else "\n".join(re.findall(r"(?s)<script>(.*?)</script>", text)), encoding="utf-8")
     found = subprocess.run(["node", "--check", str(file)], capture_output=True, text=True)
     assert found.returncode == 0, found.stderr[-600:]
+
+
+def test_a_request_in_pieces_is_told_what_is_missing(app):
+    """Some HTTP clients send JSON that way by themselves. It was refused as too large, whatever its size."""
+    said = app.post("/api/ask", content=iter([b'{"question": "How many exports?"}']), headers={"content-type": "application/json"})
+    assert said.status_code == 411 and "Content-Length" in said.text
+
+
+@pytest.mark.parametrize("odd", ['{"question": NaN, "note": NaN, "text": NaN, "person": NaN, "version": NaN, "numbers": NaN, "repairs": NaN, "message": NaN, "accept": [NaN], "right": NaN}', '{"x": "\\ud800", "version": "\\ud800", "\\ud800": Infinity}', '[{"question": "How many?", "answer": "Ten a day.", "person": NaN}]', '["\\ud800"]', "NaN", "{"])
+def test_input_that_no_reply_can_hold_is_refused_and_not_a_crash(app, odd):
+    """JSON that comes in can hold NaN and half of an emoji. The reply repeated it, and broke."""
+    app.app.router.lifespan_context = None
+    client = TestClient(app.app, headers={"x-desk-key": app.app.state.desk_key, "x-bot-key": app.app.state.bot_key, "content-type": "application/json"}, raise_server_exceptions=False)
+    paths = [r.path.replace("{repair_id}", "1") for r in app.app.routes if "POST" in (getattr(r, "methods", None) or ())]
+    assert len(paths) > 15
+    for path in paths:
+        said = client.post(path, content=odd.encode())
+        assert said.status_code < 500, (path, said.text)
+    refused = client.post("/api/ask", content=odd.encode())
+    assert refused.status_code == 422 and all(set(e) == {"type", "loc", "msg"} for e in refused.json()["detail"])

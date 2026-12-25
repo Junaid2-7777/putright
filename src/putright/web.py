@@ -10,6 +10,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -148,7 +149,9 @@ def guard(here: Shared) -> None:
     async def every_request(request: Request, call_next) -> Response:
         size = request.headers.get("content-length", "0")
         most = LARGEST_HAND_OVER if request.url.path == "/api/answers" and here.is_bot(request) else LARGEST_REQUEST
-        if not size.isdigit() or int(size) > most or request.headers.get("transfer-encoding"):
+        if request.headers.get("transfer-encoding"):  # its size is known only when all of it has been read
+            return Response("Send the request in one piece, with the header Content-Length. This one came in pieces (Transfer-Encoding: chunked), as some HTTP clients send it by themselves.", 411)
+        if not size.isdigit() or int(size) > most:
             return Response("Too large.", 413)
         # Browsers share cookies between the ports of a computer, so another program on it could press buttons here.
         if request.method != "GET" and (origin := request.headers.get("origin")) and urlsplit(origin).netloc not in (request.headers.get("host"), request.headers.get("x-forwarded-host")):
@@ -157,6 +160,11 @@ def guard(here: Shared) -> None:
         for name, value in HEADERS.items():
             response.headers.setdefault(name, value)
         return response
+
+    @here.app.exception_handler(RequestValidationError)
+    def not_understood(_: Request, problem: RequestValidationError) -> JSONResponse:
+        """What is wrong, and where. The input itself is left out: JSON that comes in can hold half of an emoji or NaN, and no reply can."""
+        return JSONResponse({"detail": [{k: error[k] for k in ("type", "loc", "msg")} for error in problem.errors()]}, 422)
 
 
 def show_pages(here: Shared) -> None:
