@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Watch a run, Putright</title>
-<meta name="description" content="A recorded run of Putright, replayed in a minute: the pages change, old answers break, and an agent puts one of them right. Three checks can stop it, and only a person can send it.">
+<meta name="description" content="A recorded run of Putright, replayed in a minute: the pages change, old answers break, and an agent puts one of them right. Three checks can stop it, and only a person can approve it.">
 <meta property="og:title" content="Watch Putright correct a support bot">
 <meta property="og:description" content="A page changes, old answers break, and an agent puts them right. A recorded run, replayed in a minute.">
 <meta property="og:image" content="/pages/social.png">
@@ -136,7 +136,7 @@ function oneDay(d) {
     if (first && asked.length) counted.append(` The bot gave these answers between ${shortDay(asked[0], asked.at(-1))} and ${day(asked.at(-1))}, while this page was in use.`)
     stage.append(counted, his(story.days[story.days.indexOf(d) - 1]?.day || '', first && !here.some(r => r.answer === story.question.answer) ? 'It agreed with the page.' : ''))
   })
-  if (!here.length) { add(1000, () => { stage.querySelector('.counted').append(' No answer broke.') }); return out }
+  if (!here.length) { add(1000, () => { stage.querySelector('.counted').append(d.answers.stood + d.answers.broke + d.answers.open ? ' No answer broke.' : ' No answer was tested on these pages.') }); return out }
   here.forEach((r, n) => add(n ? 1300 / here.length : 1300, () => { mark(r.person, 'broken'); if (n === here.length - 1) $('days').children[story.days.indexOf(d)].firstChild.lastChild.textContent = `${count(here.length, 'answer')} broke` }))
   here.forEach((r, n) => add(n ? 1500 / here.length : 900, () => mark(r.person, STROKE[r.ended] || '', ENDED[r.ended] || '')))
   add(300, () => {

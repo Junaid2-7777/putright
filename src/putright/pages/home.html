@@ -55,7 +55,7 @@
   </section>
 
   <section class="cases" id="checks">
-    <h2>Three checks can stop a new answer. Only a person can send it.</h2>
+    <h2>Three checks can stop a new answer. Only a person can approve it.</h2>
     <p id="fooled">Here are three false answers from our test, each beside the check that stopped it.</p>
     <p>Write one of your own, and <a href="/try">try to fool the first check</a>. It runs in your browser.</p>
     <div class="ruled">
@@ -102,13 +102,14 @@ const IN_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', '
 function first(story) {
   const {question, days} = story, texts = question.texts
   if (!texts.length) return
-  $('sheet').replaceChildren(el('p', 'asked', `“${question.question}”`), stacked(texts))
+  const last = texts.length > 1 && texts.at(-1).text  // without words it took the answer back
+  $('sheet').replaceChildren(el('p', 'asked', `“${question.question}”`), stacked(texts), ...(last ? [el('p', 'asked', `The ${texts.length > 2 ? 'last ' : ''}correction says: “${curly(last)}”`)] : []))
   $('sheet').classList.add('drawn')
   const weeks = Math.round((new Date(texts.at(-1).day) - new Date(days[0].day)) / 604_800_000)
   if (texts.length > 2) $('right-answers').textContent = `One question had ${inWords(texts.length)} right answers in ${inWords(weeks)} weeks.`
   const versions = days.filter(d => !d.check)
   $('dates').replaceChildren(...versions.map((d, i) => {
-    const li = el('li', d.disputed.length ? 'stop' : ''), said = curly(brief(d.note, 90)), n = d.disputed.length
+    const li = el('li', d.disputed.length ? 'stop' : ''), said = d.note ? curly(brief(d.note, 90)) : i ? 'The page had changed.' : '', n = d.disputed.length
     li.append(el('b', '', shortDay(d.day, versions[i - 1]?.day)), said)
     if (n) li.append(d.disputed.some(x => x.answer === question.answer) ? ' Putright does not choose. A person sees both lines.' : ` Putright does not choose, and leaves ${count(n, 'answer')} to a person.`)
     return li

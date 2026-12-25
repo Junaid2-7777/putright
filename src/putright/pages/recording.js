@@ -108,6 +108,7 @@ function moved(before, after) {
 /* The few words that turn a sentence around while every number stands: a denial, another user, another bound, a price, another time, another plan. A running copy lets the whole gate read the new words first */
 const DENIES = /\b(?:not|no|never|none|neither|nor|without|nothing|nobody|cannot|unless|except|lacks?|loses?|lost)\b|n['’]t\b/gi
 const TURNS = new RegExp(`\\b(?:anything but|far from|almost|nearly|hardly|barely|scarcely|rarely|seldom|den(?:y|ies|ied)|refused?|stop(?:s|ped)?|false|untrue)\\b|${DENIES.source}`, 'gi')
+const WEAKENS = /\b(?:miss(?:es|ed|ing)? out|so[- ]called|(?:only|just) (?:some|certain))\b/gi  // counted apart, or one of these could stand in for a "no" that was taken out
 const COSTS = /\b(?:pay(?:s|ing)?|buy(?:s|ing)?|costs?|charge[sd]?|billed|fees?)\b/i, MONEY = /[$€£₹]|\b(?:USD|EUR|GBP|INR|Rs)\b/i
 const FIGURE = `(?=\\s+(?:[$€£₹]\\s?)?(?:\\d|(?:${IN_WORDS})\\b))`
 const SIDES = Object.entries({
@@ -115,7 +116,8 @@ const SIDES = Object.entries({
   'at most': `\\b(?:up to|at most|no more than|not more than|a maximum of)${FIGURE}`, 'at least': `\\b(?:at least|no less than|no fewer than|a minimum of)${FIGURE}`,
   'more than': `\\b(?:more than|over|above|beyond)${FIGURE}`, 'fewer than': `\\b(?:fewer than|less than|under|below)${FIGURE}`,
 }).map(([side, words]) => [side, new RegExp(words, 'gi')])
-const TENSES = {now: /\b(?:is|are|has|have)\b/gi, then: /\b(?:was|were|had|used to)\b/gi, later: /\b(?:will|shall|going to)\b/gi}
+const USED_TO = /\bused\s+to\b/gi, PAST = /\b(?:was|were|had|said)\b/gi, IS_USED_TO = /\b((?:is|are|be|been|being|was|were|gets?|got)(?: (?:only|also|now|not|never|still|always|often|then|being|\w+ly))?)\s+used\s+to\b/gi  // "a token is used to sign in" says nothing of an earlier time
+const TENSES = {now: /\b(?:is|are|has|have)\b/gi, then: /\b(?:was|were|had)\b|\bused\s+to\b/gi, later: /\b(?:will|shall|going to)\b/gi}
 const RELY = ['Please do not rely on it.', 'Please do not rely on that part.']
 function sides(text) {
   const found = new Map()
@@ -127,13 +129,17 @@ function turned(before, after, names) {
   if (rely) return `This letter takes an answer back, so “${rely}” has to stay in it.`
   const [had, rest] = sides(ownWords(before)), [has, left] = sides(ownWords(after)), other = (a, b) => [...a].find(([side]) => !b.has(side))?.[1]
   for (const [a, b, did] of [[had, has, 'took out'], [has, had, 'added']]) if (other(a, b)) return `You ${did} “${other(a, b)}”. You may change the words, but not whom or how much they are about.`
-  const a = rest.match(TURNS) || [], b = left.match(TURNS) || [], price = left.match(COSTS)
+  const price = left.match(COSTS), count = (text, words) => (text.match(words) || []).length, kind = [TURNS, WEAKENS].find(words => count(rest, words) !== count(left, words)) || TURNS
+  const a = rest.match(kind) || [], b = left.match(kind) || []
   const [some, others] = (a.length > b.length ? [a, b] : [b, a]).map(words => words.map(w => w.toLowerCase())), times = (words, w) => words.filter(x => x === w).length
   if (a.length !== b.length) return `You ${a.length > b.length ? 'took out' : 'added'} “${some.find(w => times(some, w) > times(others, w))}”, and that can turn a sentence around. You may change the words, but not what they deny.`
   if (price && !COSTS.test(rest) && !MONEY.test(rest)) return `You added “${price[0]}”. You may change the words, but not what something costs.`
-  const [old, new_] = [rest, left].map(text => { const body = text.split('\n\n').filter(p => p.search(TOLD) < 0).join('\n\n'); return Object.fromEntries(Object.entries(TENSES).map(([t, words]) => [t, body.match(words) || []])) })  // the first paragraph only says that we are sorry
+  const bodies = [rest, left].map(text => text.split('\n\n').filter(p => p.search(TOLD) < 0).join('\n\n').replace(IS_USED_TO, '$1'))  // the first paragraph only says that we are sorry
+  const [old, new_] = bodies.map(body => Object.fromEntries(Object.entries(TENSES).map(([t, words]) => [t, body.match(words) || []])))
   const then = ['then', 'later'].find(t => new_[t].length > old[t].length)
   if (new_.now.length < old.now.length && then) return `You wrote “${new_[then].at(-1)}” where it said “${old.now.at(-1)}”. You may change the words, but not from when to when they hold.`
+  const [[used, past], [uses, still]] = bodies.map(body => [count(body, USED_TO), count(body, PAST)])
+  if (uses - used > Math.max(0, past - still)) return 'You added “used to”. You may change the words, but not from when to when they hold.'  // "the page said 40" may become "the page used to say 40"
   const plans = text => names.plans.length ? (text.match(new RegExp(`\\b(?:${names.plans.join('|')})\\b`, 'g')) || []).map(p => ({key: p, words: p})) : []
   const counted = text => Object.entries(names.counted).flatMap(([thing, words]) => (text.match(new RegExp(`\\b(?:${words})\\b`, 'gi')) || []).map(w => ({key: thing, words: w})))
   const known = counted(rest).map(x => x.key), another = [more(plans(left), plans(rest)), ...new Map(counted(left).filter(x => !known.includes(x.key)).map(x => [x.key, x.words])).values()].filter(Boolean).join(', ')

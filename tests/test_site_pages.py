@@ -92,6 +92,14 @@ def test_the_start_page_corrects_the_sentence_twice_and_gives_the_dates():
     assert seen["right-answers"] == "One question had three right answers in ten weeks.", "counted from the days of the recording"
 
 
+def test_the_start_page_gives_the_answer_that_was_written_last():
+    """The big sentence holds only its new figure. Below it stands the whole of what was written, so that nobody takes the stacked figures for a letter."""
+    texts = a_story()["question"]["texts"]
+    shown = lambda some: home(a_story(question=a_story()["question"] | {"texts": some}))["sheet"]  # noqa: E731
+    assert shown(texts).endswith(f"The last correction says: “{LAST}”") and shown([texts[0], texts[2]]).endswith(f"The correction says: “{LAST}”")
+    assert "correction says" not in shown(texts[:1]) + shown([texts[0], texts[2] | {"text": "", "amount": ""}]), "nothing was written, or the answer was taken back"
+
+
 def test_the_start_page_says_who_did_what_and_when():
     seen = home(a_story())["steps"]
     assert "12.5 s\nPlain code says no\n“200 pulls per hour” is on no line of the page. The page says 200 per 6 hours." in seen
@@ -188,6 +196,12 @@ def test_the_replay_ends_with_every_day_every_answer_and_the_run():
 
 def ends_beside(seen):
     return {end: seen.count(end) for end in ("corrected", "taken back", "still true", "to a person")}
+
+
+def test_the_replay_says_that_no_answer_broke_only_if_one_was_tested():
+    quiet, untested = a_day("2025-03-01", "A page has new words."), {"answers": {"stood": 0, "broke": 0, "open": 0}}
+    says = lambda day: watch(a_story(days=[day]), "(() => { while (!/ No answer /.test($('stage').textContent)) next(); return $('stage').textContent })()")["value"]  # noqa: E731
+    assert "No answer broke." in says(quiet) and "No answer was tested on these pages." in says(quiet | untested)
 
 
 def test_the_replay_and_the_start_page_count_the_same_ends():
@@ -536,6 +550,12 @@ def test_every_page_says_what_it_is():
     titles = [re.search("<title>(.+?)</title>", h)[1] for h in heads.values()]
     told = [re.search('<meta name="description" content="(.+?)">', h)[1] for h in heads.values()]
     assert len(set(titles)) == len(set(told)) == len(heads) and all("Putright" in t for t in titles) and all(40 < len(d) < 220 for d in told)
+
+
+def test_a_person_approves_and_somebody_else_sends():
+    """Putright writes to nobody. The helpdesk or the bot takes along what was approved, so no page may say that the desk or a person at it sends a letter."""
+    for page in (*PAGES.glob("*.html"), PAGES / "desk.js", PAGES / "llms.txt"):
+        assert not re.search(r"a person can send|Approve[\w ]* and tell\b", page.read_text(encoding="utf-8")), page.name
 
 
 def test_the_file_for_machines_names_every_page_and_day():

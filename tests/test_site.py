@@ -351,7 +351,8 @@ def test_a_letter_that_the_script_approved_does_not_speak_of_a_person(program):
 
 @NODE
 @pytest.mark.parametrize("change", [("is 200 pulls", "is not 200 pulls"), ("Docker Personal", "Docker Team"), ("200 pulls", "200 private repositories"), ("200 pulls", "2,000 pulls"), ("I am sorry", "I am not sorry"),
-                                    ("is 200 pulls", "is fewer than 200 pulls"), ("is 200 pulls", "was 200 pulls"), ("200 pulls", "200 pushes")])  # fmt: skip
+                                    ("is 200 pulls", "is fewer than 200 pulls"), ("is 200 pulls", "was 200 pulls"), ("200 pulls", "200 pushes"),
+                                    ("is 200 pulls", "used to be 200 pulls"), ("200 pulls", "200 so-called pulls"), ("is 200 pulls", "is, for only some, 200 pulls")])  # fmt: skip
 def test_words_that_turn_a_sentence_around_are_refused(built, change):
     card = card_of(built, FREE)
     told = in_the_browser(built, [(f"/api/answer/{card['answer']}", None)])[0]["repairs"][-1]["message"]

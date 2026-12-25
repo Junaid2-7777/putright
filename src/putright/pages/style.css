@@ -85,6 +85,7 @@ main{padding:0 var(--edge) 88px}
 .sheet{border-top:1px solid var(--ink);border-bottom:1px solid var(--ink)}
 .sheet .asked{font-size:18px;color:var(--soft)}
 .sheet .print{font-size:clamp(27px,3.7vw,52px);line-height:1.36;letter-spacing:-.012em;margin-top:.15em;text-wrap:pretty}
+.sheet .print+.asked{margin-top:14px;max-width:44em}
 .twice{display:inline-block;white-space:nowrap}
 .twice ins{display:block;width:max-content;font-size:.72em;line-height:1.18;margin-left:.1em;font-weight:400}
 .twice ins:first-child{font-weight:700}

@@ -51,7 +51,7 @@ def test_a_person_can_tell_them_anyway_and_go_back(desk, real):  # noqa: F811
         seen = pressed(before, after := all_replies(client), "$('by').value = 'Kim'; await press('Tell them anyway')", {f"/api/who/{repair}": reply})
         assert seen["sent"] == [[f"/api/who/{repair}", {"tell": True, "by": "Kim"}]] and [r.status_code for r in send(client, seen)] == [200]
         card = line(seen["panel"])
-        assert "Nothing is sent yet. 1 person will get the letter once you approve." in line(seen["said"]) and "Approve and tell 1 person" in card
+        assert "Nothing is sent yet. 1 person will get the letter once you approve." in line(seen["said"]) and "Approve this letter to 1 person" in card
         assert "A person chose to tell them. Go back to the rule" in card and "Correct it without a letter" not in card, "for one person that is the rule itself"
         assert "By the rules they would get no letter: Answered 400 days ago and closed." in card, "the reason stands on the card"
         undo(client, repair)
@@ -124,9 +124,9 @@ def test_an_approval_says_how_many_letters_stood_on_the_card(desk, real, clock):
         assert seen["sent"] == [[f"/api/approve/{repair}", {"message": None, "letters": 0, "by": ""}]] and [r.status_code for r in send(client, seen)] == [409]
         assert line(seen["said"]).strip() == "Who hears of this has changed since you opened the card. 1 letter would go out now, so nothing was approved.", "and the card has been loaded again already"
         card = line(seen["panel"])
-        assert "Approve and tell 1 person" in card and "A person chose to tell them. Go back to the rule" in card
+        assert "Approve this letter to 1 person" in card and "A person chose to tell them. Go back to the rule" in card
         typing = "await press('Answer it myself'); type('Five a day.'); "  # the card is not drawn again while somebody types, however often the desk is read
-        seen = clock(before, typing + late + "await later(); await press('Approve quietly'); await press('Approve and tell')")
+        seen = clock(before, typing + late + "await later(); await press('Approve quietly'); await press('Approve this letter')")
         assert [body["letters"] for _, body in seen["sent"]] == [0, 1], "the number on the card, and not the one the page has read since"
 
 
@@ -140,7 +140,7 @@ def test_one_press_takes_back_one_thing(desk, real, clock):  # noqa: F811
         url, back = f"/api/undo/{repair}", "Undone. The card waits for you again."
         begin = f"""const real = fetch, open = {json.dumps(waiting)}, closed = {json.dumps(all_replies(client))}; let now = open, reads = true, comes = true, answers = true, drawn = []
           fetch = async (url, o) => {{ if (o) {{ await real(url, o); if (comes) now = url === '{url}' ? open : closed; if (!answers) throw new Error('gone') }} else if (!reads) throw new Error('gone'); if (url.startsWith('/api/answer/')) drawn.push(...off()); return {{ok: true, json: async () => o ? {{}} : now[url]}} }}
-          const push = b => b.onclick({{target: b, preventDefault() {{}}}}), off = () => every('.undo').map(b => b.disabled); await press('Approve and tell'); const [card, top] = every('.undo'), were = off(); """
+          const push = b => b.onclick({{target: b, preventDefault() {{}}}}), off = () => every('.undo').map(b => b.disabled); await press('Approve this letter'); const [card, top] = every('.undo'), were = off(); """
 
         def seen(script):
             found = clock(waiting, begin + script)
