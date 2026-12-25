@@ -54,3 +54,5 @@ Our own score for answers that are taken back could not see it either: it asks w
 **A plan, and then one that counts.** On the morning of 25 December the agent for pages got a plan: it names what its answer has to settle. The AI agent that reviewed this found it mostly decoration, because every point could be "settled" with the same line. Now plain code holds each point against its line, and nothing may be called open before the closest lines were read. [How it works](details.md#the-plan)
 
 **A real case.** The review had said that no bot answer in our study of prices had gone out of date. So we looked at three public support bots, by a rule written beforehand. 2 of 56 answers are outdated now, too few for a rate. One price change had left the old figure in 16 threads. [Section 14](benchmarks.md#14-real-answers-of-support-bots)
+
+⟦more⟧

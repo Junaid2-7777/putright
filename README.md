@@ -4,7 +4,7 @@
 
 For teams whose bot answers from pages that change: prices, limits, plans. Putright tests every past answer against the new page or software release, corrects the ones that broke, and drafts a letter to the people who still need it. A person approves, and your helpdesk sends.
 
-**[Watch a recorded run](https://putright.vercel.app/watch?play)** (one minute) · **[Approve a letter yourself](https://putright.vercel.app/desk)** · [Run it](#run-it) · [Benchmarks](docs/benchmarks.md)
+**[Watch a recorded run](https://putright.vercel.app/watch?play)** (one minute) · **[Approve a letter yourself](https://putright.vercel.app/desk)** · [Video ⟦2:20⟧](⟦video⟧) · [Run it](#run-it) · [Benchmarks](docs/benchmarks.md)
 
 ## A real case
 
@@ -12,13 +12,17 @@ In Railway's public forum the support bot told people in at least 16 threads tha
 
 The bot was right on its day, and on 15 December it [told somebody else $5](https://station.railway.com/questions/trial-volume-preservation-and-reversible-f4a1e043). The people from before still read $1. Putright is made to go back to them. Railway does not use it. We only read the forum, and [all 16 threads](evidence/real-bot-answers.json) are listed.
 
-![Seventeen seconds of a recorded run: old figures are struck out, a person approves the correction, and the one who asked reads it](docs/loop.gif)
+![⟦alt⟧](docs/loop.gif)
 
 **Future AGI Hacks 2026, Track 04, customer support.** Python, FastAPI, Pydantic AI, SQLite, OpenTelemetry, Future AGI, Docker for code. DeepSeek writes, GLM checks.
 
 ## One answer from the recorded run
 
 ![One made-up answer through four versions of Docker's page in 2025. 21 January: 40 pulls an hour, and the answer is right. 22 February: corrected to 100 an hour. 27 March: two pages disagree, so nobody is told anything. 2 April: a person approves a letter that says 200 per 6 hours.](docs/how.png)
+
+The letter of 2 April:
+
+> ⟦the letter of 2 April⟧
 
 A letter gives the new answer, and quotes the line of the page that decides it.
 
@@ -36,7 +40,7 @@ Docker's pages of [21 January](https://github.com/docker/docs/commit/cd6b6e66f),
 
 ## The two questions of Track 04
 
-**How often does it resolve the issue without a human?** On a service it had never seen, [14 of 16 new questions](evidence/pages-cloudflare-workers-first.json) ended right: 12 answered, 2 rightly declined, one of them for a person to settle.
+**How often does it resolve the issue without a human?** On a service it had never seen, [14 of 16 new questions](evidence/pages-cloudflare-workers-first.json) ended right: 12 answered, 2 rightly declined, one of them for a person to settle. Of the 24 old answers in the recorded run, ⟦rates⟧. Our rules were mended with those 24 in view, so that is no forecast.
 
 A new answer leaves at once if every check passes, because somebody is waiting. A correction waits for one click, because a second wrong answer is worse than a late one.
 
@@ -56,7 +60,7 @@ The agent never decides that its own answer is right. Each of these can stop it:
 ## The agent
 
 - **Tools.** It searches the pages and reads around a line. For code it searches a release, reads its source, adds a package, and runs the result in a container without network or keys.
-- **Memory.** A ledger keeps every answer and what became of it. For an answer from a page, the agent sees what a person decided in similar cases.
+- **Memory.** A ledger keeps every answer and what became of it. For an answer from a page, the agent sees what a person decided in similar cases. ⟦lessons⟧
 - **Planning.** Before it writes about a page, it names up to four points its answer has to settle. Plain code holds the draft against that list, and sends it back once if a point is missing or given up too early.
 - **Human approval.** On the desk, a page for your team, a person approves, rewords, declines or writes the answer. One click covers everybody who got the same answer. An old answer that is still true closes itself.
 
@@ -64,7 +68,7 @@ The agent finds and writes. Testing stored answers, looking up moved Python impo
 
 ## Future AGI
 
-![Future AGI's dashboard: one correction as a trace, with our check of the numbers and Future AGI's groundedness, both passed](docs/dashboard.jpg)
+![⟦dashboard alt⟧](docs/dashboard.jpg)
 
 - **A check that counts.** If `groundedness` says no, the agent gets the reason and one more try. Then a person decides. On [60 test answers](docs/benchmarks.md#1-false-answers-about-pages) it stopped 35 of 36 false ones and passed 24 of 24 true ones, as good as our second model.
 - **Traces** of every model call, lookup and refusal, through `traceai-openai` and `fi-instrumentation-otel`.
@@ -81,10 +85,13 @@ Answers with code go out of date too: later releases broke 733 of 1,777 answers 
 
 | | |
 |---:|---|
+| **⟦real bot test⟧** | outdated answers found among those of [real support bots](docs/benchmarks.md#14-real-answers-of-support-bots) |
+| **⟦blind⟧** | false answers stopped, in a set written without sight of the rules |
 | **36 of 36** | false answers stopped in an earlier set of that kind, and [how many true ones passed](docs/benchmarks.md#1-false-answers-about-pages) |
+| **⟦baseline⟧** | outdated answers found, against one plain request to a model |
 | **26 of 28** | outcomes as written down beforehand, on [a service it had never seen](docs/benchmarks.md#4-a-service-it-had-never-seen) |
 | **203 of 249** | code answers with a removed import mended [by lookup](docs/benchmarks.md#5-code-repaired-by-lookup), without AI, and compared with the new release |
-| **4,434** | automated tests |
+| **⟦n⟧** | automated tests |
 
 **[Where it is weak, and every other result](docs/benchmarks.md#3-real-public-answers-the-weakest-result)**
 
@@ -98,7 +105,7 @@ cd putright
 uv run putright demo
 ```
 
-<details><summary><b>Live, with a model</b></summary>
+<details><summary><b>Live, with a model</b> (⟦minutes⟧)</summary>
 
 Copy `.env.example` to `.env` and set `ADAPTION_API_KEY` ([how to make one](https://docs.adaptionlabs.ai/introduction/create-api-keys/)). For another OpenAI-compatible service, change all four provider lines. With `FI_API_KEY` and `FI_SECRET_KEY` the run appears in Future AGI.
 
