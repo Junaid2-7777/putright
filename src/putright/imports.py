@@ -292,14 +292,20 @@ def zendesk(objects: list[dict]) -> Iterator[tuple[str, dict | str]]:
     for one in objects:
         ticket = one["ticket"] if isinstance(one.get("ticket"), dict) else one
         number, asker, comments = str(ticket.get("id", "?")), _who(ticket, "requester"), ticket.get("comments")
+        if str(ticket.get("external_id") or "").startswith("putright-"):  # examples/zendesk.py opens one for a letter about a ticket that is closed
+            yield number, "Putright opened it for a letter"
+            continue
         if not isinstance(comments, list):
             yield number, "it holds no comments"
             continue
         # Who is in copy may be a colleague of the customer. A follower is always an agent, and so is the one the ticket was given to, and both may be in copy as well.
         others = _ids(ticket, "collaborator_ids") | _ids(ticket, "email_cc_ids")
         others -= _ids(ticket, "follower_ids") | {_who(ticket, "assignee")}
-        public = sorted((c for c in comments if isinstance(c, dict) and c.get("public", True)), key=lambda c: str(c.get("created_at", "")))
+        every = sorted((c for c in comments if isinstance(c, dict)), key=lambda c: str(c.get("created_at", "")))
+        public = [c for c in every if c.get("public", True)]
         asked = [c for c in public if _who(c, "author") == asker]
+        if not asked:  # an agent opened it, for somebody who called or for a message of their own. Their first words are no answer to anything
+            public = [c for c in public if c is not every[0]]
         begin = str(asked[0].get("created_at", "")) if asked else str(ticket.get("created_at", ""))
         reply = next((c for c in public if _is_agent(c, {asker, *others}) and _who(c, "author") != asker and str(c.get("created_at", "")) >= begin), None)
         if not reply:

@@ -110,6 +110,21 @@ def test_a_zendesk_export(given):
         assert found.skipped == ["Ticket 2: no public reply to the customer", "Ticket 3: it holds no comments"]
 
 
+def test_a_ticket_that_an_agent_opened(given):
+    """For somebody who called. The agent's note is what was asked, and never the answer. If nobody replied to it, there is none."""
+    noted = (9, True, "2025-02-03T09:00:00Z", "She asks how many exports are free.")
+    lines = [ticket(1, [noted, (9, True, "2025-02-03T10:00:00Z", "Ten a day.")], description=noted[3]), ticket(2, [noted], description=noted[3]),
+             ticket(3, [(9, False, "2025-02-03T09:00:00Z", "Only for us."), (9, True, "2025-02-03T10:00:00Z", "Twenty a day.")], description="Only for us.")]  # fmt: skip
+    found = given("tickets.json", json.dumps(lines))
+    assert [(r["ticket"], r["answer"]) for r in found] == [("1", "Ten a day."), ("3", "Twenty a day.")] and found.skipped == ["Ticket 2: no public reply to the customer"]
+
+
+def test_a_ticket_that_putright_opened_is_no_answer(given):
+    said = [(9, True, "2025-02-03T09:00:00Z", "On 6 January I told you ten."), (7, True, "2025-02-03T10:00:00Z", "Thanks."), (9, True, "2025-02-03T11:00:00Z", "You are welcome.")]
+    found = given("tickets.json", json.dumps([ticket(1, said, external_id="putright-12ab-3"), ticket(2, said, external_id="crm-5")]))
+    assert [r["ticket"] for r in found] == ["2"] and found.skipped == ["Ticket 1: Putright opened it for a letter"]
+
+
 @pytest.mark.parametrize("name", ["ticket", "Ticket ID", "conversation_id"])
 def test_a_table_may_number_its_conversations(given, name):
     (row,) = given("past.csv", f"question,answer,date,{name}\n{ROW},4711\n")
