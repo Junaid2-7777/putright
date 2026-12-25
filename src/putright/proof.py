@@ -13,7 +13,7 @@ from types import CodeType
 from . import claims, harm
 from .calls import OF_TEXTS_AND_LISTS
 from .lab import Lab, LabError
-from .snippets import code_blocks, imports
+from .snippets import choices, code_blocks, imports, one_is_enough
 
 FORBIDDEN_CALLS = {"exec", "eval", "compile", "__import__", "setattr", "delattr", "patch", "globals", "vars"}
 FORBIDDEN_MODULES = {"importlib", "mock", "unittest", "pytest", "builtins", "inspect", "gc"}
@@ -691,7 +691,7 @@ def prove(code: str, setup: str, check: str, lab: Lab, gone: list[tuple[str, str
 
     try:
         noted = named_in_comments(code, lab.roots) if fresh else []
-        verdicts = lab.probe([*pairs, *noted])
+        verdicts = one_is_enough(choices([code], lab.roots), lab.probe([*pairs, *noted]))
         if false := [f"from {m} import {n}" for m, n in noted if verdicts[m, n] == "missing" and (m, n) not in pairs]:
             raise Rejected(f"a comment mentions `{false[0]}`, which does not exist on {lab.version}. Comments must be true as well.")
         if bad := {f"{m}:{n}": v for (m, n), v in verdicts.items() if v != "ok" and (m, n) in pairs}:

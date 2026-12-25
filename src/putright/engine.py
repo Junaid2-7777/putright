@@ -33,7 +33,7 @@ from .review import review, set_exam
 from .rewrite import apply
 from .runs import before_the_repair
 from .settings import NoKey
-from .snippets import answer_imports, code_blocks, imports
+from .snippets import answer_imports, choices, code_blocks, imports, one_is_enough, to_look_up
 from .store import DOWN, HELD_UP, PROGRAM, Store, how_many, now
 from .tie import FINE as STANDS
 from .tie import WRONG, NoReply, reading
@@ -94,8 +94,8 @@ def check_answer(answer: dict, lab: Lab | Pages, known: dict | None = None) -> t
         gone = lab.missing(check["lines"])
         return (BROKEN if gone else FINE), {"gone": [], "lines": gone}
     if answer["check_kind"] == "imports":
-        pairs = [tuple(p) for p in check["imports"]]
-        found = known if known is not None else lab.probe(pairs)
+        pairs, either = [tuple(p) for p in check["imports"]], choices(code_blocks(answer["body"]), lab.roots)
+        found = one_is_enough(either, known if known is not None else lab.probe(sorted({*pairs, *to_look_up(either)})))
         gone = [p for p in pairs if found[p] == "missing"]
         if gone:
             return BROKEN, {"gone": gone}
@@ -112,7 +112,7 @@ def check_answer(answer: dict, lab: Lab | Pages, known: dict | None = None) -> t
         if why.unchecked:
             return UNKNOWN, {"error": str(why)[-600:], "gone": []}
         pairs = imports(check["code"], lab.roots)
-        gone = [p for p, v in lab.probe(pairs).items() if v == "missing"]
+        gone = [p for p, v in one_is_enough(choices([check["code"]], lab.roots), lab.probe(pairs)).items() if v == "missing"]
         return BROKEN, {"gone": gone, "error": str(why)[-900:]}
 
 
@@ -124,6 +124,16 @@ def _compared(pairs: list[tuple[str, str]], old: dict, new: dict) -> tuple[str, 
     if any(old[p] == "ok" and new[p] == "missing" for p in pairs):
         return BROKEN, detail
     return (UNKNOWN if any(v == "unknown" for p in pairs for v in (old[p], new[p])) else FINE), detail
+
+
+def _compare_imports(answers: list[dict], before: Lab, after: Lab) -> dict[str, tuple[str, dict]]:
+    """What the imports of many answers say about two releases, looked up in one container for each. An import with a fallback that works is not missed."""
+    pairs = {a["id"]: [tuple(p) for p in json.loads(a["check_data"])["imports"]] for a in answers}
+    either = {a["id"]: choices(code_blocks(a["body"]), after.roots) for a in answers}
+    every = sorted({p for mine in pairs.values() for p in mine} | {p for mine in either.values() for p in to_look_up(mine)})
+    old = before.probe(every)
+    new = old if before.version == after.version else after.probe(every)  # on one and the same release, a name that is missing was missing before
+    return {i: _compared(mine, one_is_enough(either[i], old), one_is_enough(either[i], new)) for i, mine in pairs.items()}
 
 
 def hold_calls(answers: list[dict], before: Lab, after: Lab) -> dict[str, Compared]:
@@ -206,9 +216,7 @@ def retest(store: Store, release: Release, watch: Callable[[dict, str], None] | 
     answers = store.rows("select * from answers where status!='unchecked' order by answered, id")  # the others are read after this
     again, settled = _open_again(store, release), set(undecided(store, release).values())
     declined = _declined(store) - again
-    pairs = sorted({tuple(p) for a in answers if a["check_kind"] == "imports" for p in json.loads(a["check_data"])["imports"]})
-    old, new = release.before.probe(pairs), release.after.probe(pairs)
-    by_imports = {a["id"]: _compared([tuple(p) for p in json.loads(a["check_data"])["imports"]], old, new) for a in answers if a["check_kind"] == "imports"}
+    by_imports = _compare_imports([a for a in answers if a["check_kind"] == "imports"], release.before, release.after)
     held = hold_calls([a for a in answers if a["id"] in by_imports and by_imports[a["id"]][0] == FINE], release.before, release.after)
     counts, not_read = {}, 0  # not_read: fine by their imports, with calls that nobody could compare
     for answer in answers:
@@ -259,10 +267,7 @@ def first_check(store: Store, lab: Callable[[str], Lab], releases: dict[str, str
     counts, not_read = {}, 0
     for version in {a["release"] for a in answers}:
         mine = [a for a in answers if a["release"] == version]
-        pairs = sorted({tuple(p) for a in mine for p in json.loads(a["check_data"])["imports"]})
-        then = lab(version).ready().probe(pairs)
-        today = then if version == current else lab(current).ready().probe(pairs)
-        found = {a["id"]: _compared([tuple(p) for p in json.loads(a["check_data"])["imports"]], then, today) for a in mine}  # on one and the same release, a name that is missing was missing before
+        found = _compare_imports(mine, lab(version).ready(), lab(current).ready())
         held = hold_calls([a for a in mine if found[a["id"]][0] == FINE], lab(version), lab(current))
         for answer in mine:
             verdict, detail = found[answer["id"]]
