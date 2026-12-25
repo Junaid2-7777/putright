@@ -52,7 +52,7 @@ A new answer leaves at once if every check passes, because somebody is waiting. 
 
 The agent never decides that its own answer is right. Each of these can stop it:
 
-- **Plain code** compares every amount, with its unit, period, plan and date, with the lines the answer cites. Repaired code is checked against the exact release. The same code looks for sentences that ask the customer for something, promise something or name an address that is not on the page, because [somebody may try to steer the bot](docs/benchmarks.md#9-people-who-try-to-steer-it). [The rules, with examples](docs/gate.md)
+- **Plain code** compares every amount, with its unit, period, plan and date, with the lines the answer cites. Repaired code is checked against the exact release. It also looks for sentences that ask the customer for something, make a promise or name a strange address, because [somebody may try to steer the bot](docs/benchmarks.md#9-people-who-try-to-steer-it). [The rules, with examples](docs/gate.md)
 - **A second model** from another maker looks for a wrong meaning or a missing condition. If it is silent, no answer from a page leaves.
 - **Future AGI's `groundedness`** reads the answer beside the page, if its keys are set.
 - **A person** approves every correction.
@@ -81,7 +81,7 @@ Whoever runs customer support for a bot that states prices, limits, deadlines or
 
 Answers with code go out of date too: later releases broke 733 of 1,777 answers with code that one support bot had given on GitHub about LlamaIndex and LangChain. Of these, 75 were recent or open enough for a letter. The rest are corrected quietly, so the bot stops repeating them. So do answers by people: an AI agent found that today's pages [contradict 112 of 280](docs/benchmarks.md#13-how-often-answers-go-out-of-date) public ones about prices and limits, nearly all by staff and other users. Of the 112, 68 were right on their day.
 
-How often does this come up? On 20 pages of prices and limits a number changes 4 to 55 times a year, by [our estimate](docs/benchmarks.md#13-how-often-answers-go-out-of-date) from the pages of Docker and Cloudflare. We found no figure for what an outdated answer costs, only [cases that come close](docs/details.md#cost).
+On 20 pages of prices and limits a number changes 4 to 55 times a year, by [our estimate](docs/benchmarks.md#13-how-often-answers-go-out-of-date) from Docker's and Cloudflare's pages. We found no figure for what an outdated answer costs, only [cases that come close](docs/details.md#cost).
 
 ## What we measured
 
@@ -89,7 +89,7 @@ How often does this come up? On 20 pages of prices and limits a number changes 4
 |---:|---|
 | **⟦real bot test⟧** | outdated answers found among those of [real support bots](docs/benchmarks.md#14-real-answers-of-support-bots) |
 | **⟦blind⟧** | false answers stopped, in a set written without sight of the rules |
-| **36 of 36** | false answers stopped at the first try, in an earlier set of 60, run once. For such answers in general that means 90 to 100 percent. [How many true ones passed](docs/benchmarks.md#1-false-answers-about-pages) |
+| **36 of 36** | false answers stopped at the first try, in an earlier set of 60. It ran once, so in general that means 90 to 100 percent. [How many true ones passed](docs/benchmarks.md#1-false-answers-about-pages) |
 | **⟦baseline⟧** | outdated answers found, against one plain request to a model |
 | **26 of 28** | outcomes as written down beforehand, on [a service it had never seen](docs/benchmarks.md#4-a-service-it-had-never-seen) |
 | **203 of 249** | code answers with a removed import mended [by lookup](docs/benchmarks.md#5-code-repaired-by-lookup), without AI, and compared with the new release |
@@ -130,7 +130,7 @@ uv run putright new my-service --name "Docker Hub" https://docs.docker.com/docke
 uv run putright serve --pages my-service --answers data/pages/docker-hub/past-answers.csv --look-every 6
 ```
 
-Put in your own addresses, and a file with the columns `question`, `answer` and `date`, or [an export](docs/details.md#old-answers-from-a-file) of Zendesk, GitHub or Slack. Answers from before the first copy of a page are read against that copy. A live bot needs [three calls](examples/your_bot.py).
+Put in your own addresses, and a file with the columns `question`, `answer` and `date`, or [an export](docs/details.md#old-answers-from-a-file) of Zendesk, GitHub or Slack. A live bot needs [three calls](examples/your_bot.py).
 
 </details>
 
@@ -140,7 +140,7 @@ Put in your own addresses, and a file with the columns `question`, `answer` and 
 uv run pytest --ignore-glob="*lab*"
 ```
 
-They need no key. Without Node.js, those of the pages are skipped. [Four more files](.github/workflows/tests.yml) need Docker.
+They need no key. Those that need Node.js, Chrome or Future AGI's eval kit are skipped without it. [Four more files](.github/workflows/tests.yml) need Docker.
 
 </details>
 
@@ -150,10 +150,12 @@ Going back to old answers is not our idea alone, and neither is asking a person 
 
 ## Good to know
 
-It works in English, and other languages go to a person. It is no chat: each question stands alone. Questions and answers go to your model provider and, with its keys, to Future AGI. E-mail addresses, phone numbers, account numbers and keys are hidden first, names are not.
+It works in English, and other languages go to a person. The question page is no chat: each question stands alone. Questions and answers go to your model provider and, with its keys, to Future AGI. E-mail addresses, phone numbers, account numbers and keys are hidden first, names are not.
 
 Python for the browser in `src/putright/pages/python/` is [Pyodide](https://pyodide.org), under the Mozilla Public License 2.0.
 
-[Details](docs/details.md) · [Fact sheet](docs/fact-sheet.md) · [Build log](docs/build-log.md) · [What changed](CHANGELOG.md)
+The first ten commits condense a longer history, and the [build log](docs/build-log.md) tells it.
+
+[Details](docs/details.md) · [Fact sheet](docs/fact-sheet.md) · [What changed](CHANGELOG.md)
 
 Made by Junaid, team Crashout. Everybody may read the code, but it is not open source.

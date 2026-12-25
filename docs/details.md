@@ -173,7 +173,7 @@ With both keys set, every run goes to the project `putright` in the dashboard. W
 
 Code repairs do not go through `groundedness`, because no line of a page says whether code is right.
 
-**What we use, and what not.** The kit is `agent-learning-kit`, because the older `ai-evaluation` was retired on 12 December 2026. It is an optional install, and the tests that need it are skipped without it. We chose Pydantic AI for the agent and have not compared it with Future AGI's Omega.
+**What we use, and what not.** The kit is `agent-learning-kit`, because the older `ai-evaluation` was retired on 12 December 2026. It is an optional install, and the tests that need it are skipped without it. We chose Pydantic AI for the agent, because it is Python like the rest of the program and holds the tools and the replies of a model to fixed types. Agents for Omega, Future AGI's own framework, are written in TypeScript. We have not compared the two.
 
 Two things that cost us time. A task takes the filter in the form the dashboard saves; with the documented `span_attributes_filters` ours failed without a reason. And scores that we sent along with a span stood under "Events", not under "Evals".
 
