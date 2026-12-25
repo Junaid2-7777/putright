@@ -5,6 +5,9 @@ import time
 
 import httpx
 import pytest
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from test_handover import asked, desk, folder, page  # noqa: F401
 from test_questions import ASKED, nobody_knows  # noqa: F401
 
@@ -88,3 +91,20 @@ def test_the_desk_and_an_open_question_say_it(desk, nobody_knows, pacer, monkeyp
                 break
             time.sleep(0.02)
         assert mine["with_a_person"] and client.get("/api/desk").json()["work"]["provider_pause"] == 0
+
+
+@pytest.mark.parametrize(("line", "said"), [(1.1, True), (0.1, False)])
+def test_a_trace_says_how_long_a_request_stood_in_our_own_line(pacer, monkeypatch, line, said):
+    """In the trial of 25 December 32 of 236 model calls seemed to take 21 to 55 seconds. They had waited for our own limit of requests a minute, and no trace showed it."""
+    ended, recorder = InMemorySpanExporter(), TracerProvider()
+    recorder.add_span_processor(SimpleSpanProcessor(ended))
+    monkeypatch.setattr(pacer, "turn", lambda size: asyncio.sleep(line))
+
+    async def go():
+        with recorder.get_tracer("a test").start_as_current_span("ChatCompletion"):
+            async with pace.PacedClient(transport=httpx.MockTransport(lambda _: httpx.Response(200, json={}))) as web:
+                await web.post("http://provider/chat", json={"messages": "x", "max_tokens": 100})
+
+    asyncio.run(go())
+    seconds = ended.get_finished_spans()[0].attributes.get("putright.waited_in_line_seconds")
+    assert 1 <= seconds < 5 if said else seconds is None
