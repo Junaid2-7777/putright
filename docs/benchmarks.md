@@ -201,6 +201,8 @@ All of this was before the fixes of 24 and 25 December, and it was not measured 
 
 **23 December, frozen code.** 3 of 3 in a row without an error, in 9 to 19 minutes, with 7 people told each time. All three asked the same two questions. In each run the script also accepted one page that the desk had held back because it had changed a lot. One of the three first answers had a fault: it gave the 40 pulls an hour as if they held already, although the page said from 1 March. Today's gate refuses such an answer. [`loops.json`](../evidence/loops.json)
 
+**The same old answers, recorded again.** How they end moves a little, because a model looks for the lines and writes the new answer. In three recordings made while we were building, 8, 3 and 5 of the 24 old answers were taken back. A rule was added after the first one, and we kept no file of the first two. The three loops above ran on one version of the code and took back 4 each. On the final code this is not measured yet. `uv run python scripts/measure_recording.py --repeat 5` counts how many answers end the same way (needs a model key).
+
 ⟦loops section⟧
 
 `uv run python scripts/loops.py 3` (needs a model key, and reads docs.docker.com)
