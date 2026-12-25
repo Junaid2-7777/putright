@@ -1,6 +1,6 @@
 """Past answers from the files that other programs write: a table (CSV), JSON, or an export of Zendesk, Slack or GitHub.
 
-Every reader gives rows with a question, an answer, a day, a person and whether the conversation is still open.
+Every reader gives rows with a question, an answer, a day, a person and whether the conversation is still open. If the file numbers its conversations, the number comes along as ticket.
 A conversation is not a question with an answer. Of each one we take what the customer wrote first, and the first public reply to it by the bot or an agent.
 A row that cannot be used is left out and named with its reason. Whatever a file does not say is written down as a note, and never guessed in silence.
 """
@@ -23,6 +23,7 @@ NAMES = {  # {what we need: the names a column may have, the plainest first}
     "date": ("date", "answered at", "answered", "answer date", "replied at", "created at", "created", "createdat", "timestamp", "sent at", "day", "time", "asked at"),
     "person": ("person", "customer", "customer id", "customer email", "email", "user", "user id", "user email", "requester", "contact", "name"),
     "open": ("open", "is open", "status", "state"),
+    "ticket": ("ticket", "ticket id", "ticket number", "conversation id", "case id", "case number"),
 }
 NEEDED = ("question", "answer", "date")
 OPEN = {"yes", "true", "1", "open", "new", "pending", "hold", "on hold", "waiting", "active", "reopened", "in progress", "snoozed", "unresolved", "waiting on customer", "waiting on third party"}
@@ -256,7 +257,7 @@ def _list(whole: object, deep: int = 3) -> list:
 
 def _json(name: str, objects: list, broken: list[str], order: str) -> Answers:
     objects = [o for o in objects if isinstance(o, dict)]
-    if any("ticket" in o or "requester_id" in o for o in objects):
+    if any(isinstance(o.get("ticket"), dict) or "requester_id" in o for o in objects):  # a plain row may have the number of its ticket there
         found = _conversations(zendesk(objects), "ticket")
     elif any("title" in o and isinstance(o.get("comments"), list) for o in objects):
         found = _conversations(github(objects), "issue")
@@ -275,7 +276,7 @@ def _conversations(each: Iterator[tuple[str, dict | str]], one: str) -> Answers:
     rows, skipped = [], []
     for number, row in each:
         if isinstance(row, dict) and row["question"] and row["answer"]:
-            rows.append(row)
+            rows.append(row | {"ticket": number})
         else:
             skipped.append(f"{one.capitalize()} {number}: {row if isinstance(row, str) else 'the question or the answer is empty'}")
     return Answers(_named(rows), skipped)

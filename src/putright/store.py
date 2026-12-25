@@ -38,7 +38,7 @@ SCHEMA = f"""
 create table if not exists answers(
   id text primary key, source text not null, person text not null, question text not null, body text not null, answered text not null,
   release text not null, check_kind text not null, check_data text not null, thread_open integer not null, url text,
-  stays_on_old integer not null default 0, status text not null default 'confirmed', original_body text, original_release text, closed text, open_known integer not null default 1);
+  stays_on_old integer not null default 0, status text not null default 'confirmed', original_body text, original_release text, closed text, open_known integer not null default 1, ticket text not null default '');
 create table if not exists results(
   id integer primary key, answer text not null references answers(id), release text not null, verdict text not null, detail text not null, at text not null);
 create table if not exists repairs({REPAIRS});
@@ -134,6 +134,8 @@ class Store:
             self.db.execute("alter table answers add column closed text")
         if "open_known" not in {c["name"] for c in self.db.execute("pragma table_info(answers)")}:
             self.db.execute("alter table answers add column open_known integer not null default 1")
+        if "ticket" not in {c["name"] for c in self.db.execute("pragma table_info(answers)")}:
+            self.db.execute("alter table answers add column ticket text not null default ''")
         if "collected" not in {c["name"] for c in self.db.execute("pragma table_info(deliveries)")}:
             with self.db:
                 self.db.execute("alter table deliveries add column collected text")
@@ -193,9 +195,9 @@ class Store:
         self.write("insert into settings values(?,?) on conflict(key) do update set value=excluded.value", key, value)
 
     def add_answer(self, *, id: str, source: str, person: str, question: str, body: str, answered: str, release: str, check_kind: str,
-                   check: dict, thread_open: bool | None, url: str | None = None, status: str = "confirmed", closed: str | None = None) -> None:  # fmt: skip
-        self.write("insert or replace into answers(id,source,person,question,body,answered,release,check_kind,check_data,thread_open,url,status,closed,open_known) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                   id, source, person, question, body, answered, release, check_kind, json.dumps(check), int(bool(thread_open)), url, status, closed, int(thread_open is not None))  # fmt: skip
+                   check: dict, thread_open: bool | None, url: str | None = None, status: str = "confirmed", closed: str | None = None, ticket: str = "") -> None:  # fmt: skip
+        self.write("insert or replace into answers(id,source,person,question,body,answered,release,check_kind,check_data,thread_open,url,status,closed,open_known,ticket) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                   id, source, person, question, body, answered, release, check_kind, json.dumps(check), int(bool(thread_open)), url, status, closed, int(thread_open is not None), ticket)  # fmt: skip
 
     def approve(self, repair: int, message: str | None = None, by: str = "") -> dict:
         return self.approve_all([(repair, message)], by)[0]
@@ -346,7 +348,7 @@ class Store:
         collected: when the bot or the file first took it along. None if neither did yet. confirmed: also list answers that were only confirmed, which changes nothing for the bot.
         holds: what the caller knows about versions that were not tested yet. Its reply stands in the row. numbers: only these."""
         some, these = ("", ()) if numbers is None else (f" and {{}} in ({', '.join('?' * len(numbers))})", tuple(numbers))
-        rows, here = self.rows(f"""select d.id as number, d.person, d.send, d.sent_by, a.question, a.answered, d.message, d.sent as approved, r.id as repair, case when d.unsent then null when d.collected='' then 'unknown' else d.collected end as collected,
+        rows, here = self.rows(f"""select d.id as number, d.person, a.ticket, d.send, d.sent_by, a.question, a.answered, d.message, d.sent as approved, r.id as repair, case when d.unsent then null when d.collected='' then 'unknown' else d.collected end as collected,
           r.answer, r.status, r.code, r.proof, r.after_release, a.check_data, coalesce(a.original_body, a.body) as first, (select value from settings where key='release') as in_use from deliveries d join repairs r on r.id=d.repair join answers a on a.id=r.answer
           where a.source='file' and a.status not in ('broken', 'already broken'){some.format('d.id')} order by d.id""", *these), self.get("release")  # fmt: skip
         out: list[dict] = []
@@ -367,36 +369,38 @@ class Store:
                 gets.add(row["repair"])
         return [row for row in out if confirmed or row["kind"] != taken.CONFIRMED]
 
-    def hand_out(self, after: int = 0, confirmed: bool = False, holds: Callable[[dict], bool] = lambda row: True) -> list[dict]:
+    def hand_out(self, after: int = 0, confirmed: bool = False, holds: Callable[[dict], bool] = lambda row: True, look: bool = False) -> list[dict]:
         """What a bot or a helpdesk takes along. It is written down, because only then may a later message say "later I corrected it".
-        In what it returns, collected is from before this call: None says that a row goes out for the first time."""
+        In what it returns, collected is from before this call: None says that a row goes out for the first time. look: nothing is taken along, so nothing is written down."""
         with self.lock, self.db:
-            for row in self.outbox(confirmed, holds):  # one that was held back while the bot moved on. The bot asks for higher numbers only, so it gets one
+            for row in [] if look else self.outbox(confirmed, holds):  # one that was held back while the bot moved on. The bot asks for higher numbers only, so it gets one
                 if row["holds"] and row["collected"] is None and row["number"] <= after:
                     self.db.execute("update deliveries set id=(select max(max(id), ?)+1 from deliveries) where id=?", (after, row["number"]))
             rows = [row for row in self.outbox(confirmed, holds) if row["holds"] and row["number"] > after]
-            self.db.executemany("update deliveries set collected=?, unsent=0 where id=? and (coalesce(collected, '')='' or unsent)", [(now(), row["number"]) for row in rows])
+            self.db.executemany("update deliveries set collected=?, unsent=0 where id=? and (coalesce(collected, '')='' or unsent)", [(now(), row["number"]) for row in rows if not look])
         return [{k: row[k] for k in taken.COLUMNS} for row in rows]
 
     def claim(self, numbers: list[int], channel: str, sent: bool = True, holds: Callable[[dict], bool] = lambda row: True) -> tuple[list[int], list[dict], list[int]]:
         """A channel takes letters before it sends them, and the first one gets them. Returns those that are its own now, those that another channel has, and those that must not go out any more,
-        because the page changed or a later correction came after the letter was collected. sent=False gives them back, because sending failed. holds: see outbox()."""
+        because the page changed or a later correction came after the letter was collected. sent=False gives them back, because sending failed. holds: see outbox().
+        A letter that was only looked at so far counts as collected once it is claimed."""
         yours, others, outdated = [], [], []
         with self.lock, self.db:
             still = {row["number"]: row["holds"] for row in self.outbox(holds=holds, numbers=numbers)} if sent else {}
             for number in dict.fromkeys(numbers):
-                row = self.db.execute("select d.sent_by from deliveries d join repairs r on r.id=d.repair join answers a on a.id=r.answer where d.id=? and d.send=1 and d.collected is not null and a.source='file'", (number,)).fetchone()
-                if row is None:
+                row = self.db.execute("select d.sent_by, d.collected from deliveries d join repairs r on r.id=d.repair join answers a on a.id=r.answer where d.id=? and d.send=1 and a.source='file'", (number,)).fetchone()
+                if row is None or row["collected"] is None and not sent:
                     continue
                 if row["sent_by"] not in ("", channel):
                     others.append({"number": number, "sent_by": row["sent_by"]})
                 elif sent and not still.get(number):
                     outdated.append(number)
-                    if not row["sent_by"]:  # it may turn out to hold after all, and then it is handed out anew
+                    if not row["sent_by"] and row["collected"] is not None:  # it may turn out to hold after all, and then it is handed out anew
                         self._not_sent(number)
                 else:
                     self.db.execute("update deliveries set sent_by=?, unsent=0 where id=?", (channel if sent else "", number))
                     if sent:
+                        self.db.execute("update deliveries set collected=? where id=? and coalesce(collected, '')=''", (now(), number))
                         yours.append(number)
                     else:
                         self._not_sent(number)

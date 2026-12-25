@@ -285,7 +285,8 @@ def first_check(store: Store, lab: Callable[[str], Lab], releases: dict[str, str
 def hand_over(store: Store, rows: list[dict], releases: dict[str, str], roots: tuple[str, ...] = (), changed: Callable[[str], None] = lambda answer: None, reopens: bool = True) -> dict[str, int]:
     """Take past answers from a file, or from a bot that reports each answer it gives. The same answer sent twice is kept once, but a conversation may have been closed or opened again since.
     roots are the import paths of a library. Without them the answers are about pages. changed: called with an answer whose conversation did that, once it is written down.
-    reopens=False: the rows are older news than what the ledger holds, so a conversation that is closed stays closed."""
+    reopens=False: the rows are older news than what the ledger holds, so a conversation that is closed stays closed.
+    ticket, if a row has one, is the number of the conversation where the answer stands. It comes back with the letter."""
     counts, oldest = {"taken": 0, "known": 0, "without_code": 0, "updated": 0}, next(iter(releases.values()))
     if (salt := store.get("salt", None)) is None:  # without it, anyone who may look at the desk could try names until the number of an answer comes out. An older ledger keeps the numbers it has
         store.put("salt", salt := "" if store.one("select 1 from answers where source='file'") else secrets.token_hex(16))
@@ -295,8 +296,10 @@ def hand_over(store: Store, rows: list[dict], releases: dict[str, str], roots: t
             continue
         key = "past-" + hashlib.sha256("\0".join([*(row[k] for k in ("person", "date", "question", "answer")), *([salt] if salt else [])]).encode()).hexdigest()[:12]
         found = answer_imports(row["answer"], roots) if roots else []
-        if kept := store.one("select thread_open, open_known from answers where id=?", key):
+        if kept := store.one("select thread_open, open_known, ticket from answers where id=?", key):
             counts["known"] += 1
+            if row.get("ticket") and not kept["ticket"]:  # a ledger from before this was kept, or a bot that did not say it
+                store.write("update answers set ticket=? where id=?", row["ticket"], key)
             closed = kept["open_known"] and not kept["thread_open"]
             if row.get("open") is not None and (int(row["open"]), 1) != (kept["thread_open"], kept["open_known"]) and not (closed and not reopens):  # who says nothing about it now takes nothing back
                 store.write("update answers set thread_open=?, open_known=1 where id=?", int(row["open"]), key)
@@ -307,7 +310,7 @@ def hand_over(store: Store, rows: list[dict], releases: dict[str, str], roots: t
         else:
             check = {"imports": found} if roots else {"lines": [], "standing": "unchecked", "why": "", "before_the_pages": row["date"] < oldest}
             store.add_answer(id=key, source="file", person=row["person"], question=row["question"], body=row["answer"], answered=row["date"], release=in_force(releases, row["date"]),
-                             thread_open=row.get("open"), status="unchecked", check_kind="imports" if roots else "pages", check=check)  # fmt: skip
+                             thread_open=row.get("open"), status="unchecked", check_kind="imports" if roots else "pages", check=check, ticket=row.get("ticket") or "")  # fmt: skip
             counts["taken"] += 1
     return counts
 

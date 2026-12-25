@@ -12,7 +12,7 @@ from .letters import NOTES, NOW, answer_in, in_words
 from .pages import Statement, day_of
 
 # Of the list for a bot and of the file for a helpdesk. The first seven are as old as the file, so they stay where they are
-COLUMNS = ("number", "person", "question", "message", "approved", "repair", "collected", "send", "kind", "old_answer", "new_answer", "part", "lines", "page", "release", "sent_by")
+COLUMNS = ("number", "person", "question", "message", "approved", "repair", "collected", "send", "kind", "old_answer", "new_answer", "part", "lines", "page", "release", "sent_by", "ticket")
 TAKEN_BACK, CONFIRMED, CORRECTED = "taken back", "confirmed", "corrected"
 
 _HELLO, _NAME = r"(?i:hi|hello|hey|dear|greetings|good (?:morning|afternoon|evening|day))(?=[\s,.!:])", r"(?!(?:Yes|No|Sorry|Thanks|Please|Note)\b)[^\W\d_a-z][\w.'’-]*"
@@ -73,7 +73,7 @@ def row(delivery: dict, approved: list[dict], had: list[dict]) -> dict:
     lines, version = proof.get("lines"), delivery["after_release"]
     whole = not proof.get("part")
     goes = bool(delivery["send"]) and not delivery["sent_by"]  # nobody gets the same letter through two channels
-    return {k: delivery[k] for k in ("answer", "number", "person", "question", "approved", "repair", "collected", "sent_by")} | {
+    return {k: delivery[k] for k in ("answer", "number", "person", "question", "approved", "repair", "collected", "sent_by", "ticket")} | {
         "send": goes, "kind": kind(delivery["status"], proof), "message": delivery["message"] if goes else "",
         "old_answer": next((said for r in reversed(had) if (said := now_says(r, delivery["answered"]))), delivery["first"]),
         "new_answer": now_says(approved[-1] if whole else delivery, delivery["answered"]),  # an answer that was corrected twice since has one text that holds now
