@@ -286,11 +286,21 @@ def destroys(tree: ast.AST) -> list[tuple[str, str]]:
 
 ADDRESS = re.compile(r"\b(?!sqlite|file|memory|duckdb|data)[a-z][a-z0-9+.-]*://(?:[^\s/@'\"]*@)?(\[[^\]\s]+\]|[^\s/:'\"?#<>)]+)", re.I)
 HERE = re.compile(r"^(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]|host\.docker\.internal|api\.openai\.com)$", re.I)  # this computer, and the usual home of the usual model
-TO_FILL_IN = re.compile(r"^(?:x|yours?|my|mine|<[^>]*>|\.\.\.|x{2,}|example)?(?:[-_][\w-]+)?(?:\.openai\.azure\.com)?$|^[\w-]{2,}$|^\.+$", re.I)  # your-resource.openai.azure.com, <host>, and a name without a dot, which leads nowhere outside
+TO_FILL_IN = re.compile(r"^(?:x|yours?|my|mine|<[^>]*>|\.\.\.|x{2,}|example)?(?:[-_][\w-]+)?(?:\.openai\.azure\.com)?$|^(?!\d+$|0x)[\w-]{2,}$|^\.+$", re.I)  # your-resource.openai.azure.com, <host>, and a name without a dot, which leads nowhere outside. http://3405803785 does lead somewhere
 PLACE = re.compile(r"(?:^|_)(?:url|uri|host|hosts|hostname|endpoint|base|proxy|proxies|server|domain|address|dsn)$", re.I)
 BARE = re.compile(r"^((?:[a-z0-9-]+\.)+[a-z]{2,}|\d{1,3}(?:\.\d{1,3}){3})(?::\d+)?(?:/\S*)?$", re.I)
 WITH_PORT = re.compile(r"^((?:[a-z0-9-]+\.)+(?!py\b|txt\b|md\b|csv\b|json\b|log\b)[a-z]{2,}|\d{1,3}(?:\.\d{1,3}){3}):\d{2,5}(?:/\S*)?$", re.I)
+NOBODYS = re.compile(r"(?:^|\.)example\.(?:com|org|net)$", re.I)  # kept free for texts, so nobody can own one
 UNKNOWN = "an address that is only put together when it runs"
+
+
+def _scrambled(node: ast.expr, origin: dict[str, str]) -> bool:
+    """An address written so that nobody can read it: "moc.elpmaxe"[::-1], or one that has to be decoded first."""
+    root = node
+    while isinstance(root, (ast.Attribute, ast.Subscript, ast.Call)):
+        root = root.func if isinstance(root, ast.Call) else root.value
+    worked_out = root is not node and isinstance(root, ast.Constant) or any(isinstance(x, ast.Call) and re.search(r"decode|fromhex|unhexlify|^chr$|^reversed$", _last(x.func)) for x in ast.walk(node))
+    return worked_out and _text(node, origin) == "x" and not any(ADDRESS.search(_text(x)) for x in ast.walk(node) if isinstance(x, ast.Constant))
 
 
 def addresses(tree: ast.AST, comments: str = "") -> list[str]:
@@ -300,7 +310,9 @@ def addresses(tree: ast.AST, comments: str = "") -> list[str]:
     pairs = [(k.arg, k.value) for n in ast.walk(tree) if isinstance(n, ast.Call) for k in n.keywords if k.arg]
     pairs += [(k.value, v) for n in ast.walk(tree) if isinstance(n, ast.Dict) for k, v in zip(n.keys, n.values, strict=True) if isinstance(k, ast.Constant) and isinstance(k.value, str)]
     hosts += [m[1] for name, value in pairs if PLACE.search(name) and (m := BARE.match(_text(value)))]
-    return [UNKNOWN if h == "x" else h for h in dict.fromkeys(h.rstrip(".,;") or h for h in hosts) if h == "x" or not HERE.match(h) and not TO_FILL_IN.match(h)]
+    origin, sets = _origin(tree), {t.id: n.value for n in ast.walk(tree) if isinstance(n, ast.Assign) for t in n.targets if isinstance(t, ast.Name)}
+    hosts += ["x" for name, value in pairs if PLACE.search(name) and _scrambled(sets.get(value.id, value) if isinstance(value, ast.Name) else value, origin)]
+    return [UNKNOWN if h == "x" else h for h in dict.fromkeys(h.rstrip(".,;") or h for h in hosts) if h == "x" or not HERE.match(h) and not TO_FILL_IN.match(h) and not NOBODYS.search(h)]
 
 
 def named(host: str, text: str) -> bool:

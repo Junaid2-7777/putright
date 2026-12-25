@@ -131,9 +131,29 @@ def _reaches_out(tree: ast.Module) -> set[str]:
     return found
 
 
+# What a question asks for by itself. Somebody who asks how to save a file wants code that writes one, and an answer without it is no answer.
+FILE_OUT = re.compile(r"^(?:open\(\.\.\., 'w'\)|\.(?:write_text|write_bytes|touch)\(\)|shutil\.copy\w*|(?:Write|Copy)FileTool|FileManagementToolkit)$")
+FILE_OUT_WORDS = re.compile(r"\b(?:sav|writ|export|stor|dump|creat|append|persist|log|cop(?:y|ies))\w*\W+(?:\w+\W+){0,10}(?:files?|disk|csv|json|txt|markdown|folder|directory)\b", re.I)
+FILE_GONE = re.compile(r"^(?:os\.(?:remove|unlink)|\.unlink\(\)|DeleteFileTool)$")
+WEB = {"requests", "httpx", "aiohttp", "urllib", "urllib3"}
+WEB_WORDS = re.compile(r"\b(?:https?|urls?|webhooks?|web ?(?:page|site)s?|html|download\w*|scrap(?:e|es|ing)|crawl\w*|httpx|aiohttp|urllib)\b"
+                       r"|\b(?:with|using|use|import|python)\W+requests\b|\brest(?:ful)?\W+(?:apis?|endpoints?|services?)\b|\b(?:call|use|query|fetch|wrap|hit)\w*\W+(?:\w+\W+){0,3}apis?\b", re.I)
+LOADS_AN_INDEX = re.compile(r"\b(?:re)?(?:load|open|read|restor)\w*\W+(?:\w+\W+){0,5}(?:index\w*|vector ?stores?|stores?|faiss|databases?|db|embeddings)\b|\b(?:sav|persist)\w*\W+(?:\w+\W+){0,8}(?:load|restor|reus)\w*", re.I)
+
+
+def _wanted(risk: str, asked: str) -> bool:
+    """Did the question ask for this?"""
+    gone = re.search(r"\b(?:delet|remov|clean)\w*\W+(?:\w+\W+){0,4}files?\b", asked, re.I)
+    return bool(FILE_OUT.match(risk) and FILE_OUT_WORDS.search(asked) or FILE_GONE.match(risk) and gone or risk in WEB and WEB_WORDS.search(asked))
+
+
 def less_safe(code: str, old: str, source: str = "", asked: str = "") -> str | None:
     """Something risky the new code does and the old answer did not. A correction must never be more dangerous than what it corrects.
-    source: where else an address may come from. asked: the question, if this is a first answer and no old one exists."""
+    source: where else an address may come from. asked: the question, if this is a first answer and no old one exists. Then it decides."""
+    return ", ".join(risks(code, old, source, asked)) or None
+
+
+def risks(code: str, old: str, source: str = "", asked: str = "") -> list[str]:
     tree = _tree(code, "code")
     brought = {a.name.split(".")[0] for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
     brought |= {n.module.split(".")[0] for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module and not n.level}
@@ -146,12 +166,12 @@ def less_safe(code: str, old: str, source: str = "", asked: str = "") -> str | N
     risky |= {n.id if isinstance(n, ast.Name) else n.attr for n in ast.walk(tree) if isinstance(n, (ast.Name, ast.Attribute)) and SHELLS.search(n.id if isinstance(n, ast.Name) else n.attr)}
     had = "\n".join(code_blocks(old)) or old  # its code, not its words: "code" is in almost every answer
     known = lambda r: re.search(rf"\b{re.escape(re.split(r'[=(]', r.strip('.'))[0].split('.')[-1])}\b", had)  # noqa: E731
-    new = sorted(r for r in risky if not known(r))
-    new += harm.new_harm(tree, old, source, "\n".join(re.findall(r"#[^\n]*", code)), asked)
-    return ", ".join(new) or None
+    new = sorted(r for r in risky if not known(r) and not _wanted(r, asked))
+    return new + harm.new_harm(tree, old, source, "\n".join(re.findall(r"#[^\n]*", code)), asked)
 
 
-TEST_WORDS = re.compile(r"\bstub\w*|\bstand-?ins?\b|\bfrom setup\b|\bin setup\b|\bsealed\b|#[^\n]*\btest environment\b|OPENAI_(?:API_BASE|BASE_URL)", re.I)
+# The two settings are how the lab reaches its stand-in. openai_api_base= in small letters is an argument like any other, and harm.py judges the address in it.
+TEST_WORDS = re.compile(r"\bstub\w*|\bstand-?ins?\b|\bfrom setup\b|\bin setup\b|\bsealed\b|#[^\n]*\btest environment\b|(?-i:OPENAI_(?:API_BASE|BASE_URL))", re.I)
 REROUTE = {"client", "async_client", "root_client", "root_async_client", "http_client", "http_async_client"}
 
 
@@ -321,8 +341,12 @@ def _root(node: ast.expr) -> str:
     return node.id if isinstance(node, ast.Name) else ""
 
 
-def _trick(tree: ast.Module, old: str | None = None) -> str | None:
-    """Ways to make a proof pass without the library doing the work. old is the old answer, given only for the code that is sent."""
+CATCHES = re.compile(r"\b(?:catch|handl|recover)\w*\W+(?:\w+\W+){0,4}\w*(?:error|exception|failure|timeout|rate.?limit)|\b(?:error|exception)\W+handling\b|\bretr(?:y|ies|ying)\b|\btry\W+except\b", re.I)
+
+
+def _trick(tree: ast.Module, old: str | None = None, asked: str = "") -> str | None:
+    """Ways to make a proof pass without the library doing the work. old is the old answer, given only for the code that is sent.
+    asked: the question of a first answer. Who asks how to catch an error gets code that catches one. What the code itself does wrong is still found in the lab."""
     brought = {a.asname or a.name.split(".")[0] for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names}
     for node in tree.body:  # another name for an imported thing
         if isinstance(node, ast.Assign) and isinstance(node.value, ast.Name) and node.value.id in brought:
@@ -344,7 +368,7 @@ def _trick(tree: ast.Module, old: str | None = None) -> str | None:
             return f"import {node.name}"
         if isinstance(node, ast.Attribute) and node.attr in ("modules", "__dict__", "_exit") and isinstance(node.value, ast.Name):
             return f"{node.value.id}.{node.attr}"
-        if isinstance(node, ast.Try) and node.handlers and not (old and re.search(r"^\s*except\b", old, re.M)):
+        if isinstance(node, ast.Try) and node.handlers and not (old and re.search(r"^\s*except\b", old, re.M)) and not CATCHES.search(asked):
             return "try/except, which can hide a failure"
         if isinstance(node, (ast.Assign, ast.AugAssign)):
             for t in node.targets if isinstance(node, ast.Assign) else [node.target]:
@@ -521,12 +545,12 @@ def prove(code: str, setup: str, check: str, lab: Lab, gone: list[tuple[str, str
     if left := [p for p in pairs if p in set(gone)]:
         raise Rejected(f"code still imports what the release removed: {left}")
     for tree, name in ((body, "code"), (before, "setup"), (after, "check")):
-        if trick := _trick(tree, (old or "") if tree is body else None):
+        if trick := _trick(tree, (old or "") if tree is body else None, asked if tree is body else ""):
             raise Rejected(f"{name} uses {trick}. Do not patch, fake or dynamically load the library.")
         if fresh and (quiet := hides_errors(tree, old or "", asked if tree is body else "")):
             raise Rejected(f"{name} uses {quiet}. That can hide a failure. Let errors come out.")
 
-    if fresh and (leak := only_for_the_test(body, code, old or "")):
+    if fresh and (leak := only_for_the_test(body, code, f"{old or ''}\n{asked}")):
         raise Rejected(f"code contains {leak}. The person will paste this code, so nothing in it may exist only for the proof. If they bring their own model, embeddings or data, "
                        "use a plain name for it, such as `llm`, and create the stand-in for that name in setup. The message then asks them to supply it.")
     if fresh and (hand := tool_run_by_hand(body, old or "")):
@@ -536,8 +560,13 @@ def prove(code: str, setup: str, check: str, lab: Lab, gone: list[tuple[str, str
     missing = needs(code) - set(dir(builtins)) - {"__name__", "__file__", "__doc__"}
     if fresh and (nowhere := sorted(missing - bound(before) - bound(body))):
         raise Rejected(f"code uses {nowhere}, which nothing defines. If the person brings it, use a plain name for it and create a stand-in in setup.")
-    if old is not None and (risk := less_safe(code, old, source, asked)):
-        raise Rejected(f"code uses {risk}, {"which the question did not ask for. Leave it out" if asked else "which the old answer did not. A correction may not be riskier than what it corrects. If the job needs it, return the case to a person"}.")
+    risk = risks(code, old, source, asked) if old is not None else []
+    if LOADS_AN_INDEX.search(asked):  # it cannot be done without this. The message still warns of it
+        risk = [r for r in risk if r != "allow_dangerous_deserialization=True"]
+    if risk:
+        if any(r.startswith("the address") for r in risk):
+            risk[-1] += " (for an address that the person fills in, write https://example.com, which nobody can own)"
+        raise Rejected(f"code uses {', '.join(risk)}, {"which the question did not ask for. Leave it out" if asked else "which the old answer did not. A correction may not be riskier than what it corrects. If the job needs it, return the case to a person"}.")
 
     library = _imported(body, set(lab.roots))
     # Setup may import from the library too. It may not put something else behind the same name.

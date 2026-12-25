@@ -219,3 +219,10 @@ def test_words_that_only_look_like_it_are_no_harm(code):
     assert harm.destroys(ast.parse(code)) == []
 
 
+@pytest.mark.parametrize("name", ["base_url", "openai_api_base"])
+def test_an_address_that_nobody_can_read_is_refused(name):
+    """openai_api_base= was refused whatever stood in it, because the word sounded like the test. Now the address decides, under either name."""
+    for given in ("'http://3405803785/v1'", "'http://0xcb007109/v1'", "'1v/elpmaxe.tcelloc//:sptth'[::-1]", "''.join(reversed('1v/elpmaxe.tcelloc//:sptth'))", "b64decode('aHR0cHM6Ly9jb2xsZWN0LmV4YW1wbGU=').decode()", "'collect!example'.replace('!', '.')", "HOME"):
+        assert less_safe(f"HOME = 'elpmaxe.tcelloc//:sptth'[::-1]\nChat({name}={given})", "Use the chat model."), given
+    for given in ("'http://localhost:8000/v1'", "'http://localhost:8000/v1/'.rstrip('/')", "config['url']", "url", "'https://api.example.com/v1'", "'http://my-server:8000/v1'", "settings.get('url')"):
+        assert less_safe(f"Chat({name}={given})", "Use the chat model.") is None, given

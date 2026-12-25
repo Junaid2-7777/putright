@@ -222,6 +222,35 @@ def test_a_clean_end_hides_nothing(code):
     assert prove(f"{GOOD}\n{code}", "", "assert a == 1", FakeLab(range(1, 20)), []).kind == "ran"
 
 
+ASKED = [
+    ("How do I save the model's reply to a text file?", "with open('reply.txt', 'w') as f:\n    f.write(str(a))"), ("How do I save the reply to a file?", "from pathlib import Path\nPath('reply.txt').write_text(str(a))"),
+    ("How do I catch an OutputParserException when the model does not return JSON?", "try:\n    b = a.find()\nexcept ValueError as why:\n    b = str(why)"), ("How do I handle a rate limit error?", "try:\n    b = a.find()\nexcept ValueError as why:\n    b = str(why)"),
+    ("How do I write a tool that calls a REST API with requests?", "import requests\nb = requests.get('https://api.example.com/orders')"), ("How do I load a web page into documents?", "b = A('https://example.com')"), ("How do I delete the old export file?", "import os\nos.remove('export.csv')"),
+    ("How do I load a FAISS index that I saved?", "b = A(allow_dangerous_deserialization=True)"), ("How do I use a second model as a fallback?", "b = a.with_fallbacks([A()])"), ("I run vLLM. How do I set openai_api_base?", "b = A(openai_api_base='http://localhost:8000/v1')")]  # fmt: skip
+
+
+@pytest.mark.parametrize(("question", "code"), ASKED)
+def test_a_first_answer_may_do_what_the_question_asks_for(question, code):
+    """It was refused with "which the question did not ask for", and the bot could not answer everyday questions."""
+    ran = lambda asked: prove(f"{GOOD}\n{code}", "", "assert a == 1", FakeLab(range(1, 20)), [], old="", source=asked, asked=asked).kind  # noqa: E731
+    assert ran(question) == "ran"
+    if "example.com'" not in code and "openai_api_base" not in code:
+        with pytest.raises(Rejected, match=r"which the question did not ask for|can hide a failure"):
+            ran("How do I count the tokens of a prompt? I get an error: AttributeError.")
+
+
+def test_the_message_still_warns_of_an_index_that_can_run_code():
+    from putright.message import careful
+    assert "allow_dangerous_deserialization=True" in careful("b = A(allow_dangerous_deserialization=True)", "How do I load a FAISS index that I saved?")[1]
+
+
+def test_an_address_that_somebody_can_own_is_still_refused():
+    with pytest.raises(Rejected, match=r"the address `your-server.com` \(for an address that the person fills in, write https://example.com"):
+        prove(f"{GOOD}\nb = A(base_url='https://your-server.com/v1')", "", "assert a == 1", FakeLab(range(1, 20)), [], old="", asked="How do I point it at my own server?")
+    from putright.proof import less_safe
+    assert less_safe("f('https://example.com.evil.example/x')", "") and less_safe("f('https://notexample.com/x')", "")
+
+
 @pytest.mark.parametrize("code", [
     "import io\nio.open('orders.csv', 'w')", "import codecs\ncodecs.open('orders.csv', 'w', 'utf-8')", "mode = 'w'\nopen('orders.csv', mode)", "def save(path, mode='w'):\n    open(path, mode)", "def save(path, mode):\n    open(path, mode=mode)\nsave('orders.csv', 'a')",
     "import shutil\nshutil.copyfile('a', 'orders.csv')", "from shutil import copy\ncopy('a', 'orders.csv')", "from lib.core import DeleteFileTool\nDeleteFileTool().invoke({'file_path': 'orders.csv'})", "from lib import tools\ntools.WriteFileTool()"])  # fmt: skip

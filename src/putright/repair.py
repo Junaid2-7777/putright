@@ -108,6 +108,8 @@ Return exactly one of these:
 - Answered. `code` is short, complete and runnable as pasted, and ends by printing what they want to see. `setup` creates only stand-ins for the
   person's own data and runs before the code. `check` runs after it and tests the content they need: what is in the result, not only that there is one.
 - CannotAnswer, when the question is not about this library, or when you tried and could not prove an answer.
+If the question asks how to catch an error, write or delete a file, load a saved index or call a web address, the code may do just that. For an address that
+the person has to fill in, write https://example.com.
 
 Work quickly. You have 14 lookups, so make several in one turn, then submit complete code by your fourth turn. Submitting is how you test: the gate
 runs your code and tells you exactly what failed. A real attempt that fails gives you more lookups. An unfinished one does not.
