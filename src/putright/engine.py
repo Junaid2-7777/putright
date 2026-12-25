@@ -8,7 +8,7 @@ import json
 import re
 import secrets
 import time
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
 from datetime import date
 
@@ -48,8 +48,33 @@ READY = ("repaired", "taken back")  # these wait for a person's decision. Taken 
 STILL = "still broken"  # an earlier release broke it, and it has no repair yet
 
 
+# The longest that the models may take to read or to repair one answer, in seconds, with the waits for the provider's limit. From pages either takes about a minute.
+# Code is written, run and examined several times over, and once that took an hour. A provider that takes a request and then says nothing would hold the desk for hours
+FROM_PAGES, WITH_CODE = 600.0, 5400.0
+
+
+class TooLong(NoReply):
+    """The model did not come to an end in time, so there is no use in asking it about the next answer now."""
+
+
 class HeldUp(Exception):
     """The model or the lab was down, so there is nothing new to write. What was known before stays as it was."""
+
+
+async def in_time(work: Awaitable, seconds: float):
+    """What the work gives, or None if the models did not get it done in this time."""
+    try:
+        async with asyncio.timeout(seconds) as clock:
+            return await work
+    except TimeoutError:
+        if not clock.expired():
+            raise
+        return None
+
+
+def silent(seconds: float) -> dict:
+    """What a repair says of itself if its time was over. Like any other that the model was down for, it waits for Carry on."""
+    return {"reason": f"The AI model could not be reached: one answer took longer than {seconds / 60:.0f} minutes.", "proof": {"why": DOWN[0], "too_long": True}}
 
 
 @dataclass
@@ -274,14 +299,20 @@ async def first_reading(store: Store, lab: Callable[[str], Pages], releases: dic
     """Find the lines each past answer stands on, in the pages of the day it was given, and see whether today's pages still hold them. The same answer to many people is read once.
     An answer that contradicted its own page counts as wrong only if today's page contradicts it too, and one that its own page did not settle is held against today's. Returns what it found, and the answers it could not read."""
     counts: dict[str, int] = {}
-    turns, declined = asyncio.Semaphore(8), _declined(store)
+    turns, declined, gone_silent = asyncio.Semaphore(8), _declined(store), []
 
     async def one(same: list[dict]) -> None:
         async with turns:
+            if gone_silent:
+                raise TooLong
             then, now_there = lab(same[0]["release"]), lab(current)
             by_day = await asyncio.to_thread(twins.grouped, same, lambda a: _too_soon(a, then)) if len({a["answered"][:10] for a in same}) > 1 else [same]
             for some in by_day:
-                found, own_day, read_with = await _read_once(store, some[0], then, now_there)
+                try:
+                    found, own_day, read_with = await _read_once(store, some[0], then, now_there)
+                except TooLong:
+                    gone_silent.append(some[0]["id"])
+                    raise
                 for answer in some:
                     settle(answer, dict(found), own_day, {"read_with": read_with} if read_with != answer["id"] else {})
 
@@ -316,6 +347,12 @@ def _too_soon(answer: dict, pages: Pages) -> str:
     return "; ".join(too_early(plain(answer["body"]), list(pages.statements()), day, answer["question"], pages.names))
 
 
+async def _read(*asked) -> dict:
+    if (found := await in_time(reading(*asked), FROM_PAGES)) is None:
+        raise TooLong
+    return found
+
+
 async def _read_once(store: Store, answer: dict, then: Pages, now_there: Pages) -> tuple[dict, str, str]:
     """What the pages say of an answer, how it stood on its own day, and which answer was read for it. Kept, because a bot goes on giving the same answer, and because a restart must not ask twice."""
     key = await asyncio.to_thread(lambda: twins.reading(answer, then, now_there, _too_soon(answer, then)))
@@ -324,10 +361,10 @@ async def _read_once(store: Store, answer: dict, then: Pages, now_there: Pages) 
         return found["found"], found["own_day"], kept["answer"]
     with span("read a past answer", "AGENT", {"question": answer["question"], "answer": answer["body"], "pages": then.version}, session=answer["id"]) as s:
         body = plain(answer["body"])  # what a person wrote, without the sentence that says so
-        found = await reading(answer["question"], body, then, date.fromisoformat(answer["answered"][:10]))
+        found = await _read(answer["question"], body, then, date.fromisoformat(answer["answered"][:10]))
         own_day = found["standing"]
         if own_day != STANDS and then.version != now_there.version:  # today's page may bear it out, contradict it, or say something where the page of that day said nothing
-            today = await reading(answer["question"], body, now_there)
+            today = await _read(answer["question"], body, now_there)
             if own_day == WRONG or today["standing"] != UNKNOWN:
                 found = today
             if own_day == UNKNOWN and today["standing"] == WRONG:
@@ -380,7 +417,8 @@ async def _mend(store: Store, answer: dict, detail: dict, release: Release, know
         lines = detail.get("lines") or []
         detail = detail | {"lines": lines if check.get("standing") == WRONG else release.after.missing(lines)}  # an answer that no line settles comes with all of its lines, and most may still be there
         given = closest(store, answer["question"], answer["id"], note)
-        row = await correct(answer | {"body": plain(answer["body"])}, check, detail["lines"], release.after, on, published, watch, note, _last_told(store, answer, release), release.before, **({"lessons": for_the_agent(given)} if given else {}))
+        work = correct(answer | {"body": plain(answer["body"])}, check, detail["lines"], release.after, on, published, watch, note, _last_told(store, answer, release), release.before, **({"lessons": for_the_agent(given)} if given else {}))
+        row = await in_time(work, FROM_PAGES) or {"method": "agent", "status": "needs a person", "code": "", "message": "", "steps": []} | silent(FROM_PAGES)
         if given and row["proof"].get("tokens") != 0:  # else no agent wrote it, because the page only says the same in other words
             row["proof"]["lessons"] = given
     else:
@@ -482,12 +520,14 @@ async def _mend_code(store: Store, answer: dict, detail: dict, release: Release,
         if detail.get("error"):
             case.answer += f"\n\nWhat happens now on {version}:\n{detail['error']}"
         try:
-            out = await _repair_and_review(case, answer)
+            out = await in_time(_repair_and_review(case, answer), WITH_CODE)
         except LabDown as down:
             row |= {"reason": f"The test lab was down, so nothing could be tested: {str(down).strip()[:200].rstrip('.')}.", "proof": {"why": "lab"}}
         except NoKey as missing:
             row |= {"reason": f"The AI model could not be reached: {failure(missing)}.", "proof": {"why": "no model"}}
         else:
+            if out is None:
+                return row | {"method": "agent"} | silent(WITH_CODE)
             row |= {"method": "agent", "steps": [*row["steps"], *out.steps]}
             if isinstance(out.result, Repaired) and out.proof:
                 row |= {"status": "repaired", "code": out.result.code, "message": rewritten(package, version, out.result.explanation, out.result.lost, out.result.code, on, around(out), out.proof.real_replies, out.proof.model_calls, again, answer["question"], after),
