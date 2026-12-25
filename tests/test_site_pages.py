@@ -438,6 +438,7 @@ def test_a_release_that_would_have_led_to_nobody_says_so():
     seen = evidence_page("llama-index")
     assert "62 of them had been given in the last 30 days, or in a thread that was still open. So 44 people should have been told." in seen["under"]
     assert "The bot itself wrote again in 23 of the 175 threads, and put its answer right in 1." in seen["under"]
+    assert "of 686 answers with every import in place, it broke 5 in that way, and 38 had failed before. In 551 of them, some or all calls could not be compared." in seen["still"]
     assert "of 686 answers with every import in place, it broke 5 in that way, and 38 had failed before" in seen["still"] and "Nobody ran these answers again." in seen["still"]
 
 

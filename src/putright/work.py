@@ -18,6 +18,7 @@ from .engine import (
     compare_ahead,
     first_check,
     first_reading,
+    found_none,
     look_up_moves,
     mend,
     pass_on,
@@ -148,10 +149,10 @@ async def run_release(here: Shared, old: str, new: str, retested: bool = False, 
                     await asyncio.to_thread(release.before.ready)
                     made, others = repaired_before(store, row, detail, release, note), same
                     if not made:
-                        await mend(store, row, detail, release, known, watch=steps.append, note=note)
-                        made, others = store.one("select * from repairs where answer=? and after_release=? order by round desc", row["id"], new), same[1:]
-                        if not made and detail.get("owed"):
+                        tried = await mend(store, row, detail, release, known, watch=steps.append, note=note)
+                        if found_none(tried):
                             still_no_answer(store, same, new)
+                        made, others = store.one("select * from repairs where answer=? and after_release=? order by round desc", row["id"], new), same[1:]
                         if made and json.loads(made["proof"]).get("too_long"):
                             too_long.append(row["id"])
                     if made and others:
@@ -306,7 +307,9 @@ async def run_again(here: Shared, found: dict, note: str) -> None:
             await asyncio.gather(asyncio.to_thread(before.ready), asyncio.to_thread(after.ready))
             when = Release(before, after, here.releases[found["after_release"]], here.calendar(found["source"], found["after_release"], arriving=False))
             others = [r["answer"] for r in here.store.twins(found["id"]) if r["id"] != found["id"]]
-            await mend(here.store, row, detail, when, watch=here.work["steps"][found["answer"]].append, note=note)
+            tried = await mend(here.store, row, detail, when, watch=here.work["steps"][found["answer"]].append, note=note)
+            if found_none(tried):
+                still_no_answer(here.store, [row, *({"id": i} for i in others)], found["after_release"])
             made = here.one_repair(found["id"])
             if nothing_better(found, made):
                 first_again(here.store, found, made)

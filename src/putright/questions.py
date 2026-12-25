@@ -36,7 +36,7 @@ INSTEAD = {  # what the visitor reads when there is no answer. Every sentence is
     "silent": "{pages} leave this open, so I am not giving you an answer.",
     "disputed": "What {pages} say about this can be read in more than one way, so I am not giving you an answer.",
     "unchecked": "I have a possible answer, but it could not be checked, so I am not giving it to you.",
-    "jumped": "A figure on {pages} changed by a lot, so a person checks that the page is right before I give you an answer.",
+    "jumped": "A figure on {pages} changed by a lot, and that may be a mistake, so I am not giving you an answer from it yet.",
     "no model": "I could not reach the AI model that answers here. That says nothing about your question.",
     "language": "I can only read questions in English. If you can, please ask again in English.",
     "lab": "The test lab is down, so I cannot check an answer. I would rather not guess.",

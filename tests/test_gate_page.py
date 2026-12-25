@@ -8,7 +8,7 @@ import sys
 import traceback
 import types
 from datetime import date
-from functools import cached_property
+from functools import cache, cached_property
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -95,7 +95,7 @@ def test_every_row_was_read():
 def test_every_function_and_test_on_the_page_exists():
     prose = [line for line in PAGE.splitlines() if "::" in line and not line.startswith(("|", "**How to read"))]
     where = "\n".join([*(cells[-1] for *_, cells in ROWS), *prose])
-    named = re.findall(r"`([a-z_]+)\.((?:Names\.)?\w+)`", where)
+    named = re.findall(r"`([a-z_]+)\.((?:Names\.|Plan\.|Cell\.)?\w+)`", where)
     assert len(named) >= len(ROWS)
     for module, path in named:
         thing = importlib.import_module(f"putright.{module}")
@@ -115,6 +115,13 @@ def page_of(lines: list[str]) -> SimpleNamespace:
     return SimpleNamespace(statements=lambda: [Statement("Limits", "", x) for x in lines], names=NAMES, day=TODAY, package="Docker", version="2025.2.22")
 
 
+@cache
+def not_let_through(lines: str, wrong: str) -> list[str]:
+    """What the gate has against the refused draft of a row."""
+    said = labelled(lines)
+    return against(refused(wrong)[0], list(range(len(said[""]))), said)
+
+
 def against(text: str, on: list[int], said: dict[str, list[str]]) -> list[str]:
     """What the gate has against a draft that stands on these lines."""
     before = said.get("Page before", [])
@@ -126,9 +133,8 @@ def against(text: str, on: list[int], said: dict[str, list[str]]) -> list[str]:
 @pytest.mark.parametrize(("stops", "lines", "wrong", "right", "where"), of("What it stops", "The page says", "Refused, and why", "Let through", "Where, and its test"))
 def test_a_sentence_about_a_page_comes_out_as_written(stops, lines, wrong, right, where):
     said = labelled(lines)
-    named, every = len(said[""]), len(said[""]) + len(said.get("Elsewhere", []))
-    text, reason = refused(wrong)
-    assert any(reason in why for why in against(text, list(range(named)), said)), against(text, list(range(named)), said)
+    every = len(said[""]) + len(said.get("Elsewhere", []))
+    assert any(refused(wrong)[1] in why for why in not_let_through(lines, wrong)), not_let_through(lines, wrong)
     drafts = [against(right, on, said) for on in (list(range(every)), *([i] for i in range(every)))]
     assert [] in drafts, drafts
 
@@ -209,6 +215,7 @@ def whole(lines: list[str]) -> str:
     return code if "from lib.chat import" in read or not used else f"from lib.chat import {', '.join(used)}\n{code}"
 
 
+@cache
 def verdict(cell: str) -> str:
     said = labelled(cell)
     old = "```python\n" + "\n".join(said["Old answer"]) + "\n```" if "Old answer" in said else "Use lib.chat for this."
@@ -255,11 +262,13 @@ def test_an_import_is_rewritten_as_written(does, before, after, where):
 
 @pytest.mark.parametrize(("stops", "wrong", "right", "where"), [row for row in CODE if "`wording." in row.values[3]])
 def test_words_come_out_as_written(stops, wrong, right, where):
-    code = "from lib.chat import Model\nreply = Model().invoke('refunds')"
-    ask = lambda words: objections(words, "", code, {}, [], "from lib.chat import OldModel", Small(), Small(), "2025-01-01")  # noqa: E731
     text, reason = refused(wrong)
-    assert any(reason in why for why in ask(text)), ask(text)
-    assert ask(right) == []
+    assert any(reason in why for why in against_words(text)), against_words(text)
+    assert against_words(right) == []
+
+
+def against_words(text: str) -> list[str]:
+    return objections(text, "", "from lib.chat import Model\nreply = Model().invoke('refunds')", {}, [], "from lib.chat import OldModel", Small(), Small(), "2025-01-01")
 
 
 def test_an_answer_is_short_and_names_lines_that_exist():
@@ -267,3 +276,48 @@ def test_an_answer_is_short_and_names_lines_that_exist():
     assert against("Personal allows 40 pulls per hour.", [0], said) == []
     assert any("no statement has the number" in why for why in against("Personal allows 40 pulls per hour.", [0, 1], said))
     assert any("longer than 110 words" in why for why in against("Personal allows 40 pulls per hour. " * 19, [0], said))
+
+
+# Is every rule on the page?
+
+REASONS = {
+    "fact_gate": "_loose unsaid unproven for_another misjudged denies_alone promises_alone too_early", "facts": "objections unreadable _slips", "steered": "steered", "plan": "account", "language": "",
+    "proof": "prove hides_errors _trick only_for_the_test setup_does_too_much hidden_lines never_reached _must_fail _tree", "claims": "comment_contradicts thrown_away out_of_range objection", "harm": "shows_a_secret new_harm destroys", "wording": "objections",
+}  # fmt: skip
+SAID_BEFORE = "holds for people who are not signed in. Say so"  # no sentence was found that gets as far as this: "say for whom it holds" always speaks first
+
+
+def reasons() -> list[tuple[str, str]]:
+    """Every text with which one of these functions refuses something, as a pattern. Pieces of less than a few words are put into a longer reason by whoever called."""
+    out = []
+    for module, names in REASONS.items():
+        tree = ast.parse((ROOT / "src" / "putright" / f"{module}.py").read_text(encoding="utf-8"))
+        for f in (n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name in names.split()):
+            for n in ast.walk(f):
+                adds = isinstance(n, ast.Expr) and isinstance(n.value, ast.Call) and getattr(n.value.func, "attr", "") == "append" and getattr(n.value.func.value, "id", "") in ("out", "wrong", "slips")
+                said = n.value.args[0] if adds else n.exc.args[0] if isinstance(n, ast.Raise) and isinstance(n.exc, ast.Call) else n.value if isinstance(n, ast.Return) else None
+                texts = [t for t in ast.walk(said) if isinstance(t, (ast.JoinedStr, ast.Constant))] if said else []
+                fixed = lambda t: [x.value if isinstance(x, ast.Constant) else None for x in getattr(t, "values", [t])]  # noqa: E731
+                best = max((fixed(t) for t in texts if any(isinstance(x, str) for x in fixed(t))), key=lambda parts: sum(len(x or "") for x in parts), default=[])
+                if sum(len(x or "") for x in best) > 14:
+                    out.append((f"{module}.{f.name}", "".join("[^|]*?" if x is None else re.escape(x) for x in best)))
+    return out
+
+
+def test_every_reason_of_the_two_gates_is_on_the_page():
+    """A rule that is added has to be added there: with an example, or with its reason in the last table."""
+    given = [why for _, names, (_, lines, wrong, *_) in ROWS if "The page says" in names for why in not_let_through(lines, wrong)]
+    given += [verdict(refused(row.values[1])[0]) for row in CODE if not re.search("`(calls|wording)[.]", row.values[3])]
+    given += [why for row in CODE if "`wording." in row.values[3] for why in against_words(refused(row.values[1])[0])]
+    quoted = [cells[1].strip("*") for _, names, cells in ROWS if "The reason it gives" in names]
+    found = reasons()
+    assert len(found) > 90
+    left = [(name, pattern) for name, pattern in found if not any(re.search(pattern, why) for why in given) and not any(re.escape(q) in pattern for q in (*quoted, SAID_BEFORE))]
+    assert not left, "\n".join(map(str, left))
+
+
+@pytest.mark.parametrize(("stops", "reason", "where"), of("What it stops", "The reason it gives", "Where, and its test"))
+def test_a_quoted_reason_is_the_one_of_the_code(stops, reason, where):
+    module = re.match(r"`(\w+)", where)[1]
+    texts = [n.value for n in ast.walk(ast.parse((ROOT / "src" / "putright" / f"{module}.py").read_text(encoding="utf-8"))) if isinstance(n, ast.Constant) and isinstance(n.value, str)]
+    assert any(reason.strip("*") in text for text in texts), reason

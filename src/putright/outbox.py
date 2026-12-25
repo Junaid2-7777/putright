@@ -73,8 +73,11 @@ def row(delivery: dict, approved: list[dict], had: list[dict]) -> dict:
     lines, version = proof.get("lines"), delivery["after_release"]
     whole = not proof.get("part")
     goes = bool(delivery["send"]) and not delivery["sent_by"]  # nobody gets the same letter through two channels
+    what = kind(delivery["status"], proof)
+    if what == CONFIRMED and had and had[-1]["status"] == "taken back":
+        what = CORRECTED  # the bot has dropped the answer, and has to say it again
     return {k: delivery[k] for k in ("answer", "number", "person", "question", "approved", "repair", "collected", "sent_by", "ticket")} | {
-        "send": goes, "kind": kind(delivery["status"], proof), "message": delivery["message"] if goes else "",
+        "send": goes, "kind": what, "message": delivery["message"] if goes else "",
         "old_answer": next((said for r in reversed(had) if (said := now_says(r, delivery["answered"]))), delivery["first"]),
         "new_answer": now_says(approved[-1] if whole else delivery, delivery["answered"]),  # an answer that was corrected twice since has one text that holds now
         "part": proof.get("part", ""), "lines": [str(Statement(x["page"], x["under"], x["text"])) for x in lines or []],

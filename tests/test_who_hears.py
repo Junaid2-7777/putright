@@ -3,11 +3,11 @@ import json
 from datetime import date, timedelta
 
 import pytest
-from test_handover import asked, desk, folder, given, load, more_versions, page, quiet, rows  # noqa: F401
+from test_handover import asked, desk, folder, given, load, mine, more_versions, page, quiet, rows  # noqa: F401
 from test_outcome import N, fix
 from test_what_goes_out import cards, real, report, sent  # noqa: F401
 
-from putright import engine, facts
+from putright import engine, facts, who
 from putright.decide import LOWER, MONEY, QUIET, STILL_RIGHT, TELL, Days, decide
 from putright.fact_gate import weighs
 from putright.libraries import from_pages
@@ -60,7 +60,7 @@ def test_a_correction_keeps_what_it_weighs(monkeypatch, tmp_path, before, now, w
     (31, "", QUIET, "Answered 31 days ago and closed. After 30 days nobody is told. The stored answer is corrected, and nobody is messaged."),
     (31, MONEY, TELL, "Answered 31 days ago, and the correction is about money. People hear about that for 180 days."),
     (180, LOWER, TELL, "Answered 180 days ago, and a figure in it is lower now. People hear about that for 180 days."),
-    (181, LOWER, QUIET, "Answered 181 days ago and closed. After 180 days nobody is told, also about a lower figure. The stored answer is corrected, and nobody is messaged."),
+    (181, LOWER, QUIET, "Answered 181 days ago and closed. After 180 days nobody is told, not even about a lower figure. The stored answer is corrected, and nobody is messaged."),
 ])  # fmt: skip
 def test_the_reason_names_the_rule_that_decided(age, about, action, says):
     day = date(2026, 12, 1)
@@ -139,7 +139,7 @@ def test_tell_them_anyway(desk, real):  # noqa: F811
         assert (before["action"], shown(client)["may"], shown(client)["chosen"]) == (QUIET, ["tell"], "")
         said = choose(client, True, by="Kim").raise_for_status().json()
         assert (said["action"], said["letters"], shown(client)["may"], shown(client)["chosen"]) == (TELL, 1, ["quiet"], TELL)
-        assert said["action_reason"] == "A person at this desk chose to tell them. By the rules they would get no letter: Answered 400 days ago and closed. After 180 days nobody is told, also about a lower figure."
+        assert said["action_reason"] == "A person at this desk chose to tell them. By the rules they would get no letter: Answered 400 days ago and closed. After 180 days nobody is told, not even about a lower figure."
         events = client.get("/api/desk").json()["events"]
         assert (events[0]["kind"], events[0]["text"]) == ("chosen", said["action_reason"].replace("A person at this desk", "Kim"))
         choose(client, True).raise_for_status()
@@ -158,6 +158,7 @@ def test_correct_it_without_a_letter(desk, real):  # noqa: F811
         report(client, given(10))
         assert (shown(client)["action"], shown(client)["may"]) == (TELL, ["quiet"])
         assert choose(client, False).raise_for_status().json()["letters"] == 0
+        assert client.get("/api/answer/" + client.store.one("select id from answers")["id"]).json()["own"]["action"] == QUIET, "an answer that somebody writes over this card sends no letter either"
         client.post("/api/approve/1", json={}).raise_for_status()
         (row,) = rows(client)
         assert not row["send"] and row["new_answer"] == "The Free plan allows 5 exports per day.", "the bot learns it all the same"
@@ -268,4 +269,56 @@ def test_after_the_approval_it_is_too_late(desk, real):  # noqa: F811
         report(client, given(10))
         client.post("/api/approve/1", json={}).raise_for_status()
         assert choose(client, False).status_code == 409 and choose(client, True, 99).status_code == 404
+        assert len(sent(client)) == 1
+
+
+def test_a_card_says_that_somebody_chose_for_some_of_its_people(desk, real):  # noqa: F811
+    """Bob asked long ago, so by the rules he gets no letter anyway. The choice is about Ann, and the card that was shown was Bob's, without a word about it."""
+    with desk(on="2026.6.1") as client:
+        report(client, given(10, "ann"), given(10, "bob", "2026-03-04", open=False))
+        assert (shown(client)["may"], shown(client)["letters"]) == (["quiet", "tell"], 1)
+        said = choose(client, False).raise_for_status().json()
+        assert said["letters"] == 0 and said["action_reason"].startswith("A person at this desk chose to write no letter.")
+        assert shown(client)["chosen"] == QUIET and "tell" in shown(client)["may"]
+        assert undo(client)["answers"] == 1 and (shown(client)["chosen"], shown(client)["letters"]) == ("", 1)
+
+
+def test_a_visitor_of_our_own_page_always_reads_the_correction(desk, real):  # noqa: F811
+    """Without it the old answer stood on their page for good, with no word that it is wrong."""
+    with desk(on="2026.1.5") as client:
+        mine(client)
+        load(client, "2026.6.1")
+        card = shown(client)
+        assert (card["action"], card["may"]) == (TELL, [])
+        refused = choose(client, False, card["id"])
+        assert refused.status_code == 409 and "own page" in refused.json()["detail"] and shown(client)["action"] == TELL
+        client.post(f"/api/approve/{card['id']}", json={}).raise_for_status()
+        assert "5 exports" in client.get("/api/me").json()["answers"][0]["corrections"][0]["message"]
+
+
+def test_an_approval_in_the_same_moment_wins(desk, real, monkeypatch):  # noqa: F811
+    """Two windows: the choice did nothing, and the log said that somebody had chosen."""
+    choice = who.choose
+
+    def late(store, repair, *more):
+        store.approve(repair)
+        return choice(store, repair, *more)
+
+    monkeypatch.setattr(who, "choose", late)
+    with desk(on="2026.6.1") as client:
+        report(client, given(10))
+        refused = choose(client, False)
+        assert refused.status_code == 409 and "in this very moment" in refused.json()["detail"]
+        assert [e["kind"] for e in client.get("/api/desk").json()["events"]].count("chosen") == 0 and len(sent(client)) == 1
+
+
+def test_nobody_approves_a_letter_that_was_not_on_their_screen(desk, real):  # noqa: F811
+    """One window shows a card without a letter. In another somebody chooses "Tell them anyway", and then the first one approves."""
+    with desk(on="2026.6.1") as client:
+        report(client, given(10, "ann", OLD, open=False))
+        seen = shown(client)["letters"]
+        choose(client, True).raise_for_status()
+        refused = client.post("/api/approve/1", json={"letters": seen})
+        assert refused.status_code == 409 and "1 letter would go out now, so nothing was approved." in refused.json()["detail"] and rows(client) == []
+        client.post("/api/approve/1", json={"letters": 1}).raise_for_status()
         assert len(sent(client)) == 1

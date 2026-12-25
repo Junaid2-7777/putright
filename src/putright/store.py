@@ -57,7 +57,7 @@ create table if not exists lessons(
   id integer primary key, at text not null, kind text not null, answer text not null, repair integer, question text not null, given text not null, said text not null, by text not null default '');
 create table if not exists readings(key text primary key, answer text not null, found text not null);
 create table if not exists before_approval(repair integer primary key references repairs(id), kept text not null);
-create table if not exists files(file integer not null, repair integer not null references repairs(id), at text not null, primary key(file, repair));
+create table if not exists files(file integer not null, repair integer not null references repairs(id), at text not null, went integer not null default 0, primary key(file, repair));
 """
 # An approval that nobody has acted on yet
 CAN_BE_TAKEN_BACK = """before_approval b join repairs r on r.id=b.repair join answers a on a.id=r.answer left join deliveries d on d.repair=r.id
@@ -105,12 +105,15 @@ def how_many(count: int, what: str) -> str:
 
 def replaces(later: dict, earlier: dict, had: bool = True) -> bool:
     """The proofs of two repairs of one answer. After a confirmation the earlier message is still right, unless it took the answer back, and after a correction of another part of a long answer as well.
+    A part that was taken back stays so, whatever happens to the others, until the agent finds an answer for this very part or a person writes one.
     had: whether the later one was written for a person who had got the earlier message. "Nothing changes for them" speaks of what they hold, and not of a message that never reached them."""
+    if earlier.get("taken_back") and (earlier.get("part") or earlier.get("parts")):
+        return bool(later.get("by_person") or later.get("owed") and earlier.get("part") in (None, later.get("part")))  # None: from a ledger that did not keep which part it was
     if later.get("still_true") or later.get("same_for_them") and had:
         return bool(earlier.get("taken_back"))  # nobody is told any more not to rely on what is right again
     if not later.get("parts") or not earlier.get("parts"):
         return True
-    return not earlier.get("taken_back") and earlier["parts"][-1]["said"] not in [p["said"] for p in later["parts"]]
+    return earlier["parts"][-1]["said"] not in [p["said"] for p in later["parts"]]
 
 
 def overtaken(repair: dict | sqlite3.Row) -> str:
@@ -161,6 +164,10 @@ class Store:
             self.db.execute("alter table deliveries add column unsent integer not null default 0")
         if "jump" not in {c["name"] for c in self.db.execute("pragma table_info(questions)")}:
             self.db.execute("alter table questions add column jump text not null default ''")
+        if "went" not in {c["name"] for c in self.db.execute("pragma table_info(files)")}:
+            with self.db:
+                self.db.execute("alter table files add column went integer not null default 0")
+                self.db.execute("update files set went=1 where repair in (select repair from deliveries where sent_by=?)", (FROM_FILE,))
         self.db.executescript(INDEXES)  # after the columns of an old ledger are there
         if "send" not in {c["name"] for c in self.db.execute("pragma table_info(deliveries)")}:
             with self.db:
@@ -394,20 +401,25 @@ class Store:
         """Somebody downloads a file with these letters. The last twenty files are kept."""
         with self.lock, self.db:
             this = self.db.execute("select coalesce(max(file), 0) + 1 as n from files").fetchone()["n"]
-            self.db.executemany("insert into files values(?,?,?)", [(this, r, now()) for r in repairs])
+            self.db.executemany("insert into files(file, repair, at) values(?,?,?)", [(this, r, now()) for r in repairs])
             self.db.execute("delete from files where file<=?", (this - 20,))
 
     def files(self, most: int = 5) -> list[dict]:
-        """The files that were downloaded, newest first. letters: how many in it nobody has sent yet, as far as we were told. sent: how many somebody has sent from a file."""
-        return self.rows("select f.file as id, f.at, sum(d.sent_by='') as letters, sum(d.sent_by=?) as sent from files f join deliveries d on d.repair=f.repair group by f.file order by f.file desc limit ?", FROM_FILE, most)
+        """The files that were downloaded, newest first. letters: how many in it nobody has sent yet, as far as we were told. sent: how many somebody has sent from this very file."""
+        return self.rows("select f.file as id, f.at, sum(d.sent_by='') as letters, sum(d.sent_by=? and f.went) as sent from files f join deliveries d on d.repair=f.repair group by f.file order by f.file desc limit ?", FROM_FILE, most)
 
     def sent_from_file(self, file: int, sent: bool = True) -> tuple[list[int], list[dict]] | None:
-        """All letters of this file are sent, so nobody else gets them. sent=False: that was a mistake. Returns the numbers of those it is about, and those that another channel had sent already. None if there is no such file."""
-        if not self.one("select 1 from files where file=?", file):
-            return None
-        numbers = [r["id"] for r in self.rows("select d.id, d.sent_by from files f join deliveries d on d.repair=f.repair where f.file=? order by d.id", file) if sent or r["sent_by"] == FROM_FILE]
-        yours, others, _ = self.claim(numbers, FROM_FILE, sent, went=True)
-        return yours if sent else numbers, others
+        """All letters of this file are sent, so nobody else gets them. sent=False: that was a mistake. Returns the numbers of those it is about, and those that another channel or another file had sent already.
+        The same letter may stand in two files: it is free again only if neither of them went out. None if there is no such file."""
+        with self.lock:
+            rows = self.rows("select d.id, d.sent_by, f.went, exists (select 1 from files x where x.repair=f.repair and x.file!=f.file and x.went) as before from files f join deliveries d on d.repair=f.repair where f.file=? order by d.id", file)
+            if not rows:
+                return None
+            twice = [r["id"] for r in rows if sent and r["before"] and r["sent_by"] == FROM_FILE]
+            numbers = [r["id"] for r in rows if (r["id"] not in twice if sent else r["went"] and not r["before"] and r["sent_by"] == FROM_FILE)]
+            yours, others, _ = self.claim(numbers, FROM_FILE, sent, went=True)
+            self.write("update files set went=? where file=?", int(sent), file)
+            return yours if sent else numbers, others + [{"number": n, "sent_by": FROM_FILE} for n in twice]
 
     def claim(self, numbers: list[int], channel: str, sent: bool = True, holds: Callable[[dict], bool] = lambda row: True, went: bool = False) -> tuple[list[int], list[dict], list[int]]:
         """A channel takes letters before it sends them, and the first one gets them. Returns those that are its own now, those that another channel has, and those that must not go out any more,

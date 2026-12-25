@@ -322,23 +322,27 @@ class Shared:
 
     def choose_who_hears(self, same: list[dict], action: str, by: str) -> list[str]:
         """A person at the desk turns the rules round for a repair and its twins, or goes back to them. A letter to one of these people about another answer may depend on it, so that is asked about as well.
-        Returns the answers for which something is different now. A ValueError says why nobody can be told."""
+        Returns the answers for which something is different now. A ValueError says why that cannot be chosen."""
         def rules(r: dict, proof: dict) -> Decision:
             answer, version = self.store.one("select * from answers where id=?", r["answer"]), r["after_release"]
             return who_hears(self.store, answer, r | {"proof": proof}, version, self.releases[version], self.calendar(r["source"], version, arriving=False), bool(proof.get("lines_gone")), r["round"], self.about.days)
 
         def turn(action: str) -> tuple[list[str], list[dict]]:
-            changed = who.choose(self.store, now_so := self.store.twins(same[0]["id"]), action, rules)
-            for r in now_so if changed else []:
+            changed = who.choose(self.store, same[0]["id"], action, rules)
+            for r in self.store.twins(same[0]["id"]) if changed else []:
                 if r["source"] == "file":
                     self.who_hears_now(r["answer"])
             return changed, self.store.twins(same[0]["id"])
 
         changed, now_so = turn(action)
+        if now_so[0]["approval"] != "waiting":
+            raise ValueError("Somebody decided about this card in this very moment, so nobody can choose any more who hears of it.")
+        if action == QUIET and same[0]["source"] == "live" and any(r["action"] == TELL for r in now_so):
+            raise ValueError(who.ON_THEIR_PAGE)
         if action == TELL and not any(r["action"] == TELL for r in now_so):  # nothing changed for them, or a letter about another answer tells them the same
             if changed:
                 turn("")
-            raise ValueError(now_so[0]["action_reason"])
+            raise ValueError(f"Nobody can be told about this one. {now_so[0]['action_reason']}")
         if changed:
             one = next((r for r in now_so if r["answer"] in changed and r["action"] == action), now_so[0])
             self.store.event("chosen", who.logged(one["action_reason"], action, len(changed)), changed[0], by)

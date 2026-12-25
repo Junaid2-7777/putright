@@ -124,6 +124,23 @@ def test_an_import_never_moves_to_a_module_that_only_uses_the_name():
     assert find_move(("lib.types", "Alias"), old, new, "2025-10-17").new == ("lib.core.types", "Alias"), "a name that a module gave to something from elsewhere is that module's own"
 
 
+def test_an_import_only_moves_to_one_clear_home_that_works():
+    def release(*places, origin=("lib.core.agents.base", "lib.core.agents"), works=True):
+        made = Indexed({"tool": [[path, home] for path, home in places]}, origin)
+        made.root, made.works = "lib.core", lambda pair: works  # one package, so nobody asks PyPI for another one
+        return made
+
+    before = release(("lib.core.agents", "lib.core.agents.base"))
+    move = lambda new, old=before: find_move(("lib.core.agents", "tool"), old, new, "2025-10-17")  # noqa: E731
+    assert move(release(("lib.core.tools", "lib.core.tools"))).new == ("lib.core.tools", "tool")
+    assert move(release(("lib.core.tools", "lib.core.tools"), ("lib.core.hub", "lib.core.hub"))) is None, "two different things have this name now, and nobody knows which one was meant"
+    assert move(release(("lib.core.tools", "lib.core.tools"), works=False)) is None, "the index lists it, and the import fails"
+    other = ("other.tools", "other")
+    passed_on = release(("lib.core.agents", "other.tools"), origin=other)
+    assert move(release(origin=other), passed_on).new == ("other", "tool")
+    assert move(release(origin=("other.new", "other")), passed_on) is None, "the same path holds something else now"
+
+
 class FakeLab:
     model, embedder = "a model of the library", "embeddings of the library"
     root, roots, family, version = "lib.core", ("lib",), (), "2.0"
@@ -261,6 +278,13 @@ def test_more_ways_to_hide_an_error_are_refused(code):
     with pytest.raises(Rejected, match="can hide a failure"):
         prove(f"{GOOD}\n{code}", "", "assert a == 1", FakeLab(range(1, 20)), [])
     assert prove(f"{GOOD}\n{code}", "", "assert a == 1", FakeLab(range(1, 20)), [], old=f"```python\n{code}\n```").kind == "ran", "their old code did it too"
+
+
+@pytest.mark.parametrize("code", ["from contextlib import suppress\nwith suppress(Exception):\n    b = a.find()", "import contextlib\nwith contextlib.suppress(Exception):\n    b = a.find()",
+                                  "try:\n    b = a.find()\nexcept* ValueError:\n    b = 2", "b = a.gather(a.find(), return_exceptions=True)"])  # fmt: skip
+def test_an_error_may_not_be_dropped_even_if_the_old_code_did_it(code):
+    with pytest.raises(Rejected, match=r"suppress\(\) or except\*|return_exceptions=True|try/except"):
+        prove(f"{GOOD}\n{code}", "", "assert a == 1", FakeLab(range(1, 20)), [], old=f"```python\n{code}\n```")
 
 
 @pytest.mark.parametrize("code", [

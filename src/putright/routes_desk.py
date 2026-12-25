@@ -17,9 +17,10 @@ from pydantic import BaseModel, BeforeValidator, Field
 from . import lessons, levels
 from .by_person import check, doubts, line_that_decides, warning
 from .decide import QUIET, TELL, decide
+from .decide import turned as as_chosen
 from .edited import answer as answer_within
 from .edited import moved, signed, turned
-from .engine import Release, doubted_by_hand, in_words, read_by_hand, written_by_hand
+from .engine import Release, doubted_by_hand, in_words, read_by_hand, still_taken_back, written_by_hand
 from .fact_gate import loose
 from .jumps import looked_at
 from .letters import by_script
@@ -111,6 +112,7 @@ class Shorter(BaseModel):
 
 class Approval(Signed):
     message: Text | None = Field(default=None, max_length=40_000)
+    letters: int | None = Field(default=None, ge=0)  # how many people get a letter, as it stands on the screen. Another window may have chosen otherwise since
 
 
 def signed_for_all(by: str) -> str:
@@ -161,9 +163,12 @@ def routes(here: Shared) -> APIRouter:
         if row["source"] == "history":
             return {"action": QUIET, "reason": "This person is from public history, and nothing is posted to GitHub."}
         is_open = True if here.objected_to(row["id"]) else bool(row["thread_open"]) if row["open_known"] else None  # somebody who has just complained is there
-        last = store.one("select proof from repairs where answer=? and after_release=? order by round desc", row["id"], store.get("release"))
+        last = store.one("select proof, approval from repairs where answer=? and after_release=? order by round desc", row["id"], store.get("release"))
+        proof = json.loads(last["proof"]) if last else {}
         found = decide(status="broken", repaired=True, answered=date.fromisoformat(row["answered"][:10]), today=here.calendar(row["source"], store.get("release"), arriving=False), thread_open=is_open, stays_on_old=bool(row["stays_on_old"]),
-                       days=about.days, weighs=json.loads(last["proof"]).get("weighs", "") if last else "", owed=is_owed(store, row["id"]))  # fmt: skip
+                       days=about.days, weighs=proof.get("weighs", ""), owed=is_owed(store, row["id"]))  # fmt: skip
+        if last and last["approval"] == "waiting" and (chosen := proof.get("chosen")) and not found.final and found.action != chosen["action"]:
+            found = as_chosen(found, chosen["action"])  # what a person chose on the card holds for the answer they write over it
         return {"action": found.action, "reason": found.reason.removesuffix(" The stored answer is corrected, and nobody is messaged.")}
 
     # Reading
@@ -370,6 +375,8 @@ def routes(here: Shared) -> APIRouter:
             wrong = [loose(answer_within(text), [str(Statement(x["page"], x["under"], x["text"])) for x in lines], asked, names) for text in (found["message"], body.message.replace("\r\n", "\n"))]
             if new := [w for w in wrong[1] if w not in wrong[0]]:
                 raise HTTPException(400, f"The check says about your wording: {'. '.join(new)}.")
+        if body.letters is not None and body.letters != (n := len({r["person"] for r in same if r["action"] == TELL and r["source"] != "history"})):
+            raise HTTPException(409, f"Who hears of this has changed since you opened the card. {f'{how_many(n, "letter")} would go' if n else 'No letter would go'} out now, so nothing was approved. Load the card again.")
         changed = body.message is not None and body.message.replace("\r\n", "\n") != found["message"].replace("\r\n", "\n")
         if changed and about.pages and (why := moved(found["message"], text := body.message.replace("\r\n", "\n")) or turned(found["message"], text, here.lab(found["after_release"]).names)):
             raise HTTPException(400, why)  # a few words can turn a sentence round without giving the gate anything to object to
@@ -397,9 +404,10 @@ def routes(here: Shared) -> APIRouter:
         try:
             here.choose_who_hears(same, TELL if body.tell else QUIET, body.by)
         except ValueError as why:
-            raise HTTPException(409, f"Nobody can be told about this one. {why}") from why
+            raise HTTPException(409, str(why)) from why
         now_so = store.twins(repair_id)
-        return {"action": now_so[0]["action"], "action_reason": now_so[0]["action_reason"], "answers": len(now_so), "letters": len({r["person"] for r in now_so if r["action"] == TELL})}
+        one = next((r for r in now_so if "chosen" in json.loads(r["proof"])), now_so[0])  # the rules may have said the same about the first of them, and then its reason names no choice
+        return {"action": one["action"], "action_reason": one["action_reason"], "answers": len(now_so), "letters": len({r["person"] for r in now_so if r["action"] == TELL})}
 
     @api.post("/api/approve-quiet")
     def approve_quiet(body: Together | None = None) -> dict:
@@ -570,8 +578,10 @@ def routes(here: Shared) -> APIRouter:
         same = store.twins(repair_id)
         if same and (work["running"].startswith("Re-testing") or any(r["answer"] in work["again"] or r["answer"] in here.reporting for r in same)):
             raise HTTPException(409, "This answer is being tested right now. Try again when that is done.")
-        if same and same[0]["approval"] == "waiting" and (n := len(here.choose_who_hears(same, "", body.by if body else "")) if any("chosen" in json.loads(r["proof"]) for r in same) else 0):
-            return {"approval": "waiting", "answers": n}
+        if same and same[0]["approval"] == "waiting" and any("chosen" in json.loads(r["proof"]) for r in same):
+            with contextlib.suppress(ValueError):  # somebody approved it in this very moment
+                if n := len(here.choose_who_hears(same, "", body.by if body else "")):
+                    return {"approval": "waiting", "answers": n}
         free = [r for r in same if not here.decision(r["answer"])]
         if free and free[0]["approval"] == "approved" and (n := store.take_back(*(r["id"] for r in free), by=body.by if body else "")):
             lessons.forget(store, [r["id"] for r in free])
@@ -603,6 +613,7 @@ def routes(here: Shared) -> APIRouter:
             store.event("decided", f"A person declined a repair{f': {reason}' if reason else '.'}", same[0]["answer"], by)
         for r in same if about.pages else []:  # it may have been about other pages than those in use, which still say what the answer says
             store.write("update answers set status='fine' where id=? and status='broken' and (select verdict from results where answer=answers.id and release=? order by id desc limit 1)='fine'", r["answer"], store.get("release"))
+            still_taken_back(store, r["answer"], r["after_release"])  # it was a better answer for somebody who is owed one
         for r in same:
             if r["source"] == "file":
                 here.who_hears_now(r["answer"])  # another letter to this person may have waited behind this one

@@ -49,7 +49,7 @@ def record(library: str) -> dict:
                       "bot": found.get("bot_corrected", 0), "bot_again": found.get("bot_commented_later", 0), "person": found.get("person_corrected", 0), "last_answer": max(a["date"] for a in answers.values()), **would_be_told(replay["broke"], day)})  # fmt: skip
     threads = len({a["url"].split("#")[0] for a in answers.values() if a.get("by")})
     calls = _read("calls-history").get(about["calls"])  # what was held against the new signatures too, after all imports were found
-    return {"library": library, "name": about["name"], "libraries": code, "steps": steps, "calls": calls and {"release": about["calls"].split()[-1], "answers": calls["fine_by_their_imports"], "broke": calls["verdicts"].get("broken", 0), "failed_before": calls["verdicts"].get("already broken", 0)}, "answers": sorted(answers.values(), key=lambda a: a["date"]),
+    return {"library": library, "name": about["name"], "libraries": code, "steps": steps, "calls": calls and {"release": about["calls"].split()[-1], "answers": calls["fine_by_their_imports"], "broke": calls["verdicts"].get("broken", 0), "unchecked": sum(n for what, n in calls["verdicts"].items() if what.endswith("not checked")), "failed_before": calls["verdicts"].get("already broken", 0)}, "answers": sorted(answers.values(), key=lambda a: a["date"]),
             "total": back["total"] | {"threads": threads}}  # fmt: skip
 
 
