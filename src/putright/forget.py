@@ -9,7 +9,7 @@ import sqlite3
 from pathlib import Path
 
 from .store import Store, today
-from .tracing import rotated
+from .tracing import WRITING, rotated
 
 NOBODYS = "nobody knows whose"
 ELSEWHERE = """Not deleted, because it is not on this ledger:
@@ -93,6 +93,11 @@ def _step(line: str) -> tuple[str, str]:
 def forget_runs(traces: Path, answers: list[str]) -> int:
     """The agent runs about these answers, in the trace files on this computer, also in the older ones. A run may begin in one file and end in the next. Returns how many steps went.
     If nobody can tell whose half a line is, it goes as well: it is of no use, and it may hold their words."""
+    with WRITING:  # an agent may be at work for somebody else, and its steps go into the same file
+        return _forget_runs(traces, answers)
+
+
+def _forget_runs(traces: Path, answers: list[str]) -> int:
     files, theirs, gone = [f for f in (*rotated(traces), traces) if f.exists()], set(answers), 0
     steps = lambda file: (line for line in file if line.strip())  # noqa: E731
     if not theirs:
