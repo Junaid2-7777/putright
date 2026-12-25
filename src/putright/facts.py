@@ -636,12 +636,14 @@ CALLED_NEW = re.compile(r"\b(?:now|newly|from now on|as of today)\b", re.I)
 def called_new(text: str, before: Pages) -> str:
     """The first part of a text that says "now" about something the page of before said already. A word is enough to be wrong here: "storage is now subject to fair use" was no news."""
     every = [_stems(f"{s.under} {s.text}") for s in before.statements()]
-    for part in ONE_BY_ONE.split(text):
+    pieces = ONE_BY_ONE.split(text)
+    for part, ahead in zip(pieces, ["", *pieces], strict=False):
         if not CALLED_NEW.search(part) or OLD_NEWS.search(part) or LEFT_OUT.search(part) or re.search(r"\bnow (?:only|gone)\b", part, re.I):
             continue
         bare = CALLED_NEW.sub(" ", part)
         words = _stems(bare) - _stems("the page pages says say state is are has have a an it its this that you your of to for on in with and or be by as at under")
-        if _bears_it(bare, "", before) if re.search(r"\d|\bunlimited\b", bare, re.I) else len(words) > 1 and any(words <= there for there in every):
+        whole = f"{ahead.rstrip(' .;')}. {bare}" if ahead else bare  # "The maximum duration is 150s on Free; Pro now allows 400s": only the first one says what the 400s are
+        if any(_bears_it(x, "", before) for x in dict.fromkeys((bare, whole))) if re.search(r"\d|\bunlimited\b", bare, re.I) else len(words) > 1 and any(words <= there for there in every):
             return part.strip(" .;")
     return ""
 

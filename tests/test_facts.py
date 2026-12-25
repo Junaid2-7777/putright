@@ -1086,7 +1086,9 @@ def test_a_figure_for_a_plan_and_above_is_no_news_if_the_page_had_it(tmp_path):
     (tmp_path / "2025-01-01" / "limits.md").write_text("# Limits\n\nMaximum duration of a build on the Free Plan: 150s.\n\nMaximum duration of a build on paid plans: 400s.\n", encoding="utf-8")
     before = Pages("Host", tmp_path, "2025-01-01", names=HOST)
     assert facts.called_new("Pro Plan and above now allow a maximum duration of 400s.", before) and facts.no_news("Pro Plan and above allow a maximum duration of 400s.", before)
-    assert not facts.called_new("Pro Plan and above now allow a maximum duration of 600s.", before)
+    assert facts.called_new("On the Free Plan the maximum duration of a build is still 150s; Pro Plan and above now allow 400s.", before)  # the first half says what the 400s are
+    for news in ("Pro Plan and above now allow a maximum duration of 600s.", "On the Free Plan the maximum duration of a build is still 150s; Pro Plan and above now allow 600s."):
+        assert not facts.called_new(news, before), news
 
 
 @pytest.mark.parametrize(("old", "now", "doubt"), [
