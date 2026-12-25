@@ -122,7 +122,7 @@ def test_what_the_example_settings_point_to_exists():
     for heading, file in re.findall(r'see "([^"]+)" in (\S+\.md)', text):
         assert re.search(rf"(?m)^#+ .*{heading}", (ROOT / file).read_text(encoding="utf-8")), heading
     assert ".cache/traces.jsonl" in text and "traces.jsonl" in (ROOT / "src/putright/tracing.py").read_text(encoding="utf-8")
-    code = "".join(f.read_text(encoding="utf-8") for f in [*(ROOT / "src").rglob("*.py"), *(ROOT / "scripts").rglob("*.py")])
+    code = "".join(f.read_text(encoding="utf-8") for f in [*(ROOT / "src").rglob("*.py"), *(ROOT / "scripts").rglob("*.py"), *(ROOT / "examples").rglob("*.py")])
     for name in re.findall(r"(?m)^#? ?([A-Z][A-Z_]+)=", text):
         assert name in code or name.startswith("FI_"), name
 
