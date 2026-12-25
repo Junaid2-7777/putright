@@ -1,4 +1,4 @@
-"""Private values stay on this computer. Before a question or an answer goes to a model, or into a trace, every e-mail address, phone number, card, bank account, order number and key in it becomes a word such as [email].
+"""Private values stay on this computer. Before a question or an answer goes to a model, or into a trace, every e-mail address, phone number, card, bank account, order or ticket number and key in it becomes a word such as [email].
 
 The model that writes a correction sees the word. What it writes back gets the value again, so the letter to the person who gave it reads as it should.
 It goes by the form of a value, not by its meaning: a name, a street or an illness is not found. Prices, limits, versions, dates and IP addresses stay, because the checks are about them."""
@@ -18,10 +18,12 @@ from pydantic_ai.models.wrapper import WrapperModel
 EMAIL, PHONE, CARD, BANK, NUMBER, KEY, ID = "email", "phone", "card", "bank account", "number", "key", "id number"
 WORD = re.compile(rf"\[(?:{'|'.join((EMAIL, PHONE, CARD, BANK, NUMBER, KEY, ID))})(?: [a-z]+)?\]", re.I)
 LONG_ENOUGH = 8  # a value of this length is hidden wherever it stands again, also without the words around it
+SHORT = 4  # and so is a given number of this length, unless something is counted or paid there
 
 # What a person has not filled in yet, or a program reads from somewhere else
 NOT_FILLED_IN = re.compile(r"(?i)your|example|placeholder|change.?me|dummy|insert|redacted|\.\.\.|\*\*\*|xxx|^[<{$%\[(]|^(?:os|process|env|config|settings|self|st|getpass|userdata)\b|getenv|environ|^(?:none|null|true|false|password|secret|token|required|optional|string)\W*$")
-COUNTED = re.compile(r"\s?(?:%|[KMGT]i?B\b|(?:million|billion|thousand|lakh|crore)\b|(?!(?:is|was|has|as|this|does|its|yes|thanks|because|plus|times)\b)[a-z]+s\b)")  # the word after an amount, as in "100000000 requests"
+NO_THINGS = "is|was|has|as|this|does|its|yes|thanks|because|plus|times|needs|says|shows|gets|comes|goes|arrives|contains|includes|holds|fails|looks|seems|appears|remains|stays|keeps|always|sometimes|perhaps|unless|whereas"  # they end like a plural and count nothing: "order 48213 needs a refund"
+COUNTED = re.compile(rf"\s?(?:%|[KMGT]i?B\b|(?:million|billion|thousand|lakh|crore)\b|(?!(?:{NO_THINGS})\b)[a-z]+s\b)")  # the word after an amount, as in "100000000 requests"
 OF_MONEY = re.compile(r"(?:[$€£₹]|\b(?:USD|EUR|GBP|INR|Rs\.?))\s?$")
 
 
@@ -52,6 +54,34 @@ def _is_amount(found: str, before: str, after: str) -> bool:
 
 def _is_loose_number(found: str, before: str, after: str) -> bool:
     return not _is_amount(found, before, after) and not re.fullmatch(r"(?:19|20)\d\d-\d\d-\d\d", found)
+
+
+# A number that somebody was given: "order 4821 is late", "order #A-5512". A figure of the service may stand beside the same words: "with a Pro account 200 pulls per hour", "in that case 429 comes back"
+ONE_OF_MANY = "order|invoice|ticket|case|booking|reservation|shipment|receipt|transaction"
+GIVEN = rf"(?:(?:{ONE_OF_MANY}|refund|payment)s?|account|customer|client|member|membership|reference|tracking|contract|policy|subscription)"
+A_CODE = r"(?=[A-Za-z_-]*\d)[A-Za-z0-9]+(?:[-_][A-Za-z0-9]+)*(?![\w-]|[.,]\d)"
+MORE_OF = re.compile(r"\s?(?:/|[–—]\s?\d|[x×]\b|(?:per|each|every|more|extra|additional|further|other|new|free|paid|private|public|image|concurrent|separate|different|out of|of (?:\d+|them|the|these|those|our|your)|an? (?:second|minute|hour|day|week|month|year)(?! ago))\b)")  # after an amount: "200 per hour", "200 more pulls", "2 of 5"
+A_NAME = re.compile(r"(?i)(?:ISO|IEC|RFC|PEP|KB|CVE|UTF|SHA|MD(?=5)|HTTP|GPT|EN|DIN|SOC|PCI|TLS|SSL|AES|RSA|IPV|[MO](?=365)|H(?=26[45]))-?\d[\w-]*|V\d{1,2}|\d+(?:-[a-z]{2,})+|\d+(?:[KMGT]i?B?|ms|[shdwmyx]|st|nd|rd|th)")  # of a standard, a model or a version, and "30-day", "5GB", "2nd"
+A_DAY = re.compile(r"(?i)(?:19[789]|20[0-3])\d(?:-\d\d?){0,2}|\d{1,2}-\d{1,2}-(?:\d\d|\d{4})|(?:\d{1,2}-)?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*-\d{2,4}")
+A_REPLY = re.compile(r"[1-5]\d\d")  # from 100 to 599: what a server answers with, and many limits
+
+
+def _is_numbered(found: str, before: str, after: str) -> bool:
+    """After "order number" or "order #", where hardly anybody writes a limit."""
+    return not (COUNTED.match(after) or MORE_OF.match(after) or OF_MONEY.search(before) or A_NAME.fullmatch(found))
+
+
+def _is_given(found: str, before: str, after: str) -> bool:
+    """After the word alone: "order 4821". Round numbers, years and what a server replies with are more often a figure of the service, so they stay."""
+    if not _is_numbered(found, before, after) or A_DAY.fullmatch(found) or _is_amount(found, before, after):
+        return False
+    if found.isdigit():
+        return len(found) > 2 and int(found) % 100 != 0 and not A_REPLY.fullmatch(found)
+    return len(re.findall(r"\d", found)) > 2 and bool(re.search(r"[A-Z]|[a-z]-\d", found))
+
+
+def _is_long(found: str, before: str, after: str) -> bool:
+    return _is_loose_number(found, before, after) and not A_NAME.fullmatch(found) and not A_DAY.fullmatch(found)
 
 
 def _is_phone(found: str, before: str, after: str) -> bool:
@@ -155,7 +185,11 @@ RULES: list[tuple[str, re.Pattern, Callable[..., bool] | None]] = [  # `it` is w
     (ID, re.compile(r"(?i)\b(?:ssn|social security (?:number|no\.?))(?: is)?[:# ]{1,3}(?P<it>\d{3}[ -]?\d{2}[ -]?\d{4})(?!\w)"), None),
     (ID, re.compile(r"(?<![\w-])(?:\d{3}-\d{2}-\d{4}|\d{4} \d{4} \d{4}|[A-Z]{5}\d{4}[A-Z])(?![\w-])"), None),  # of the USA and of India
     (NUMBER, re.compile(r"(?i)\b(?:order|ticket|invoice|account|customer|case|booking|reference|ref|shipment|tracking|contract|policy|member|membership|subscription|transaction|payment|receipt|iban|passport|licen[cs]e)"
-                        r"(?: (?:number|no\.?|nr\.?|id|code|ref))?(?: is| was)?[ :#=]{1,3}(?P<it>(?=[\w-]*\d(?:[\w-]*\d){4})[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)(?![\w-]|[.,]\d)"), _is_loose_number),
+                        r"(?: (?:number|no\.?|nr\.?|id|code|ref))?(?: is| was)?[ :#=]{1,3}(?P<it>(?=[\w-]*\d(?:[\w-]*\d){4})[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)(?![\w-]|[.,]\d)"), _is_long),
+    (NUMBER, re.compile(rf"(?i)\b{GIVEN}(?:[ -](?:number|nr|id|code|ref|reference)\b\.?| no(?=[.:]| ?#)\.?)(?: is| was)?[ :#(\"'`*]{{1,5}}(?P<it>{A_CODE})"), _is_numbered),
+    (NUMBER, re.compile(rf"(?i)\b{GIVEN}(?: is| was)?[ :(\"'`*]{{0,4}}# ?(?P<it>{A_CODE})"), _is_numbered),
+    (NUMBER, re.compile(rf"(?i:(?<![\w/-])(?:(?:{ONE_OF_MANY})s?|account|customer|client|member|membership|reference|tracking|contract|policy|subscription)(?: no)?(?: is| was)?)(?:-(?=\d)|[ :(\"'`*]{{1,5}})(?P<it>{A_CODE})"), _is_given),
+    *[(NUMBER, re.compile(rf"\[{NUMBER}(?: [a-z]+)?\](?:,|,? and| or| &) #?(?P<it>{A_CODE})"), _is_given)] * 3,  # "orders 4821, 4822 and 4823"
     (PHONE, re.compile(r"(?<![\w+])\+\d{1,3}(?:[ .-]?\(?\d{1,5}\)?){2,6}(?![\w]|[.,]\d)"), _is_phone),
     (PHONE, re.compile(r"(?<![\w.-])\(?\d{3}\)[ -]?\d{3}[ .-]\d{4}(?![\w-])|(?<![\w.-])\d{3}(?P<between>[-.])\d{3}(?P=between)\d{4}(?![\w-])"), _is_phone),
     (PHONE, re.compile(r"(?<!\d )(?<![\w.,-])[2-9]\d{2} [2-9]\d{2} \d{4}(?![\w-]| \d|[.,]\d)"), _is_phone),
@@ -199,6 +233,8 @@ class Mask:
         text = self._by_rule(text)
         for value in sorted((v for v in self.words if len(v) >= LONG_ENOUGH and v in text), key=len, reverse=True):
             text = re.sub(rf"(?<!\w){re.escape(value)}(?!\w)", lambda _, word=self.words[value]: word, text)
+        for value in [v for v, word in self.words.items() if SHORT <= len(v) < LONG_ENOUGH and word.startswith(f"[{NUMBER}") and v in text]:  # "order 4821 is late", and in the next message "4821 is still not here"
+            text = re.sub(rf"(?<![\w.,$€£₹-]){re.escape(value)}(?![\w-]|[.,]\d)", lambda m, value=value: self.words[value] if _is_given(value, m.string[max(0, m.start() - 12) : m.start()], m.string[m.end() : m.end() + 24]) else value, text)
         return text
 
     def show(self, text: str, in_json: bool = False) -> str:

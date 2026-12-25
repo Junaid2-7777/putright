@@ -43,6 +43,10 @@ PRIVATE = [
     ('{"username": "jane", "password": "tR9x2LmQ7z"}', "tR9x2LmQ7z", "key"), ('"identitytoken": "x7Gh29fkLqPz81"', "x7Gh29fkLqPz81", "key"), ('os.environ["DB_PASSWORD"] = "sunshine"', "sunshine", "key"), ("dckr_oat_x7Gh29fkLqPz81x7Gh29", "dckr_oat_x7Gh29fkLqPz81x7Gh29", "key"),
     ('"auths": {"https://index.docker.io/v1/": {"auth": "amFuZTp0Ujl4MkxtUTd6"}}', "amFuZTp0Ujl4MkxtUTd6", "key"), ("Authorization: Basic amFuZTp0Ujl4MkxtUQ==", "amFuZTp0Ujl4MkxtUQ==", "key"), ("//registry.npmjs.org/:_auth=amFuZTp0Ujl4MkxtUTd6", "amFuZTp0Ujl4MkxtUTd6", "key"),
     ("user: ann\npassword: sunshine\nhost: here", "sunshine", "key"), ("Password: sunshine.", "sunshine", "key"), ("my password: sunshine and it fails", "sunshine", "key"), ("Here is my api key: abcdefghij, is it right?", "abcdefghij", "key"),
+    ("Order 4821 is late", "4821", "number"), ("order #A-5512", "A-5512", "number"), ("Where is order 4821?", "4821", "number"), ("My order 4821 of last week never came.", "4821", "number"), ("I sent order 4821 a week ago.", "4821", "number"),
+    ("Invoice 3317 needs a refund.", "3317", "number"), ("invoice INV-2207 is wrong", "INV-2207", "number"), ("Ticket no. 312, please.", "312", "number"), ("order no 4821", "4821", "number"), ("My order number is 88.", "88", "number"), ("ticket #12 is still open", "12", "number"),
+    ("My account number: 5512", "5512", "number"), ("It is account 4821.", "4821", "number"), ("customer 4821's bill", "4821", "number"), ("customer ID 912", "912", "number"), ("case 2041 was closed", "2041", "number"), ("Case #7 says no.", "7", "number"),
+    ("reservation 7743", "7743", "number"), ("Reservation no. B-19", "B-19", "number"), ("booking AB3921 is gone", "AB3921", "number"), ("booking: 7743", "7743", "number"), ("Order (#4821) is late", "4821", "number"), ("order-4821", "4821", "number"),
 ]  # fmt: skip
 STAYS = [
     "ChatOpenAI(api_key=api_key)", "client = Client(api_key=openai_api_key2)", "login(token=hf_token)", "connect(password=db_password)", "access_token=credentials.token", "token = tokenizer.encode(text)", "eos_token=tokenizer.eos_token",
@@ -59,7 +63,10 @@ STAYS = [
     "The order limit is 50000 per account. Your account has 100000 requests left.", "See CVE-2024-12345, ISO-27001 and RFC-9110.", "Error 1101 and exit code 137 mean the memory of 128 MB was used up.", "Commit 0a1b2c3d4e5f60718293a4b5c6d7e8f901234567 fixed it.",
     'os.environ["OPENAI_API_KEY"] = "sk-..."', 'llm = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))', "api_key='YOUR_API_KEY'", "password is required, and the token is valid for 15 minutes", "Authorization: Bearer <your token>", "The token limit is 128000 tokens.",
     "from langchain_community.chat_message_histories import ChatMessageHistory", "git clone git@github.com:owner/repo.git", "uses: actions/checkout@v4", "₹1,20,000 per year, or Rs 1500000 in total", "postgresql://user:password@localhost:5432/db", "The $1200000000 round was in 2024.",
-    "It was invoice 2026-01-15, and the case of 2 users.", "sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+    "I want to order 200 pulls.", "Can I order 250 licenses?", "order 200 more pulls", "With a Pro account 200 pulls per hour are included.", "Personal account: 200 per 6 hours", "Is it 100 a day, or for a free account 200 a day?", "Is the limit of a free account 100 or 200?",
+    "In case 429 is returned, wait.", "In that case 503 comes back.", "an account 100GB", "account 5 GB", "In case 2 it works.", "Case 1: no login", "the policy 2026 says so", "the customer 365-day plan", "a customer M365 has", "account v2", "reference RFC-7231", "policy ISO-27001", "invoice 2025-03",
+    "order 12 March 2025", "contract 24 months", "account 30-day limit", "Order 1000 at once.", "account 5000/day", "member 1 of 5", "subscription: 25000 requests", "payment 4821 INR is due", "case sha256", "customers 2150 of them", "order $4821", "policy 1.2.3",
+    "https://example.com/questions/subscription-rollback-to-hobby-64bbc834", "It was invoice 2026-01-15, and the case of 2 users.", "sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
 ]  # fmt: skip
 
 
@@ -87,6 +94,15 @@ def test_every_line_of_the_stored_pages_stays():
     assert read > 1000
 
 
+def test_no_figure_in_the_stored_questions_and_answers_is_taken_for_a_private_number():
+    """They are about limits and prices of services, and nobody in them gives a number of their own."""
+    data, texts = Path(__file__).parents[1] / "data", []
+    for file in [*data.glob("fact-attacks*.json"), *data.glob("past-attacks*.json"), data / "amount-attacks.json", data / "taken-back.json"]:
+        found = json.loads(file.read_text(encoding="utf-8"))
+        texts += [text for case in (found if isinstance(found, list) else [x for some in found.values() if isinstance(some, list) for x in some]) if isinstance(case, dict) for text in case.values() if isinstance(text, str)]
+    assert len(texts) > 1000 and [text for text in texts if mask.hide(text) != text] == []
+
+
 def test_two_values_get_two_words_and_one_value_one():
     texts = ["Write to ann@example.com or bob@example.com.", "ann@example.com does not answer. Is [email c] taken?", "My phone is 5552671044.", "I said 5552671044."]
     m = mask.Mask(texts)
@@ -94,12 +110,18 @@ def test_two_values_get_two_words_and_one_value_one():
     assert m.show("[EMAIL B] and [email c]") == "bob@example.com and [email c]"
 
 
+def test_a_short_number_is_hidden_again_where_it_stands_alone_and_not_where_something_is_counted():
+    texts = ["Order 4821 is late.", "4821 is still not here. Or does the limit of 4821 pulls count?", "Orders 4823, 4824 and 4825 are fine."]
+    m = mask.Mask(texts)
+    assert [m.hide(t) for t in texts] == ["Order [number] is late.", "[number] is still not here. Or does the limit of 4821 pulls count?", "Orders [number b], [number c] and [number d] are fine."]
+
+
 def test_a_word_that_somebody_typed_is_not_used_for_a_value():
     m = mask.Mask(["My address is [email], and hers is ann@example.com."])
     assert m.hide("ann@example.com") == "[email b]" and m.show("[email]") == "[email]"
 
 
-@pytest.mark.parametrize("text", ["1" * 20_000, "a" * 20_000, "a_" * 10_000, "+1" * 8000, "1 " * 8000, "password" * 2000, "order " * 3000 + "1234", "A1-" * 6000, "a.b@" * 5000, "-----BEGIN PRIVATE KEY-----" * 500, "x://" * 5000, "DE89 " * 4000, "login " * 3000 + "-p", "curl -u " * 3000, "echo a | " * 2000, "--" + "a-" * 9000, "a_pass" * 3000])
+@pytest.mark.parametrize("text", ["1" * 20_000, "a" * 20_000, "a_" * 10_000, "+1" * 8000, "1 " * 8000, "password" * 2000, "order " * 3000 + "1234", "order no" * 3000, "order #" * 3000, "order 4821, " * 3000, "account-a1" * 3000, "[number] and " * 3000, "A1-" * 6000, "a.b@" * 5000, "-----BEGIN PRIVATE KEY-----" * 500, "x://" * 5000, "DE89 " * 4000, "login " * 3000 + "-p", "curl -u " * 3000, "echo a | " * 2000, "--" + "a-" * 9000, "a_pass" * 3000])
 def test_no_text_can_keep_it_busy(text):
     began = time.time()
     mask.hide(text)
