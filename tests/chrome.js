@@ -10,7 +10,7 @@ const server = http.createServer((request, reply) => {
   reply.writeHead(200, {...headers, 'content-type': KINDS[file.split('.').pop()] || 'application/octet-stream'}); fs.createReadStream(file).pipe(reply)
 })
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'putright-chrome-'))
-let chrome
+let chrome, close = () => chrome.kill()
 async function main() {
   await new Promise(up => server.listen(0, '127.0.0.1', up))
   const here = `http://127.0.0.1:${server.address().port}`
@@ -21,6 +21,7 @@ async function main() {
   await new Promise(open => { socket.onopen = open })
   const ask = (method, params = {}, sessionId) => new Promise((good, bad) => { waiting.set(++last, {good, bad}); socket.send(JSON.stringify({id: last, method, params, sessionId})) })
   const listen = async session => { for (const what of ['Runtime.enable', 'Log.enable', 'Network.enable']) await ask(what, {}, session).catch(() => {}); await ask('Runtime.runIfWaitingForDebugger', {}, session).catch(() => {}) }
+  close = () => ask('Browser.close').catch(() => chrome.kill())  // killed, its helpers live on for a moment and hold the files of its folder
   let session
   socket.onmessage = async ({data}) => {
     const {id, result, error, method, params, sessionId} = JSON.parse(data)
@@ -46,5 +47,10 @@ async function main() {
   if (exceptionDetails) throw new Error([exceptionDetails.exception?.description || exceptionDetails.text, ...errors].join('\n'))
   console.log(JSON.stringify({value: result.value, errors, outside}))
 }
-const end = code => { chrome?.once('exit', () => setTimeout(() => { try { fs.rmSync(home, {recursive: true, force: true, maxRetries: 5, retryDelay: 200}) } catch { /* Windows may still hold a file of it */ } process.exit(code) }, 100)); chrome ? chrome.kill() : process.exit(code); setTimeout(() => process.exit(code), 5000) }
+const end = code => {
+  const leave = () => { try { fs.rmSync(home, {recursive: true, force: true, maxRetries: 10, retryDelay: 200}) } catch { /* the system empties its folder for such files some day */ } process.exit(code) }
+  if (!chrome || chrome.exitCode !== null) return leave()
+  chrome.once('exit', () => setTimeout(leave, 300)); close()
+  setTimeout(() => { chrome.kill(); setTimeout(leave, 1000) }, 5000)
+}
 main().then(() => end(0), error => { console.error(error); end(1) })
