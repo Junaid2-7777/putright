@@ -98,6 +98,14 @@ def test_a_trace_and_an_evaluation_hold_the_line_and_not_the_person(kite, monkey
     assert sent[0]["inputs"]["context"] == all_lines(kite) and sent[0]["inputs"]["input"] == "I am [email]"
 
 
+def test_a_short_value_that_a_person_gave_too_gets_the_same_word_on_the_page(kite):
+    """python3 has seven letters, so it is not looked for wherever it stands. On the line where the rule finds it, it is."""
+    typed, line = 'I ran SECRET_KEY=python3 and it failed.', next(str(s) for s in kite.statements() if "python3" in s.text)
+    m = mask.Mask([line, typed])
+    assert m.hide(typed) == "I ran SECRET_KEY=[key] and it failed." and "SECRET_KEY=[key] -c" in m.hide(line)
+    assert "SECRET_KEY=python3 -c" in mask.hide(line)
+
+
 def answered(kite: pages.Pages, question: str, answer: str) -> list[str]:
     """Asks a model, which answers with these words, and returns what it was sent."""
     seen: list[str] = []
@@ -135,3 +143,26 @@ def test_the_answer_to_somebody_who_gave_the_figure_themselves_stays_masked(kite
     answer = "Yes, it is 209715200."
     answered(kite, "Is it 209715200?", answer)
     assert mask.hide(answer) == "Yes, it is [number]."
+
+
+@pytest.mark.parametrize("value", ["209715200", "help@kite.example", "48213377"])
+def test_a_value_alone_in_a_field_of_the_model_opens_no_door_for_the_words_of_a_person(kite, value):
+    """A model may search the pages for a bare figure. Anybody's order number could be the same."""
+    answered(kite, "How large may a file be?", value)
+    assert not mask.WRITTEN and value not in mask.hide(f"My order number is {value}, so please look at it.")
+
+
+@pytest.mark.parametrize(
+    ("question", "answer"),
+    [
+        ("My phone is 482 133 7700.", "Call 482-133-7700 on weekdays, or 209715200."),  # the page has it in another spelling
+        ("My phone is +1 482 133 7700.", "You can call 482-133-7700 on weekdays."),
+        ("My order number is 48213. How large may a file be?", "48213 is on its way, and a file may have 209715200."),  # no rule finds 48213 in the answer alone
+    ],
+)
+def test_an_answer_with_a_given_value_in_another_form_is_no_answer_made_of_page_lines(kite, monkeypatch, question, answer):
+    monkeypatch.setitem(pages.READ, "another page", "Call 482-133-7700 on weekdays.\n")
+    answered(kite, question, answer)
+    assert not mask.WRITTEN
+    answered(kite, "How large may a file be?", answer)
+    assert mask.WRITTEN

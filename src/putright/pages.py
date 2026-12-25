@@ -342,7 +342,7 @@ class _Cutter:
         self.lead = ""  # the sentence above a list that holds for all of it
         self.listed = False  # its list has ended, so a table behind that is another matter
         self.items: list[list] = []  # for each bullet we are inside: its own words, the last lead-in sentence within it, and the headings within it
-        self.cards: list[tuple] = []  # what held before each price card we are inside
+        self.cards: list[tuple] = []  # what held before each price card we are inside, and does it have a name
         self.parts: list[str] = []  # short blocks that wait for the ones behind them, because they may be one line
         self.heads: tuple[str, int, str] = ("", 0, "")  # the last heading with an amount, how much had been said before it, and where it stands
         self.period: tuple[int, str] = (0, "")  # "billed yearly", and the level of the heading below which it stands
@@ -423,7 +423,7 @@ class _Cutter:
             return
         self.parts, period = [], self.period[1]
         inside = any(words for words, *_ in self.items)
-        in_card = bool(self.cards) and self.path[-1][0] == 0
+        in_card = self.in_a_plan() and self.path[-1][0] == 0
         now = period
         for some in _features_apart(parts):
             told, now = lines(some, now, inside, 2 if in_card else NAME)
@@ -441,15 +441,20 @@ class _Cutter:
         if sign.startswith("card"):
             level = len(re.match(r"card (#*)", sign)[1])
             self.path = [h for h in self.path if not level or h[0] < level]
-            self.cards.append((self.path, self.period))
-            self.path = [*self.path, (0, GLUED.sub("", _unescaped(sign[5:].lstrip("# "))))]
+            name = GLUED.sub("", _unescaped(sign[5:].lstrip("# ")))
+            self.cards.append((self.path, self.period, bool(name)))
+            self.path = [*self.path, (0, name)]
         elif sign == "end" and self.cards:
-            self.path, self.period = self.cards.pop()
+            self.path, self.period, _ = self.cards.pop()
         if sign.startswith("tab "):
             self.above = self.above if self.tab else self.path
             self.tab, self.path = sign[4:], []
         elif sign == "tabs" and self.tab:
             self.tab, self.path, self.above = "", self.above, []
+
+    def in_a_plan(self) -> bool:
+        """A box without a name only says how far its headings hold."""
+        return any(named for *_, named in self.cards)
 
     def around(self) -> str:
         """What stands above a block and holds for it: the sentence before the list, then the bullets we are inside."""
@@ -463,7 +468,7 @@ class _Cutter:
     def name_of_list(self) -> None:
         """A short line right above a list says what it is a list of: Free plan, or Not included. In the box of a plan the name is known, so there only a denial counts."""
         names: list[str] = []
-        while self.parts and (NOT_THERE.search(self.parts[-1]) or not self.cards and _is_name(self.parts[-1], self.under())):
+        while self.parts and (NOT_THERE.search(self.parts[-1]) or not self.in_a_plan() and _is_name(self.parts[-1], self.under())):
             names.insert(0, self.parts.pop())
         self.together()
         if names and self.items:
@@ -484,7 +489,7 @@ class _Cutter:
         above, inside = self.around(), any(words for words, *_ in self.items)  # under another bullet two words can say a lot: "Free: Unlimited"
         if len(said.split()) > 2 or inside or bullet and above or re.match(r"\w[^:]*: \w", said) or MONEY.search(said) or LIMIT.search(said) or self.items and re.search(r"\d", said):
             self.out.append(Statement(self.title, self.under(), f"{above} {said}".strip() if self.items else said))
-        lead = _lead(said, self.under(), bool(self.cards))
+        lead = _lead(said, self.under(), self.in_a_plan())
         if bullet:
             self.items[-1][0] = _short(said)
         elif self.items:
@@ -769,7 +774,8 @@ class _Html(HTMLParser):
         if tag == "table" and self.rows is not None:
             self.flush()
             indent = "  " * len(self.lists)
-            if not any(words and name for row in self.rows for words, _, _, name in row):  # no cell is marked as a name, so bold letters are the mark
+            some_plain = {(n, at) for n, row in enumerate(self.rows) for at, cell in enumerate(row) if cell[0]} != self.bold_cells  # where all is bold, that marks nothing
+            if some_plain and not any(words and name for row in self.rows for words, _, _, name in row):  # no cell is marked as a name, so bold letters are the mark
                 self.rows = [[(*cell[:3], cell[3] or (n, at) in self.bold_cells) for at, cell in enumerate(row)] for n, row in enumerate(self.rows)]
             self.bold_cells = set()
             written, head = self.head
@@ -816,6 +822,8 @@ def _grid(rows: list[list[tuple[str, int, int, bool]]]) -> list[list[str]]:
     if not grid:
         return []
     width = max(map(len, grid))
+    if len(grid) == 1 and _are_plans([words for words, _ in grid[0]]):  # the boxes of the plans beside each other. In one line it would be open which price is whose
+        return [[""], ["---"], *([words] for words in dict.fromkeys(words for words, _ in grid[0]) if words)]
     grid = [line + [("", False)] * (width - len(line)) for line in grid]
     named = 0
     while named < len(grid) - 1 and any(name for _, name in grid[named]) and all(name or not words for words, name in grid[named]):
@@ -839,18 +847,42 @@ def _settles(cell: str) -> bool:
     return bool(_is_value(cell) or LIMIT.match(cell) or webpage.SAYS_YES.fullmatch(cell) or webpage.SAYS_NO.fullmatch(cell) or re.match(r"(?i)(?:contact|talk to|ask) ", cell))
 
 
+def _are_plans(cells: list[str]) -> bool:
+    """Do several cells hold a name and a price behind it, as in "Hobby $5 a month", and none a price alone?"""
+    before = [re.sub(r"<\w+>", "", cell[: price.start()]) for cell in cells if (price := MONEY.search(cell))]
+    return len(before) > 1 and all(re.search(r"[^\W\d_]{2}", words) for words in before)
+
+
+# What names a column rather than says something: "Resource | Limit", "Max file size", "Price per month". No other word may stand before it, because "Setup | No fee" and "Billing | Flat rate" are facts
+OF_WHICH = r"(?:(?:max(?:imum)?|min(?:imum)?|default|base|list|unit|file|total|usage|rate|monthly|yearly|annual|hourly|daily|included|number of) ){0,2}"
+IN_WHAT = r"(?: (?:per|for|in|an?|/) ?\w+(?: \w+)?)?(?: ?\(.{1,30}\))?:?"
+SAYS_WHAT = re.compile(rf"(?i){OF_WHICH}(?:price|pricing|cost|fee|charge|rate|limit|quota|allowance|default|value|amount|max(?:imum)?|min(?:imum)?|number|total|size|duration|meaning|description)s?{IN_WHAT}")
+IS_COUNTED = re.compile(rf"(?i){OF_WHICH}(?:seat|user|member|project|replica|request|call|credit|storage|disk(?: space)?|memory|ram|v?cpu|bandwidth|traffic|retention)s?{IN_WHAT}")
+A_THING = re.compile(r"(?i)(?:plan|tier|package|edition|feature|item|setting|option|parameter|variable|resource|endpoint|metric|what)(?: name)?s?:?")
+
+
+def _names_two(first: list[str], below: list[str]) -> bool:
+    """Do these two cells name their columns? In doubt they are a fact like the others: "Support | In the forum" above "Memory | 8 GB". A name read as a fact says too little, and a fact read as a name makes every row below it wrong."""
+    thing, what = (re.sub(r"<\w+>", "", cell).strip() for cell in first)
+    if not thing or _settles(what):
+        return not thing
+    return bool(SAYS_WHAT.fullmatch(what)) or bool(A_THING.fullmatch(thing) or IS_COUNTED.fullmatch(what)) and bool(below) and all(map(_settles, below))
+
+
 def _begins_with_names(grid: list[list[tuple[str, bool]]], empty_head: bool = False) -> bool:
     """Is the first row the names of the columns, although it is not marked as that? Not if values stand in it, as in "Price | $10 per month" or "First 10,000 requests | Free", or a yes, a no or a whole sentence."""
     first, *rest = ([words for words, _ in line] for line in grid)
     if any(len(cell.split()) > webpage.LINE for cell in first) or any(re.fullmatch(r"(?i)\W*yes\W*|[\u2713\u2714\u2705]", cell) or webpage.SAYS_NO.fullmatch(cell) for cell in first[1:]):
         return False
+    if _are_plans(first):
+        return not all(map(_are_plans, rest))
     below = [cell for line in rest for cell in line[1:] if cell]
     if any(map(_is_value, first[1:])):  # "5 seats | 10 seats" above a price in every cell are names all the same
         return bool(below) and all(map(MONEY.search, below)) and not any(map(MONEY.search, first[1:]))
     if amounts(first[0]) and any(amounts(line[0]) for line in rest):
         return False
-    if not empty_head and not any(name for line in grid for _, name in line):  # "Support | By mail" above "Memory | 8 GB" are two facts. "Plan | Meaning" loses little if it is read as one
-        return len(first) != 2 or not first[0] or bool(below) and all(map(_settles, below))
+    if not empty_head and not any(name for line in grid for _, name in line):
+        return len(first) != 2 or _names_two(first, below)
     # Only the first cell of each row is marked as a name. Then "Plan | Free | Pro" is known by what stands below it
     return not first[0] or not (grid[0][0][1] or empty_head) or len(first) > 2 and any(map(_settles, below))
 
