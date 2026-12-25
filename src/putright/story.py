@@ -9,7 +9,7 @@ from collections import Counter
 from collections.abc import Iterable
 from pathlib import Path
 
-from .fact_gate import numbers, rival
+from .fact_gate import loose, numbers, rival, same_amounts
 from .facts import cut_short, nothing_wrong
 from .letters import answer_in, deciding, excerpt
 from .levels import PASS
@@ -276,19 +276,28 @@ def _pair(repair: dict, run: Run, pages: Pages) -> list[dict]:
     return []
 
 
-def still_there(store: Store, pages: Pages) -> dict[str, bool]:
-    """{answer: does what it stands on hold on these later pages as well}. No model is asked. Left out is an answer that a person still has to read, and one that stands on no line of a page."""
+def _says(text: str, lines: list[dict], question: str, pages: Pages) -> bool:
+    """Do these pages bear the text out? All its lines may stand there in the same words. If not, plain code holds it against the lines that are left and against those that give the same amounts, just as it does with a new answer."""
+    gone, every = pages.missing(lines), [str(s) for s in pages.statements()]
+    if not gone:
+        return True
+    left = [str(Statement(x["page"], x["under"], x["text"])) for x in lines if x not in gone] + [every[i] for i in same_amounts(text, every, pages.names)]
+    return bool(left) and not loose(text, left, question, pages.names)
+
+
+def still_there(store: Store, pages: Pages) -> dict[str, dict]:
+    """{answer: does it hold on these later pages as well}. No model is asked. Left out is an answer that a person still has to read, and one that stands on no line of a page.
+    holds: the pages still bear it out, or, of one that was taken back, they still do not say it. says: the amount it gives. repair: the correction that was held against them, if there is one."""
     out = {}
-    for a in store.rows("select id, status, check_data from answers order by answered, rowid"):
+    for a in store.rows("select id, question, body, status, check_data from answers order by answered, rowid"):
         last = store.one("select * from repairs where answer=? and status in ('repaired', 'taken back') and approval in ('approved', 'waiting') order by id desc", a["id"])
         if a["status"] == "unknown" or a["status"] == "broken" and not (last and last["approval"] == "waiting"):
             continue
-        proof, check = json.loads(last["proof"]) if last else {}, json.loads(a["check_data"])
-        if last and last["status"] == "taken back":  # it is right as long as the page does not say it again
-            if was := proof.get("was"):
-                out[a["id"]] = bool(pages.missing(was))
-        elif lines := (proof.get("watched") or proof.get("lines") if last else None) or check.get("lines"):
-            out[a["id"]] = not pages.missing(lines)
+        proof, check, back = json.loads(last["proof"]) if last else {}, json.loads(a["check_data"]), bool(last) and last["status"] == "taken back"
+        text = answer_in(last["message"]) if last else a["body"]
+        if lines := proof.get("was") if back else (proof.get("watched") or proof.get("lines") if last else None) or check.get("lines"):
+            said = amount(text)
+            out[a["id"]] = {"holds": _says(text, lines, a["question"], pages) != back, "back": back, "says": said if re.search(r"\d", said) else "", "repair": last["id"] if last else None}
     return out
 
 
@@ -378,8 +387,10 @@ def tell(store: Store, runs: dict[str, Run], about: Library, prepared: dict | No
     order = list(releases)
     days = [_day(store, about, v, order[n - 1] if n else "", repairs, runs, recording) for n, v in enumerate(order)]
     if later := recording.get("later"):
-        days.append({"day": day_of(later["version"]), "version": later["version"], "check": True, "source": next(iter(about.where), ""), "note": "The live pages, read again. No model was asked: do the lines under the final answers still stand there?",
-                     "still": sum(later["holds"].values()), "of": len(later["holds"]), "answers": later["holds"]})  # fmt: skip
+        found = still_there(store, about.lab(later["version"]))
+        stay, back = [x for x in found.values() if not x["back"]], [x for x in found.values() if x["back"]]
+        days.append({"day": day_of(later["version"]), "version": later["version"], "check": True, "source": next(iter(about.where), ""), "note": "The live pages, read again. No model was asked: plain code held the final answers against them.",
+                     "still": sum(x["holds"] for x in stay), "of": len(stay), "back": {"still": sum(x["holds"] for x in back), "of": len(back)}, "answers": found})  # fmt: skip
     mine = next((a for a in answers.values() if a["person"] == SHOWN), next(iter(answers.values())))
     sent = {d["repair"] for d in store.rows("select repair from deliveries where send=1")}
     scores: dict[str, dict] = {}
