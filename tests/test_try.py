@@ -117,6 +117,7 @@ def test_the_page_does_not_say_that_a_line_is_missing_when_it_is_there():
     line = lambda out: [ABOUT["cases"]["typed"]["lines"][i]["says"][:30] for i in out["lines"]]  # noqa: E731
     assert not half["passes"] and not half["absent"] and line(half) == ["User type: Unauthenticated Use"] and not denied["absent"] and line(denied) == ["Unauthenticated and Docker Per"]
     assert too_much["absent"] and not too_much["lines"] and not said("yes")["absent"] and not said("Your account will be blocked after 200 pulls.")["absent"]
+    assert "else if (said.absent) box.append" in (PAGES / "try.html").read_text(encoding="utf-8")
 
 
 def test_places_are_counted_in_letters_and_not_in_bytes():
@@ -196,6 +197,8 @@ $$('#true .pile').click(); $$('#check').click(); await until(() => $$('#verdict'
 answer('Docker slows down each pull after the first one.'); await until(() => $$('#result').innerText.includes('slows')); out.own = $$('#result').innerText
 answer('Docker stops <b>each</b> pull.'); await until(() => $$('#result').innerText.includes('stops')); out.markup = [$$('#result').innerText, document.querySelectorAll('#result .print b').length]
 $$('#blind-steps button').click(); await until(() => $$('#blind-steps').innerText.includes('just now')); out.blind = $$('#blind-steps').innerText
+answer('You can pull 7 images.'); await until(() => $$('#result').innerText.includes('pull 7')); out.strict = $$('#result').innerText
+answer('x'.repeat(600)); await until(() => $$('#result').innerText.includes('xxx')); out.wide = [document.documentElement.scrollWidth, innerWidth]; $$('#answer').dispatchEvent(new Event('input')); out.full = $$('#wait').textContent
 end(worker)
 const real = Worker, wait = setTimeout
 let ended = 0
@@ -204,6 +207,9 @@ window.Worker = class { constructor() { wait(() => this.onmessage({data: {ready:
 answer('You can pull 300 images.'); await until(() => $$('#wait').textContent.includes('five seconds')); out.late = [$$('#wait').textContent, ended, $$('#result').hidden, $$('#check').disabled]
 window.Worker = class { constructor() { wait(() => this.onerror({preventDefault() {}})) } terminate() { ended++ } }
 answer('You can pull 301 images.'); await until(() => $$('#wait').textContent.includes('could not start')); out.broken = [$$('#wait').textContent, ended]
+window.Worker = class { constructor() { let came = 0; const more = setInterval(() => { this.onmessage({data: {came: came += about.python / 40}}); if (came > about.python * .55) clearInterval(more) }, 100) } terminate() { ended++ } }
+const slow = performance.now(); window.setTimeout = (what, ms) => wait(what, ms / 45)
+answer('You can pull 301 images.'); await until(() => $$('#wait').textContent.includes('50 percent')); await until(() => $$('#wait').textContent.includes('Nothing more')); out.slow = [$$('#wait').textContent, performance.now() - slow]
 window.Worker = real; window.setTimeout = wait
 answer('You can pull 302 images.'); await until(() => !$$('#result').hidden); out.again = $$('#verdict').textContent
 answer('  '); out.empty = $$('#wait').textContent
@@ -226,6 +232,14 @@ def test_a_browser_that_forbids_it_says_so_at_once(built):  # noqa: F811
 
 
 @pytest.mark.skipif(not CHROME or not shutil.which("node"), reason="needs Google Chrome and Node.js")
+def test_a_file_that_does_not_come_is_said_at_once(built, tmp_path):  # noqa: F811
+    """Pyodide waits for ever for a program that was lost on the way."""
+    shutil.copytree(built, tmp_path / "site", ignore=shutil.ignore_patterns("pyodide.asm.wasm"))
+    then = "await until(() => document.querySelector('#wrong .pile')); document.querySelector('#check').click(); await until(() => document.querySelector('#wait').textContent.includes('could not start'), 20000); return document.querySelector('#wait').textContent"
+    assert in_chrome(tmp_path / "site", then)["value"] == "The check could not start. Either a file did not arrive, or this browser is too old for it. Press the button to try again."
+
+
+@pytest.mark.skipif(not CHROME or not shutil.which("node"), reason="needs Google Chrome and Node.js")
 def test_a_real_browser_runs_the_checks_from_the_plain_files(built):  # noqa: F811
     out = in_chrome(built, VISIT)
     seen = out["value"]
@@ -233,7 +247,10 @@ def test_a_real_browser_runs_the_checks_from_the_plain_files(built):  # noqa: F8
     assert seen["offered"] == 8 and "6 MB" in seen["waits"]
     assert seen["wrong"].startswith("Stopped.") and seen["struck"] == ["per hour"] and seen["decides"] == "Personal (authenticated)200" and "none of the lines does" in seen["wrong"]
     assert "It passes this check." in seen["true"] and "Pull rate limit per 6 hours: 200." in seen["true"] and "fooled" not in seen["true"]
-    assert "you have fooled the first one" in seen["own"] and "had nothing to hold against the page" in seen["own"]
+    assert "True all the same?" in seen["strict"] and "None of these lines says that" in seen["strict"] and "True all the same?" not in seen["wrong"], "said of what they wrote, and not of our own wrong answers"
+    assert seen["wide"][0] <= seen["wide"][1] and seen["full"] == "These are 600 letters, and more do not fit."
+    assert seen["slow"][0].startswith("Nothing more of Python came for 45 seconds") and seen["slow"][1] > 3000, "a slow line is given its time, as long as something comes"
+    assert "in a real run the next three checks" in seen["own"].lower() and "you have fooled the first one" in seen["own"] and "had nothing to hold against the page" in seen["own"]
     assert "Docker stops <b>each</b> pull." in seen["markup"][0] and seen["markup"][1] == 0, "what they type is text and never markup"
     assert "it passes, in" in seen["blind"] and "A second model says no" in seen["blind"] and "Future AGI says no" in seen["blind"]
     assert seen["late"] == ["The check took more than five seconds, so it was stopped. Please try a shorter answer.", 1, True, False] and seen["broken"][0].startswith("The check could not start") and seen["broken"][1] == 2
