@@ -85,6 +85,23 @@ def test_two_headings_of_one_page_are_two_things():
     assert found("Workers KV: Stored data. Paid plan: 1 GB, + $0.20 per GB.", "Limits", "Stored data costs $0.50 per GB.", kv)
 
 
+HOURLY = "Docker Personal allows 100 pulls per hour."
+
+
+@pytest.mark.parametrize(("answer", "line", "other", "dispute"), [
+    (HOURLY, "Pull limits: Personal allows 100 pulls per hour.", "Overview: Personal allows 200 pulls per hour.", True), (HOURLY, "Pull limits: Personal allows 100 pulls per hour.", "Getting started: With a free account you can pull 200 images per hour.", True),
+    (HOURLY, "Limits: Plan: Personal. Pulls per hour: 100.", "Frequently asked questions: Personal gets 200 pulls per hour.", True), ("Docker Pro costs $9 per month.", "Overview: Pro costs $9 per month.", "Pricing: Pro costs $11 per month.", True),
+    ("Docker Pro has 3 private repositories.", "Overview: Pro has 3 private repositories.", "Limits: Number of private repositories on Pro: 5.", True), (HOURLY, "Personal allows 100 pulls per hour.", "Personal allows 200 pulls per hour.", True),
+    # the headings name two things, or the lines speak of other people, another period or another thing
+    (HOURLY, "Limits: Plan: Personal. Pulls per hour: 100.", "Builds: Personal gets 200 pulls per hour.", False), (HOURLY, "Limits: Plan: Personal. Pulls per hour: 100.", "Overview: Plan: Pro. Pulls per hour: 200.", False),
+    ("Stored data costs $0.50 per GB.", "KV: Stored data. Paid plan: $0.50 per GB.", "D1: Stored data. Paid plan: $0.20 per GB.", False), ("Docker Pro costs $9 per month.", "Tier 1: Pro costs $9 per month.", "Tier 2: Pro costs $19 per month.", False),
+    ("Docker Pro costs $9 per month.", "Overview: Pro costs $9 per month.", "Pricing: Pro costs $90 per year.", False), ("Logs are kept for 30 days.", "Overview: Logs are kept for 30 days.", "Details: Audit logs are kept for 90 days.", False),
+])  # fmt: skip
+def test_two_sections_of_one_page_may_disagree(answer, line, other, dispute):
+    """Any other heading on the same page made two figures two things, so 100 under "Limits" and 200 under "Overview" went unseen."""
+    assert found(other, "Limits", answer, line) is dispute
+
+
 @pytest.mark.parametrize(("answer", "line", "other"), [
     ("Docker Team costs $15 per month.", "Docker Team costs $15 per month and allows 25 seats.", "Docker Team costs $18 per month."),
     ("Docker Team costs $15 per month.", "Docker Team costs $15 per month.", "Docker Team costs $18 per month and allows 25 seats."),

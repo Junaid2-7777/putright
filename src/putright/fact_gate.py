@@ -1540,6 +1540,16 @@ def _for_another_kind(claim: Claim, said: list[str], cell: Cell) -> tuple[str, s
     return None
 
 
+GENERIC = stems("limit limits pricing price usage plan plans billing cost account subscription overview rate quota feature detail general about fair use service table compare")
+A_PLACE = GENERIC | stems("get getting start started introduction summary note notes question questions faq frequently asked more here know need what how much many")  # a heading of these words says where a line stands, and not what it is about
+
+
+def _bare(cell: Cell) -> Cell:
+    """ "Overview: Pro allows 90 pulls" is about pulls, and not about an overview."""
+    heading, colon, rest = cell.text.partition(": ")
+    return replace(cell, text=rest) if colon and VALUE.search(rest) and not VALUE.search(heading) and not who(heading) and not stems(heading) - A_PLACE else cell
+
+
 def _topic(cell: Cell, unit: str = "") -> set[str]:
     """What it is about, without the words that any limit has and without the name of the service: "100 Docker Hub pulls an hour" and "Pull rate limit per 6 hours" are both about pulls.
     What the service counts has one name, so "100 image pulls" are pulls. A price needs no word that says it is one."""
@@ -1551,7 +1561,7 @@ def _topic(cell: Cell, unit: str = "") -> set[str]:
 
 def _one_topic(x: Amount, c: Cell) -> bool:
     """Are both about the same thing? A price or a number of users may stand beside the plan with no other word, and then the plan has to be the same."""
-    mine, theirs = _topic(x.cell, x.claim.unit), _topic(c, x.claim.unit)
+    mine, theirs = _topic(_bare(x.cell), x.claim.unit), _topic(_bare(c), x.claim.unit)
     if re.search(r"\brate\b", c.text) and not re.search(r"\d", c.text) and not re.search(r"\brate\b", x.cell.text):
         return False  # "no pull rate limit" says how fast, and not how many in a month
     letter = lambda cell: set(re.findall(r"\b[Cc]lass ([A-Z]|\d+)\b", cell.whole))  # "Class A operations" are other ones than "Class B operations"  # noqa: E731
@@ -1584,12 +1594,17 @@ def _figures(cell: Cell) -> set[str]:
     return {m[0].lower() for m in VALUE.finditer(RATE.sub(" ", cell.text))}
 
 
+def _names_another_matter(one: Cell, other: Cell) -> bool:
+    """Does the heading of the one line name something that the other line does not speak of? "Workers KV" and "Durable Objects" do, and "Limits", "Overview" and "Pricing" are three places for one figure."""
+    said = lambda text: {w for name in re.findall(r"[A-Z]{2,}\b|\w*\d\w*", text) for w in [name.lower()]} | stems(nameless(text))  # KV, D1, Tier 2  # noqa: E731
+    return bool(said(one.whole.rpartition(": ")[0] and one.whole.split(": ")[0]) - said(other.whole) - A_PLACE)
+
+
 def _two_things(x: Amount, piece: Cell) -> bool:
-    """Within one page two figures with two periods are two limits, and so are two under two headings, and two that stand beside other figures:
+    """Within one page two figures with two periods are two limits, and so are two under the headings of two matters, and two that stand beside other figures:
     "$42 a year for $5 of usage" and "$420 a year for $50 of usage"."""
-    heading = lambda cell: cell.whole.split(": ")[0]  # noqa: E731
     beside = _figures(x.cell) - {x.claim.value}
-    return rates(x.cell.whole) != rates(piece.whole) or heading(x.cell) != heading(piece) or bool(beside) and len(_figures(piece)) > 1 and not beside <= _figures(piece)
+    return rates(x.cell.whole) != rates(piece.whole) or _names_another_matter(x.cell, piece) or _names_another_matter(piece, x.cell) or bool(beside) and len(_figures(piece)) > 1 and not beside <= _figures(piece)
 
 
 def _disagrees(x: Amount, piece: Cell, named: set[str]) -> bool:
@@ -1601,9 +1616,6 @@ def _disagrees(x: Amount, piece: Cell, named: set[str]) -> bool:
     marks = lambda c: {word for _, word in _marked(c.text)[1]}  # noqa: E731
     another_offer_too = lambda c: any(_other_case(word) in marks(c) for word in marks(mine))  # "$11 billed monthly" and "$9 billed annually"  # noqa: E731
     return any(gives(x.claim, x.clause, c) is False and not another_offer(c) and not another_offer_too(c) and _one_topic(replace(x, cell=mine), c) and not named & (set(VALUE.findall(c.text)) - set(VALUE.findall(mine.text))) for c in _halves(piece))
-
-
-GENERIC = stems("limit limits pricing price usage plan plans billing cost account subscription overview rate quota feature detail general about fair use service table compare")
 
 
 def _of_another_product(x: Amount, said: str, home: str, line: str, page: str) -> bool:
