@@ -165,7 +165,7 @@ def withdrawn_words(message: str) -> str:
     Nothing if the letter could not repeat the old answer: then its first quote is a line of the page of today."""
     if told := TOLD.search(message):
         return told[1].replace("…", " ").strip()  # a mark says that words were left out
-    if NOT_ANY_MORE in message.split("\n\n")[0]:
+    if any(NOT_ANY_MORE in p for p in message.split("\n\n")[:2]):  # a greeting may stand above it
         return ""
     quoted = next((p for p in message.split("\n\n") if p.startswith(">")), "")
     return "\n".join(line.removeprefix(">").strip() for line in quoted.splitlines()).strip()

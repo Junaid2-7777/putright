@@ -45,6 +45,7 @@ def numbers(message: str) -> list[tuple[str, str]]:
 def answer(message: str) -> str:
     """What a message says before the lines of the page, without the greeting, "On 5 March 2025 I told you" with the old answer, and the note on what changed."""
     parts = GREETING.sub("", message).split("\n\n")
+    parts = parts[next((i for i, p in enumerate(parts[:2]) if OPENS.match(p)), 0) :]  # the greeting of a service may be any words
     head = parts[: next((i for i, p in enumerate(parts) if p.startswith("The page, as it stood on ")), len(parts))]
     return OPENS.sub("", "\n\n".join(p for p in head if not NOTE.match(p)), count=1)
 

@@ -38,6 +38,7 @@ NOTES = ("What changed: ", "What was wrong: ", "What differs: ", "What is differ
 OURS = ("A program compared every ", "Only this part of the answer was checked: ", SENT, SCRIPTED, "A person wrote this answer", LOOK, NO_ANSWER)  # the sentences below an answer. The contact comes last
 # How a correction begins, today and in the letters of older versions. The old answer stands between the two quotation marks, and holds none itself.
 TOLD = re.compile(r'On \d{1,2} \w+ \d{4} (?:I|we) (?:told|answered) you\b[^"\n]*: "([^"\n]*)" ?')
+BEGINS = re.compile(r"On \d{1,2} \w+ \d{4} (?:I|we) (?:told|answered|gave) you\b")
 MOST_WORDS, LONG_LINE = 40, 18  # of an old answer in a letter, and of a line of the page before the rest of its row is left out
 MOST_OF_A_LETTER, MOST_OF_A_LINE = 120, 35  # words. A person in a hurry reads that much
 
@@ -344,6 +345,11 @@ def length(letter: str) -> int:
     return sum(word != ">" for word in (letter.replace(old[1], "", 1) if old and old[1] else letter).split())
 
 
+def _signed(parts: list[str], pages: Pages | None) -> str:
+    """The letter with the greeting and the signature that service.json names. Without them nothing stands there."""
+    return "\n\n".join([*filter(None, [pages.greeting if pages else ""]), *parts, *filter(None, [pages.signature if pages else ""])])
+
+
 def _short_enough(ways: Iterable[str]) -> str:
     """The first of these letters that is short enough, or the shortest. They say the same with less and less around it."""
     ways = list(ways)
@@ -385,7 +391,7 @@ def corrected(said: Said, old_lines: list[dict], answered: str, on: str, was_wro
         """bare: without the heading above the line, and with the shorter excuse."""
         shown = [(line | {"under": line["page"]}, text) for line, text in _on_one_page(shown, pages)] if bare else _on_one_page(shown, pages)
         look = _look([line | {"text": text} for line, text in sorted(shown, key=lambda x: x[0]["text"] != decides)], pages)
-        return "\n\n".join([begin.replace(", and I am sorry.", ". I am sorry.") if bare else begin, answer, *notes, *_page(shown, on, pages), *still_open(() if part else said.left, pages), *look, checked + elsewhere, *ask(pages)])
+        return _signed([begin.replace(", and I am sorry.", ". I am sorry.") if bare else begin, answer, *notes, *_page(shown, on, pages), *still_open(() if part else said.left, pages), *look, checked + elsewhere, *ask(pages)], pages)
 
     one = _one(core, two, set() if numbers(DATE.sub(" ", core)) else rates(core))  # the line that says "unlimited" need not say that there is no limit per hour either
     return _short_enough([written(two, APPROVED), written(one, APPROVED), written(two, SENT), written([two[i] for i in first], SENT), written([two[i] for i in first], SENT, bare=True)])
@@ -414,7 +420,7 @@ def withdrawn(old: str, lines: list[dict], answered: str, on: str, was_wrong: bo
         shown = _on_one_page(shown, pages)
         look = _look([line for line, _ in shown][::-1] or lines, pages)
         now = [f"{SAY_ABOUT_IT if about else STILL_SAY}:", quoted(_named(shown) if look else [line | {"text": text} for line, text in shown])] if shown else []
-        return "\n\n".join([*said, *now, *look, SENT, *ask(pages, instead=True)])
+        return _signed([*said, *now, *look, SENT, *ask(pages, instead=True)], pages)
 
     return _short_enough((written(today), written(today[-1:])))
 
@@ -428,6 +434,8 @@ def answer_in(body: str) -> str:
     """The answer inside a stored message, without the lines and the frame around it. Of an answer taken back it is the old one, which is all the person has."""
     parts = re.split(r"\n\nThe page, as (?:it stood|published) on ", body)[0].split("\n\n")
     parts = parts[: next((i for i, p in enumerate(parts) if i and p.startswith(OURS)), len(parts))]  # a letter that quotes no page ends in them as well
+    if len(parts) > 1 and len(parts[0].split()) < 10 and BEGINS.match(parts[1]):
+        parts = parts[1:]  # the greeting of the service
     if begins := TOLD.match(parts[0]):
         return begins[1] if NOT_ANY_MORE in parts[0] else "\n\n".join(p for p in parts[1:] if not p.startswith(NOTES))
     if parts[0].startswith("On ") and NOT_ANY_MORE in parts[0]:

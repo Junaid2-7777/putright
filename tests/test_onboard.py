@@ -1,5 +1,6 @@
 """Setting up a service from its web addresses, with a scripted model and no network."""
 import asyncio
+import json
 import re
 from datetime import date
 
@@ -44,6 +45,7 @@ def test_a_new_service_is_ready_for_the_gate(monkeypatch, tmp_path):
     about = service(folder)
     said = [str(s) for s in Pages("", folder, next(iter(about["releases"]))).statements()]
     assert about["live"] and about["example"] and len(said) == 2
+    assert json.loads((folder / "service.json").read_text(encoding="utf-8"))["letters"] == {"greeting": "", "signature": ""} and about["greeting"] == about["signature"] == "", "whoever sets it up sees that there is such a thing"
     assert not gate("With the Pro plan you get 90 exports per day.", said, "", about["names"])
     assert gate("With the Free plan you get 90 exports per day.", said, "", about["names"]), "the number belongs to the other plan"
 

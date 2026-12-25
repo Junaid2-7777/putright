@@ -29,6 +29,8 @@ class Library:
     names: Names = field(default_factory=Names)  # the words of that service
     where: tuple[str, ...] = ()  # the addresses of those pages, if service.json gives them
     contact: str = ""  # how a customer reaches a person there. For pages service.json says it, and a library has none unless it is written above
+    greeting: str = ""  # of every letter about pages, if service.json names one
+    signature: str = ""
 
     @property
     def live(self) -> bool:
@@ -36,7 +38,7 @@ class Library:
 
     def lab(self, version: str) -> Lab | Pages:
         if self.pages:
-            return Pages(self.name, self.pages, version, self.names, where=self.where, contact=self.contact)
+            return Pages(self.name, self.pages, version, self.names, where=self.where, contact=self.contact, greeting=self.greeting, signature=self.signature)
         return Lab(self.package, self.root, version, (*self.add_ons, *self.add_ons_from.get(version, ())), self.family, self.model, self.embedder, contact=self.contact)
 
 
@@ -64,7 +66,7 @@ LIBRARIES = {
 def from_pages(folder: Path) -> Library:
     """Not code. The pages say what the limits are, and each version of the pages is a release."""
     about = service(folder)
-    return Library(about["name"], f"{about['name']}, pages of", "", (), about["releases"], about["example"], "", "", pages=folder, names=about["names"], where=about["where"], contact=about["contact"])
+    return Library(about["name"], f"{about['name']}, pages of", "", (), about["releases"], about["example"], "", "", pages=folder, names=about["names"], where=about["where"], contact=about["contact"], greeting=about["greeting"], signature=about["signature"])
 
 
 LIBRARIES["docker-hub"] = from_pages(ROOT / "data" / "pages" / "docker-hub")

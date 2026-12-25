@@ -100,7 +100,7 @@ async def new_service(folder: Path, name: str, urls: list[str], today: date, get
             words = await propose(lines)
         except NoKey:  # the folder is of use without it: the words can be filled in by hand
             words = None
-        about = {"name": name, "example": words.example if words else "", "sources": sources, "words": checked(words, "\n".join(map(str, lines))) if words else {}}
+        about = {"name": name, "example": words.example if words else "", "sources": sources, "words": checked(words, "\n".join(map(str, lines))) if words else {}, "letters": {"greeting": "", "signature": ""}}
         (folder / "service.json").write_text(json.dumps(about, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
     except BaseException:
         shutil.rmtree(folder, ignore_errors=True)

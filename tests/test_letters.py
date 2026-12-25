@@ -8,9 +8,9 @@ from pathlib import Path
 import pytest
 from test_facts import FREE, YES, pages, script  # noqa: F401  (the page of a service and its stand-in models)
 
-from putright import by_person, decide, facts, letters
+from putright import by_person, decide, edited, evals, facts, letters, outbox
 from putright.fact_gate import Names
-from putright.libraries import LIBRARIES
+from putright.libraries import LIBRARIES, from_pages
 from putright.pages import Pages
 
 GONE = [{"page": "Limits", "under": "Pulls", "text": "The Free plan allows 40 pulls per hour."}]
@@ -363,3 +363,44 @@ def test_a_letter_that_the_script_of_a_recording_approved_names_no_person():
     for write in SHAPES.values():
         text = letters.by_script(write())
         assert "person approved" not in text and letters.by_script(text) == text and letters.answer_in(text) == letters.answer_in(write())
+
+
+@pytest.mark.parametrize("greeting", ["Hi,", "Hello,", "A good day to you,"])
+@pytest.mark.parametrize("shape", SHAPES)
+def test_a_service_may_greet_and_sign(monkeypatch, shape, greeting):
+    """Every reader of a letter still finds the answer in it, and a first answer in a chat has neither."""
+    plain, name = SHAPES[shape](), "Your Docker Hub team"
+    monkeypatch.setitem(globals(), "HERE", replace(HERE, greeting=greeting, signature=name))
+    text = SHAPES[shape]()
+    if not letters.BEGINS.match(plain):
+        assert text == plain
+        return
+    assert text.startswith(f"{greeting}\n\nOn 10 February 2025 I ") and text.endswith(f"https://service.example/support\n\n{name}") and letters.length(text) <= 120
+    assert letters.answer_in(text) == letters.answer_in(plain) and outbox.clean(text, "", True) == outbox.clean(plain, "", True) and letters.quotes(text) == letters.quotes(plain)
+    assert evals.withdrawn_words(text) == evals.withdrawn_words(plain) and (edited.answer(text) == edited.answer(plain) or "The page, as it stood" not in plain)
+    assert not edited.moved(text, text) and outbox.for_somebody_else(text) == text
+
+
+def test_the_greeting_comes_from_the_file_of_the_service(tmp_path):
+    (tmp_path / "2025-06-01").mkdir()
+    (tmp_path / "2025-06-01" / "limits.md").write_text(f"# Limits\n\n{NEWS}\n", encoding="utf-8")
+    say = lambda **more: (tmp_path / "service.json").write_text(json.dumps({"name": "x"} | more), encoding="utf-8") and letters.corrected(written(), WAS, *DAYS, old=OLD, pages=from_pages(tmp_path).lab("2025.6.1"))  # noqa: E731
+    without = say()
+    assert without == say(letters={}) == say(letters={"greeting": "", "signature": " "}) and without.startswith("On ")
+    assert say(letters={"greeting": " Hi, ", "signature": "Kind regards,\n\nYour Docker Hub team"}) == f"Hi,\n\n{without}\n\nKind regards,\nYour Docker Hub team"
+    assert say(letters={"signature": "Your Docker Hub team"}) == f"{without}\n\nYour Docker Hub team"
+
+
+@pytest.mark.parametrize(("said", "why"), [
+    ({"greeting": "Hi {name},"}, "the greeting of the letters holds a placeholder"), ({"greeting": "Dear [customer],"}, "holds a placeholder"), ({"signature": "<your team>"}, "the signature of the letters holds a placeholder"),
+    ({"greeting": "Hi %s,"}, "holds a placeholder"), ({"greeting": "Dear customer name,"}, "holds a placeholder"),
+    ({"greeting": "Hi,\nand welcome"}, "longer than 6 words or 1 line."), ({"signature": "One\nTwo\nThree"}, "longer than 12 words or 2 lines."), ({"signature": "word " * 13}, "longer than 12 words"),
+    ({"signature": "Call us, 0800 123"}, 'belongs in "contact"'), ({"signature": "help@service.example"}, 'belongs in "contact"'), ({"greeting": 'Hi "you",'}, "quotation mark"),
+    ({"greeting": 5}, "each as text"), ({"farewell": "Bye"}, "and nothing else"), ("Hi,", "and nothing else"),
+])  # fmt: skip
+def test_a_greeting_that_cannot_go_out_is_refused_when_the_folder_is_read(tmp_path, said, why):
+    (tmp_path / "2025-06-01").mkdir()
+    (tmp_path / "service.json").write_text(json.dumps({"name": "x", "letters": said}), encoding="utf-8")
+    with pytest.raises(ValueError, match="service.json") as refused:
+        from_pages(tmp_path)
+    assert why in str(refused.value)

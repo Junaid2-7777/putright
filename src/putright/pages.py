@@ -66,6 +66,8 @@ class Pages:
     added: tuple[str, ...] = ()
     where: tuple[str, ...] = ()  # the addresses at which a person can read these pages
     contact: str = ""  # how a customer reaches a person at this service, in words that end a letter. service.json says it
+    greeting: str = ""  # what stands above and below every correction. service.json says these as well
+    signature: str = ""
 
     def ready(self) -> Pages:
         if not self.statements():
@@ -142,8 +144,29 @@ def service(folder: Path) -> dict:
     versions = sorted((_version(d.name) for d in folder.iterdir() if d.is_dir() and FOLDER.fullmatch(d.name)), key=lambda v: (day_of(v), v.split(".")[3:]))
     if not versions:
         raise ValueError(f"{folder} holds no folder named after a day, such as 2025-01-21")
-    return {"name": about["name"], "example": about.get("example", ""), "releases": {v: day_of(v) for v in versions}, "names": Names.of(about.get("words", {})), "contact": str(about.get("contact", "")).strip(), "live": bool(about.get("sources")),
+    return {"name": about["name"], "example": about.get("example", ""), "releases": {v: day_of(v) for v in versions}, "names": Names.of(about.get("words", {})), "contact": str(about.get("contact", "")).strip(), **_voice(about.get("letters", {}), file), "live": bool(about.get("sources")),
             "where": tuple(re.sub(r"(?:/index)?\.md$", "/", url) for url in about.get("sources", {}).values())}  # fmt: skip
+
+
+NOBODY_FILLS_IT = re.compile(r"[{}<>\[\]_]|%\w|\$\w|\b(?:your|first|last|customer|company|agent) name\b", re.I)
+MOST_OF_A_VOICE = {"greeting": (1, 6), "signature": (2, 12)}  # lines and words. A letter has 120 words, and these are among them
+
+
+def _voice(said: dict, file: Path) -> dict[str, str]:
+    """The greeting and the signature of all letters, from "letters" in service.json. They go out as they stand there, so what cannot go out is said when the folder is read, and not by a customer."""
+    if not isinstance(said, dict) or not all(what in MOST_OF_A_VOICE and isinstance(words, str) for what, words in said.items()):
+        raise ValueError(f'{file}: "letters" may hold a "greeting" and a "signature", each as text, and nothing else.')
+    out = {}
+    for what, (most_lines, most_words) in MOST_OF_A_VOICE.items():
+        lines = [line.strip() for line in said.get(what, "").splitlines() if line.strip()]
+        out[what] = "\n".join(lines)
+        why = ("holds a placeholder, and nothing fills it in" if NOBODY_FILLS_IT.search(out[what]) else
+               f"is longer than {most_words} words or {most_lines} line{'s' if most_lines > 1 else ''}" if len(lines) > most_lines or len(out[what].split()) > most_words else
+               'holds an address or a number. How to reach a person belongs in "contact"' if re.search(r"https?:|www\.|@|\d", out[what]) else
+               "holds a quotation mark, and in a letter those stand around the old answer" if '"' in out[what] else "")  # fmt: skip
+        if why:
+            raise ValueError(f"{file}: the {what} of the letters {why}.")
+    return out
 
 
 def addresses(folder: Path, version: str) -> dict[str, str]:
