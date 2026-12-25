@@ -243,13 +243,25 @@ def test_a_claim_without_a_number_needs_the_second_model(monkeypatch, two, suppo
     model(monkeypatch, {"said": "The Worker size limit grows with your team", "because": [0]})
     asked = []
 
-    async def mark(question, answer, pages, because):
+    async def mark(question, answer, *_):
         asked.append(answer)
         return facts.Marks(supported=supported, answers_it=True)
 
     monkeypatch.setattr(tie, "mark", mark)
     found = asyncio.run(tie.reading(QUESTION, "The Worker size limit grows with your team, so talk to them first.", two[0]))
     assert found["standing"] == standing and asked == ["The Worker size limit grows with your team"]
+
+
+@pytest.mark.parametrize(("objects_to", "standing"), [(facts.MARKING, tie.FINE), (tie.OLD_PART, tie.UNSURE)])
+def test_an_old_part_is_not_held_to_the_rules_for_a_new_answer(monkeypatch, two, objects_to, standing):
+    """The rules for an answer that is about to leave object to every condition that is left out. Nobody is sent an old one, so it has rules of its own, and they still can object."""
+    model(monkeypatch, {"said": "The Worker size limit is higher on Paid", "because": [0]})
+
+    async def ask(name, rules, prompt, kind, model_name):
+        return kind(supported=rules != objects_to, problem="It leaves out the figures." if rules == objects_to else "", answers_it=True)
+
+    monkeypatch.setattr(facts, "_ask", ask)
+    assert asyncio.run(tie.reading(QUESTION, "The Worker size limit is higher on Paid, so think about that.", two[0]))["standing"] == standing
 
 
 HOURS, CACHE = "A job may run for 6 hours", "A cache may be 5 GB in size"

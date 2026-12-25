@@ -433,10 +433,10 @@ UNSEEN = "\n(A rule without AI has read every line of these pages: none of them 
 LONG = 6000  # letters. A question of 2,000, or an old answer with its question, and below them what the program itself says: cut off, the second model would object to the very thing that sentence explains
 
 
-async def mark(question: str, answer: str, pages: Pages, because: list[int]) -> Marks | None:
+async def mark(question: str, answer: str, pages: Pages, because: list[int], rules: str = MARKING, form: type[Marks] = Marks) -> Marks | None:
     """A second model looks for a missing condition and for lines that disagree. It can stop an answer and never approve one."""
     near = [i for i in closest(pages, f"{question} {answer}", 14) if i not in because]
-    return await _ask("check the answer against the page", MARKING, f"{meaning(pages)}\n\n<question>\n{question[:LONG]}\n</question>\n\n<answer>\n{answer}\n</answer>\n\n<statements>\n{shown(pages, because)}\n</statements>\n\n<other_lines>\n{shown(pages, near)}\n</other_lines>", Marks, "")
+    return await _ask("check the answer against the page", rules, f"{meaning(pages)}\n\n<question>\n{question[:LONG]}\n</question>\n\n<answer>\n{answer}\n</answer>\n\n<statements>\n{shown(pages, because)}\n</statements>\n\n<other_lines>\n{shown(pages, near)}\n</other_lines>", form, "")
 
 
 LEFT = "\n(Below the answer this program itself says that it found no answer on the pages to this part: {}. So the answer need not settle that part. If one of the lines does settle it, say so as the problem.)"
