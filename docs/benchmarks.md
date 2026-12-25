@@ -119,6 +119,20 @@ The first table of this section comes from a version of the same day that is not
 
 **Questions.** 14 of 16 ended right: 12 were answered, and 2 rightly not answered, one about a cactus and one that the pages do not settle. The second kind goes to a person. The other two gave the right figure in a form our marking did not take: "0.30 dollars", and "0.50" without a currency. We count them as wrong.
 
+**After a refusal.** When the gate refuses a draft, the agent hears why and writes another one. That happened for 7 of these 16 questions, with 12 refused drafts in all. Every one of the 12 was right, so none of these refusals was needed. 5 of the 7 questions still ended right. The other 2 are the odd forms above: the gate took "$0.30" and "$0.50" for a command, and the agent then wrote them without the sign. On 26 December the gate accepts both. It still refuses "one request" if only the question says "one".
+
+In all runs of 23 and 24 December whose traces we kept, 123 answers, to 33 questions, passed after a refusal. An AI agent read each beside the page:
+
+| What it found | Answers |
+|---|---:|
+| Right | 112 |
+| Gives a limit that starts on a later day as if it held already | 7 |
+| Says something that the page does not settle | 2 |
+| Says that nothing extra is charged, and the page allows additional charges | 1 |
+| Leaves out the currency | 1 |
+
+In the 10 that say too much the refused draft had said it too, and the gate had objected to something else. In 8 other cases it did name the missing day, and the next draft gave it. The gate of 26 December names the day in the 7 answers of the second row as well. [`after-a-refusal.json`](../evidence/after-a-refusal.json)
+
 **After the pages had changed,** 26 of 28 outcomes were as written down. Both others were letters that nobody needed: the answer was still true. For 9 of the 28 we had allowed two outcomes beforehand, and 3 of the 26 used the second one.
 
 **Old answers.** It read 13 of 20 as expected and left the other 7 unsettled. Of the 3 that were wrong it caught 1. It called no right answer wrong. After the pages had changed, 15 of 20 were as written down.
@@ -267,9 +281,9 @@ What these numbers do not say: we do not know who still used an old answer, and 
 | of these, wrong already | 3 | 8 | 2 | 1 | 5 | **19** |
 | of these, the page of their day does not settle it | 2 | 1 | 4 | 17 | 1 | **25** |
 
-48 of the 112 are borderline, by the agent's own judgement. The 68 are old: half of them were given more than 42 months ago, and only 3 within the last year. The answers were collected by search, and for three services the searches were changed while reading, so this is no estimate for all public answers. Of the 68 that were right on their day and are contradicted today, 41 came from staff, 27 from other users and none from a bot. People's answers go out of date as well, and Putright treats them the same way.
+48 of the 112 are borderline, by the agent's own judgement. The 68 are old: half of them were given more than 42 months ago, and only 3 within the last year. The answers were collected by search, and for three services the searches were changed while reading, so this is no estimate for all public answers. They are not independent either: 27 of the 43 at Cloudflare are about the largest size of a Worker, which changed in September 2026. Of the 68 that were right on their day and are contradicted today, 41 came from staff, 27 from other users and none from a bot. People's answers go out of date as well, and Putright treats them the same way.
 
-[`public-answers.json`](../evidence/public-answers.json) and the five `real-answers` files of section 3
+[`public-answers.json`](../evidence/public-answers.json), [the rules by which they were collected](../evidence/public-answers-rules.md), with every later change, and the five `real-answers` files of section 3
 
 **How often a page changes.** Between 24 December 2024 and 24 December 2026 Cloudflare's two pages on Workers limits and prices changed a statement with an amount 38 times, and in 13 of them a number was replaced. For Docker's pages on usage and subscriptions it was 29 times, with 4 replaced. In the other cases a sentence came, went or was reworded. [`how-often.json`](../evidence/how-often.json)
 
@@ -317,6 +331,6 @@ Results that no section above quotes:
 - A real export from Zendesk or Slack.
 - Whether the letters are better since the changes of 24 and 25 December, on real answers it has not seen.
 - What it saves or costs in money.
-- How often a false answer gets through because the agent rewords it after a refusal. The gate says why it refused, and the second model does not see the refused draft.
+- How often a false answer gets through because the agent rewords it after a refusal, on questions that are not ours. [Our own runs](#4-a-service-it-had-never-seen) give a first count. The gate says why it refused, and the second model does not see the refused draft.
 
 **More:** [every experiment, with what failed](details.md#experiments-including-the-ones-that-failed), and [the build log](build-log.md).

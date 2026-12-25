@@ -19,6 +19,7 @@ from .engine import hand_over, import_threads
 from .keep import days, every_day, tidy, without_old
 from .libraries import LIBRARIES
 from .record import RECORDS, record
+from .releases import with_found
 from .replay import load
 from .settings import ROOT, check_proxies
 from .shared import Shared
@@ -67,7 +68,7 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
         carry_on(here)
         ask_again(here)
         read_new_ones(here)  # nothing happens if a re-test is being carried on. It is followed by this anyway
-        if look_every and here.about.live:
+        if look_every and (here.about.live or not here.about.pages):
             here.background(keep_looking(here, look_every))
         if to_tell:
             here.background(keep_telling(here, to_tell))
@@ -95,7 +96,8 @@ def opened(db: Path | str) -> Store:
 
 
 def open_ledger(db: Path | str, library: str) -> Store:
-    store, releases = opened(db), LIBRARIES[library].releases
+    store = opened(db)
+    releases = with_found(LIBRARIES[library], store).releases
     if (held := store.get("library", library)) != library:
         raise SystemExit(f"This ledger holds {held} answers. Use another file with --db for {library}{f', or start with --library {held}' if held in LIBRARIES else ''}.")
     store.put("library", library)

@@ -44,12 +44,6 @@
    "field": "total.bot_corrected_threads, of the threads of all releases"
   },
   {
-   "name": "threads_the_bots_went_back_to",
-   "value": "1 of 620",
-   "file": "evidence/went-back, langchain-went-back.json",
-   "field": "total.bot_corrected_threads, of the threads of all releases, both libraries"
-  },
-  {
    "name": "llama_index_broke",
    "value": "271 of 1,179",
    "file": "evidence/went-back.json",
@@ -521,10 +515,16 @@
    "field": "totals.repaired_messages_with_an_untrue_sentence, of totals.agent.repaired"
   },
   {
-   "name": "runs_in_which_the_second_model_gave_no_opinion",
-   "value": "3 of 3",
+   "name": "code_repairs_without_an_opinion_before_the_change",
+   "value": "3 of 4",
    "file": "evidence/traces-no-opinion.json",
-   "field": "traces"
+   "field": "traces, of traces and the_repair_before"
+  },
+  {
+   "name": "opinions_on_code_repairs_after_the_change",
+   "value": "78 of 78",
+   "file": "evidence/traces-no-opinion.json",
+   "field": "after_the_change.every_time.with_an_opinion, of steps"
   },
   {
    "name": "messages_that_did_not_name_their_limits",
@@ -788,9 +788,9 @@
   }
  ],
  "size": {
-  "python_modules": 71,
-  "scripts": 54,
-  "evidence_files": 59,
-  "tests": 4400
+  "python_modules": 72,
+  "scripts": 57,
+  "evidence_files": 64,
+  "tests": 4462
  }
 }
