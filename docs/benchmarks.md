@@ -134,7 +134,7 @@ The first table of this section comes from a version of the same day that is not
 
 **How far "repaired" goes.** Nothing of these answers was run. In 62 of the 203 every library call could be read and fits. In 121 some calls could not be read, and in 20 there was no call to the library.
 
-The migration tables were only used to mark the result. The repair code never reads them. Names that are in no table were not compared. `measure_lookup.py`, which does this for LlamaIndex, needs a copy of its table that is not in this repository.
+The migration tables were only used to mark the result. The repair code never reads them. Names that are in no table were not compared. `uv run python scripts/measure_lookup.py locked` does this for LlamaIndex (Docker, no key). It needs the library's table, which is public: save [`mappings.json` of version 0.10.1](https://raw.githubusercontent.com/run-llama/llama_index/v0.10.1/llama-index-core/llama_index/core/command_line/mappings.json) as `.cache/official-mappings.json`. The copy we used holds the same 828 names and one more, `BaseReader`, which is among the names we looked up. So with the public file one name fewer can be compared than our 80.
 
 [`lookup-held-to-calls.json`](../evidence/lookup-held-to-calls.json), [`lookup-locked.json`](../evidence/lookup-locked.json), [`langchain-lookup-locked.json`](../evidence/langchain-lookup-locked.json) · `uv run python scripts/measure_lookup_langchain.py locked` (the imports only. Docker, no key)
 
