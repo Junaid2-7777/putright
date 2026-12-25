@@ -48,6 +48,7 @@ from .fact_gate import (
     same_amounts,
     too_early,
     what_changed,
+    what_still_holds,
     written_day,
 )
 from .language import foreign
@@ -547,7 +548,7 @@ async def state(question: str, pages: Pages, watch: Callable[[dict], None] | Non
                 why, result = "disputed", CannotSay(off_topic=False, reason=f"The pages disagree with each other: {disputed}")
                 break
             objection = disputed
-            history, prompt = run.all_messages(), f"The pages disagree: {disputed}\nIf that figure is not what the person asked about, leave it out of the answer. If it is, return CannotSay and name both lines."
+            history, prompt = run.all_messages(), f"The pages disagree: {disputed}\nIf that figure is not what the person asked about, leave it out of the answer. If the two lines are about two different things, say in the answer which one its figure is for, in the words of its page. If they are about the same thing, return CannotSay and name both lines."
             continue
         gone = gone_amounts(old, [str(s) for s in pages.statements()], pages.names) if replaced and LEFT_OUT.search(result.answer) else []
         told_open = () if only_part or result.still_true else case.plan.left_of(question)
@@ -747,11 +748,14 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
     if by_rule:
         row["steps"].append({"step": "by rule", "about": "no page gives a figure for this any more, and the new answer brings neither a figure nor a rule instead, so the old answer is taken back", "ok": True, "at": said.seconds})
         row["proof"]["by_rule"] = True
+    every = after.statements()
     if by_rule or isinstance(said.result, CannotSay):
         row["reason"], row["proof"]["why"] = (said.result.answer, "silent") if by_rule else (said.result.reason, said.why)
         if by_rule or said.settled and (gone or note):  # with a note, a person at the desk says that it is wrong
             row["proof"] |= {"kind": "pages", "release": after.version, "lines": [], "taken_back": True} | (keep("", []) if part else {})
-            row |= {"status": "taken back", "message": withdrawn(received or old, gone, on, published if was_wrong and gone else with_copies(after, published), was_wrong, earlier, bool(part) and not received, then, after, answer["question"])}
+            lost, still = what_still_holds(received or old, plain(gone), [str(s) for s in every], answer["question"], after.names) if gone and not was_wrong and not note else ([], [])
+            row |= {"status": "taken back", "message": withdrawn(received or old, gone, on, published if was_wrong and gone else with_copies(after, published), was_wrong, earlier, bool(part) and not received, then, after, answer["question"],
+                                                                 lost, [{"page": every[i].page, "under": every[i].under, "text": every[i].text} for i in still])}  # fmt: skip
             row["proof"]["only_a_past_day"] = names_only_past_days(old, after.day)
         return row
     row["proof"] |= {"kind": "pages", "release": after.version, "lines": said.lines, "still_true": said.result.still_true, "changed": said.result.changed, "changed_by": said.changed_by} | (keep(said.result.answer.strip(), said.lines) if part else {}) | ({"part": part} if part else {})
