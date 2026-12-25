@@ -145,6 +145,12 @@ TABLES = {  # whatever box a table stands in, no cell of it is the name of that 
     "in the box of a plan": (plans(*(f"<div class='n'>{name}</div><div class='p'>{price} a month</div>{table(f'Memory | {memory}', f'Disk | {disk}', head='td')}" for name, price, memory, disk in (("Hobby", "$5", "8 GB", "5 GB"), ("Pro", "$20", "32 GB", "50 GB")))),
         {"Hobby: $5 a month", "Hobby: Memory: 8 GB.", "Pro: $20 a month", "Pro: Disk: 50 GB."}, ()),
     "around the boxes of plans": (table("What | Plans", f"Price | {plans('<p>Hobby</p><p>$5 a month</p>', '<p>Pro</p><p>$20 a month</p>')}", "Taxes | They are extra"), {"What: Price. Plans: Hobby: $5 a month; Pro: $20 a month."}, ()),
+    "with its name in a heading below": (two("<div class='w'>{1}<h3>{0}</h3></div>"), under("Prices", OF_PRICES) | under("Copies", OF_COPIES), ()),
+    "in a box that scrolls, with a short name below": (two("<div class='w'><div class='scroll'>{1}</div><p>{0}</p></div>"), under("Prices", OF_PRICES) | under("Copies", OF_COPIES), ()),
+    "in figures": (two("<figure>{1}<figcaption>{0}</figcaption></figure>") + two("<figure><figcaption>{0} of old</figcaption>{1}</figure>"), under("Prices", OF_PRICES) | under("Copies of old", OF_COPIES), ()),
+    "with a chapter below, which says nothing about the next table": (two("<div class='w'>{1}<h3>How {0} are paid</h3><p>You pay at the end of each month.</p></div>"),
+        OF_PRICES | OF_COPIES | {"How Prices are paid: You pay at the end of each month."}, ("paid: Plan",)),
+    "with the name of the next table below": (f"<div class='w'>{table(*PRICES)}<h3>Copies</h3></div><div class='w'>{table(*COPIES)}</div>", OF_PRICES | under("Copies", OF_COPIES), ("Copies: Plan: Free. Price",)),
     "around a box that opens": (table("What | Limit", "Storage | <details><summary>Free plan</summary>10 GB per user</details>", "Logs | 7 days"), {"What: Storage. Limit: Free plan; 10 GB per user."}, ()),
 }
 
