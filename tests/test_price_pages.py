@@ -194,10 +194,11 @@ def test_every_plan_keeps_its_own_numbers_on_300_made_up_pages():
 def test_no_broken_page_stops_the_reader():
     """Tags that nobody closed or opened. A box that ended before it began once sent the reader round in circles for ever, and one page would have stopped the whole watch."""
     dice = random.Random(3)
-    tags = "div span p ul li table tr td th caption h2 h3 article form button label del sup svg path details summary dl dd template dialog".split()
+    tags = "div span p ul li table tr td th caption h2 h3 article form button label del sup svg path details summary dl dd template dialog a i strong input img".split()
     marks = ["class='regular-price'", "class='line-through'", "class='monthly'", "class='yearly'", "hidden", "role='row'", "role='cell'", "role='tab' aria-selected='true'", "role='tab' aria-selected='false'", "aria-hidden='true'", "aria-disabled='true'", "id='B:1'", "id='S:1'", "aria-label='No limit'", ""]
+    marks += ["style='display:none'", "class='d-none'", "href='#S:1'", "aria-expanded='false'", "aria-controls='S:1'", "role='switch' aria-checked='true'", "type='checkbox' checked", "type='checkbox'", "class='fa fa-times'", "class='footnote'", "x-show='!yearly'", "id='yearly'", "id='monthly'", "role='dialog'"]
     for _ in range(1500):
-        page = "".join(dice.choice([lambda: f"<{dice.choice(tags)} {dice.choice(marks)}>", lambda: f"</{dice.choice(tags)}>", lambda: dice.choice(["$", "16", "/mo", "$19", "Free", "Pro", "Monthly", "10 GB", "per seat", "Not now"])])() for _ in range(dice.randint(1, 40)))
+        page = "".join(dice.choice([lambda: f"<{dice.choice(tags)} {dice.choice(marks)}>", lambda: f"</{dice.choice(tags)}>", lambda: dice.choice(["$", "16", "/mo", "$19", "Free", "Pro", "Monthly", "10 GB", "per seat", "Not now", "99", "Yearly", "1 200 \u20ac", "Is it so?"])])() for _ in range(dice.randint(1, 40)))
         assert all(box.end >= box.start for box in webpage._Page(webpage._Tags(page).events).boxes), page
         try:
             assert counted(markdown(page))

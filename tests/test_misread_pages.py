@@ -31,11 +31,52 @@ GLUED = {
     "a price and a number of users in boxes of their own": (plans("<h3>Basic</h3><p><span>$5</span><span>10</span><span>users</span></p>", "<h3>Pro</h3><p><span>$100</span><span>20×</span> more</p>"), set(), ("5.10", "$510", "100.20", "$10020")),
     "a footnote in a link": ("<table><tr><th>Plan</th><th>Price</th><th>Requests</th></tr><tr><td>Pro</td><td>$10<a class='fn' href='#n1'>1</a></td><td>1,000<span class='footnote'>2</span></td></tr></table>", {"Plan: Pro. Price: $10. Requests: 1,000."}, ()),
     "digits that turn like those of a clock": (plans("<h3>Basic</h3><p><span>$</span><span>1</span><span>9</span> a month</p>", "<h3>Pro</h3><p>$29 a month</p>"), {"Basic: $19 a month"}, ()),
-    "the row of a table made of boxes": ("<div class='row'><span>Plan</span><span>Monthly</span><span>Yearly</span></div><div class='row'><span>Pro</span><span>$12</span><span>$10</span></div>", set(), ("Pro $10", "Pro: $10")),
-    "an old price that looks different": (plans("<h3>Basic</h3><p><span class='was'>$12</span><span class='now'>$10</span> a month</p>", "<h3>Pro</h3><p>$20 a month</p>"), {"Basic: $10 a month"}, ("$12",)),
 }
 
-PAGES = CROSSED | GLUED
+BOTH = {  # prices for the month and for the year
+    "a script shows one of them": (
+        plans("<h3>Pro</h3><p><span x-show='!annual'>$12</span><span x-show='annual' style='display:none'>$10</span> / month</p>", "<h3>Team</h3><p><span v-if='!isYearly'>$24</span><span v-if='isYearly'>$20</span> / month</p>"),
+        {"Pro: $12 (billed monthly) $10 (billed yearly) / month"}, ("Pro: $10", "Team: $20")),
+    "the row of a table made of boxes": ("<div class='row'><span>Plan</span><span>Monthly</span><span>Yearly</span></div><div class='row'><span>Pro</span><span>$12</span><span>$10</span></div>", set(), ("Pro $10", "Pro: $10")),
+    "an old price that looks different": (plans("<h3>Basic</h3><p><span class='was'>$12</span><span class='now'>$10</span> a month</p>", "<h3>Pro</h3><p>$20 a month</p>"), {"Basic: $10 a month"}, ("$12",)),
+    "panels with a name in data-w-tab": (
+        "<a data-w-tab='Monthly'>Monthly</a><a data-w-tab='Yearly'>Yearly</a>"
+        + "".join(f"<div data-w-tab='{side}' class='w-tab-pane'>{plans(f'<h3>Pro</h3><p>${a} / month</p>', f'<h3>Team</h3><p>${b} / month</p>')}</div>" for side, a, b in (("Monthly", 12, 24), ("Yearly", 10, 20))),
+        {"Pro: $12 / month (billed monthly)", "Pro: $10 / month (billed yearly)", "Team: $20 / month (billed yearly)"}, ()),
+    "panels with an id, one of them hidden": (
+        f"<div id='monthly'>{plans('<h3>Pro</h3><p>$12 / month</p>', '<h3>Team</h3><p>$24 / month</p>')}</div><div id='yearly' style='display:none'>{plans('<h3>Pro</h3><p>$10 / month</p>', '<h3>Team</h3><p>$20 / month</p>')}</div>",
+        {"Pro: $12 / month (billed monthly)", "Pro: $10 / month (billed yearly)"}, ()),
+    "a switch between its two names": ("<span>Monthly</span><button role='switch' aria-checked='true'></button><span>Yearly</span>" + plans("<h3>Pro</h3><p>$10 / month</p>", "<h3>Team</h3><p>$20 / month</p>"), {'Pro: $10 / month, with "Yearly" chosen'}, ()),
+    "a checkbox that is off": ("<span>Monthly</span><label><input type='checkbox'></label><span>Yearly (save 20%)</span>" + plans("<h3>Pro</h3><p>$12 / month</p>", "<h3>Team</h3><p>$24 / month</p>"), {'Pro: $12 / month, with "Monthly" chosen'}, ()),
+    "a checkbox with one name, on": ("<label><input type='checkbox' checked> Pay yearly</label>" + plans("<h3>Pro</h3><p>$10 / month</p>", "<h3>Team</h3><p>$20 / month</p>"), {'Pro: $10 / month, with "Pay yearly" chosen'}, ()),
+    "a checkbox with one name, off": ("<label><input type='checkbox'> Pay yearly</label>" + plans("<h3>Pro</h3><p>$12 / month</p>", "<h3>Team</h3><p>$24 / month</p>"), {"Pro: $12 / month"}, ("early",)),
+    "a list of amounts to choose from is no such switch": (
+        "<label><input type='radio' name='n' checked>3,000 credits/month</label><label><input type='radio' name='n'>9,000 credits/year</label>" + plans("<h3>Pro</h3><p>$10 / month</p>", "<h3>Team</h3><p>$20 / month</p>"), {"Pro: $10 / month"}, ("chosen",)),
+}
+
+HIDDEN = {
+    "an offer that has ended": ("<h2>Pro</h2><p>$20 per month.</p><p style='display:none'>Pro is free for 12 months with the code SPRING.</p><div hidden><p>Pro costs $5 per month until June.</p></div>", {"Pro: $20 per month."}, ("SPRING", "$5")),
+    "the price of another country": ("<div id='us'><h2>Pro</h2><p>$20 per month</p></div><div id='in' class='d-none'><h2>Pro</h2><p>$8 per month</p></div>", {"Pro: $20 per month"}, ("$8",)),
+    "another version of a box with the same name": ("<div class='box'><h2>Pro</h2><p>$20 per month</p></div><div class='box' hidden><h2>Pro</h2><p>$8 per month</p></div>", {"Pro: $20 per month"}, ("$8",)),
+    "a dialog that opens when somebody leaves": ("<h2>Pro</h2><p>$20 per month.</p><dialog><p>Stay and get Pro for $5 per month.</p></dialog><button>Buy now</button><div role='dialog' style='display:none'><p>Wait, take 50% off.</p></div>", {"Pro: $20 per month."}, ("$5", "50%")),
+    "what only a large screen shows": ("<h2>Pro</h2><p class='hidden md:block'>$20 per month for each seat.</p><table class='hidden lg:table'><tr><th>Seats</th></tr><tr><td>5</td></tr></table>", {"Pro: $20 per month for each seat.", "Pro: Seats: 5."}, ()),
+    "the answer below its question": ("<h2>Questions</h2><div>Can I change my plan later?</div><div style='display:none'>Yes, once in a month.</div>", {"Questions: Yes, once in a month."}, ()),
+    "what a button opens": ("<h2>Limits</h2><button aria-expanded='false'>More about the API</button><div class='hidden'><p>You can send 100 requests per hour.</p></div>", {"Limits: You can send 100 requests per hour."}, ()),
+    "tabs that a script opens": (
+        "<button onclick=\"openTab('us')\">United States</button><button onclick=\"openTab('in')\">India</button><div id='us'><h2>Pro</h2><p>$20 per month</p></div><div id='in' style='display:none'><h2>Pro</h2><p>$8 per month</p></div>",
+        {"United States / Pro: $20 per month", "India / Pro: $8 per month"}, ()),
+    "the last questions of a long list": (
+        "<h2>Questions</h2><div class='item'><h3>Is there a trial?</h3><p>Yes, for 14 days.</p></div><div class='item' hidden><h3>Can I pay by card?</h3><p>Yes, with every card we know.</p></div><button>Show more</button>", {"Questions / Can I pay by card?: Yes, with every card we know."}, ()),
+    "a page that waits for its scripts": ("<div id='app' style='display:none'><h1>Limits</h1><p>You can send 100 requests per hour.</p></div>", {"Limits: You can send 100 requests per hour."}, ()),
+    "a closed answer in few words": (
+        "<h2>Questions</h2><h3><button aria-expanded='false'>Can I get my money back?</button></h3><div aria-hidden='true'><p>No. Payments are final.</p></div><h3><button aria-expanded='false'>How long is the trial?</button></h3>"
+        "<div aria-hidden='true'><p>It lasts 14 days.</p></div><p>Every plan begins with 14 days for free.</p>", {"Questions / Can I get my money back?: No. Payments are final.", "Questions / How long is the trial?: It lasts 14 days."}, ()),
+    "a dash for the eye and a word for the ear": ("<table><tr><th>Feature</th><th>Free</th></tr><tr><td><button>Backups</button></td><td><span aria-hidden='true'>—</span><span class='sr-only'>Not included</span></td></tr></table>", {"Feature: Backups. Free: Not included."}, ()),
+    "a page whose box is named after the question about cookies": ("<div id='app' class='cookie-banner-open'><h1>Pricing</h1><p>The Pro plan costs $20 per month for each seat.</p><p>We use cookies to count visits.</p></div>", {"Pricing: The Pro plan costs $20 per month for each seat."}, ()),
+    "a plan about consent": ("<h1>Plans</h1><section class='consent'><h2>Consent</h2><p>Pro keeps the consent to cookies for 24 months.</p></section>", {"Plans / Consent: Pro keeps the consent to cookies for 24 months."}, ()),
+}
+
+PAGES = CROSSED | GLUED | BOTH | HIDDEN
 
 
 @pytest.mark.parametrize("kind", PAGES)
