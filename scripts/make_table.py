@@ -4,7 +4,8 @@
     uv run python scripts/make_table.py --check slides.md ...   only looks into these files, for example the slides or the text of the talk
 
 No key is needed. What has no result yet stands under "not_measured", with the command that measures it. Of a measurement that writes a new file each time the first
-file counts, as on the site, so nobody can start it again until the number looks better. A rehearsal never counts.
+file counts, as on the site, so nobody can start it again until the number looks better. A rehearsal never counts. What was counted from the recording counts only while that
+recording is the one in data/demo.db.
 
 Two things are looked for in a text. A pair such as "36 of 36" has to be one of the pairs in the table. And where a sentence is known (`said` below), its number has to be the one
 of that row. A pattern in `said` is a regular expression, and # stands for the number. A new number for a page needs a row here first.
@@ -21,6 +22,7 @@ from datetime import date
 from functools import cache
 from pathlib import Path
 
+from putright import measured
 from putright.decide import TELL, decide
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -35,7 +37,7 @@ SILENT = {"LangChain 1.0.0": ("langchain-1.0.0", "2025-10-17"), "LlamaIndex 0.12
 @dataclass
 class Row:
     name: str
-    file: str  # in evidence/. With a * in it: the first result of a measurement that writes a new file each time
+    file: str  # in evidence/. With a * in it: the first result of a measurement that writes a new file each time, see measured.first_result()
     field: str  # where in the file, in words if it had to be counted
     value: Callable  # gets the file, returns "36 of 36" or "315", or a list with one for each run
     said: tuple[str, ...] = ()  # how the README words it
@@ -44,21 +46,19 @@ class Row:
 
 @cache
 def load(name: str) -> dict | list | None:
-    """An evidence file. With a * in its name: the first one, by day and number, that is no rehearsal. None if there is none."""
+    """An evidence file. With a * in its name: the first one that counts, by day and number. None if there is none."""
     if "*" not in name:
         return json.loads((EVIDENCE / f"{name}.json").read_text(encoding="utf-8"))
-    start = name.partition("*")[0]
-    files = sorted(EVIDENCE.glob(f"{start}20*.json"), key=lambda f: (f.stem[len(start) :][:10], len(f.stem), f.stem))
-    return next((found for f in files if not (found := json.loads(f.read_text(encoding="utf-8"))).get("stand_in")), None)
+    return measured.first_result(name.partition("*")[0].removesuffix("-"), EVIDENCE.parent)
 
 
 def of(part: float, whole: int) -> str:
     return f"{part:,} of {whole:,}"
 
 
-def runs(found: dict, whole: int) -> list[str]:
-    """A spread from measuring.py: one value for each run."""
-    return [of(part, whole) for part in found["runs"]]
+def runs(found: dict, whole: int | list[int]) -> list[str]:
+    """A spread from measuring.py: one value for each run. whole is a list if cases without a reply were left out, so that not every run had the same number."""
+    return [of(part, n) for part, n in zip(found["runs"], whole if isinstance(whole, list) else [whole] * len(found["runs"]), strict=True)]
 
 
 # The five sets of public answers, together
@@ -256,6 +256,7 @@ ROWS = [
     *(Row(f"{field}_for_one_{kind}", "cost-*", f"each.{kind}.{field}", lambda d, kind=kind, field=field: (x := d["each"][kind]).get(field) and f"{x[field]['mean'] if field == 'requests' else x[field]:,}", how="uv run python scripts/measure_cost.py")
       for kind in ("reading", "repair") for field in ("requests", "all_tokens")),
     Row("loops_on_the_final_code", "loops-*", "ran_to_the_end, of of", lambda d: of(d["ran_to_the_end"], d["of"]), how="uv run python scripts/loops.py 3"),
+    Row("loops_on_the_final_code_without_an_error", "loops-*", "without_an_error, of of", lambda d: of(d["without_an_error"], d["of"]), how="uv run python scripts/loops.py 3"),
 ]  # fmt: skip
 
 

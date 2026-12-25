@@ -30,7 +30,7 @@ from putright.libraries import LIBRARIES
 from putright.store import how_many
 
 ROOT = Path(__file__).resolve().parents[1]
-RECORDING, TRACES = ROOT / "data" / "demo.db", ROOT / "data" / "demo-traces.jsonl"
+RECORDING, TRACES = measure_cost.RECORDING, measure_cost.TRACES
 ANSWERS = ROOT / "data" / "pages" / "docker-hub" / "past-answers.csv"
 ENDS = ("corrected", "taken back", "confirmed", "left to a person")
 TRIES, PAUSE = 6, 30.0  # how often work that stopped is taken up again, because the provider was down for a moment, and the seconds between

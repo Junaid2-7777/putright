@@ -59,6 +59,26 @@ def test_a_thousand_answers_are_all_read_and_a_share_of_them_is_put_right():
     assert found["share_that_needs_a_repair"] == 0.5
 
 
+def test_an_answer_that_is_repaired_after_every_change_is_one_answer():
+    """Counted as repairs for each reading, the forecast said that 138 of 100 answers need a repair."""
+    of = lambda number, name, answer: span(number, name, **{"session.id": answer})  # noqa: E731
+    traces = [of(1, "read a past answer", "a"), of(2, "read a past answer", "b"), *(of(n, "put right one answer", "a") for n in range(3, 8))]
+    assert measure_cost.measure(traces, PRICES)["of_1000_past_answers"]["share_that_needs_a_repair"] == 0.5
+
+
+def test_of_the_recording_the_share_is_for_one_change_and_the_result_names_its_recording(tmp_path, monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["measure_cost.py", "--out", str(tmp_path / "cost.json")])
+    measure_cost.main()
+    found = json.loads((tmp_path / "cost.json").read_text(encoding="utf-8"))
+    each = [n / found["answers_and_repairs"]["answers"] for n in found["answers_and_repairs"]["repaired"].values()]
+    assert each and max(each) <= 1 and found["of_1000_past_answers"]["share_that_needs_a_repair"] == pytest.approx(sum(each) / len(each), abs=0.001)
+    assert found["recording_file"] == measure_cost.digest(measure_cost.RECORDING)
+    monkeypatch.setattr(sys, "argv", ["measure_cost.py", str(tmp_path / "other.jsonl"), "--out", str(tmp_path / "other.json")])
+    (tmp_path / "other.jsonl").write_text("\n".join(json.dumps(s) for s in RUN), encoding="utf-8")
+    measure_cost.main()
+    assert "recording_file" not in json.loads((tmp_path / "other.json").read_text(encoding="utf-8"))  # so it can never stand for the recording
+
+
 def test_a_half_written_line_does_not_stop_it(tmp_path):
     file = tmp_path / "traces.jsonl"
     file.write_text("\n".join(json.dumps(s) for s in RUN) + '\n{"name": "ChatCom', encoding="utf-8")

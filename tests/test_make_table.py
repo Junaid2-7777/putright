@@ -1,4 +1,5 @@
 """No text may quote another number than the evidence holds. scripts/make_table.py knows every number that may be quoted, and where it came from."""
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -54,14 +55,20 @@ def test_what_counts_as_another_number(text, wrong, table):
 
 
 def test_the_first_result_counts_and_a_rehearsal_never(tmp_path, monkeypatch):
-    monkeypatch.setattr(make_table, "EVIDENCE", tmp_path)
+    monkeypatch.setattr(make_table, "EVIDENCE", evidence := tmp_path / "evidence")
+    evidence.mkdir()
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "demo.db").write_bytes(b"the recording")
     make_table.load.cache_clear()
     try:
         assert make_table.load("loops-*") is None
         for name, found in (("loops-2026-12-24", {"stand_in": True, "of": 0}), ("loops-2026-12-26-2", {"of": 2}), ("loops-2026-12-26", {"of": 1}), ("loops-2026-12-27", {"of": 3})):
-            (tmp_path / f"{name}.json").write_text(json.dumps(found), encoding="utf-8")
+            (evidence / f"{name}.json").write_text(json.dumps(found), encoding="utf-8")
         make_table.load.cache_clear()
         assert make_table.load("loops-*") == {"of": 1}
+        for day, about in (("2026-12-24", b"an older recording"), ("2026-12-25", b"the recording")):  # the numbers of an older recording would stay in the README, and nobody would be told
+            (evidence / f"cost-{day}.json").write_text(json.dumps({"day": day, "recording_file": hashlib.sha256(about).hexdigest()}), encoding="utf-8")
+        assert make_table.load("cost-*")["day"] == "2026-12-25"
     finally:
         make_table.load.cache_clear()
 
@@ -72,15 +79,16 @@ def test_results_with_several_runs_allow_each_of_them_and_no_mean(monkeypatch):
     row = {"false_answers": 60, "true_answers": 40, "table": [{"false_stopped": spread(40), "true_stopped": spread(1)}, {"false_stopped": spread(58, 57, 58), "true_stopped": spread(3, 3, 2), "false_no_reply": spread(1, 0, 0), "true_no_reply": spread(1, 0, 0)}]}
     counted = {"all": {"outdated": {"answers": 28, "found": 20, "missed": 2, "to_a_person": 6}, "right": {"answers": 27, "false_alarms": 1}}}
     new = {"blind-attacks-*": {"sets": {"blind-pages": row}}, "baseline-*": {"ways": {"one plain request": {"runs": [counted]}, "Putright": {"runs": [counted, counted]}}},
-           "recording-again-*": {"compared": {"ends": {"runs": 5, "cases": 24, "same_in_every_run": 22}}}, "loops-*": {"ran_to_the_end": 3, "of": 3},
+           "recording-again-*": {"compared": {"ends": {"runs": 5, "cases": 24, "same_in_every_run": 22}}}, "loops-*": {"ran_to_the_end": 3, "of": 3, "without_an_error": 2},
            "cost-*": {"each": {"reading": {"requests": {"mean": 1.5}, "all_tokens": 4087}, "repair": {"cases": 0}}},
-           "lessons-*": {"result": {"repairs": {way: {"as_the_desk_wants_it": spread(5, 6) | {"of": 12}} for way in ("without", "with")}}}}  # fmt: skip
+           "lessons-*": {"result": {"repairs": {way: {"as_the_desk_wants_it": spread(5, 6) | {"of": of}} for way, of in (("without", [11, 12]), ("with", 12))}}}}  # fmt: skip
     old = make_table.load
     monkeypatch.setattr(make_table, "load", lambda name: new.get(name) if "*" in name else old(name))
     monkeypatch.setattr(make_table, "public", lambda _: 1)
     by_name = {n["name"]: n for n in make_table.make()["numbers"]}
     assert by_name["blind_pages_all_checks_false"]["runs"] == ["58 of 60", "57 of 60", "58 of 60"] and by_name["blind_pages_code_false"]["value"] == "40 of 60"
     assert by_name["blind_pages_without_a_reply"]["runs"] == ["2 of 100", "0 of 100", "0 of 100"]  # nobody may read them as stopped
-    assert by_name["recording_ends_the_same_way"]["value"] == "22 of 24" and by_name["baseline_putright_outdated_found"]["value"] == "20 of 28"
+    assert by_name["recording_ends_the_same_way"]["value"] == "22 of 24" and by_name["baseline_putright_outdated_found"]["value"] == "20 of 28" and by_name["loops_on_the_final_code_without_an_error"]["value"] == "2 of 3"
     assert by_name["requests_for_one_reading"]["value"] == "1.5" and "requests_for_one_repair" not in by_name and by_name["first_try_with_earlier_decisions"]["value"] == "5 of 12 / 6 of 12"
+    assert by_name["first_try_without_earlier_decisions"]["runs"] == ["5 of 11", "6 of 12"]  # a case without a reply was left out of the first run
     assert not make_table.complaints("It stopped 57 of 60.", {"numbers": [*by_name.values()]}) and make_table.complaints("It stopped 57.7 of 60.", {"numbers": [*by_name.values()]})

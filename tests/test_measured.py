@@ -1,4 +1,5 @@
 """What the evidence page says about answers from pages. Each figure is held against the README, which was written from the same files by hand."""
+import hashlib
 import json
 import re
 
@@ -69,8 +70,14 @@ def test_a_later_measurement_is_read_from_its_first_run(monkeypatch, tmp_path):
     seen = measured._blind()
     assert seen["date"] == "2026-12-27" and seen["false"] == 60 and seen["table"][1] == {"who": ["plain code", "second model"], "stopped": [59, 60], "wrongly": [3, 3], "no_reply": [1, 0]}
     assert seen["through"] == [{"question": "How long?", "answer": "For ever.", "lines": ["One hour"], "in_runs": 1, "of_runs": 2}]
-    put("recording-again-2026-12-27", date="2026-12-27", compared={"ends": {"runs": 5, "cases": 24, "same_in_every_run": 21, "differ": {}}})
-    assert measured._again() == {"date": "2026-12-27", "runs": 5, "cases": 24, "same_in_every_run": 21}
+    (tmp_path / "data").mkdir()
+    again = lambda day, same, of: put(f"recording-again-{day}", date=day, recording_file=hashlib.sha256(of).hexdigest(), compared={"ends": {"runs": 5, "cases": 24, "same_in_every_run": same, "differ": {}}})  # noqa: E731
+    again("2026-12-26", 24, b"an older recording")
+    again("2026-12-27", 21, b"the recording")
+    again("2026-12-28", 23, b"the recording")
+    assert measured._again() is None  # there is no recording that they could be about
+    (tmp_path / "data" / "demo.db").write_bytes(b"the recording")
+    assert measured._again() == {"date": "2026-12-27", "runs": 5, "cases": 24, "same_in_every_run": 21}  # the first one about this recording
     way = lambda n: {"runs": [{"all": {"outdated": {"answers": 9, "found": n, "to_a_person": 0, "missed": 9 - n, "no_reply": 0}, "right": {"answers": 30, "false_alarms": 1}}}]}  # noqa: E731
     put("baseline-2026-12-27", date="2026-12-27", answers=44, ways={"nobody looks": way(0), "Putright": way(8)})
     put("baseline-letters-2026-12-27", date="2026-12-27")

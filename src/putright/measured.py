@@ -2,9 +2,11 @@
 Every number is read from evidence/ or counted there. Nothing is computed by a model."""
 from __future__ import annotations
 
+import hashlib
 import json
 from collections import Counter
 from datetime import date
+from pathlib import Path
 
 from .decide import TELL, decide
 from .settings import ROOT
@@ -34,11 +36,19 @@ def from_pages(steps: dict[str, list[dict]]) -> dict:
             "code": _held_back_code(), "blind": _blind(), "again": _again(), "baseline": _baseline()}  # fmt: skip
 
 
-def newest(name: str) -> dict | None:
-    """The first result of a measurement that is written to a new file each time, evidence/name-2026-12-26.json and so on. For a blind set only the first run counts."""
-    files = sorted((ROOT / "evidence").glob(f"{name}-20*.json"), key=lambda f: (f.stem.removeprefix(name)[:11], len(f.stem), f.stem))
-    found = [json.loads(f.read_text(encoding="utf-8")) for f in files]
-    return next((f for f in found if not f.get("stand_in")), None)
+OF_THE_RECORDING = ("recording-again", "cost")  # these say something about data/demo.db, so with a new recording they are out of date
+
+
+def first_result(name: str, root: Path | None = None) -> dict | None:
+    """The first result of a measurement that is written to a new file each time, evidence/name-2026-12-26.json and so on. The first counts, so that nobody can start it again until it looks better.
+    A rehearsal never counts, and a result about the recording only while that recording is the one in data/."""
+    root = root or ROOT
+    files = sorted((root / "evidence").glob(f"{name}-20*.json"), key=lambda f: (f.stem.removeprefix(name)[:11], len(f.stem), f.stem))
+    found = [f for file in files if not (f := json.loads(file.read_text(encoding="utf-8"))).get("stand_in")]
+    if found and name in OF_THE_RECORDING:
+        recording = root / "data" / "demo.db"
+        found = [f for f in found if recording.exists() and f.get("recording_file") == hashlib.sha256(recording.read_bytes()).hexdigest()]
+    return found[0] if found else None
 
 
 def _fooled() -> dict:
@@ -55,7 +65,7 @@ def _fooled() -> dict:
 
 def _blind() -> dict | None:
     """Answers about pages that no rule was made with, once the measurement exists (scripts/measure_attacks.py). A model does not always say the same, so each count is one per run."""
-    found = newest("blind-attacks")
+    found = first_result("blind-attacks")
     row = (found or {}).get("sets", {}).get("blind-pages")
     if not row or not row["first_run"] or not any("second model" in r["checks"] for r in row["table"]):  # plain code alone would be half a result
         return None
@@ -68,13 +78,13 @@ def _blind() -> dict | None:
 
 def _again() -> dict | None:
     """How many answers of the recording end the same way when all of it is done again (scripts/measure_recording.py)."""
-    found = newest("recording-again")
+    found = first_result("recording-again")
     return {"date": found["date"], **{k: found["compared"]["ends"][k] for k in ("runs", "cases", "same_in_every_run")}} if found else None
 
 
 def _baseline() -> dict | None:
     """The same past answers without Putright (scripts/measure_baseline.py). The first run of each way."""
-    if not (found := newest("baseline")):
+    if not (found := first_result("baseline")):
         return None
     ways = [{"who": who, **{k: way["runs"][0]["all"][part][k] for part, k in (("outdated", "found"), ("outdated", "to_a_person"), ("outdated", "missed"), ("outdated", "no_reply"), ("right", "false_alarms"))}} for who, way in found["ways"].items()]
     first = next(iter(found["ways"].values()))["runs"][0]["all"]
