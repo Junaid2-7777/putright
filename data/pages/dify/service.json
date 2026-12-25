@@ -1,0 +1,13 @@
+{
+ "name": "Dify settings and limits",
+ "example": "How long may a workflow run before it is stopped?",
+ "sources": {"settings.md": "https://docs.dify.ai/en/self-host/deploy/configuration/environments.md", "code.md": "https://docs.dify.ai/en/self-host/use-dify/nodes/code.md", "uploads.md": "https://docs.dify.ai/en/self-host/use-dify/knowledge/create-knowledge/import-text-data/readme.md", "features.md": "https://docs.dify.ai/en/self-host/use-dify/build/additional-features.md"},
+ "contact": "A person can help at https://github.com/langgenius/dify/discussions",
+ "words": {
+  "brand": ["Dify"],
+  "plans": [],
+  "paid": [],
+  "free": "",
+  "counted": {"file": "files?", "image": "images?", "attachment": "attachments?", "character": "characters?|chars?", "token": "tokens?", "byte": "bytes?", "worker": "workers?", "process": "process(?:es)?", "thread": "threads?", "connection": "connections?", "request": "requests?", "task": "tasks?", "retry": "retr(?:y|ies)", "node": "nodes?", "step": "steps?", "iteration": "iterations?", "branch": "branch(?:es)?", "element": "elements?|items?", "level": "levels?", "decimal place": "decimal places?", "segment": "segments?", "chunk": "chunks?", "message": "messages?", "record": "records?", "backup": "backups?", "replica": "replicas?"}
+ }
+}
