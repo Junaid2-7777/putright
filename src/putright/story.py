@@ -285,7 +285,7 @@ def _pair(repair: dict, run: Run, pages: Pages) -> list[dict]:
             continue
         if others := rival(draft["answer"], [str(every[i]) for i in named], [str(s) for s in every], repair["question"], pages.names, [s.page for s in every]):
             mine = max(named, key=lambda i: len(set(re.findall(r"\w+", every[i].text)) & set(re.findall(r"\w+", every[others[0]].text))))
-            return [{"page": s.page, "under": s.under, "text": s.text} for s in (every[mine], every[others[0]])]
+            return [s.line() for s in (every[mine], every[others[0]])]
     return []
 
 

@@ -286,7 +286,7 @@ class Shared:
             return []
         if (key := (question, version)) not in self.nearby:
             every = (pages := self.lab(version)).statements()
-            self.nearby[key] = [{"page": every[i].page, "under": every[i].under, "text": every[i].text} for i in closest(pages, question, 3)]
+            self.nearby[key] = [every[i].line() for i in closest(pages, question, 3)]
         return self.nearby[key]
 
     @staticmethod

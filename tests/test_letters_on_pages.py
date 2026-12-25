@@ -6,9 +6,14 @@ import re
 import pytest
 from test_desk_page import do, key, line
 from test_handover import asked, desk, folder, given, load, quiet  # noqa: F401
+from test_jumps import N, two
+from test_owed import SILENT, taken  # noqa: F401
 from test_page_texts import all_replies, on_the_desk, pytestmark, read  # noqa: F401
 
+from putright import story
+from putright.jumps import between
 from putright.letters import APPROVED
+from putright.pages import Pages
 
 TOLD = 'On 6 January 2026 I told you: "The Free plan allows 10 exports per day." That is out of date, and I am sorry.'
 ANSWER = "The Free plan allows 5 exports per day."
@@ -81,6 +86,26 @@ def test_a_row_of_a_table_is_called_one(waiting):
     for quote in ("From a table: ", "Prices, from a table: "):  # as a letter says it
         replies[f"/api/answer/{last}"]["repairs"][-1]["message"] = letter(TOLD, ANSWER, QUOTE.replace("Prices: ", quote), LOOK, APPROVED, CONTACT)
         assert "The line that decides it: from a table on the page, The Free plan allows 5 exports per day." in show(), "and it is said once"
+
+
+TABLE = "| Plan | Pulls per hour |\n| --- | --- |\n| Pro | {} |"
+
+
+def test_the_program_says_of_every_line_it_shows_whether_it_was_a_row(tmp_path, taken):  # noqa: F811
+    """Beside the letters: a figure that jumped, two lines that disagree, and the lines closest to a question that is still open."""
+    old, new = two(tmp_path, TABLE.format(200), TABLE.format(20))
+    assert [x["line"].get("row") for x in between(old, new)] == [True]
+    (both := tmp_path / "both" / "2026-06-01").mkdir(parents=True)
+    (both / "limits.md").write_text("# Limits\n\n" + TABLE.format(20), encoding="utf-8")
+    (both / "prices.md").write_text("# Prices\n\nThe Pro plan allows 90 pulls per hour.\n", encoding="utf-8")
+    pages = Pages("x", both.parent, "2026.6.1", N)
+    row, text = sorted(pages.statements(), key=lambda s: not s.row)
+    run = type("Run", (), {"drafts": lambda self: [{"answer": text.text, "because": [pages.statements().index(text)]}]})()
+    assert story._pair({"question": "How many pulls does Pro allow?"}, run, pages) == [text.line(), row.line()] and row.line()["row"] and "row" not in text.line()
+    client = taken(then=(("2026-06-02", SILENT.replace("Ask us", "| Plan | Exports a day |\n| --- | --- |\n| Pro | 50 |\n\nAsk us")),))
+    (owed,) = client.get("/api/desk").json()["owed"]
+    assert {x["text"]: x.get("row", False) for x in owed["nearby"]}["Plan: Pro. Exports a day: 50."]
+    assert "From a table on the page: “Plan: Pro. Exports a day: 50.”" in line(on_the_desk(client, key(client))["panel"])
 
 
 def test_the_marks_rest_on_every_line_and_not_on_those_of_the_letter(waiting):
