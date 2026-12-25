@@ -118,7 +118,7 @@ def test_the_setup_says_which_key_is_missing(monkeypatch):
 
 def test_the_setup_sends_the_file_as_it_stands_and_both_checks_read_the_same_lines(monkeypatch, capsys):
     """The platform is a stand-in here. The addresses are those that the version before this one used in the real one."""
-    sent, real = [], httpx.Client
+    sent, real, there = [], httpx.Client, ["Every answer against its page"]
 
     def reply(request):
         path, given = request.url.path, json.loads(request.content or b"{}")
@@ -128,7 +128,7 @@ def test_the_setup_sends_the_file_as_it_stands_and_both_checks_read_the_same_lin
         if path.endswith("eval-templates/list/"):
             return httpx.Response(200, json={"result": {"items": [{"id": "t-theirs", "name": "groundedness"}] if given["search"] == "groundedness" else []}})
         if path.endswith("list_eval_tasks/"):
-            return httpx.Response(200, json={"result": {"table": [{"name": "Every answer against its page"}]}})
+            return httpx.Response(200, json={"result": {"table": [{"name": name} for name in there]}})
         if request.method == "GET":
             return httpx.Response(200, json={"results": []})
         return httpx.Response(200, json={"result": {"id": f"made-{len(sent)}"}})
@@ -144,3 +144,11 @@ def test_the_setup_sends_the_file_as_it_stands_and_both_checks_read_the_same_lin
     assert [c["name"] for c in checks] == ["amounts with unit, period and plan", "groundedness"] and all(c["mapping"]["context"] == "putright.context" for c in checks)
     assert made["eval-task"]["run_type"] == "continuous" and len(made["eval-task"]["evals"]) == 2
     assert "Delete both in the dashboard" in capsys.readouterr().out, "the check it replaces is still there"
+    monkeypatch.setattr(sys, "argv", ["future_agi_setup.py", "--past"])
+    for made_then in (["continuous", "historical"], []):  # started twice, it uses the free evaluations once
+        sent.clear()
+        setup.main()
+        tasks = [given for method, path, given in sent if (method, path) == ("POST", "/tracer/eval-task/")]
+        assert [t["run_type"] for t in tasks] == made_then
+        there += [t["name"] for t in tasks]
+    assert "is there already" in capsys.readouterr().out

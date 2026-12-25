@@ -91,8 +91,10 @@ def main() -> None:
         print(f'The evaluation "{EARLIER[0]}" and the task "{EARLIER[1]}" are of an earlier version. Delete both in the dashboard, or every answer is scored twice.')
     if (name := "Every answer: amounts and groundedness") not in tasks:
         print("task for new spans:", call("POST", "/tracer/eval-task/", json=common | {"name": name, "run_type": "continuous"})["result"]["id"])
-    if "--past" in sys.argv:
-        print("task for past spans:", call("POST", "/tracer/eval-task/", json=common | {"name": f"{name}, past spans", "run_type": "historical", "spans_limit": 100, "filters": common["filters"] | {"date_range": days}})["result"]["id"])
+    if "--past" in sys.argv and (past := f"{name}, past spans") in tasks:
+        print(f'The task "{past}" is there already, and a second one would use the free evaluations twice. To run it again, delete it in the dashboard first.')
+    elif "--past" in sys.argv:
+        print("task for past spans:", call("POST", "/tracer/eval-task/", json=common | {"name": past, "run_type": "historical", "spans_limit": 100, "filters": common["filters"] | {"date_range": days}})["result"]["id"])
     print(f"project {project}: {len(configs)} evaluations in place")
 
 
