@@ -309,14 +309,44 @@ def test_the_closing_sentence_is_short(closing):
 
 
 @pytest.mark.parametrize(("old", "now", "quoted"), [
-    ("Yes. On Pro, storage is capped at 5 GB. These limits start on March 1, 2025.", "Yes. Pro has no cap.", "Yes. On Pro, storage is capped at 5 GB. …"),
+    ("Yes. On Pro, storage is capped at 5 GB. These limits start on March 1, 2025.", "Yes. Pro has no cap.", "Yes. On Pro, storage is capped at 5 GB. These limits start on March 1, 2025."),
     ("Pro includes 5 seats. It costs $9.", "Pro includes 5 seats. It costs $12.", "… It costs $9."),
     ("Pro includes 5 seats. The limits start on March 1, 2025.", "Pro includes 5 seats. The limits start on April 1, 2025.", "… The limits start on March 1, 2025."),
     ("Seats are free. Guests are free.", "Seats are free. Guests are not.", "Seats are free. Guests are free."),
+    ("Pro has unlimited builds. Storage is 5 GB.", "Pro includes 200 builds. Storage is 5 GB.", "Pro has unlimited builds. …"),
+    ("Pro allows 100 builds per hour. Storage is 5 GB.", "Pro allows 100 builds per 6 hours. Storage is 5 GB.", "Pro allows 100 builds per hour. …"),
 ])  # fmt: skip
 def test_of_the_old_answer_the_letter_quotes_what_changed(old, now, quoted):
     text = letters.corrected(written(now, "", [{"page": "p", "under": "", "text": now}]), WAS, *DAYS, old=old)
     assert letters.TOLD.search(text)[1] == quoted
+
+
+@pytest.mark.parametrize(("old", "gone", "page", "now", "quoted"), [
+    # the new answer speaks of what changed, and the rest of the old one still stands on the page
+    ("Pro has unlimited pulls. Storage on Pro is 5 GB.", "Pro has unlimited pulls.", "Pro includes 25,000 pulls per month.\n\nStorage on Pro is 5 GB.", "Pro includes 25,000 pulls per month.", "Pro has unlimited pulls. …"),
+    ("Pro allows 100 pulls per hour. Storage on Pro is 5 GB.", "Pro allows 100 pulls per hour.", "Pro allows 100 pulls per 6 hours.\n\nStorage on Pro is 5 GB.", "Pro allows 100 pulls per 6 hours.", "Pro allows 100 pulls per hour. …"),
+    ("Pro costs $9 per month. It includes 25,000 pulls per month.", "Pro costs $9 per month.", "Pro costs $11 per month.\n\nPro includes 25,000 pulls per month.", "Pro costs $11 per month.", "Pro costs $9 per month. …"),
+    ("Refunds are given on request. Pro costs $9 per month.", "Refunds are given on request.", "Refunds are never given.\n\nPro costs $9 per month.", "Refunds are never given.", "Refunds are given on request. …"),
+    # the same figure stands there for another plan, or for another thing
+    ("Pro costs $9 per month. It includes 25,000 pulls per month.", "Pro includes 25,000 pulls per month.", "Pro costs $9 per month.\n\nPro has unlimited pulls.\n\nTeam includes 25,000 pulls per month.", "Pro has unlimited pulls.", "… It includes 25,000 pulls per month."),
+    ("Pro costs $9 per month. Storage on Pro is 5 GB.", "Storage on Pro is 5 GB.", "Pro costs $9 per month.\n\nOn Pro an image may have 5 GB.\n\nStorage on Pro is 8 GB.", "Storage on Pro is 8 GB.", "… Storage on Pro is 5 GB."),
+    # a long answer, whose sentence without a figure is the one that changed
+    ("On Pro, the refund goes to the card that you paid with, and our team sends it on the day that you ask. A build may run for up to 30 minutes if it is started by hand. A build may run for up to 15 minutes if it is started by a schedule.",
+     "On Pro, the refund goes to the card that you paid with, and our team sends it on the day that you ask. A build may run for up to 30 minutes if it is started by hand. A build may run for up to 15 minutes if it is started by a schedule.",
+     "On Pro, the refund goes to your balance. A build may run for up to 30 minutes if it is started by hand. A build may run for up to 15 minutes if it is started by a schedule.", "On Pro, the refund goes to your balance.",
+     "On Pro, the refund goes to the card that you paid with, and our team sends it on the day that you ask. …"),
+    # a sentence that leans on the one that changed, and a day that changed as well
+    ("Pro includes 25,000 pulls per month. Anything above that is charged at an on-demand rate.", "Pro includes 25,000 pulls per month.", "Pro has unlimited pulls.", "Pro has unlimited pulls.", "Pro includes 25,000 pulls per month. Anything above that is charged at an on-demand rate."),
+    ("Storage on Pro is 5 GB. This starts on March 1, 2025.", "Storage on Pro is 5 GB.", "Storage on Pro is 8 GB.\n\nThe limits start on April 1, 2025.", "Storage on Pro is 8 GB.", "Storage on Pro is 5 GB. This starts on March 1, 2025."),
+])  # fmt: skip
+def test_a_letter_calls_no_sentence_out_of_date_that_still_stands(tmp_path, old, gone, page, now, quoted):
+    """The letter quoted "… Storage on Pro is 5 GB." as out of date, because the new answer did not repeat it, and left out the sentence that had changed."""
+    (tmp_path / "2025-06-01").mkdir()
+    (tmp_path / "2025-06-01" / "limits.md").write_text(f"# Limits\n\n{page}\n", encoding="utf-8")
+    here = Pages("x", tmp_path, "2025.6.1", replace(HERE.names, plans=("Personal", "Pro", "Team"), paid=("Pro", "Team")))
+    lines = [s.line() for s in here.statements() if s.text.startswith(now)]
+    text = letters.corrected(written(now, "", lines), [{"page": "Limits", "under": "", "text": gone}], *DAYS, old=old, pages=here, question="What does Pro include?")
+    assert lines and letters.TOLD.search(text)[1] == quoted
 
 
 @pytest.mark.parametrize(("note", "stays"), [
@@ -333,14 +363,18 @@ def test_the_note_on_what_changed_stays_if_it_says_more(note, stays):
 def test_a_figure_that_is_gone_is_named_as_gone():
     """The answer speaks of the number of repositories, and the person was told a size."""
     lines = [{"page": "Plans", "under": "", "text": "Docker Pro has unlimited private repositories."}]
-    say = lambda answer: letters.corrected(written(answer, "The page said 5 GB for private storage. It no longer gives that figure.", lines), WAS, *DAYS, old="On Docker Pro you get private repositories with up to 5 GB of storage.", pages=HERE)  # noqa: E731
+    was = [{"page": "Plans", "under": "", "text": "Docker Pro has private repositories with up to 5 GB of storage."}]
+    say = lambda answer: letters.corrected(written(answer, "The page said 5 GB for private storage. It no longer gives that figure.", lines), was, *DAYS, old="On Docker Pro you get private repositories with up to 5 GB of storage.", pages=HERE)  # noqa: E731
     assert "What changed: The page said 5 GB for private storage. It no longer gives that figure." in say("Docker Pro has unlimited private repositories.")
     assert "What changed" not in say("Docker Pro has unlimited private repositories. The page no longer states a size for them."), "the answer says it itself"
     said = written("Docker Pro has unlimited private repositories.", "", lines)
-    for note in ("", "Private repositories are unlimited now."):
+    for note in ("", "Private repositories are unlimited now.", "The page no longer speaks of add-ons."):
         said.result.changed = note
-        text = letters.corrected(said, WAS, *DAYS, old="On Docker Pro you get private repositories with up to 5 GB of storage.", pages=HERE)
+        text = letters.corrected(said, was, *DAYS, old="On Docker Pro you get private repositories with up to 5 GB of storage.", pages=HERE)
         assert "What changed: " in text and "The page no longer gives 5 GB." in text and letters.answer_in(text) == said.result.answer, "a model wrote the note, and did not say it"
+        text = letters.corrected(said, was, *DAYS, old="On Docker Pro you get private repositories with up to 5 GB of storage. The first setup is 10 minutes long.", pages=HERE)
+        assert "no longer gives 5 GB." in text and "10 minutes." not in text.partition('" ')[2], "no page ever gave these minutes, so none has dropped them"
+    assert "no longer gives 5 GB." in letters.corrected(written("Docker Pro has unlimited private repositories, and is no longer in beta.", "", lines), was, *DAYS, old="On Docker Pro you get private repositories with up to 5 GB of storage.", pages=HERE)
 
 
 def test_a_cut_never_takes_a_condition_away():
@@ -352,6 +386,58 @@ def test_a_cut_never_takes_a_condition_away():
     assert letters.excerpt(line | {"text": leans}, said)["text"] == f"{said} This is only so for teams that pay by the year. …"
     many = "Pro includes 200 builds per month for each workspace that belongs to the account of the person who pays, and our team in Berlin is proud of how quickly all of them run on the machines there, but only if the workspace is not archived; archived ones have none."
     assert letters._tighter(line | {"text": many}, said)["text"] == many.replace("and our team in Berlin is proud of how quickly all of them run on the machines there,", "…").replace(" archived ones have none.", " …")
+
+
+@pytest.mark.parametrize(("starts", "gives"), [
+    ("Starting April 1, 2025, Team members get all their pulls for free.", "Pro accounts have 100 pulls per hour, and this has been so since we began."),
+    ("Starting April 1, 2025, Team members get all their pulls for free.", "Pro accounts still have 100 pulls per hour."),
+    ("Starting April 1, 2025, existing customers move to the new prices.", "Pro accounts have 100 pulls per hour."),
+])  # fmt: skip
+def test_a_day_is_not_pulled_in_front_of_a_figure_that_did_not_begin_then(starts, gives):
+    """ "Starting April 1, 2025, … Pro accounts still have 100 pulls per hour." reads as if the page said that they get them from April on."""
+    line = {"page": "", "under": "", "text": f"{starts} {gives}"}
+    assert letters._tighter(line, "From April 1, 2025, Pro accounts have 100 pulls per hour.")["text"] == line["text"]
+
+
+@pytest.mark.parametrize("limits", ["but customers who signed up before March keep the old quota of the plan they had at that time.", "and older accounts must ask our support team first."])
+def test_a_cut_keeps_what_the_page_says_for_other_customers(limits):
+    """Whoever gets the letter may be one of them."""
+    said = "Pro includes 100 GB of storage."
+    line = {"page": "", "under": "", "text": f"Pro includes 100 GB of storage for each of the workspaces that belong to the account of the person who pays the bill, and our team in Berlin is proud of that, {limits}"}
+    assert letters._tighter(line, said)["text"] == line["text"].replace("and our team in Berlin is proud of that,", "…")
+
+
+@pytest.mark.parametrize("limits", ["Customers from before March 2024 keep their old quota.", "It requires a yearly plan.", "This is subject to fair use."])
+def test_a_sentence_that_limits_the_one_before_it_stays(limits):
+    said = "Pro includes 100 GB of storage."
+    line = {"page": "", "under": "", "text": f"{said} {limits} We are happy to help you with this, and with all other questions."}
+    assert letters.excerpt(line, said)["text"] == f"{said} {limits} …"
+
+
+def test_the_line_with_the_condition_of_the_answer_stays():
+    lines = [{"page": "Plans", "under": "", "text": "Docker Pro includes 25,000 pulls per month."}, {"page": "Plans", "under": "", "text": "The included pulls are only for accounts that pay by the year."}]
+    say = lambda more: letters.corrected(written(f"Docker Pro includes 25,000 pulls per month{more}", "", lines), WAS, *DAYS, old="Docker Pro includes 10,000 pulls per month.", pages=HERE)  # noqa: E731
+    assert "only for accounts that pay by the year" in say(", only if you pay by the year.") and "pay by the year" not in say(".")
+
+
+def test_the_link_belongs_to_the_line_that_decides(tmp_path):
+    """The page of the first line has no address in service.json, and the letter then gave the address of the second one, which says nothing about it."""
+    (tmp_path / "2025-06-01").mkdir()
+    for name, text in {"storage": "Pro has 5 GB of storage.", "usage": "Pro has 7 seats.", "all": "Pro has 5 GB of storage.", "both": "Pro has 5 GB of storage.\n\nPro has 9 builds.", "builds": "Pro has 9 builds."}.items():
+        (tmp_path / "2025-06-01" / f"{name}.md").write_text(f"# {name.title()}\n\n{text}\n", encoding="utf-8")
+    sources = {f"{name}.md": f"https://a.example/{name}/" for name in ("usage", "all", "both")}
+    (tmp_path / "service.json").write_text(json.dumps({"name": "x", "sources": sources}), encoding="utf-8")
+    there = Pages("x", tmp_path, "2025.6.1", Names(plans=("Pro",)), where=tuple(sources.values()))
+    storage, seats, builds = (next(s.line() for s in there.statements() if s.page == page) for page in ("Storage", "Usage", "Builds"))
+    assert letters._look([storage, seats], there) == [f"{letters.LOOK}https://a.example/all/"] and letters._look([seats, storage], there) == [f"{letters.LOOK}https://a.example/usage/"]
+    assert letters._look([storage, builds], there) == [f"{letters.LOOK}https://a.example/both/"], "of two pages with the first line, the one that holds the second as well"
+
+
+def test_a_letter_that_takes_a_part_back_says_which_line_still_holds_and_which_is_the_rule_now():
+    still, about = [{"page": "Plans", "under": "", "text": "Docker Pro has 3 projects."}], [{"page": "Plans", "under": "", "text": "Storage is subject to fair use."}]
+    say = lambda **more: letters.withdrawn("Docker Pro has 3 projects with up to 5 GB each.", [{"page": "Plans", "under": "", "text": "Docker Pro has 3 projects with up to 5 GB each."}], *DAYS, then="21 January 2025", pages=HERE, lost=["5 GB"], **more)  # noqa: E731
+    assert "The pages still say this:\n\n> Docker Pro has 3 projects.\n\nWhat they say about it now:\n\n> Storage is subject to fair use.\n\n" in say(still=still, about=about)
+    assert "about it now" not in say(still=still) and "still say" not in say(about=about) and "about it now" not in say(still=[*still, still[0] | {"text": "Docker Pro has 4 seats."}], about=about)
 
 
 def test_the_link_leads_to_a_page_that_holds_the_line(tmp_path):

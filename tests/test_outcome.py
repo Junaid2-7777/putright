@@ -5,7 +5,14 @@ import pytest
 from test_facts import YES, script
 
 from putright import facts
-from putright.fact_gate import Names, gone_amounts, nothing_instead, replaced_by, without_another
+from putright.fact_gate import (
+    Names,
+    gone_amounts,
+    nothing_instead,
+    on_the_matter,
+    replaced_by,
+    without_another,
+)
 from putright.letters import answer_in
 from putright.pages import Pages
 
@@ -182,9 +189,20 @@ def test_a_size_that_is_gone_ends_the_same_way_whatever_else_the_page_gives(monk
     ("Docker Team gives you 50 GB of private storage.", "Docker Team has 20 GB of private storage.", False),
     ("Docker Team gives you 50 GB of private storage.", "Docker Team has unlimited private repositories, and storage costs $1 per GB.", False),
     ("Docker Personal gives you 1 private repository of up to 2 GB.", "Docker Personal includes up to 1 private repository.", True),
+    # the same thing under another name, or in another measure. To take these back would tell the person that the page says nothing
+    ("Docker Team includes 1 TB of bandwidth.", "Traffic on Docker Team is unlimited.", False),
+    ("Docker Team includes 500 build minutes.", "Docker Team includes 100 credits.", False),
+    ("Docker Team includes 10,000 emails per month.", "Docker Team has unlimited sends and 500 contacts.", False),
+    ("Docker Team gives you 7 days of log retention.", "Logs on Docker Team are kept until you delete them.", False),
 ])  # fmt: skip
 def test_a_figure_for_another_thing_takes_nobodys_place(old, new, back):
     assert nothing_instead(old, new, [new], "How much private storage do I get?", N, [old]) is back
+
+
+def test_what_the_page_says_about_a_size_that_is_gone_holds_no_other_size():
+    """The letter says "I found no other figure for it on them", and "10 GB for each file" stood right below that."""
+    old, rule = "Docker Team gives you 50 GB of private storage.", "Heavy use of storage can lead to extra charges."
+    assert on_the_matter(old, ["Storage is limited to 10 GB for each file.", rule], N) == [(1, rule)] and on_the_matter(old, ["Storage is limited to 10 GB for each file."], N) == []
 
 
 def test_a_repair_that_answers_the_question_may_leave_the_size_out():

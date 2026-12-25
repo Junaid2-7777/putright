@@ -10,7 +10,18 @@ from datetime import date
 from itertools import combinations, product
 from typing import TYPE_CHECKING
 
-from .fact_gate import DATE, LEFT_OUT, dates, has_amount, loose, numbers, rates, without_another, wording
+from .fact_gate import (
+    DATE,
+    LEFT_OUT,
+    dates,
+    has_amount,
+    loose,
+    numbers,
+    outdated,
+    rates,
+    without_another,
+    wording,
+)
 from .pages import Pages, Statement, addresses
 from .steered import baits
 
@@ -135,7 +146,12 @@ def deciding(answer: str, lines: list[dict], question: str = "", pages: Pages | 
 
 
 HEDGED = re.compile(r"\b(?:if|only|unless|except\w*|until|without|not)\b", re.I)
-LIMITS = re.compile(rf"{HEDGED.pattern}|\b(?:when|while|per|for|no|never|provided|as long as|up to|at most|at least)\b", re.I)  # a clause with one of these may limit the one beside it
+IF = re.compile(r"\b(?:if|only|unless|except\w*|until|without)\b", re.I)
+WHOSE = r"\b(?:requires?|required|must|subject to|exclud\w*|before|after)\b|\b(?:existing|earlier|older|old|legacy|current|new) (?:\w+ )?(?:customers?|accounts?|users?|subscribers?|subscriptions?|teams?|workspaces?|plans?)\b"  # for whom or from when something holds
+LIMITS = re.compile(rf"{HEDGED.pattern}|{WHOSE}|\b(?:but|when|while|per|for|no|never|provided|as long as|up to|at most|at least)\b", re.I)  # a clause with one of these may limit the one beside it
+LEANS = re.compile(rf"{HEDGED.pattern}|{WHOSE}", re.I)  # and so may a sentence that begins with "It" or "This"
+OLD_TERMS = re.compile(r"\b(?:existing|earlier|older|legacy) (?:customers?|accounts?|users?|subscribers?)\b|\b(?:customers?|accounts?|users?|subscribers?) (?:\w+ ){0,4}before\b|\bkeeps? (?:the|their|your) (?:old|earlier|current|existing)\b", re.I)  # the reader may be one of them
+NOT_FROM_THAT_DAY = re.compile(r"\b(?:already|always|since|still|today|currently|unchanged|(?:remain|stay|continue)s?)\b", re.I)  # "Pro still has 100 pulls": right behind the day of another sentence that would read as if it began then
 NO_NAME_OF_ITS_OWN = _words("number total maximum limit rate allowed included")  # "Number of private repositories: Unlimited" is about private repositories
 DAY_FIRST = re.compile(rf"(?:Starting|Beginning|Effective|From|Since|As of|On|Until)(?: on)? (?:{DATE.pattern}),? ", re.I)
 
@@ -158,7 +174,7 @@ def excerpt(line: dict, answer: str) -> dict:
 
     kept = []
     for i, cell in enumerate(cells):
-        leans = i - 1 in kept and re.match(r"(?:This|That|These|Those|It|They|Both)\b", cell) and HEDGED.search(cell)  # "This applies only to ..." limits the sentence before it
+        leans = i - 1 in kept and (re.match(r"(?:This|That|These|Those|It|They|Both)\b", cell) and LEANS.search(cell) or not row and OLD_TERMS.search(cell))  # "This applies only to ..." limits the sentence before it
         kept += [i] if row and i == 0 or speaks_of(i) or leans else []
     return line | {"text": _joined(cells, kept)} if kept and (not row or len(kept) > 1) else line
 
@@ -168,8 +184,8 @@ def _tighter(line: dict, answer: str) -> dict:
     cells, words, days = re.split(r"(?<=[.;…]) (?=[A-Z…])", line["text"]), _words(answer), set(dates(answer))
     for i, cell in enumerate(cells):
         begins = DAY_FIRST.match(cell)
-        if len(cells) > 1 and begins and set(dates(cell)) & days and not (_given(cell) - _given(begins[0])) & _given(answer) - {"unlimited"} and not HEDGED.search(cell[begins.end() :]):
-            if any(_given(answer) & _given(x) - set(dates(answer)) - {"unlimited"} for j, x in enumerate(cells) if j != i):  # another one gives the figure
+        if len(cells) > 1 and begins and set(dates(cell)) & days and not (_given(cell) - _given(begins[0])) & _given(answer) - {"unlimited"} and not LEANS.search(cell[begins.end() :]):
+            if any(_given(answer) & _given(x) - set(dates(answer)) - {"unlimited"} and not NOT_FROM_THAT_DAY.search(x) for j, x in enumerate(cells) if j != i):  # another one gives the figure
                 cells[i] = f"{begins[0].strip()} …"
         elif len(cell.split()) > MOST_OF_A_LINE:
             clauses = re.split(r"(?<=[;,]) (?=(?:and|but|while|which|so|or) )|(?<=;) ", cell)
@@ -196,9 +212,8 @@ def _shown(said: str, lines: list[dict], question: str, pages: Pages | None) -> 
     forms = {i: _forms(lines[i], said) for i in best}
     chosen = next(({i: x} for i in best for x in forms[i] if bears([x])), None)  # the nearest line, and not the shortest one
     if chosen is None or _size([*chosen.values()]) > MOST_OF_A_LINE:
-        pairs = ({i: x, j: y} for i, j in combinations(best[:6], 2) for x, y in product(forms[i], forms[j]))
-        pairs = [p for p in pairs if (chosen is None or _size([*p.values()]) < _size([*chosen.values()])) and bears([p[i] for i in sorted(p)])]
-        chosen = min(pairs, key=lambda p: _size([*p.values()]), default=chosen)
+        pairs = sorted(({i: x, j: y} for i, j in combinations(best[:6], 2) for x, y in product(forms[i], forms[j])), key=lambda p: _size([*p.values()]))
+        chosen = next((p for p in pairs if (chosen is None or _size([*p.values()]) < _size([*chosen.values()])) and bears([p[i] for i in sorted(p)])), chosen)  # the shortest is tried first, because the gate takes its time
     if chosen is None:  # more than two would be needed. What is cut may then hold nothing that the words give
         whole = lambda i: next(x for x in forms[i] if _given(said) & _given(lines[i]["text"]) <= _given(x["text"]))  # noqa: E731
         chosen = {i: whole(i) for i in best[:2]}
@@ -214,6 +229,8 @@ def _one(said: str, shown: list[tuple[dict, str]], leave: set = frozenset()) -> 
     """Of two lines the one that decides, if it gives all figures and days of the answer. The other one was there for a word such as "throttling". leave: what may go without a line."""
     needs = _given(said) - leave
     for i in _nearest(said, [line for line, _ in shown]):
+        if IF.search(said) and any(IF.search(text) for j, (_, text) in enumerate(shown) if j != i) and not IF.search(shown[i][1]):
+            continue  # the other line holds the condition that the answer names
         if fits := [x["text"] for x in _forms(shown[i][0], said) if needs <= _given(x["text"]) and _size([x]) <= sum(len(text.split()) for _, text in shown)]:
             return [(shown[i][0], fits[0])]
     return shown
@@ -260,10 +277,9 @@ def _look(lines: list[dict], pages: Pages | None, most: int = 1) -> list[str]:
     if not pages:
         return []
     known = addresses(pages.folder, pages.version) if (pages.folder / "service.json").is_file() else {}
-    where = list(dict.fromkeys(known[x["page"]] for x in lines if x["page"] in known))[:most]
-    if not where and known:  # service.json does not say where that page is. Another one may hold the same
-        same = [_with_the_same(x, pages) for x in lines]
-        where = [known[page] for page in sorted(known, key=lambda page: -sum(page in x for x in same)) if any(page in x for x in same)][:1]
+    on = [[x["page"]] if x["page"] in known else [p for p in _with_the_same(x, pages) if p in known] if known else [] for x in lines]  # service.json may not say where the page of a line is. Another one may hold the same
+    there = [max(those, key=lambda page: sum(page in x for x in on)) for those in on if those]  # if several do, the one with the other line as well
+    where = list(dict.fromkeys(known[page] for page in there))[:most]
     return [f"{LOOK}{' and '.join(where or pages.where)}"] if where or pages.where else []
 
 
@@ -301,44 +317,45 @@ def told(answer: str, lines: list[dict], on: str, part: str = "", checked: str =
     return "\n\n".join([answer, *_page(shown, on, pages), *still_open(left, pages), *_look([line for line, _ in shown], pages, 2), checked, *ask(pages)])
 
 
-def _then(answered: str, old: str, part: str, earlier: str, lines: list[dict], pages: Pages | None, now: str = "") -> str:
+def _then(answered: str, old: str, part: str, earlier: str, lines: list[dict], pages: Pages | None, now: str = "", question: str = "") -> str:
     """The day, and what the person read then. lines: what the page of that day said. now: the new answer, if there is one. Then only what it changes is quoted."""
-    said = brief(part or old, page=[*(x["text"] for x in lines), *(str(s) for s in (pages.statements() if pages else ()))])
+    page = [*(x["text"] for x in lines), *(str(s) for s in (pages.statements() if pages else ()))]
+    said = brief(_changed_by(now, whole, lines, pages, question), page=page) if now and (whole := brief(part or old, 10_000, page)) else brief(part or old, page=page)  # first what changed, or a long answer loses that
     if not said:
         return f"On {answered} I gave you an answer."
     again = earlier in ("told", "both", TAKEN_AFTER_ALL)
     how = (CORRECTED_BEFORE if again else "told you") + (", in part" if part else "")
-    return f'On {answered} I {how}: "{_changed_by(now, said) if now else said}"'
+    return f'On {answered} I {how}: "{said}"'
 
 
-def _changed_by(now: str, old: str) -> str:
-    """The sentences of an old answer whose figure the new one does not give, or else those with a day that it does not give. All of it if there are none. The "Yes." before them stays, because the new answer may turn it round."""
-    every = re.split(r"(?<=[.!?]) ", old)
-    amounts = lambda text: numbers(DATE.sub(" ", text))  # noqa: E731
-    gone = [i for i, x in enumerate(every) if amounts(x) - amounts(now)] or [i for i, x in enumerate(every) if set(dates(x)) - set(dates(now))]
-    kept = sorted({*gone, *([0] if re.fullmatch(r"(?:Yes|No)[.!]", every[0]) else [])}) if gone else [*range(len(every))]
+def _changed_by(now: str, old: str, gone: list[dict], pages: Pages | None, question: str) -> str:
+    """The sentences of an old answer that the pages of today do not bear out, because the letter calls them wrong or out of date. All of it if every sentence still stands. The "Yes." before them stays, because the new answer may turn it round.
+    Without pages, those with a figure, a day, a rate or a limit that the new answer does not give."""
+    every, today = re.split(r"(?<=[.!?]) ", old), [str(s) for s in pages.statements()] if pages else []
+    out = outdated(old, today, [str(Statement(x["page"], x["under"], x["text"])) for x in gone], question, pages.names) if today else [i for i, x in enumerate(every) if _given(x) - _given(now)]
+    kept = sorted({*out, *([0] if re.fullmatch(r"(?:Yes|No)[.!]", every[0]) else [])}) if out else [*range(len(every))]
     return re.sub(r"…(?: …)+", "…", _joined(every, kept))
 
 
 KNOWN = _words("page pages says said told give gives given figure figures start started moved date changed instead rather than just from gone states stated longer limit that this those these does there with were have")
 SAYS_GONE = re.compile(rf"{LEFT_OUT.pattern}|\b(?:no longer|gone|dropped)\b", re.I)
-IF = re.compile(r"\b(?:if|only|unless|except\w*|until|without)\b", re.I)
 
 
-def _adds(note: str, old: str, answer: str, question: str, pages: Pages | None) -> bool:
+def _adds(note: str, old: str, answer: str, question: str, pages: Pages | None, gone: list[dict] | None = None) -> bool:
     """Does the note on what changed say anything that the old answer and the new one do not say already? A figure that is gone, with none in its place, is such a thing."""
     both = f"{old} {answer}"
     days = [x for x in dates(note) if not any(all(a in ("", b) for a, b in zip(x, y, strict=True)) for y in dates(both))]  # "from March 1 to April 1, 2025" names the year once
     if days or numbers(DATE.sub(" ", note)) - numbers(DATE.sub(" ", both)) or {x.lower() for x in IF.findall(note)} - {x.lower() for x in IF.findall(answer)}:
         return True
-    if _dropped(old, answer, pages):
+    if _dropped(old, answer, pages, gone):
         return True
     return bool(_words(note) - _words(f"{both} {question}") - KNOWN)
 
 
-def _dropped(old: str, answer: str, pages: Pages | None) -> list[str]:
-    """The figures that no page gives any more, with none in their place and no word about that in the answer."""
-    return [] if SAYS_GONE.search(answer) else without_another(old, answer, [str(s) for s in pages.statements()] if pages else [], pages.names if pages else None)
+def _dropped(old: str, answer: str, pages: Pages | None, gone: list[dict] | None = None) -> list[str]:
+    """The figures that no page gives any more, with none in their place and no word about that in the answer. gone: the lines that the page has no more. A figure that none of them gave never stood on the page."""
+    lines = None if gone is None else [str(Statement(x["page"], x["under"], x["text"])) for x in gone]
+    return [] if LEFT_OUT.search(answer) else without_another(old, answer, [str(s) for s in pages.statements()] if pages else [], pages.names if pages else None, lines)
 
 
 def length(letter: str) -> int:
@@ -381,9 +398,9 @@ def corrected(said: Said, old_lines: list[dict], answered: str, on: str, was_wro
         verdict, label = "The page no longer says that, and I am sorry.", "What changed: "
     else:
         verdict, label = "That is out of date, and I am sorry.", "What changed: "
-    if old_lines and pages and not (was_wrong or figures_stand or earlier in ("quiet", "both") or SAYS_GONE.search(note)) and (gone := _dropped(part or old, answer, pages)):
+    if old_lines and pages and not (was_wrong or figures_stand or earlier in ("quiet", "both")) and (gone := [x for x in _dropped(part or old, answer, pages, old_lines) if not (SAYS_GONE.search(note) and numbers(x) <= numbers(note))]):
         note = f"{note} The page no longer gives {' and '.join(gone)}.".strip()  # a model wrote the note, or nobody did. A sentence on another thing does not tell the person that their figure is gone
-    begin, core = f"{_then(answered, old, part, earlier, old_lines, pages, answer)} {verdict}", _core(answer)
+    begin, core = f"{_then(answered, old, part, earlier, old_lines, pages, answer, question)} {verdict}", _core(answer)
     notes = [f"{label}{note}"] if note and _adds(note, part or old, answer, question, pages) else []
     two = _shown(core, said.lines, question, pages)
     two = _one(core, two) if len(two) > 1 else two
@@ -418,15 +435,18 @@ def withdrawn(old: str, lines: list[dict], answered: str, on: str, was_wrong: bo
         said = [f"{begin} I can no longer stand behind that, and I am sorry. {rely}", f"{gone}, and I found {found}."]
         if lost and still:  # nobody has to give up what the page still says
             said[0] = f"{begin} I can no longer stand behind {' and '.join(lost)}, and I am sorry. {NOT_ANY_MORE}that part."
-    today = [] if not lines or was_wrong else [*((x, _tighter(excerpt(x, old), old)["text"]) for x in (still if lost else ())), *((x, x["text"]) for x in about)][:2]
+    holds = [] if not lines or was_wrong else [(x, _tighter(excerpt(x, old), old)["text"]) for x in (still if lost else ())][:2]
+    rules = [] if not lines or was_wrong or len(holds) > 1 else [(x, x["text"]) for x in about][:1]
 
     def written(shown: list[tuple[dict, str]]) -> str:
         shown = _on_one_page(shown, pages)
         look = _look([line for line, _ in shown][::-1] or lines, pages)
-        now = [f"{SAY_ABOUT_IT if about else STILL_SAY}:", quoted(_named(shown) if look else [line | {"text": text} for line, text in shown])] if shown else []
+        named, now = _named(shown) if look else [line | {"text": text} for line, text in shown], []
+        for what, some in ((STILL_SAY, named[: len(named) - len(rules)]), (SAY_ABOUT_IT, named[len(named) - len(rules) :])):
+            now += [f"{what}:", quoted(some)] if some else []
         return _signed([*said, *now, *look, SENT, *ask(pages, instead=True)], pages)
 
-    return _short_enough((written(today), written(today[-1:])))
+    return _short_enough((written([*holds, *rules]), written([*holds, *rules][-1:])))
 
 
 def by_script(letter: str) -> str:
