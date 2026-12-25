@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 
 from .by_person import signed
 from .decide import QUIET, TELL
+from .pace import pause
 from .questions import start_question
 from .shared import Number, Shared, Text
 from .store import SCRIPT, now
@@ -58,7 +59,7 @@ def routes(here: Shared) -> APIRouter:
                     store.seen(d["id"], who)
         waiting = [{"id": q["id"], "question": q["question"], "state": "failed", "reason": q["said"], "why": q["why"], "with_a_person": q["state"] == "open", "steps": [s["step"] for s in json.loads(q["steps"])], "seconds": 0}
                    for q in store.rows("select * from questions where person=? and kind='question' and state in ('open', 'closed') order by rowid", who)]  # fmt: skip
-        waiting += [{"id": j["id"], "question": j["question"], "state": "working", "reason": "", "why": "", "with_a_person": False, "steps": [s["step"] for s in j["steps"]], "seconds": round(time.time() - j["began"])} for j in list(here.jobs.values()) if j["person"] == who]
+        waiting += [{"id": j["id"], "question": j["question"], "state": "working", "reason": "", "why": "", "with_a_person": False, "steps": [s["step"] for s in j["steps"]], "seconds": round(time.time() - j["began"]), "provider_pause": pause()} for j in list(here.jobs.values()) if j["person"] == who]
         for a in mine:
             kept, tested = json.loads(a.pop("check_data")), store.one("select release from results where answer=? and verdict='fine' order by id desc", a["id"])
             a["real_replies"], a["still_works_on"] = kept.get("real_replies", 0), tested["release"] if tested and tested["release"] != a["release"] and not a["mended"] else ""  # else the correction was tested, not this

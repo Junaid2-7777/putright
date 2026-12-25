@@ -18,6 +18,7 @@ from .edited import answer as answer_within
 from .engine import Release, doubted_by_hand, read_by_hand, written_by_hand
 from .fact_gate import loose
 from .outbox import COLUMNS, for_somebody_else, without_salutation
+from .pace import pause
 from .pages import Statement
 from .questions import CLOSED, REPLACED, STAYS_AS_IT_IS, WITH_A_PERSON
 from .shared import Number, Shared, Text, nameless
@@ -110,7 +111,7 @@ def routes(here: Shared) -> APIRouter:
     @api.get("/api/desk")
     def desk(request: Request) -> dict:
         guest, release = not here.holds_key(request), store.get("release")
-        doing = work | {"again": list(work["again"]), "checked": dict(work["checked"]), "steps": {k: list(v) for k, v in dict(work["steps"]).items()}}  # read first, so the desk is never shown as idle beside answers that look untested
+        doing = work | {"again": list(work["again"]), "checked": dict(work["checked"]), "steps": {k: list(v) for k, v in dict(work["steps"]).items()}, "provider_pause": pause()}  # read first, so the desk is never shown as idle beside answers that look untested
         (repairs, spoken_for), approved = here.one_of_each(here.repairs_shown()), store.outbox(holds=here.newest_says_so)
         read, pending = here.read_together(), here.broken_together()  # one of each is shown, and speaks for the others
         for same in (*read, *pending):
