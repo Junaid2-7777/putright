@@ -373,6 +373,47 @@ def test_a_cut_never_takes_a_condition_away():
     assert letters._tighter(line | {"text": many}, said)["text"] == many.replace("and our team in Berlin is proud of how quickly all of them run on the machines there,", "…").replace(" archived ones have none.", " …")
 
 
+@pytest.mark.parametrize("limits", ["but customers who signed up before March keep the old quota of the plan they had at that time.", "and older accounts must ask our support team first."])
+def test_a_cut_keeps_what_the_page_says_for_other_customers(limits):
+    """Whoever gets the letter may be one of them."""
+    said = "Pro includes 100 GB of storage."
+    line = {"page": "", "under": "", "text": f"Pro includes 100 GB of storage for each of the workspaces that belong to the account of the person who pays the bill, and our team in Berlin is proud of that, {limits}"}
+    assert letters._tighter(line, said)["text"] == line["text"].replace("and our team in Berlin is proud of that,", "…")
+
+
+@pytest.mark.parametrize("limits", ["Customers from before March 2024 keep their old quota.", "It requires a yearly plan.", "This is subject to fair use."])
+def test_a_sentence_that_limits_the_one_before_it_stays(limits):
+    said = "Pro includes 100 GB of storage."
+    line = {"page": "", "under": "", "text": f"{said} {limits} We are happy to help you with this, and with all other questions."}
+    assert letters.excerpt(line, said)["text"] == f"{said} {limits} …"
+
+
+def test_the_line_with_the_condition_of_the_answer_stays():
+    lines = [{"page": "Plans", "under": "", "text": "Docker Pro includes 25,000 pulls per month."}, {"page": "Plans", "under": "", "text": "The included pulls are only for accounts that pay by the year."}]
+    say = lambda more: letters.corrected(written(f"Docker Pro includes 25,000 pulls per month{more}", "", lines), WAS, *DAYS, old="Docker Pro includes 10,000 pulls per month.", pages=HERE)  # noqa: E731
+    assert "only for accounts that pay by the year" in say(", only if you pay by the year.") and "pay by the year" not in say(".")
+
+
+def test_the_link_belongs_to_the_line_that_decides(tmp_path):
+    """The page of the first line has no address in service.json, and the letter then gave the address of the second one, which says nothing about it."""
+    (tmp_path / "2025-06-01").mkdir()
+    for name, text in {"storage": "Pro has 5 GB of storage.", "usage": "Pro has 7 seats.", "all": "Pro has 5 GB of storage.", "both": "Pro has 5 GB of storage.\n\nPro has 9 builds.", "builds": "Pro has 9 builds."}.items():
+        (tmp_path / "2025-06-01" / f"{name}.md").write_text(f"# {name.title()}\n\n{text}\n", encoding="utf-8")
+    sources = {f"{name}.md": f"https://a.example/{name}/" for name in ("usage", "all", "both")}
+    (tmp_path / "service.json").write_text(json.dumps({"name": "x", "sources": sources}), encoding="utf-8")
+    there = Pages("x", tmp_path, "2025.6.1", Names(plans=("Pro",)), where=tuple(sources.values()))
+    storage, seats, builds = (next(s.line() for s in there.statements() if s.page == page) for page in ("Storage", "Usage", "Builds"))
+    assert letters._look([storage, seats], there) == [f"{letters.LOOK}https://a.example/all/"] and letters._look([seats, storage], there) == [f"{letters.LOOK}https://a.example/usage/"]
+    assert letters._look([storage, builds], there) == [f"{letters.LOOK}https://a.example/both/"], "of two pages with the first line, the one that holds the second as well"
+
+
+def test_a_letter_that_takes_a_part_back_says_which_line_still_holds_and_which_is_the_rule_now():
+    still, about = [{"page": "Plans", "under": "", "text": "Docker Pro has 3 projects."}], [{"page": "Plans", "under": "", "text": "Storage is subject to fair use."}]
+    say = lambda **more: letters.withdrawn("Docker Pro has 3 projects with up to 5 GB each.", [{"page": "Plans", "under": "", "text": "Docker Pro has 3 projects with up to 5 GB each."}], *DAYS, then="21 January 2025", pages=HERE, lost=["5 GB"], **more)  # noqa: E731
+    assert "The pages still say this:\n\n> Docker Pro has 3 projects.\n\nWhat they say about it now:\n\n> Storage is subject to fair use.\n\n" in say(still=still, about=about)
+    assert "about it now" not in say(still=still) and "still say" not in say(about=about) and "about it now" not in say(still=[*still, still[0] | {"text": "Docker Pro has 4 seats."}], about=about)
+
+
 def test_the_link_leads_to_a_page_that_holds_the_line(tmp_path):
     """service.json names no address for the page on storage. The letter then named every page that was read, three links in a row."""
     (tmp_path / "2025-06-01").mkdir()

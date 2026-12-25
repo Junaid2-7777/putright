@@ -144,7 +144,11 @@ def deciding(answer: str, lines: list[dict], question: str = "", pages: Pages | 
 
 
 HEDGED = re.compile(r"\b(?:if|only|unless|except\w*|until|without|not)\b", re.I)
-LIMITS = re.compile(rf"{HEDGED.pattern}|\b(?:when|while|per|for|no|never|provided|as long as|up to|at most|at least)\b", re.I)  # a clause with one of these may limit the one beside it
+IF = re.compile(r"\b(?:if|only|unless|except\w*|until|without)\b", re.I)
+WHOSE = r"\b(?:requires?|required|must|subject to|exclud\w*|before|after)\b|\b(?:existing|earlier|older|old|legacy|current|new) (?:\w+ )?(?:customers?|accounts?|users?|subscribers?|subscriptions?|teams?|workspaces?|plans?)\b"  # for whom or from when something holds
+LIMITS = re.compile(rf"{HEDGED.pattern}|{WHOSE}|\b(?:but|when|while|per|for|no|never|provided|as long as|up to|at most|at least)\b", re.I)  # a clause with one of these may limit the one beside it
+LEANS = re.compile(rf"{HEDGED.pattern}|{WHOSE}", re.I)  # and so may a sentence that begins with "It" or "This"
+OLD_TERMS = re.compile(r"\b(?:existing|earlier|older|legacy) (?:customers?|accounts?|users?|subscribers?)\b|\b(?:customers?|accounts?|users?|subscribers?) (?:\w+ ){0,4}before\b|\bkeeps? (?:the|their|your) (?:old|earlier|current|existing)\b", re.I)  # the reader may be one of them
 NO_NAME_OF_ITS_OWN = _words("number total maximum limit rate allowed included")  # "Number of private repositories: Unlimited" is about private repositories
 DAY_FIRST = re.compile(rf"(?:Starting|Beginning|Effective|From|Since|As of|On|Until)(?: on)? (?:{DATE.pattern}),? ", re.I)
 
@@ -167,7 +171,7 @@ def excerpt(line: dict, answer: str) -> dict:
 
     kept = []
     for i, cell in enumerate(cells):
-        leans = i - 1 in kept and re.match(r"(?:This|That|These|Those|It|They|Both)\b", cell) and HEDGED.search(cell)  # "This applies only to ..." limits the sentence before it
+        leans = i - 1 in kept and (re.match(r"(?:This|That|These|Those|It|They|Both)\b", cell) and LEANS.search(cell) or not row and OLD_TERMS.search(cell))  # "This applies only to ..." limits the sentence before it
         kept += [i] if row and i == 0 or speaks_of(i) or leans else []
     return line | {"text": _joined(cells, kept)} if kept and (not row or len(kept) > 1) else line
 
@@ -223,6 +227,8 @@ def _one(said: str, shown: list[tuple[dict, str]], leave: set = frozenset()) -> 
     """Of two lines the one that decides, if it gives all figures and days of the answer. The other one was there for a word such as "throttling". leave: what may go without a line."""
     needs = _given(said) - leave
     for i in _nearest(said, [line for line, _ in shown]):
+        if IF.search(said) and any(IF.search(text) for j, (_, text) in enumerate(shown) if j != i) and not IF.search(shown[i][1]):
+            continue  # the other line holds the condition that the answer names
         if fits := [x["text"] for x in _forms(shown[i][0], said) if needs <= _given(x["text"]) and _size([x]) <= sum(len(text.split()) for _, text in shown)]:
             return [(shown[i][0], fits[0])]
     return shown
@@ -269,10 +275,9 @@ def _look(lines: list[dict], pages: Pages | None, most: int = 1) -> list[str]:
     if not pages:
         return []
     known = addresses(pages.folder, pages.version) if (pages.folder / "service.json").is_file() else {}
-    where = list(dict.fromkeys(known[x["page"]] for x in lines if x["page"] in known))[:most]
-    if not where and known:  # service.json does not say where that page is. Another one may hold the same
-        same = [_with_the_same(x, pages) for x in lines]
-        where = [known[page] for page in sorted(known, key=lambda page: -sum(page in x for x in same)) if any(page in x for x in same)][:1]
+    on = [[x["page"]] if x["page"] in known else [p for p in _with_the_same(x, pages) if p in known] if known else [] for x in lines]  # service.json may not say where the page of a line is. Another one may hold the same
+    there = [max(those, key=lambda page: sum(page in x for x in on)) for those in on if those]  # if several do, the one with the other line as well
+    where = list(dict.fromkeys(known[page] for page in there))[:most]
     return [f"{LOOK}{' and '.join(where or pages.where)}"] if where or pages.where else []
 
 
@@ -331,7 +336,6 @@ def _changed_by(now: str, old: str, gone: list[dict], pages: Pages | None, quest
 
 KNOWN = _words("page pages says said told give gives given figure figures start started moved date changed instead rather than just from gone states stated longer limit that this those these does there with were have")
 SAYS_GONE = re.compile(rf"{LEFT_OUT.pattern}|\b(?:no longer|gone|dropped)\b", re.I)
-IF = re.compile(r"\b(?:if|only|unless|except\w*|until|without)\b", re.I)
 
 
 def _adds(note: str, old: str, answer: str, question: str, pages: Pages | None, gone: list[dict] | None = None) -> bool:
@@ -426,15 +430,18 @@ def withdrawn(old: str, lines: list[dict], answered: str, on: str, was_wrong: bo
         said = [f"{begin} I can no longer stand behind that, and I am sorry. {rely}", f"{gone}, and I found {found}."]
         if lost and still:  # nobody has to give up what the page still says
             said[0] = f"{begin} I can no longer stand behind {' and '.join(lost)}, and I am sorry. {NOT_ANY_MORE}that part."
-    today = [] if not lines or was_wrong else [*((x, _tighter(excerpt(x, old), old)["text"]) for x in (still if lost else ())), *((x, x["text"]) for x in about)][:2]
+    holds = [] if not lines or was_wrong else [(x, _tighter(excerpt(x, old), old)["text"]) for x in (still if lost else ())][:2]
+    rules = [] if not lines or was_wrong or len(holds) > 1 else [(x, x["text"]) for x in about][:1]
 
     def written(shown: list[tuple[dict, str]]) -> str:
         shown = _on_one_page(shown, pages)
         look = _look([line for line, _ in shown][::-1] or lines, pages)
-        now = [f"{SAY_ABOUT_IT if about else STILL_SAY}:", quoted(_named(shown) if look else [line | {"text": text} for line, text in shown])] if shown else []
+        named, now = _named(shown) if look else [line | {"text": text} for line, text in shown], []
+        for what, some in ((STILL_SAY, named[: len(named) - len(rules)]), (SAY_ABOUT_IT, named[len(named) - len(rules) :])):
+            now += [f"{what}:", quoted(some)] if some else []
         return _signed([*said, *now, *look, SENT, *ask(pages, instead=True)], pages)
 
-    return _short_enough((written(today), written(today[-1:])))
+    return _short_enough((written([*holds, *rules]), written([*holds, *rules][-1:])))
 
 
 def by_script(letter: str) -> str:
