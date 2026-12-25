@@ -13,7 +13,7 @@ from pydantic_ai.exceptions import ModelAPIError
 from pydantic_ai.messages import ModelResponse, ToolCallPart, ToolReturnPart, UserPromptPart
 from pydantic_ai.models.function import FunctionModel
 from test_facts import YES, pages  # noqa: F401
-from test_handover import asked, desk, folder, given, quiet  # noqa: F401
+from test_handover import asked, desk, folder, given, mine, quiet  # noqa: F401
 from test_page_texts import on_the_desk, read
 from test_questions import ask
 
@@ -389,6 +389,21 @@ def test_a_repair_that_was_sent_back_goes_on_with_its_plan(corrects):
     assert json.loads(again["proof"])["plan"]["changes"] == [{"points": [EXPORTS, TRIAL], "why": "the desk does not want the trial"}] and [s["step"] for s in json.loads(again["steps"])] == ["plan", "plan", "proof"]
     if shutil.which("node"):
         says(card(client, made["answer"]), "What the answer had to settle", "Settled.", EXPORTS, f"The agent changed this plan: The desk does not want the trial. Before that it asked: {EXPORTS} {TRIAL}")
+
+
+def test_a_new_version_begins_with_a_plan_of_its_own(monkeypatch, desk):  # noqa: F811
+    """What the agent set out to settle for the visitor stays with that answer. The repair has another task, and nobody sent it back."""
+    monkeypatch.setattr(engine, "correct", facts.correct)
+    seen, _ = agent(monkeypatch, [("plan", {"points": [EXPORTS]}), hands_in(settles=[{"point": 1, "by": [0]}])])
+    with desk() as client:
+        mine(client)
+        first = {"points": [{"point": TRIAL, "by": [], "open": "No page says it."}], "changes": [{"points": [EXPORTS], "why": "of old"}]}
+        client.store.write("update answers set check_data=json_set(check_data, '$.plan', json(?))", json.dumps(first))
+        client.post("/api/release", json={"version": "2026.6.1"}).raise_for_status()
+        quiet(client)
+        made = client.store.one("select proof, steps from repairs")
+    assert "<plan>" not in seen[0][0].parts[0].content and [s["about"] for s in json.loads(made["steps"]) if s["step"] == "plan"] == [f"1. {EXPORTS}"]
+    assert [p["point"] for p in json.loads(made["proof"])["plan"]["points"]] == [EXPORTS] and json.loads(made["proof"])["plan"]["changes"] == []
 
 
 def test_a_repair_that_a_person_has_to_make_shows_what_was_looked_for(corrects):

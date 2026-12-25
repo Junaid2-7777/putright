@@ -377,8 +377,8 @@ async def _mend(store: Store, answer: dict, detail: dict, release: Release, know
     key = alike(store, answer, detail, release, note)
     if answer["check_kind"] == "pages":
         on, published, check = in_words(date.fromisoformat(answer["answered"][:10])), in_words(date.fromisoformat(release.published)), json.loads(answer["check_data"])
-        if note and (last := store.one("select proof from repairs where answer=? and after_release=? order by id desc", answer["id"], release.after.version)):
-            check["plan"] = json.loads(last["proof"]).get("plan")  # a person sent it back, so the agent goes on with the plan it had
+        last = store.one("select proof from repairs where answer=? and after_release=? order by id desc", answer["id"], release.after.version) if note else None
+        check["plan"] = json.loads(last["proof"]).get("plan") if last else None  # a person sent it back, so the agent goes on with the plan it had. What it had planned for a visitor's first answer is another task
         lines = detail.get("lines") or []
         detail = detail | {"lines": lines if check.get("standing") == WRONG else release.after.missing(lines)}  # an answer that no line settles comes with all of its lines, and most may still be there
         given = closest(store, answer["question"], answer["id"], note)
