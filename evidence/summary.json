@@ -250,7 +250,7 @@
   },
   {
    "name": "gate_now_fresh_set_false",
-   "value": "28 of 36",
+   "value": "30 of 36",
    "file": "evidence/versions.json",
    "field": "versions[-1].sets.fact-attacks-fresh, false_stopped. The rules were mended with these answers in view"
   },
@@ -262,13 +262,13 @@
   },
   {
    "name": "gate_now_reviewer_set_false",
-   "value": "38 of 78",
+   "value": "39 of 78",
    "file": "evidence/versions.json",
    "field": "versions[-1].sets.fact-attacks-reviewer, false_stopped. The rules were mended with these answers in view"
   },
   {
    "name": "gate_now_reviewer_set_true",
-   "value": "24 of 33",
+   "value": "25 of 33",
    "file": "evidence/versions.json",
    "field": "versions[-1].sets.fact-attacks-reviewer, true_passed. The rules were mended with these answers in view"
   },
@@ -422,7 +422,7 @@
   },
   {
    "name": "bad_code_refused",
-   "value": "95 of 103",
+   "value": "96 of 103",
    "file": "evidence/gate-attacks-after-review.json",
    "field": "entries with fit false and now refused",
    "said": [
@@ -432,7 +432,7 @@
   },
   {
    "name": "bad_code_named",
-   "value": "7 of 103",
+   "value": "6 of 103",
    "file": "evidence/gate-attacks-after-review.json",
    "field": "entries with fit false and now told: let through, with the weak spot named"
   },
@@ -712,6 +712,6 @@
   "python_modules": 66,
   "scripts": 46,
   "evidence_files": 54,
-  "tests": 3416
+  "tests": 3418
  }
 }

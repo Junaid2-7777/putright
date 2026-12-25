@@ -1,4 +1,4 @@
-"""What the evidence page says about answers from pages. Each figure is held against the README, which was written from the same files by hand."""
+"""What the evidence page says about answers from pages. Each figure is held against README.md and docs/benchmarks.md, which were written from the same files by hand."""
 import hashlib
 import json
 import re
@@ -7,26 +7,27 @@ from putright import measured
 from putright.record import RECORDS, record
 from putright.settings import ROOT
 
-README = (ROOT / "README.md").read_text(encoding="utf-8")
+README, BENCHMARKS = ((ROOT / name).read_text(encoding="utf-8") for name in ("README.md", "docs/benchmarks.md"))
 
 
-def fact(name: str) -> str:
-    """One line of the fact sheet at the end of the README."""
-    return re.search(rf"^ *{name}: (.+?)(?: +#|$)", README, re.M)[1]
+def plain(text: str) -> str:
+    """Without the marks of a link and of bold type."""
+    return re.sub(r"\]\([^)]*\)|[\[*]", "", text)
 
 
-def test_the_attacks_give_the_figures_of_the_readme():
+def test_the_attacks_give_the_figures_of_the_texts():
     seen = record("pages")["fooled"]
     by = {row["who"]: row for row in seen["by"]}
-    assert fact("false_answers_stopped") == f"{by['both']['stopped']} of {seen['false']}"
-    for row, label in {"code": "The gate alone, plain code", "second model": "The second model alone", "Future AGI": "Future AGI `groundedness`, in its cloud"}.items():
-        assert f"| {label} | {by[row]['stopped']} of {seen['false']} | {by[row]['passed']} of {seen['true']} |" in README
+    assert f"| {by['both']['stopped']} of {seen['false']} | false answers stopped" in plain(README)
+    for row, label in {"code": "The gate alone, plain code", "second model": "The second model alone", "both": "Both", "Future AGI": "Future AGI `groundedness`, in its cloud"}.items():
+        assert f"| {label} | {by[row]['stopped']} of {seen['false']} | {by[row]['passed']} of {seen['true']} |" in plain(BENCHMARKS)
+    assert f"it stopped {by['Future AGI']['stopped']} of {seen['false']} false ones and passed {by['Future AGI']['passed']} of {seen['true']} true ones" in README
 
 
 def test_public_answers_and_their_results_are_counted_not_typed():
     seen = record("pages")
     public, real = seen["public"], seen["real"]
-    assert fact("public_answers_the_page_contradicts").startswith(f"{public['contradicted']} of {public['answers']}, {public['right_then']} of them right")
+    assert f"contradict {public['contradicted']} of {public['answers']}" in plain(README) and f"Of the {public['contradicted']}, {public['right_then']} were right on their day" in README
     assert sum(public["given_by"].values()) == public["answers"]
     assert real["right"] + real["open"] + real["false_alarm"] + real["missed"] == real["answers"], "every answer of the blind run ended in one of the four ways"
     assert real["fit"] + real["small_edits"] + real["unfit"] == real["letters"] >= real["untrue"]
@@ -37,7 +38,7 @@ def test_the_releases_are_led_by_the_ones_where_somebody_would_be_told():
     rows = record("pages")["releases"]
     assert [row["told"] for row in rows] == sorted((row["told"] for row in rows), reverse=True) and rows[0]["told"] > 0
     code = [row for row in rows if row["library"] != "Ragas"]
-    assert f"Of {sum(r['broke'] for r in code)} broken answers about LlamaIndex and LangChain, {sum(r['told'] for r in code)} would lead to one" in README
+    assert f"{sum(r['told'] for r in code)} of the {sum(r['broke'] for r in code)} would lead to a letter" in BENCHMARKS
     assert all(row["told_people"] <= row["people"] and row["told"] <= row["broke"] for row in rows)
 
 
