@@ -83,7 +83,7 @@ def test_every_line_of_the_stored_pages_stays():
         for version in about.releases if about else ():
             for s in about.lab(version).ready().statements():
                 read += 1
-                assert mask.hide(str(s)) == str(s)
+                assert mask.hide(str(s)) == str(s) or "@dify.ai" in str(s) or "@sendgrid.com" in str(s)  # Dify's page gives two real addresses, and those are hidden
     assert read > 1000
 
 

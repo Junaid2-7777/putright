@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 ASKS = {  # {script: words it is started with}
     "loops": ["1"], "measure_past": ["docker-hub"], "measure_pages": ["docker-hub"], "measure": ["ragas", "0.2.0", "all", "putright"], "attack_chain": ["data/fact-attacks-fresh.json"],
     "check_examiner": ["verdicts.json", "a-model"], "measure_reader": [], "measure_baseline": [], "measure_attacks": ["fresh"], "measure_lessons": [], "measure_recording": [],
+    "measure_real_bot": ["railway"],
 }  # fmt: skip
 
 
