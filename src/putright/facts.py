@@ -422,9 +422,12 @@ def _agent() -> Agent:
     return agent
 
 
-def meaning(pages: Pages) -> str:
-    """What people mean by "the free plan". service.json says it, and a person has checked that."""
-    return f'Here "a free account" or "the free plan" means {pages.names.free}.' if pages.names.free else ""
+def meaning(pages: Pages, *texts: str) -> str:
+    """What people mean by "the free plan". service.json says it, and a person has checked that. Only where a text says "free", and never as a fact about the person who asks:
+    the second model took it for one, and refused right answers because "the question is about a free account"."""
+    if not pages.names.free or not re.search(r"(?i)\bfree\b", " ".join(texts)):
+        return ""
+    return f'Here "a free account" or "the free plan" means {pages.names.free}. That is what the words mean on these pages. It does not say which plan the person has.'
 
 
 UNSEEN = "\n(A rule without AI has read every line of these pages: none of them gives {} any more. So a sentence that says the pages no longer state it is true, although these few lines cannot show it. Judge the rest.)"
@@ -436,7 +439,7 @@ LONG = 6000  # letters. A question of 2,000, or an old answer with its question,
 async def mark(question: str, answer: str, pages: Pages, because: list[int]) -> Marks | None:
     """A second model looks for a missing condition and for lines that disagree. It can stop an answer and never approve one."""
     near = [i for i in closest(pages, f"{question} {answer}", 14) if i not in because]
-    return await _ask("check the answer against the page", MARKING, f"{meaning(pages)}\n\n<question>\n{question[:LONG]}\n</question>\n\n<answer>\n{answer}\n</answer>\n\n<statements>\n{shown(pages, because)}\n</statements>\n\n<other_lines>\n{shown(pages, near)}\n</other_lines>", Marks, "")
+    return await _ask("check the answer against the page", MARKING, f"{meaning(pages, question, answer, shown(pages, because))}\n\n<question>\n{question[:LONG]}\n</question>\n\n<answer>\n{answer}\n</answer>\n\n<statements>\n{shown(pages, because)}\n</statements>\n\n<other_lines>\n{shown(pages, near)}\n</other_lines>", Marks, "")
 
 
 LEFT = "\n(Below the answer this program itself says that it found no answer on the pages to this part: {}. So the answer need not settle that part. If one of the lines does settle it, say so as the problem.)"
@@ -498,7 +501,7 @@ async def state(question: str, pages: Pages, watch: Callable[[dict], None] | Non
     if plan:
         case.plan = Plan.of(plan)
         case.note("plan", case.plan.words())
-    prompt = f"Service: {pages.package}. Pages as they stood on {pages.version}. {meaning(pages)}\n\n<question>\n{question[:2500]}\n</question>"
+    prompt = f"Service: {pages.package}. Pages as they stood on {pages.version}. {meaning(pages, question, old)}\n\n<question>\n{question[:2500]}\n</question>"
     if old:
         was = "\n".join(f"- {Statement('', x['under'], x['text'])}" for x in old_lines)
         near = list(dict.fromkeys([*closest(pages, was, 10), *closest(pages, old, 6), *closest(pages, f"{question} {was}", 8)]))

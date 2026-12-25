@@ -1037,3 +1037,20 @@ def test_a_rule_tells_the_second_model_which_figure_is_on_no_page(monkeypatch, p
     asyncio.run(state("What do I get for free?", now, old="The Free plan includes 7 GB.", old_lines=gone))
     asyncio.run(state("What do I get for free?", now))
     assert "none of them gives 7 GB any more" in asked[0] and "A rule without AI" not in asked[-1]
+
+
+def test_what_free_means_is_no_fact_about_the_person_who_asks(monkeypatch):
+    """Measured on 25 December: "Somebody left our team. How do we drop the seat?" was refused in all three runs, because "the question is about a free account". Nobody had said so."""
+    demo, told = from_pages(Path(__file__).parents[1] / "data" / "demo"), []
+    now = demo.lab("2026.12.23")
+
+    async def ask(step, instructions, prompt, *rest, **more):
+        told.append(prompt)
+
+    monkeypatch.setattr(facts, "_ask", ask)
+    seat = next(i for i, s in enumerate(now.statements()) if "remove only unused seats" in s.text)
+    asyncio.run(facts.mark("Somebody left our team. How do we drop the seat?", "Remove the person first.", now, [seat]))
+    asyncio.run(facts.mark("What does a free account get?", "Remove the person first.", now, [seat]))
+    assert "free account" not in told[0].partition("<question>")[0], told[0][:300]
+    assert "means Docker Personal" in told[1] or "means Personal" in told[1], told[1][:300]
+    assert "does not say which plan the person has" in told[1]

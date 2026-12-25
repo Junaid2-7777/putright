@@ -97,12 +97,14 @@ def material(question: str, written: str, named: list[int], pages: Pages) -> str
     """What an evaluation in the cloud may go by. Our second model gets the same: what plan names mean, the lines the answer names, and the 14 closest other lines."""
     named = sorted(set(named))
     near = [i for i in closest(pages, f"{question} {written}", 14) if i not in named]
-    return f"{meaning(pages)}\n\nThe lines of the page that the answer names:\n{shown(pages, named)}\n\nOther lines of the same page:\n{shown(pages, near)}"
+    first, others = shown(pages, named), shown(pages, near)
+    return f"{meaning(pages, question, written, first)}\n\nThe lines of the page that the answer names:\n{first}\n\nOther lines of the same page:\n{others}"
 
 
 def nearby(question: str, answer: str, pages: Pages) -> str:
     """For an answer that names no line of this page: the 30 lines that come closest to it."""
-    return f"{meaning(pages)}\n\nThe closest lines of the page:\n{shown(pages, closest(pages, f'{question} {answer}', 30))}"
+    lines = shown(pages, closest(pages, f"{question} {answer}", 30))
+    return f"{meaning(pages, question, answer, lines)}\n\nThe closest lines of the page:\n{lines}"
 
 
 GUARDS = ("groundedness", "context_adherence")  # the evaluations that may stop an answer. On our 60 blind answers the first let 1 false one pass and refused no true one, the second 0 and 1
