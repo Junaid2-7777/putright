@@ -13,6 +13,7 @@ from .store import Store
 
 ALONE, TOGETHER, BY_ITSELF = "alone", "together", "by itself"
 PASS = 0.7
+SAME_DISPUTED = "Somebody else got this same correction and said that something is wrong with it."
 
 
 def _figures(jump: object) -> str:
@@ -52,10 +53,13 @@ def flags(proof: dict, check: dict, objected: bool = False) -> list[str]:
 
 def flags_of(store: Store, repair: int = 0) -> dict[int, list[str]]:
     """The flags of every repair that waits, or of one."""
-    found = store.rows("""select r.id, r.proof, a.check_data, exists (select 1 from repairs report where report.answer=a.id and report.method='none' and report.approval='waiting' and report.id!=r.id)
+    disputed: dict[str, set[str]] = {}  # what a correction was made from, and whose answers it is wrong for, as they say
+    for q in store.rows("select r.alike, q.answer from questions q join repairs r on r.id=q.repair where q.kind='objection' and q.state='open' and r.alike!=''"):
+        disputed.setdefault(q["alike"], set()).add(q["answer"])
+    found = store.rows("""select r.id, r.answer, r.alike, r.proof, a.check_data, exists (select 1 from repairs report where report.answer=a.id and report.method='none' and report.approval='waiting' and report.id!=r.id)
         or exists (select 1 from questions q where q.answer=a.id and q.kind='objection' and q.state='open') as objected
       from repairs r join answers a on a.id=r.answer where r.approval='waiting' and (r.id=? or ?=0)""", repair, repair)  # fmt: skip
-    return {r["id"]: flags(json.loads(r["proof"]), json.loads(r["check_data"]), bool(r["objected"])) for r in found}
+    return {r["id"]: flags(json.loads(r["proof"]), json.loads(r["check_data"]), bool(r["objected"])) + [SAME_DISPUTED] * bool(disputed.get(r["alike"], set()) - {r["answer"]}) for r in found}
 
 
 def level(status: str, action: str, still_true: bool, flagged: bool) -> str:

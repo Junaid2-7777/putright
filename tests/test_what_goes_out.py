@@ -5,7 +5,7 @@ import pytest
 from test_handover import HOW, asked, desk, folder, given, load, more_versions, page, quiet, rows  # noqa: F401
 from test_second_look import approve_all
 
-from putright import engine, facts, shared
+from putright import engine, facts, levels
 from putright.decide import QUIET, STILL_RIGHT, TELL
 
 WHOLE = facts.correct
@@ -242,7 +242,8 @@ def test_a_correction_that_somebody_disputes_is_marked_for_the_next_one_too(desk
         rows(client)
         client.post("/api/objections", json={"number": 1, "note": "That is wrong, I still get 10."}).raise_for_status()
         (card,) = [c for c in report(client, given(10, "cat", open=False))["repairs"] if c["person"] == "cat"]
-        assert card["flags"] == [shared.SAME_DISPUTED] and not card["together"] and "alike" not in card
+        assert card["flags"] == [levels.SAME_DISPUTED] and not card["together"] and "alike" not in card
+        assert client.get(f"/api/answer/{card['answer']}").json()["repairs"][0]["flags"] == card["flags"], "the opened card says so as well"
         assert client.post("/api/approve-quiet").json() == {"approved": 0}
         client.post(f"/api/close/{client.get('/api/desk').json()['questions'][0]['id']}").raise_for_status()
         assert client.post("/api/approve-quiet").json() == {"approved": 1}, "a person has read the objection"
