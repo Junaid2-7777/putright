@@ -59,7 +59,7 @@ The agent never decides that its own answer is right. Each of these can stop it:
 
 ## The agent
 
-- **Tools.** It searches the pages and reads around a line. For code it searches a release, reads its source, adds a package, and runs the result in a container without network or keys. What it rewrites is a draft for a person to finish.
+- **Tools.** It searches the pages and reads around a line. For code it searches a release, reads its source, adds a package, and runs the result in a container without network or keys. Rewritten code is a draft for a person to finish.
 - **Memory.** A ledger keeps every answer and what became of it. For an answer from a page, the agent sees what a person decided in similar cases. ⟦lessons⟧
 - **Planning.** Before it writes about a page, it names up to four points its answer has to settle. Plain code holds the draft against that list, and sends it back once if a point is missing or given up too early.
 - **Human approval.** On the desk, a page for your team, a person approves, rewords, declines or writes the answer. One click covers everybody who got the same answer to the same question, and corrections that message nobody can be approved together. An old answer that is still true closes itself.
@@ -89,7 +89,7 @@ On 20 pages of prices and limits a number changes 4 to 55 times a year, by [our 
 |---:|---|
 | **⟦real bot test⟧** | outdated answers found among those of [real support bots](docs/benchmarks.md#14-real-answers-of-support-bots) |
 | **⟦blind⟧** | false answers stopped, in a set written without sight of the rules |
-| **36 of 36** | false answers stopped at the first try, in an earlier set of 60, run once. In general that means 90 to 100 percent. [How many true ones passed](docs/benchmarks.md#1-false-answers-about-pages) |
+| **36 of 36** | false answers stopped at the first try, in an earlier set of 60, run once. The true rate may be anywhere from 90 to 100 percent. [How many true ones passed](docs/benchmarks.md#1-false-answers-about-pages) |
 | **⟦baseline⟧** | outdated answers found, against one plain request to a model |
 | **26 of 28** | outcomes as written down beforehand, on [a service it had never seen](docs/benchmarks.md#4-a-service-it-had-never-seen) |
 | **203 of 249** | code answers with a removed import mended [by lookup](docs/benchmarks.md#5-code-repaired-by-lookup), without AI, and compared with the new release |
