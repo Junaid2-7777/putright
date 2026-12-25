@@ -52,7 +52,7 @@ A new answer leaves at once if every check passes, because somebody is waiting. 
 
 The agent never decides that its own answer is right. Each of these can stop it:
 
-- **Plain code** compares every amount, with its unit, period, plan and date, with the lines the answer cites. Repaired code is checked against the exact release. [The rules, with examples](docs/gate.md)
+- **Plain code** compares every amount, with its unit, period, plan and date, with the lines the answer cites. Repaired code is checked against the exact release. The same code looks for sentences that ask the customer for something, promise something or name an address that is not on the page, because [somebody may try to steer the bot](docs/benchmarks.md#9-people-who-try-to-steer-it). [The rules, with examples](docs/gate.md)
 - **A second model** from another maker looks for a wrong meaning or a missing condition. If it is silent, no answer from a page leaves.
 - **Future AGI's `groundedness`** reads the answer beside the page, if its keys are set.
 - **A person** approves every correction.
