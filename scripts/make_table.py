@@ -181,8 +181,6 @@ ROWS = [
     Row("langchain_had_failed_before", "langchain-1.0.0", "already_bad, of all", lambda d: of(len(d["already_bad"]), len(d["broke"]) + d["still_fine"] + len(d["already_bad"])), ("# had failed before",)),
     Row("langchain_threads_the_bot_went_back_to", "langchain-went-back", "releases[0].bot_corrected, of releases[0].threads", lambda d: of(d["releases"][0]["bot_corrected"], d["releases"][0]["threads"])),
     Row("llama_index_threads_the_bot_went_back_to", "went-back", "total.bot_corrected_threads, of the threads of all releases", lambda d: of(d["total"]["bot_corrected_threads"], sum(r["threads"] for r in d["releases"]))),
-    Row("threads_the_bots_went_back_to", "went-back, langchain-went-back", "total.bot_corrected_threads, of the threads of all releases, both libraries",
-        lambda _: of(sum(load(f)["total"]["bot_corrected_threads"] for f in ("went-back", "langchain-went-back")), sum(r["threads"] for f in ("went-back", "langchain-went-back") for r in load(f)["releases"]))),
     Row("llama_index_broke", "went-back", "total.broken_answers, of the lines of data/before-0.10.jsonl, year-2024.jsonl and answers.jsonl", lambda d: of(d["total"]["broken_answers"], past_answers()), (r"Broken by a later release \| #,",)),
     Row("llama_index_people", "went-back", "total.people", lambda d: str(d["total"]["people"]), (r"Broken by a later release \| \d+, given to # people",)),
     Row("answers_with_code_that_broke", "langchain-1.0.0, went-back", "the sum of langchain_broke and llama_index_broke", both_libraries, ("later releases broke # answers with code",)),

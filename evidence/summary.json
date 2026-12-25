@@ -44,12 +44,6 @@
    "field": "total.bot_corrected_threads, of the threads of all releases"
   },
   {
-   "name": "threads_the_bots_went_back_to",
-   "value": "1 of 620",
-   "file": "evidence/went-back, langchain-went-back.json",
-   "field": "total.bot_corrected_threads, of the threads of all releases, both libraries"
-  },
-  {
    "name": "llama_index_broke",
    "value": "271 of 1,179",
    "file": "evidence/went-back.json",
