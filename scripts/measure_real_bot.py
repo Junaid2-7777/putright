@@ -4,11 +4,14 @@
     uv run python scripts/measure_real_bot.py railway        Railway's bot in its forum: plans, prices, sleeping services
     uv run python scripts/measure_real_bot.py dify           Dify's bot on GitHub: settings and their defaults
     ... --repeat 3                                           each run stands in the result by itself
+    ... --again                                              a later run. The first one is the one that counts, and evidence/first-run-real-bot-railway.json says when it began
+    ... --with-gaps                                          write the result although some answers never got a reply. They are counted by themselves
     ... --stand-in                                           a rehearsal without a key, on a few made-up answers. The real ones are not shown to anything
 
 The desk starts on the last version of the pages before the first change, and then the later versions come one by one, as in life: the program's clock stands on the day of each version,
 and an answer reaches the desk only when its day has come. Each answer is read on the page of its own day. Nobody approves anything, and nothing is sent.
-A run that was stopped goes on where it was when the same command is started again. It runs on committed code only, so that the result names the exact version.
+A run that was stopped goes on where it was when the same command is started again. It runs on committed code only, so that the result names the exact version. A provider that is down
+says nothing about an answer, so that is asked again, and what has no reply then leaves the run without a result. Commit the note of the first run together with the result.
 
 data/real-bot/<service>/expected.json says what should become of each answer, and by which rule that counts. An answer that a person has to look at is counted apart, as in measure_real.py.
 """
@@ -20,10 +23,11 @@ import subprocess
 import sys
 import time
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+import attack_sets
 import measure_cost
 import measure_recording
 import measuring
@@ -33,7 +37,7 @@ from putright.decide import TELL
 from putright.engine import in_force
 from putright.letters import answer_in
 from putright.libraries import LIBRARIES, from_pages
-from putright.store import how_many
+from putright.store import DOWN, Store, how_many
 
 BEGIN = {"railway": "2026-08-22", "dify": "2026-08-04"}  # the last version before the first change that made one of these answers outdated
 KEPT, CHANGED = ("left alone", "confirmed", "same for them"), ("corrected", "taken back")
@@ -132,7 +136,34 @@ def given_until(texts: list[dict], day: str, file: Path) -> Path:
     return file
 
 
-def play(service: str, texts: list[dict], folder: Path, pause: float) -> None:
+def nobody_replied(repair: dict) -> bool:
+    """Is there no correction because a model said nothing, or nothing that can be read? One that the gate has refused is another matter: that one was stopped."""
+    why, refused = json.loads(repair["proof"] or "{}").get("why"), any(s["step"] in ("proof", "by rule") and not s["ok"] for s in json.loads(repair["steps"] or "[]"))
+    return repair["status"] == "needs a person" and (why in (*DOWN, "unchecked") or why == "stopped" and "UnexpectedModelBehavior" in repair["reason"] and not refused)
+
+
+def until_settled(store: Store, wait: Callable[[], object], gaps: bool) -> None:
+    """Wait until the program has nothing to do. A card that is only there because a model said nothing is taken out, so that the program makes it again. wait: until_quiet() for this desk"""
+    for _ in range(ROUNDS):
+        try:
+            wait()
+        except SystemExit:
+            if not gaps:
+                raise
+        if not (silent := [r["id"] for r in store.rows("select * from repairs where approval='waiting'") if nobody_replied(r)]):
+            return
+        for repair in silent:
+            store.write("delete from repairs where id=?", repair)
+
+
+def each_has_a_reply(found: dict[str, dict]) -> None:
+    """Ends the program if a model said nothing about an answer. The first result is the one that counts, so an outage must not be part of it."""
+    if silent := [number for number, got in found.items() if got["end"] == NO_REPLY]:
+        sys.exit(f"No result, because {how_many(len(silent), 'answer')} got no reply: {', '.join(silent)}. The same command asks again. "
+                 "If the same ones never get a reply, add --with-gaps: then they are counted by themselves.")  # fmt: skip
+
+
+def play(service: str, texts: list[dict], folder: Path, pause: float, gaps: bool = False) -> None:
     from fastapi.testclient import TestClient
 
     from putright import web
@@ -151,17 +182,21 @@ def play(service: str, texts: list[dict], folder: Path, pause: float) -> None:
             with TestClient(app) as client:
                 client.headers["x-desk-key"] = app.state.desk_key
                 desk, carry_on = lambda c=client: c.get("/api/desk").raise_for_status().json(), lambda c=client: c.post("/api/carry-on").raise_for_status()
-                measure_recording.until_quiet(desk, carry_on, pause)  # what the bot said lately is read before the new pages come
+                wait = lambda desk=desk, carry_on=carry_on: measure_recording.until_quiet(desk, carry_on, pause)  # noqa: E731
+                until_settled(app.state.store, wait, gaps)  # what the bot said lately is read before the new pages come
                 if app.state.store.get("release") != version:
                     client.post("/api/release", json={"version": version}).raise_for_status()
-                    measure_recording.until_quiet(desk, carry_on, pause)
+                    until_settled(app.state.store, wait, gaps)
                 found = Counter(a["status"] for a in app.state.store.rows("select status from answers"))
             app.state.store.db.close()
         took[version] = round(took.get(version, 0) + time.time() - since)
         clock.write_text(json.dumps(took), encoding="utf-8")
         print(f"  {(time.time() - began) / 60:5.1f} min  {day}: {', '.join(f'{n} {status}' for status, n in sorted(found.items()))}", flush=True)
+    found = ends(ledger, order[-1])
+    if not gaps:
+        each_has_a_reply(found)
     used = measure_cost.cases(measure_cost.spans([folder / "traces.jsonl"]))
-    said = {"seconds": took, "requests": {kind: sum(r["requests"] for r in used if r["kind"] == kind) for kind in sorted({r["kind"] for r in used})}, "ends": ends(ledger, order[-1])}
+    said = {"seconds": took, "requests": {kind: sum(r["requests"] for r in used if r["kind"] == kind) for kind in sorted({r["kind"] for r in used})}, "ends": found}
     (folder / "ends.json").write_text(json.dumps(said, indent=1, ensure_ascii=False), encoding="utf-8")
 
 
@@ -170,7 +205,7 @@ def play(service: str, texts: list[dict], folder: Path, pause: float) -> None:
 
 def one_end(repair: dict) -> str:
     if repair["status"] != "repaired":
-        return "taken back" if repair["status"] == "taken back" else "for a person"
+        return "taken back" if repair["status"] == "taken back" else NO_REPLY if nobody_replied(repair) else "for a person"
     proof = json.loads(repair["proof"])
     return "confirmed" if proof.get("still_true") else "same for them" if proof.get("same_for_them") else "corrected"
 
@@ -291,40 +326,92 @@ def letters(run: dict[str, dict]) -> str:
     return "\n\n".join(f"===== {number}, {got['end']}. Why: {got['reason']}\n\n{got['message'].strip()}" for number, got in run.items() if got.get("told")) + "\n"
 
 
-def begun_before(service: str, home: Path) -> dict:
-    """A set is new to the program once. A run that was only begun counts as well."""
-    files = [f.name for f in sorted(Path("evidence").glob(f"real-bot-{service}-*.json")) if not json.loads(f.read_text(encoding="utf-8")).get("stand_in")]
-    others = [f.parent.parent.name for f in sorted(home.parent.glob("*/run-1/ledger.db")) if f.parent.parent != home]
-    return {"first_run": not (files or others), "earlier_results": files, "runs_begun_with_other_code": others}
+# The first run is the one that counts. The same rules as in scripts/first_run.py, which holds them for the blind sets
+
+
+def note(service: str) -> Path:
+    return Path("evidence") / f"first-run-real-bot-{service}.json"
+
+
+def write(service: str, known: dict) -> dict:
+    note(service).parent.mkdir(parents=True, exist_ok=True)
+    beside = note(service).with_suffix(".new")
+    beside.write_text(json.dumps(known, indent=1) + "\n", encoding="utf-8", newline="\n")
+    beside.replace(note(service))  # so that a stop in this moment leaves the old one or the new one, and never half of it
+    return known
+
+
+def runs_of(service: str, about: dict) -> Path:
+    return real_bot.kept(service) / "runs" / f"{about['commit']}-{about['rules']}"
+
+
+def first_run(service: str) -> dict | None:
+    """What is known about it, or None if it has not begun. It has a reply as soon as its ledger holds a verdict, also if the program was stopped before it could say so."""
+    if not note(service).exists():
+        return None
+    known = json.loads(note(service).read_text(encoding="utf-8"))
+    ledger = runs_of(service, known) / "run-1" / "ledger.db"
+    if not known["first_reply"] and ledger.exists() and measure_recording.rows(ledger, "select 1 from results limit 1"):
+        return write(service, known | {"first_reply": now()})
+    return known
+
+
+def begin(service: str, about: dict, again: bool) -> dict:
+    """Before the first request. So no second run can call itself the first one, also if the first was stopped before it had a result."""
+    mine, known = {k: about[k] for k in SAME[:-1]} | {"sha256": attack_sets.digest(real_bot.held(service) / "expected.json")}, first_run(service)
+    differs = [k for k in SAME if known[k] != mine[k]] if known else []
+    if again:
+        if not known or not known["first_reply"]:
+            sys.exit("The first run has not begun, so there is no later one. Start it without --again.")
+        return {"first_run": False, "the_first_one": known}
+    if known and known["finished"]:
+        sys.exit(f"The first run was finished on {known['finished']}, see evidence/{known['result']}. Start a later one with --again. Nothing was asked.")
+    if known and known["first_reply"] and differs:
+        sys.exit(f"The first run has begun on {known['began']} and has no result yet. Different now: {', '.join(differs)}. It was commit {known['commit']}. "
+                 "Go back to that, or start a later run with --again. Nothing was asked.")  # fmt: skip
+    if not known or differs:  # a start that ended before a model had said a word may be made anew, and the note keeps it
+        before = [*known["starts_without_a_reply"], {k: known[k] for k in ("began", *SAME)}] if known else []
+        known = write(service, {"set": f"real-bot-{service}", "began": now(), "first_reply": None, "finished": None, "result": None, **mine, "starts_without_a_reply": before})
+    return {"first_run": True, "began": known["began"]}
+
+
+def now() -> str:
+    return time.strftime("%Y-%m-%d %H:%M %z")
 
 
 def main() -> None:
     ask = measuring.parser(__doc__)
     ask.add_argument("service", choices=real_bot.SERVICES)
+    ask.add_argument("--again", action="store_true", help="a later run, in a folder of its own. It never counts as the first one")
+    ask.add_argument("--with-gaps", action="store_true", help="write the result although some answers never got a reply. They are counted by themselves")
     ask.add_argument("--one", type=Path, help="for this script itself: do one run in this folder")
     given = ask.parse_args()
     measuring.ready(given)
     if given.one:
         measuring.traces_here(given.one / "traces.jsonl")
-        return play(given.service, json.loads((given.one / "texts.json").read_text(encoding="utf-8")), given.one, 0 if given.stand_in else measure_recording.PAUSE)
+        return play(given.service, json.loads((given.one / "texts.json").read_text(encoding="utf-8")), given.one, 0 if given.stand_in else measure_recording.PAUSE, given.with_gaps)
     rows, texts = rehearsal(given.service) if given.stand_in else ready(given.service)
     if not real_bot.pages(given.service).exists():
         sys.exit(f"The pages of {given.service} do not come with the code. Start scripts/fetch_real_bot.py {given.service} first.")
     out, about = measuring.result_file(given, f"real-bot-{given.service}"), measuring.made_with(given) | {"command": measuring.command("measure_real_bot")}
-    home = (measuring.REHEARSALS / f"real-bot-{given.service}") if given.stand_in else real_bot.kept(given.service) / "runs" / f"{about['commit']}-{about['rules']}"
+    home = (measuring.REHEARSALS / f"real-bot-{given.service}") if given.stand_in else runs_of(given.service, about)
     if given.stand_in:
         shutil.rmtree(home, ignore_errors=True)
-    earlier = begun_before(given.service, home)
+    elif given.again:
+        home = home.with_name(f"{home.name}-again")
     # Each answer is read once or twice. An outdated one is often put right twice, because the next version overtakes a correction that waits
     outdated = sum(r["today"] == "outdated" for r in rows)
     measuring.announce(given.repeat * (2 * len(rows) * measuring.EACH["reading"] + (2 * outdated + len(rows) / 5) * measuring.EACH["repair"]), f"{len(rows)} answers, {measuring.times(given.repeat)}")
+    which = {"first_run": False} if given.stand_in else begin(given.service, about, given.again)
     runs = []
     for n in range(given.repeat):
         folder = (home / f"run-{n + 1}").resolve()
         if not (folder / "ends.json").exists():
             print(folder.name, flush=True)
             real_bot.save(folder / "texts.json", texts)
-            done = subprocess.run([sys.executable, __file__, given.service, "--one", str(folder), *(["--stand-in"] if given.stand_in else [])])
+            done = subprocess.run([sys.executable, __file__, given.service, "--one", str(folder), *(["--stand-in"] if given.stand_in else []), *(["--with-gaps"] if given.with_gaps else [])])
+            if not given.stand_in:
+                first_run(given.service)  # it writes down that the first reply is there, whatever became of the run
             if done.returncode or not (folder / "ends.json").exists():
                 sys.exit(f"{how_many(n, 'run')} of {given.repeat} finished, and the next one stopped. The same command goes on from there.")
         run = json.loads((folder / "ends.json").read_text(encoding="utf-8"))
@@ -334,7 +421,9 @@ def main() -> None:
     print(f"The whole letters are in {(home / 'run-1' / 'letters.txt').as_posix()}.")
     agree = measuring.the_same([{r["number"]: r["end"] for r in run["answers"]} for run in runs]) if len(runs) > 1 else {}
     held = {} if given.stand_in else {k: v for k, v in real_bot.expected(given.service).items() if k != "rows"}
-    measuring.save(out, about | {"service": given.service, **earlier, **held, "versions": [d for d in from_pages(real_bot.pages(given.service)).releases.values() if d >= BEGIN[given.service]], **runs[0], "runs_after_the_first": runs[1:], "runs_agree": agree})
+    measuring.save(out, about | {"service": given.service, **which, **held, "versions": [d for d in from_pages(real_bot.pages(given.service)).releases.values() if d >= BEGIN[given.service]], **runs[0], "runs_after_the_first": runs[1:], "runs_agree": agree})
+    if which["first_run"]:
+        write(given.service, first_run(given.service) | {"finished": now(), "result": out.name})
 
 
 if __name__ == "__main__":

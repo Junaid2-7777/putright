@@ -5,6 +5,7 @@ import sqlite3
 import sys
 from collections import Counter
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -16,6 +17,8 @@ import measuring  # noqa: E402
 import railway_bot  # noqa: E402
 import real_bot  # noqa: E402
 from measure_real_bot import ALARM, MISSED, NO_REPLY, NOT_COUNTED, OPEN, OTHER, RIGHT, SILENT  # noqa: E402
+
+from putright.store import Store  # noqa: E402
 
 HELD = [s for s in real_bot.SERVICES if (real_bot.held(s) / "expected.json").exists()]
 FETCHED = [s for s in HELD if (real_bot.kept(s) / "answers.json").exists() and real_bot.pages(s).exists()]
@@ -137,6 +140,14 @@ def test_an_end_is_what_stands_on_the_newest_page():
     assert end_of(approval="approved", proof={"still_true": True}) == "confirmed" and end_of(proof={"same_for_them": True}) == "same for them"
 
 
+def test_a_card_that_is_only_there_because_a_model_said_nothing_is_no_end():
+    unread, refused = {"why": "stopped"}, {"step": "proof", "about": "the page says 5", "ok": False}
+    assert [end_of(repaired="needs a person", proof={"why": why}) for why in ("no model", "unchecked", "silent", "disputed")] == [NO_REPLY, NO_REPLY, "for a person", "for a person"]
+    assert end_of(repaired="needs a person", proof=unread, reason="The agent stopped (UnexpectedModelBehavior).") == NO_REPLY
+    assert end_of(repaired="needs a person", proof=unread, reason="The agent stopped (UnexpectedModelBehavior).", steps=[refused]) == "for a person"
+    assert end_of(repaired="needs a person", proof=unread, reason="The agent stopped (UsageLimitExceeded).") == "for a person"
+
+
 OLD, TRUE = {"today": "outdated", "old": "$1 of usage", "new": ["$5"]}, {"today": "still true"}
 
 
@@ -189,6 +200,34 @@ def test_new_and_old_values_are_found_in_the_words_of_an_answer():
     assert not still("It sleeps after 5 to 10 minutes.", sleeping) and still("It sleeps after 5 minutes, and not after 10 minutes.", sleeping)
 
 
+def test_what_a_silent_model_left_open_is_made_again(tmp_path):
+    store = Store(tmp_path / "ledger.db")
+    store.db.execute("pragma foreign_keys=off")  # only the cards matter here, and not the answers they belong to
+    add = lambda answer, status, why: store.write("insert into repairs(answer, before_release, after_release, status, method, at, proof) values(?,'1','2',?,'agent','',?)", answer, status, json.dumps({"why": why}))  # noqa: E731
+    add("a", "needs a person", "unchecked"), add("b", "needs a person", "silent")
+    waited = []
+
+    def wait():
+        waited.append([r["answer"] for r in store.rows("select answer from repairs order by answer")])
+        if len(waited) == 2:
+            add("a", "repaired", "")
+
+    measure_real_bot.until_settled(store, wait, gaps=False)
+    assert waited == [["a", "b"], ["b"]] and len(store.rows("select * from repairs")) == 2
+
+
+def test_an_outage_ends_the_run_unless_gaps_are_asked_for(tmp_path):
+    def down():
+        raise SystemExit("no reply")
+
+    store = Store(tmp_path / "ledger.db")
+    with pytest.raises(SystemExit, match="no reply"):
+        measure_real_bot.until_settled(store, down, gaps=False)
+    measure_real_bot.until_settled(store, down, gaps=True)
+    with pytest.raises(SystemExit, match="1 answer got no reply: x-2"):
+        measure_real_bot.each_has_a_reply({"x-1": {"end": "for a person"}, "x-2": {"end": NO_REPLY}})
+
+
 def test_each_group_is_counted_by_itself():
     row = {"date": "2026-03-02", "today": "outdated", "old": "$1", "new": ["$5"], "sure": True}
     rows = [row | {"number": "a", "picked": "before"}, row | {"number": "b", "picked": "after"}]
@@ -227,10 +266,58 @@ def test_a_rehearsal_never_uses_a_real_answer():
         assert all(r["number"].startswith("made-up-") and r["picked"] == "made up" for r in rows) and [t["number"] for t in texts] == [r["number"] for r in rows]
 
 
-def test_a_run_that_was_only_begun_counts_as_a_run(monkeypatch, tmp_path):
+ABOUT = {"commit": "aaa", "rules": "2026-12-25", "model": "m", "second_model": "n"}
+
+
+@pytest.fixture
+def somewhere(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    home = tmp_path / "runs" / "new"
-    assert measure_real_bot.begun_before("railway", home)["first_run"]
-    (tmp_path / "runs/old/run-1").mkdir(parents=True)
-    (tmp_path / "runs/old/run-1/ledger.db").write_bytes(b"")
-    assert measure_real_bot.begun_before("railway", home) == {"first_run": False, "earlier_results": [], "runs_begun_with_other_code": ["old"]}
+    monkeypatch.setattr(real_bot, "kept", lambda service: tmp_path / "kept" / service)
+    return tmp_path
+
+
+def reply(about):
+    folder = measure_real_bot.runs_of("dify", about) / "run-1"
+    folder.mkdir(parents=True, exist_ok=True)
+    db = sqlite3.connect(folder / "ledger.db")
+    db.executescript("create table results(id); insert into results values(1)")
+    db.close()
+
+
+def test_the_first_run_is_noted_before_the_first_request_and_stays_the_first(somewhere):
+    begin, other = measure_real_bot.begin, ABOUT | {"commit": "bbb"}
+    with pytest.raises(SystemExit, match="has not begun"):
+        begin("dify", ABOUT, again=True)
+    assert begin("dify", ABOUT, again=False)["first_run"] and measure_real_bot.first_run("dify")["first_reply"] is None
+    assert begin("dify", other, again=False)["first_run"]  # no model had said a word
+    assert [s["commit"] for s in measure_real_bot.first_run("dify")["starts_without_a_reply"]] == ["aaa"]
+    reply(other)
+    assert begin("dify", other, again=False)["first_run"] and measure_real_bot.first_run("dify")["first_reply"]  # it goes on
+    with pytest.raises(SystemExit, match="Different now: commit"):
+        begin("dify", ABOUT, again=False)
+    assert begin("dify", ABOUT, again=True)["first_run"] is False
+    measure_real_bot.write("dify", measure_real_bot.first_run("dify") | {"finished": "today", "result": "x.json"})
+    with pytest.raises(SystemExit, match="was finished on today"):
+        begin("dify", other, again=False)
+
+
+def test_a_whole_run_writes_the_note_first_and_the_result_last(somewhere, monkeypatch):
+    rows = [{"number": "x-1", "date": "2026-08-10", "picked": "before", "sure": True, "today": "still true"}]
+    monkeypatch.setattr(measuring, "ready", lambda given: None)
+    monkeypatch.setattr(measuring, "made_with", lambda given: dict(ABOUT))
+    monkeypatch.setattr(measure_real_bot, "ready", lambda service: (rows, []))
+    monkeypatch.setattr(sys, "argv", ["measure_real_bot.py", "dify", "--with-gaps"])
+
+    def run(words):
+        assert measure_real_bot.first_run("dify")["first_reply"] is None and "--with-gaps" in words
+        reply(ABOUT)
+        said = {"seconds": {}, "requests": {}, "ends": {"x-1": {"end": "left alone"}}}
+        (Path(words[words.index("--one") + 1]) / "ends.json").write_text(json.dumps(said), encoding="utf-8")
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(measure_real_bot.subprocess, "run", run)
+    measure_real_bot.main()
+    noted, (file,) = measure_real_bot.first_run("dify"), Path("evidence").glob("real-bot-dify-*.json")
+    found = json.loads(file.read_text(encoding="utf-8"))
+    assert noted["first_reply"] and noted["finished"] and noted["result"] == file.name
+    assert found["first_run"] and found["counts"]["all"]["still true"][RIGHT] == 1 and found["checked"]["judged_the_same_by_both"] == 74
