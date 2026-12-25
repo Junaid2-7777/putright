@@ -459,7 +459,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
 @media(min-width:1101px){
   .beside{grid-template-columns:minmax(0,860px) minmax(320px,1fr);column-gap:0}
   .beside>.question,.beside>.note{grid-column:1/-1}
-  .beside>.past{grid-area:2/2/span 2;border-top:0;border-left:1px solid var(--ink);margin-left:40px;padding:4px 0 0 22px}
+  .beside>section.past{grid-area:2/2/span 2;border-top:0;border-left:1px solid var(--ink);margin-left:40px;padding:4px 0 0 22px}
   .beside>details,.beside>.after,.beside>.next{grid-column:1}
 }
 @media(prefers-reduced-motion:no-preference){.new .slip{animation:arrive .45s ease-out}}
