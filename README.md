@@ -89,7 +89,7 @@ On 20 pages of prices and limits a number changes 4 to 55 times a year, by [our 
 |---:|---|
 | **⟦real bot test⟧** | outdated answers found among those of [real support bots](docs/benchmarks.md#14-real-answers-of-support-bots) |
 | **⟦blind⟧** | false answers stopped, in a set written without sight of the rules |
-| **36 of 36** | false answers stopped at the first try, in an earlier set of 60. It ran once, so in general that means 90 to 100 percent. [How many true ones passed](docs/benchmarks.md#1-false-answers-about-pages) |
+| **36 of 36** | false answers stopped at the first try, in an earlier set of 60, run once. In general that means 90 to 100 percent. [How many true ones passed](docs/benchmarks.md#1-false-answers-about-pages) |
 | **⟦baseline⟧** | outdated answers found, against one plain request to a model |
 | **26 of 28** | outcomes as written down beforehand, on [a service it had never seen](docs/benchmarks.md#4-a-service-it-had-never-seen) |
 | **203 of 249** | code answers with a removed import mended [by lookup](docs/benchmarks.md#5-code-repaired-by-lookup), without AI, and compared with the new release |
@@ -150,11 +150,11 @@ Going back to old answers is not our idea alone, and neither is asking a person 
 
 ## Good to know
 
-It works in English, and other languages go to a person. The question page is no chat: each question stands alone. Questions and answers go to your model provider and, with its keys, to Future AGI. E-mail addresses, phone numbers, account numbers and keys are hidden first, names are not.
+It works in English. Other languages go to a person. The question page is no chat: each question stands alone. Questions and answers go to your model provider and, with its keys, to Future AGI. E-mail addresses, phone numbers, account numbers and keys are hidden first, names are not.
 
 Python for the browser in `src/putright/pages/python/` is [Pyodide](https://pyodide.org), under the Mozilla Public License 2.0.
 
-The first ten commits condense a longer history, and the [build log](docs/build-log.md) tells it.
+The first ten commits condense a longer history, told in the [build log](docs/build-log.md).
 
 [Details](docs/details.md) · [Fact sheet](docs/fact-sheet.md) · [What changed](CHANGELOG.md)
 
