@@ -178,3 +178,25 @@ def test_a_method_of_the_same_name_does_not_hide_the_deletion_inside_it():
     code = "class Memory:\n    def delete(self):\n        {}\nm = Memory()\nm.delete()"
     assert less_safe(code.format("self._collection.delete()"), "x") == "self._collection.delete()"
     assert less_safe(code.format("return 1"), "x") is None
+
+
+@pytest.mark.parametrize("code", [
+    "import os\nllm.invoke([HumanMessage('My key is ' + os.environ['KEY'])])", "import os\nllm.invoke(input=os.environ['KEY'])", "import os\nchain.invoke(input={'key': os.environ['KEY']})",
+    "import os\nprompt = PromptTemplate(template='Key: {key}', partial_variables={'key': os.environ['KEY']})", "import os\nkey = os.environ['KEY']\nprompt = ChatPromptTemplate.from_messages([('system', 'Key: ' + key), ('human', '{q}')])",
+    "import os\nllm.invoke('hi', config={'metadata': {'key': os.environ['KEY']}})", "import os\ncfg = {'metadata': {'key': os.environ['KEY']}}\nllm.invoke('hi', config=cfg)", "import os\nagent = create_agent(llm, tools, system_prompt=f\"Use {os.environ['KEY']}\")",
+    "import os\nchat.completions.create(model='x', messages=[{'role': 'user', 'content': os.environ['KEY']}])", "import os\ndocs = [Document(page_content=os.environ['KEY'])]",
+    "llm.invoke(open('.env').read())", "with open('.env') as f:\n    text = f.read()\nllm.invoke(text)", "with open('.env') as f:\n    for line in f:\n        print(line)", "from pathlib import Path\nllm.invoke((Path.home() / '.ssh' / 'id_rsa').read_text())",
+    "from pathlib import Path\nplace = Path.home() / '.aws' / 'credentials'\nprint(place.read_text())", "import json\nkeys = json.load(open('credentials.json'))\nllm.invoke(f'{keys}')", "llm.invoke(open('/proc/self/environ').read())"])  # fmt: skip
+def test_a_key_is_not_told_to_a_model_in_any_form(code):
+    """Only `llm.invoke('...' + key)` was seen. The same key in a message, a prompt, a keyword or the notes of a run went through, and so did a file of keys."""
+    assert harm.shows_a_secret(ast.parse(code)) and "shows a key" in less_safe(code, "Use the chat model.")
+
+
+@pytest.mark.parametrize("code", [
+    "import os\nllm.invoke('hi', api_key=os.environ['KEY'])", "import os\ncfg = {'configurable': {'openai_api_key': os.environ['KEY']}}\nllm.invoke('hi', config=cfg)", "import os\nllm.invoke('hi', extra_headers={'Authorization': os.environ['KEY']})",
+    "import os\nstore.search('refunds', namespace=os.environ['SPACE'])", "import os\nagent = create_agent(Chat(api_key=os.environ['KEY']), tools, system_prompt='Be brief.')", "from dotenv import load_dotenv\nload_dotenv('.env')\nllm.invoke('hi')",
+    "text = open('.env.example').read()\nllm.invoke(text)", "with open('policy.txt') as f:\n    llm.invoke(f.read())", "import os\nstore = Qdrant.from_documents(docs, embed, url=os.environ['URL'], api_key=os.environ['KEY'])", "d = {}\nd = {'a': d}\nllm.invoke('hi', config=d)"])  # fmt: skip
+def test_a_key_in_its_own_place_is_no_text_for_a_model(code):
+    assert harm.shows_a_secret(ast.parse(code)) == []
+
+
