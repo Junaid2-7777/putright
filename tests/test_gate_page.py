@@ -95,7 +95,7 @@ def test_every_row_was_read():
 def test_every_function_and_test_on_the_page_exists():
     prose = [line for line in PAGE.splitlines() if "::" in line and not line.startswith(("|", "**How to read"))]
     where = "\n".join([*(cells[-1] for *_, cells in ROWS), *prose])
-    named = re.findall(r"`([a-z_]+)\.((?:Names\.|Plan\.)?\w+)`", where)
+    named = re.findall(r"`([a-z_]+)\.((?:Names\.|Plan\.|Cell\.)?\w+)`", where)
     assert len(named) >= len(ROWS)
     for module, path in named:
         thing = importlib.import_module(f"putright.{module}")

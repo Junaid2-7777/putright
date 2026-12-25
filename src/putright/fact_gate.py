@@ -342,7 +342,7 @@ class Cell:
         often, bare = rates(self.text), RATE.sub(" ", self.text)
         unit = NAMES.get().units.get(claim.unit, "")
         return (
-            claim.value in {m[0].lower() for m in VALUE.finditer(self.text)}
+            claim.value in {m[0].lower() for m in VALUE.finditer(self.text if claim.unit in SECONDS else bare)}  # the 6 of "per 6 hours" is no amount
             and (claim.direct in times(self.text) or claim.value == "unlimited" and not often if claim.direct else not often or not claim.near or bool(claim.near & times(self.text)))
             and (not claim.floor or bool(re.search("minimum|at least", self.text, re.I)))
             and bool(re.search(rf"\b(?:{unit})\b", bare, re.I) or re.search(rf"\b{claim.value}[ -]?(?:{unit})\b", self.text, re.I) or claim.unit and claim.value in self.bare(unit))
@@ -611,6 +611,8 @@ def for_another(claim: Claim, clause: str, cell: Cell, answer: str = "", questio
         return f'{amount} stands in the row "{(cell.label or cell.column).strip()}", and this sentence is about another row'
     every = _parts([(cell.text, cell.about)]) if cell.column else _parts_of(cell.whole, NAMES.get())
     mine = [x for x in every if x.claim.value == claim.value and _kind_of(x.claim) == _kind_of(claim) and (not claim.direct or not x.claim.direct or claim.direct == x.claim.direct) and _same_people(x.about, cell.about)]
+    if not mine and near and _kind_of(claim) and any(_kind_of(x.claim) == _kind_of(claim) for x in every) and (other := next((x for x in every if x.claim.value == claim.value and _kind_of(x.claim)), None)):
+        return f'{amount} is not given for this: the page says "{other.text.strip(" ,;")}"'
     if not mine or not near:
         return ""
     named = numbers(answer or clause) | numbers(question)
