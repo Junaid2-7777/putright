@@ -15,7 +15,7 @@ import math
 from datetime import date
 from pathlib import Path
 
-from putright.decide import RECENT_DAYS
+from putright.decide import USUAL
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGES, ANSWERS, KEPT = 20, 2000, 365  # the company in the example: pages the bot answers from, answers a month, and days its past answers are kept
@@ -82,10 +82,10 @@ def estimate(counted: dict, pages: int, answers: int, kept: int = KEPT) -> dict:
     month = [answers * lowest, answers * FORUM["said_such_a_value"] / FORUM["answered_by_the_bot"]]
     changes = sorted(row["a_year_for_one_page"] * pages for row in counted["pages"].values())
     within = lambda days: [round(12 * each * gone(rate, days), 1) for each, rate in zip(month, (min(rates), max(rates)), strict=True)]  # noqa: E731
-    recent = within(RECENT_DAYS)
+    recent = within(USUAL.usual)
     return {"pages": pages, "answers_a_month": answers, "changes_of_a_number_a_year": [round(c, 1) for c in changes], "answers_a_month_that_state_such_a_value": [round(m) for m in month],
             "share_of_such_answers_out_of_date_after_a_year": [round(gone(rate, 365), 3) for rate in (min(rates), max(rates))], f"answers_a_year_that_go_out_of_date_within_{kept}_days": within(kept),
-            f"answers_a_year_that_go_out_of_date_within_{RECENT_DAYS}_days": recent, "one_more_contact_from_each_of_these_in_dollars_a_year": {kind: [round(n * price) for n in recent] for kind, price in CONTACT.items()}}  # fmt: skip
+            f"answers_a_year_that_go_out_of_date_within_{USUAL.usual}_days": recent, "one_more_contact_from_each_of_these_in_dollars_a_year": {kind: [round(n * price) for n in recent] for kind, price in CONTACT.items()}}  # fmt: skip
 
 
 def main() -> None:
@@ -106,7 +106,7 @@ def main() -> None:
             "All of the company's pages hold prices or limits and change like Docker's or Cloudflare's. The high end comes from two pages that hold little else, and the low end from one story of six weeks at Docker. These are services for developers. A shop or an insurer may change more seldom, and nobody has counted it here.",
             "Its bot states prices and limits as often as Railway's bot does. The low end takes it that only questions with a word such as price or limit in their title get such an answer, and that one of the bot's answers in such a thread gives the value. The high end takes it that all questions are like these and get one answer each.",
             "All answers with a number go out of date at the same rate. The public answers were collected by search and are mostly by people, so their rates may be too high. The answers of support bots in evidence/real-bot-answers.json are too few for a rate, and they are left out.",
-            f"Somebody whose answer is at most {RECENT_DAYS} days old may still use it. This is Putright's own rule for proposing a letter. Conversations that are still open come on top, and answers whose change does not matter to the person fall away.",
+            f"Somebody whose answer is at most {USUAL.usual} days old may still use it. This is Putright's usual rule for proposing a letter. About a price, and about a figure that went down, it proposes one for {USUAL.costly} days, which is not counted here. Conversations that are still open come on top, and answers whose change does not matter to the person fall away.",
             "The dollars suppose that each outdated answer of these days leads to one more contact. Nobody has measured how many do.",
         ],
         "counted": counted | {"forum": FORUM},
