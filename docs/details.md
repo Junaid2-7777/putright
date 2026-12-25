@@ -2,7 +2,7 @@
 
 How each part works, why it works that way, where it stops, and which experiments failed. The numbers and their files are in [the benchmarks](benchmarks.md).
 
-[Weak points](#weak-points) · [The loop](#the-loop) · [The plan](#the-plan) · [Old answers](#old-answers-from-a-file) · [Pages](#reading-pages) · [The gate for pages](#the-gate-for-pages) · [The gate for code](#the-gate-for-code) · [No answer](#when-nothing-can-be-proven) · [Who is told](#who-is-told) · [Learning](#what-it-learns-from-the-desk) · [Future AGI](#future-agi) · [Private data](#private-data) · [TrajectDB](#trajectdb) · [Experiments](#experiments-including-the-ones-that-failed) · [Where everything is](#where-everything-is)
+[Weak points](#weak-points) · [The loop](#the-loop) · [The plan](#the-plan) · [Old answers](#old-answers-from-a-file) · [Pages](#reading-pages) · [The gate for pages](#the-gate-for-pages) · [The gate for code](#the-gate-for-code) · [No answer](#when-no-answer-passes-the-checks) · [Who is told](#who-is-told) · [Learning](#what-it-learns-from-the-desk) · [Future AGI](#future-agi) · [Private data](#private-data) · [TrajectDB](#trajectdb) · [Experiments](#experiments-including-the-ones-that-failed) · [Where everything is](#where-everything-is)
 
 Three words come up everywhere. The *desk* is the page where a person decides about each correction. The *ledger* is the SQLite file that keeps every answer, its check and everything that happened to it. A *gate* is plain code that refuses an answer and says why.
 
@@ -103,7 +103,7 @@ Code from models and from the internet runs only in a container with no network,
 
 **What a proof means.** The code runs on this release and is wired up. It says nothing about how good a real model's reply would be. No customer reads the word "proven": the letter says whether the code ran, or only its imports and calls were compared.
 
-## When nothing can be proven
+## When no answer passes the checks
 
 - **The page has fallen silent.** The old answer is taken back, in words no model wrote. Plain code must agree that no page gives another figure for the same thing. The customer stays on a list on the desk until they have a better answer.
 - **Two pages disagree, a check still objects, or the second model gave no reply.** A person decides. Nobody is told anything until then.
@@ -117,7 +117,7 @@ A customer can object to a correction. The objection lands on the desk beside th
 
 An open conversation leads to a letter, and so does an answer of the last 30 days, or of the last 180 if the change is about money or a figure went down. Both are settings. If nobody knows whether the conversation is open, only the age counts. A person at the desk can decide otherwise before the approval. The days count from the first answer and not from our last letter: somebody whose correction goes out of date as well hears of it only if one of these holds. An older answer is corrected quietly, so that a connected bot stops repeating it.
 
-Nobody is told either if the change does not matter to them. Code looks first: if another figure or day stands on the page, or an amount or a plan is gone, it matters. Otherwise the second model is asked, and without a reply the person is told.
+Nobody is told either if the change does not matter to them. Code looks first. The change matters if the page gives another figure or day for the same thing, if the new answer has lost an amount, or if it speaks only of plans that the old one did not name. Everything else is left to the second model, also a plan that is dropped while another one stays. Without a reply from it the person is told.
 
 What would have happened if each of these releases had come out with Putright in use:
 
