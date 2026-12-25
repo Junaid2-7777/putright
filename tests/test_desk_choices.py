@@ -254,3 +254,17 @@ def test_older_files_are_folded_away(approved):  # noqa: F811
     as_file(approved), as_file(approved)
     seen = on_the_desk(approved, then=do("await press('Done')"))["bulk"]
     assert seen.count("The file downloaded") == 1 and "Earlier files: 1" in seen
+
+
+def test_a_letter_that_was_not_sent_after_all_says_so_in_the_list_and_on_the_card(approved):  # noqa: F811
+    """The list said that nobody had collected it, right under the file that holds it, and the card said that it may have been sent."""
+    as_file(approved)
+    url, last = f"/api/file/{approved.get('/api/desk').json()['files'][0]['id']}/sent", key(approved)
+    both = lambda: (line((seen := on_the_desk(approved, last))["panel"]), line(seen["queue"]))  # noqa: E731
+    approved.post(url, json={}).raise_for_status()
+    card, queue = both()
+    assert "so it may have been sent, and this can no longer be undone." in card and "and collected for sending" in queue
+    approved.post(url, json={"sent": False}).raise_for_status()
+    card, queue = both()
+    assert "and not sent yet" in card and "and not sent yet" in queue and "Neither your bot" not in queue
+    assert "The new answer was collected, so this can no longer be undone." in card and "may have been sent" not in card

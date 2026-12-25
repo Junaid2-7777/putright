@@ -51,7 +51,7 @@ function outcome(r) {
   if (r.approval === 'declined') return `${r.method === 'none' ? 'Closed' : 'Declined'}${by}. Nothing was sent or changed`
   if (!r.sent) return `${by && did(r) === 'Still true' ? 'Found still true' : did(r)}${by}. ${r.action === 'tell' && r.source === 'history' ? 'Not sent: this person is from public history' : 'Nobody was messaged'}`
   if (r.source === 'file' && data.recorded) return r.seen ? `Approved${by}. You have read it as this person` : `Approved${by}. Your helpdesk or your bot can send it now`
-  if (r.source === 'file') return `Approved${by}${r.collected ? ', and collected for sending' : r.collected === '' ? ' for sending' : '. Neither your bot nor a download has collected it yet'}`
+  if (r.source === 'file') return `Approved${by}${r.unsent ? ', and not sent yet' : r.collected ? ', and collected for sending' : r.collected === '' ? ' for sending' : '. Neither your bot nor a download has collected it yet'}`
   return r.seen ? `Sent${by}, and the person has seen it` : `Sent${by}. The person has not opened the page yet`
 }
 /* First the letters that take an answer back: these people go by something that no page says, and the bot has nothing to tell them. Then those about a changed figure. */
@@ -535,7 +535,7 @@ function top({a, r, fixed, again, waits, check, pending, active, letters, sent, 
     if (r.approval === 'declined' && r.method !== 'none') box.append(el('p', 'note', `${a.source === 'live' ? 'The visitor' : a.person} still has the old answer${/broken/.test(a.status) ? ', and it stays marked as broken' : ''}.${r.proof?.declined_because ? ` The reason that was given: “${r.proof.declined_because}”` : ''}`))
     const can = r.approval === 'declined' ? r.method !== 'none' && a.repairs.at(-1).id === r.id && !r.blocked && a.check_data?.by_hand !== data.release : r.undo && !r.collected
     if (can && !data.work.running.startsWith('Re-testing')) row.append(undo('/api/undo/' + r.id, a.id, problem, r.proof?.by_person))
-    if (r.approval === 'approved' && r.collected) box.append(el('p', 'note', `The file with this letter was collected ${when(r.collected)}, so it may have been sent, and this can no longer be undone.`))
+    if (r.approval === 'approved' && r.collected) box.append(el('p', 'note', r.unsent ? 'The new answer was collected, so this can no longer be undone.' : `The file with this letter was collected ${when(r.collected)}, so it may have been sent, and this can no longer be undone.`))
     box.append(...unused(a.id))
     if (data.recorded && !data.forgets && sent && r.approval === 'approved') { const see = el('a', '', `Read it as ${a.person}`); see.href = '/read?as=' + encodeURIComponent(a.person); row.append(see) }
     if (r.proof?.owed_done && !data.looking_only) { box.append(el('p', 'note', `Marked as done ${when(r.proof.owed_done)}: nobody waits for a better answer here.`)); const b = undo(...reopened(r.id, a.id, problem)); b.textContent = 'Put it back on the list'; row.append(b) }

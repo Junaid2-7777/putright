@@ -202,7 +202,7 @@ def routes(here: Shared) -> APIRouter:
         free = store.undoable()
         now_on = {"now_on": found["release"], "mended": found["original_body"] is not None}
         found["own"] = own_answer_goes(found)
-        found["repairs"] = [r | {"proof": json.loads(r["proof"]), "steps": json.loads(r["steps"]), "blocked": here.too_late(r | now_on), "undo": r["id"] in free, "flags": levels.flags_of(store, r["id"]).get(r["id"], [])} for r in store.rows("select r.*, d.seen, case when d.send then d.sent end as sent, d.collected, exists (select 1 from before_approval b where b.repair=r.id) as kept from repairs r left join deliveries d on d.repair=r.id where r.answer=? order by r.id", answer_id)]
+        found["repairs"] = [r | {"proof": json.loads(r["proof"]), "steps": json.loads(r["steps"]), "blocked": here.too_late(r | now_on), "undo": r["id"] in free, "flags": levels.flags_of(store, r["id"]).get(r["id"], [])} for r in store.rows("select r.*, d.seen, case when d.send then d.sent end as sent, d.collected, d.unsent, exists (select 1 from before_approval b where b.repair=r.id) as kept from repairs r left join deliveries d on d.repair=r.id where r.answer=? order by r.id", answer_id)]
         if recorded:
             found["repairs"] = [r | {"message": by_the_script(r["message"])} if r["decided_by"] == SCRIPT else r for r in found["repairs"]]
         if not here.holds_key(request):
@@ -230,7 +230,7 @@ def routes(here: Shared) -> APIRouter:
     def decided_earlier(request: Request) -> list[dict]:
         """What was decided on versions before the one in use, newest first. The desk itself lists the version in use only."""
         rows = store.rows("""select r.id, r.answer, r.status, r.method, r.approval, r.action, r.decided_by, r.after_release, json_extract(r.proof, '$.still_true') as still_true, a.person, a.source, a.answered, substr(a.question, 1, 140) as question,
-          d.seen, case when d.send then d.sent end as sent, d.collected from repairs r join answers a on a.id=r.answer left join deliveries d on d.repair=r.id
+          d.seen, case when d.send then d.sent end as sent, d.collected, d.unsent from repairs r join answers a on a.id=r.answer left join deliveries d on d.repair=r.id
           where r.after_release!=? and r.method!='none' and r.approval in ('approved', 'declined') and coalesce(r.same_as, r.id)=r.id order by r.id desc limit 500""", store.get("release"))  # fmt: skip
         return rows if here.holds_key(request) else [r | {"decided_by": signed_for_all(r["decided_by"]), "person": "Somebody" if r["source"] == "file" else r["person"]} for r in rows]
 
