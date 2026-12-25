@@ -30,9 +30,11 @@ from .engine import (
     unread,
 )
 from .jumps import between, is_right
+from .lab import LabDown, LabError
 from .pace import URGENT
 from .pages import service
 from .questions import start_question
+from .releases import NoIndex, keep, newer
 from .shared import Shared, Text
 from .store import HELD_UP, Store, how_many, today
 from .twins import grouped
@@ -384,10 +386,28 @@ def name_a_missing_key(here: Shared) -> None:
         here.store.event("error", NO_KEY)
 
 
+async def look_for_a_release(here: Shared) -> None:
+    """Ask the package index whether the library has a newer release. It counts only once the lab holds it, because a release that cannot be installed would hold up every correction."""
+    try:
+        if not (found := await asyncio.to_thread(newer, here.about.package, here.releases)):
+            here.store.event("looked", f"The package index holds no newer release of {here.about.name}.")
+            return
+        version, day = found
+        await asyncio.to_thread(here.lab(version).ready)
+    except NoIndex as why:
+        here.store.event("looked", str(why))
+    except (LabError, LabDown) as why:
+        here.store.event("error", f"{here.about.name} {version} is out, and the lab cannot run it yet: {str(why)[:200]}")
+    else:
+        keep(here.store, version, day)
+        here.releases[version] = day
+        here.store.event("looked", f"The package index holds a new release: {here.about.name} {version}.")
+
+
 async def look_and_load(here: Shared) -> None:
     """On its own: look, and if something changed, re-test and repair. Approving stays with a person."""
     try:
-        await look_now(here)
+        await (look_now if here.about.pages else look_for_a_release)(here)
     except NoPage as why:  # a version that had to wait the last time can still be loaded
         here.store.event("looked", f"The live pages were not read. {why}")
     if here.store.get("release") != (newest := list(here.releases)[-1]):
