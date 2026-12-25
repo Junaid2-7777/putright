@@ -96,6 +96,8 @@ async def run_release(here: Shared, old: str, new: str, retested: bool = False, 
     try:
         if not retested:
             store.put("retesting", new)  # first of all, so a restart goes on with it
+            if new != list(here.releases)[-1]:
+                store.put("replayed", new)  # see Shared.calendar()
             while work["again"] or here.reporting:  # what a person asked for on the old version is finished first. Nothing new of that kind begins meanwhile
                 await asyncio.sleep(0.1)
         before, after = lab(old), lab(new)
@@ -287,7 +289,7 @@ async def run_again(here: Shared, found: dict, note: str) -> None:
             detail = here.last_detail(found["answer"], found["after_release"])
             before, after = here.lab(found["before_release"]), here.lab(found["after_release"])
             await asyncio.gather(asyncio.to_thread(before.ready), asyncio.to_thread(after.ready))
-            when = Release(before, after, here.releases[found["after_release"]], here.calendar(found["source"], found["after_release"], arriving=True))
+            when = Release(before, after, here.releases[found["after_release"]], here.calendar(found["source"], found["after_release"], arriving=False))
             others = [r["answer"] for r in here.store.twins(found["id"]) if r["id"] != found["id"]]
             await mend(here.store, row, detail, when, watch=here.work["steps"][found["answer"]].append, note=note)
             made = here.one_repair(found["id"])

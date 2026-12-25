@@ -152,11 +152,13 @@ class Shared:
         return f"the pages of {in_words(date.fromisoformat(day_of(version)))}{f', {at} UTC' if (at := time_of(version)) else ''}" if self.about.pages else version
 
     def calendar(self, source: str, version: str, arriving: bool) -> date:
-        """The day the contact rules go by. Public history is replayed, so there it is the day the release came out."""
+        """The day the contact rules go by. Public history is replayed, so there it is the day the release came out.
+        If later versions are known, time has gone on since, up to the next one. Not on a ledger that was taken through old versions one by one: there it stays the day on which this one arrived,
+        so that a card says the same after somebody wrote an answer, closed a conversation or started the program again."""
         later = list(self.releases)[list(self.releases).index(version) + 1 :]
         if source == "live" or (source == "file" and not later):
             return today()
-        return date.fromisoformat(self.releases[version if arriving or not later else later[0]])
+        return date.fromisoformat(self.releases[version if arriving or not later or version == self.store.get("replayed") else later[0]])
 
     # What the ledger says about answers and their repairs
 

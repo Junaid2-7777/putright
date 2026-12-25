@@ -128,6 +128,45 @@ def test_an_approved_letter_about_one_that_was_not_sent_waits_again(desk, folder
         assert "My correction said" not in sent(client)[0]["message"] and "10 exports" in sent(client)[0]["message"]
 
 
+# Who hears of it
+
+
+def lately(**more):
+    """Nobody said whether the conversation is open, so the age of the answer decides."""
+    return {k: v for k, v in given(10, day="2026-05-20", **more).items() if k != "open"}
+
+
+def test_a_card_that_promises_a_letter_keeps_its_word_while_later_versions_wait(desk, folder, real, monkeypatch):  # noqa: F811
+    """A ledger that is taken through old versions one by one, as the README shows it."""
+    more_versions(folder, ("2026-09-01", page(4)))
+    with desk() as client:
+        report(client, lately())
+        load(client, "2026.6.1")
+        (card,) = cards(client)
+        assert card["action"] == TELL and "12 days ago" in card["action_reason"]
+        assert client.post(f"/api/write/{card['answer']}", json={"text": "The Free plan allows 5 exports per day since June.", "anyway": True}).json()["action"] == TELL
+        client.post("/api/undo/1").raise_for_status()
+        report(client, lately() | {"open": False})
+        assert "12 days ago" in cards(client)[0]["action_reason"]
+
+
+def test_the_day_is_the_same_after_a_restart(desk, folder, real, monkeypatch):  # noqa: F811
+    more_versions(folder, ("2026-09-01", page(4)))
+
+    async def stop(*_, **__):
+        raise RuntimeError("the program was stopped")
+
+    with desk() as client:
+        report(client, lately())
+        monkeypatch.setattr(engine, "correct", stop)
+        load(client, "2026.6.1")
+    monkeypatch.setattr(engine, "correct", WHOLE)
+    with desk() as client:
+        quiet(client)
+        (card,) = cards(client)
+        assert card["action"] == TELL and "12 days ago" in card["action_reason"]
+
+
 # A letter that was given back
 
 
