@@ -25,6 +25,7 @@ def sentence(old, old_lines, new, new_lines, before=(), after=(), **more):
     ("A job may run for 6 hours.", "A job may run for 6 hours.", "A job may run for 90 minutes.", "A job may run for 90 minutes.", "The page said 6 hours. It now says 90 minutes."),
     ("A file may have 5 GB.", "A file may have up to 5 GB.", "A file may have 500 MB.", "A file may have up to 500 MB.", "The page said 5 GB. It now says 500 MB."),
     ("Free has 1 repository.", "Free: 1 private repository.", "Free has 3 repositories.", "Free: 3 private repositories.", "The page said 1 repository. It now says 3 repositories."),
+    ("Pro costs $9 per month.", "Pro costs $9 per month.", "Pro costs $12 per month.", "Pro costs $12 per month, and builds are included.", "The page said $9 per month. It now says $12 per month."),
 ])  # fmt: skip
 def test_two_amounts_for_one_thing(old, then, new, now, says):
     assert sentence(old, [then], new, [now]) == says
@@ -35,6 +36,34 @@ def test_the_monthly_figure_is_not_the_hourly_one():
     old, new = "Pro includes 25,000 pulls per month, with no hourly pull rate limit.", "Pro has an unlimited pull rate."
     assert sentence(old, [PRO_THEN], new, [PRO_NOW], [PRO_THEN, FREE_THEN], [PRO_NOW, FREE_NOW]) == "The page said 25,000 pulls per month. It no longer gives that figure."
     assert sentence(old, [PRO_THEN], new, [PRO_NOW]) == "", "who has not read the whole page cannot say that a figure is gone"
+
+
+@pytest.mark.parametrize(("then", "now", "old", "new", "says"), [
+    ("Requests. Pro: 10 million included per month + $0.50 per additional million.", "Requests. Pro: 10 million included per month + $0.30 per additional million.", "Each additional million requests costs $0.50.", "Each additional million requests costs $0.30.",
+     "The page said $0.50 per additional million. It now says $0.30 per additional million."),
+    ("Keys written. Pro: 1 million/month, + $5.00/million.", "Keys written. Pro: 1 million/month, + $4.00/million.", "Keys written cost $5.00 per million.", "Keys written cost $4.00 per million.", "The page said $5 per million. It now says $4 per million."),
+    ("Pro costs $20 per user per month.", "Pro costs $25 per user per month.", "A Pro account costs $20.", "A Pro account costs $25.", "The page said $20 per user per month. It now says $25 per user per month."),
+    ("Sessions: 100 sessions per day, and each ends after 30 minutes.", "Sessions: 100 sessions per day, and each ends after 60 minutes.", "A session ends after 30 minutes.", "A session ends after 60 minutes.", "The page said 30 minutes. It now says 1 hour."),
+    ("Storage: 100 GB per month are included, and each extra GB costs $0.07.", "Storage: 100 GB per month are included, and each extra GB costs $0.05.", "Each extra GB costs $0.07.", "Each extra GB costs $0.05.", "The page said $0.07. It now says $0.05."),
+    ("Seats. Price per seat per month: $6.", "Seats. Price per seat per month: $7.", "A seat costs $6.", "A seat costs $7.", "The page said $6 per seat per month. It now says $7 per seat per month."),
+    ("Bundle size: 32 MiB.", "Bundle size: 64 MiB.", "The bundle size is 32 MB.", "The bundle size is 64 MB.", "The page said 32 MiB. It now says 64 MiB."),
+])  # fmt: skip
+def test_an_amount_counts_for_what_its_page_says(then, now, old, new, says):
+    """No model wrote this sentence and none reads it. It said "$0.50 per month" of a price per million, because a month stood in the same line."""
+    assert sentence(old, [then], new, [now], [then], [now]) == says
+
+
+@pytest.mark.parametrize(("then", "now", "old", "new", "says"), [
+    ("Extra builds on Pro cost $0.02 each.", "Pro costs $12 per month, and builds are included.", "Extra builds on Pro cost $0.02 each.", "Builds are included in Pro, which costs $12 per month.", "The page said $0.02 each. It no longer does."),
+    ("Backups are kept for 7 days on Pro.", "Pro keeps no backups. You can export your data within 30 days after you cancel.", "Backups are kept for 7 days on Pro.", "Pro keeps no backups. You can export your data within 30 days after you cancel.",
+     "The page said 7 days. It no longer does."),
+    ("Each extra seat costs $6 per month on Pro.", "Pro costs $25 per month for the whole company.", "Each extra seat costs $6 per month on Pro.", "Pro costs $25 per month for the whole company.", "The page said $6 per month. It no longer does."),
+    ("Bundle size: Pro: 3 MB.", "Bundle size: Limit: Bundle size (uncompressed). Pro: 64 MB.", "On Pro a bundle can be up to 3 MB after compression.", "On Pro the bundle size limit is 64 MB, uncompressed.", "The page said 3 MB. It no longer does."),
+    ("Pro includes 5 GB of storage.", "Storage on Pro is sold as an add-on.", "Pro includes 5 GB of storage.", "Storage on Pro is sold as an add-on.", "The page said 5 GB. It no longer gives that figure."),
+])  # fmt: skip
+def test_a_figure_for_another_thing_did_not_take_its_place(then, now, old, new, says):
+    """A letter said "The page said $0.02. It now says $12 per month", and one said that a page is silent while it quoted the new figure right below."""
+    assert sentence(old, [then], new, [now], [then], [now]) == says
 
 
 def test_other_plans_and_other_things_are_no_pair():
