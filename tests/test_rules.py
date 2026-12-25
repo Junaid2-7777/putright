@@ -12,7 +12,7 @@ import pytest
 
 from putright import pace
 from putright.decide import NOTHING, PERSON, QUIET, TELL, Decision, decide
-from putright.moves import RELEASE, Move, best_path
+from putright.moves import PASSED_ON, RELEASE, Move, best_path, find_move
 from putright.pace import Pacer
 from putright.proof import Rejected, prove
 from putright.rewrite import apply
@@ -77,9 +77,46 @@ def test_rewrite_handles_brackets_and_indents():
     assert new == "def f():\n    from lib.core import A, B\n    return A"
 
 
+def test_rewrite_moves_every_import_of_a_line():
+    """The last of them won, so code that still held a removed import was called repaired."""
+    moves = {("lib", n): Move(("lib", n), ("lib.core", n), RELEASE) for n in "AB"}
+    assert apply("from lib import A; from lib import B; x = A(B)", moves) == "from lib.core import A; from lib.core import B; x = A(B)"
+    assert apply("s = 'für'; from lib import (\n    A,\n    B\n); from lib import A as C", moves) == "s = 'für'; from lib.core import A, B; from lib.core import A as C"
+
+
 def test_best_path_stays_close_to_what_the_person_used():
     paths = ["lib.core.settings", "lib.core.schema", "lib.core"]
     assert best_path("lib.core.schema", paths, "lib.schema") == "lib.core.schema"
+
+
+class Indexed:
+    """A release of which only its index is known. origin: where everything in it is defined, and the shortest path to that."""
+
+    root = "lib"
+
+    def __init__(self, index, origin=None):
+        self.kept, self.origin = index, origin
+
+    def index(self):
+        return self.kept
+
+    def works(self, pair):
+        return True
+
+    def origins(self, pairs):
+        return dict.fromkeys(pairs, self.origin)
+
+
+def test_an_import_never_moves_to_a_module_that_only_uses_the_name():
+    """LangChain 1.0.0: `from langchain.agents import tool` became `from langchain.agents.middleware.todo import tool`, the module for to-do lists, because that path looks most like the old one."""
+    origin = ("lib_core.messages.base", "lib_core.messages")
+    old = Indexed({"tool": [["lib.agents", "lib_core.convert"]], "Message": [["lib.schema", origin[0]]], "Alias": [["lib.types", "lib.schema"]]}, origin)
+    new = Indexed({"tool": [["lib.tools", "lib_core.convert"], ["lib.agents.todo", "lib_core.convert"]], "Message": [["lib.agents.todo", origin[0]]], "Alias": [["lib.core.types", "lib.core.schema"]],
+                   "TodoList": [["lib.agents.todo", "lib.agents.todo"]], "Node": [["lib.core.schema", "lib.core.schema"]], "Store": [["lib.core.types", "lib.core.types"]]}, origin)
+    assert find_move(("lib.agents", "tool"), old, new, "2025-10-17").new == ("lib.tools", "tool")
+    moved = find_move(("lib.schema", "Message"), old, new, "2025-10-17")
+    assert (moved.new, moved.found) == (("lib_core.messages", "Message"), PASSED_ON), "no module of the library offers it any more, so it comes from where it is defined"
+    assert find_move(("lib.types", "Alias"), old, new, "2025-10-17").new == ("lib.core.types", "Alias"), "a name that a module gave to something from elsewhere is that module's own"
 
 
 class FakeLab:

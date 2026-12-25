@@ -79,16 +79,27 @@ def _elsewhere(old: tuple[str, str], before: Lab) -> list[tuple[tuple[str, str],
     return options
 
 
+def offered(home: str, paths: list[str], index: dict) -> list[str]:
+    """The paths that are meant for others: where the thing is defined, a package above that place, or a module that only passes names on.
+    A module that defines things of its own and also holds this name needs it for itself, and any release may drop that import."""
+    if home not in paths and home.split(".")[0] == paths[0].split(".")[0] and len(paths) < 40:  # the index lists no more than 40
+        return paths  # it has another name where it is defined, so these modules gave it this one
+    makers = {h for places in index.values() for _, h in places}
+    return [p for p in paths if p == home or home.startswith(p + ".") or p not in makers]
+
+
 def _here(old: tuple[str, str], before: Lab, after: Lab) -> tuple[str, str] | None:
-    """The same name inside the new release, if it has one clear home."""
+    """The same name inside the new release, if it has one clear home and a path that is meant for others."""
     module, name = old
-    homes, was = _homes(after.index(), name), _homes(before.index(), name)
+    index = after.index()
+    homes, was = _homes(index, name), _homes(before.index(), name)
     origin = next((home for home, paths in was.items() if module in paths), None)
     same_place = [h for h in homes if origin and _tail(h) == _tail(origin)]
     # Two different things can share a name. Accept a new home only if it sits in the same place as the old one,
     # or if the name was unique before and is unique now.
     home = same_place[0] if len(same_place) == 1 else next(iter(homes)) if len(homes) == 1 and len(was) <= 1 else None
-    return (best_path(home, homes[home], module), name) if home else None
+    paths = offered(home, homes[home], index) if home else []
+    return (best_path(home, paths, module), name) if paths else None
 
 
 def look_ahead(gone: list[tuple[str, str]], before: Lab, after: Lab) -> None:
