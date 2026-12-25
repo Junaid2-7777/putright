@@ -605,7 +605,7 @@ function planned({p, fixed, taken}) {
     li.append(curly(full(x.point)), ' ', el('span', '', judged ? [lines, x.open && `The agent says: ${plain(x.open)}`, x.but].filter(Boolean).join(' ') : '')); list.append(li)
   }
   box.append(el('h3', '', `What the answer had to settle${left ? `: ${count(left, 'point')} of ${points.length} ${left === 1 ? 'is' : 'are'} open` : ''}`), list)
-  if (left < points.length && judged) box.append(el('p', 'note', 'The agent named the line for each point. Plain code only checked that the answer cites it, and that it holds a number or a day where the point asks for one.'))
+  if (left < points.length && judged) box.append(el('p', 'note', 'Where a point is settled, the agent named the line. Plain code only checked that the answer cites it, and that it holds a number or a day if the point asks for one.'))
   for (const x of p.plan.changes || []) box.append(el('p', '', `The agent changed this plan${x.why ? `: ${plain(x.why)}` : ' and gave no reason.'} Before that it asked: ${curly(x.points.join(' '))}`))
   return [box]
 }
