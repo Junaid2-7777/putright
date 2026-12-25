@@ -814,12 +814,33 @@ ALONE = "denies something that no statement denies"
 TOO_MUCH = "does not follow from the statements"  # a word such as "only", "never" or "refund"
 
 
+_AVOIDS = re.compile(r"\bavoid\w*", re.I)  # "upgrade to avoid charges" says that there are some. It only bears out an answer that says how to avoid them
+ACCOUNT = r"(?:plan|subscription|account|tier|user|member|customer)s?\b"
+_ITS_OWN_PRICE = PRICE_TALK | WHOSE | {"money"}
+
+
+def _called_free(cell: Cell, about: set[str], kinds: frozenset[str]) -> bool:
+    """Does the cell call this free for these people? "Users with a free Personal account" have an account that costs nothing. That bears out nothing on what Pro pays, and nothing on
+    what they pay for extra pulls themselves. The name of a plan called Free is no more than that either."""
+    for m in re.finditer(r"\bfree\b", cell.text, re.I):
+        behind = cell.text[m.end() :]
+        plan = next((x for start, end, x in who(cell.text) if start <= m.start() < end or start > m.end() and re.fullmatch(f" {NAMES.get().branded}", behind[: start - m.end()], re.I)), None)
+        if plan is None and re.match(f" {ACCOUNT}", behind, re.I):
+            plan = frozenset()
+        if _same_people(cell.about if plan is None else plan, kinds) and (plan is None or about <= _ITS_OWN_PRICE):
+            return True
+    return False
+
+
 def denies_alone(answer: str, statements: list[list[Cell]], question: str = "") -> list[str]:
     """What the answer denies although no statement does. "The page no longer mentions a charge" does not mean that there is no charge: another page, or the invoice, may say otherwise."""
-    held = [(c, _denied(" ".join((c.text, c.column, c.label)))) for row in statements for c in row if HOLDS_BACK.search(c.text)]
-    out = []
+    holds = lambda text: HOLDS_BACK.search(text if _AVOIDS.search(answer) else _AVOIDS.sub(" ", text))  # noqa: E731
+    held = [(c, _denied(" ".join((c.text, c.column, c.label)))) for row in statements for c in row if holds(c.text)]
+    plans = lambda text: frozenset().union(*(kinds for *_, kinds in who(text)))  # noqa: E731
+    out, asked, earlier = [], plans(question), frozenset()
     clauses = re.split(r"(?<=[.!?;:]) |,? (?:while|whereas|but|although|though|and|so|therefore|thus|hence|meaning|(?:which|that) means)\b (?:that )?", answer)
     for clause, before in zip(clauses, ["", *clauses], strict=False):
+        earlier = plans(clause) or earlier  # a clause that names no plan goes on about the one before it
         clause = re.sub(r"^\W*(?:yes|no)\b(?:[,.:;!]+ ?|$)", "", clause, flags=re.I)
         said = re.sub(r"\b(?:if|when|unless|whether|in case|as long as|until) [^,]*,?", " ", clause, flags=re.I)  # a condition denies nothing
         undone = UNDONE.search(said) if not VALUE.search(said) else None
@@ -838,8 +859,11 @@ def denies_alone(answer: str, statements: list[list[Cell]], question: str = "") 
         if any(len(what & there) >= enough or len(what & there) and len(about & there) > 1 for _, there in held):
             continue
         there = lambda c, word: not what - {word} or len(about & (_denied(c.whole) | {word})) > 1  # noqa: E731, B023
-        if any(word in what and re.search(says, c.text, re.I) and there(c, word) for word, says in (("money", r"\bfree\b"), ("limit", r"\bunlimited\b")) for row in statements for c in row):
-            continue  # what is free costs nothing, and what is unlimited has no cap
+        kinds, every = plans(clause) or earlier | asked, [c for row in statements for c in row]
+        if "money" in what and any(there(c, "money") and _called_free(c, about, kinds) for c in every):
+            continue  # what is free costs nothing
+        if "limit" in what and any(there(c, "limit") and _same_people(c.about, kinds) and re.search(r"\bunlimited\b", c.text, re.I) for c in every):
+            continue  # what is unlimited has no cap
         out.append(f'"{clause.strip()}" {ALONE}. That a page says nothing about it does not mean that it is so. If the pages have dropped it, write "the page no longer states ...", or else leave it out')
     return out
 

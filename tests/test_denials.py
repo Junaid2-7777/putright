@@ -6,6 +6,7 @@ from test_facts import pages, script, words_of_the_model  # noqa: F401  (the pag
 
 from putright.fact_gate import Names, against, endless_rate, loose
 from putright.facts import CannotSay, state
+from putright.libraries import LIBRARIES
 from putright.pages import Pages
 
 N = Names(brand=("Svc",), plans=("Free", "Pro"), paid=("Pro",), free="Free", counted=(("pull", "pulls?"), ("project", "projects?")))
@@ -27,6 +28,33 @@ def refused(answer, *lines, question="What happens?"):
 ])  # fmt: skip
 def test_a_denial_needs_a_line_that_denies_it(answer, lines):
     assert any("the page no longer states" in why for why in refused(answer, *lines)), "refused, and the agent is told how to word it"
+
+
+FEBRUARY = "2025.2.22"  # the day on which a line of Docker's page spoke of "users with a free Personal account"
+
+
+@pytest.mark.parametrize("answer", [
+    "Docker Pro has an unlimited pull rate, and there is no on-demand charge for exceeding an included pull amount.", "With Docker Pro, going over the included pulls costs you nothing.", "There is no on-demand charge for exceeding an included pull amount.",
+])  # fmt: skip
+def test_an_account_that_is_free_says_nothing_of_what_others_pay(answer):
+    """The claim came back in a trial recording, and it passed beside this one line of all five versions of the page."""
+    page = LIBRARIES["docker-hub"].lab(FEBRUARY)
+    said = [str(s) for s in page.statements()]
+    lines = [next(x for x in said if words in x) for words in ("User type: Pro (authenticated). Pull rate limit per hour: Unlimited.", "users with a free Personal account have", "Fair use: When utilizing")]
+    question = "What happens if I go over my included pulls on Docker Pro?"
+    assert any("no statement denies" in why for why in loose(answer, lines, question, page.names))
+    assert not loose("Docker Pro has an unlimited pull rate.", lines, question, page.names)
+
+
+@pytest.mark.parametrize(("answer", "line", "fine"), [
+    ("There is no charge for extra pulls on Pro.", "Free: 40 pulls per hour. Pro: 90 pulls per hour. Charges: see the price page.", False),  # the name of a plan
+    ("There is no charge for extra pulls on Free.", "The Free plan includes 40 pulls per hour. Charges: see the price page.", False), ("There is no charge for extra pulls.", "Users with a free account get 40 pulls. Charges: see the price page.", False),
+    ("There is no charge for extra pulls on Pro.", "Free: extra pulls are free of charge. Pro: 90 pulls per hour.", False), ("There is no charge for extra pulls on Pro.", "Free: 40 pulls per hour. Pro: extra pulls are free of charge.", True),
+    ("The Free plan has no monthly charge.", "Users of the Free plan get 40 pulls. Charges: see the price page.", True), ("There is no charge for extra pulls.", "Extra pulls are free of charge.", True),
+    ("Extra pulls are not charged.", "Extra pulls are charged. To avoid charges, upgrade to Pro.", False), ("With Pro you avoid charges for extra pulls.", "Extra pulls are charged. To avoid charges, upgrade to Pro.", True),
+])  # fmt: skip
+def test_what_is_free_has_to_be_the_thing_and_the_plan_of_the_answer(answer, line, fine):
+    assert any("no statement denies" in why for why in refused(answer, line)) is not fine
 
 
 @pytest.mark.parametrize("answer", ["You won't see an error.", "Yes, you won't see an error."])
