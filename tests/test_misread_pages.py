@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 from test_price_pages import compare, lines, plans
 
+from putright import webpage
 from putright.pages import _cut
 
 TICK, CROSS = '<svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>', '<svg viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12"/></svg>'
@@ -128,3 +129,20 @@ def test_plans_in_bold_and_crosses_in_markdown():
     text = "# Limits\n\n**Free plan**\n\n- 100 requests per hour\n- \u274c Support by phone\n\n**Pro plan**\n\n- 5,000 requests per hour\n\n# Price\n\n| Price | $29 |\n|---|---|\n| Seats | 5 |\n"
     assert {f"{s.under}: {s.text}" for s in _cut(text, Path())} >= {
         "Limits / Free plan: 100 requests per hour", "Limits / Free plan: Not included: \u274c Support by phone", "Limits / Pro plan: 5,000 requests per hour", "Price: Price: $29.", "Price: Seats: 5."}  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("page", "why"),
+    [
+        ("<title>404 | Kite</title><h1>404</h1><p>Page not found. It may have moved.</p>", "error message"),
+        ("<title>Kite</title><p>We are having trouble loading this page. Please try again in a few minutes.</p>", "error message"),
+        ("<title>Just a moment...</title><h1>kite.example</h1><p>Verifying you are human. This may take a few seconds.</p>", "check for robots"),
+        ("<head><meta http-equiv='refresh' content='0; url=/plans'></head><p>Redirecting to /plans</p>", "to another address, /plans"),
+        ("<title>404 errors</title><h1>What a 404 means</h1><p>The server sends 404 if there is no page. We keep a page for 30 days.</p>", ""),
+        ("<title>Limits</title><h1>Limits</h1><p>You can send 100 requests per hour. If you pass that limit, try again later.</p>", ""),
+        ("<title>Limits</title><h1>Limits</h1><p>If a page does not load, try again in 5 minutes. A free account can send 100 requests per hour.</p>", ""),
+    ],
+)
+def test_an_error_page_is_no_source(page, why):
+    said = webpage.read(f"<html><body>{page}</body></html>").no_source()
+    assert why in said if why else not said

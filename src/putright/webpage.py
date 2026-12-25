@@ -72,6 +72,12 @@ SIGN_IN = re.compile(r"(?i)(?:sign|log)[ -]?(?:in|up)\b|login\b|welcome back\b|(
 FORGOTTEN = re.compile(r"(?i)\bforgot(?:ten)? (?:your |my )?password|\b(?:sign|log) in (?:to your account )?to continue\b")
 AGREES = re.compile(r"(?i)\s*(?:accept|agree|i agree|allow|ok|okay|got it|reject|refuse|decline|manage|customi[sz]e)\b")
 NEEDS_SCRIPTS = re.compile(r"(?i)\b(?:enable|turn on|activate|need|needs|requires?|allow)\b.{0,30}\bjavascript|javascript.{0,30}\b(?:required|disabled|turned off|not enabled)\b")
+FAULT_HEAD = re.compile(  # the title or the heading of a page that is not there. A page that explains such an error says more
+    r"(?i)\W*(?:(?:error|http)? ?(?:4(?:0[0134]|10|29)|50[0234])(?: error)?|oops|uh[- ]oh|sorry|just a moment|attention required|access denied|forbidden|bad gateway|(?:service|page) (?:temporarily )?unavailable|(?:under|down for) maintenance"
+    r"|we(?:'|\u2019)ll be (?:right )?back|(?:this |the )?page (?:was |is |could |can )?not (?:be )?found|not found|something went wrong|are you (?:a )?(?:human|robot))\W*(?:(?:this |the )?page (?:was |is )?not found|not found|something went wrong)?\W*")  # fmt: skip
+FAULT = re.compile(
+    r"(?i)\b(?:page (?:was |is |could |can )?not (?:be )?(?:found|loaded)|something went wrong|(?:can ?not|can.t|couldn.t|could not|unable to) (?:find|load|open|display) (?:this|that|the|your) page|(?:trouble|problems?|error) (?:with )?loading"
+    r"|(?:please )?try again (?:later|in (?:a |\d+ )?(?:few )?(?:moments?|seconds?|minutes?))|verif(?:y|ying) (?:that )?you(?:.re| are) (?:a )?human|checking your browser|review the security of your connection)\b")  # fmt: skip
 THIN = "\u00a0\u202f\u2009"  # spaces that hold a number together
 SPACED = re.compile(  # 1 200 €, as many pages in Europe write it. With a plain space it is one number only if a currency follows, or 000
     rf"(?<![\d.,])(?<!\d )(?:([1-9]\d{{0,2}}(?:[{THIN}]\d{{3}})+|[1-9]\d{{0,2}}(?: \d{{3}})+(?=(?:,\d\d)?[ {THIN}]?(?:[{SIGNS[1:]}]|(?:{CODES}|z\u0142|kr)\b)))(?:,(\d\d)(?!\d))?|([1-9]\d{{0,2}}(?: \d{{3}})* 000))(?![\d]|[.,]\d)")  # fmt: skip
@@ -229,6 +235,8 @@ class Read:
     password: bool  # it has a field for one
     asks_who: bool  # it has a field for that, for an e-mail address or for a name, or it speaks of a password that was forgotten
     heads: list[str]  # the title and the largest headings
+    trouble: bool  # all it says is that something went wrong, or that it wants to know whether we are human
+    sends_on: str  # the address to which it sends every browser at once
 
     def no_source(self) -> str:
         """Why this is not the page somebody meant, and what to do, or nothing. A page that holds a price is always read, and so is one that has something to say beside its form."""
@@ -239,6 +247,10 @@ class Read:
             return "This is a page to sign in on. Putright reads public pages only, so give the address of a page that everybody can open."
         if self.banner and self.words < NOTHING or self.only_cookies and self.words < 2 * FEW_WORDS:
             return f"Only the question about cookies came back, and not the page. {ELSEWHERE}"
+        if self.sends_on and self.words < 2 * NOTHING:
+            return f"The page only sends the browser on to another address, {self.sends_on[:200]}. Give the address where that ends."
+        if self.trouble:
+            return "The site sent an error message or a check for robots, and not the page. Open the address in a browser. If the page is there, try again later."
         if self.scripts and self.words < NOTHING and not self.seen or self.asks_for_scripts and self.words < 2 * NOTHING:
             return f"The page is put together by scripts in the browser, so there was nothing to read. {ELSEWHERE}"
         return ""
@@ -262,7 +274,12 @@ def read(html: str) -> Read:
     words = sum(len(text.split()) for text in seen)
     about_cookies = sum(len(text.split()) for text in seen if COOKIES.search(text))
     agrees = any(b.tag in ("button", "a", "input") and AGREES.match(shape.told(b) or b.has.get("value", "")) for b in page.boxes)
-    return Read(shape.result(), shape.inside, amounts(seen), list(dict.fromkeys(old)), words, scripts, asks_for_scripts, shape.banner, agrees and about_cookies * 2 > words, password, asks_who, heads)
+    sentences = [s for text in seen for s in re.split(r"(?<=[.!?]) ", text)]
+    fault = any(FAULT_HEAD.fullmatch(head) for head in heads) or any(FAULT.search(s) for s in sentences)
+    trouble = fault and words < FEW_WORDS and not amounts(s for s in sentences if not FAULT.search(s) and not FAULT_HEAD.fullmatch(s))
+    sends = (re.match(r"(?i)\s*\d\s*[;,]\s*url\s*=\s*['\"]?([^'\"\s]+)", b.has.get("content", "")) for b in page.boxes if b.tag == "meta" and b.has.get("http-equiv", "").lower() == "refresh")
+    sends_on = next((m[1] for m in sends if m), "")
+    return Read(shape.result(), shape.inside, amounts(seen), list(dict.fromkeys(old)), words, scripts, asks_for_scripts, shape.banner, agrees and about_cookies * 2 > words, password, asks_who, heads, trouble, sends_on)
 
 
 class _Shape:
