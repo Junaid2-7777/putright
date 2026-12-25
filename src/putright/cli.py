@@ -123,7 +123,7 @@ def main() -> None:
     page.add_argument("--open-desk", action="store_true", help="for a public demonstration: anyone may look at the desk, and only the key can decide")
     page.add_argument("--from", dest="begin", default="", metavar="VERSION", help="the version a new ledger begins with, such as 2025.1.21, to watch the later ones arrive. Left out, it is the newest version of a page and the first release of a library")
     page.add_argument("--no-history", action="store_true", help="start with an empty ledger")
-    page.add_argument("--short", action="store_true", help="the whole loop in a few minutes, with the real models: three past answers about Docker Hub, and the day its page changed. Begins anew each time")
+    page.add_argument("--short", action="store_true", help="a short look at the whole loop, with the real models: three past answers about Docker Hub, and the day its page changed. Begins anew each time")
     show = commands.add_parser("demo", help="open a recorded run in your browser. Needs no key and no Docker")
     show.add_argument("--port", type=a_port, default=8017)
     show.add_argument("--host", default="127.0.0.1")
