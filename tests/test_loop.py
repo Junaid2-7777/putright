@@ -15,7 +15,7 @@ from putright.moves import RELEASE, Move
 from putright.proof import Proof
 from putright.repair import STOPPED, CannotRepair, Outcome, Repaired
 from putright.review import Point, Review
-from putright.snippets import imports
+from putright.snippets import answer_imports, imports
 from putright.store import Store
 
 
@@ -389,3 +389,35 @@ def test_an_import_that_nobody_had_looked_up_is_looked_up_before_the_letter(worl
         row = asyncio.run(engine.mend(store, answer, {"gone": [OLD]}, replace(release, after=Asked("2", missing)), use_agent=False))
         assert row["status"] == status
     assert asked == [[("lib.kin", "Gone")]] * 2, "what is known already costs no container"
+
+
+# An answer that shows the old way beside the new one
+
+BEFORE, AFTER = "from lib.core import Old\nmade = Old('x')", "from lib.core import New\nmade = New('x')\nprint(made)"
+
+
+def shown(first, old, then, new, rest=""):
+    return f"This changed.\n\n{first}\n```python\n{old}\n```\n\nIt is shorter now.\n\n{then}\n```python\n{new}\n```\n{rest}"
+
+
+@pytest.mark.parametrize(("first", "then"), [("Before:", "After:"), ("**Old way**", "**New way**"), ("### Before", "### After"), ("Replace this:", "With this:"), ("Instead of", "Use:")])
+def test_code_that_is_shown_as_the_old_way_is_not_what_the_answer_stands_on(world, first, then):
+    store, release = world
+    text = shown(first, BEFORE, then, AFTER)
+    assert answer_imports(text, "lib") == [("lib.core", "New")]
+    answer = guarded(store, "", body=text, check={"imports": answer_imports(text, "lib")})
+    assert engine.retest(store, release) == {"fine": 1} and engine._whole_code(answer, {}) == (f"{AFTER}\n", 0)
+
+
+@pytest.mark.parametrize("text", [
+    shown("Before you start, load it:", BEFORE, "After that:", AFTER),
+    shown("Before:", BEFORE, "Then:", AFTER),
+    shown("Before:", BEFORE, "After:", "print(made)"),
+    shown("Before:", BEFORE, "After:", "from lib.core import New\nmade = New(made)"),
+    shown("Before:", "from lib.core import Old, Model\nmodel = Model()\nmade = Old(model)", "After:", "from lib.core import New\nmade = New(model)"),
+    shown("Before:", BEFORE, "After:", AFTER, "\nAnd then:\n```python\nother = Old('y')\n```"),
+    shown("Before:", "from lib.core import Old\n@Old\ndef first(): ...", "After:", "from lib.core import New\n@New\ndef last(): ..."),
+    shown("Before:", BEFORE, "After:", "from lib.core import New\nmade = New(...") ,
+], ids=["a sentence", "no second mark", "it brings nothing", "it goes on with the first", "it needs a part of the first", "a third needs the first", "two hooks", "broken off"])  # fmt: skip
+def test_in_doubt_every_block_of_an_answer_counts(text):
+    assert ("lib.core", "Old") in answer_imports(text, "lib")

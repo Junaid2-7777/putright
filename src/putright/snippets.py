@@ -10,8 +10,42 @@ IMPORT_FAILED = {"ImportError", "ModuleNotFoundError", "Exception", "BaseExcepti
 FENCE = re.compile(r"```(?:python|py)[^\n]*\n(.*?)```", re.S | re.I)
 
 
+# A line that says nothing but that old code follows, and one that says the same of what takes its place
+OLD_WAY = re.compile(r"(?:before|old(?: (?:way|code|version))?|instead of(?: this)?|replace(?: this)?|change(?: this)?|from)", re.I)
+NEW_WAY = re.compile(r"(?:after|new(?: (?:way|code|version))?|use(?: this)?|(?:replace )?with(?: this)?|to(?: this)?)", re.I)
+
+
 def code_blocks(text: str) -> list[str]:
     return [textwrap.dedent(block.replace("\r", "")) for block in FENCE.findall(text)]
+
+
+def _names(code: str) -> tuple[set[str], set[str], set[str]]:
+    """What a piece of code imports, what else it gives a name to, and what it needs from the code before it."""
+    brought, made, needed = set(), set(), set()
+    for line in ast.parse(code).body:
+        nodes = list(ast.walk(line))
+        needed |= {n.id for n in nodes if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)} - brought - made
+        brought |= {a.asname or a.name.split(".")[0] for n in nodes if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names}
+        made |= {n.id for n in nodes if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)} | {n.name for n in nodes if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))}
+    return brought, made, needed
+
+
+def blocks_to_use(text: str) -> list[str]:
+    """The code of an answer without what it shows only as the old way: "Before:", a block, "After:", a block that makes the same thing. Nobody is meant to run the first.
+    If there is any doubt, every block counts. "Before:" may also stand over a step that comes first."""
+    blocks, spans = code_blocks(text), [m.span() for m in FENCE.finditer(text)]
+    says = [text[end:start].strip().rpartition("\n")[2].strip(" #*_:`") for end, start in zip([0, *(b for _, b in spans)], [a for a, _ in spans], strict=False)]
+    old = [i for i in range(len(blocks) - 1) if OLD_WAY.fullmatch(says[i]) and NEW_WAY.fullmatch(says[i + 1])]
+    left = [b for i, b in enumerate(blocks) if i not in old]
+    try:
+        needed = _names("\n".join(left))[2] if old else set()
+        for i in old:
+            (brought, made, _), after = _names(blocks[i]), _names(blocks[i + 1])
+            if not after[0] or not (made or brought) & (after[0] | after[1]) or needed & (brought | made):
+                return blocks
+    except SyntaxError:
+        return blocks
+    return left
 
 
 def imports(code: str, package: str | tuple[str, ...]) -> list[tuple[str, str]]:
@@ -104,4 +138,4 @@ def one_is_enough(choices: list[Choice], found: dict[tuple[str, str], str]) -> d
 
 
 def answer_imports(text: str, package: str | tuple[str, ...]) -> list[tuple[str, str]]:
-    return sorted({pair for block in code_blocks(text) for pair in imports(block, package)})
+    return sorted({pair for block in blocks_to_use(text) for pair in imports(block, package)})

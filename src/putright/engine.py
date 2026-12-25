@@ -33,7 +33,7 @@ from .review import review, set_exam
 from .rewrite import apply
 from .runs import before_the_repair
 from .settings import NoKey
-from .snippets import answer_imports, choices, code_blocks, imports, one_is_enough, to_look_up
+from .snippets import answer_imports, blocks_to_use, choices, imports, one_is_enough, to_look_up
 from .store import DOWN, HELD_UP, PROGRAM, Store, how_many, now
 from .tie import FINE as STANDS
 from .tie import WRONG, NoReply, reading
@@ -94,7 +94,7 @@ def check_answer(answer: dict, lab: Lab | Pages, known: dict | None = None) -> t
         gone = lab.missing(check["lines"])
         return (BROKEN if gone else FINE), {"gone": [], "lines": gone}
     if answer["check_kind"] == "imports":
-        pairs, either = [tuple(p) for p in check["imports"]], choices(code_blocks(answer["body"]), lab.roots)
+        pairs, either = [tuple(p) for p in check["imports"]], choices(blocks_to_use(answer["body"]), lab.roots)
         found = one_is_enough(either, known if known is not None else lab.probe(sorted({*pairs, *to_look_up(either)})))
         gone = [p for p in pairs if found[p] == "missing"]
         if gone:
@@ -129,7 +129,7 @@ def _compared(pairs: list[tuple[str, str]], old: dict, new: dict) -> tuple[str, 
 def _compare_imports(answers: list[dict], before: Lab, after: Lab) -> dict[str, tuple[str, dict]]:
     """What the imports of many answers say about two releases, looked up in one container for each. An import with a fallback that works is not missed."""
     pairs = {a["id"]: [tuple(p) for p in json.loads(a["check_data"])["imports"]] for a in answers}
-    either = {a["id"]: choices(code_blocks(a["body"]), after.roots) for a in answers}
+    either = {a["id"]: choices(blocks_to_use(a["body"]), after.roots) for a in answers}
     every = sorted({p for mine in pairs.values() for p in mine} | {p for mine in either.values() for p in to_look_up(mine)})
     old = before.probe(every)
     new = old if before.version == after.version else after.probe(every)  # on one and the same release, a name that is missing was missing before
@@ -403,7 +403,7 @@ def look_up_moves(gone: list[tuple[str, str]], release: Release, known: dict | N
 
 def _whole_code(answer: dict, check: dict) -> tuple[str, int]:
     """(the code of an answer that is complete Python, how many pieces are not)"""
-    blocks = [check["code"]] if answer["check_kind"] == "proof" else code_blocks(answer["body"])
+    blocks = [check["code"]] if answer["check_kind"] == "proof" else blocks_to_use(answer["body"])
     return "\n\n".join(b for b in blocks if _parses(b)), sum(not _parses(b) for b in blocks)
 
 
@@ -775,7 +775,7 @@ def remembered(store: Store, question: str, version: str, most: int = 2) -> list
     found = []
     for score, row in alike_questions(question, rows):
         ran = row["check_kind"] == "proof"
-        if code := json.loads(row["check_data"])["code"] if ran else "\n\n".join(code_blocks(row["body"])):  # one that ran counts for more than one whose imports were checked
+        if code := json.loads(row["check_data"])["code"] if ran else "\n\n".join(blocks_to_use(row["body"])):  # one that ran counts for more than one whose imports were checked
             found.append((score * (1.5 if ran else 1), row["id"], f"{'Asked before' if row['source'] == 'history' else 'A corrected answer'} ({'this ran' if ran else 'its imports were checked, it was not run'})", bare(code)))
     once: dict[str, dict] = {}
     for _, i, about, code in sorted(found, reverse=True):  # the same answer to somebody else teaches nothing more
