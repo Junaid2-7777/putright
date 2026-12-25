@@ -261,7 +261,7 @@ def retest(store: Store, release: Release, watch: Callable[[dict, str], None] | 
     return counts
 
 
-def nothing_better(store: Store, same: list[dict], version: str) -> None:
+def still_no_answer(store: Store, same: list[dict], version: str) -> None:
     """The agent looked for a better answer on the new pages for people who are owed one, and found none. No card says so: it stays open on the desk as it was."""
     for answer in same:
         store.write("update answers set status='corrected' where id=? and status=?", answer["id"], BROKEN)
@@ -466,7 +466,7 @@ async def _mend(store: Store, answer: dict, detail: dict, release: Release, know
     if row["proof"].get("why") in DOWN and store.one(f"select 1 from repairs r where answer=? and after_release=? and not {HELD_UP}", answer["id"], release.after.version):
         raise HeldUp(row["reason"])
     if detail.get("owed") and row["status"] != "repaired" and row["proof"].get("why") not in DOWN:
-        return row | {"action": NOTHING, "action_reason": "The new pages hold no better answer either."}  # see nothing_better()
+        return row | {"action": NOTHING, "action_reason": "The new pages hold no better answer either."}  # see still_no_answer()
     if scores := await asyncio.to_thread(evals.score, answer, row, release.after if answer["check_kind"] == "pages" else None):
         row["proof"]["evals"] = scores
     if note:

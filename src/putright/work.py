@@ -19,11 +19,11 @@ from .engine import (
     first_reading,
     look_up_moves,
     mend,
-    nothing_better,
     pass_on,
     repaired_before,
     reported,
     retest,
+    still_no_answer,
     undecided,
     unread,
 )
@@ -150,7 +150,7 @@ async def run_release(here: Shared, old: str, new: str, retested: bool = False, 
                         await mend(store, row, detail, release, known, watch=steps.append, note=note)
                         made, others = store.one("select * from repairs where answer=? and after_release=? order by round desc", row["id"], new), same[1:]
                         if not made and detail.get("owed"):
-                            nothing_better(store, same, new)
+                            still_no_answer(store, same, new)
                         if made and json.loads(made["proof"]).get("too_long"):
                             too_long.append(row["id"])
                     if made and others:
