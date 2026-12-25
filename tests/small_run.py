@@ -3,6 +3,7 @@
   python tests/small_run.py FOLDER > log.txt     writes demo.db, demo-traces.jsonl and demo-prepared.json into it. Two tests also read what it prints, as log.txt in the same folder
 
 It runs in a process of its own, because tracing can be turned on only once in each. The provider breaks down on the third day, and the script is started again, as it would be after a real failure.
+Then it breaks down once more while a visitor's question is recorded, and that one is asked again on a new copy.
 """
 import contextlib
 import csv
@@ -118,6 +119,8 @@ class Models:
 
 
 def script():
+    if (beside := str(ROOT / "scripts")) not in sys.path:  # what the script shares with others lies there
+        sys.path.insert(0, beside)
     found = importlib.util.spec_from_file_location("make_demo", ROOT / "scripts" / "make_demo.py")
     module = importlib.util.module_from_spec(found)
     found.loader.exec_module(module)
@@ -159,6 +162,14 @@ def make(to: Path) -> None:
     except demo.Stopped as stopped:
         print(f"STOPPED: {stopped}")
     models.down, demo.decide = False, decide
+    on_a_copy, broke = demo.on_a_copy, []
+
+    def and_once_more(work, last, what, question, given):
+        models.down = not broke and question == demo.QUESTIONS[0][0]
+        broke.extend([question] * models.down)
+        return on_a_copy(work, last, what, question, given)
+
+    demo.on_a_copy, demo.TRIES = and_once_more, 2
     demo.record(work)
 
 

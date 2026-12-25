@@ -1,6 +1,7 @@
 """scripts/make_demo_code.py with the stand-ins of the lab tests: no Docker, no network, no model."""
 import importlib.util
 import json
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -14,6 +15,7 @@ from putright.proof import Proof
 from putright.repair import CannotRepair, Outcome, Repaired
 from putright.settings import NoKey
 
+sys.path.insert(0, str(Path(__file__).parents[1] / "scripts"))
 MOVED, LOST = ("lib.core", "Old"), ("lib.core", "Lost")
 
 
@@ -62,6 +64,7 @@ def script(monkeypatch, tmp_path):
     monkeypatch.setattr(found, "LIBRARIES", {"small": Small("Small", "lib", "lib.core", ("small",), {"1": "2025-01-01", "2": "2025-07-30"}, "", "", "")})
     monkeypatch.setattr(found, "RUNS", {"small": ("run.json", "1", "2")})
     monkeypatch.setattr(found, "KINDS", (("small", "looked up"), ("small", "agent"), ("small", "given up")))
+    monkeypatch.setattr(found, "refuse_what_no_commit_has", lambda *_: None)  # whoever runs the tests may be in the middle of a change
     monkeypatch.setattr(engine, "find_move", lambda old, *_: Move(MOVED, ("lib.new", "Old"), RELEASE) if old == MOVED else None)
     monkeypatch.setenv("ADAPTION_API_KEY", "a key")
     monkeypatch.setattr("sys.argv", ["make_demo_code.py"])
@@ -139,6 +142,38 @@ def test_a_provider_that_is_down_costs_nothing_that_was_finished(script, agent):
     assert len(agent.calls) == 2 and [x["how"] for x in json.loads(script.TO.read_text(encoding="utf-8"))] == ["looked up", "agent", "given up"]
     script.main()
     assert len(agent.calls) == 2, "everything was there already"
+
+
+@pytest.mark.parametrize("name, value, said", [("putright.commit", "0123456789ab", "commit 0123456789ab"), ("putright.rules", "01234567", "the gate or what a model is told")])
+def test_what_another_program_finished_is_not_used(script, agent, monkeypatch, name, value, said):
+    """It would be half old and half new, and nothing in the file would say so."""
+    import recorded
+
+    now = recorded.stamp()
+    monkeypatch.setattr(recorded, "stamp", lambda: now | {name: value})
+    script.main()
+    before = script.TO.read_bytes()
+    monkeypatch.setattr(recorded, "stamp", lambda: now)
+    agent.calls.clear()
+    with pytest.raises(SystemExit, match="made by another program") as stopped:
+        script.main()
+    assert said in str(stopped.value) and "--anew" in str(stopped.value)
+    assert not agent.calls and script.TO.read_bytes() == before
+    monkeypatch.setattr("sys.argv", ["make_demo_code.py", "--anew"])
+    script.main()
+    assert len(agent.calls) == 2
+
+
+@pytest.mark.parametrize("theirs, stops", [("x = 1", True), ("open('D:/work/some/notes.txt')", False)])
+def test_a_folder_of_this_computer_stops_it_too(script, agent, monkeypatch, theirs, stops):
+    """Not one that stands in the public answer: whoever wrote that wrote it for everybody."""
+    whole = script.record_of
+    monkeypatch.setattr(script, "record_of", lambda *a: whole(*a) | {"old": theirs, "steps": [{"text": "It failed in D:/work/some/notes.txt"}]})
+    if not stops:
+        return script.main()
+    with pytest.raises(SystemExit, match="NOT WRITTEN.*names a folder of this computer: D:/work/some/notes.txt"):
+        script.main()
+    assert not script.TO.exists()
 
 
 def test_a_name_in_what_came_out_stops_it(script, agent, monkeypatch):

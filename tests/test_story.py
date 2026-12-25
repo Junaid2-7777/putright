@@ -6,6 +6,7 @@ import pytest
 from small_run import CODE, LAPTOP, PULLS, made
 
 from putright import story
+from putright.letters import answer_in, withdrawn
 from putright.libraries import LIBRARIES
 from putright.store import Store
 
@@ -62,13 +63,39 @@ def test_two_pages_that_disagree_are_shown_with_both_lines(told):
 
 def test_the_last_check_asks_no_model_and_says_so(told):
     last = told["days"][-1]
-    assert last["check"] and "No model" in last["note"] and last["of"] == len(last["answers"]) == 7 and last["still"] == sum(last["answers"].values())
+    assert last["check"] and "No model" in last["note"] and last["of"] + last["back"]["of"] == len(last["answers"]) == 7
+    assert last["still"] == sum(x["holds"] for x in last["answers"].values() if not x["back"]) and last["back"]["still"] == sum(x["holds"] for x in last["answers"].values() if x["back"])
+    newest = {r["answer"]: r["repair"] for r in told["runs"] if r["ended"] != "left to a person"}
+    assert all(x["repair"] == newest.get(answer) for answer, x in last["answers"].items()), "it is about the last text, so the desk can tell whether that is the one it shows"
+
+
+def test_a_figure_that_the_page_gives_in_other_words_is_still_there():
+    """The live page has rewritten the line and kept the figure. A reader who goes there finds it, so "this line is gone" would be a false alarm."""
+    pages, answer = LIBRARIES["demo"], "An authenticated Docker Personal account gets 200 pulls per 6 hours."
+    april, today = pages.lab("2025.4.2"), pages.lab("2026.12.23")
+    row = next({"page": s.page, "under": s.under, "text": s.text} for s in april.statements() if s.text.startswith("200 pulls per 6 hours Docker Hub image pull rate limit"))
+    assert today.missing([row]), "the line is there word for word, so this proves nothing"
+    says = lambda text: story._says(text, [row], "I use a free account. How often can I pull?", today)  # noqa: E731
+    assert says(answer) and not says(answer.replace("200", "300"))
+
+
+def test_an_answer_that_was_taken_back_holds_as_long_as_no_page_says_it_again(ledger):
+    """The line it stood on was gone on the day it was taken back. That is why, and no news a year later."""
+    pages = LIBRARIES["demo"]
+    one = ledger.one("select r.id, r.answer, r.proof, r.status, r.message, a.body from repairs r join answers a on a.id=r.answer where r.status='repaired' and r.approval='waiting' order by r.id desc")
+    was = json.loads(one["proof"])["was"]
+    ledger.write("update repairs set status='taken back', message=? where id=?", withdrawn(answer_in(one["body"]), was, "27 January 2025", "2 April 2025"), one["id"])
+    try:
+        april, before = (story.still_there(ledger, pages.lab(v))[one["answer"]] for v in ("2025.4.2", next(v for v in pages.releases if not pages.lab(v).missing(was))))
+        assert april["back"] and april["holds"] and before["back"] and not before["holds"]
+    finally:
+        ledger.write("update repairs set status=?, message=? where id=?", one["status"], one["message"], one["id"])
 
 
 def test_a_line_that_is_gone_later_is_counted_as_gone(ledger):
     pages = LIBRARIES["demo"]
     on_the_day, before = story.still_there(ledger, pages.lab("2025.4.2")), story.still_there(ledger, pages.lab("2025.1.21"))
-    assert all(on_the_day.values()) and not all(before.values()), "the pages of January do not say what those of April say"
+    assert all(x["holds"] for x in on_the_day.values()) and not all(x["holds"] for x in before.values()), "the pages of January do not say what those of April say"
     unread = {a["id"] for a in ledger.rows("select id from answers where status='unknown'")}
     assert unread and not unread & set(on_the_day), "nobody knows what an unread answer stands on"
 
