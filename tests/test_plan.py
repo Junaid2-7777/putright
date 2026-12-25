@@ -503,11 +503,54 @@ def test_a_repair_that_a_person_has_to_make_shows_what_was_looked_for(corrects):
         assert "did not say what settles this" not in seen and "Settled." not in seen
 
 
+TWO = "How many exports a day are free, and how long does the trial last?"
+
+
+def test_twins_share_the_plan_and_the_open_part(monkeypatch, desk):  # noqa: F811
+    """The same question from two people is worked on once. The part that stays open is in both letters, and the card shows it without a click."""
+    monkeypatch.setattr(engine, "correct", facts.correct)
+    seen, _ = agent(monkeypatch, [WANTED, hands_in()])
+    with desk(on="2026.6.1") as client:
+        client.post("/api/answers", json=[given(10) | {"question": TWO}, given(10, "bob", "2026-02-17") | {"question": TWO}]).raise_for_status()
+        quiet(client)
+        made = client.store.rows("select answer, message, proof, steps from repairs order by id")
+        assert len(made) == 2 and len(seen) == 1 and made[0]["steps"] == made[1]["steps"] and json.loads(made[0]["proof"])["plan"] == json.loads(made[1]["proof"])["plan"]
+        assert all(f'{OPEN}"how long does the trial last?"' in m["message"] for m in made) and {m["message"][:19] for m in made} == {"On 6 January 2026 I", "On 17 February 2026"}
+        assert facts.answer_in(made[1]["message"]) == "You can make 5 exports per day on the Free plan."
+        if shutil.which("node"):
+            folded = "(async () => { await pick('%s'); return [...$('panel').querySelectorAll('details')].filter(d => d.textContent.includes('I found no answer')).map(d => d.open) })()"
+            assert on_the_desk(client, then=folded % made[0]["answer"])["value"] == [True]
+
+
+def test_a_repair_from_before_there_were_plans(corrects):
+    """Its card shows no plan and no gap, and the agent makes one if a person sends it back."""
+    client, seen = corrects([hands_in(settles=[])], [("plan", {"points": [EXPORTS]}), hands_in(settles=[{"point": 1, "by": [0]}])])
+    made = client.store.one("select id, answer, proof from repairs")
+    assert "plan" not in json.loads(made["proof"])
+    if shutil.which("node"):
+        text = card(client, made["answer"])
+        assert "had to settle" not in text and "How the agent got there" in text
+    client.post(f"/api/again/{made['id']}", json={"note": "Say it in other words."}).raise_for_status()
+    for _ in range(500):
+        if not client.get("/api/desk").json()["work"]["again"]:
+            break
+        time.sleep(0.02)
+    assert "<plan>" not in seen[1][0].parts[0].content and json.loads(client.store.one("select proof from repairs order by id desc")["proof"])["plan"]["changes"] == []
+
+
+def test_the_desk_reads_what_is_wrong_with_a_point(corrects):
+    """One line for two points, and the second point asks for a day."""
+    client, _ = corrects([("plan", {"points": [EXPORTS, DAY]}), hands_in(settles=[{"point": 1, "by": [0]}, {"point": 2, "by": [0]}])])
+    made = client.store.one("select answer, status from repairs")
+    assert made["status"] == "repaired"
+    if shutil.which("node"):
+        says(card(client, made["answer"]), "What the answer had to settle: 1 point of 2 is open", "Settled.", EXPORTS, "Open.", DAY, "“The Free plan allows 5 exports per day.”", "This asks for a day, and the line gives none.")
+
+
 def test_a_visitor_reads_which_part_of_the_question_is_open(monkeypatch, desk):  # noqa: F811
-    question = "How many exports a day are free, and how long does the trial last?"
     agent(monkeypatch, [WANTED, ("search", {"words": "exports"})], [hands_in()])
     with desk(on="2026.6.1") as client:
-        (got,) = ask(client, question)["answers"]
+        (got,) = ask(client, TWO)["answers"]
         assert '\n\nI found no answer on the pages to this part of your question: "how long does the trial last?"\n\nYou can look for yourself: ' in client.store.one("select body from answers where id=?", got["id"])["body"]
         assert json.loads(client.store.one("select check_data from answers where id=?", got["id"])["check_data"])["plan"]["points"][1]["open"] == "No page says how long a trial lasts."
 
