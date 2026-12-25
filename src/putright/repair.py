@@ -207,6 +207,7 @@ class Outcome:
     added: list[str] = field(default_factory=list)  # packages the lab had to hold for this proof
     need: Need | None = None
     opinion: Review | None = None  # the examiner's marks
+    unchecked: bool = False  # the examiner gave no marks, so this did not leave as an answer
 
 
 def brief(content: object, text: str) -> object:
@@ -598,21 +599,43 @@ def worded(out: Outcome) -> dict:
     return {"message": "\n".join(body), "code": r.code, "setup": r.setup, "printed": p.printed, "said": p.said, "dropped": out.dropped, "less": p.less, "not_run": p.not_run, "stands_on": p.stands_on, "changed": [*p.changed, *(f'this text is gone or reworded: "{t}"' for t in p.reworded)]}
 
 
+PAUSE = 2.0  # seconds before an examiner that said nothing is asked once more, as it is for an answer from pages
+
+
+async def second_look(question: str, out: Outcome, need: Need | None) -> Review | None:
+    """The marks for a first answer. None, also after a second try, is no yes: the caller must not let the answer leave."""
+    if found := await review(question, "", worded(out), need):
+        return found
+    await asyncio.sleep(PAUSE)
+    return await review(question, "", worded(out), need)
+
+
+def nobody_looked(out: Outcome, log: list[dict], watch: Callable[[dict], None] | None) -> Outcome:
+    """It ran, and that is all anybody knows of it. So it goes to a person, who reads what was held back."""
+    log.append(note := {"step": "second model", "about": "it gave no reply, twice, so this answer was not checked", "ok": False})
+    if watch:
+        watch(note)
+    held = f"{out.result.explanation} {' '.join(out.result.code.split())}"[:400]
+    return Outcome("not answered", CannotAnswer(off_topic=False, reason=f'The code ran. The second model gave no reply, twice, so nobody checked whether it helps, and it was not sent: "{held}"'), None, log, 0, out.tokens, unchecked=True)
+
+
 async def answer(question: str, lab: Lab, watch: Callable[[dict], None] | None = None, model_name: str = "", known: list[dict] = (), released: str = "") -> Outcome:
     """Answer a new question. It passes the same gate and the same examiner as a repair. known holds answers that already work on this release."""
     began, need = time.time(), await set_exam(question, "")
     case = Case(question, "", [], lab, lab, watch=watch, proven_before=list(known), need=need, **({"released": released} if released else {}))
     out = await _tries(case, question, lab, model_name)
     if out.proof:
-        out.opinion = await review(question, "", worded(out), need)
+        out.opinion = await second_look(question, out, need)
         if out.opinion and out.opinion.does_the_job == "no":
             first, again = out, replace(fresh_start(case), objection="\n".join(out.opinion.problems), proven_before=[{"removed": "This was not good enough", "code": out.result.code}])
             out = await _tries(again, question, lab, model_name)
             out.tokens += first.tokens
-            out.opinion = await review(question, "", worded(out), need) if out.proof else None
+            out.opinion = await second_look(question, out, need) if out.proof else None
             if not out.proof or (out.opinion and out.opinion.does_the_job == "no"):  # it runs, but it does not answer them. Then we say that we have no answer
                 why = f"The code ran, but a second model says it does not answer the question: {' '.join((out.opinion or first.opinion).problems)[:400]}"
                 out = Outcome("not answered", CannotAnswer(off_topic=False, reason=why), None, case.log, 0, out.tokens)
+        if out.proof and not out.opinion:
+            out = nobody_looked(out, case.log, watch)
     out.seconds, out.need = round(time.time() - began, 1), need
     return out
 

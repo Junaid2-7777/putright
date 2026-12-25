@@ -8,6 +8,7 @@ from pydantic_ai.models.function import FunctionModel
 
 from putright import repair
 from putright.proof import Proof, Rejected
+from putright.review import Review
 
 
 class FakeLab:
@@ -15,6 +16,17 @@ class FakeLab:
 
 
 GOOD = {"code": "from lib.core import A\na = A()", "check": "assert a", "explanation": "Use A.", "evidence": []}
+
+
+def marks(*verdicts):
+    """A second model that says these, in order, and stays with the last one. "" is no reply."""
+    left = list(verdicts)
+
+    async def review(*_, **__):
+        said = left.pop(0) if len(left) > 1 else left[0]
+        return Review(points=[], found={}, unproven=[], verdict=said) if said else None
+
+    return review
 
 
 def script(monkeypatch, *calls):
@@ -35,7 +47,8 @@ def script(monkeypatch, *calls):
     monkeypatch.setattr(repair, "prove", lambda *_, **__: Proof("ran", "1", 2, 0, []))
     monkeypatch.setattr(repair, "read_the_words", lambda *_: None)
     monkeypatch.setattr(repair, "set_exam", nothing)
-    monkeypatch.setattr(repair, "review", nothing)
+    monkeypatch.setattr(repair, "review", marks("send"))
+    monkeypatch.setattr(repair, "PAUSE", 0)
     asked_and_offered[id(asked)] = offered
     return asked
 
@@ -62,6 +75,22 @@ def test_a_question_about_something_else_is_declined_at_once(monkeypatch, reason
     asked = script(monkeypatch, ("cannot_answer", {"off_topic": True, "reason": reason}))
     out = asyncio.run(repair.answer("What is the weather?", FakeLab()))
     assert out.status == "not answered" and out.result.off_topic and len(asked) == 1
+
+
+@pytest.mark.parametrize(("said", "status", "times"), [
+    (["send"], "answered", 1), (["improve"], "answered", 1), (["", "send"], "answered", 1), (["do not send", "send"], "answered", 2),
+    ([""], "unchecked", 1), (["do not send", ""], "unchecked", 2), (["do not send"], "not answered", 2),
+])  # fmt: skip
+def test_code_that_nobody_checked_is_no_answer(monkeypatch, said, status, times):
+    """It ran, and a silent second model was taken for a yes. An answer from a page was held back in the same case."""
+    asked, seen = script(monkeypatch, ("answered", GOOD)), []
+    monkeypatch.setattr(repair, "review", marks(*said))
+    out = asyncio.run(repair.answer("How do I use A?", FakeLab(), watch=seen.append))
+    assert (out.status, out.unchecked, len(asked)) == ("not answered" if status == "unchecked" else status, status == "unchecked", times)
+    assert bool(out.proof) is (status == "answered")
+    if out.unchecked:
+        assert "gave no reply, twice" in out.result.reason and "a = A()" in out.result.reason, "the operator sees what was held back"
+        assert seen[-1]["step"] == out.steps[-1]["step"] == "second model"
 
 
 class ReadableLab(FakeLab):

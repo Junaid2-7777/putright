@@ -30,6 +30,7 @@ WITH_A_PERSON = "Your question is now with a person at the desk. If they answer 
 CLOSED = "A person at the desk has read your question and left it without an answer."
 STAYS_AS_IT_IS = "A person at the desk has read your note, and the correction stays as it is."
 REPLACED = "A person at the desk has read your note. The correction it was about has been replaced since then."
+NOT_ALL_OF_IT = "The code ran in a test. A second AI model read this answer and thinks that something is still missing, so check that it does what you need before you rely on it."
 INSTEAD = {  # what the visitor reads when there is no answer. Every sentence is fixed: what the model says about its own failure is for the operator
     "silent": "{pages} leave this open, so I am not giving you an answer.",
     "disputed": "What {pages} say about this can be read in more than one way, so I am not giving you an answer.",
@@ -107,13 +108,13 @@ async def run_question(here: Shared, job: dict) -> None:
         return await run_question(here, job)
     if not isinstance(out.result, Answered) or out.proof is None:
         off_topic, reason = isinstance(out.result, CannotAnswer) and out.result.off_topic, out.result.reason
-        why = "off topic" if off_topic else "no model" if reason == STOPPED[ModelConnectionError] else "stopped" if reason in STOPPED.values() else "silent"
+        why = "off topic" if off_topic else "unchecked" if out.unchecked else "no model" if reason == STOPPED[ModelConnectionError] else "stopped" if reason in STOPPED.values() else "silent"
         return left_open(here, job, why, reason, version)
-    r = out.result
-    store.add_answer(id=job["id"], source="live", person=job["person"], question=job["question"], body="\n".join([r.explanation, "", "```python", r.code, "```", *around(out), *careful(r.code, job["question"])]), answered=now()[:10], release=version,
+    r, doubted = out.result, bool(out.opinion) and out.opinion.does_the_job != "yes"
+    store.add_answer(id=job["id"], source="live", person=job["person"], question=job["question"], body="\n".join([r.explanation, "", "```python", r.code, "```", *around(out), *careful(r.code, job["question"]), *(["", NOT_ALL_OF_IT] if doubted else [])]), answered=now()[:10], release=version,
                      check_kind="proof", check={"code": r.code, "setup": r.setup, "check": r.check, "evidence": r.evidence, "added": out.added, "seconds": out.seconds, "real_replies": out.proof.real_replies,
                                                  "need": out.need and out.need.model_dump(), "review": out.opinion and out.opinion.dict(), "started_from": [k["id"] for k in known], "trace": s.trace}, thread_open=True)  # fmt: skip
-    store.event("answered", f"Answered a live question; the code ran on {version}." + (f" It started from {how_many(len(known), 'earlier answer')} that still work{'s' if len(known) == 1 else ''}." if known else ""), job["id"])
+    store.event("answered", f"Answered a live question; the code ran on {version}." + (f" It started from {how_many(len(known), 'earlier answer')} that still work{'s' if len(known) == 1 else ''}." if known else "") + (" The second model thinks that something is still missing, and the answer says so." if doubted else ""), job["id"])
     answered(here, job)
 
 
