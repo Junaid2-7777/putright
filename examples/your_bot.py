@@ -18,7 +18,7 @@ answers = {"How many images can I pull with a free account?": "Signed in with a 
 
 def remember(person: str, question: str, answer: str, open: bool = True, day: str | None = None) -> dict:
     """Call this after each answer. From now on Putright watches over it. When the conversation is closed, call it once more with open=False:
-    then this person only hears of a change within the first 30 days. Returns how many answers were taken, and how many it had already.
+    then this person only hears of a change within the first 30 days, or 180 if it is about money or a figure went down. Returns how many answers were taken, and how many it had already.
     day: such as "2026-12-24", for an answer of an earlier day. Left out, the answer counts as given today. The same answer is kept once for each day, so do not send old ones without it."""
     return putright.post("/api/answers", json=[{"person": person, "question": question, "answer": answer, "open": open, "date": day}]).raise_for_status().json()
 
