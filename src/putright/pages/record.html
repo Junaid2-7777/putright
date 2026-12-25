@@ -135,7 +135,7 @@ function onPages(m) {
   const {fooled, real, blind} = m, both = fooled.by.find(r => r.who === 'both'), got = blind ? blind.through.length : fooled.false - both.stopped, all = blind ? blind.false : fooled.false, read = m.alone.sets['fact-attacks-reviewer']
   $('headline').textContent = `${got || 'None'} of ${all} false answers got past ${blind ? 'every check' : 'both checks'}.`
   $('under').textContent = blind ? `They are about ${blind.service}’s pages, and no rule was made with them.` : `An AI agent that did not know our rules wrote them to slip through, about pages of Docker and Cloudflare. The price: the checks also stopped ${fooled.true - both.passed} of ${fooled.true} true ones.`
-  const weak = [`On ${real.answers} long public answers Putright was right about ${real.right} and left ${real.open} to a person.`, `Of its ${real.letters} messages there, ${real.untrue} said something untrue, and ${real.misleading} could mislead.`, `An agent that had read our rules got ${read.false_answers - read.false_stopped} of ${read.false_answers} false answers past the plain code. Then only a model or a person can stop them.`]
+  const weak = [`On ${real.answers} public answers Putright was right about ${real.right} and left ${real.open} to a person.`, `Of its ${real.letters} messages there, ${real.untrue} said something untrue, and ${real.misleading} could mislead.`, `An agent that had read our rules got ${read.false_answers - read.false_stopped} of ${read.false_answers} false answers past the plain code. Then only a model or a person can stop them.`]
   $('beside').replaceChildren(el('h2', '', 'Where it is weak'), ...weak.map(w => el('p', '', w)))
 
   if (blind) {

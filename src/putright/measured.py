@@ -118,7 +118,7 @@ def _alone() -> dict:
 
 
 def _real() -> dict:
-    """The last blind run on long public answers of real services, and how the messages from it read."""
+    """The last blind run on public answers of real services, and how the messages from it read."""
     rows = [row for name in LAST_BLIND for row in evidence(name)["blind"]["answers"]]
     ends, letters = Counter(row["result"] for row in rows), evidence("real-answers-messages")["verdicts"]
     send = Counter(row["send"] for row in letters)

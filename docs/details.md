@@ -8,7 +8,7 @@ Three words come up everywhere. The *desk* is the page where a person decides ab
 
 ## Weak points
 
-1. **Long public answers.** Blind, on two services we had never tuned for, 42 of 100 forum answers were handled right and 45 were left open for a person. Of the 42 letters 3 said something untrue, and a reader found 20 misleading. [More](benchmarks.md#3-real-public-answers-the-weakest-result)
+1. **Public answers from forums.** Blind, on two services we had never tuned for, 42 of 100 forum answers were handled right and 45 were left open for a person. Of the 42 letters 3 said something untrue, and a reader found 20 misleading. [More](benchmarks.md#3-real-public-answers-the-weakest-result)
 2. **Rewriting code after a class was removed.** On a library that was held back until the end, 8 of 24 repairs were fit to send. Moved imports are the strong part. A person decides about every rewritten answer. [More](benchmarks.md#7-code-rewritten-by-the-agent)
 3. **False statements without a figure.** Plain code compares amounts, plans, days and conditions. "You are entitled to a refund" gets past it beside the line "Refunds are possible within 14 days", and only the second model or Future AGI's check can stop it. Against 78 false answers, most of them of this kind and written by an AI agent that had read the rules, the gate alone stops 39. [More](benchmarks.md#1-false-answers-about-pages)
 4. **Answers that were wrong from the start.** Putright is built to find what a change has overtaken. Of 19 public answers that had been wrong on their own day it noticed 1, took 12 for right and left 6 open. [More](benchmarks.md#3-real-public-answers-the-weakest-result)

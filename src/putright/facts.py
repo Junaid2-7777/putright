@@ -436,10 +436,10 @@ UNSEEN = "\n(A rule without AI has read every line of these pages: none of them 
 LONG = 6000  # letters. A question of 2,000, or an old answer with its question, and below them what the program itself says: cut off, the second model would object to the very thing that sentence explains
 
 
-async def mark(question: str, answer: str, pages: Pages, because: list[int]) -> Marks | None:
+async def mark(question: str, answer: str, pages: Pages, because: list[int], rules: str = MARKING, form: type[Marks] = Marks) -> Marks | None:
     """A second model looks for a missing condition and for lines that disagree. It can stop an answer and never approve one."""
     near = [i for i in closest(pages, f"{question} {answer}", 14) if i not in because]
-    return await _ask("check the answer against the page", MARKING, f"{meaning(pages, question, answer, shown(pages, because))}\n\n<question>\n{question[:LONG]}\n</question>\n\n<answer>\n{answer}\n</answer>\n\n<statements>\n{shown(pages, because)}\n</statements>\n\n<other_lines>\n{shown(pages, near)}\n</other_lines>", Marks, "")
+    return await _ask("check the answer against the page", rules, f"{meaning(pages, question, answer, shown(pages, because))}\n\n<question>\n{question[:LONG]}\n</question>\n\n<answer>\n{answer}\n</answer>\n\n<statements>\n{shown(pages, because)}\n</statements>\n\n<other_lines>\n{shown(pages, near)}\n</other_lines>", form, "")
 
 
 LEFT = "\n(Below the answer this program itself says that it found no answer on the pages to this part: {}. So the answer need not settle that part. If one of the lines does settle it, say so as the problem.)"
@@ -708,6 +708,14 @@ async def _still(question: str, part: str, how_many: int, before: list[dict], af
     return (lines, marks) if marks and marks.supported and not marks.problem and not marks.contradiction else ([], None)
 
 
+async def _still_by_part(question: str, lost: list[dict], after: Pages) -> tuple[list[dict], Marks | None, list[dict]]:
+    """Each part of an old answer that lost its lines, looked at alone. First the lines that say all of them, if every one still holds. Else the parts that do, with the lines they stand on now."""
+    each = await asyncio.gather(*(_still(question, p["said"], 1, p["lines"], after) for p in lost))
+    if all(lines for lines, _ in each):
+        return list({x["text"]: x for lines, _ in each for x in lines}.values()), each[0][1], []
+    return [], None, [p | {"lines": lines} for p, (lines, _) in zip(lost, each, strict=True) if lines]
+
+
 def with_copies(pages: Pages, published: str) -> str:
     """For "the pages I have of 23 December 2026": a page that was down then is among them as an older copy, and the letter has to say so."""
     if not (older := sorted(carried(folder_of(pages.folder, pages.version)).values())):
@@ -724,16 +732,20 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
     received = "" if _flat(received) == _flat(old) else received  # what the person holds, if it is not the text we keep today
     if reason := not_english(answer["question"], old):
         return {"method": "agent", "status": "needs a person", "code": "", "message": "", "reason": reason, "steps": [], "proof": {"seconds": 0, "tokens": 0, "was": check["lines"], "marks": None, "why": "language"}}
+    lost, again = [p for p in check.get("parts") or [] if was_wrong or any(x in p["lines"] for x in gone)], []
+    same, marks = await _still(answer["question"], "\n".join(p["said"] for p in lost) or old, len(lost), gone, after) if gone and not was_wrong and not note else ([], None)
+    if not same and len(lost) > 1 and gone and not was_wrong and not note:  # a part that is out of date does not take the others with it
+        same, marks, again = await _still_by_part(answer["question"], lost, after)
+        lost = [p for p in lost if p["said"] not in [x["said"] for x in again]]
+        gone = [x for x in gone if same or any(x in p["lines"] for p in lost)]
     then = day_they_stood(gone, after, answer.get("release"), before and before.version)
     if before and answer.get("release") and before.missing(gone) and not (kept := replace(after, version=answer["release"])).missing(gone):
         before = kept  # it is the last version that this answer was tested on and fine. A correction stood on a later one, for which it was written
-    lost = [p for p in check.get("parts") or [] if was_wrong or any(x in p["lines"] for x in gone)]
     part = "\n".join(p["said"] for p in lost)
     if lost and not any(p.get("corrected") or _flat(p["said"]) in _flat(old) for p in lost):  # this part has never been corrected, whatever happened to another one
         earlier = received = ""
-    others = [p for p in check.get("parts") or [] if p not in lost]  # they still hold, and somebody has to go on watching them
+    others = [*(p for p in check.get("parts") or [] if p not in lost and p["said"] not in [x["said"] for x in again]), *again]  # they still hold, and somebody has to go on watching them
     keep = lambda said, lines, changed=True: {"parts": [*others, *([{"said": said, "standing": "fine", "lines": lines, "corrected": changed}] if lines else [])], "watched": list({x["text"]: x for x in [*(x for p in others for x in p["lines"]), *lines]}.values())} if others else {}  # noqa: E731
-    same, marks = await _still(answer["question"], part or old, len(lost), gone, after) if gone and not was_wrong and not note else ([], None)
     unread = "" if not part or " ".join(part.split()) == " ".join(old.split()) else part  # what the message may not claim to have checked
     part = "" if len(part) > 0.7 * len(old) and all(_flat(p["said"]) in _flat(old) for p in lost) else part  # then it is the answer
     if same:  # the page was only written anew
@@ -741,7 +753,8 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
                 "proof": {"seconds": 0, "tokens": 0, "was": check["lines"], "marks": marks.model_dump(), "kind": "pages", "release": after.version, "lines": [*(x for x in check["lines"] if x not in gone), *same], "still_true": True, "changed": "", "unchecked": check.get("unchecked") or []} | keep(part or old, same, False) | ({"part": part} if part else {})}  # fmt: skip
     old = part or old
     said = await state(answer["question"], after, watch, old, gone, note, was_wrong, bool(part), before if gone and not was_wrong else None, lessons, **({"plan": check["plan"]} if check.get("plan") else {}))
-    row = {"method": "agent", "status": "needs a person", "code": "", "message": "", "reason": "", "steps": said.steps,
+    kept_parts = [{"step": "proof", "about": f'the page still says this part, in other lines: "{cut_short(p["said"])}"', "ok": True, "at": 0} for p in again]
+    row = {"method": "agent", "status": "needs a person", "code": "", "message": "", "reason": "", "steps": [*kept_parts, *said.steps],
            "proof": {"seconds": said.seconds, "tokens": said.tokens, "was": check["lines"], "marks": said.marks and said.marks.model_dump()} | ({"plan": said.plan} if said.plan else {})}  # fmt: skip
     plain = lambda some: [str(Statement(x["page"], x["under"], x["text"])) for x in some]  # noqa: E731
     # The same change has the same outcome for everybody, whatever the agent called it. A person who sent it back with a note wants something else.

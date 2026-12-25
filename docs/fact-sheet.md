@@ -82,7 +82,7 @@ The rules have changed since some of these runs, and a model does not answer the
 
 Numbers with "out of" are not in the table that the first command reads. Open the file beside them.
 
-- **Long public answers are the weakest point.** On two services it was never tuned for, it handled 42 out of 100 right and left 45 open for a person. It missed 5 outdated ones and raised 8 false alarms. `real-answers-fly-io.json`, `real-answers-supabase.json`
+- **Public answers from forums are the weakest point.** On two services it was never tuned for, it handled 42 out of 100 right and left 45 open for a person. It missed 5 outdated ones and raised 8 false alarms. `real-answers-fly-io.json`, `real-answers-supabase.json`
 - **Of the 42 letters from that run** 3 said something untrue. A reader, also an AI agent, found 20 misleading and would have sent 13 unchanged. `real-answers-messages.json`
 - **Code rewritten by the agent.** On Ragas, held back until the end, 8 out of 24 repairs were fit to send, and 17 of 24 messages held an untrue sentence. It gave up on 29 more, 28 of them without need. `repairs-ragas-0.2.0.json`
 - **False sentences without a figure.** Against answers written by an AI agent that had read the rules, plain code alone stops 39 of 78 and lets 25 of 33 true ones pass. The two models have to stop the rest. Seen. `versions.json`

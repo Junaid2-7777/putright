@@ -1054,3 +1054,22 @@ def test_what_free_means_is_no_fact_about_the_person_who_asks(monkeypatch):
     assert "free account" not in told[0].partition("<question>")[0], told[0][:300]
     assert "means Docker Personal" in told[1] or "means Personal" in told[1], told[1][:300]
     assert "does not say which plan the person has" in told[1]
+
+
+HOST = Names(brand=("Acme",), plans=("Free Plan", "Pro Plan", "Free", "Pro"), paid=("Pro Plan", "Pro"), free="Free Plan", counted=(("project", "projects?"),))
+
+
+@pytest.mark.parametrize(("said", "holds"), [
+    ("A build is limited to a maximum duration of 400s on Pro.", True), ("A build is limited to a maximum duration of 150s on Free.", True),
+    ("A build is limited to a maximum duration of 400s on Free.", False), ("A build is limited to a maximum duration of 150s on Pro.", False)])  # fmt: skip
+def test_a_plan_is_the_same_with_and_without_the_word_plan(said, holds):
+    """The pages of some services name both "Pro Plan" and "Pro". They were taken for two plans, so no line of the one bore out a sentence about the other."""
+    assert facts.bears(said, ["Limits: Limit: Maximum duration of a build. Value: Free Plan: 150s, Pro Plan and above: 400s."], "", HOST) is holds
+
+
+@pytest.mark.parametrize(("line", "holds"), [
+    ("Free Plan: You get two free projects. The limit applies across all organizations that you own.", False),
+    ("Free Plan: You get two free projects in each organization, across all regions.", True), ("Free Plan: You get two free projects.", True)])  # fmt: skip
+def test_a_limit_across_all_of_them_is_no_limit_for_each(line, holds):
+    """Two projects per organization would be six for somebody with three of them."""
+    assert facts.bears("The Free plan allows 2 projects per organization.", [line], "", HOST) is holds

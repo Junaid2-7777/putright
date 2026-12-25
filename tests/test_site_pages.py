@@ -408,7 +408,7 @@ def test_the_evidence_page_says_first_what_got_through_and_where_it_is_weak():
     m, seen = record("pages"), evidence_page(blind=None, again=None, baseline=None)
     real, read_ = m["real"], m["alone"]["sets"]["fact-attacks-reviewer"]
     assert seen["headline"] == "None of 36 false answers got past both checks." and "The price: the checks also stopped 7 of 24 true ones." in seen["under"]
-    assert f"On {real['answers']} long public answers Putright was right about {real['right']} and left {real['open']} to a person." in seen["beside"] and f"{real['untrue']} said something untrue" in seen["beside"]
+    assert f"On {real['answers']} public answers Putright was right about {real['right']} and left {real['open']} to a person." in seen["beside"] and f"{real['untrue']} said something untrue" in seen["beside"]
     assert f"got {read_['false_answers'] - read_['false_stopped']} of {read_['false_answers']} false answers past the plain code" in seen["beside"]
     assert "AI readers called 8 of its 24 messages fit, 9 weak and 7 unfit. 17 of them held an untrue sentence, and in 28 of the 29 cases where it gave up there was an answer." in seen["held-back"]
     assert "The newest answer of the LangChain bot that we have is from 24 January 2025" in seen["code-note"] and f"there was one for {m['code']['had_a_correction']} of the 46." in seen["code-note"], "a reader who should hear of it is not yet a letter"
