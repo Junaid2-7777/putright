@@ -459,11 +459,14 @@ def pass_on(store: Store, made: dict, same: list[dict], release: Release) -> Non
         first = first or kept_as["id"]
 
 
-def _last_told(store: Store, answer: dict, release: Release) -> str:
+def _last_letter(store: Store, answer: dict, version: str) -> dict | None:
     """The last correction of this answer that went out to the person, for another release. An approved one need not have: they may have asked to be left alone,
-    or neither the bot nor the helpdesk has collected it."""
-    row = store.one("select d.message from deliveries d join repairs r on r.id=d.repair join answers a on a.id=r.answer where r.answer=? and r.after_release<>? and d.send=1 and (a.source!='file' or d.collected>'') order by r.id desc", answer["id"], release.after.version)
-    return row["message"] if row else ""
+    neither the bot nor the helpdesk has collected it, or it was collected and not sent. version: the one that a repair is for."""
+    return store.one("select r.id, d.message from deliveries d join repairs r on r.id=d.repair join answers a on a.id=r.answer where r.answer=? and r.after_release<>? and d.send=1 and (a.source!='file' or d.collected>'') and not d.unsent order by r.id desc", answer["id"], version)
+
+
+def _last_told(store: Store, answer: dict, release: Release) -> str:
+    return row["message"] if (row := _last_letter(store, answer, release.after.version)) else ""
 
 
 async def _mend_code(store: Store, answer: dict, detail: dict, release: Release, known: dict | None, watch, use_agent: bool, note: str) -> dict:
@@ -605,6 +608,7 @@ def _keep(store: Store, answer: dict, release: Release, row: dict, lines_gone: b
     choice = who_hears(store, answer, row, version, release.published, release.today, lines_gone, round)
     if lines_gone:
         row["proof"]["lines_gone"] = True  # the rules may be asked again, and they name what happened
+    row["proof"]["after_letter"] = letter["id"] if (letter := _last_letter(store, answer, version)) else 0  # the one that this repair takes as read
     store.write(
         "insert into repairs(answer,before_release,after_release,method,status,code,message,reason,proof,steps,action,action_reason,at,round,alike,same_as) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
         "on conflict(answer,after_release,round) do update set method=excluded.method,status=excluded.status,code=excluded.code,message=excluded.message,reason=excluded.reason,proof=excluded.proof,steps=excluded.steps,action=excluded.action,action_reason=excluded.action_reason,at=excluded.at,alike=excluded.alike,same_as=excluded.same_as where approval='waiting'",
