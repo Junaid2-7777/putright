@@ -26,10 +26,30 @@ docker build -t putright -f deploy/Dockerfile .
 docker run -p 8080:8080 -v putright:/keep -e ADAPTION_API_KEY=... -e PUTRIGHT_DESK_KEY=... -e FORWARDED_ALLOW_IPS='*' -e PUTRIGHT_PROXIES=1 -e PUTRIGHT_OPTIONS="--look-every 6" putright
 ```
 
-- `/keep` holds the ledger and the pages. Without a volume, a restart begins again.
-- `PUTRIGHT_SERVICE` names a folder of `data/pages`. The default is `docker-hub`.
+- `/keep` holds the ledger and the pages. Without a volume, a restart begins again. The steps of the agent stay in `/app/.cache` and go with the container.
+- `PUTRIGHT_SERVICE` names a folder of `data/pages`, or one of your own under `/keep`. The default is `docker-hub`.
+- Past answers are loaded at each start if the folder of the service holds `past-answers.csv` or `past-answers.json`. Without either, the desk begins empty. The answers that come with `docker-hub` are made up.
 - `--open-desk` lets anyone look at the desk. Only the key can decide. Use it for made-up answers and public data only.
 - `PUTRIGHT_PROXIES` is the number of proxies between the visitor and the container. It is 1 on most hosts. Each proxy adds the address it saw to the end of `X-Forwarded-For`, and the app counts from there, because a visitor can write anything in front. Set it too high and visitors can invent addresses. The setting is 1 when `FORWARDED_ALLOW_IPS` is `*`. Without either, all visitors count as one address and share 8 questions an hour.
+
+### A service of your own
+
+1. On your own computer, let Putright read your pages and propose the words of your service. Then read `my-service/service.json` once.
+
+   ```bash
+   uv run putright new my-service --name "My service" https://example.com/pricing https://example.com/limits
+   ```
+
+2. If you have past answers, put them into the same folder as `past-answers.csv`, with the columns `question`, `answer` and `date`, and `person` and `open` if you know them.
+3. Copy the folder into a volume. Each service needs a volume of its own, because the ledger in it belongs to one service.
+
+   ```bash
+   docker run --rm -v my-service:/keep -v "$PWD/my-service:/mine:ro" putright cp -r /mine /keep/my-service
+   ```
+
+4. Start it as above, with `-v my-service:/keep -e PUTRIGHT_SERVICE=my-service`.
+
+If something is missing, the container stops and says what. We ran its start command on our own computer, with a service that has past answers and one that has none. We have not built the image again since.
 
 ## Answers with code: a server of its own
 
