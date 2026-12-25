@@ -1001,11 +1001,16 @@ def gone_amounts(text: str, lines: list[str], names: Names | None = None) -> lis
     """The amounts of the text that no line gives, for any plan or thing: "2 GB". A reader who sees a few lines cannot know that, and this has read them all."""
     token = NAMES.set(names or Names())
     try:
-        amounts = [(claim, clause) for clause in CLAUSE.split(wording(loosely(text))) for claim in claims(clause) if claim.unit and claim.value != "unlimited"]
-        rows = [piece for line in lines for c in cells(loosely(line)) for piece in c.by_plan()] if amounts else []
-        return list(dict.fromkeys(f"{claim.value} {claim.unit}" for claim, clause in amounts if not any(gives(claim, clause, c) for c in rows)))
+        return list(dict.fromkeys(f"{claim.value} {claim.unit}" for claim, _ in _lost(text, lines)))
     finally:
         NAMES.reset(token)
+
+
+def _lost(text: str, lines: list[str]) -> list[tuple[Claim, str]]:
+    """The same, each amount with the clause it stands in."""
+    amounts = [(claim, clause) for clause in CLAUSE.split(wording(loosely(text))) for claim in claims(clause) if claim.unit and claim.value != "unlimited"]
+    rows = _pieces(lines) if amounts else []
+    return [(claim, clause) for claim, clause in amounts if not any(gives(claim, clause, c) for c in rows)]
 
 
 def same_amounts(text: str, lines: list[str], names: Names | None = None, most: int = 12) -> list[int]:
@@ -1457,22 +1462,71 @@ def _rule_instead(old: str, new: str, before: list[str]) -> bool:
     return False
 
 
-def nothing_instead(old: str, new: str, every: list[str], question: str = "", names: Names | None = None, before: list[str] = ()) -> bool:
-    """Is a figure of the old answer on no page any more, and does the new answer bring neither a figure nor a rule in its place? Then there is nothing to correct it with, and it is taken back.
-    A figure that the old answer gave as well is no new one: "1 private repository" is no answer to somebody who asked how big it may get. before: all lines of the page then."""
+NO_THING = NO_SUBJECT | stems("there that this which they maximum size total number value setting limit cap quota allowance amount")
+
+
+def _thing(claim: Claim, clause: str) -> str:
+    """What an amount is an amount of, as one word: storage for "50 GB of private repository storage" and for "storage is capped at 50 GB", pulls for "25,000 pulls per month". Nothing if the words do not say."""
+    behind = re.split(r"\b(?:per|a|an|each|every|for|with|when|if|and|or|but|that|which|while|on|in|at|to|from|until|starting)\b|[.:/]", RATE.sub(" per ", claim.around[0]).strip().removeprefix("of "), maxsplit=1)[0]
+    before = re.match(r".*\b(?=(?:is|are|was|were)\b)", clause[: claim.at], re.I)  # "storage is capped, at up to 5 GB"
+    for words in (behind, before[0] if before else ""):
+        if named := [x for word in re.findall(r"[a-z][a-z-]+", nameless(words).lower()) for x in stems(word) if x not in NO_THING]:
+            return named[-1]
+    return ""
+
+
+def _in_place_of(claim: Claim, clause: str, lost: tuple[Claim, str]) -> bool:
+    """Is this figure one for the same thing? Fewer minutes are, and so are credits in place of minutes. "Unlimited private repositories" says nothing about 50 GB of storage."""
+    return _kind_of(claim) == _kind_of(lost[0]) or not (thing := _thing(*lost)) or thing in stems(clause)
+
+
+def has_another(old: str, new: str, every: list[str], names: Names | None = None) -> bool:
+    """Does the new answer give a figure in place of every one that is gone? Then nobody has to be told besides that the page dropped the old one."""
     token = NAMES.set(names or Names())
     try:
-        if not gone_amounts(old, every, names) or set(dates(new)) - set(dates(old)):
+        today = [(claim, clause) for clause in CLAUSE.split(wording(loosely(new))) for claim in claims(clause) if claim.unit or claim.noun or claim.value == "unlimited"]
+        return all(any(_in_place_of(claim, clause, x) for claim, clause in today) for x in _lost(old, every))
+    finally:
+        NAMES.reset(token)
+
+
+# A line that says how a thing is handled, and not only where to look it up: "storage is subject to fair use"
+A_RULE = re.compile(r"\b(?:subject to|fair use|throttl\w*|charge[ds]?|bill(?:ed|ing)|restrict\w*|limit(?:s|ed)?|unlimited|exceed\w*|excess\w*|includ\w*|allow\w*|require\w*|sold|optional|add-?ons?|delet\w*|kept|paid|free|pay)\b", re.I)
+
+
+def on_the_matter(old: str, every: list[str], names: Names | None = None) -> list[int]:
+    """Which lines hold a rule about the thing for which the old answer gave a figure that is gone, for the same people or for everybody. The closest one comes first."""
+    token = NAMES.set(names or Names())
+    try:
+        things, mine = {x for lost in _lost(old, every) if (x := _thing(*lost))}, frozenset().union(*(kinds for *_, kinds in who(wording(old))))
+        found, words = [], stems(nameless(VALUE.sub(" ", RATE.sub(" ", wording(old)))))
+        for i, line in enumerate(every):
+            text, theirs = wording(line), frozenset().union(*(kinds for *_, kinds in who(wording(line))))
+            says = [x for x in re.split(r"(?<=[.!?;]) ", text) if things & stems(x) and A_RULE.search(x)]
+            if says and not EXAMPLE.search(line) and (not theirs or not mine or mine & theirs):
+                found.append((-len(words & stems(nameless(" ".join(says)))), len(line), i))
+        return [i for *_, i in sorted(found)]
+    finally:
+        NAMES.reset(token)
+
+
+def nothing_instead(old: str, new: str, every: list[str], question: str = "", names: Names | None = None, before: list[str] = ()) -> bool:
+    """Is a figure of the old answer on no page any more, and does the new answer bring neither a figure nor a rule in its place? Then there is nothing to correct it with, and it is taken back.
+    A figure that the old answer gave as well is no new one: "1 private repository" is no answer to somebody who asked how big it may get. Nor is one for another thing. before: all lines of the page then."""
+    token = NAMES.set(names or Names())
+    try:
+        if not (lost := _lost(old, every)) or set(dates(new)) - set(dates(old)):
             return False
         had, today, asked = _pieces([old]), [(claim, clause) for clause in CLAUSE.split(wording(loosely(new))) for claim in claims(clause) if claim.unit or claim.noun or claim.value == "unlimited"], _asked(question)
         # "The old 200-minute figure is not present" brings no figure
         today = [(claim, clause) for claim, clause in today if not (re.search(r"\b(?:old|earlier|previous|former)\b|\b(?:gone|not (?:present|there))\b", clause, re.I) and any(gives(claim, clause, c) for c in had))]
-        if any(not _theirs(claim, asked) and not (any(gives(claim, clause, c) for c in had) or claim.value == "unlimited" and "unlimited" in wording(old)) for claim, clause in today):
+        news = [x for x in today if not _theirs(x[0], asked) and not (any(gives(*x, c) for c in had) or x[0].value == "unlimited" and "unlimited" in wording(old))]
+        if any(_in_place_of(*x, gone) for x in news for gone in lost):
             return False
-        if not today and _rule_instead(old, new, before):
-            return False
-        lost = {("bytes" if unit in KILOBYTES else "time" if unit in SECONDS else unit) for unit in (x.split(" ", 1)[1] for x in gone_amounts(old, every, names))}
-        return not today or bool(LEFT_OUT.search(new)) and any(kind in lost and words.search(question) for kind, words in ASKS.items())
+        still = [x for x in today if x not in news]  # "unlimited private repositories" is new, and gives no size for the 50 GB
+        kinds = {"bytes" if claim.unit in KILOBYTES else "time" if claim.unit in SECONDS else claim.unit for claim, _ in lost}
+        asks_for_it = any(kind in kinds and words.search(question) for kind, words in ASKS.items())
+        return (not still or asks_for_it) and not _rule_instead(old, new, before)
     finally:
         NAMES.reset(token)
 

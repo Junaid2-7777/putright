@@ -30,6 +30,7 @@ LOOK = "You can look for yourself: "
 ASK, ASK_INSTEAD = "Ask a person: ", "Please ask a person instead: "  # before the contact that service.json gives, unless that is a sentence of its own. Without one nobody is promised a person
 NOW = "This is what the page says about that now"
 NOT_ANY_MORE = "Please do not rely on "
+STILL_SAY, SAY_ABOUT_IT = "The pages still say this", "What they say about it now"
 NO_ANSWER = "I found no answer on the pages to "
 NOTES = ("What changed: ", "What was wrong: ", "What differs: ", "What is different: ")
 OURS = ("A program compared every ", "Only this part of the answer was checked: ", "A person approved this message.", "A person wrote this answer", LOOK, NO_ANSWER)  # the sentences below an answer. The contact comes last
@@ -214,10 +215,10 @@ def corrected(said: Said, old_lines: list[dict], answered: str, on: str, was_wro
 
 
 def withdrawn(old: str, lines: list[dict], answered: str, on: str, was_wrong: bool = False, earlier: str = "", part: bool = False, then: str = "", pages: Pages | None = None, question: str = "",
-              lost: list[str] = (), still: list[dict] = ()) -> str:  # fmt: skip
+              lost: list[str] = (), still: list[dict] = (), about: list[dict] = ()) -> str:  # fmt: skip
     """For an answer the page no longer bears out, when I found nothing on it that says what holds now. No model wrote a word of it.
     old: what the person last read from us, or the part of it that is gone. lines: what the page said, or says if the answer was wrong. earlier: see corrected(). then: the day of the page that held the lines.
-    lost, still: the figures of the answer that are gone, and the lines of today that still give the others."""
+    lost, still: the figures of the answer that are gone, and the lines of today that still give the others. about: a line that gives no figure for what is gone, and says how it is handled."""
     begin, rely = _then(answered, old, old if part else "", earlier, lines, pages), f"{NOT_ANY_MORE}{'that part' if part else 'it'}."
     if not lines:
         said = [f"{begin} A person has read it since and says that it is not right. I am sorry. {rely}", f"The pages I have of {on} do not settle your question, so I have no better answer."]
@@ -229,7 +230,8 @@ def withdrawn(old: str, lines: list[dict], answered: str, on: str, was_wrong: bo
         said = [f"{begin} I can no longer stand behind that, and I am sorry. {rely}", f"{gone}, and I found {found}."]
         if lost and still:  # nobody has to give up what the page still says
             said[0] = f"{begin} I can no longer stand behind {' and '.join(lost)}, and I am sorry. {NOT_ANY_MORE}that part."
-            said += ["The pages still say this:", quoted([excerpt(x, old) for x in still[:2]])]
+        if shown := [*(still if lost else ())[:2], *about][:2]:
+            said += [f"{SAY_ABOUT_IT if about else STILL_SAY}:", quoted([excerpt(x, old) for x in shown])]
     return "\n\n".join([*said, *_look(lines, pages), SENT, *ask(pages, instead=True)])
 
 

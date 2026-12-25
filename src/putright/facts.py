@@ -43,6 +43,7 @@ from .fact_gate import (
     narrower,
     nothing_instead,
     numbers,
+    on_the_matter,
     replaced_by,
     rival,
     same_amounts,
@@ -754,8 +755,9 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
         if by_rule or said.settled and (gone or note):  # with a note, a person at the desk says that it is wrong
             row["proof"] |= {"kind": "pages", "release": after.version, "lines": [], "taken_back": True} | (keep("", []) if part else {})
             lost, still = what_still_holds(received or old, plain(gone), [str(s) for s in every], answer["question"], after.names) if gone and not was_wrong and not note else ([], [])
-            row |= {"status": "taken back", "message": withdrawn(received or old, gone, on, published if was_wrong and gone else with_copies(after, published), was_wrong, earlier, bool(part) and not received, then, after, answer["question"],
-                                                                 lost, [{"page": every[i].page, "under": every[i].under, "text": every[i].text} for i in still])}  # fmt: skip
+            about = on_the_matter(received or old, [str(s) for s in every], after.names)[:1] if gone and not was_wrong and not note else []
+            still, about = ([{"page": every[i].page, "under": every[i].under, "text": every[i].text} for i in some] for some in (still, [i for i in about if i not in still]))
+            row |= {"status": "taken back", "message": withdrawn(received or old, gone, on, published if was_wrong and gone else with_copies(after, published), was_wrong, earlier, bool(part) and not received, then, after, answer["question"], lost, still, about)}
             row["proof"]["only_a_past_day"] = names_only_past_days(old, after.day)
         return row
     row["proof"] |= {"kind": "pages", "release": after.version, "lines": said.lines, "still_true": said.result.still_true, "changed": said.result.changed, "changed_by": said.changed_by} | (keep(said.result.answer.strip(), said.lines) if part else {}) | ({"part": part} if part else {})
