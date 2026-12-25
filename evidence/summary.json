@@ -702,12 +702,16 @@
   {
    "name": "loops_on_the_final_code",
    "how": "uv run python scripts/loops.py 3"
+  },
+  {
+   "name": "loops_on_the_final_code_without_an_error",
+   "how": "uv run python scripts/loops.py 3"
   }
  ],
  "size": {
   "python_modules": 66,
   "scripts": 46,
   "evidence_files": 54,
-  "tests": 3406
+  "tests": 3416
  }
 }
