@@ -63,7 +63,7 @@ Real answers mix a fact with advice, so each is read in two steps on the page of
 
 **Older than the first copy.** An answer from before the first copy of a page is read against that copy, because there is nothing earlier to hold it to. If it does not fit, the letter says that it does not match the page, and not that it was wrong when it was given.
 
-The same answer to many people, in the same words, is read once, repaired once and shown once. One decision counts for all of them, and a letter to one of them names their own day.
+The same answer to the same question, both in the same words, is read once, repaired once and shown once. One decision counts for all of them, and a letter to one of them names their own day.
 
 ## Reading pages
 

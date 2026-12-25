@@ -22,7 +22,7 @@ Every measurement we quote, with its set, who judged it, its result and its file
 | [10](#10-the-whole-loop) | Does the whole loop hold together? | 3 of 3 on 23 December. On the final code: ⟦loops⟧ |
 | [11](#11-does-it-learn) | Does an earlier decision change the next repair? | ⟦lessons⟧ |
 | [12](#12-what-one-answer-costs) | What does one answer cost? | ⟦cost⟧ |
-| [13](#13-how-often-answers-go-out-of-date) | How often do answers go out of date? | One release of LlamaIndex broke 203 past answers, and 62 of them, to 44 people, would lead to a letter. One release of LangChain broke 462 of 598, and none of those would. Today's pages contradict 112 of 280 about prices and limits |
+| [13](#13-how-often-answers-go-out-of-date) | How often do answers go out of date? | One release of LlamaIndex broke 203 past answers, and 62 of them, to 44 people, would lead to a letter. One release of LangChain broke 462 of the 598 with code that imports it, and none of those would. Today's pages contradict 112 of 280 about prices and limits |
 | [14](#14-real-answers-of-support-bots) | Does it find what real support bots said and a page has overtaken? | ⟦real bot test⟧ |
 
 ## 1. False answers about pages

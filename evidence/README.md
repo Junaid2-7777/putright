@@ -21,7 +21,7 @@ What the results mean, with the weak ones, stands in [the benchmarks](../docs/be
 |---|---|---|
 | `chain-attacks.json` | 60 answers written to fool the checks: what the gate and the second model said, first run, 23 December | `attack_chain.py` |
 | `fact-attacks-first.json` | What the gate said to those 60 at its first run, and what the reader of past answers said to 60 others | `attack_facts.py`, `attack_past.py` |
-| `cloud-evals.json` | Three evaluations of Future AGI on the same 60, and on 16 answers that Putright took back | `score_in_the_cloud.py` |
+| `cloud-evals.json` | Three evaluations of Future AGI on the same 60 | `score_in_the_cloud.py` |
 | `versions.json` | The gate of each published version on three sets of answers | `versions.py` |
 | `amounts-check.json` | Our own check of amounts in Future AGI's cloud, on 40 answers and others | `future_agi_setup.py --try` |
 | `future-agi-scores.json` | Scores of Future AGI's kit. Its `faithfulness` ran without a language model here and only compared words | `score_with_future_agi.py` |

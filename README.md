@@ -62,7 +62,7 @@ The agent never decides that its own answer is right. Each of these can stop it:
 - **Tools.** It searches the pages and reads around a line. For code it searches a release, reads its source, adds a package, and runs the result in a container without network or keys.
 - **Memory.** A ledger keeps every answer and what became of it. For an answer from a page, the agent sees what a person decided in similar cases. ⟦lessons⟧
 - **Planning.** Before it writes about a page, it names up to four points its answer has to settle. Plain code holds the draft against that list, and sends it back once if a point is missing or given up too early.
-- **Human approval.** On the desk, a page for your team, a person approves, rewords, declines or writes the answer. One click covers everybody who got the same answer. An old answer that is still true closes itself.
+- **Human approval.** On the desk, a page for your team, a person approves, rewords, declines or writes the answer. One click covers everybody who got the same answer to the same question, and corrections that message nobody can be approved together. An old answer that is still true closes itself.
 
 The agent finds and writes. Testing stored answers, looking up moved Python imports and deciding who is told is plain code, because it has to come out the same every time.
 
@@ -73,13 +73,13 @@ The agent finds and writes. Testing stored answers, looking up moved Python impo
 - **A check that counts.** If `groundedness` says no, the agent gets the reason and one more try. Then a person decides. On [60 test answers](docs/benchmarks.md#1-false-answers-about-pages) it stopped 35 of 36 false ones and passed 24 of 24 true ones, as good as our second model.
 - **Traces** of every model call, lookup and refusal, through `traceai-openai` and `fi-instrumentation-otel`.
 - **Scores** for every correction from a page, on the desk and in the trace.
-- **It found a bug.** On 3 of 3 repairs of code our second model gave no opinion. [The traces](evidence/traces-no-opinion.json), written by Future AGI's tracer to a file here, showed why: it had spent its whole reply on thinking. We limited that.
+- **It found a bug.** On 3 repairs of code in a row our second model gave no opinion. [The traces](evidence/traces-no-opinion.json), written by Future AGI's tracer to a file here, showed why: it had spent its whole reply on thinking. We limited that.
 
 ## Who needs this
 
-Whoever runs customer support for a bot that states prices, limits, deadlines or what a plan covers. Once the page is updated, the bot gives the new answer, and the people who got the old one do not hear of it by themselves. We counted 620 public threads where a release had broken a bot's answer: the bot went back to correct it in 1, and a person did in 7 ([LlamaIndex](evidence/went-back.json), [LangChain](evidence/langchain-went-back.json)).
+Whoever runs customer support for a bot that states prices, limits, deadlines or what a plan covers. Once the page is updated, the bot gives the new answer, and the people who got the old one do not hear of it by themselves. In 228 public threads where a release of LlamaIndex had broken a bot's answer, the bot went back to correct it in 1, and a person did in 3 ([every release](evidence/went-back.json)).
 
-Answers with code go out of date too: later releases broke 733 of 1,777 answers with code that one support bot had given on GitHub about LlamaIndex and LangChain. So do answers by people: an AI agent found that today's pages [contradict 112 of 280](docs/benchmarks.md#13-how-often-answers-go-out-of-date) public ones about prices and limits, nearly all by staff and other users. Of the 112, 68 were right on their day.
+Answers with code go out of date too: later releases broke 733 of 1,777 answers with code that one support bot had given on GitHub about LlamaIndex and LangChain. Of these, 75 were recent or open enough for a letter. The rest are corrected quietly, so the bot stops repeating them. So do answers by people: an AI agent found that today's pages [contradict 112 of 280](docs/benchmarks.md#13-how-often-answers-go-out-of-date) public ones about prices and limits, nearly all by staff and other users. Of the 112, 68 were right on their day.
 
 ## What we measured
 
@@ -87,7 +87,7 @@ Answers with code go out of date too: later releases broke 733 of 1,777 answers 
 |---:|---|
 | **⟦real bot test⟧** | outdated answers found among those of [real support bots](docs/benchmarks.md#14-real-answers-of-support-bots) |
 | **⟦blind⟧** | false answers stopped, in a set written without sight of the rules |
-| **36 of 36** | false answers stopped in an earlier set of that kind, and [how many true ones passed](docs/benchmarks.md#1-false-answers-about-pages) |
+| **36 of 36** | false answers stopped at the first try, in an earlier set of 60 of that kind, and [how many true ones passed](docs/benchmarks.md#1-false-answers-about-pages) |
 | **⟦baseline⟧** | outdated answers found, against one plain request to a model |
 | **26 of 28** | outcomes as written down beforehand, on [a service it had never seen](docs/benchmarks.md#4-a-service-it-had-never-seen) |
 | **203 of 249** | code answers with a removed import mended [by lookup](docs/benchmarks.md#5-code-repaired-by-lookup), without AI, and compared with the new release |
