@@ -384,7 +384,7 @@ document.addEventListener('click', async event => {
   if (!pressed) return
   event.preventDefault()
   const all = await file('desk.json'); recall(all)
-  const rows = all.order.flatMap(id => told(all, id, all.states[id]).file).filter(r => r.holds && !(r.collected && pressed.getAttribute('href').endsWith('?new=1'))).sort((a, b) => a.number - b.number), heads = ['number', 'person', 'question', 'message', 'approved', 'repair', 'collected', 'send', 'kind', 'old_answer', 'new_answer', 'part', 'lines', 'page', 'release', 'sent_by']
+  const rows = all.order.flatMap(id => told(all, id, all.states[id]).file).filter(r => r.holds && !(r.collected && pressed.getAttribute('href').endsWith('?new=1'))).sort((a, b) => a.number - b.number), heads = ['number', 'person', 'question', 'message', 'approved', 'repair', 'collected', 'send', 'kind', 'old_answer', 'new_answer', 'part', 'lines', 'page', 'release', 'sent_by', 'ticket']
   const plain = text => /^\s*[=+\-@＝＋－＠]/.test(text) ? `'${text}` : text, cell = text => /[",\n]/.test(text = plain(String(text ?? ''))) ? `"${text.replaceAll('"', '""')}"` : text  // a spreadsheet would run a cell that starts like a formula
   for (const row of rows) mine.collected[row.repair] ||= now()
   keep(all)

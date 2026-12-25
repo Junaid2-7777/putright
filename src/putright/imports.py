@@ -1,6 +1,6 @@
 """Past answers from the files that other programs write: a table (CSV), JSON, or an export of Zendesk, Slack or GitHub.
 
-Every reader gives rows with a question, an answer, a day, a person and whether the conversation is still open.
+Every reader gives rows with a question, an answer, a day, a person and whether the conversation is still open. If the file numbers its conversations, the number comes along as ticket.
 A conversation is not a question with an answer. Of each one we take what the customer wrote first, and the first public reply to it by the bot or an agent.
 A row that cannot be used is left out and named with its reason. Whatever a file does not say is written down as a note, and never guessed in silence.
 """
@@ -23,6 +23,7 @@ NAMES = {  # {what we need: the names a column may have, the plainest first}
     "date": ("date", "answered at", "answered", "answer date", "replied at", "created at", "created", "createdat", "timestamp", "sent at", "day", "time", "asked at"),
     "person": ("person", "customer", "customer id", "customer email", "email", "user", "user id", "user email", "requester", "contact", "name"),
     "open": ("open", "is open", "status", "state"),
+    "ticket": ("ticket", "ticket id", "ticket number", "conversation id", "case id", "case number"),
 }
 NEEDED = ("question", "answer", "date")
 OPEN = {"yes", "true", "1", "open", "new", "pending", "hold", "on hold", "waiting", "active", "reopened", "in progress", "snoozed", "unresolved", "waiting on customer", "waiting on third party"}
@@ -256,7 +257,7 @@ def _list(whole: object, deep: int = 3) -> list:
 
 def _json(name: str, objects: list, broken: list[str], order: str) -> Answers:
     objects = [o for o in objects if isinstance(o, dict)]
-    if any("ticket" in o or "requester_id" in o for o in objects):
+    if any(isinstance(o.get("ticket"), dict) or "requester_id" in o for o in objects):  # a plain row may have the number of its ticket there
         found = _conversations(zendesk(objects), "ticket")
     elif any("title" in o and isinstance(o.get("comments"), list) for o in objects):
         found = _conversations(github(objects), "issue")
@@ -275,7 +276,7 @@ def _conversations(each: Iterator[tuple[str, dict | str]], one: str) -> Answers:
     rows, skipped = [], []
     for number, row in each:
         if isinstance(row, dict) and row["question"] and row["answer"]:
-            rows.append(row)
+            rows.append(row | {"ticket": number})
         else:
             skipped.append(f"{one.capitalize()} {number}: {row if isinstance(row, str) else 'the question or the answer is empty'}")
     return Answers(_named(rows), skipped)
@@ -291,14 +292,20 @@ def zendesk(objects: list[dict]) -> Iterator[tuple[str, dict | str]]:
     for one in objects:
         ticket = one["ticket"] if isinstance(one.get("ticket"), dict) else one
         number, asker, comments = str(ticket.get("id", "?")), _who(ticket, "requester"), ticket.get("comments")
+        if str(ticket.get("external_id") or "").startswith("putright-"):  # examples/zendesk.py opens one for a letter about a ticket that is closed
+            yield number, "Putright opened it for a letter"
+            continue
         if not isinstance(comments, list):
             yield number, "it holds no comments"
             continue
         # Who is in copy may be a colleague of the customer. A follower is always an agent, and so is the one the ticket was given to, and both may be in copy as well.
         others = _ids(ticket, "collaborator_ids") | _ids(ticket, "email_cc_ids")
         others -= _ids(ticket, "follower_ids") | {_who(ticket, "assignee")}
-        public = sorted((c for c in comments if isinstance(c, dict) and c.get("public", True)), key=lambda c: str(c.get("created_at", "")))
+        every = sorted((c for c in comments if isinstance(c, dict)), key=lambda c: str(c.get("created_at", "")))
+        public = [c for c in every if c.get("public", True)]
         asked = [c for c in public if _who(c, "author") == asker]
+        if not asked:  # an agent opened it, for somebody who called or for a message of their own. Their first words are no answer to anything
+            public = [c for c in public if c is not every[0]]
         begin = str(asked[0].get("created_at", "")) if asked else str(ticket.get("created_at", ""))
         reply = next((c for c in public if _is_agent(c, {asker, *others}) and _who(c, "author") != asker and str(c.get("created_at", "")) >= begin), None)
         if not reply:

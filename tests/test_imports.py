@@ -104,10 +104,33 @@ def test_a_zendesk_export(given):
     for text in ("\n".join(map(json.dumps, lines)), json.dumps({"tickets": lines}), json.dumps([line["ticket"] for line in lines])):
         found = given("tickets.json", text)
         assert found == [
-            {"question": "My plan\n\nHow many exports are free?", "answer": "Ten a day.", "date": "2025-02-04", "person": "7", "open": False},
-            {"question": "My plan\n\nHow many exports are free?", "answer": "Twenty a day.", "date": "2025-02-06", "person": "7", "open": True},
+            {"question": "My plan\n\nHow many exports are free?", "answer": "Ten a day.", "date": "2025-02-04", "person": "7", "open": False, "ticket": "1"},
+            {"question": "My plan\n\nHow many exports are free?", "answer": "Twenty a day.", "date": "2025-02-06", "person": "7", "open": True, "ticket": "4"},
         ]
         assert found.skipped == ["Ticket 2: no public reply to the customer", "Ticket 3: it holds no comments"]
+
+
+def test_a_ticket_that_an_agent_opened(given):
+    """For somebody who called. The agent's note is what was asked, and never the answer. If nobody replied to it, there is none."""
+    noted = (9, True, "2025-02-03T09:00:00Z", "She asks how many exports are free.")
+    lines = [ticket(1, [noted, (9, True, "2025-02-03T10:00:00Z", "Ten a day.")], description=noted[3]), ticket(2, [noted], description=noted[3]),
+             ticket(3, [(9, False, "2025-02-03T09:00:00Z", "Only for us."), (9, True, "2025-02-03T10:00:00Z", "Twenty a day.")], description="Only for us.")]  # fmt: skip
+    found = given("tickets.json", json.dumps(lines))
+    assert [(r["ticket"], r["answer"]) for r in found] == [("1", "Ten a day."), ("3", "Twenty a day.")] and found.skipped == ["Ticket 2: no public reply to the customer"]
+
+
+def test_a_ticket_that_putright_opened_is_no_answer(given):
+    said = [(9, True, "2025-02-03T09:00:00Z", "On 6 January I told you ten."), (7, True, "2025-02-03T10:00:00Z", "Thanks."), (9, True, "2025-02-03T11:00:00Z", "You are welcome.")]
+    found = given("tickets.json", json.dumps([ticket(1, said, external_id="putright-12ab-3"), ticket(2, said, external_id="crm-5")]))
+    assert [r["ticket"] for r in found] == ["2"] and found.skipped == ["Ticket 1: Putright opened it for a letter"]
+
+
+@pytest.mark.parametrize("name", ["ticket", "Ticket ID", "conversation_id"])
+def test_a_table_may_number_its_conversations(given, name):
+    (row,) = given("past.csv", f"question,answer,date,{name}\n{ROW},4711\n")
+    assert row["ticket"] == "4711"
+    (row,) = given("past.json", json.dumps([{"question": "How many?", "answer": "Ten.", "date": "2025-02-03", name: 4711}]))
+    assert row["ticket"] == "4711"
 
 
 def test_a_github_export(given):
@@ -140,7 +163,7 @@ def test_a_slack_channel(tmp_path):
     (channel / "2025-02-04.json").write_text(json.dumps([{"type": "message", "subtype": "bot_message", "bot_id": "B1", "text": "Ten a day.", "ts": "1738670400.000100", "thread_ts": root}]), encoding="utf-8")
     for folder in (channel, channel.parent):
         found = read(folder)
-        assert found == [{"question": "how many exports are free & is this page right?", "answer": "Ten a day.", "date": "2025-02-04", "person": "U1", "open": None}]
+        assert found == [{"question": "how many exports are free & is this page right?", "answer": "Ten a day.", "date": "2025-02-04", "person": "U1", "open": None, "ticket": f"help {root}"}]
         assert found.skipped == ["Conversation help 1738584200.000100: no public reply to the customer"] and "Slack does not say who works for you" in found.told()[0]
     with pytest.raises(ValueError, match="Give the folder of the channel"):
         read(channel / "2025-02-03.json")
