@@ -155,10 +155,10 @@ def test_the_answer_can_be_read_back_out_of_its_message():
 
 def test_an_answer_whose_numbers_still_stand_is_not_called_out_of_date():
     lines = [{"page": "Limits", "under": "Limits", "text": ROW}]
-    said = facts.Said(facts.Stated(answer="The limit is 200 per 6 hours, and an owner can raise it.", because=[1], changed="An owner can raise it now."), lines, None, [], 1, 1)
+    said = facts.Said(facts.Stated(answer="The limit is 200 per 6 hours, and an owner can raise it.", because=[1], changed="An owner can raise it now, in the settings."), lines, None, [], 1, 1)
     for more in ({}, {"earlier": "told"}, {"part": "the limit is 200"}):
         message = facts.corrected(said, lines, "1 May 2025", "1 June 2025", figures_stand=True, **more)
-        assert "out of date" not in message and "his is what the page says about that now" in message and "What is different: An owner can raise it now." in message
+        assert "out of date" not in message and "his is what the page says about that now" in message and "What is different: An owner can raise it now, in the settings." in message
         assert answer_in(message) == "The limit is 200 per 6 hours, and an owner can raise it."
 
 
@@ -286,9 +286,9 @@ def test_a_note_that_calls_an_old_limit_new_is_sent_back(monkeypatch, tmp_path, 
     before, after = "The Pro plan allows 90 requests per hour. The Pro plan costs $20 per month.", "The Pro plan allows 90 requests per hour. The Pro plan costs $25 per month."
     notes = ["The Pro plan now allows 90 requests per hour.", "The Pro plan now costs $25 per month."]
     row, _ = corrected_by_the_agent(monkeypatch, tmp_path, "What does Pro cost?", before, after, "The Pro plan costs $25 per month.", notes, old="The Pro plan costs $20 per month.")
-    assert "What changed: The Pro plan now costs $25 per month." in row["message"] and any("said so before it changed" in s["about"] for s in row["steps"])
+    assert row["proof"]["changed"] == "The Pro plan now costs $25 per month." and any("said so before it changed" in s["about"] for s in row["steps"])
     row, _ = corrected_by_the_agent(monkeypatch, tmp_path, "What does Pro cost?", before, after, "The Pro plan costs $25 per month.", notes[0], old="The Pro plan costs $20 per month.")
-    assert row["status"] == "repaired" and "What changed" not in row["message"], "refused twice, it is left out and the answer still goes"
+    assert row["status"] == "repaired" and not row["proof"]["changed"] and "What changed" not in row["message"], "refused twice, it is left out and the answer still goes"
 
 
 def test_our_own_words_do_not_reach_the_customer(monkeypatch, tmp_path, words_of_the_model):
@@ -296,7 +296,7 @@ def test_our_own_words_do_not_reach_the_customer(monkeypatch, tmp_path, words_of
     before, after = "The Pro plan costs $20 per month.", "The Pro plan costs $25 per month."
     notes = ["The gone statement's $20 per month is now $25 per month.", "The Pro plan now costs $25 per month."]
     row, _ = corrected_by_the_agent(monkeypatch, tmp_path, "What does Pro cost?", before, after, after, notes)
-    assert "What changed: The Pro plan now costs $25 per month." in row["message"] and any("means nothing to a customer" in s["about"] for s in row["steps"])
+    assert row["proof"]["changed"] == "The Pro plan now costs $25 per month." and any("means nothing to a customer" in s["about"] for s in row["steps"])
     row, _ = corrected_by_the_agent(monkeypatch, tmp_path, "What does Pro cost?", before, after, after, notes[0])
     assert row["status"] == "repaired" and "gone statement" not in row["message"]
 
@@ -517,7 +517,7 @@ def test_from_question_to_correction(monkeypatch, tmp_path, pages):
         client.post("/api/release", json={"version": "2025.6.1"}).raise_for_status()
         fixed = until(lambda: client.get("/api/desk").json()["repairs"])[0]
         repair = client.get(f"/api/answer/{fixed['answer']}").json()["repairs"][0]
-        assert repair["status"] == "repaired" and repair["action"] == "tell" and "The page said 40 pulls per hour. It now says 200 pulls per 6 hours." in repair["message"]
+        assert repair["status"] == "repaired" and repair["action"] == "tell" and "The Free plan allows 200 pulls per 6 hours." in repair["message"]
         worse = repair["message"].replace("200 pulls per 6 hours.\n", "900 pulls per 6 hours.\n")
         refused = client.post(f"/api/approve/{repair['id']}", json={"message": worse})
         assert refused.status_code in (400, 409) and "900" in refused.text

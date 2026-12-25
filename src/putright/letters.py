@@ -10,7 +10,7 @@ from datetime import date
 from itertools import combinations, product
 from typing import TYPE_CHECKING
 
-from .fact_gate import DATE, LEFT_OUT, dates, has_amount, has_another, loose, numbers, rates, wording
+from .fact_gate import DATE, LEFT_OUT, dates, has_amount, loose, numbers, rates, without_another, wording
 from .pages import Pages, Statement, addresses
 from .steered import baits
 
@@ -153,7 +153,10 @@ def excerpt(line: dict, answer: str) -> dict:
             return True
         return near[i] > 1 and bool(HEDGED.search(cells[i]) or (near[i] > 3 and near[i] * 4 >= max(near) * 3 if amounts else near[i] == max(near)))
 
-    kept = [i for i in range(len(cells)) if row and i == 0 or speaks_of(i)]
+    kept = []
+    for i, cell in enumerate(cells):
+        leans = i - 1 in kept and re.match(r"(?:This|That|These|Those|It|They|Both)\b", cell) and HEDGED.search(cell)  # "This applies only to ..." limits the sentence before it
+        kept += [i] if row and i == 0 or speaks_of(i) or leans else []
     return line | {"text": _joined(cells, kept)} if kept and (not row or len(kept) > 1) else line
 
 
@@ -315,6 +318,7 @@ def _changed_by(now: str, old: str) -> str:
 
 
 KNOWN = _words("page pages says said told give gives given figure figures start started moved date changed instead rather than just from gone states stated longer limit that this those these does there with were have")
+SAYS_GONE = re.compile(rf"{LEFT_OUT.pattern}|\b(?:no longer|gone|dropped)\b", re.I)
 IF = re.compile(r"\b(?:if|only|unless|except\w*|until|without)\b", re.I)
 
 
@@ -324,9 +328,14 @@ def _adds(note: str, old: str, answer: str, question: str, pages: Pages | None) 
     days = [x for x in dates(note) if not any(all(a in ("", b) for a, b in zip(x, y, strict=True)) for y in dates(both))]  # "from March 1 to April 1, 2025" names the year once
     if days or numbers(DATE.sub(" ", note)) - numbers(DATE.sub(" ", both)) or {x.lower() for x in IF.findall(note)} - {x.lower() for x in IF.findall(answer)}:
         return True
-    if not LEFT_OUT.search(answer) and not has_another(old, answer, [str(s) for s in pages.statements()] if pages else [], pages.names if pages else None):
+    if _dropped(old, answer, pages):
         return True
     return bool(_words(note) - _words(f"{both} {question}") - KNOWN)
+
+
+def _dropped(old: str, answer: str, pages: Pages | None) -> list[str]:
+    """The figures that no page gives any more, with none in their place and no word about that in the answer."""
+    return [] if SAYS_GONE.search(answer) else without_another(old, answer, [str(s) for s in pages.statements()] if pages else [], pages.names if pages else None)
 
 
 def length(letter: str) -> int:
@@ -362,6 +371,8 @@ def corrected(said: Said, old_lines: list[dict], answered: str, on: str, was_wro
         verdict, label = "The page no longer says that, and I am sorry.", "What changed: "
     else:
         verdict, label = "That is out of date, and I am sorry.", "What changed: "
+    if old_lines and pages and not (was_wrong or figures_stand or earlier in ("quiet", "both") or SAYS_GONE.search(note)) and (gone := _dropped(part or old, answer, pages)):
+        note = f"{note} The page no longer gives {' and '.join(gone)}.".strip()  # a model wrote the note, or nobody did. A sentence on another thing does not tell the person that their figure is gone
     begin, core = f"{_then(answered, old, part, earlier, old_lines, pages, answer)} {verdict}", _core(answer)
     notes = [f"{label}{note}"] if note and _adds(note, part or old, answer, question, pages) else []
     two = _shown(core, said.lines, question, pages)

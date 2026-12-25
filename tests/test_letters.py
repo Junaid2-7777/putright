@@ -327,6 +327,11 @@ def test_a_figure_that_is_gone_is_named_as_gone():
     say = lambda answer: letters.corrected(written(answer, "The page said 5 GB for private storage. It no longer gives that figure.", lines), WAS, *DAYS, old="On Docker Pro you get private repositories with up to 5 GB of storage.", pages=HERE)  # noqa: E731
     assert "What changed: The page said 5 GB for private storage. It no longer gives that figure." in say("Docker Pro has unlimited private repositories.")
     assert "What changed" not in say("Docker Pro has unlimited private repositories. The page no longer states a size for them."), "the answer says it itself"
+    said = written("Docker Pro has unlimited private repositories.", "", lines)
+    for note in ("", "Private repositories are unlimited now."):
+        said.result.changed = note
+        text = letters.corrected(said, WAS, *DAYS, old="On Docker Pro you get private repositories with up to 5 GB of storage.", pages=HERE)
+        assert "What changed: " in text and "The page no longer gives 5 GB." in text and letters.answer_in(text) == said.result.answer, "a model wrote the note, and did not say it"
 
 
 def test_a_cut_never_takes_a_condition_away():
@@ -334,6 +339,8 @@ def test_a_cut_never_takes_a_condition_away():
     line = {"page": "", "under": "", "text": long}
     assert letters._tighter(line, f"From April 1, 2025, {said}")["text"] == long
     assert letters._tighter(line | {"text": long.replace("only for", "for")}, f"From April 1, 2025, {said}")["text"] == f"Starting April 1, 2025, … {said}"
+    leans = "Pro includes 200 builds per month. This is only so for teams that pay by the year. Seats are free for all of them, and guests as well."
+    assert letters.excerpt(line | {"text": leans}, said)["text"] == f"{said} This is only so for teams that pay by the year. …"
     many = "Pro includes 200 builds per month for each workspace that belongs to the account of the person who pays, and our team in Berlin is proud of how quickly all of them run on the machines there, but only if the workspace is not archived; archived ones have none."
     assert letters._tighter(line | {"text": many}, said)["text"] == many.replace("and our team in Berlin is proud of how quickly all of them run on the machines there,", "…").replace(" archived ones have none.", " …")
 

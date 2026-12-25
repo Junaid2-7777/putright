@@ -5,7 +5,7 @@ import pytest
 from test_facts import YES, script
 
 from putright import facts
-from putright.fact_gate import Names, gone_amounts, has_another, nothing_instead, replaced_by
+from putright.fact_gate import Names, gone_amounts, nothing_instead, replaced_by, without_another
 from putright.letters import answer_in
 from putright.pages import Pages
 
@@ -189,5 +189,5 @@ def test_a_figure_for_another_thing_takes_nobodys_place(old, new, back):
 
 def test_a_repair_that_answers_the_question_may_leave_the_size_out():
     old, new = "On Pro, private repositories are unlimited; only private storage is capped, at up to 5 GB.", "Yes. Pro includes unlimited private repositories, subject to fair use."
-    assert not nothing_instead(old, new, [new], "Can I have more than one private repository on Pro?", N, [old]) and not has_another(old, new, [new], N)
-    assert has_another("Pro includes 25,000 pulls per month.", "Pro has unlimited pulls.", ["Pro: unlimited pulls."], N) and has_another("Pro includes 5 seats.", "Pro includes 5 seats.", ["Pro: 5 seats."], N)
+    assert not nothing_instead(old, new, [new], "Can I have more than one private repository on Pro?", N, [old]) and without_another(old, new, [new], N) == ["5 GB"]
+    assert without_another("Pro includes 25,000 pulls per month.", "Pro has unlimited pulls.", ["Pro: unlimited pulls."], N) == without_another("Pro includes 5 seats.", "Pro includes 5 seats.", ["Pro: 5 seats."], N) == []

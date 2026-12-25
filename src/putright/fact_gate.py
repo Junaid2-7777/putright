@@ -1480,12 +1480,12 @@ def _in_place_of(claim: Claim, clause: str, lost: tuple[Claim, str]) -> bool:
     return _kind_of(claim) == _kind_of(lost[0]) or not (thing := _thing(*lost)) or thing in stems(clause)
 
 
-def has_another(old: str, new: str, every: list[str], names: Names | None = None) -> bool:
-    """Does the new answer give a figure in place of every one that is gone? Then nobody has to be told besides that the page dropped the old one."""
+def without_another(old: str, new: str, every: list[str], names: Names | None = None) -> list[str]:
+    """The figures of the old answer that are gone and for which the new one gives none in their place: "5 GB". Whoever had one of these has to be told besides that the page dropped it."""
     token = NAMES.set(names or Names())
     try:
         today = [(claim, clause) for clause in CLAUSE.split(wording(loosely(new))) for claim in claims(clause) if claim.unit or claim.noun or claim.value == "unlimited"]
-        return all(any(_in_place_of(claim, clause, x) for claim, clause in today) for x in _lost(old, every))
+        return list(dict.fromkeys(in_words(x[0]) for x in _lost(old, every) if not any(_in_place_of(claim, clause, x) for claim, clause in today)))
     finally:
         NAMES.reset(token)
 
