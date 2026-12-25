@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .decide import USUAL, Days
 from .fact_gate import Names
 from .lab import Lab
 from .pages import Pages, service
@@ -29,6 +30,7 @@ class Library:
     names: Names = field(default_factory=Names)  # the words of that service
     where: tuple[str, ...] = ()  # the addresses of those pages, if service.json gives them
     contact: str = ""  # how a customer reaches a person there. For pages service.json says it, and a library has none unless it is written above
+    days: Days = USUAL  # how long after an answer somebody still hears about it, see decide.py
 
     @property
     def live(self) -> bool:
@@ -36,8 +38,8 @@ class Library:
 
     def lab(self, version: str) -> Lab | Pages:
         if self.pages:
-            return Pages(self.name, self.pages, version, self.names, where=self.where, contact=self.contact)
-        return Lab(self.package, self.root, version, (*self.add_ons, *self.add_ons_from.get(version, ())), self.family, self.model, self.embedder, contact=self.contact)
+            return Pages(self.name, self.pages, version, self.names, where=self.where, contact=self.contact, days=self.days)
+        return Lab(self.package, self.root, version, (*self.add_ons, *self.add_ons_from.get(version, ())), self.family, self.model, self.embedder, contact=self.contact, days=self.days)
 
 
 LIBRARIES = {
@@ -64,7 +66,7 @@ LIBRARIES = {
 def from_pages(folder: Path) -> Library:
     """Not code. The pages say what the limits are, and each version of the pages is a release."""
     about = service(folder)
-    return Library(about["name"], f"{about['name']}, pages of", "", (), about["releases"], about["example"], "", "", pages=folder, names=about["names"], where=about["where"], contact=about["contact"])
+    return Library(about["name"], f"{about['name']}, pages of", "", (), about["releases"], about["example"], "", "", pages=folder, names=about["names"], where=about["where"], contact=about["contact"], days=about["days"])
 
 
 LIBRARIES["docker-hub"] = from_pages(ROOT / "data" / "pages" / "docker-hub")

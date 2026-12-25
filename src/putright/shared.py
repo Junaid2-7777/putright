@@ -278,7 +278,7 @@ class Shared:
 
     def who_hears_now(self, answer_id: str) -> None:
         """A bot or a file says that a conversation was closed, or is open again."""
-        decide_again(self.store, answer_id, self.releases, lambda version: self.calendar("file", version, arriving=False))
+        decide_again(self.store, answer_id, self.releases, lambda version: self.calendar("file", version, arriving=False), self.about.days)
 
     def who_hears_after_all(self, answer_id: str) -> None:
         """A decision was undone, and the card waits again. Since it was written the conversation may have been closed, or the letter has moved on to another answer to the same person."""

@@ -1307,6 +1307,39 @@ def jump(old: str, old_lines: list[str], new: str, new_lines: list[str], questio
         NAMES.reset(token)
 
 
+def weighs(old: str, old_lines: list[str], new: str, new_lines: list[str], every: list[str], question: str = "", names: Names | None = None, before: list[str] = ()) -> str:
+    """What a change may cost the person. "money": no page gives a price of the old answer any more, or the new answer gives one that the old did not. "lowered": a figure went down, or something has a limit that had none.
+    new: empty if the old answer is only taken back. every: all lines of today."""
+    token = NAMES.set(names or Names())
+    try:
+        prices = lambda text: [(claim, clause) for clause in CLAUSE.split(wording(loosely(text))) for claim in claims(clause) if claim.unit in CODES.split("|")]  # noqa: E731
+        given = lambda some, lines: all(any(gives(claim, clause, c) for c in lines) for claim, clause in some)  # noqa: E731
+        had, has = prices(old), prices(new)
+        if had and not given(had, _pieces(every)) or has and (had or MONEY_TALK.search(nameless(wording(old)))) and not given(has, _pieces([old])):
+            return "money"
+        found = pairs(old, old_lines, new, new_lines, question, before) or _only_one(old, old_lines, new, new_lines, question)
+        return "lowered" if any(_less(was, now) for was, now in found) else ""
+    finally:
+        NAMES.reset(token)
+
+
+def _only_one(old: str, old_lines: list[str], new: str, new_lines: list[str], question: str) -> list[tuple[Amount, Amount]]:
+    """One figure of a kind in the old answer and one in the new, for the same people. pairs() wants more, because a letter says what it found. This only settles how long somebody is told."""
+    then, today, rows = _stands(old, old_lines, question), _stands(new, new_lines, question), _pieces(new_lines)
+    alone = lambda some, x: sum(_kind_of(y.claim) == _kind_of(x.claim) for y in some) == 1  # noqa: E731
+    return [(was, now) for was in then for now in today if _kind_of(was.claim) == _kind_of(now.claim) and _same_people(was.whose, now.whose) and alone(then, was) and alone(today, now)
+            and not any(gives(was.claim, was.clause, c) for c in rows)]  # fmt: skip
+
+
+def _less(was: Amount, now: Amount) -> bool:
+    if now.claim.value == "unlimited":
+        return False
+    if was.claim.value == "unlimited" or not float(now.claim.value.strip("%")):
+        return True
+    one, other = _size(was), _size(now)
+    return bool(one and other and one[1] == other[1] and other[0] < one[0] * 0.999)
+
+
 def another_matter(old: str, new: str, question: str = "", names: Names | None = None) -> bool:
     """Does the old answer give an amount, a plan or a subject that the new one is silent about? "Version checks do not count towards usage pricing" and "do not count towards pull rate limits" are two rules.
     What the new answer only adds is no such difference."""

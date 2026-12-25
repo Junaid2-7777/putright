@@ -47,6 +47,7 @@ from .fact_gate import (
     rival,
     same_amounts,
     too_early,
+    weighs,
     what_changed,
     what_still_holds,
     written_day,
@@ -757,11 +758,13 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
             row |= {"status": "taken back", "message": withdrawn(received or old, gone, on, published if was_wrong and gone else with_copies(after, published), was_wrong, earlier, bool(part) and not received, then, after, answer["question"],
                                                                  lost, [{"page": every[i].page, "under": every[i].under, "text": every[i].text} for i in still])}  # fmt: skip
             row["proof"]["only_a_past_day"] = names_only_past_days(old, after.day)
+            row["proof"]["weighs"] = weighs(received or old, plain(gone), "", [], [str(s) for s in every], answer["question"], after.names)
         return row
     row["proof"] |= {"kind": "pages", "release": after.version, "lines": said.lines, "still_true": said.result.still_true, "changed": said.result.changed, "changed_by": said.changed_by} | (keep(said.result.answer.strip(), said.lines) if part else {}) | ({"part": part} if part else {})
     now = plain(said.lines)
     if gone and not was_wrong and (leap := jump(old, plain(gone), said.result.answer, now, answer["question"], after.names, [str(s) for s in before.statements()] if before else ())):
         row["proof"]["jump"] = leap  # the page may have a slip in it. The person at the desk is shown both figures
+    row["proof"]["weighs"] = weighs(received or old, plain(gone), said.result.answer, now, [str(s) for s in every], answer["question"], after.names, [str(s) for s in before.statements()] if before else ())
     figures_stand = bool(gone) and not was_wrong and stands(old, now, said.result.answer, answer["question"], after.names) and not narrower(old, plain(gone), now, answer["question"], after.names)  # "$25 (was $20)" still holds the 20
     if not said.result.still_true and not was_wrong:
         same = STILL_RIGHT if received and stands(received, now, said.result.answer, answer["question"], after.names) else ""  # corrected twice, and back where it was

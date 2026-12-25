@@ -6,8 +6,21 @@ from dataclasses import dataclass
 from datetime import date
 
 TELL, QUIET, PERSON, NOTHING = "tell", "correct quietly", "needs a person", "nothing"
-RECENT_DAYS = 30
+MONEY, LOWER = "money", "lowered"  # what a correction may cost the person, see fact_gate.weighs
 STILL_RIGHT = "What this person read last stands on the page again, so there is nothing to tell them."
+
+
+@dataclass(frozen=True)
+class Days:
+    """How many days after an answer somebody still hears about it, if nobody says that the conversation is open. service.json may set both."""
+    usual: int = 30
+    costly: int = 180  # for a change of a price, and for a figure that went down
+
+    def of(self, weighs: str) -> int:
+        return max(self.usual, self.costly) if weighs else self.usual
+
+
+USUAL = Days()  # for a service that says nothing about it
 
 
 @dataclass(frozen=True)
@@ -18,10 +31,10 @@ class Decision:
 
 def decide(
     *, status: str, repaired: bool, answered: date, today: date, thread_open: bool | None, told_before: bool = False,
-    stays_on_old: bool = False, recent_days: int = RECENT_DAYS, still_true: bool = False, same_for_them: str = "", taken_back: bool = False, only_a_past_day: bool = False,
+    stays_on_old: bool = False, days: Days = USUAL, weighs: str = "", still_true: bool = False, same_for_them: str = "", taken_back: bool = False, only_a_past_day: bool = False,
     broke: str = "the answer from {ago} fails on this release",
 ) -> Decision:  # fmt: skip
-    """status is the check result on the new release: fine, broken or unknown. thread_open: None if nobody said whether the conversation is still open, and then only the age counts. broke: what happened to the answer, in words that are true of it."""
+    """status is the check result on the new release: fine, broken or unknown. thread_open: None if nobody said whether the conversation is still open, and then only the age counts. weighs: MONEY, LOWER or nothing. broke: what happened to the answer, in words that are true of it."""
     if status == "fine":
         return Decision(NOTHING, "The answer still works on the new release.")
     if status == "unknown":
@@ -30,7 +43,8 @@ def decide(
         return Decision(NOTHING, "This person was already told about this release.")
     age = max(0, (today - answered).days)
     ago = "today" if age == 0 else "1 day ago" if age == 1 else f"{age} days ago" if age < 730 else f"{age // 365} years ago"
-    live = thread_open or age <= recent_days
+    within = days.of(weighs)
+    live = thread_open or age <= within
     if not repaired and not taken_back:
         return Decision(PERSON, "The answer is broken, and no repair passed the checks." if live else f"Broken, and no repair passed the checks. The answer is old{' and closed' if thread_open is False else ''}, so this can wait.")
     if still_true:
@@ -45,7 +59,10 @@ def decide(
         return Decision(QUIET, "This person said they stay on the old release.")
     if thread_open:
         return Decision(TELL, f"The conversation is still open, and {broke.format(ago=ago)}.")
-    if age <= recent_days:
+    if days.usual < age <= within:
+        return Decision(TELL, f"Answered {ago}, and {'the correction is about money' if weighs == MONEY else 'a figure in it is lower now'}. People hear about that for {within} days.")
+    if age <= within:
         return Decision(TELL, f"Answered {ago}, so the person may still be using it.")
     closed = " and closed" if thread_open is False else ", and nobody said whether the conversation is still open"
-    return Decision(QUIET, f"Answered {ago}{closed}. The stored answer is {'taken back' if taken_back else 'corrected'}, and nobody is messaged.")
+    after = f"After {'1 day' if within == 1 else f'{within} days'} nobody is told{', also about money' if weighs == MONEY else ', also about a lower figure' if weighs else ''}."
+    return Decision(QUIET, f"Answered {ago}{closed}. {after} The stored answer is {'taken back' if taken_back else 'corrected'}, and nobody is messaged.")

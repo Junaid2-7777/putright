@@ -35,6 +35,7 @@ from .amounts import (
     short,
     tidy,
 )
+from .decide import USUAL, Days
 from .fact_gate import Names
 
 
@@ -61,6 +62,7 @@ class Pages:
     added: tuple[str, ...] = ()
     where: tuple[str, ...] = ()  # the addresses at which a person can read these pages
     contact: str = ""  # how a customer reaches a person at this service, in words that end a letter. service.json says it
+    days: Days = USUAL  # how long after an answer somebody still hears about it
 
     def ready(self) -> Pages:
         if not self.statements():
@@ -125,6 +127,14 @@ def _version(name: str) -> str:
     return ".".join([str(int(year)), str(int(month)), str(int(day)), *time])
 
 
+def _days(about: dict, file: Path) -> Days:
+    """How long people are told, if service.json says so. A word or a minus there would be found out only when the first letter is decided on."""
+    found = {name: about[key] for name, key in (("usual", "tell_within_days"), ("costly", "tell_within_days_if_it_costs")) if key in about}
+    if any(type(days) is not int or days < 0 for days in found.values()):
+        raise ValueError(f"{file}: tell_within_days and tell_within_days_if_it_costs are whole numbers of days, such as 30 and 180.")
+    return Days(**found)
+
+
 def service(folder: Path) -> dict:
     """What service.json says, and the versions of the pages, oldest first."""
     file = folder / "service.json"
@@ -137,7 +147,7 @@ def service(folder: Path) -> dict:
     versions = sorted((_version(d.name) for d in folder.iterdir() if d.is_dir() and FOLDER.fullmatch(d.name)), key=lambda v: (day_of(v), v.split(".")[3:]))
     if not versions:
         raise ValueError(f"{folder} holds no folder named after a day, such as 2025-01-21")
-    return {"name": about["name"], "example": about.get("example", ""), "releases": {v: day_of(v) for v in versions}, "names": Names.of(about.get("words", {})), "contact": str(about.get("contact", "")).strip(), "live": bool(about.get("sources")),
+    return {"name": about["name"], "example": about.get("example", ""), "releases": {v: day_of(v) for v in versions}, "names": Names.of(about.get("words", {})), "contact": str(about.get("contact", "")).strip(), "live": bool(about.get("sources")), "days": _days(about, file),
             "where": tuple(re.sub(r"(?:/index)?\.md$", "/", url) for url in about.get("sources", {}).values())}  # fmt: skip
 
 

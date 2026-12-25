@@ -8,6 +8,7 @@ import pytest
 from pydantic_ai.exceptions import ModelHTTPError, ModelRateLimitError
 
 from putright import engine, wheels
+from putright.decide import USUAL
 from putright.engine import Release
 from putright.lab import LabDown, LabError
 from putright.moves import RELEASE, Move
@@ -17,7 +18,7 @@ from putright.store import Store
 
 
 class FakeLab:
-    package, root, roots, family, model, embedder, added, contact = "lib", "lib.core", ("lib",), (), "M()", "E()", (), ""
+    package, root, roots, family, model, embedder, added, contact, days = "lib", "lib.core", ("lib",), (), "M()", "E()", (), "", USUAL
 
     def kept_answers(self, _, questions):  # no call is held against this library
         return dict.fromkeys(questions)
