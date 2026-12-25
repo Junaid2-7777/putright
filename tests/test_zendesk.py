@@ -1,19 +1,26 @@
 """From a ticket to a letter and back to the ticket: once, whatever stops in the middle. Zendesk is a stand-in on this computer, see zendesk_stand_in.py. No model and no network."""
 import importlib.util
 import json
+import os
 import re
+import subprocess
+import sys
+import time
 from pathlib import Path
+from threading import Thread
 
 import pytest
+import uvicorn
 from test_for_the_bot import approve_all, rows
 from test_handover import asked, desk, folder, given, quiet  # noqa: F401
 from zendesk_stand_in import CLIENT, SECRET, Zendesk, plain
 
-HOW, TEN, FIVE = "How many exports?", "The Free plan allows 10 exports per day.", "The Free plan allows 5 exports per day."
+HOW, TEN = "How many exports?", "The Free plan allows 10 exports per day."
+FILE = Path(__file__).parents[1] / "examples" / "zendesk.py"
 
 
 def example():
-    made = importlib.util.spec_from_file_location("zendesk_example", Path(__file__).parents[1] / "examples" / "zendesk.py")
+    made = importlib.util.spec_from_file_location("zendesk_example", FILE)
     module = importlib.util.module_from_spec(made)
     made.loader.exec_module(module)
     return module
@@ -36,7 +43,7 @@ def start(desk, zendesk, monkeypatch, tmp_path):  # noqa: F811
 
         def run(*said, change=lambda program: None):
             program = example()
-            program.putright, program.KEY, program.paused = client, client.app.state.bot_key, []
+            program.putright, program.paused = client, []
             program.time = type("Clock", (), {"sleep": program.paused.append})
             change(program)
             program.main([*said])
@@ -142,6 +149,40 @@ def test_a_run_that_was_stopped_sends_nothing_twice_and_loses_nothing(approved, 
     assert len(zendesk.replies(41)) == len(zendesk.replies(42)) == 1
 
 
+def test_a_program_that_is_killed_sends_nothing_twice(approved, zendesk, tmp_path):
+    """As a program of its own against two real servers. It ends the moment after Zendesk took the reply, and before it hears of it."""
+    server = uvicorn.Server(uvicorn.Config(approved.client.app, port=0, log_level="error", lifespan="off"))
+    Thread(target=server.run, daemon=True).start()
+    while not server.started:
+        time.sleep(0.02)
+    there = {"PUTRIGHT": f"http://127.0.0.1:{server.servers[0].sockets[0].getsockname()[1]}", "PUTRIGHT_BOT_KEY": approved.client.app.state.bot_key}
+    begin = lambda: subprocess.Popen([sys.executable, str(FILE), "--send"], cwd=tmp_path, env=os.environ | there, stdout=subprocess.PIPE, encoding="utf-8")  # noqa: E731
+    first = begin()
+
+    def kill(_):
+        first.kill()
+        first.wait()
+        return "break after"
+
+    zendesk.trouble = [kill]
+    first.communicate(timeout=60)
+    assert len(zendesk.replies(41)) == 1 and zendesk.replies(42) == [] and letter(approved.client, 41)["sent_by"] == "zendesk"
+    second = begin()
+    assert "On ticket 42.\nPosted 1 of 1 letters." in second.communicate(timeout=60)[0]
+    server.should_exit = True
+    assert len(zendesk.replies(41)) == len(zendesk.replies(42)) == 1
+
+
+def test_a_new_key_for_the_bot_sends_nothing_again(approved, zendesk, desk, monkeypatch):  # noqa: F811
+    approved("--send")
+    Path("zendesk-posted.db").unlink()
+    monkeypatch.setenv("PUTRIGHT_BOT_KEY", "another")
+    with desk() as again:
+        assert again.app.state.bot_key == "another"
+        approved("--send", change=lambda program: setattr(program, "putright", again))
+    assert len(zendesk.replies(41)) == len(zendesk.replies(42)) == 1
+
+
 @pytest.mark.parametrize(("trouble", "at_once"), [("break after", 1), ("break before", 0), ("500", 0)])
 def test_a_connection_that_breaks_off_leaves_one_reply(approved, zendesk, capsys, trouble, at_once):
     zendesk.trouble = [trouble]
@@ -154,8 +195,8 @@ def test_a_connection_that_breaks_off_leaves_one_reply(approved, zendesk, capsys
 
 
 def test_it_waits_as_long_as_zendesk_says(approved, zendesk):
-    zendesk.trouble = ["429", "429"]
-    assert approved("--send").paused == [93, 93]
+    zendesk.trouble, zendesk.trouble_reading = ["429", "429"], ["503"]
+    assert approved("--send").paused == [7, 93, 93]
     assert len(zendesk.replies(41)) == len(zendesk.replies(42)) == 1
 
 
@@ -170,9 +211,8 @@ def test_two_runs_on_two_computers_post_one_reply(approved, zendesk):
     """Both have read the ticket, and the other one is faster."""
 
     def other(ticket):
-        program = example()
-        program.KEY = approved.client.app.state.bot_key
-        sign = program.mark({"repair": letter(approved.client, 41)["repair"]})
+        repair = letter(approved.client, 41)["repair"]
+        sign = example().mark(next(r for r in rows(approved.client) if r["repair"] == repair))
         zendesk.update(41, {"comment": {"html_body": "The same letter.", "public": True}, "metadata": {"putright": sign}})
 
     zendesk.trouble = [other]
@@ -244,6 +284,13 @@ def test_a_key_that_may_only_read_gives_the_letter_back(approved, zendesk, capsy
 
     approved("--send", change=only_reads)
     assert "Not on ticket 41: Zendesk does not take it: 403" in capsys.readouterr().out and not letter(approved.client, 41)["sent_by"]
+
+
+def test_a_letter_about_a_chat_needs_another_way(approved, zendesk, capsys):
+    """Nobody would notice if it never arrived."""
+    zendesk.tickets[41] |= {"from_messaging_channel": True, "status": "closed"}
+    approved("--send", "--follow-up")
+    assert "Not on ticket 41: it was a chat" in capsys.readouterr().out and sorted(zendesk.tickets) == [41, 42]
 
 
 def test_a_letter_never_goes_to_somebody_elses_ticket(approved, zendesk, capsys):

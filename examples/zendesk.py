@@ -4,13 +4,13 @@
     uv run --env-file .env python examples/zendesk.py                       shows what it would post, and posts nothing
     uv run --env-file .env python examples/zendesk.py --send                posts each letter as a public reply. With --follow-up it opens a new ticket where the old one is closed
 
-.env.example names the keys it needs. It was tested against a stand-in that behaves as Zendesk's documents say, and never against Zendesk itself. Try it in a sandbox of yours first.
+.env.example names the keys it needs. It was tested against a stand-in that behaves as Zendesk's documents say, and never against Zendesk itself. Try it in a sandbox of yours first,
+with a ledger of its own (`serve --db sandbox.db`), because a letter that was posted there counts as sent.
 Whether a reply goes out as an e-mail is up to the triggers in your Zendesk. Those it comes with send one.
 """
 from __future__ import annotations
 
 import argparse
-import hashlib
 import html
 import os
 import re
@@ -27,10 +27,9 @@ import httpx
 
 from putright import imports
 
-KEY = os.getenv("PUTRIGHT_BOT_KEY", "")
 CHANNEL, MARK, TICKETS = "zendesk", "putright", "/api/v2/tickets"
 NOTES = Path("zendesk-posted.db")  # numbers of letters and tickets, and nothing else
-putright = httpx.Client(base_url=os.getenv("PUTRIGHT", "http://127.0.0.1:8017"), headers={"x-bot-key": KEY}, timeout=60)
+putright = httpx.Client(base_url=os.getenv("PUTRIGHT", "http://127.0.0.1:8017"), headers={"x-bot-key": os.getenv("PUTRIGHT_BOT_KEY", "")}, timeout=60)
 zendesk = httpx.Client(timeout=60)
 
 
@@ -52,9 +51,10 @@ def sign_in(scope: str) -> None:
 
 
 def ask(method: str, path: str, **more) -> httpx.Response:
-    """429 means that too much was asked, that nothing was done, and how many seconds to wait."""
+    """429 means that too much was asked, that nothing was done, and how many seconds to wait. 503 can mean the same, but then nobody knows whether something was done, so only a question is asked again."""
     for _ in range(10):
-        if (reply := zendesk.request(method, path, **more)).status_code != 429:
+        reply = zendesk.request(method, path, **more)
+        if reply.status_code != 429 and not (reply.status_code == 503 and method == "GET" and "retry-after" in reply.headers):
             break
         seconds = int(said) if (said := reply.headers.get("retry-after", "")).isdigit() else 60
         print(f"Zendesk asks for a pause of {seconds} seconds.", flush=True)
@@ -151,8 +151,9 @@ def mine(number: int, sent: bool = True) -> bool:
 
 
 def mark(letter: dict) -> str:
-    """Stands on the ticket beside the reply, where only your own people and programs see it. By this a later run knows the letter again. Each ledger of Putright has a key of its own and counts for itself."""
-    return f"{hashlib.sha256(KEY.encode()).hexdigest()[:8]}-{letter['repair']}"
+    """Stands on the ticket beside the reply, where only your own people and programs see it. By this a later run knows the letter again.
+    The second at which it was approved tells it from the letter with the same number in another ledger."""
+    return f"{letter['repair']}-{letter['approved']}"
 
 
 def as_html(message: str) -> str:
@@ -186,6 +187,8 @@ def in_the_way(ticket: dict, letter: dict, follow_up: bool) -> str:
         return "Zendesk has no such ticket any more"
     if letter["person"].lower() not in ticket["asked_by"]:  # the number may come from another helpdesk, or the ticket belongs to somebody else by now
         return "the ticket belongs to somebody else than the letter"
+    if ticket.get("from_messaging_channel"):
+        return "it was a chat, and Zendesk's documents do not say whether a reply that comes this way reaches the person there"
     if ticket["status"] == "closed":
         return "" if follow_up else "the ticket is closed, and Zendesk takes no reply on it. With --follow-up the letter opens a new one"
     if ticket.get("support_type") == "ai_agent":

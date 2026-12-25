@@ -20,13 +20,15 @@ CLOSED = {"error": "RecordInvalid", "description": "Record validation errors", "
 
 
 class Zendesk:
-    """trouble: what happens to the next writes, one after the other: "429", "500", "break before", "break after", or a function that is called with the ticket first."""
+    """trouble: what happens to the next writes, one after the other: "429", "500", "break before", "break after", or a function that gets the ticket first and may return one of these.
+    trouble_reading: the same for the next questions, only "503"."""
 
     def __init__(self):
         self.tickets: dict[int, dict] = {}
         self.audits: dict[int, list[dict]] = {}
         self.users: dict[int, dict] = {AGENT: {"id": AGENT, "email": "agent@example.com"}}
         self.trouble: list = []
+        self.trouble_reading: list[str] = []
         self.asked: list[tuple[str, str]] = []
         self.clock, self.page, self.lock = 0, 100, Lock()
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), type("Handler", (Handler,), {"zendesk": self}))
@@ -127,6 +129,8 @@ class Handler(BaseHTTPRequestHandler):
             here.asked.append(("GET", url.path))
             if not self.signed_in(write=False):
                 return
+            if here.trouble_reading and here.trouble_reading.pop(0) == "503":
+                return self.answer(503, {"error": "DatabaseError"}, retry_after="7")
             if url.path == "/api/v2/incremental/tickets/cursor":
                 kinds = {"all": ("agent", "ai_agent")}.get(scope := asked.get("support_type_scope", "agent"), (scope,))
                 found, begin = [t for t in here.tickets.values() if t["support_type"] in kinds], int(asked.get("cursor", 0))
@@ -153,7 +157,7 @@ class Handler(BaseHTTPRequestHandler):
             number = int(self.path.rsplit("/", 1)[1]) if self.command == "PUT" else given["ticket"].get("via_followup_source_id")
             trouble = here.trouble.pop(0) if here.trouble else ""
             if callable(trouble):
-                trouble(here.tickets[number])
+                trouble = trouble(here.tickets[number])
             if trouble == "429":
                 return self.answer(429, {"error": "APIRateLimitExceeded", "description": "Number of allowed API requests per minute exceeded"}, retry_after="93")
             if trouble == "500":
