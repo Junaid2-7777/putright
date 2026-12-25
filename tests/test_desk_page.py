@@ -230,8 +230,8 @@ def test_a_dropped_setting_that_the_letter_does_not_name_stands_on_the_card(monk
             return line(on_the_desk(c, "mine")["panel"])
 
         assert "ot carried over" not in shown()
-        assert "Not carried over The old code gave this, the new code does not, and the letter does not name it: max_iterations" in shown("max_iterations")
-        assert "Also not carried over The old code gave these, the new code does not, and the letter does not name them: max_iterationsprompt" in shown("timeout", "max_iterations", "prompt", letter="\n\nNot carried over: `timeout`.").replace("max_iterations prompt", "max_iterationsprompt")
+        assert "Not carried over The old answer or the person’s own code had this, and the new code does not. The letter does not name it: max_iterations" in shown("max_iterations")
+        assert "Also not carried over The old answer or the person’s own code had these, and the new code does not. The letter does not name them: max_iterationsprompt" in shown("timeout", "max_iterations", "prompt", letter="\n\nNot carried over: `timeout`.").replace("max_iterations prompt", "max_iterationsprompt")
 
 
 def test_earlier_decisions_that_the_agent_was_given_stand_on_the_card(card):

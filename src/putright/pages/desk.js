@@ -1083,7 +1083,7 @@ function facts({a, r, p, fixed, taken, again, check, detail, pages, byHand}) {
   } else if (shows) {
     if (p.need) fact(list, 'What they need', p.need.wants)
     const unnamed = (p.left_out || []).filter(name => !(r.message || '').includes('`' + name + '`'))  // the letter names the first three settings that had a plain value
-    if (unnamed.length) fact(list, unnamed.length < p.left_out.length ? 'Also not carried over' : 'Not carried over', `The old code gave ${be(unnamed.length, 'this, the new code does not, and the letter does not name it', 'these, the new code does not, and the letter does not name them')}: `, names(unnamed, 'bring', 20))
+    if (unnamed.length) fact(list, unnamed.length < p.left_out.length ? 'Also not carried over' : 'Not carried over', `The old answer or the person’s own code had ${be(unnamed.length, 'this, and the new code does not. The letter does not name it', 'these, and the new code does not. The letter does not name them')}: `, names(unnamed, 'bring', 20))
     if (taken) fact(list, 'What is offered instead', `The agent looked ${count(r.steps.filter(s => LOOKS.includes(s.step)).length, 'time')} and found nothing that passed the checks. ${r.reason ? `It says: ${plain(r.reason)}` : ''}`)
     if (p.by_person) fact(list, 'Written by', 'A person. No program has checked it.')
   }
