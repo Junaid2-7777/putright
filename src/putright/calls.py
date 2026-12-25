@@ -16,9 +16,10 @@ from .lab import Lab, LabError
 
 # Runs inside the lab. For each call: "" if the release takes it, the reason if not, and None for whatever it is not sure of: a function that takes anything, a name made on the fly, a class that fills in its own fields.
 # It walks from the imported name, over what each step hands back, to the call: a removed method such as llm.predict() is found in the release itself and stands on no list of ours.
-# A reason that begins with "?" stands on an annotation. The object may be of a subclass that has more, so such a call counts only if the old release took it.
+# A reason that begins with "?" is not certain by itself, so such a call counts only if the old release took it. Either it stands on an annotation, and the object may be of a
+# subclass that has more, or on a keyword that the class swallows and nothing in it names.
 LOOK = '''
-import base64, contextlib, importlib, inspect, io, json, re, types, typing, zlib
+import ast, base64, contextlib, importlib, inspect, io, json, re, textwrap, types, typing, zlib
 
 PLAIN = ("pydantic", "pydantic_core", "typing", "typing_extensions", "builtins", "abc", "enum")  # their classes find a missing attribute no better than Python does
 
@@ -44,27 +45,64 @@ def bind(signature, n, keys, open_):
             return str(why)
     return ""
 
+def fields_of(thing):
+    """{field of a pydantic class: every name it is taken under}"""
+    found = {}
+    for name, field in (getattr(thing, "model_fields", None) or getattr(thing, "__fields__", {})).items():
+        other = getattr(field, "validation_alias", None)
+        found[name] = {name, *(str(x) for x in (getattr(field, "alias", None), other, *(getattr(other, "choices", None) or [])) if x)}
+    return found
+
+def extra_of(thing):
+    """What a pydantic class does with a keyword it does not know: "forbid", "allow", or it ignores it."""
+    settings = getattr(thing, "model_config", None)
+    extra = settings.get("extra") if isinstance(settings, dict) else getattr(getattr(thing, "__config__", None), "extra", None)
+    return str(getattr(extra, "value", extra))
+
+def quoted(functions):
+    """The names these functions look up by hand in what they are given, such as an old name that is still taken."""
+    return set(re.findall(r"""["'](\\w+)["']""", "".join(inspect.getsource(inspect.unwrap(getattr(f, "__func__", f))) for f in functions)))
+
+def swallowed(thing, keys, known):
+    """Such a class takes a keyword it knows nothing of without a word. Then the setting has no effect, or it goes on to a provider that refuses it."""
+    if not (odd := [k for k in keys if k not in known]):
+        return ""
+    if extra_of(thing) == "allow":
+        raise Unsure
+    return f"?got an unexpected keyword argument '{odd[0]}'"
+
+def named_by_init(thing):
+    """Every keyword that the __init__ methods of this class name. Unsure if one of them keeps the others, or hands them to anything but the next __init__."""
+    known = {x for names in fields_of(thing).values() for x in names}
+    for first in (b.__dict__["__init__"] for b in thing.__mro__ if "__init__" in b.__dict__ and home(b) not in PLAIN):
+        parts = list(ast.walk(ast.parse(textwrap.dedent(inspect.getsource(inspect.unwrap(first)))).body[0]))
+        rest = next((x.kwarg.arg for x in parts if isinstance(x, ast.arguments) and x.kwarg), None)
+        inits = [x for x in parts if isinstance(x, ast.Call) and ast.unparse(x.func).endswith("__init__")]
+        fine = [x.value for x in parts if isinstance(x, (ast.Attribute, ast.Subscript))] + [y for x in parts if isinstance(x, ast.Compare) for y in x.comparators]  # kwargs.pop("a"), "a" in kwargs
+        fine = {id(x) for x in [*fine, *(k.value for c in inits for k in c.keywords)]}
+        kept = any(isinstance(x, ast.Name) and x.id == rest and id(x) not in fine for x in parts)
+        if kept or any(k.arg is None for x in parts if isinstance(x, ast.Call) and x not in inits for k in x.keywords):
+            raise Unsure
+        known |= {*inspect.signature(first).parameters} | quoted([first])
+    return known
+
 def model(thing, n, keys, open_):
     """A pydantic class without an __init__ of its own."""
     if n:
         return "takes no arguments by position"
-    fields = getattr(thing, "model_fields", None) or getattr(thing, "__fields__", {})
-    names, needed = set(), []
-    for name, field in fields.items():
-        other = getattr(field, "validation_alias", None)
-        known = {name, *(str(x) for x in (getattr(field, "alias", None), other, *(getattr(other, "choices", None) or [])) if x)}
-        names |= known
+    names, needed = fields_of(thing), []
+    for name, field in (getattr(thing, "model_fields", None) or getattr(thing, "__fields__", {})).items():
         must = field.is_required() if callable(getattr(field, "is_required", None)) else getattr(field, "required", False)
-        needed += [name] if must and not known & set(keys) else []
-    settings = getattr(thing, "model_config", None)
-    extra = settings.get("extra") if isinstance(settings, dict) else getattr(getattr(thing, "__config__", None), "extra", None)
-    if str(getattr(extra, "value", extra)) == "forbid" and (odd := [k for k in keys if k not in names]):
+        needed += [name] if must and not names[name] & set(keys) else []
+    known = {x for each in names.values() for x in each}
+    if extra_of(thing) == "forbid" and (odd := [k for k in keys if k not in known]):
         return f"got an unexpected keyword argument '{odd[0]}'"
     marks = getattr(thing, "__pydantic_decorators__", None)
     fills = any(getattr(v.info, "mode", "") in ("before", "wrap") for v in marks.model_validators.values()) or marks.root_validators if marks else getattr(thing, "__pre_root_validators__", None)
     if needed and not open_ and not fills:
         return f"missing a required argument: '{needed[0]}'"
-    return ""
+    looks = [v.func for v in (*marks.model_validators.values(), *marks.root_validators.values())] if marks else getattr(thing, "__pre_root_validators__", None) or []
+    return swallowed(thing, keys, known | quoted(looks))
 
 def lacks(thing, part, made, sure):
     """This class, or an object of it, has no such attribute. Nothing is said if the attribute could be made on the fly."""
@@ -132,13 +170,15 @@ def refusal(call):
         no = bind(inspect.signature(maker), n + 1, keys, open_)
     elif inspect.isclass(thing) and (first := own_init(thing)) is not None:
         no = bind(inspect.signature(first), n + 1, keys, open_)
+        if no == "" and set(keys) - set(inspect.signature(first).parameters):  # only its **kwargs took that one
+            no = swallowed(thing, keys, named_by_init(thing))
     elif inspect.isclass(thing) and (hasattr(thing, "model_fields") or hasattr(thing, "__fields__")):
         no = model(thing, n, keys, open_)
     elif callable(thing):
         no = bind(inspect.signature(thing), n + me, keys, open_)
     else:
         raise Unsure
-    return no if sure or not no else "?" + no
+    return no if sure or not no else "?" + no.lstrip("?")
 
 out = []
 for call in CALLS:
@@ -161,14 +201,16 @@ class Read:
         walk = list(ast.walk(self.tree))
         self.defined = {n.name for n in walk if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))}
         self.in_functions = {id(x) for n in walk if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)) for x in ast.walk(n)}
-        self.names, self.foreign = {}, set()  # imported from the library, and from somewhere else
-        for node in walk:
+        self.names, self.foreign = {}, set()  # imported from the library, with every line that does so, and from somewhere else
+        for node in sorted((n for n in walk if isinstance(n, (ast.Import, ast.ImportFrom))), key=lambda n: n.lineno):
+            new = {}
             if isinstance(node, ast.ImportFrom) and node.module and not node.level and self._ours(node.module):
-                self.names |= {a.asname or a.name: (node.module, a.name, []) for a in node.names if a.name != "*"}
+                new = {a.asname or a.name: (node.module, a.name, []) for a in node.names if a.name != "*"}
             elif isinstance(node, ast.Import):
-                self.names |= {a.asname: (a.name, "", []) for a in node.names if a.asname and self._ours(a.name)}
-            if isinstance(node, (ast.Import, ast.ImportFrom)):
-                self.foreign |= {a.asname or a.name.split(".")[0] for a in node.names if isinstance(node, ast.ImportFrom) and (node.level or not self._ours(node.module or "")) or isinstance(node, ast.Import) and not self._ours(a.name)}
+                new = {a.asname: (a.name, "", []) for a in node.names if a.asname and self._ours(a.name)}
+            for name, of in new.items():
+                self.names.setdefault(name, []).append((node.lineno, of, node in self.tree.body))
+            self.foreign |= {a.asname or a.name.split(".")[0] for a in node.names if isinstance(node, ast.ImportFrom) and (node.level or not self._ours(node.module or "")) or isinstance(node, ast.Import) and not self._ours(a.name)}
         # A name that the code itself defines, or gives a second meaning, is not surely the library's.
         self.stored = [n.id for n in walk if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)]
         self.other = self.defined | self.foreign | {n.name for n in walk if isinstance(n, (ast.ExceptHandler, ast.MatchAs, ast.MatchStar)) and n.name} | {a.arg for a in walk if isinstance(a, ast.arg)}
@@ -196,8 +238,12 @@ class Read:
 
     def meaning(self, name: str, at: ast.AST) -> tuple | None:
         """(module, imported name, steps so far) of a name where it is used. Inside a function nobody knows when that runs, so there it must always mean the same."""
-        if name in self.names:
-            return self.names[name]
+        if places := self.names.get(name):  # one answer may show the old class and the new one, both under the same name
+            if all(of == places[0][1] for _, of, _ in places):
+                return places[0][1]
+            if id(at) in self.in_functions or not all(top for _, _, top in places):  # imported in one of two branches
+                return None
+            return next((of for line, of, _ in reversed(places) if line <= at.lineno), places[0][1])
         found = self.set_at.get(name, [])
         always = found[0][1] if found and all(f[1] == found[0][1] for f in found) else None
         if id(at) in self.in_functions:
