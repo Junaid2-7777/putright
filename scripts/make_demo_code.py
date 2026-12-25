@@ -4,6 +4,8 @@
     uv run python scripts/make_demo_code.py --anew    forgets what an earlier run has finished
     uv run python scripts/make_demo_code.py --picks   says which five it would take, and asks nobody
 
+One program makes all five. If the code, a model or the commit is another one than when the first was made, it refuses to go on and says what to do.
+
 WHICH FIVE. Not by how nice they look. Two full runs over all public answers stand in evidence/, and they say how each one ended. KINDS names five ends. Of each, the answer with the
 smallest number is taken, among those whose thread names nobody. A number is made from the address of the answer (see import_history.py), so it says nothing about what is in it.
 What comes out now is kept whatever it is: an answer that was given up in the full run may be put right this time, and the other way round.
@@ -19,6 +21,8 @@ import sys
 import time
 from datetime import date
 from pathlib import Path
+
+from recorded import maker, places, refuse_another, refuse_what_no_commit_has
 
 from putright.engine import Release, _whole_code, first_check, import_threads, mend, retest
 from putright.libraries import LIBRARIES
@@ -109,11 +113,19 @@ def record_of(about, version: str, thread: dict, answer: dict, row: dict, detail
     }  # fmt: skip
 
 
+def this_program(key: str, mine: list[dict]) -> dict[str, str]:
+    """Who makes these repairs, for which answers and between which releases."""
+    return maker("docker", words=json.dumps([RUNS[key], [p["row"]["id"] for p in mine]]))
+
+
 async def one_library(key: str, mine: list[dict]) -> list[dict]:
     """A small ledger with these answers. It is tested against the old release and the new one, as in the full run, and each broken answer is put right."""
     about, (_, before, after) = LIBRARIES[key], RUNS[key]
-    store, came = Store(WORK / f"{key}.db"), about.releases[after]
+    store, came, now = Store(WORK / f"{key}.db"), about.releases[after], this_program(key, mine)
     try:
+        if store.one("select 1 from answers"):
+            refuse_another(json.loads(store.get("made_by") or "{}"), now, f"What is finished for {about.name}")
+        store.put("made_by", json.dumps(now))
         release = Release(about.lab(before).ready(), about.lab(after).ready(), came, date.fromisoformat(came))
         if not store.one("select 1 from answers"):
             import_threads(store, [p["row"] for p in mine], [p["thread"] for p in mine], before, date.fromisoformat(about.releases[before]))
@@ -155,6 +167,8 @@ def record() -> None:
     for pick, one in zip(chosen, found, strict=True):
         if seen := private(json.dumps({k: v for k, v in one.items() if k not in ("url", "steps")}, ensure_ascii=False).replace("\\n", "\n") + "\n".join(s["text"] for s in one["steps"]), names_in(pick["thread"])):
             raise SystemExit(f"NOT WRITTEN. What came out for {one['url']} holds {seen}.")
+        if ours := [x for x in places({k: v for k, v in one.items() if k != "old"}) if x not in one["old"]]:  # one that the public answer names itself is nobody's here
+            raise SystemExit(f"NOT WRITTEN. What came out for {one['url']} names a folder of this computer: {ours[0]}.")
     TO.write_text(json.dumps(found, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
     print(f"{TO.name}: {len(found)} answers. Read them before they are published.")
 
@@ -171,6 +185,7 @@ def main() -> None:
         return
     if not os.environ.get("ADAPTION_API_KEY"):
         raise SystemExit("There is no model key, so nothing can be recorded.")
+    refuse_what_no_commit_has("docker")
     for old in WORK.glob("*.db*") if args.anew else ():
         old.unlink()
     record()
