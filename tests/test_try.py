@@ -51,11 +51,12 @@ def test_the_page_asks_the_same_checks_in_the_same_order_as_the_program(name):
     assert asked >= 40
 
 
-def test_a_plan_of_old_and_a_foreign_answer_are_stopped_here_too():
+def test_a_plan_of_old_nonsense_and_a_foreign_answer_are_stopped_here_too():
     every = [Line(*x) for x in ABOUT["cases"]["typed"]["every"]]
     lines, day, names = [x["says"] for x in ABOUT["cases"]["typed"]["lines"]], LIBRARIES["docker-hub"].lab(try_it.VERSION).day, LIBRARIES["docker-hub"].names
     old = refusals("Docker Pro has unlimited pulls.", "I still have my old Docker Pro plan. How often can I pull?", lines, every, day, names)
     assert len(old) == 1 and "speaks of old plans" in old[0] and not refusals("Docker Pro has unlimited pulls.", "I have Docker Pro. How often can I pull?", lines, every, day, names)
+    assert not said("Docker Pro has unlimited pulls per 6 hours.")["passes"] and "makes no sense" in said("Docker Pro has unlimited pulls per 6 hours.")["why"][0] and said("Docker Pro has unlimited pulls.")["passes"]
     german = look("Mit einem kostenlosen Konto kannst du 200 Images in 6 Stunden laden, wenn du angemeldet bist.", try_it.QUESTION, lines, every, day, names)
     assert not german["passes"] and len(german["why"]) == 1 and "not in English" in german["why"][0]
 
