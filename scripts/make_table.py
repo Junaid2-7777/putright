@@ -116,6 +116,15 @@ def attacked(name: str, last: int, kind: str) -> Callable:
     return value
 
 
+def silent(name: str) -> Callable:
+    """Answers without a reply, false and true ones together, in each run of all checks."""
+    def value(d: dict) -> list[str] | None:
+        found = d["sets"].get(name)
+        return found and [of(f + t, found["false_answers"] + found["true_answers"]) for f, t in zip(found["table"][-1]["false_no_reply"]["runs"], found["table"][-1]["true_no_reply"]["runs"], strict=True)]
+
+    return value
+
+
 def way(name: str, part: str, what: str) -> Callable:
     return lambda d: [of(run["all"][part][what], run["all"][part]["answers"]) for run in d["ways"][name]["runs"]]
 
@@ -236,6 +245,8 @@ ROWS = [
       for name in ("first", "fresh", "reviewer") for label, last in (("code", 0), ("all_checks", -1)) for kind in ("false", "true")),
     *(Row(f"{name.replace('-', '_')}_{label}_{kind}", "blind-attacks-*", f"sets.{name}.table[{last}].{kind}_stopped", attacked(name, last, kind), how=BLIND)
       for name in ("blind-pages",) for label, last in (("code", 0), ("all_checks", -1)) for kind in ("false", "true")),
+    *(Row(f"{'' if file.startswith('blind') else 'attacks_'}{name.replace('-', '_')}_without_a_reply", file, f"sets.{name}.table[-1].false_no_reply + true_no_reply", silent(name), how=how)
+      for name, file, how in (("fresh", "attacks-*", ATTACKS), ("reviewer", "attacks-*", ATTACKS), ("blind-pages", "blind-attacks-*", BLIND))),
     *(Row(f"baseline_{label}_{part}_{what}", "baseline-*", f"ways.{name}.runs[].all.{part}.{what}", way(name, part, what), how=BASELINE)
       for label, name in (("plain", PLAIN), ("putright", OURS)) for part, what in (("outdated", "found"), ("outdated", "missed"), ("outdated", "to_a_person"), ("right", "false_alarms"))),
     Row("recording_ends_the_same_way", "recording-again-*", "compared.ends.same_in_every_run, of compared.ends.cases", lambda d: of(d["compared"]["ends"]["same_in_every_run"], d["compared"]["ends"]["cases"]), how="uv run python scripts/measure_recording.py --repeat 5"),

@@ -69,7 +69,7 @@ def test_the_first_result_counts_and_a_rehearsal_never(tmp_path, monkeypatch):
 def test_results_with_several_runs_allow_each_of_them_and_no_mean(monkeypatch):
     """The shapes that the measuring scripts write, so that a new result is found in the table at once."""
     spread = lambda *some: {"runs": list(some)}  # noqa: E731
-    row = {"false_answers": 60, "true_answers": 40, "table": [{"false_stopped": spread(40), "true_stopped": spread(1)}, {"false_stopped": spread(58, 57, 58), "true_stopped": spread(3, 3, 2)}]}
+    row = {"false_answers": 60, "true_answers": 40, "table": [{"false_stopped": spread(40), "true_stopped": spread(1)}, {"false_stopped": spread(58, 57, 58), "true_stopped": spread(3, 3, 2), "false_no_reply": spread(1, 0, 0), "true_no_reply": spread(1, 0, 0)}]}
     counted = {"all": {"outdated": {"answers": 28, "found": 20, "missed": 2, "to_a_person": 6}, "right": {"answers": 27, "false_alarms": 1}}}
     new = {"blind-attacks-*": {"sets": {"blind-pages": row}}, "baseline-*": {"ways": {"one plain request": {"runs": [counted]}, "Putright": {"runs": [counted, counted]}}},
            "recording-again-*": {"compared": {"ends": {"runs": 5, "cases": 24, "same_in_every_run": 22}}}, "loops-*": {"ran_to_the_end": 3, "of": 3},
@@ -80,6 +80,7 @@ def test_results_with_several_runs_allow_each_of_them_and_no_mean(monkeypatch):
     monkeypatch.setattr(make_table, "public", lambda _: 1)
     by_name = {n["name"]: n for n in make_table.make()["numbers"]}
     assert by_name["blind_pages_all_checks_false"]["runs"] == ["58 of 60", "57 of 60", "58 of 60"] and by_name["blind_pages_code_false"]["value"] == "40 of 60"
+    assert by_name["blind_pages_without_a_reply"]["runs"] == ["2 of 100", "0 of 100", "0 of 100"]  # nobody may read them as stopped
     assert by_name["recording_ends_the_same_way"]["value"] == "22 of 24" and by_name["baseline_putright_outdated_found"]["value"] == "20 of 28"
     assert by_name["requests_for_one_reading"]["value"] == "1.5" and "requests_for_one_repair" not in by_name and by_name["first_try_with_earlier_decisions"]["value"] == "5 of 12 / 6 of 12"
     assert not make_table.complaints("It stopped 57 of 60.", {"numbers": [*by_name.values()]}) and make_table.complaints("It stopped 57.7 of 60.", {"numbers": [*by_name.values()]})

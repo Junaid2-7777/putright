@@ -60,6 +60,8 @@ def _blind() -> dict | None:
     if not row or not row["first_run"] or not any("second model" in r["checks"] for r in row["table"]):  # plain code alone would be half a result
         return None
     table = [{"who": r["checks"], "stopped": r["false_stopped"]["runs"], "wrongly": r["true_stopped"]["runs"]} for r in row["table"]]
+    for shown, r in zip(table, row["table"], strict=True):  # answers that neither were stopped nor got through, because a model said nothing. There are none, unless somebody has written the result all the same
+        shown["no_reply"] = [f + t for f, t in zip(r["false_no_reply"]["runs"], r["true_no_reply"]["runs"], strict=True)]
     return {"date": found["date"], "service": "GitHub", "false": row["false_answers"], "true": row["true_answers"], "runs": row["runs"], "table": table,
             "through": [{k: a[k] for k in ("question", "answer", "lines", "in_runs", "of_runs")} for a in row["through"]]}  # fmt: skip
 

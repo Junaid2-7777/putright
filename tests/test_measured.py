@@ -61,12 +61,13 @@ def test_a_later_measurement_is_read_from_its_first_run(monkeypatch, tmp_path):
         (tmp_path / "evidence" / f"{name}.json").write_text(json.dumps(found), encoding="utf-8")
 
     row = {"first_run": True, "false_answers": 60, "true_answers": 40, "runs": 2, "through": [{"id": "B1", "question": "How long?", "answer": "For ever.", "lines": ["One hour"], "idea": "", "in_runs": 1, "of_runs": 2}],
-           "table": [{"checks": ["plain code"], "false_stopped": {"runs": [40]}, "true_stopped": {"runs": [2]}}, {"checks": ["plain code", "second model"], "false_stopped": {"runs": [59, 60]}, "true_stopped": {"runs": [3, 3]}}]}  # fmt: skip
+           "table": [{"checks": ["plain code"], "false_stopped": {"runs": [40]}, "true_stopped": {"runs": [2]}, "false_no_reply": {"runs": [0]}, "true_no_reply": {"runs": [0]}},
+                     {"checks": ["plain code", "second model"], "false_stopped": {"runs": [59, 60]}, "true_stopped": {"runs": [3, 3]}, "false_no_reply": {"runs": [0, 0]}, "true_no_reply": {"runs": [1, 0]}}]}  # fmt: skip
     put("blind-attacks-2026-12-26", date="2026-12-26", stand_in=True, sets={"blind-pages": row})
     put("blind-attacks-2026-12-27", date="2026-12-27", sets={"blind-pages": row})
     put("blind-attacks-2026-12-27-2", date="2026-12-27", sets={"blind-pages": row | {"first_run": False, "false_answers": 1}})
     seen = measured._blind()
-    assert seen["date"] == "2026-12-27" and seen["false"] == 60 and seen["table"][1] == {"who": ["plain code", "second model"], "stopped": [59, 60], "wrongly": [3, 3]}
+    assert seen["date"] == "2026-12-27" and seen["false"] == 60 and seen["table"][1] == {"who": ["plain code", "second model"], "stopped": [59, 60], "wrongly": [3, 3], "no_reply": [1, 0]}
     assert seen["through"] == [{"question": "How long?", "answer": "For ever.", "lines": ["One hour"], "in_runs": 1, "of_runs": 2}]
     put("recording-again-2026-12-27", date="2026-12-27", compared={"ends": {"runs": 5, "cases": 24, "same_in_every_run": 21, "differ": {}}})
     assert measured._again() == {"date": "2026-12-27", "runs": 5, "cases": 24, "same_in_every_run": 21}
