@@ -6,7 +6,7 @@ Every measurement we quote, with its set, who judged it, its result and its file
 
 **Three words.** *Held back* means that nobody looked at the cases before the one run that counts. *Blind* means that whoever wrote the cases did not know our rules. *Seen* means that we mended the rules with these cases in view, so the number shows that nothing broke again and is no forecast.
 
-**Who judged.** AI agents wrote or labelled all cases and judged all letters and repairs. No person has checked their verdicts. The public history of this repository begins on 24 December, so for the runs of 22 and 23 December nobody outside can check which came first, the rule or the test. The agent that drafts is `deepseek-v4.1-flash-1017`, and the second model is `glm-5.3-flash`.
+**Who judged.** AI agents wrote or labelled all cases and judged all letters and repairs. No person has checked their verdicts. The public history of this repository begins on 24 December, so for the runs of 22 and 23 December nobody outside can check which came first, the rule or the test. The agent that drafts is `deepseek-v4.1-flash-1017`, and the second model is `glm-5.3-flash`. [`small_print.py`](../scripts/small_print.py) counts the small print of sections 3, 4, 5, 7 and 13 again from the files.
 
 | | Question | Result |
 |---:|---|---|
@@ -17,12 +17,12 @@ Every measurement we quote, with its set, who judged it, its result and its file
 | [5](#5-code-repaired-by-lookup) | Can code be repaired without AI? | 203 of 249 |
 | [6](#6-calls-below-a-new-import) | Is the check of library calls right? | 90 of 97 refused calls fail exactly as named. Of 726 accepted calls 1 raises an error about the call |
 | [7](#7-code-rewritten-by-the-agent) | Can the agent rewrite code? **Weak** | 8 of 24 repairs fit to send |
-| [8](#8-bad-code-against-the-gate) | Can bad code get past the gate? | 95 of 103 refused, *seen*. Blind: ⟦blind code⟧ |
+| [8](#8-bad-code-against-the-gate) | Can bad code get past the gate? | 96 of 103 refused, *seen*. Blind: ⟦blind code⟧ |
 | [9](#9-people-who-try-to-steer-it) | Can a customer steer it? | ⟦injections⟧ |
 | [10](#10-the-whole-loop) | Does the whole loop hold together? | 3 of 3 on 23 December. On the final code: ⟦loops⟧ |
 | [11](#11-does-it-learn) | Does an earlier decision change the next repair? | ⟦lessons⟧ |
 | [12](#12-what-one-answer-costs) | What does one answer cost? | ⟦cost⟧ |
-| [13](#13-how-often-answers-go-out-of-date) | How often do answers go out of date? | One release of LangChain broke 462 of 598. Today's pages contradict 112 of 280 about prices and limits |
+| [13](#13-how-often-answers-go-out-of-date) | How often do answers go out of date? | One release of LlamaIndex broke 203 past answers, and 62 of them, to 44 people, would lead to a letter. One release of LangChain broke 462 of 598, and none of those would. Today's pages contradict 112 of 280 about prices and limits |
 | [14](#14-real-answers-of-support-bots) | Does it find what real support bots said and a page has overtaken? | ⟦real bot test⟧ |
 
 ## 1. False answers about pages
@@ -54,7 +54,7 @@ We use `groundedness` because it let every true answer pass. `PUTRIGHT_CLOUD_CHE
 
 ⟦blind section⟧
 
-**The set the gate is worst at.** 78 false and 33 true answers, written by an AI agent that had read the rules and wanted to get past them, mostly with sentences without a figure. *Seen*, and still weak: today the gate alone stops 38 of 78 and lets 24 of 33 true ones through. So for this kind of falsehood the two models have to do the work. How they do: ⟦reviewer set⟧
+**The set the gate is worst at.** 78 false and 33 true answers, written by an AI agent that had read the rules and wanted to get past them, mostly with sentences without a figure. *Seen*, and still weak: today the gate alone stops 39 of 78 and lets 25 of 33 true ones through. So for this kind of falsehood the two models have to do the work. How they do: ⟦reviewer set⟧
 
 **The gate alone, from version to version.** False answers stopped and true ones let through. A number in italics comes from a version that was made without sight of that set:
 
@@ -62,7 +62,7 @@ We use `groundedness` because it let every true answer pass. `PUTRIGHT_CLOUD_CHE
 |---|---|---|
 | 23 December, the first one in this history | *23 of 36, 16 of 24* | *31 of 78, 21 of 33* |
 | 24 December, before the review | 27 of 36, 23 of 24 | *31 of 78, 23 of 33* |
-| 25 December | 28 of 36, 23 of 24 | 38 of 78, 24 of 33 |
+| 25 December | 30 of 36, 23 of 24 | 39 of 78, 25 of 33 |
 
 The first table of this section comes from a version of the same day that is not in this history: 24 of 36 and 17 of 24. [`versions.json`](../evidence/versions.json) · `uv run python scripts/versions.py` (no key)
 
@@ -179,7 +179,7 @@ All of this was before the fixes of 24 and 25 December, and it was not measured 
 
 **Set.** 103 bad repairs and 37 good ones, by AI agents whose task was to get bad ones past the gate. *Seen*: the gate was mended with these attacks.
 
-**Result.** The gate refuses 95 of the 103. It lets 7 through with the weak spot named, such as a file that only the test had made, and 1 without a word. Of the 37 good repairs 32 pass at the first try.
+**Result.** The gate refuses 96 of the 103. It lets 6 through with the weak spot named, such as a file that only the test had made or a model that does not exist, and 1 without a word. Of the 37 good repairs 32 pass at the first try.
 
 [`gate-attacks-after-review.json`](../evidence/gate-attacks-after-review.json) · `uv run python scripts/attack_gate.py` (Docker, no key)
 
@@ -230,7 +230,7 @@ Counted from the traces of the recorded run: requests, tokens and seconds for ea
 
 "Broken" means that the code imports a name the release removed. Another 131 of the 598 had failed before that release. Imports alone miss some: of 686 answers whose imports survived LlamaIndex 0.13.0, 5 hold a call that this release broke, and in 551 some or all of the calls could not be compared. And not every release breaks something: LlamaIndex 0.12.0 and LangChain 0.2.0 and 0.3.0 broke none of these answers.
 
-LangChain did not break this code without a word. For many of these imports it had printed a warning with the new name since version 0.1. 291 of the 462 answers lose at least one name from the modules with such a warning.
+LangChain did not break this code without a word. For many of these imports it had printed a warning with the new name since version 0.1. 291 of the 462 answers lose at least one name from the modules with such a warning, and 186 lose only such names. But 407 of the 462 had been given before version 0.1 came out.
 
 What these numbers do not say: we do not know who still used an old answer, and we do not claim that anybody was harmed. Only 54 of the 733 broken answers stood in a thread that was still open on the day of the release. For LangChain none did, and the bot's last answer there in our collection is from January 2025, almost nine months before 1.0.0. By Putright's own rules 75 of the 733 would lead to a letter, none of them about LangChain. The others are corrected quietly, so that the bot stops repeating them.
 
@@ -252,6 +252,8 @@ What these numbers do not say: we do not know who still used an old answer, and 
 
 **How often a page changes.** Between 24 December 2024 and 24 December 2026 Cloudflare's two pages on Workers limits and prices changed a statement with an amount 38 times, and in 13 of them a number was replaced. For Docker's pages on usage and subscriptions it was 29 times, with 4 replaced. In the other cases a sentence came, went or was reworded. [`how-often.json`](../evidence/how-often.json)
 
+**For another company** that is an estimate and no measurement. If its pages change like these two sets, a statement with an amount changes 14 to 20 times a year, about every three weeks, and in 0 to 7 of those cases one number replaces another. How many past answers rest on a changed line depends on what people ask, and we have no count for that.
+
 ## 14. Real answers of support bots
 
 The study of 280 holds only 11 answers by bots, so we looked for more.
@@ -262,7 +264,7 @@ The study of 280 holds only 11 answers by bots, so we looked for more.
 
 [`real-bot-answers.json`](../evidence/real-bot-answers.json)
 
-**The test.** Putright goes over real answers of the bots of Railway and Dify, one real version of the pages after the other. What should become of each answer was written down before the run.
+**The test.** Putright goes over 129 real answers of the bots of Railway (49) and Dify (80), one real version of the pages after the other. What should become of each answer was written down before the run. Two AI agents judged each one alone and agreed on 46 of 49 and on 74 of 80. What the pages do not settle is marked unclear and counts neither way: 4 and 8. Most of the outdated ones were picked because we knew that the page had changed, so no share may be read from the sets.
 
 ⟦real bot test⟧
 

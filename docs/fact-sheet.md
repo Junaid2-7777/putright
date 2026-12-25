@@ -45,7 +45,7 @@ The recorded run on the website is a set of plain files with no model behind it.
 | It works on a service it was not tuned for | Cloudflare Workers, first run: 14 of 16 questions ended right, 12 answered and 2 rightly not answered. 26 of 28 outcomes as written down before, where 9 had allowed two | `pages-cloudflare-workers-first.json` | E |
 | Moved imports are repaired without a model | 203 of 249, held back. No answer was run | `lookup-held-to-calls.json` | F, imports only |
 | The check of library calls is right | 90 of 97 refused calls fail as named. Of 726 accepted ones 1 raises an error about the call. With stand-in values, 582 of them raise an error of some kind | `calls-control.json` | needs the texts |
-| Bad code is refused | 95 of 103, 7 of 103 let through with a warning, 1 of 103 without. 32 of 37 good repairs passed. Seen | `gate-attacks-after-review.json` | G |
+| Bad code is refused | 96 of 103, 6 of 103 let through with a warning, 1 of 103 without. 32 of 37 good repairs passed. Seen | `gate-attacks-after-review.json` | G |
 | The whole loop runs without an error | 3 of 3, on 23 December, with older code | `loops.json` | H |
 
 The commands. Run `uv sync` first.
@@ -85,7 +85,7 @@ Numbers with "out of" are not in the table that the first command reads. Open th
 - **Long public answers are the weakest point.** On two services it was never tuned for, it handled 42 out of 100 right and left 45 open for a person. It missed 5 outdated ones and raised 8 false alarms. `real-answers-fly-io.json`, `real-answers-supabase.json`
 - **Of the 42 letters from that run** 3 said something untrue. A reader, also an AI agent, found 20 misleading and would have sent 13 unchanged. `real-answers-messages.json`
 - **Code rewritten by the agent.** On Ragas, held back until the end, 8 out of 24 repairs were fit to send, and 17 of 24 messages held an untrue sentence. It gave up on 29 more, 28 of them without need. `repairs-ragas-0.2.0.json`
-- **False sentences without a figure.** Against answers written by an AI agent that had read the rules, plain code alone stops 38 of 78 and lets 24 of 33 true ones pass. The two models have to stop the rest. Seen. `versions.json`
+- **False sentences without a figure.** Against answers written by an AI agent that had read the rules, plain code alone stops 39 of 78 and lets 25 of 33 true ones pass. The two models have to stop the rest. Seen. `versions.json`
 - **Answers that were wrong from the start.** Of 19 such public answers it noticed 1, took 12 for right and left 6 open. `real-answers-github-actions.json` and the three others of that kind
 - **A page that contradicts itself later.** If a new line contradicts an old answer while its old line still stands on the page, the re-test takes the answer for right. We saw this on a made-up page.
 - **Private data.** E-mail addresses, phone numbers, account numbers and keys are hidden before anything leaves the computer. Names, streets and illnesses are not.
