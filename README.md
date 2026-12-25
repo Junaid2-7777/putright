@@ -32,7 +32,7 @@ Docker's pages of [21 January](https://github.com/docker/docs/commit/cd6b6e66f),
 |---|---|
 | **Real problem** | [A real bot's answers](#a-real-case), and [who needs this](#who-needs-this) |
 | **Works live** | [A recorded run](https://putright.vercel.app/watch), and [the same live](#run-it) |
-| **Doesn't hallucinate** | [Four checks](#how-it-avoids-making-things-up), the first in plain code |
+| **Doesn't hallucinate** | [Three checks](#how-it-avoids-making-things-up), the first in plain code, and then a person |
 | **Agent design** | [Tools, memory, planning, human approval](#the-agent) |
 | **Future AGI** | [Traces, scores, and a check that can stop an answer](#future-agi) |
 
@@ -50,7 +50,7 @@ A new answer leaves at once if every check passes, because somebody is waiting. 
 
 The agent never decides that its own answer is right. Each of these can stop it:
 
-- **Plain code** compares every amount, with its unit, period, plan and date, with the lines the answer cites. Repaired code is checked against the exact release. [Every rule, with an example](docs/gate.md)
+- **Plain code** compares every amount, with its unit, period, plan and date, with the lines the answer cites. Repaired code is checked against the exact release. [The rules, with examples](docs/gate.md)
 - **A second model** from another maker looks for a wrong meaning or a missing condition. If it is silent, no answer from a page leaves.
 - **Future AGI's `groundedness`** reads the answer beside the page, if its keys are set.
 - **A person** approves every correction.
@@ -77,7 +77,7 @@ The agent finds and writes. Testing stored answers, looking up moved Python impo
 
 Whoever runs customer support for a bot that states prices, limits, deadlines or what a plan covers. Once the page is updated, the bot gives the new answer, and the people who got the old one do not hear of it by themselves. We counted 620 public threads where a release had broken a bot's answer: the bot went back to correct it in 1, and a person did in 7 ([LlamaIndex](evidence/went-back.json), [LangChain](evidence/langchain-went-back.json)).
 
-Answers with code go out of date too: later releases broke 271 of the 1,179 answers with LlamaIndex code that one support bot had given on GitHub. So do answers by people: an AI agent found that today's pages [contradict 112 of 280](docs/benchmarks.md#13-how-often-answers-go-out-of-date) public ones about prices and limits, nearly all by staff and other users. Of the 112, 68 were right on their day.
+Answers with code go out of date too: later releases broke 733 of 1,777 answers with code that one support bot had given on GitHub about LlamaIndex and LangChain. So do answers by people: an AI agent found that today's pages [contradict 112 of 280](docs/benchmarks.md#13-how-often-answers-go-out-of-date) public ones about prices and limits, nearly all by staff and other users. Of the 112, 68 were right on their day.
 
 ## What we measured
 

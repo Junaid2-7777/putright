@@ -68,6 +68,15 @@
    ]
   },
   {
+   "name": "answers_with_code_that_broke",
+   "value": "733 of 1,777",
+   "file": "evidence/langchain-1.0.0, went-back.json",
+   "field": "the sum of langchain_broke and llama_index_broke",
+   "said": [
+    "later releases broke # answers with code"
+   ]
+  },
+  {
    "name": "public_answers_contradicted",
    "value": "112 of 280",
    "file": "evidence/public-answers.json",
@@ -313,6 +322,27 @@
    ]
   },
   {
+   "name": "long_answers_right",
+   "value": "42 of 100",
+   "file": "evidence/real-answers-fly-io, real-answers-supabase.json",
+   "field": "blind.answers[].result is right",
+   "said": [
+    "# forum answers were handled right"
+   ]
+  },
+  {
+   "name": "long_answers_left_to_a_person",
+   "value": "45 of 100",
+   "file": "evidence/real-answers-fly-io, real-answers-supabase.json",
+   "field": "blind.answers[].result is open"
+  },
+  {
+   "name": "long_answers_wrong",
+   "value": "13 of 100",
+   "file": "evidence/real-answers-fly-io, real-answers-supabase.json",
+   "field": "blind.answers[].result is miss or false alarm"
+  },
+  {
    "name": "lookup_repaired",
    "value": "203 of 249",
    "file": "evidence/lookup-held-to-calls.json",
@@ -465,6 +495,15 @@
    "value": "2 of 16",
    "file": "evidence/second-model-check.json",
    "field": "matches_refused"
+  },
+  {
+   "name": "rewritten_answers_fit_to_send",
+   "value": "8 of 24",
+   "file": "evidence/repairs-ragas-0.2.0.json",
+   "field": "totals.agent.repaired.FIT, of all repaired",
+   "said": [
+    "# repairs were fit to send"
+   ]
   },
   {
    "name": "ragas_messages_with_an_untrue_sentence",

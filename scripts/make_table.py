@@ -151,6 +151,18 @@ def without_limits(d: dict) -> str:
     return of(sum(r["message_names_its_limits"]["score"] < 1 for r in scores), len(scores))
 
 
+def both_libraries(_) -> str:
+    """Past answers of the bot whose code a later release broke, LangChain and LlamaIndex together."""
+    lc, li = load("langchain-1.0.0"), load("went-back")
+    return of(len(lc["broke"]) + li["total"]["broken_answers"], len(lc["broke"]) + lc["still_fine"] + len(lc["already_bad"]) + past_answers())
+
+
+def long_answers(*results: str) -> str:
+    """The third blind run on public answers: two services that no rule was made with."""
+    found = [a["result"] for name in ("real-answers-fly-io", "real-answers-supabase") for a in load(name)["blind"]["answers"]]
+    return of(sum(r in results for r in found), len(found))
+
+
 def refusals_gone(d: dict) -> str:
     """The true ones among the 60 answers that the gate refused at the first run, and how many of them it lets through now."""
     then, now = sum(bool(r["gate"]) for r in load("chain-attacks") if r["fit"]), d["versions"][-1]["sets"][FRESH]
@@ -173,6 +185,7 @@ ROWS = [
         lambda _: of(sum(load(f)["total"]["bot_corrected_threads"] for f in ("went-back", "langchain-went-back")), sum(r["threads"] for f in ("went-back", "langchain-went-back") for r in load(f)["releases"]))),
     Row("llama_index_broke", "went-back", "total.broken_answers, of the lines of data/before-0.10.jsonl, year-2024.jsonl and answers.jsonl", lambda d: of(d["total"]["broken_answers"], past_answers()), (r"Broken by a later release \| #,",)),
     Row("llama_index_people", "went-back", "total.people", lambda d: str(d["total"]["people"]), (r"Broken by a later release \| \d+, given to # people",)),
+    Row("answers_with_code_that_broke", "langchain-1.0.0, went-back", "the sum of langchain_broke and llama_index_broke", both_libraries, ("later releases broke # answers with code",)),
     Row("public_answers_contradicted", "public-answers", "all.todays_page.contradicts, of all.answers", lambda d: of(d["all"]["todays_page"]["contradicts"], d["all"]["answers"]),
         ("# public answers by staff, users and bots", "How often do public answers go out of date.? #", "public_answers_the_page_contradicts: #")),
     Row("public_answers_right_on_their_day", "real-answers*", "answers with page_of_today contradicts and own_day_expected stands, in the five files", lambda _: str(public(lambda r: contradicted(r) and r["own_day_expected"] == "stands")),
@@ -204,6 +217,9 @@ ROWS = [
         ("# results matched what we had written down", "# outcomes", "new_service_outcomes: #")),
     Row("new_service_past_answers", "past-cloudflare-workers-first", "answers[].as_expected[0]", lambda d: of(sum(r["as_expected"][0] for r in d["answers"].values()), len(d["answers"])), ("It read # as expected",)),
     Row("loops_without_error", "loops", "loops[].ok", lambda d: of(sum(x["ok"] for x in d["loops"]), len(d["loops"])), ("# runs of the whole live loop", "live_loops_without_error: #")),
+    Row("long_answers_right", "real-answers-fly-io, real-answers-supabase", "blind.answers[].result is right", lambda _: long_answers("right"), ("# forum answers were handled right",)),
+    Row("long_answers_left_to_a_person", "real-answers-fly-io, real-answers-supabase", "blind.answers[].result is open", lambda _: long_answers("open")),
+    Row("long_answers_wrong", "real-answers-fly-io, real-answers-supabase", "blind.answers[].result is miss or false alarm", lambda _: long_answers("miss", "false alarm")),
     # Answers with code
     Row("lookup_repaired", "lookup-held-to-calls", "held_back.repaired_by_lookup, of held_back.answers, both libraries", looked_up("repaired_by_lookup"),
         ("# code answers with a moved import were repaired by lookup", "Can code be repaired without AI.? #", "repaired_by_lookup_held_back: #")),
@@ -230,6 +246,7 @@ ROWS = [
     Row("good_code_passed", "gate-attacks-after-review", "entries with fit true and now accepted", attacks_on_code(True, "accepted"), (r"Of \d+ good repairs it lets # through",)),
     Row("swapped_repairs_refused", "second-model-check", "mismatches_refused", lambda d: d["mismatches_refused"], ("It refused # swapped repairs",)),
     Row("matching_repairs_refused", "second-model-check", "matches_refused", lambda d: d["matches_refused"]),
+    Row("rewritten_answers_fit_to_send", "repairs-ragas-0.2.0", "totals.agent.repaired.FIT, of all repaired", lambda d: of((x := d["totals"]["agent"]["repaired"])["FIT"], sum(x.values())), ("# repairs were fit to send",)),
     Row("ragas_messages_with_an_untrue_sentence", "repairs-ragas-0.2.0", "totals.repaired_messages_with_an_untrue_sentence, of totals.agent.repaired", lambda d: of(d["totals"]["repaired_messages_with_an_untrue_sentence"], sum(d["totals"]["agent"]["repaired"].values()))),
     Row("runs_in_which_the_second_model_gave_no_opinion", "traces-no-opinion", "traces", lambda d: of(len(d["traces"]), len(d["traces"]))),
     Row("messages_that_did_not_name_their_limits", "future-agi-scores", "repairs in the recording before the fix.scores[].message_names_its_limits.score below 1",
