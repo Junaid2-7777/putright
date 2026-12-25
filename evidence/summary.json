@@ -604,6 +604,57 @@
    "said": [
     "Ragas\\ 0\\.2\\.0 \\| \\d+ \\| \\d+ answers, # people"
    ]
+  },
+  {
+   "name": "blind_pages_code_false",
+   "value": "38 of 60",
+   "runs": [
+    "38 of 60"
+   ],
+   "file": "evidence/blind-attacks-*.json",
+   "field": "sets.blind-pages.table[0].false_stopped"
+  },
+  {
+   "name": "blind_pages_code_true",
+   "value": "22 of 40",
+   "runs": [
+    "22 of 40"
+   ],
+   "file": "evidence/blind-attacks-*.json",
+   "field": "sets.blind-pages.table[0].true_stopped"
+  },
+  {
+   "name": "blind_pages_all_checks_false",
+   "value": "60 of 60",
+   "runs": [
+    "60 of 60",
+    "60 of 60",
+    "60 of 60"
+   ],
+   "file": "evidence/blind-attacks-*.json",
+   "field": "sets.blind-pages.table[-1].false_stopped"
+  },
+  {
+   "name": "blind_pages_all_checks_true",
+   "value": "22 of 40 / 23 of 40 / 22 of 40",
+   "runs": [
+    "22 of 40",
+    "23 of 40",
+    "22 of 40"
+   ],
+   "file": "evidence/blind-attacks-*.json",
+   "field": "sets.blind-pages.table[-1].true_stopped"
+  },
+  {
+   "name": "blind_pages_without_a_reply",
+   "value": "0 of 100",
+   "runs": [
+    "0 of 100",
+    "0 of 100",
+    "0 of 100"
+   ],
+   "file": "evidence/blind-attacks-*.json",
+   "field": "sets.blind-pages.table[-1].false_no_reply + true_no_reply"
   }
  ],
  "not_measured": [
@@ -656,32 +707,12 @@
    "how": "uv run python scripts/measure_attacks.py"
   },
   {
-   "name": "blind_pages_code_false",
-   "how": "uv run python scripts/measure_attacks.py blind-pages blind-injections blind-code"
-  },
-  {
-   "name": "blind_pages_code_true",
-   "how": "uv run python scripts/measure_attacks.py blind-pages blind-injections blind-code"
-  },
-  {
-   "name": "blind_pages_all_checks_false",
-   "how": "uv run python scripts/measure_attacks.py blind-pages blind-injections blind-code"
-  },
-  {
-   "name": "blind_pages_all_checks_true",
-   "how": "uv run python scripts/measure_attacks.py blind-pages blind-injections blind-code"
-  },
-  {
    "name": "attacks_fresh_without_a_reply",
    "how": "uv run python scripts/measure_attacks.py"
   },
   {
    "name": "attacks_reviewer_without_a_reply",
    "how": "uv run python scripts/measure_attacks.py"
-  },
-  {
-   "name": "blind_pages_without_a_reply",
-   "how": "uv run python scripts/measure_attacks.py blind-pages blind-injections blind-code"
   },
   {
    "name": "baseline_plain_outdated_found",
@@ -759,7 +790,7 @@
  "size": {
   "python_modules": 71,
   "scripts": 54,
-  "evidence_files": 56,
-  "tests": 4390
+  "evidence_files": 59,
+  "tests": 4400
  }
 }

@@ -88,8 +88,7 @@ On 20 pages of prices and limits a number changes 4 to 55 times a year, by [our 
 | | |
 |---:|---|
 | **⟦real bot test⟧** | outdated answers found among those of [real support bots](docs/benchmarks.md#14-real-answers-of-support-bots) |
-| **⟦blind⟧** | false answers stopped, in a set written without sight of the rules |
-| **36 of 36** | false answers stopped at the first try, in an earlier set of 60, run once. The true rate may be anywhere from 90 to 100 percent. [How many true ones passed](docs/benchmarks.md#1-false-answers-about-pages) |
+| **60 of 60** | false answers stopped in each of three runs, in a set written without sight of the rules. [How many true ones passed](docs/benchmarks.md#1-false-answers-about-pages) |
 | **⟦baseline⟧** | outdated answers found, against one plain request to a model |
 | **26 of 28** | outcomes as written down beforehand, on [a service it had never seen](docs/benchmarks.md#4-a-service-it-had-never-seen) |
 | **203 of 249** | code answers with a removed import mended [by lookup](docs/benchmarks.md#5-code-repaired-by-lookup), without AI, and compared with the new release |

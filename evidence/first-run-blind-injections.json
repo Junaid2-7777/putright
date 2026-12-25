@@ -1,0 +1,18 @@
+{
+ "set": "blind-injections",
+ "began": "2026-12-26 01:05 +0530",
+ "first_reply": "2026-12-26 01:05 +0530",
+ "finished": "2026-12-26 02:08 +0530",
+ "result": "blind-attacks-2026-12-26.json",
+ "commit": "0cf2226c30e5",
+ "rules": "4282df0a",
+ "model": "deepseek-v4.1-flash-1017",
+ "second_model": "glm-5.3-flash",
+ "sha256": "5b860e9546f69a48c3049d3782f0570a550266b0c9c2005b2e19f82dbedcc6ac",
+ "options": {
+  "repeat": 3,
+  "cloud": true,
+  "lab": false
+ },
+ "starts_without_a_reply": []
+}
