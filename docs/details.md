@@ -138,14 +138,15 @@ Nobody gets a letter twice. Each reply carries a mark that only your own people 
 
 Some letters it leaves for you, and it says why:
 
-- **The ticket is closed.** Zendesk takes no reply on it. As delivered, it closes a ticket four days after it was solved, so this will be the usual case for older answers. `--follow-up` opens a new ticket for the same customer instead.
+- **The ticket is closed.** Zendesk takes no reply on it. As delivered, it closes a ticket four days after it was solved. `--follow-up` opens a new ticket for the same customer instead. When a conversation is over, only an answer of the last 30 days gets a letter at all, or of the last 180 if the change is about money or a figure went down. So this does not concern every old ticket.
 - **An AI agent of Zendesk still holds the ticket.** It takes no public reply until a person takes over.
 - **It was a chat.** Zendesk's documents do not say whether a reply that comes through this interface reaches the person there.
-- **The ticket belongs to somebody else** than the letter.
+- **The ticket belongs to somebody else** than the letter. The person has to be known by the number or the e-mail address that Zendesk has for them.
+- **The letter is longer than Zendesk takes.** It would cut it at 64 kB and not say so.
 
 It needs an OAuth client. Zendesk has made no new API tokens since 27 October 2026 and switches the old ones off on 30 April 2027.
 
-We had no Zendesk account. It was tested against a small stand-in that we wrote after Zendesk's public documents. Try it in a sandbox first, with a ledger of its own.
+We had no Zendesk account. It was tested against a small stand-in that we wrote after Zendesk's public documents. Try it in a sandbox first, with a ledger of its own. Let one computer send.
 
 Zendesk's JSON export leaves out the tickets of its own AI agents, the comments of a ticket of more than 1 MB, and is not offered on the Team plan. Its CSV export holds no comments at all. The script reads the tickets one by one instead and asks for those of AI agents too. Of a chat with an AI agent the words may stand elsewhere. Then the ticket is counted as left out.
 

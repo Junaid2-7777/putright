@@ -22,12 +22,13 @@ from .edited import moved, signed, turned
 from .engine import Release, doubted_by_hand, in_words, read_by_hand, written_by_hand
 from .fact_gate import loose
 from .jumps import looked_at
+from .letters import by_script
 from .outbox import COLUMNS, TO_ANYBODY, for_somebody_else, without_salutation
 from .owed import DONE, is_owed, mark, still_owed
 from .pace import pause
 from .pages import Statement
 from .questions import CLOSED, REPLACED, STAYS_AS_IT_IS, WITH_A_PERSON
-from .routes_visitor import Typed, by_the_script
+from .routes_visitor import Typed
 from .shared import Number, Shared, Text, nameless, with_jump
 from .store import OVERTAKEN, PROGRAM, SCRIPT, how_many, now, told
 from .tie import FINE as STANDS
@@ -204,7 +205,7 @@ def routes(here: Shared) -> APIRouter:
         found["own"] = own_answer_goes(found)
         found["repairs"] = [r | {"proof": json.loads(r["proof"]), "steps": json.loads(r["steps"]), "blocked": here.too_late(r | now_on), "undo": r["id"] in free, "flags": levels.flags_of(store, r["id"]).get(r["id"], [])} for r in store.rows("select r.*, d.seen, case when d.send then d.sent end as sent, d.collected, d.unsent, exists (select 1 from before_approval b where b.repair=r.id) as kept from repairs r left join deliveries d on d.repair=r.id where r.answer=? order by r.id", answer_id)]
         if recorded:
-            found["repairs"] = [r | {"message": by_the_script(r["message"])} if r["decided_by"] == SCRIPT else r for r in found["repairs"]]
+            found["repairs"] = [r | {"message": by_script(r["message"])} if r["decided_by"] == SCRIPT else r for r in found["repairs"]]
         if not here.holds_key(request):
             found = greeting_nobody(found)
             found["repairs"] = [r | {"decided_by": signed_for_all(r["decided_by"])} for r in found["repairs"]]
@@ -281,7 +282,7 @@ def routes(here: Shared) -> APIRouter:
         if (letters := [row["repair"] for row in taken if row["send"]]) and not recorded:
             store.into_file(letters)
         for row in taken:
-            row["message"] = by_the_script(row["message"]) if row["repair"] in scripts else row["message"]
+            row["message"] = by_script(row["message"]) if row["repair"] in scripts else row["message"]
             rows.writerow({k: for_a_sheet(v) for k, v in row.items()} | {"send": "yes" if row["send"] else "no", "lines": for_a_sheet("\n".join(row["lines"]))})
         return Response("\ufeff" + text.getvalue(), media_type="text/csv", headers={"content-disposition": 'attachment; filename="corrections.csv"'})
 

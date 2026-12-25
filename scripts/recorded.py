@@ -15,7 +15,7 @@ from putright.evals import GUARDS
 from putright.version import stamp
 
 ROOT = Path(__file__).resolve().parents[1]
-ONLY_SHOW = {"story", "site", "plain", "record", "measured", "waterfall"}  # these read a recording that is finished, so a change in them makes no other recording
+ONLY_SHOW = {"story", "site", "plain", "record", "measured", "waterfall", "try_it"}  # these read a recording that is finished, so a change in them makes no other recording
 
 
 # Who made it

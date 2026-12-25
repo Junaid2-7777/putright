@@ -31,6 +31,12 @@ def test_a_number_that_comes_later_is_added_and_not_forgotten_again(client):
     assert [a["ticket"] for a in client.store.rows("select ticket from answers")] == ["41"]
 
 
+def test_the_number_may_come_as_a_number(client):
+    letters(client, given(10, ticket=4711), given(10, "bob", ticket=None))
+    assert [(r["person"], r["ticket"]) for r in rows(client)] == [("ann", "4711"), ("bob", "")]
+    assert client.post("/api/answers", json=[given(10, ticket=True)]).status_code == client.post("/api/answers", json=[given(10, ticket=4.5)]).status_code == 422
+
+
 def test_an_old_ledger_gets_room_for_the_number(tmp_path):
     old = Store(tmp_path / "old.db")
     with old.lock, old.db:

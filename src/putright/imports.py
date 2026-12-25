@@ -304,7 +304,7 @@ def zendesk(objects: list[dict]) -> Iterator[tuple[str, dict | str]]:
         every = sorted((c for c in comments if isinstance(c, dict)), key=lambda c: str(c.get("created_at", "")))
         public = [c for c in every if c.get("public", True)]
         asked = [c for c in public if _who(c, "author") == asker]
-        if not asked:  # an agent opened it, for somebody who called or for a message of their own. Their first words are no answer to anything
+        if not asked and every and _opens(every[0], ticket):  # an agent opened it, for somebody who called or for a message of their own. Their first words are no answer to anything
             public = [c for c in public if c is not every[0]]
         begin = str(asked[0].get("created_at", "")) if asked else str(ticket.get("created_at", ""))
         reply = next((c for c in public if _is_agent(c, {asker, *others}) and _who(c, "author") != asker and str(c.get("created_at", "")) >= begin), None)
@@ -313,6 +313,12 @@ def zendesk(objects: list[dict]) -> Iterator[tuple[str, dict | str]]:
             continue
         said = _body(asked[0]) if asked else str(ticket.get("description") or "")
         yield number, _row(ticket.get("subject"), said, _body(reply), reply.get("created_at"), asker, _open(ticket.get("status")))
+
+
+def _opens(comment: dict, ticket: dict) -> bool:
+    """Zendesk gives the first comment as the description of the ticket as well. A file made in another way may hold the question there, and only the answer among the comments."""
+    words = lambda text: " ".join(str(text or "").split())  # noqa: E731
+    return not words(ticket.get("description")) or words(_body(comment)) == words(ticket["description"]) or str(comment.get("created_at")) == str(ticket.get("created_at"))
 
 
 def _ids(ticket: dict, which: str) -> set[str]:

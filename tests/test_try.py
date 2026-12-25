@@ -13,7 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 from test_site import built  # noqa: F401  the exported site, as a fixture
 
-from putright import by_code, plain, try_it, web
+from putright import by_code, letters, plain, try_it, web
 from putright.by_code import Line, look, refusals
 from putright.facts import Asked, Stated, objections
 from putright.libraries import LIBRARIES, from_pages
@@ -100,6 +100,33 @@ def test_a_reader_gets_no_word_that_was_meant_for_the_agent():
     assert seen > 200
 
 
+@pytest.mark.parametrize(("answer", "why"), [
+    ("You can pull 100 images per 6 hours.", 'No line says "100 images per 6 hours" for Docker Personal.'), ("There is no limit for you.", 'No line says "no limit" for Docker Personal.'),
+    ("You can pull as often as you like.", 'No line says "no limit" for Docker Personal.'), ("You can pull at least 200 images per 6 hours.", 'No line says "at least 200 images per 6 hours" for Docker Personal.'),
+    ("Signed in, a free account gets 200 pulls per 6 hours, which is double the 100 that people get without signing in.", 'No line says "100" for Docker Personal.'), ("You can pull 200 images per 6 hours. Docker Pro has the same limit.", '"the same" does not follow from the lines.'),
+    ("Docker Pro does not have unlimited pulls.", 'The page says "unlimited", and the answer denies it.'),
+])  # fmt: skip
+def test_a_reason_quotes_what_the_visitor_wrote(answer, why):
+    """The rules read "200 images" as "200 pull" and "as often as you like" as "unlimited". Somebody who reads that they wrote something they did not write believes nothing else."""
+    assert why in said(answer)["why"]
+
+
+def test_the_page_does_not_say_that_a_line_is_missing_when_it_is_there():
+    """Beside a reason without a line stands "None of these lines says that". It stood there too when the answer left out half of a line, or denied it."""
+    half, denied, too_much = said("Without logging in it would be 100 per 6 hours."), said("Docker Pro does not have unlimited pulls."), said("You get 200 pulls per 6 hours, and private images count twice.")
+    line = lambda out: [ABOUT["cases"]["typed"]["lines"][i]["says"][:30] for i in out["lines"]]  # noqa: E731
+    assert not half["passes"] and not half["absent"] and line(half) == ["User type: Unauthenticated Use"] and not denied["absent"] and line(denied) == ["Unauthenticated and Docker Per"]
+    assert too_much["absent"] and not too_much["lines"] and not said("yes")["absent"] and not said("Your account will be blocked after 200 pulls.")["absent"]
+    assert "else if (said.absent) box.append" in (PAGES / "try.html").read_text(encoding="utf-8")
+
+
+def test_the_page_promises_no_person_for_a_first_answer():
+    """The customer on this page asks for the first time, and first answers go out without a person. Only a correction waits for one."""
+    text = (PAGES / "try.html").read_text(encoding="utf-8")
+    assert "the next three checks" not in text and "an answer that corrects an old one waits for a person as well" in text
+    assert "No person has read it" in letters.CHECKED, "what a first answer says of itself. If this changes, the page has to follow"
+
+
 def test_places_are_counted_in_letters_and_not_in_bytes():
     assert struck("\U0001f433 You can make 40 pulls per hour with a free account.")[0] == "40"
 
@@ -177,6 +204,8 @@ $$('#true .pile').click(); $$('#check').click(); await until(() => $$('#verdict'
 answer('Docker slows down each pull after the first one.'); await until(() => $$('#result').innerText.includes('slows')); out.own = $$('#result').innerText
 answer('Docker stops <b>each</b> pull.'); await until(() => $$('#result').innerText.includes('stops')); out.markup = [$$('#result').innerText, document.querySelectorAll('#result .print b').length]
 $$('#blind-steps button').click(); await until(() => $$('#blind-steps').innerText.includes('just now')); out.blind = $$('#blind-steps').innerText
+answer('You can pull 7 images.'); await until(() => $$('#result').innerText.includes('pull 7')); out.strict = $$('#result').innerText
+answer('x'.repeat(600)); await until(() => $$('#result').innerText.includes('xxx')); out.wide = [document.documentElement.scrollWidth, innerWidth]; $$('#answer').dispatchEvent(new Event('input')); out.full = $$('#wait').textContent
 end(worker)
 const real = Worker, wait = setTimeout
 let ended = 0
@@ -185,6 +214,9 @@ window.Worker = class { constructor() { wait(() => this.onmessage({data: {ready:
 answer('You can pull 300 images.'); await until(() => $$('#wait').textContent.includes('five seconds')); out.late = [$$('#wait').textContent, ended, $$('#result').hidden, $$('#check').disabled]
 window.Worker = class { constructor() { wait(() => this.onerror({preventDefault() {}})) } terminate() { ended++ } }
 answer('You can pull 301 images.'); await until(() => $$('#wait').textContent.includes('could not start')); out.broken = [$$('#wait').textContent, ended]
+window.Worker = class { constructor() { let came = 0; const more = setInterval(() => { this.onmessage({data: {came: came += about.python / 40}}); if (came > about.python * .55) clearInterval(more) }, 100) } terminate() { ended++ } }
+const slow = performance.now(); window.setTimeout = (what, ms) => wait(what, ms / 45)
+answer('You can pull 301 images.'); await until(() => $$('#wait').textContent.includes('50 percent')); await until(() => $$('#wait').textContent.includes('Nothing more')); out.slow = [$$('#wait').textContent, performance.now() - slow]
 window.Worker = real; window.setTimeout = wait
 answer('You can pull 302 images.'); await until(() => !$$('#result').hidden); out.again = $$('#verdict').textContent
 answer('  '); out.empty = $$('#wait').textContent
@@ -207,6 +239,14 @@ def test_a_browser_that_forbids_it_says_so_at_once(built):  # noqa: F811
 
 
 @pytest.mark.skipif(not CHROME or not shutil.which("node"), reason="needs Google Chrome and Node.js")
+def test_a_file_that_does_not_come_is_said_at_once(built, tmp_path):  # noqa: F811
+    """Pyodide waits for ever for a program that was lost on the way."""
+    shutil.copytree(built, tmp_path / "site", ignore=shutil.ignore_patterns("pyodide.asm.wasm"))
+    then = "await until(() => document.querySelector('#wrong .pile')); document.querySelector('#check').click(); await until(() => document.querySelector('#wait').textContent.includes('could not start'), 20000); return document.querySelector('#wait').textContent"
+    assert in_chrome(tmp_path / "site", then)["value"] == "The check could not start. Either a file did not arrive, or this browser is too old for it. Press the button to try again."
+
+
+@pytest.mark.skipif(not CHROME or not shutil.which("node"), reason="needs Google Chrome and Node.js")
 def test_a_real_browser_runs_the_checks_from_the_plain_files(built):  # noqa: F811
     out = in_chrome(built, VISIT)
     seen = out["value"]
@@ -214,7 +254,10 @@ def test_a_real_browser_runs_the_checks_from_the_plain_files(built):  # noqa: F8
     assert seen["offered"] == 8 and "6 MB" in seen["waits"]
     assert seen["wrong"].startswith("Stopped.") and seen["struck"] == ["per hour"] and seen["decides"] == "Personal (authenticated)200" and "none of the lines does" in seen["wrong"]
     assert "It passes this check." in seen["true"] and "Pull rate limit per 6 hours: 200." in seen["true"] and "fooled" not in seen["true"]
-    assert "you have fooled the first one" in seen["own"] and "had nothing to hold against the page" in seen["own"]
+    assert "True all the same?" in seen["strict"] and "None of these lines says that" in seen["strict"] and "True all the same?" not in seen["wrong"], "said of what they wrote, and not of our own wrong answers"
+    assert seen["wide"][0] <= seen["wide"][1] and seen["full"] == "These are 600 letters, and more do not fit."
+    assert seen["slow"][0].startswith("Nothing more of Python came for 45 seconds") and seen["slow"][1] > 3000, "a slow line is given its time, as long as something comes"
+    assert "in a real run a second model and future agi would read it next" in seen["own"].lower() and "you have fooled the first one" in seen["own"] and "had nothing to hold against the page" in seen["own"]
     assert "Docker stops <b>each</b> pull." in seen["markup"][0] and seen["markup"][1] == 0, "what they type is text and never markup"
     assert "it passes, in" in seen["blind"] and "A second model says no" in seen["blind"] and "Future AGI says no" in seen["blind"]
     assert seen["late"] == ["The check took more than five seconds, so it was stopped. Please try a shorter answer.", 1, True, False] and seen["broken"][0].startswith("The check could not start") and seen["broken"][1] == 2

@@ -59,7 +59,7 @@ def test_a_number_that_was_only_announced_is_told_apart():
 def test_twice_the_answers_are_twice_the_work_and_the_range_is_from_low_to_high():
     counted = json.loads((ROOT / "evidence/how-much-work.json").read_text(encoding="utf-8"))["counted"]
     one, two = work.estimate(counted, 20, 200_000), work.estimate(counted, 40, 400_000)
-    for key in ("changes_of_a_number_a_year", f"answers_a_year_that_go_out_of_date_within_{work.RECENT_DAYS}_days"):
+    for key in ("changes_of_a_number_a_year", f"answers_a_year_that_go_out_of_date_within_{work.USUAL.usual}_days"):
         assert two[key] == pytest.approx([2 * n for n in one[key]], rel=0.01) and one[key][0] < one[key][1]
 
 

@@ -260,7 +260,7 @@ class Mask:
                 start, end = m.span(it)
                 if is_one and not is_one(m[it], m.string[max(0, start - 12) : start], m.string[end : end + 24]):
                     return m[0]
-                if _is_public(m.string, start, end):
+                if m[it] not in self.words and _is_public(m.string, start, end):
                     return m[0]
                 return m[0][: start - m.start()] + self._word(what, m[it]) + m[0][end - m.start() :]
 
@@ -339,8 +339,15 @@ def _remember(parts: list, mask: Mask) -> None:
                 except ValueError:  # the model has to write it again
                     continue
             _deep(value, lambda text: said.append(text.strip()) or text)
+    bare = lambda words: re.sub(r"\W", "", words).lower()  # noqa: E731
+    given = [*filter(None, map(bare, mask.words))]  # so also in another spelling, "555 267 1044" for 555-267-1044, and where no rule would find it: "4821 is on its way"
     for text in said:
-        if (found := Mask([text]).words) and all(value not in mask.words and any(_page_lines(value)) for value in found):
+        beside = text
+        for value in (found := Mask([text]).words):
+            beside = beside.replace(value, "")
+        if not re.search(r"[^\W\d_]{2}", beside) or any(one in bare(text) or any(bare(value) in one for value in found) for one in given):
+            continue  # a value alone would let the same one through in anybody's words
+        if found and all(any(_page_lines(value)) for value in found):
             WRITTEN.append(text)
 
 

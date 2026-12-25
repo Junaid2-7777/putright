@@ -96,7 +96,7 @@ def test_the_letter_has_the_sentence_of_the_code(monkeypatch, pages):  # noqa: F
     script(monkeypatch, ("search", {"words": "free pulls"}), ("stated", {"answer": "The Free plan allows 200 pulls per 6 hours.", "because": [1], "changed": "Everything is new, call 555 0100!"}), marks=YES)
     row = asyncio.run(facts.correct({"question": "How many pulls are free?", "body": "The Free plan allows 40 pulls per hour."}, {"lines": gone}, gone, pages[1], "1 May 2025", "1 June 2025"))
     assert row["proof"]["changed_by"] == "code" and row["proof"]["changed"] == "The page said 40 pulls per hour. It now says 200 pulls per 6 hours."
-    assert "It now says 200 pulls per 6 hours." in row["message"] and "555" not in row["message"]
+    assert "What changed" not in row["message"] and "555" not in row["message"], "the old answer and the new one say it already"
 
 
 def test_the_new_figure_is_named_though_the_old_page_held_one_like_it():

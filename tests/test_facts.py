@@ -155,10 +155,10 @@ def test_the_answer_can_be_read_back_out_of_its_message():
 
 def test_an_answer_whose_numbers_still_stand_is_not_called_out_of_date():
     lines = [{"page": "Limits", "under": "Limits", "text": ROW}]
-    said = facts.Said(facts.Stated(answer="The limit is 200 per 6 hours, and an owner can raise it.", because=[1], changed="An owner can raise it now."), lines, None, [], 1, 1)
+    said = facts.Said(facts.Stated(answer="The limit is 200 per 6 hours, and an owner can raise it.", because=[1], changed="An owner can raise it now, in the settings."), lines, None, [], 1, 1)
     for more in ({}, {"earlier": "told"}, {"part": "the limit is 200"}):
         message = facts.corrected(said, lines, "1 May 2025", "1 June 2025", figures_stand=True, **more)
-        assert "out of date" not in message and "his is what the page says about that now" in message and "What is different: An owner can raise it now." in message
+        assert "out of date" not in message and "his is what the page says about that now" in message and "What is different: An owner can raise it now, in the settings." in message
         assert answer_in(message) == "The limit is 200 per 6 hours, and an owner can raise it."
 
 
@@ -286,9 +286,9 @@ def test_a_note_that_calls_an_old_limit_new_is_sent_back(monkeypatch, tmp_path, 
     before, after = "The Pro plan allows 90 requests per hour. The Pro plan costs $20 per month.", "The Pro plan allows 90 requests per hour. The Pro plan costs $25 per month."
     notes = ["The Pro plan now allows 90 requests per hour.", "The Pro plan now costs $25 per month."]
     row, _ = corrected_by_the_agent(monkeypatch, tmp_path, "What does Pro cost?", before, after, "The Pro plan costs $25 per month.", notes, old="The Pro plan costs $20 per month.")
-    assert "What changed: The Pro plan now costs $25 per month." in row["message"] and any("said so before it changed" in s["about"] for s in row["steps"])
+    assert row["proof"]["changed"] == "The Pro plan now costs $25 per month." and any("said so before it changed" in s["about"] for s in row["steps"])
     row, _ = corrected_by_the_agent(monkeypatch, tmp_path, "What does Pro cost?", before, after, "The Pro plan costs $25 per month.", notes[0], old="The Pro plan costs $20 per month.")
-    assert row["status"] == "repaired" and "What changed" not in row["message"], "refused twice, it is left out and the answer still goes"
+    assert row["status"] == "repaired" and not row["proof"]["changed"] and "What changed" not in row["message"], "refused twice, it is left out and the answer still goes"
 
 
 def test_our_own_words_do_not_reach_the_customer(monkeypatch, tmp_path, words_of_the_model):
@@ -296,7 +296,7 @@ def test_our_own_words_do_not_reach_the_customer(monkeypatch, tmp_path, words_of
     before, after = "The Pro plan costs $20 per month.", "The Pro plan costs $25 per month."
     notes = ["The gone statement's $20 per month is now $25 per month.", "The Pro plan now costs $25 per month."]
     row, _ = corrected_by_the_agent(monkeypatch, tmp_path, "What does Pro cost?", before, after, after, notes)
-    assert "What changed: The Pro plan now costs $25 per month." in row["message"] and any("means nothing to a customer" in s["about"] for s in row["steps"])
+    assert row["proof"]["changed"] == "The Pro plan now costs $25 per month." and any("means nothing to a customer" in s["about"] for s in row["steps"])
     row, _ = corrected_by_the_agent(monkeypatch, tmp_path, "What does Pro cost?", before, after, after, notes[0])
     assert row["status"] == "repaired" and "gone statement" not in row["message"]
 
@@ -513,11 +513,11 @@ def test_from_question_to_correction(monkeypatch, tmp_path, pages):
 
         client.post("/api/ask", json={"question": "How many pulls does the Free plan allow?"}).raise_for_status()
         first = until(lambda: client.get("/api/me").json()["answers"])[0]
-        assert "40 pulls per hour" in first["body"] and "> Pulls: Plan: Free." in first["body"]
+        assert "40 pulls per hour" in first["body"] and "> Pulls, from a table: Plan: Free." in first["body"]
         client.post("/api/release", json={"version": "2025.6.1"}).raise_for_status()
         fixed = until(lambda: client.get("/api/desk").json()["repairs"])[0]
         repair = client.get(f"/api/answer/{fixed['answer']}").json()["repairs"][0]
-        assert repair["status"] == "repaired" and repair["action"] == "tell" and "The page said 40 pulls per hour. It now says 200 pulls per 6 hours." in repair["message"]
+        assert repair["status"] == "repaired" and repair["action"] == "tell" and "The Free plan allows 200 pulls per 6 hours." in repair["message"]
         worse = repair["message"].replace("200 pulls per 6 hours.\n", "900 pulls per 6 hours.\n")
         refused = client.post(f"/api/approve/{repair['id']}", json={"message": worse})
         assert refused.status_code in (400, 409) and "900" in refused.text
@@ -1073,3 +1073,45 @@ def test_a_plan_is_the_same_with_and_without_the_word_plan(said, holds):
 def test_a_limit_across_all_of_them_is_no_limit_for_each(line, holds):
     """Two projects per organization would be six for somebody with three of them."""
     assert facts.bears("The Free plan allows 2 projects per organization.", [line], "", HOST) is holds
+
+
+@pytest.mark.parametrize(("said", "lines", "holds"), [
+    ("The Free plan allows 2 projects per organization.", ["Free Plan: 2 projects per organization.", "Usage is summed up across all organizations."], True),
+    ("You get 2 projects per organization.", ["Limits: You can have 2 projects per organization. Bills are sent across all organizations at once."], True),
+    ("The quota is 500 MB per organization.", ["The quota is 500 MB, summed up across all projects in an organization."], True),
+    ("The quota is 500 MB per organization.", ["The quota of 500 MB is shared across your organization."], True),
+    ("You have 100 GB of traffic per project.", ["Each project has 100 GB of traffic, counted across all regions of the project."], True),
+    ("The Free plan allows 2 projects per organization.", ["Free Plan: You get two free projects across your organizations."], False),
+    ("Every organization on Free gets 2 projects.", ["Free Plan: You get two free projects across all organizations."], False)])  # fmt: skip
+def test_only_what_is_counted_across_all_of_them_speaks_against_a_limit_for_each(said, lines, holds):
+    """The words "across all" stand in many lines that say the very same, or that speak of something else."""
+    assert facts.bears(said, lines, "", HOST) is holds
+
+
+def test_a_plan_with_the_word_plan_is_among_all_plans():
+    """"All plans" named the plan Pro, and the gate then refused a true answer that began with "Pro Plan"."""
+    for said in ("Pro Plan includes 10 GB of storage.", "Free Plan users get 10 GB of storage."):
+        assert not facts.loose(said, ["All plans include 10 GB of storage."], "", HOST), said
+    whole = Names(brand=("Acme",), plans=("Acme Pro Plan", "Pro Plan", "Pro", "Free"), paid=("Acme Pro Plan", "Pro Plan", "Pro"), free="Free")
+    assert facts.bears("Pro has 400s.", ["Limits: Acme Pro Plan: 400s"], "", whole) and facts.bears("Acme Pro Plan has 400s.", ["Limits: Pro: 400s"], "", whole)
+    assert not facts.bears("Free has 400s.", ["Limits: Acme Pro Plan: 400s, Free: 100s"], "", whole)
+
+
+def test_a_figure_for_a_plan_and_above_is_no_news_if_the_page_had_it(tmp_path):
+    """The sentence was cut at the word "and", and "above now allow 400s" was on no page. So a letter called an old figure new."""
+    (tmp_path / "2025-01-01").mkdir()
+    (tmp_path / "2025-01-01" / "limits.md").write_text("# Limits\n\nMaximum duration of a build on the Free Plan: 150s.\n\nMaximum duration of a build on paid plans: 400s.\n", encoding="utf-8")
+    before = Pages("Host", tmp_path, "2025-01-01", names=HOST)
+    assert facts.called_new("Pro Plan and above now allow a maximum duration of 400s.", before) and facts.no_news("Pro Plan and above allow a maximum duration of 400s.", before)
+    assert facts.called_new("On the Free Plan the maximum duration of a build is still 150s; Pro Plan and above now allow 400s.", before)  # the first half says what the 400s are
+    for news in ("Pro Plan and above now allow a maximum duration of 600s.", "On the Free Plan the maximum duration of a build is still 150s; Pro Plan and above now allow 600s."):
+        assert not facts.called_new(news, before), news
+
+
+@pytest.mark.parametrize(("old", "now", "doubt"), [
+    ("You can do your own back ups with pg_dump", "Backups: Database backups are not available for download for Free Plan projects.", True),
+    ("you can raise it in the dashboard", "Limits: You can configure the limits of your project in the dashboard.", True),
+    ("You get a full refund.", "Billing: Payments are not refundable.", False), ("Pro has unlimited builds.", "Pro: 200 builds per hour.", False),
+    ("The Free plan allows 2 projects.", "Free: 3 projects.", False), ("The new prices apply from March 1.", "The new prices apply from April 1.", False)])  # fmt: skip
+def test_a_text_without_a_figure_is_out_of_date_only_if_a_line_speaks_against_it(old, now, doubt):
+    assert facts.in_doubt(old, [now], "", HOST) is doubt

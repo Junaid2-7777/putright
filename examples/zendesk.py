@@ -6,6 +6,7 @@
 
 .env.example names the keys it needs. It was tested against a stand-in that behaves as Zendesk's documents say, and never against Zendesk itself. Try it in a sandbox of yours first,
 with a ledger of its own (`serve --db sandbox.db`), because a letter that was posted there counts as sent.
+Let one computer send. A second one is noticed almost always, and not in every second.
 Whether a reply goes out as an e-mail is up to the triggers in your Zendesk. Those it comes with send one.
 """
 from __future__ import annotations
@@ -21,6 +22,7 @@ from collections import Counter
 from collections.abc import Iterator
 from contextlib import closing
 from datetime import UTC, date, datetime
+from itertools import groupby
 from pathlib import Path
 
 import httpx
@@ -28,6 +30,7 @@ import httpx
 from putright import imports
 
 CHANNEL, MARK, TICKETS = "zendesk", "putright", "/api/v2/tickets"
+MOST = 64_000  # bytes of a comment. Zendesk cuts what is longer, and says nothing
 NOTES = Path("zendesk-posted.db")  # numbers of letters and tickets, and nothing else
 putright = httpx.Client(base_url=os.getenv("PUTRIGHT", "http://127.0.0.1:8017"), headers={"x-bot-key": os.getenv("PUTRIGHT_BOT_KEY", "")}, timeout=60)
 zendesk = httpx.Client(timeout=60)
@@ -56,10 +59,14 @@ def ask(method: str, path: str, **more) -> httpx.Response:
         reply = zendesk.request(method, path, **more)
         if reply.status_code != 429 and not (reply.status_code == 503 and method == "GET" and "retry-after" in reply.headers):
             break
-        seconds = int(said) if (said := reply.headers.get("retry-after", "")).isdigit() else 60
-        print(f"Zendesk asks for a pause of {seconds} seconds.", flush=True)
-        time.sleep(seconds)
+        pause(reply)
     return reply
+
+
+def pause(reply: httpx.Response) -> None:
+    seconds = int(said) if (said := reply.headers.get("retry-after", "")).isdigit() else 60
+    print(f"Zendesk asks for a pause of {seconds} seconds.", flush=True)
+    time.sleep(seconds)
 
 
 def complaint(reply: httpx.Response) -> str:
@@ -68,7 +75,7 @@ def complaint(reply: httpx.Response) -> str:
         said = reply.json()
         words = said.get("error_description") or said.get("description") or said.get("error")
         details = [d.get("description", "") for some in (said.get("details") or {}).values() for d in some]
-    except (ValueError, AttributeError):
+    except (ValueError, AttributeError, TypeError):
         words, details = "", []
     return " ".join(str(w) for w in (reply.status_code, words, *details) if w)[:300]
 
@@ -107,7 +114,10 @@ def changed_since(day: date) -> Iterator[dict]:
 def take(what: str) -> None:
     """In parts, so that a run that stops halfway has not worked for nothing. What Putright has already is kept once."""
     if Path(what).is_file():
-        found = imports.read(Path(what))
+        try:
+            found = imports.read(Path(what))
+        except ValueError as why:
+            raise SystemExit(str(why)) from None
         print(*found.told(), sep="\n")
         rows: Iterator = ((row.get("ticket", ""), row) for row in found)
     else:
@@ -157,17 +167,17 @@ def mark(letter: dict) -> str:
 
 
 def as_html(message: str) -> str:
-    """The letter word for word. In plain text Zendesk drops what looks like HTML and fills in {{what stands in such braces}}, and an answer may hold both."""
+    """The letter word for word. In plain text Zendesk drops what looks like HTML and fills in {{what stands in such braces}}, and an answer may hold both. It leaves alone what is marked as code."""
     out = []
-    for n, piece in enumerate(re.split(r"```\w*\n(.*?)\n?```", message.replace("\r\n", "\n"), flags=re.S)):
+    for n, piece in enumerate(re.split(r"```[^\n`]*\n(.*?)\n?```", message.replace("\r\n", "\n"), flags=re.S)):
         if n % 2:
             out.append(f"<pre><code>{html.escape(piece, quote=False)}</code></pre>")
             continue
         for block in filter(None, re.split(r"\n{2,}", piece.strip("\n"))):
-            quote = block.startswith(">")
-            words = "<br>".join(html.escape(re.sub(r"^> ?", "", line) if quote else line, quote=False) for line in block.split("\n"))
-            words = re.sub(r"`([^`<]+)`|(\{\{.*?\}\})", lambda m: f"<code>{m[1] or m[2]}</code>", words)
-            out.append(f"<blockquote>{words}</blockquote>" if quote else f"<p>{words}</p>")
+            for quote, lines in groupby(block.split("\n"), key=lambda line: line.startswith(">")):  # what we say right below a quotation is not part of it
+                words = "<br>".join(html.escape(re.sub(r"^> ?", "", line) if quote else line, quote=False) for line in lines)
+                words = re.sub(r"`([^`<]+)`|(\{\{.*?\}\}|\{%.*?%\})", lambda m: f"<code>{m[1] or m[2]}</code>", words)
+                out.append(f"<blockquote>{words}</blockquote>" if quote else f"<p>{words}</p>")
     return "".join(out)
 
 
@@ -189,6 +199,8 @@ def in_the_way(ticket: dict, letter: dict, follow_up: bool) -> str:
         return "the ticket belongs to somebody else than the letter"
     if ticket.get("from_messaging_channel"):
         return "it was a chat, and Zendesk's documents do not say whether a reply that comes this way reaches the person there"
+    if len(as_html(letter["message"]).encode()) > MOST:
+        return "it is longer than Zendesk takes, and Zendesk would cut it without a word"
     if ticket["status"] == "closed":
         return "" if follow_up else "the ticket is closed, and Zendesk takes no reply on it. With --follow-up the letter opens a new one"
     if ticket.get("support_type") == "ai_agent":
@@ -202,18 +214,19 @@ def is_there(ticket: dict, sign: str) -> bool:
 
 
 def post(ticket: dict, letter: dict, sign: str) -> httpx.Response:
-    """If anything has happened on the ticket since it was read, Zendesk answers 409 and takes nothing. So two runs at the same time cannot both reply."""
+    """Two runs at the same time cannot both reply. If anything has happened on the ticket since it was read, Zendesk answers 409 and takes nothing.
+    A new ticket is opened once for each key, however often it is asked for within two hours, and after that it stands under the old one."""
     reply = {"comment": {"html_body": as_html(letter["message"]), "public": True}, "metadata": {MARK: sign}}
     if ticket["status"] != "closed":
-        return ask("PUT", f"{TICKETS}/{ticket['id']}", json={"ticket": reply | {"safe_update": True, "updated_stamp": ticket["updated_at"]}})
-    return ask("POST", TICKETS, json={"ticket": reply | {"via_followup_source_id": ticket["id"], "requester_id": ticket["requester_id"], "subject": ticket.get("subject") or "", "external_id": f"{MARK}-{sign}"}})
+        return zendesk.request("PUT", f"{TICKETS}/{ticket['id']}", json={"ticket": reply | {"safe_update": True, "updated_stamp": ticket["updated_at"]}})
+    new = reply | {"via_followup_source_id": ticket["id"], "requester_id": ticket["requester_id"], "subject": ticket.get("subject") or "", "external_id": f"{MARK}-{sign}"}
+    return zendesk.request("POST", TICKETS, json={"ticket": new}, headers={"idempotency-key": f"{MARK}-{sign}"})
 
 
 def deliver(letter: dict, notes: sqlite3.Connection, follow_up: bool) -> str:
-    """Nothing if the letter is on its ticket now, and else why it is not."""
-    number, sign, claimed = letter["number"], mark(letter), False
-    why = "somebody else was at work on the ticket. The next run tries again"
-    for _ in range(3):
+    """Nothing if the letter is on its ticket now, and else why it is not. Whatever makes us wait, the ticket is read and the letter asked for once more before it is posted."""
+    number, sign, claimed, why = letter["number"], mark(letter), False, ""
+    for _ in range(10):
         ticket = find(letter["ticket"], letter["person"])
         there = bool(ticket) and is_there(ticket, sign)  # also asked before the first try, in case the ledger was put back to an older day
         if not there and (stop := in_the_way(ticket, letter, follow_up)):
@@ -223,10 +236,14 @@ def deliver(letter: dict, notes: sqlite3.Connection, follow_up: bool) -> str:
             if letter["message"] not in [now["message"] for now in letters() if now["number"] == number]:
                 return "it was changed or taken back on the desk just now"
             notes.execute("insert or replace into letters values (?, ?, ?, 0)", (sign, number, letter["ticket"]))  # before it is claimed, so that a run that stops here is noticed by the next one
-            if not mine(number):
-                notes.execute("delete from letters where sign=?", (sign,))
-                return "another channel has it, or the page has changed since"
-            claimed = True
+        ours = mine(number)
+        claimed = claimed or ours
+        if not ours:
+            why = "another channel has it, or the page has changed since"
+            break
+        if sign not in [mark(now) for now in letters() if now["number"] == number]:  # taken back a moment ago, and its number went to another letter. From now on it cannot be taken back any more
+            why = "it was changed or taken back on the desk just now"
+            break
         if not there:
             try:
                 reply = post(ticket, letter, sign)
@@ -236,7 +253,12 @@ def deliver(letter: dict, notes: sqlite3.Connection, follow_up: bool) -> str:
                 there = is_there(find(letter["ticket"]) or ticket, sign)
                 if not there:
                     return "Zendesk broke off, and the reply is not on the ticket so far. The next run looks again before it posts anything"
+            elif reply.status_code == 429:
+                why = "Zendesk is too busy. The next run tries again"
+                pause(reply)
+                continue
             elif reply.status_code == 409:
+                why = "somebody else was at work on the ticket. The next run tries again"
                 continue
             elif not reply.is_success:
                 why = f"Zendesk does not take it: {complaint(reply)}"
@@ -244,13 +266,9 @@ def deliver(letter: dict, notes: sqlite3.Connection, follow_up: bool) -> str:
         notes.execute("update letters set posted=1 where sign=?", (sign,))
         return ""
     if claimed:
-        give_back(number, sign, notes)
-    return why
-
-
-def give_back(number: int, sign: str, notes: sqlite3.Connection) -> None:
-    mine(number, sent=False)
+        mine(number, sent=False)
     notes.execute("delete from letters where sign=?", (sign,))
+    return why
 
 
 def open_notes(file: Path) -> sqlite3.Connection:
@@ -267,15 +285,21 @@ def open_notes(file: Path) -> sqlite3.Connection:
 
 
 def settle(notes: sqlite3.Connection) -> None:
-    """Letters that an earlier run had claimed when it stopped. Zendesk knows which of them arrived. The others are given back, and go out like any other."""
-    known = {sign for sign, in notes.execute("select sign from letters where posted")}
-    waiting = {mark(one): (one["number"], one["ticket"]) for one in letters() if one["sent_by"] == CHANNEL and mark(one) not in known}
-    waiting |= {sign: (number, ticket) for sign, number, ticket in notes.execute("select sign, number, ticket from letters where not posted")}
-    for sign, (number, ticket) in waiting.items():
+    """Letters that were claimed when a run stopped. Zendesk knows which of them arrived. The others are given back, and go out like any other.
+    One that this computer has no note of may be in the hands of another computer right now, or the file with the notes was lost. It is noted, and given back by the next run if it has not arrived by then."""
+    now, waiting = letters(), notes.execute("select sign, number, ticket from letters where not posted").fetchall()
+    known, standing = {sign for sign, in notes.execute("select sign from letters")}, {one["number"]: mark(one) for one in now}
+    strange = [(mark(one), one["number"], one["ticket"]) for one in now if one["sent_by"] == CHANNEL and mark(one) not in known]
+    for sign, number, ticket in [*waiting, *strange]:
         if (found := find(ticket)) and is_there(found, sign):
             notes.execute("insert or replace into letters values (?, ?, ?, 1)", (sign, number, ticket))
+        elif (sign, number, ticket) in strange:
+            notes.execute("insert into letters values (?, ?, ?, 0)", (sign, number, ticket))
+            print(f"Not on ticket {ticket} yet: another run took the letter. If it has not arrived when you start this again, it goes out then.", flush=True)
         else:
-            give_back(number, sign, notes)
+            if standing.get(number, sign) == sign:  # else the letter was taken back before it was claimed, and the number belongs to another one by now
+                mine(number, sent=False)
+            notes.execute("delete from letters where sign=?", (sign,))
 
 
 def show(some: list[dict], follow_up: bool) -> None:

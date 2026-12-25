@@ -13,7 +13,9 @@ from datetime import date
 from itertools import combinations
 
 from .fact_gate import (
+    CODES,
     NAMES,
+    NOT_ENDLESS,
     RATE,
     VALUE,
     Names,
@@ -80,12 +82,14 @@ NUMBER = re.compile(r"\d[\d.,]*\d(?: ?[KM]\b)?|\d")
 def plain(reason: str, answer: str, names: Names) -> str:
     """A reason of the gate for somebody who has never heard of statements: no order to the agent, and "200 pulls per 6 hours" where the rules say "200 pull per 6 hour"."""
     quotes: list[str] = []
+    if reason.startswith('only one of the two denies "unlimited"'):
+        return 'The page says "unlimited", and the answer denies it.' if NOT_ENDLESS.search(answer) else 'The answer says that there is no limit, and the page denies it.'
     if m := re.match(r"the number (.+) is in none of the statements", reason):  # "for a week" is 7 days to the rules, and nobody wrote a 7
         there = [f"{int(x):,}" if x.isdigit() and len(x) > 4 else x for x in m[1].split(", ") if any(numbers(y[0]) == {x} for y in NUMBER.finditer(answer))]
         return f"The number{'s' * (len(there) > 1)} {' and '.join(there)} {'are' if len(there) > 1 else 'is'} in none of the lines." if there else "It gives an amount that is in none of the lines."
 
     def put_away(m: re.Match) -> str:
-        quotes.append(m[1] if re.search(rf"(?<!\w){re.escape(m[1])}(?!\w)", answer, re.I) else _spoken(m[1], names))
+        quotes.append(m[1] if re.search(rf"(?<!\w){re.escape(m[1])}(?!\w)", answer, re.I) else _as_typed(m[1].strip(), answer, names) or _spoken(m[1].strip(), names))
         return f'"{len(quotes) - 1}"'
 
     said = re.sub(r'"([^"]*)"', put_away, reason)  # what is quoted stays as it is
@@ -96,6 +100,14 @@ def plain(reason: str, answer: str, names: Names) -> str:
     said = " ".join(x for i, x in enumerate(re.split(r"(?<=[.!?]) (?=[A-Z])", said)) if not i or not ORDER.match(x)).rstrip(". ")
     said = re.sub(r'"(\d+)"', lambda m: f'"{quotes[int(m[1])]}"', said)
     return said[:1].upper() + said[1:] + ("" if said.endswith('."') else ".")
+
+
+def _as_typed(amount: str, answer: str, names: Names) -> str:
+    """The words of the answer that the rules read as this amount. Whoever wrote "200 images" did not write "200 pulls", and "as often as you like" holds no "unlimited"."""
+    if amount.startswith("unlimited"):
+        return "" if "unlimited" in answer.lower() else "no limit"
+    spots = _amount_in(answer, amount, names) if not re.search(rf"\b(?:{CODES})\b", amount) else []
+    return ("at least " if amount.startswith("at least") else "") + answer[spots[0][0] : spots[0][1]] if spots else ""
 
 
 def _spoken(amount: str, names: Names) -> str:
@@ -126,19 +138,19 @@ def wrong_words(answer: str, reasons: list[str], names: Names) -> list[tuple[int
                 if there := re.search(rf"(?<!\w){re.escape(words.lower().strip(' .'))}\w*", lower):
                     spots.append(there.span())
                 elif not any(found & rates(words) for m, found in often if m.span() in spots):  # if the period is at fault, the number is not
-                    spots += _amount_in(answer, words) or _sentence_with(answer, words)
+                    spots += _amount_in(answer, words, names) or _sentence_with(answer, words)
         return _joined(spots)
     finally:
         NAMES.reset(token)
 
 
-def _amount_in(answer: str, words: str) -> list[tuple[int, int]]:
-    """ "100000 pull per month" where the answer has "100,000 pulls a month"."""
+def _amount_in(answer: str, words: str, names: Names) -> list[tuple[int, int]]:
+    """ "100000 pull per month" where the answer has "100,000 pulls a month". Without the word for what is counted if it does not follow the number."""
     wanted = VALUE.search(words)
     if not wanted or not (found := next((m for m in NUMBER.finditer(answer) if numbers(m[0]) == {wanted[0]}), None)):
         return []
-    rest = answer[found.end() :]
-    end = re.match(rf"(?:[ -][\w-]+){{0,4}}? ?(?:{RATE.pattern})", rest, re.I) if rates(words) else re.match(r" [a-z][\w-]*", rest) if " " in words else None
+    rest, thing = answer[found.end() :], re.match(r" (?!per\b)(\w+)", words[wanted.end() :])
+    end = re.match(rf"(?:[ -][\w-]+){{0,4}}? ?(?:{RATE.pattern})", rest, re.I) if rates(words) else re.match(rf" (?:(?!that\b|which\b|who\b)[\w-]+ )?(?:{names.units.get(thing[1], thing[1])})\w*", rest, re.I) if thing else None
     return [(found.start(), found.end() + (end.end() if end else 0))]
 
 
@@ -171,34 +183,53 @@ def compared(answer: str, names: Names) -> bool:
         NAMES.reset(token)
 
 
+def _figures(text: str) -> set[str]:
+    """Its numbers and the word unlimited, without the 6 of "per 6 hours", which stands in every row of a table."""
+    return {m[0].lower() for m in VALUE.finditer(RATE.sub(" ", wording(text)))}
+
+
+# Where a reason quotes the line itself, or a figure that one line gives
+QUOTES_A_LINE, HAS_A_LINE = re.compile(r'(?:the page says|stands in) "([^"]+)"'), re.compile(r'^(?:the page gives )?"([\d.]+)[^"]*"')
+
+
 def decides(answer: str, question: str, lines: list[str], reasons: list[str], names: Names) -> list[int]:
     """The line that bears the answer, or the one that speaks against it. Two if one is not enough, and none if no line says anything about it."""
-    if not reasons:
-        if not compared(answer, names):
-            return []
-        near = [i for i, line in enumerate(lines) if numbers(line) & numbers(answer) or "unlimited" in line.lower()]
-        return next((list(some) for many in (1, 2) for some in combinations(near, many) if not loose(answer, [lines[i] for i in some], question, names)), [])
-    if against := [i for i, line in enumerate(lines) if clash(answer, [line], question, names)]:
-        return against[:1]
-    if not (named := next((m[1] for r in reasons if (m := re.match(r'no statement says "[^"]+" of ([^,]+)', r))), "")):
-        return []
     token = NAMES.set(names)
-    try:  # "unlimited" beside "200" is no other number to the rules, but it is what the page says of these people
-        about = [(len(kinds), -len(stems(line) & stems(f"{answer} {question}")), i) for i, line in enumerate(lines) if named in (kinds := {k for c in cells(line) for k in c.about}) and VALUE.search(line)]
-        return [min(about)[2]] if about else []
+    try:
+        if not reasons:
+            if not compared(answer, names):
+                return []
+            near = [i for i, line in enumerate(lines) if _figures(line) & _figures(answer)] or [i for i, line in enumerate(lines) if numbers(line) & numbers(answer)]
+            return next((list(some) for many in (1, 2) for some in combinations(near, many) if not loose(answer, [lines[i] for i in some], question, names)), [])
+        if against := [i for i, line in enumerate(lines) if clash(answer, [line], question, names)]:
+            return against[:1]
+        if named := next((m[1] for r in reasons if (m := re.match(r'no statement says "[^"]+" of ([^,]+)', r))), ""):
+            # "unlimited" beside "200" is no other number to the rules, but it is what the page says of these people
+            about = [(len(kinds), -len(stems(line) & stems(f"{answer} {question}")), i) for i, line in enumerate(lines) if named in (kinds := {k for c in cells(line) for k in c.about}) and VALUE.search(line)]
+            return [min(about)[2]] if about else []
+        for reason in reasons:
+            quoted, figure = QUOTES_A_LINE.search(reason), HAS_A_LINE.match(reason)
+            there = [i for i, line in enumerate(lines) if quoted and quoted[1].strip() in f"{line}\n{wording(line)}"] or [i for i, line in enumerate(lines) if figure and figure[1] in _figures(line)]
+            if len(there) == 1:
+                return there
+        return []
     finally:
         NAMES.reset(token)
 
 
+ABSENT = re.compile(r"\bnone of the statements\b|\bno statement\b|\bdoes not follow\b|\bwhich the statements do not\b")
+
+
 def look(answer: str, question: str, lines: list[str], every: list[Line], day: date, names: Names) -> dict:
-    """passes, why: what is wrong in plain words, wrong: the letters to strike, lines: the places of the lines that decide, compared: whether there was anything to hold against the page."""
+    """passes, why: what is wrong in plain words, wrong: the letters to strike, lines: the places of the lines that decide, absent: whether it says what no line says,
+    compared: whether there was anything to hold against the page."""
     answer = " ".join(answer.split())[:LONGEST]
     if not answer:
-        return {"passes": False, "why": ["There is no answer to check."], "wrong": [], "lines": [], "compared": False, "answer": ""}
+        return {"passes": False, "why": ["There is no answer to check."], "wrong": [], "lines": [], "absent": False, "compared": False, "answer": ""}
     reasons = refusals(answer, question, lines, every, day, names)
     return {
         "passes": not reasons, "why": list(dict.fromkeys(plain(r, answer, names) for r in reasons))[:MOST], "wrong": wrong_words(answer, reasons, names),
-        "lines": decides(answer, question, lines, reasons, names), "compared": compared(answer, names), "answer": answer,
+        "lines": decides(answer, question, lines, reasons, names), "absent": bool(reasons) and all(map(ABSENT.search, reasons)), "compared": compared(answer, names), "answer": answer,
     }  # fmt: skip
 
 

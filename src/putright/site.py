@@ -18,10 +18,10 @@ from pathlib import Path
 from . import levels, questions, try_it
 from .by_person import for_the_browser, line_that_decides
 from .facts import closest
-from .letters import answer_in
+from .letters import answer_in, by_script
 from .libraries import LIBRARIES
 from .record import RECORDS
-from .routes_visitor import OBJECTED, by_the_script
+from .routes_visitor import OBJECTED
 from .settings import ROOT
 from .store import SCRIPT, calendar
 from .store import told as as_told
@@ -87,7 +87,7 @@ class Copy:
         """{answer: everything the pages can ask about it now}"""
         desk, out = self.ask("/api/desk"), {}
         scripts = {r["id"] for r in self.store.rows("select id from repairs where decided_by=?", SCRIPT)}
-        rows = [r | {"message": by_the_script(r["message"])} if r["repair"] in scripts else r for r in self.store.outbox()]
+        rows = [r | {"message": by_script(r["message"])} if r["repair"] in scripts else r for r in self.store.outbox()]
         sent = {d["id"]: f"@n{d['sent'][-7]}" for d in self.store.rows("select id, sent from deliveries where id>?", self.first_letter)}  # the seconds name the decision
         for answer in answers:
             detail = self.ask(f"/api/answer/{answer}")

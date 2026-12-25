@@ -32,6 +32,7 @@ BLOCKS = {"p", "div", "section", "ul", "ol", "li", "table", "tr", "td", "th", "t
           "dl", "dt", "dd", "pre", "form", "fieldset", "legend", "label", "nav", "h1", "h2", "h3", "h4", "h5", "h6"}  # fmt: skip
 IN_A_TABLE = {"table", "thead", "tbody", "tfoot", "tr", "td", "th", "caption"}
 ENDS_A_PRICE = IN_A_TABLE | {"li", "main", "section", "article", "header", "footer", "aside", "nav"}
+HEADINGS = {"h2", "h3", "h4", "h5", "h6"}  # h1 is the name of the page
 PIECES = {"li", "tr", "td", "p", "table", "section", "h1", "h2", "h3", "h4", "h5", "h6"}  # what stands in two of these is not one text
 UNSEEN = {"script", "style", "template", "noscript", "iframe", "head", "svg", "select", "textarea", "datalist", "object", "video", "audio"}
 ENDS = {  # {opening tag: (what it closes, up to where)}
@@ -395,7 +396,7 @@ class _Shape:
 
     def ends_of_boxes(self) -> set[Box]:
         """The name and the price of a plan may stand in the <header> of its box, or the price in its <footer>. The site has one of each, or two for small and large screens.
-        So these are several, each with a heading or a price, and each alone in a box that says more."""
+        So these are several, each with a heading or a price, and each alone in a box that says more. Of one plan alone it is the header of a small box below the name of the page."""
         found = {top for b in self.boxes if re.fullmatch(r"h[2-6]", b.tag) and (top := b.within("header", "nav")) and top.tag == "header"}
         found |= {b for b in self.boxes if b.tag in ("header", "footer") and b.prices}
         inside: Counter = Counter()
@@ -404,7 +405,9 @@ class _Shape:
             while box := box.above:
                 inside[tag, box] += 1
         several = Counter(b.tag for b in found)
-        return {b for b in found if several[b.tag] > 1 and inside[b.tag, b.above] == 1 and b.above.words > b.words}
+        name = next((b for b in self.boxes if b.tag == "h1"), None)
+        a_plan = lambda b: b.tag == "header" and name and name.end < b.start and b.above.tag != "body" and b.above.words <= CARD  # noqa: E731
+        return {b for b in found if (several[b.tag] > 1 or a_plan(b)) and inside[b.tag, b.above] == 1 and b.above.words > b.words}
 
     def holds_more(self, box: Box) -> bool:
         """Sites name the box around the whole page after the question about cookies as well, and a plan or a chapter may be about consent."""
@@ -833,7 +836,8 @@ class _Shape:
         for box in self.left():
             if box.within("td", "th"):
                 continue  # no sign can stand in a cell, so a name taken out of it would be lost
-            name = next((b for b in box.inside if isinstance(b, Box) and b.tag == {"details": "summary", "table": "caption"}.get(box.tag)), None)
+            its_name = {"details": "summary", "table": "caption"} | ({"figure": "figcaption"} if box.tag == "figure" and any(b.tag == "table" for b in _in(box)) else {})
+            name = next((b for b in box.inside if isinstance(b, Box) and b.tag == its_name.get(box.tag)), None)
             if name and any(re.fullmatch(r"h[1-6]", b.tag) for b in _in(name)):
                 continue  # that is over its answer already
             if name and name.end < box.end and self.told(box) != self.told(name) and 0 < len((said := self.name(name)).split()) <= LINE:  # the question over its answer, and the name of a table
@@ -851,6 +855,31 @@ class _Shape:
             if box.tag not in ("main", "body", "table", "a", "input", "tr", "td", "th", "span", "svg"):
                 if 0 < len((said := self.name(by[0])).split()) <= LINE:
                     self.mark(box, said)
+        for box, name in self.names_below().items():
+            self.a_card(box, name)
+
+    def names_below(self) -> dict[Box, Box]:
+        """Boxes beside each other that hold a table and its name below it. Read in order, the name of the first would stand over the table of the second.
+        A heading below a table that has more behind it is no name of the table, and it says nothing about the next box either. So there it ends with its box."""
+        found, groups = {}, {}
+        for table in (b for b in self.left() if b.tag == "table" and not b.within("td", "th")):
+            box = table.above
+            for _ in range(4):  # a table often stands in a box that scrolls, in the one with its name
+                if not box or not box.above or box.tag not in MAY_BE_CARDS:
+                    break
+                box = box.above
+                groups[box] = None
+        for above in groups:
+            for alike in _alike([b for b in above.inside if isinstance(b, Box) and b not in self.gone and b.tag in MAY_BE_CARDS and b.words]):
+                some = {b: told for b in alike if b not in self.cards_there and (told := self.pieces(b)) and told[0][0].tag == "table"}
+                last = {b: told[-1] for b, told in some.items() if len(told) > 1 and all(one.tag == "table" for one, _ in told[:-1])}
+                if 1 < len(last) == len(some) == len({words.lower() for _, words in last.values()}) and all(one.tag in HEADINGS or _is_label(words) for one, words in last.values()):
+                    found |= {b: one for b, (one, _) in last.items()}
+                    continue
+                for box, told in some.items():
+                    if len(some) > 1 and box not in last and (head := next((one for one, _ in told if one.tag in HEADINGS), None)):
+                        self.mark(box, "", int(head.tag[1]))
+        return found
 
     def mark(self, box: Box, name: str, level: int = 0) -> None:
         """level: how high the heading is that the name comes from. It ends whatever stood under a lower one."""
@@ -1063,6 +1092,10 @@ def _alike(boxes: list[Box]) -> list[list[Box]]:
             groups.append((box.tag, classes, [box]))
     single = [g[2][0] for g in groups if len(g[2]) == 1 and g[2][0].prices]
     return [*(g[2] for g in groups if len(g[2]) > 1), *([b for b in single if b.tag == tag] for tag in {b.tag for b in single})]
+
+
+def _is_label(words: str) -> bool:
+    return len(words.split()) <= NAME and kind_of(tidy(words)) in ("label", "period") and not re.search(r"\d|\.$", words)
 
 
 def _over_a_table(some: list[tuple[Box, str]]) -> list[tuple[Box, str]]:

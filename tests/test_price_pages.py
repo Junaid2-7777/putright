@@ -225,3 +225,12 @@ def test_the_header_and_the_footer_of_a_plan_are_no_frame_of_the_site(box, befor
     page = f"<html><body>{before}<h1>Prices</h1><div>{box('Hobby', '$5 a month', '8 GB of memory')}{box('Pro', '$20 a month', '32 GB of memory')}</div>{behind}</body></html>"
     assert {f"{s.under}: {s.text}" for s in _cut(markdown(page), Path())} == {"Hobby: $5 a month", "Hobby: 8 GB of memory", "Pro: $20 a month", "Pro: 32 GB of memory"}
     assert str(counted(markdown(page))) == "amounts seen: 4, kept: 4"
+
+
+def test_one_plan_alone_keeps_the_header_of_its_box():
+    """The header of the site stands above the name of the page, or holds it."""
+    plan = "<div class='plan'><header><h3>Hobby</h3><p>$5 a month</p></header><p>8 GB of memory</p></div>"
+    for site in ("<header><h2>Kite, from $1</h2></header><h1>Prices</h1>", "<header><h1>Prices</h1></header>", "<h1>Prices</h1>"):
+        said = {f"{s.under}: {s.text}" for s in _cut(markdown(f"<html><body>{site}<div>{plan}</div></body></html>"), Path())}
+        assert said == {"Hobby: $5 a month", "Hobby: 8 GB of memory"}, site
+    assert "$1" not in markdown("<html><body><h1>Prices</h1><header><h2>Kite, from $1</h2></header><p>The Free plan has one project and no limit in time.</p></body></html>")

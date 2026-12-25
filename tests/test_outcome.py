@@ -5,7 +5,7 @@ import pytest
 from test_facts import YES, script
 
 from putright import facts
-from putright.fact_gate import Names, gone_amounts, nothing_instead, replaced_by
+from putright.fact_gate import Names, gone_amounts, nothing_instead, replaced_by, without_another
 from putright.letters import answer_in
 from putright.pages import Pages
 
@@ -50,7 +50,8 @@ def test_a_figure_that_is_gone_is_taken_back_whatever_the_model_calls_it(monkeyp
     assert (row["status"], row["proof"]["taken_back"], row["proof"]["why"], row["proof"]["lines"]) == ("taken back", True, "silent", [])
     assert row["message"] == (
         f'On 10 February 2025 I told you: "{MINUTES}" I can no longer stand behind that, and I am sorry. Please do not rely on it.\n\n'
-        "The page of 21 January 2025 said so. The pages I have of 23 December 2026 no longer do, and I found no other figure for it on them.\n\nA person approved this message.")  # fmt: skip
+        "The page of 21 January 2025 said so. The pages I have of 23 December 2026 no longer do, and I found no other figure for it on them.\n\n"
+        f"What they say about it now:\n\n> Limits: {NONE_LEFT}\n\nA person approved this message.")  # fmt: skip
     assert row["reason"].startswith(("The pages no longer state how many", "The pages give no number"))
 
 
@@ -159,3 +160,34 @@ def test_a_silent_page_has_one_outcome_in_any_words(new):
 def test_a_plan_that_no_longer_includes_something_is_no_silent_page():
     old, new = "Docker Pro includes 5 seats.", "Docker Pro plans have changed. They no longer include seats."
     assert not nothing_instead(old, new, ["Docker Pro plans no longer include seats."], "How many seats?", N, [old])
+
+
+HANDLED = "Heavy use of storage can lead to extra charges."
+UNLIMITED = "Docker Team has unlimited private repositories. Heavy use of storage can lead to extra charges."
+
+
+@pytest.mark.parametrize("reply", [("stated", {"answer": UNLIMITED, "because": [0, 1], "changed": ""}), ("cannot_say", {"off_topic": False, "reason": "The pages give no size any more."})])
+def test_a_size_that_is_gone_ends_the_same_way_whatever_else_the_page_gives(monkeypatch, tmp_path, reply):
+    """The 2 GB of one plan were taken back, and the 50 GB of another were "corrected" with a sentence on the number of repositories."""
+    old, now = "Docker Team gives you up to 50 GB of private repository storage.", f"Docker Team has unlimited private repositories.\n\n{HANDLED}\n\nYou can view your storage on the page on usage."
+    row, _ = fix(monkeypatch, tmp_path, "How much private storage does a Team plan have?", old, old, now, reply)
+    assert row["status"] == "taken back" and answer_in(row["message"]) == old
+    assert "no longer do, and I found no other figure for it on them.\n\nWhat they say about it now:\n\n> " in row["message"] and HANDLED in row["message"] and "view your storage" not in row["message"]
+
+
+@pytest.mark.parametrize(("old", "new", "back"), [
+    ("Docker Team gives you 50 GB of private storage.", "Docker Team has unlimited private repositories.", True),
+    ("On Docker Team, private storage is capped, at up to 50 GB.", "Docker Team has unlimited private repositories.", True),
+    ("Docker Team gives you 50 GB of private storage.", "Private storage on Docker Team is unlimited.", False),
+    ("Docker Team gives you 50 GB of private storage.", "Docker Team has 20 GB of private storage.", False),
+    ("Docker Team gives you 50 GB of private storage.", "Docker Team has unlimited private repositories, and storage costs $1 per GB.", False),
+    ("Docker Personal gives you 1 private repository of up to 2 GB.", "Docker Personal includes up to 1 private repository.", True),
+])  # fmt: skip
+def test_a_figure_for_another_thing_takes_nobodys_place(old, new, back):
+    assert nothing_instead(old, new, [new], "How much private storage do I get?", N, [old]) is back
+
+
+def test_a_repair_that_answers_the_question_may_leave_the_size_out():
+    old, new = "On Pro, private repositories are unlimited; only private storage is capped, at up to 5 GB.", "Yes. Pro includes unlimited private repositories, subject to fair use."
+    assert not nothing_instead(old, new, [new], "Can I have more than one private repository on Pro?", N, [old]) and without_another(old, new, [new], N) == ["5 GB"]
+    assert without_another("Pro includes 25,000 pulls per month.", "Pro has unlimited pulls.", ["Pro: unlimited pulls."], N) == without_another("Pro includes 5 seats.", "Pro includes 5 seats.", ["Pro: 5 seats."], N) == []

@@ -31,6 +31,8 @@ class Library:
     where: tuple[str, ...] = ()  # the addresses of those pages, if service.json gives them
     contact: str = ""  # how a customer reaches a person there. For pages service.json says it, and for a library PUTRIGHT_CONTACT, see shared.py
     days: Days = USUAL  # how long after an answer somebody still hears about it, see decide.py
+    greeting: str = ""  # of every letter about pages, if service.json names one
+    signature: str = ""
 
     @property
     def live(self) -> bool:
@@ -38,7 +40,7 @@ class Library:
 
     def lab(self, version: str) -> Lab | Pages:
         if self.pages:
-            return Pages(self.name, self.pages, version, self.names, where=self.where, contact=self.contact, days=self.days)
+            return Pages(self.name, self.pages, version, self.names, where=self.where, contact=self.contact, days=self.days, greeting=self.greeting, signature=self.signature)
         return Lab(self.package, self.root, version, (*self.add_ons, *self.add_ons_from.get(version, ())), self.family, self.model, self.embedder, contact=self.contact, days=self.days)
 
 
@@ -66,7 +68,7 @@ LIBRARIES = {
 def from_pages(folder: Path) -> Library:
     """Not code. The pages say what the limits are, and each version of the pages is a release."""
     about = service(folder)
-    return Library(about["name"], f"{about['name']}, pages of", "", (), about["releases"], about["example"], "", "", pages=folder, names=about["names"], where=about["where"], contact=about["contact"], days=about["days"])
+    return Library(about["name"], f"{about['name']}, pages of", "", (), about["releases"], about["example"], "", "", pages=folder, names=about["names"], where=about["where"], contact=about["contact"], days=about["days"], greeting=about["greeting"], signature=about["signature"])
 
 
 LIBRARIES["docker-hub"] = from_pages(ROOT / "data" / "pages" / "docker-hub")

@@ -14,6 +14,7 @@ import pytest
 
 from putright import engine, lab
 from putright.calls import Compared, calls, compare, unseen
+from putright.decide import USUAL
 from putright.engine import Release
 from putright.lab import LabError
 from putright.message import around, beside, moved, opening, rewritten, topic
@@ -52,7 +53,7 @@ def score(data, metrics): return {}
 class Here:
     """A lab without a container. Every job sees its own release of the library."""
 
-    roots, family, root, package, contact = ("lib",), (), "lib", "lib", ""
+    roots, family, root, package, contact, days = ("lib",), (), "lib", "lib", "", USUAL
 
     def __init__(self, version, source, name, folder):
         self.version, self.source, self.name, self.folder, self.kept, self.runs = version, source, name, folder, {}, 0

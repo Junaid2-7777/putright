@@ -25,11 +25,11 @@ def taken(folder, desk, monkeypatch):  # noqa: F811
         return facts.Said(facts.Stated(answer=line.text, because=[1], still_true=line.text == old, changed="The number is on the page again."), [{"page": line.page, "under": line.under, "text": line.text}], None, [], 1, 1)
 
     async def in_other_words(*_):
-        return [], None
+        return [], None, []
 
     monkeypatch.setattr(engine, "correct", facts.correct)
     monkeypatch.setattr(facts, "state", state)
-    monkeypatch.setattr(facts, "_still", in_other_words)
+    monkeypatch.setattr(facts, "_look_again", in_other_words)
 
     begun = []
 

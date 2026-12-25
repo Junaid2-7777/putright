@@ -537,5 +537,5 @@ def test_a_letter_names_the_day_of_the_line_it_shows(folder):
     pages = Pages("Kite", folder, "2026.12.23")
     exports, size = (next(vars(s) for s in pages.statements() if words in s.text) for words in ("4 exports", "5 MB"))
     letter = told("The Free plan allows 4 exports per day.", [exports, size], "23 December 2026", pages=pages, question="How many exports?")
-    assert "The page, as it stood on 23 December 2026, says:" in letter and "5 MB" not in letter and "and 1 more" in letter
+    assert "The page, as it stood on 23 December 2026, says:" in letter and "5 MB" not in letter and " more" not in letter
     assert "The page, as it stood on 5 January 2026, says:" in told("A file may be 5 MB in size.", [exports, size], "23 December 2026", pages=pages, question="How large?")

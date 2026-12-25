@@ -173,6 +173,7 @@ def main() -> None:
             print(json.dumps(about["words"], indent=1, ensure_ascii=False))
         else:
             print("No model proposed the words of this service, so the gate cannot tell its plans apart yet. Fill in \"words\", as in data/pages/docker-hub/service.json.")
+        print('"letters" is empty, so a correction begins with the day of the old answer and has no signature. You can fill in both, for example "Hi," and "Your support team". They go out as you write them, without the name of the customer.')
         print(f"Change them in {args.folder / 'service.json'}. Then:\n  uv run putright serve --pages {args.folder} --look-every 6")
 
     if args.command == "demo":

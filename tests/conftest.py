@@ -3,6 +3,8 @@ import os
 import tempfile
 from pathlib import Path
 
+import pytest
+
 os.environ["ADAPTION_API_KEY"] = "no-key-in-tests"
 os.environ["FI_API_KEY"] = os.environ["FI_SECRET_KEY"] = ""  # and no trace or evaluation of a test goes to Future AGI
 os.environ["PUTRIGHT_CLOUD_CHECK"] = os.environ["PUTRIGHT_COMMIT"] = os.environ["PUTRIGHT_KEEP_DAYS"] = os.environ["PUTRIGHT_CONTACT"] = ""  # what an operator chose for their own computer
@@ -13,3 +15,13 @@ os.environ["PUTRIGHT_PACE"] = str(HERE / "pace.db")  # else the tests stand in l
 from putright import tracing  # noqa: E402
 
 tracing.TRACES = HERE / "traces.jsonl"  # before web.py takes it as its default. Else a test that deletes an answer goes through the runs that this computer has kept
+
+
+@pytest.fixture(autouse=True)
+def settings_stay_as_they_were():
+    """A script that sets one of its own, such as measure_attacks.py --no-cloud, may not set it for the tests that come after it."""
+    before = {name: value for name, value in os.environ.items() if name.startswith(("PUTRIGHT_", "FI_", "ADAPTION_"))}
+    yield
+    for name in [n for n in os.environ if n.startswith(("PUTRIGHT_", "FI_", "ADAPTION_")) and n not in before]:
+        del os.environ[name]
+    os.environ.update(before)

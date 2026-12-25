@@ -156,7 +156,7 @@ def test_the_figures_about_real_bots_come_from_the_evidence():
     seen, m = home(a_story()), record("pages")
     first, public = m["releases"][0], m["public"]
     assert f"{first['library']} {first['release']} broke {first['broke']} code answers" in seen["real"] and f"{first['told']} of them had been given in the last 30 days, or in a thread that was still open, to {first['told_people']} people." in seen["real"]
-    assert f"of {public['answers']} public answers about prices and limits, by staff, by other users and by bots, {public['contradicted']} contradict" in seen["real"] and f"{public['borderline']} of them narrowly" in seen["real"]
+    assert f"An AI agent also looked up {public['answers']} public answers about prices and limits, by staff, by other users and by bots. {public['contradicted']} contradict" in seen["real"] and f"{public['borderline']} of them narrowly" in seen["real"]
     assert seen["bot"] == "In Railway’s public forum the support bot told people in at least 16 threads, such as this one, that the free plan includes $1 of usage a month. The price page said so then. Since 2 December 2026 it says $5, and on 25 December none of those threads had been corrected. The bot was right on its day, and nobody went back."
     links = home(a_story(), "[...$('bot').querySelectorAll('a')].map(a => a.href)")["value"]
     assert links == [m["bot"][k] for k in ("thread", "page_then", "page_since")] and "station.railway.com" in links[0] and all("web.archive.org/web/202612" in link for link in links[1:])
@@ -498,7 +498,7 @@ def test_the_commands_on_the_connect_page_exist(monkeypatch):
         monkeypatch.setattr(argparse.ArgumentParser, "parse_args", stop)
         with pytest.raises(Enough):
             cli.main()
-    assert [t.command for t in taken] == ["new", "serve", "forget"] and taken[0].url == ["https://example.com/pricing", "https://example.com/limits"] and taken[1].look_every == 6
+    assert [t.command for t in taken] == ["new", "serve", "serve", "forget"] and taken[0].url == ["https://example.com/pricing", "https://example.com/limits"] and taken[1].look_every == 6
 
 
 def test_what_the_connect_page_says_is_hidden_is_hidden():
