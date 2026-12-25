@@ -1444,7 +1444,7 @@ ASKS = {"bytes": re.compile(r"\bhow (?:big|large)\b|\bsize\b|\bhow much (?:\w+ )
 
 
 # A sentence that settles a matter without a figure: "refunds are not possible", "it is free now", "extra pulls are blocked".
-SETTLES = re.compile(r"\b(?:no|not|never|none|nobody|nothing|cannot|without|discontinued|retired|cancell?ed|ended|removed|deleted|blocked|refused|rejected|disabled|unavailable|immediately|at once|as (?:many|much)|only (?:for|on|available|with|in|to)|available only|only(?=[.,;]|$)|(?:billed|charged|priced) (?:by|for)|(?:is|are|be) (?:\w+ )?(?:free|sold|optional)|free of charge|add-?ons?|separately|on (?:request|demand)|(?:extra|additional) (?:cost|charge|fee))\b", re.I)
+SETTLES = re.compile(r"\b(?:no|not|never|none|nobody|nothing|cannot|without|discontinued|retired|cancell?ed|ended|removed|deleted|blocked|refused|rejected|disabled|unavailable|immediately|at once|as (?:many|much)|only (?:for|on|available|with|in|to)|available only|only(?=[.,;]|$)|(?:billed|charged|priced) (?:by|for)|(?:is|are|be) (?:\w+ )?(?:free|sold|optional)|free of charge|add-?ons?|separately|on (?:request|demand)|(?:extra|additional) (?:cost|charge|fee)|(?:kept|stored|stays?|remains?) until|as long as|forever|indefinitely)\b", re.I)
 
 
 def _rule_instead(old: str, new: str, before: list[str]) -> bool:
@@ -1475,10 +1475,20 @@ def _thing(claim: Claim, clause: str) -> str:
     return ""
 
 
-def _in_place_of(claim: Claim, clause: str, lost: tuple[Claim, str]) -> bool:
-    """Is this figure one for the same thing? Fewer minutes are, and so are credits in place of minutes. "Unlimited private repositories" says nothing about 50 GB of storage."""
-    return _kind_of(claim) == _kind_of(lost[0]) or not (thing := _thing(*lost)) or thing in stems(clause)
+SAME_THING = [stems("bandwidth traffic transfer egress"), stems("storage disk space")]  # two words that pages use for one thing
+CREDITS = stems("credit token unit point")  # what a service counts in place of minutes, or of anything else
 
+
+def _in_place_of(claim: Claim, clause: str, lost: tuple[Claim, str]) -> bool:
+    """Is this figure one for the same thing? Fewer minutes are, and so is unlimited traffic in place of 1 TB of bandwidth. "Unlimited private repositories" says nothing about 50 GB of storage."""
+    thing = _thing(*lost)
+    return _kind_of(claim) == _kind_of(lost[0]) or not thing or any(stems(clause) & same for same in ({thing}, *(x for x in SAME_THING if thing in x)))
+
+
+def _may_replace(claim: Claim, clause: str, lost: tuple[Claim, str]) -> bool:
+    """The same, where a wrong yes does less harm than a wrong no: "10,000 emails" and "unlimited sends" may be one thing, and nobody can read that off the words. The letter then says that the old figure is gone.
+    No number of other things takes the place of a size or a length of time, except credits."""
+    return _in_place_of(claim, clause, lost) or _kind_of(lost[0]) not in ("size", "time") or bool(stems(clause) & CREDITS)
 
 
 def without_another(old: str, new: str, every: list[str], names: Names | None = None, gone: list[str] | None = None) -> list[str]:
@@ -1519,14 +1529,16 @@ A_RULE = re.compile(r"\b(?:subject to|fair use|throttl\w*|charge[ds]?|bill(?:ed|
 
 
 def on_the_matter(old: str, every: list[str], names: Names | None = None) -> list[tuple[int, str]]:
-    """Which lines hold a rule about the thing for which the old answer gave a figure that is gone, for the same people or for everybody, and the sentence that holds it. The closest one comes first."""
+    """Which lines hold a rule about the thing for which the old answer gave a figure that is gone, for the same people or for everybody, and the sentence that holds it. The closest one comes first.
+    None with a figure of the same kind: the letter says above it that I found no other one, and "10 GB for each file" would look like one."""
     token = NAMES.set(names or Names())
     try:
-        things, mine = {x for lost in _lost(old, every) if (x := _thing(*lost))}, frozenset().union(*(kinds for *_, kinds in who(wording(old))))
+        lost, mine = _lost(old, every), frozenset().union(*(kinds for *_, kinds in who(wording(old))))
+        things, kinds_lost = {x for one in lost if (x := _thing(*one))}, {_kind_of(claim) for claim, _ in lost}
         found, words = [], stems(nameless(VALUE.sub(" ", RATE.sub(" ", wording(old)))))
         for i, line in enumerate(every):
             theirs = frozenset().union(*(kinds for *_, kinds in who(wording(line))))
-            says = [x for x in re.split(r"(?<=[.!?;]) (?=[A-Z])", line) if things & stems(wording(x)) and A_RULE.search(x)]
+            says = [x for x in re.split(r"(?<=[.!?;]) (?=[A-Z])", line) if things & stems(wording(x)) and A_RULE.search(x) and not any(claim.value != "unlimited" and _kind_of(claim) in kinds_lost for claim in claims(wording(loosely(x))))]
             if says and not EXAMPLE.search(line) and (not theirs or not mine or mine & theirs):
                 near = lambda x: len(words & stems(nameless(wording(x))))  # noqa: E731
                 found.append((-near(best := max(says, key=near)), len(best), i, best))
@@ -1546,7 +1558,7 @@ def nothing_instead(old: str, new: str, every: list[str], question: str = "", na
         # "The old 200-minute figure is not present" brings no figure
         today = [(claim, clause) for claim, clause in today if not (re.search(r"\b(?:old|earlier|previous|former)\b|\b(?:gone|not (?:present|there))\b", clause, re.I) and any(gives(claim, clause, c) for c in had))]
         news = [x for x in today if not _theirs(x[0], asked) and not (any(gives(*x, c) for c in had) or x[0].value == "unlimited" and "unlimited" in wording(old))]
-        if any(_in_place_of(*x, gone) for x in news for gone in lost):
+        if any(_may_replace(*x, gone) for x in news for gone in lost):
             return False
         still = [x for x in today if x not in news]  # "unlimited private repositories" is new, and gives no size for the 50 GB
         kinds = {"bytes" if claim.unit in KILOBYTES else "time" if claim.unit in SECONDS else claim.unit for claim, _ in lost}
