@@ -174,11 +174,15 @@ BLOCKS = {"p", "div", "section", "ul", "ol", "li", "table", "tr", "td", "th", "b
 STRUCK = {"del", "s", "strike"}  # what a page has crossed out, it no longer says
 
 
+READ: dict[Path, str] = {}  # {the folder of a version: its lines, each with a line end}. Everybody can read them, so mask.py leaves them as they are
+
+
 @lru_cache(maxsize=64)
 def _read(folder: Path) -> tuple[Statement, ...]:
     found: dict[Statement, None] = {}
     for file in sorted(f for f in folder.glob("*.md") if f.stem != "notice"):  # a notice is read where a page includes it
         found |= dict.fromkeys(_cut(file.read_text(encoding="utf-8"), folder))
+    READ[folder] = "".join(f"{words}\n" for words in dict.fromkeys(words for s in found for words in (str(s), s.text)))
     return tuple(found)
 
 
