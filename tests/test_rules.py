@@ -406,6 +406,15 @@ def test_a_rule_added_later_does_not_make_an_old_answer_look_broken():
     assert prove(code, "", "assert out == 1", FakeLab(range(1, 20)), [], fresh=False).kind == "ran"
 
 
+@pytest.mark.parametrize("code", ["from lib.core import A\na = A()\ntry:\n    out = a.go()\nexcept ConnectionError:\n    print('no connection')", "from lib.core import A\nout = A()\nif out:\n    b = 1\nelse:\n    b = 2"], ids=["except", "else"])
+def test_a_branch_that_was_not_taken_is_no_break_on_the_next_release_either(code):
+    """The person was told of the line when the repair was accepted. The repeated check called the whole answer broken."""
+    lab = FakeLab([1, 2, 3, 4, 7])  # the check is line 7
+    assert prove(code, "", "assert out == 1", lab, [], old=code).kind == prove(code, "", "assert out == 1", lab, [], fresh=False).kind == "ran"
+    with pytest.raises(Rejected, match="never ran"):
+        prove(code, "", "assert out == 1", FakeLab([1, 3, 4, 7]), [], fresh=False)
+
+
 def test_the_code_must_also_work_when_a_real_model_replies():
     code, lab = "from lib.core import A\na = A()", FakeLab([1, 2, 3], model_calls=1)
     real = {"ok": True, "error": None, "printed": "Paris", "lines": [1, 2, 3], "model_calls": 1, "real_replies": 1, "said": ["Capital of France?"]}

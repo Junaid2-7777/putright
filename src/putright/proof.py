@@ -636,7 +636,8 @@ def prove(code: str, setup: str, check: str, lab: Lab, gone: list[tuple[str, str
     if left := [p for p in pairs if p in set(gone)]:
         raise Rejected(f"code still imports what the release removed: {left}")
     for tree, name in ((body, "code"), (before, "setup"), (after, "check")):
-        if trick := _trick(tree, (old or "") if tree is body else None, asked if tree is body else ""):
+        had = (old or "") if fresh else code  # a check that is repeated has no old answer beside it. What was accepted then, such as a try/except, stands in the code
+        if trick := _trick(tree, had if tree is body else None, asked if tree is body else ""):
             raise Rejected(f"{name} uses {trick}. Do not patch, fake or dynamically load the library.")
         if fresh and (quiet := hides_errors(tree, old or "", asked if tree is body else "")):
             raise Rejected(f"{name} uses {quiet}. That can hide a failure. Let errors come out.")
@@ -716,7 +717,7 @@ def prove(code: str, setup: str, check: str, lab: Lab, gone: list[tuple[str, str
 
     ran = {line - offset for line in lines}
     matters = [n for n in ast.walk(body) if isinstance(n, ast.stmt) and not isinstance(n, SKIP) and not (isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant))]
-    stubs, trouble, text = _required_stubs(body), _only_on_trouble(body) | _other_branch(body, ran) if fresh else set(), code.splitlines()
+    stubs, trouble, text = _required_stubs(body), _only_on_trouble(body) | _other_branch(body, ran), code.splitlines()
     missed = [n.lineno for n in matters if n.lineno not in stubs and not ran & set(range(n.lineno, (n.end_lineno or n.lineno) + 1))]
     listed = lambda numbers: "; ".join(f"{i}: {text[i - 1].strip()}" for i in numbers[:6])  # noqa: E731
     if never := [i for i in missed if i not in trouble]:
