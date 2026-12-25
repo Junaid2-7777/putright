@@ -50,9 +50,10 @@ def reading(answer: dict, then: Pages, now: Pages, too_soon: str) -> str:
 
 
 def state(answer: dict) -> str:
-    """Two answers with the same one are in the same place: same words, same version, and the same is known about them."""
+    """Two answers with the same one are in the same place: same words, same version, and the same is known about them. The first answer counts as well: a letter quotes it to whoever never heard of a correction."""
     check = json.loads(answer["check_data"])
-    return _key(said(answer), answer["source"], answer["release"], answer["check_kind"], answer["original_body"] is not None, {k: check[k] for k in MADE_FROM if check.get(k)})
+    first = answer["original_body"] and words(answer["original_body"], answer["check_kind"] != "pages")
+    return _key(said(answer), answer["source"], answer["release"], answer["check_kind"], first, {k: check[k] for k in MADE_FROM if check.get(k)})
 
 
 def to_repair(answer: dict, detail: dict, before: str, after: str, note: str = "", last_told: str = "") -> str:

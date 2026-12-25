@@ -3,12 +3,15 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import secrets
 import sqlite3
 from pathlib import Path
 
 from .store import Store, today
+from .tracing import rotated
 
+NOBODYS = "nobody knows whose"
 ELSEWHERE = """Not deleted, because it is not on this ledger:
   the file you loaded with --answers, and what your bot or your helpdesk keeps
   what your model provider, Future AGI's dashboard and TrajectDB hold of earlier runs. E-mail addresses, phone numbers and order numbers were hidden there, and the other words of a question were not"""
@@ -77,14 +80,31 @@ def forget(store: Store, person: str) -> dict[str, int]:
     return {table: count for table, count in gone.items() if count}
 
 
+def _step(line: str) -> tuple[str, str]:
+    """The run that a line of a trace file belongs to, and the answer it was about. A line may be half written, because the power went. What it says of itself is read all the same."""
+    try:
+        step = json.loads(line)
+        return step["context"]["trace_id"], step.get("attributes", {}).get("session.id", "")
+    except (ValueError, KeyError, TypeError, AttributeError):
+        said = [re.search(rf'"{name}": "([^"]*)"', line) for name in ("trace_id", "session.id")]
+        return said[0][1] if said[0] else NOBODYS, said[1][1] if said[1] else ""
+
+
 def forget_runs(traces: Path, answers: list[str]) -> int:
-    """The agent runs about these answers, in the trace file on this computer. Returns how many steps went."""
-    if not traces.exists() or not answers:
+    """The agent runs about these answers, in the trace files on this computer, also in the older ones. A run may begin in one file and end in the next. Returns how many steps went.
+    If nobody can tell whose half a line is, it goes as well: it is of no use, and it may hold their words."""
+    files, theirs, gone = [f for f in (*rotated(traces), traces) if f.exists()], set(answers), 0
+    steps = lambda file: (line for line in file if line.strip())  # noqa: E731
+    if not theirs:
         return 0
-    lines = [line for line in traces.read_text(encoding="utf-8").splitlines(keepends=True) if line.strip()]
-    steps, theirs = [json.loads(line) for line in lines], set(answers)
-    runs = {s["context"]["trace_id"] for s in steps if s.get("attributes", {}).get("session.id") in theirs}
-    kept = [line for line, s in zip(lines, steps, strict=True) if s["context"]["trace_id"] not in runs]
-    if len(kept) < len(lines):
-        traces.write_text("".join(kept), encoding="utf-8", newline="\n")
-    return len(lines) - len(kept)
+    runs = {NOBODYS}
+    for path in files:
+        with path.open(encoding="utf-8", errors="replace", newline="\n") as file:
+            runs |= {run for run, answer in map(_step, steps(file)) if answer in theirs}
+    for path in files:
+        with path.open(encoding="utf-8", errors="replace", newline="\n") as file:
+            sorted_out = [(line, _step(line)[0] in runs) for line in steps(file)]
+        if went := sum(theirs_too for _, theirs_too in sorted_out):
+            path.write_text("".join(line for line, theirs_too in sorted_out if not theirs_too), encoding="utf-8", newline="\n")
+            gone += went
+    return gone

@@ -27,6 +27,7 @@ CHANGES = ("body", "release", "status", "check_kind", "check_data", "original_bo
 # round: 1, and one more each time a person writes an answer of their own after a decision about the same version
 # same_as: the repair this one is a copy of, for another person who had got the same answer. alike: a key of all that it was made from
 # decided_by: who approved or declined it, if they gave a name
+# In deliveries, unsent: the bot took it along and has the new answer, but the letter did not go out. Sending failed, or the bot asked just before and heard that it must not go out any more
 REPAIRS = """
   id integer primary key, answer text not null references answers(id), before_release text not null, after_release text not null,
   method text not null, status text not null, code text not null default '', message text not null default '', reason text not null default '',
@@ -42,7 +43,7 @@ create table if not exists results(
   id integer primary key, answer text not null references answers(id), release text not null, verdict text not null, detail text not null, at text not null);
 create table if not exists repairs({REPAIRS});
 create table if not exists deliveries(
-  id integer primary key, repair integer not null unique references repairs(id), person text not null, message text not null, sent text not null, seen text, reply text, collected text, send integer not null default 1, sent_by text not null default '');
+  id integer primary key, repair integer not null unique references repairs(id), person text not null, message text not null, sent text not null, seen text, reply text, collected text, send integer not null default 1, sent_by text not null default '', unsent integer not null default 0);
 create table if not exists events(id integer primary key, at text not null, kind text not null, answer text, text text not null, by text not null default '');
 create table if not exists settings(key text primary key, value text not null);
 create table if not exists questions(
@@ -59,8 +60,11 @@ CAN_BE_TAKEN_BACK = """before_approval b join repairs r on r.id=b.repair join an
     and r.after_release=(select value from settings where key='release') and not exists (select 1 from repairs later where later.answer=r.answer and later.id>r.id)"""
 # A result that says nothing about the answer, because the model or the lab was down. The answer still waits for its repair
 DOWN = ("no model", "lab")
-HELD_UP = f"(r.approval='waiting' and r.status='needs a person' and coalesce(json_extract(r.proof, '$.why'), '') in {DOWN})"
+NEVER_SENT = "never sent"  # nor does a repair that speaks of an earlier letter as if it had arrived. It is made again
+SPOKE_OF_IT = "It speaks of an earlier letter that was collected and never sent."
+HELD_UP = f"(r.approval='waiting' and r.status='needs a person' and coalesce(json_extract(r.proof, '$.why'), '') in {(*DOWN, NEVER_SENT)})"
 INDEXES = """
+create index if not exists answers_person on answers(person);
 create index if not exists results_answer on results(answer, release);
 create index if not exists questions_answer on questions(answer);
 create index if not exists repairs_same_as on repairs(same_as);
@@ -94,9 +98,10 @@ def how_many(count: int, what: str) -> str:
     return f"{count} {what}{'' if count == 1 else 's'}"
 
 
-def replaces(later: dict, earlier: dict) -> bool:
-    """The proofs of two repairs of one answer. After a confirmation the earlier message is still right, and after a correction of another part of a long answer as well."""
-    if later.get("still_true") or later.get("same_for_them"):
+def replaces(later: dict, earlier: dict, had: bool = True) -> bool:
+    """The proofs of two repairs of one answer. After a confirmation the earlier message is still right, and after a correction of another part of a long answer as well.
+    had: whether the later one was written for a person who had got the earlier message. "Nothing changes for them" speaks of what they hold, and not of a message that never reached them."""
+    if later.get("still_true") or later.get("same_for_them") and had:
         return False
     if not later.get("parts") or not earlier.get("parts"):
         return True
@@ -120,6 +125,7 @@ def told(event: dict) -> dict:
 class Store:
     def __init__(self, path: Path | str = ":memory:"):
         self.lock = threading.RLock()
+        self.reopened: Callable[[str], None] = lambda answer: None  # called with each answer whose card waits again because a decision was undone. shared.py asks the contact rules once more
         self.db = sqlite3.connect(path, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.execute("pragma foreign_keys = on")
@@ -144,6 +150,8 @@ class Store:
             self.db.execute("alter table repairs add column decided_by text not null default ''")
         if "sent_by" not in {c["name"] for c in self.db.execute("pragma table_info(deliveries)")}:
             self.db.execute("alter table deliveries add column sent_by text not null default ''")
+        if "unsent" not in {c["name"] for c in self.db.execute("pragma table_info(deliveries)")}:
+            self.db.execute("alter table deliveries add column unsent integer not null default 0")
         self.db.executescript(INDEXES)  # after the columns of an old ledger are there
         if "send" not in {c["name"] for c in self.db.execute("pragma table_info(deliveries)")}:
             with self.db:
@@ -214,9 +222,13 @@ class Store:
             raise ValueError("A newer version came before anybody decided on this one, and the answer was tested again on it")
         if row["approval"] == "waiting" and (why := overtaken(row)):
             raise ValueError(why)
-        if row["approval"] != "waiting":
-            return dict(row), ""
         proof, text = json.loads(row["proof"]), (message if message is not None else row["message"]).replace("\r\n", "\n")
+        if row["approval"] == "declined":
+            raise ValueError("This was declined meanwhile, maybe in another window. Nothing goes out. Undo that first, if it was a mistake.")
+        if row["approval"] != "waiting":
+            if row["message"] not in (text, signed(text)):
+                raise ValueError("This was approved meanwhile, maybe in another window, and your own words were not used.")
+            return dict(row), ""
         edited = text != row["message"].replace("\r\n", "\n")
         if "lines" not in proof and row["code"] not in text:  # a letter shows only the lines that decide it, and moved() holds on to those
             raise ValueError("The wording may be changed, but the code must stay exactly as it was tested.")
@@ -262,7 +274,9 @@ class Store:
             done = [answer for repair in repairs if (answer := self._take_back(repair))]
             if done:
                 self.db.execute("insert into events(at,kind,answer,text,by) values(?,?,?,?,?)", (now(), "undone", done[0], "A person took an approval back. No bot and no file had collected it." + (f" It was about {len(done)} answers with the same words." if len(done) > 1 else ""), by))
-            return len(done)
+        for answer in done:
+            self.reopened(answer)
+        return len(done)
 
     def _take_back(self, repair: int) -> str:
         """The answer that stands as it did before, or nothing."""
@@ -302,7 +316,10 @@ class Store:
     def wait_again(self, repair: int) -> bool:
         """After a decline by mistake. Only the last thing that happened to an answer can wait again, and a person may have read the answer and called it right since."""
         with self.lock, self.db:
-            return self.db.execute("update repairs set approval='waiting', decided_by='', proof=json_remove(proof, '$.declined_because') where id=? and approval='declined' and method!='none' and not exists (select 1 from repairs later where later.answer=repairs.answer and later.id>repairs.id) and not exists (select 1 from answers a where a.id=repairs.answer and json_extract(a.check_data, '$.by_hand')=(select value from settings where key='release'))", (repair,)).rowcount == 1
+            again = self.db.execute("update repairs set approval='waiting', decided_by='', proof=json_remove(proof, '$.declined_because') where id=? and approval='declined' and method!='none' and not exists (select 1 from repairs later where later.answer=repairs.answer and later.id>repairs.id) and not exists (select 1 from answers a where a.id=repairs.answer and json_extract(a.check_data, '$.by_hand')=(select value from settings where key='release'))", (repair,)).rowcount == 1
+        if again:
+            self.reopened(self.one("select answer from repairs where id=?", repair)["answer"])
+        return again
 
     def next_version(self, old: str, new: str, later: list[str], still_right: list[int]) -> int:
         """The re-test on a new version is over. later: the versions after it. A person's report may have led to a repair for one of those.
@@ -322,7 +339,7 @@ class Store:
         collected: when the bot or the file first took it along. None if neither did yet. confirmed: also list answers that were only confirmed, which changes nothing for the bot.
         holds: what the caller knows about versions that were not tested yet. Its reply stands in the row. numbers: only these."""
         some, these = ("", ()) if numbers is None else (f" and {{}} in ({', '.join('?' * len(numbers))})", tuple(numbers))
-        rows, here = self.rows(f"""select d.id as number, d.person, d.send, d.sent_by, a.question, a.answered, d.message, d.sent as approved, r.id as repair, case d.collected when '' then 'unknown' else d.collected end as collected,
+        rows, here = self.rows(f"""select d.id as number, d.person, d.send, d.sent_by, a.question, a.answered, d.message, d.sent as approved, r.id as repair, case when d.unsent then null when d.collected='' then 'unknown' else d.collected end as collected,
           r.answer, r.status, r.code, r.proof, r.after_release, a.check_data, coalesce(a.original_body, a.body) as first, (select value from settings where key='release') as in_use from deliveries d join repairs r on r.id=d.repair join answers a on a.id=r.answer
           where a.source='file' and a.status not in ('broken', 'already broken'){some.format('d.id')} order by d.id""", *these), self.get("release")  # fmt: skip
         out: list[dict] = []
@@ -332,8 +349,9 @@ class Store:
             repairs.setdefault(r["answer"], []).append(r)
         for row in rows:
             every = repairs[row["answer"]]
-            later = [r for r in every if r["id"] > row["repair"] and (r["approval"] == "approved" or r["approval"] == "waiting" and r["after_release"] == here)]
-            if any(replaces(json.loads(r["proof"]), json.loads(row["proof"])) for r in later):
+            later = [json.loads(r["proof"]) for r in every if r["id"] > row["repair"] and (r["approval"] == "approved" or r["approval"] == "waiting" and r["after_release"] == here)]
+            read = row["repair"] if row["collected"] else 0  # for a repair of an older ledger, which does not say after which letter it was written
+            if any(replaces(proof, json.loads(row["proof"]), proof.get("after_letter", read) >= row["repair"]) for proof in later):
                 continue
             approved = [r for r in every if r["approval"] == "approved"]
             goes = holds(row)
@@ -350,7 +368,7 @@ class Store:
                 if row["holds"] and row["collected"] is None and row["number"] <= after:
                     self.db.execute("update deliveries set id=(select max(max(id), ?)+1 from deliveries) where id=?", (after, row["number"]))
             rows = [row for row in self.outbox(confirmed, holds) if row["holds"] and row["number"] > after]
-            self.db.executemany("update deliveries set collected=? where id=? and coalesce(collected, '')=''", [(now(), row["number"]) for row in rows])
+            self.db.executemany("update deliveries set collected=?, unsent=0 where id=? and (coalesce(collected, '')='' or unsent)", [(now(), row["number"]) for row in rows])
         return [{k: row[k] for k in taken.COLUMNS} for row in rows]
 
     def claim(self, numbers: list[int], channel: str, sent: bool = True, holds: Callable[[dict], bool] = lambda row: True) -> tuple[list[int], list[dict], list[int]]:
@@ -367,14 +385,27 @@ class Store:
                     others.append({"number": number, "sent_by": row["sent_by"]})
                 elif sent and not still.get(number):
                     outdated.append(number)
-                    if number in still and not row["sent_by"]:  # it may turn out to hold after all, and then it is handed out anew
-                        self.db.execute("update deliveries set collected=null where id=?", (number,))
-                        self.db.execute("delete from before_approval where repair=(select repair from deliveries where id=?)", (number,))  # the bot has the new answer already, so there is no undoing it
+                    if not row["sent_by"]:  # it may turn out to hold after all, and then it is handed out anew
+                        self._not_sent(number)
                 else:
-                    self.db.execute("update deliveries set sent_by=? where id=?", (channel if sent else "", number))
+                    self.db.execute("update deliveries set sent_by=?, unsent=0 where id=?", (channel if sent else "", number))
                     if sent:
                         yours.append(number)
+                    else:
+                        self._not_sent(number)
         return yours, others, outdated
+
+    def _not_sent(self, number: int) -> None:
+        """A letter was collected, and the person has not got it. A correction that was written since, and that speaks of it, is written again before it goes anywhere."""
+        self.db.execute("update deliveries set unsent=1 where id=?", (number,))
+        letter = self.db.execute("select repair from deliveries where id=?", (number,)).fetchone()["repair"]
+        speaks = f"json_extract(proof, '$.after_letter')={letter} and coalesce(json_extract(proof, '$.still_true'), 0)=0 and method!='person'"
+        for later in self.db.execute(f"select id from repairs where approval='approved' and {speaks}").fetchall():
+            self._take_back(later["id"])  # only if nobody has collected it
+        again = self.db.execute(f"""update repairs set status='needs a person', reason=?, proof=json_set(proof, '$.why', '{NEVER_SENT}') where approval='waiting' and status in ('repaired', 'taken back')
+          and coalesce(same_as, id) in (select coalesce(same_as, id) from repairs where approval='waiting' and {speaks}) returning answer""", (SPOKE_OF_IT,)).fetchall()  # fmt: skip
+        if again:  # with its twins, because they may have been told something else
+            self.db.execute("insert into events(at,kind,answer,text) values(?,'error',?,?)", (now(), again[0]["answer"], f"{how_many(len(again), 'correction')} must be written again. {SPOKE_OF_IT} Press Carry on."))
 
     def reply(self, question: str, text: str, kind: str, check: dict, version: str, by: str = "") -> bool:
         """A person answers a question that the program left open. From then on it is an answer like any other, and it is watched."""

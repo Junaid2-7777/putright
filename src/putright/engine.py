@@ -8,7 +8,7 @@ import json
 import re
 import secrets
 import time
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
 from datetime import date
 
@@ -25,7 +25,7 @@ from .lab import Lab, LabDown, LabError
 from .lessons import alike_questions, closest, for_the_agent
 from .message import around, moved, rewritten, withdrawn
 from .moves import Move, find_move, look_ahead
-from .outbox import without_salutation
+from .outbox import now_says, without_salutation
 from .pages import Pages
 from .proof import Rejected, level_says, prove
 from .repair import STOPPED, Case, Outcome, Repaired, fresh_start, repair, worded
@@ -48,8 +48,33 @@ READY = ("repaired", "taken back")  # these wait for a person's decision. Taken 
 STILL = "still broken"  # an earlier release broke it, and it has no repair yet
 
 
+# The longest that the models may take to read or to repair one answer, in seconds, with the waits for the provider's limit. From pages either takes about a minute.
+# Code is written, run and examined several times over, and once that took an hour. A provider that takes a request and then says nothing would hold the desk for hours
+FROM_PAGES, WITH_CODE = 600.0, 5400.0
+
+
+class TooLong(NoReply):
+    """The model did not come to an end in time, so there is no use in asking it about the next answer now."""
+
+
 class HeldUp(Exception):
     """The model or the lab was down, so there is nothing new to write. What was known before stays as it was."""
+
+
+async def in_time(work: Awaitable, seconds: float):
+    """What the work gives, or None if the models did not get it done in this time."""
+    try:
+        async with asyncio.timeout(seconds) as clock:
+            return await work
+    except TimeoutError:
+        if not clock.expired():
+            raise
+        return None
+
+
+def silent(seconds: float) -> dict:
+    """What a repair says of itself if its time was over. Like any other that the model was down for, it waits for Carry on."""
+    return {"reason": f"The AI model could not be reached: one answer took longer than {seconds / 60:.0f} minutes.", "proof": {"why": DOWN[0], "too_long": True}}
 
 
 @dataclass
@@ -144,20 +169,31 @@ def something_new(answer: dict, release: Release) -> bool:
     return any(s.text not in old for s in every) and any(every[i].text not in old for i in lines_near(answer["question"], answer["body"], release.after))
 
 
+def _untouched(repair: dict, release: Release) -> bool:
+    """Does a repair from pages hold on this version just as it is? Its lines are still there, whatever was gone is still gone, and nothing new stands near the question."""
+    proof, stood, before, after = json.loads(repair["proof"]), json.loads(repair["check_data"])["lines"], release.before, release.after
+    return not after.missing([*proof.get("lines", []), *proof.get("watched", [])]) and after.missing(stood) == before.missing(stood) and not something_new(repair, release)
+
+
+ABOUT = "select r.id, r.answer, r.proof, a.question, a.body, a.check_data from repairs r join answers a on a.id=r.answer where a.check_kind='pages' and"
+LAST_WORD = "r.approval='declined' and r.id=(select max(id) from repairs last where last.answer=r.answer)"  # a person turned it down, and nothing has happened to the answer since
+
+
 def undecided(store: Store, release: Release) -> dict[int, str]:
-    """Corrections that wait for a decision and that this version does not touch: their lines are still there, whatever was gone is still gone, and nothing new stands near the question.
-    They wait on, now for this version. Any other one is overtaken. Returns the number of the repair, and its answer."""
-    found, after, before = {}, release.after, release.before
-    for r in store.rows("select r.id, r.answer, r.proof, a.question, a.body, a.check_data from repairs r join answers a on a.id=r.answer where a.check_kind='pages' and r.approval='waiting' and r.status in ('repaired', 'taken back') and r.after_release=?", before.version):
-        proof, stood = json.loads(r["proof"]), json.loads(r["check_data"])["lines"]
-        if not after.missing([*proof.get("lines", []), *proof.get("watched", [])]) and after.missing(stood) == before.missing(stood) and not something_new(r, release):
-            found[r["id"]] = r["answer"]
-    return found
+    """Corrections that wait for a decision and that this version does not touch. They wait on, now for this version, and one that was declined can still be undone there.
+    Any other one is overtaken. Returns the number of the repair, and its answer."""
+    rows = store.rows(f"{ABOUT} (r.approval='waiting' and r.status in ('repaired', 'taken back') or {LAST_WORD} and r.method!='none') and r.after_release=?", release.before.version)
+    return {r["id"]: r["answer"] for r in rows if _untouched(r, release)}
 
 
 def _declined(store: Store) -> set[str]:
     """Answers whose last repair a person turned down. They are not repaired again by themselves."""
     return {r["answer"] for r in store.rows("select answer, approval, max(id) from repairs group by answer") if r["approval"] == "declined"}
+
+
+def _open_again(store: Store, release: Release) -> set[str]:
+    """Broken answers whose repair was declined, and about which the pages say something new now. The person decided about other words than these, so the answer gets a new repair and a new decision."""
+    return {r["answer"] for r in store.rows(f"{ABOUT} a.status in ('{BROKEN}', '{ALREADY}') and {LAST_WORD}") if not _untouched(r, release)}
 
 
 def _record(store: Store, answer: dict, version: str, verdict: str, detail: dict) -> None:
@@ -168,14 +204,15 @@ def retest(store: Store, release: Release, watch: Callable[[dict, str], None] | 
     """Run every stored check on the new release. Answers this release broke are kept apart from ones that were wrong before it.
     One that broke earlier and never got a repair stays in line for one: a new release is a new chance."""
     answers = store.rows("select * from answers where status!='unchecked' order by answered, id")  # the others are read after this
-    declined, settled = _declined(store), set(undecided(store, release).values())
+    again, settled = _open_again(store, release), set(undecided(store, release).values())
+    declined = _declined(store) - again
     pairs = sorted({tuple(p) for a in answers if a["check_kind"] == "imports" for p in json.loads(a["check_data"])["imports"]})
     old, new = release.before.probe(pairs), release.after.probe(pairs)
     by_imports = {a["id"]: _compared([tuple(p) for p in json.loads(a["check_data"])["imports"]], old, new) for a in answers if a["check_kind"] == "imports"}
     held = hold_calls([a for a in answers if a["id"] in by_imports and by_imports[a["id"]][0] == FINE], release.before, release.after)
     counts, not_read = {}, 0  # not_read: fine by their imports, with calls that nobody could compare
     for answer in answers:
-        waits = answer["status"] == BROKEN and answer["id"] not in declined
+        waits = answer["status"] == BROKEN and answer["id"] not in declined or answer["id"] in again
         check = json.loads(answer["check_data"])
         if waits and check.get("standing") == WRONG and answer["id"] not in settled:  # the new page may agree with it, so it is read again there, and its lines are then from a later page than the answer
             store.write("update answers set status='unchecked', release=?, check_data=? where id=?", release.after.version, json.dumps(check | {"before_the_pages": True}), answer["id"])
@@ -199,7 +236,7 @@ def retest(store: Store, release: Release, watch: Callable[[dict, str], None] | 
             except Exception as error:  # one answer nobody can test must not keep a release from everybody
                 verdict, detail = UNKNOWN, {"error": f"It could not be tested: {type(error).__name__}: {str(error)[:300]}", "gone": []}
                 store.event("error", f"One answer could not be tested on {release.after.version}: {type(error).__name__}", answer["id"])
-        if verdict == ALREADY and waits or verdict in (UNKNOWN, FINE) and check.get("doubted") and answer["id"] not in declined:  # a person said that it is wrong, and the pages do not say otherwise
+        if verdict == ALREADY and (waits or answer["id"] in settled) or verdict in (UNKNOWN, FINE) and check.get("doubted") and answer["id"] not in declined:  # a person said that it is wrong, and the pages do not say otherwise
             verdict = STILL
         _record(store, answer, release.after.version, verdict, detail)
         if verdict != FINE or answer["status"] in (BROKEN, ALREADY, UNKNOWN):
@@ -274,14 +311,20 @@ async def first_reading(store: Store, lab: Callable[[str], Pages], releases: dic
     """Find the lines each past answer stands on, in the pages of the day it was given, and see whether today's pages still hold them. The same answer to many people is read once.
     An answer that contradicted its own page counts as wrong only if today's page contradicts it too, and one that its own page did not settle is held against today's. Returns what it found, and the answers it could not read."""
     counts: dict[str, int] = {}
-    turns, declined = asyncio.Semaphore(8), _declined(store)
+    turns, declined, gone_silent = asyncio.Semaphore(8), _declined(store), []
 
     async def one(same: list[dict]) -> None:
         async with turns:
+            if gone_silent:
+                raise TooLong
             then, now_there = lab(same[0]["release"]), lab(current)
             by_day = await asyncio.to_thread(twins.grouped, same, lambda a: _too_soon(a, then)) if len({a["answered"][:10] for a in same}) > 1 else [same]
             for some in by_day:
-                found, own_day, read_with = await _read_once(store, some[0], then, now_there)
+                try:
+                    found, own_day, read_with = await _read_once(store, some[0], then, now_there)
+                except TooLong:
+                    gone_silent.append(some[0]["id"])
+                    raise
                 for answer in some:
                     settle(answer, dict(found), own_day, {"read_with": read_with} if read_with != answer["id"] else {})
 
@@ -316,6 +359,12 @@ def _too_soon(answer: dict, pages: Pages) -> str:
     return "; ".join(too_early(plain(answer["body"]), list(pages.statements()), day, answer["question"], pages.names))
 
 
+async def _read(*asked) -> dict:
+    if (found := await in_time(reading(*asked), FROM_PAGES)) is None:
+        raise TooLong
+    return found
+
+
 async def _read_once(store: Store, answer: dict, then: Pages, now_there: Pages) -> tuple[dict, str, str]:
     """What the pages say of an answer, how it stood on its own day, and which answer was read for it. Kept, because a bot goes on giving the same answer, and because a restart must not ask twice."""
     key = await asyncio.to_thread(lambda: twins.reading(answer, then, now_there, _too_soon(answer, then)))
@@ -324,10 +373,10 @@ async def _read_once(store: Store, answer: dict, then: Pages, now_there: Pages) 
         return found["found"], found["own_day"], kept["answer"]
     with span("read a past answer", "AGENT", {"question": answer["question"], "answer": answer["body"], "pages": then.version}, session=answer["id"]) as s:
         body = plain(answer["body"])  # what a person wrote, without the sentence that says so
-        found = await reading(answer["question"], body, then, date.fromisoformat(answer["answered"][:10]))
+        found = await _read(answer["question"], body, then, date.fromisoformat(answer["answered"][:10]))
         own_day = found["standing"]
         if own_day != STANDS and then.version != now_there.version:  # today's page may bear it out, contradict it, or say something where the page of that day said nothing
-            today = await reading(answer["question"], body, now_there)
+            today = await _read(answer["question"], body, now_there)
             if own_day == WRONG or today["standing"] != UNKNOWN:
                 found = today
             if own_day == UNKNOWN and today["standing"] == WRONG:
@@ -380,7 +429,8 @@ async def _mend(store: Store, answer: dict, detail: dict, release: Release, know
         lines = detail.get("lines") or []
         detail = detail | {"lines": lines if check.get("standing") == WRONG else release.after.missing(lines)}  # an answer that no line settles comes with all of its lines, and most may still be there
         given = closest(store, answer["question"], answer["id"], note)
-        row = await correct(answer | {"body": plain(answer["body"])}, check, detail["lines"], release.after, on, published, watch, note, _last_told(store, answer, release), release.before, **({"lessons": for_the_agent(given)} if given else {}))
+        work = correct(answer | {"body": plain(answer["body"])}, check, detail["lines"], release.after, on, published, watch, note, _last_told(store, answer, release), release.before, **({"lessons": for_the_agent(given)} if given else {}))
+        row = await in_time(work, FROM_PAGES) or {"method": "agent", "status": "needs a person", "code": "", "message": "", "steps": []} | silent(FROM_PAGES)
         if given and row["proof"].get("tokens") != 0:  # else no agent wrote it, because the page only says the same in other words
             row["proof"]["lessons"] = given
     else:
@@ -421,11 +471,14 @@ def pass_on(store: Store, made: dict, same: list[dict], release: Release) -> Non
         first = first or kept_as["id"]
 
 
-def _last_told(store: Store, answer: dict, release: Release) -> str:
+def _last_letter(store: Store, answer: dict, version: str) -> dict | None:
     """The last correction of this answer that went out to the person, for another release. An approved one need not have: they may have asked to be left alone,
-    or neither the bot nor the helpdesk has collected it."""
-    row = store.one("select d.message from deliveries d join repairs r on r.id=d.repair join answers a on a.id=r.answer where r.answer=? and r.after_release<>? and d.send=1 and (a.source!='file' or d.collected>'') order by r.id desc", answer["id"], release.after.version)
-    return row["message"] if row else ""
+    neither the bot nor the helpdesk has collected it, or it was collected and not sent. version: the one that a repair is for."""
+    return store.one("select r.id, d.message from deliveries d join repairs r on r.id=d.repair join answers a on a.id=r.answer where r.answer=? and r.after_release<>? and d.send=1 and (a.source!='file' or d.collected>'') and not d.unsent order by r.id desc", answer["id"], version)
+
+
+def _last_told(store: Store, answer: dict, release: Release) -> str:
+    return row["message"] if (row := _last_letter(store, answer, release.after.version)) else ""
 
 
 async def _mend_code(store: Store, answer: dict, detail: dict, release: Release, known: dict | None, watch, use_agent: bool, note: str) -> dict:
@@ -482,12 +535,14 @@ async def _mend_code(store: Store, answer: dict, detail: dict, release: Release,
         if detail.get("error"):
             case.answer += f"\n\nWhat happens now on {version}:\n{detail['error']}"
         try:
-            out = await _repair_and_review(case, answer)
+            out = await in_time(_repair_and_review(case, answer), WITH_CODE)
         except LabDown as down:
             row |= {"reason": f"The test lab was down, so nothing could be tested: {str(down).strip()[:200].rstrip('.')}.", "proof": {"why": "lab"}}
         except NoKey as missing:
             row |= {"reason": f"The AI model could not be reached: {failure(missing)}.", "proof": {"why": "no model"}}
         else:
+            if out is None:
+                return row | {"method": "agent"} | silent(WITH_CODE)
             row |= {"method": "agent", "steps": [*row["steps"], *out.steps]}
             if isinstance(out.result, Repaired) and out.proof:
                 row |= {"status": "repaired", "code": out.result.code, "message": rewritten(package, version, out.result.explanation, out.result.lost, out.result.code, on, around(out), out.proof.real_replies, out.proof.model_calls, again, answer["question"], after),
@@ -532,31 +587,32 @@ def decide_again(store: Store, answer: str, releases: dict[str, str], day: Calla
     """The conversation was closed or opened again. The card that waits says who will hear about it, so the rules are asked once more. day: the one they go by, for a version.
     The letter about another time this person asked the same may depend on it, so those are asked about too."""
     person, versions = store.one("select person from answers where id=?", answer)["person"], set()
-    for r in store.rows("select r.* from repairs r join answers a on a.id=r.answer where (a.id=? or a.person=? and r.action_reason=?) and r.approval='waiting' and r.status in ('repaired', 'taken back')", answer, person, ONE_LETTER):
+    for r in store.rows("select r.* from repairs r where r.answer in (select id from answers where person=?) and (r.answer=? or r.action_reason=?) and r.approval='waiting' and r.status in ('repaired', 'taken back')", person, answer, ONE_LETTER):
         if (version := r["after_release"]) in releases:
             proof = json.loads(r["proof"])
             choice = who_hears(store, store.one("select * from answers where id=?", r["answer"]), r | {"proof": proof}, version, releases[version], day(version), bool(proof.get("lines_gone")), r["round"])
-            store.write("update repairs set action=?, action_reason=? where id=? and approval='waiting'", choice.action, choice.reason, r["id"])
+            if (choice.action, choice.reason) != (r["action"], r["action_reason"]):
+                store.write("update repairs set action=?, action_reason=? where id=? and approval='waiting'", choice.action, choice.reason, r["id"])
             versions.add(version)
     for version in versions:
         one_letter(store, person, version)
 
 
-ONE_LETTER = "This person asked the same more than once and got the same answer. They get one letter."
+ONE_LETTER = "This person asked the same more than once, and the same correction holds for each answer. They get one letter."
 
 
 def one_letter(store: Store, person: str, version: str) -> None:
-    """Whoever asked the same thing five times, and got the same answer five times, hears of it once, about the last time. Whoever got it once more after the letter had gone out hears of it again.
-    A visitor of our own page reads each correction under its answer, so there every one is shown."""
-    told, asked = {}, store.rows("""select r.id, r.answer, r.approval, a.question, coalesce(a.original_body, a.body) as body, a.answered, a.check_kind, case when d.collected='' then d.sent else d.collected end as gone
+    """Whoever asked the same thing five times, and got the same answer five times, hears of it once, about the last time. So does whoever got it in other words each time, if the correction is the same.
+    Whoever got it once more after the letter had gone out hears of it again. A visitor of our own page reads each correction under its answer, so there every one is shown."""
+    told, asked = [], store.rows("""select r.id, r.answer, r.approval, r.status, r.message, r.code, r.proof, a.question, coalesce(a.original_body, a.body) as body, a.answered, a.check_kind, case when d.unsent then null when d.collected='' then d.sent else d.collected end as gone
       from repairs r join answers a on a.id=r.answer left join deliveries d on d.repair=r.id where a.person=? and a.source='file' and r.after_release=? and r.action=? and r.status in ('repaired', 'taken back') and r.approval in ('waiting', 'approved')
       order by r.approval, a.answered desc, a.rowid desc""", person, version, TELL)  # fmt: skip
     for r in asked:  # what is approved comes first. told: up to which day the letter about each answer covers what they were told. One that nobody has collected yet goes out later than all of them
-        same, covers = twins.said(r), (r["gone"] or "9999")[:10] if r["approval"] == "approved" else "9999"
-        letters = told.setdefault(same, {})
-        if r["approval"] == "waiting" and r["answered"][:10] <= max((until for other, until in letters.items() if other != r["answer"]), default=""):  # a second letter about the same answer brings something new, or nobody would have written it
+        (question, answer), corrected, covers = twins.said(r), twins.words(now_says(r, r["answered"])), (r["gone"] or "9999")[:10] if r["approval"] == "approved" else "9999"
+        same = [until for other, q, a, c, until in told if other != r["answer"] and q == question and (a == answer or c == corrected != "")]  # a second letter about the same answer brings something new, or nobody would have written it
+        if r["approval"] == "waiting" and r["answered"][:10] <= max(same, default=""):
             store.write("update repairs set action=?, action_reason=? where id=? and approval='waiting'", QUIET, ONE_LETTER, r["id"])
-        letters[r["answer"]] = max(covers, letters.get(r["answer"], ""))
+        told.append((r["answer"], question, answer, corrected, covers))
 
 
 def _keep(store: Store, answer: dict, release: Release, row: dict, lines_gone: bool, round: int = 1, alike: str = "", same_as: int | None = None) -> dict:
@@ -565,6 +621,7 @@ def _keep(store: Store, answer: dict, release: Release, row: dict, lines_gone: b
     choice = who_hears(store, answer, row, version, release.published, release.today, lines_gone, round)
     if lines_gone:
         row["proof"]["lines_gone"] = True  # the rules may be asked again, and they name what happened
+    row["proof"]["after_letter"] = letter["id"] if (letter := _last_letter(store, answer, version)) else 0  # the one that this repair takes as read
     store.write(
         "insert into repairs(answer,before_release,after_release,method,status,code,message,reason,proof,steps,action,action_reason,at,round,alike,same_as) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) "
         "on conflict(answer,after_release,round) do update set method=excluded.method,status=excluded.status,code=excluded.code,message=excluded.message,reason=excluded.reason,proof=excluded.proof,steps=excluded.steps,action=excluded.action,action_reason=excluded.action_reason,at=excluded.at,alike=excluded.alike,same_as=excluded.same_as where approval='waiting'",
