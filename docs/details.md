@@ -2,7 +2,7 @@
 
 How each part works, why it works that way, where it stops, and which experiments failed. The numbers and their files are in [the benchmarks](benchmarks.md).
 
-[Weak points](#weak-points) · [The loop](#the-loop) · [Old answers](#old-answers-from-a-file) · [Pages](#reading-pages) · [The gate for pages](#the-gate-for-pages) · [The gate for code](#the-gate-for-code) · [No answer](#when-nothing-can-be-proven) · [Who is told](#who-is-told) · [Learning](#what-it-learns-from-the-desk) · [Future AGI](#future-agi) · [Private data](#private-data) · [TrajectDB](#trajectdb) · [Experiments](#experiments-including-the-ones-that-failed) · [Where everything is](#where-everything-is)
+[Weak points](#weak-points) · [The loop](#the-loop) · [The plan](#the-plan) · [Old answers](#old-answers-from-a-file) · [Pages](#reading-pages) · [The gate for pages](#the-gate-for-pages) · [The gate for code](#the-gate-for-code) · [No answer](#when-nothing-can-be-proven) · [Who is told](#who-is-told) · [Learning](#what-it-learns-from-the-desk) · [Future AGI](#future-agi) · [Private data](#private-data) · [TrajectDB](#trajectdb) · [Experiments](#experiments-including-the-ones-that-failed) · [Where everything is](#where-everything-is)
 
 Three words come up everywhere. The *desk* is the page where a person decides about each correction. The *ledger* is the SQLite file that keeps every answer, its check and everything that happened to it. A *gate* is plain code that refuses an answer and says why.
 
@@ -11,28 +11,44 @@ Three words come up everywhere. The *desk* is the page where a person decides ab
 1. **Long public answers.** Blind, on two services we had never tuned for, 42 of 100 forum answers were handled right and 45 were left open for a person. Of the 42 letters 3 said something untrue, and a reader found 20 misleading. [More](benchmarks.md#3-real-public-answers-the-weakest-result)
 2. **Rewriting code after a class was removed.** On a library that was held back until the end, 8 of 24 repairs were fit to send. Moved imports are the strong part. A person decides about every rewritten answer. [More](benchmarks.md#7-code-rewritten-by-the-agent)
 3. **False statements without a figure.** Plain code compares amounts, plans, days and conditions. "You are entitled to a refund" gets past it beside the line "Refunds are possible within 14 days", and only the second model or Future AGI's check can stop it. Against 78 false answers, most of them of this kind and written by an AI agent that had read the rules, the gate alone stops 38. [More](benchmarks.md#1-false-answers-about-pages)
-4. **English only.** Another language is noticed, and a person gets the answer or the question.
-5. **Nobody outside the team has used it on their own support answers yet.** All judgements in the benchmarks come from AI agents.
+4. **Answers that were wrong from the start.** Putright is built to find what a change has overtaken. Of 19 public answers that had been wrong on their own day it noticed 1, took 12 for right and left 6 open. [More](benchmarks.md#3-real-public-answers-the-weakest-result)
+5. **The page counts as true.** If somebody mistypes a figure on it, a new question gets that figure. For past answers the desk marks a figure that jumps. And if a page gains a line that contradicts an old answer while the old line still stands, the test takes the answer for right. We saw this on a made-up page.
+6. **A refused draft comes back in other words.** The gate tells the agent why it refused, and the second model does not see the refused draft. How often a false answer gets through that way, nobody has measured.
+7. **English only.** Another language is noticed, and a person gets the answer or the question.
+8. **Not built yet.** Nothing posts a letter into a helpdesk. All operators share one key, and the name they type is noted and not checked. No greeting or signature can be set for all letters, and the 30 days that decide who is told are fixed. The page for questions is no chat: each question stands alone. For code, the libraries and their releases are typed into [`libraries.py`](../src/putright/libraries.py).
+9. **Nobody outside the team has used it on their own support answers yet.** All judgements in the benchmarks come from AI agents.
 
 ## The loop
 
 1. **Every answer has a check that can be repeated.** For an answer from a page: these lines are on the page. For a past answer with code: these imports exist in this exact release, and the calls that can be read fit it. For a new answer with code: the whole code runs in a sealed container.
 2. **A page or a release changes, and every check runs again.** Where the lines are still there word for word, or the imports and calls still fit, no model is asked.
-3. **Repair.** If every missing name has one certain new home, the imports are replaced by lookup. The calls below are then compared with the new release. If it refuses one, the answer goes to the agent, also if that call never worked. The agent reads the new pages, or the source of the new release, and drafts an answer.
+3. **Repair.** If every missing name has one certain new home, the imports are replaced by lookup. The calls below are then compared with the new release. If it refuses one, the answer goes to the agent, also if that call never worked. The agent reads the new pages, or the source of the new release, and drafts an answer. For a page it first makes a plan, see [below](#the-plan).
 4. **A gate without a model decides.** It names its reasons, and the agent may try again.
-5. **A model from another maker reads what the gate let through.** For an answer from a page it can stop it. It is asked twice, and if it does not reply, a person gets the answer. For code it writes down what a good answer must do before any repair exists, and marks the repair afterwards. Its open points go back to the agent, twice at most. After that a "no" leaves the case to a person, and a smaller objection or a missing reply stands as a warning beside the repair.
+5. **A model from another maker reads what the gate let through.** For an answer from a page it can stop it. It is asked twice, and if it does not reply, a person gets the answer. For code it writes down what a good answer must do before any repair exists, and marks the repair afterwards. Its open points go back to the agent, twice at most. After that a "no" leaves the case to a person, and a smaller objection or a missing reply stands as a warning beside the repair. A new question about code is answered even if this model does not reply, once the code has run.
 6. **Future AGI's `groundedness` reads answers from pages as well,** if its keys are set. An objection goes back to the agent. If the agent cannot meet it, a person decides. No model in this chain can approve what the gate refused.
 7. **Rules decide who hears about it,** with a reason in one sentence. See [Who is told](#who-is-told).
 8. **A person decides.** They approve, decline with a reason, change the words, send it back with a note, or write the answer themselves. In the agent's letter they cannot change a number, a quoted line, the quoted old answer or tested code. In an answer of their own they can write anything. If the gate finds something in it that the page does not bear out, they are warned and can send it anyway.
 9. **The proof of a correction becomes its new check,** so the next change tests the correction too.
 
-An answer that is still true, only on other lines, closes itself and sends nothing. A person can undo that.
+An answer that is still true, only on other lines, closes itself and sends nothing. A person can undo that. Corrections that nobody is told about can be approved together, if nothing about them stands out.
+
+**Why does a correction wait for a person, and a new answer not?** Whoever asks a new question is waiting, and the bot you have answers alone today. A correction says that we were wrong once already, and it goes out in the name of the company.
 
 **Why a gate and two models?** They fail on different things. The gate gives the same verdict every time, names the wrong word and needs no network, and it is weak on sentences without a figure. The models are strong there, and one false answer in our test fooled the second model and `groundedness` alike. The gate had refused it.
 
+### The plan
+
+Before the agent writes about a page, it names one to four points that its answer has to settle, together with its first lookups. For each point the draft has to cite the line that settles it, or say that the pages leave it open.
+
+Plain code holds the draft against that list. It sends the draft back once if a point is missing, if a point asks for a number or a day and its line has none, or if a point is called open before the agent has seen the lines closest to it, which it then gets. After that the plan stops nothing, and the desk shows what is still wrong about a point. The agent can change its list when it finds something new, and the desk shows the change and the reason.
+
+If a part of a customer's question stays open, the letter says so in fixed words. It is a list to be held to, and not a plan of steps. We have not measured whether it makes the answers better.
+
+The agent that repairs code has no such list of its own. There the second model writes down beforehand what a good answer must do, as in step 5.
+
 ## Old answers from a file
 
-It reads a CSV, a JSON file, the full JSON export of Zendesk, GitHub issues, or the folder of a Slack channel. Other column names, separators and forms of dates work. We built the readers for Zendesk, GitHub and Slack from the public descriptions of their formats and tested them on files we wrote ourselves, never on a real export.
+It reads a CSV, a JSON file, the full JSON export of Zendesk, GitHub issues, or the folder of a Slack channel. Other column names, separators and forms of dates work. We built the readers for Zendesk, GitHub and Slack from the public descriptions of their formats and tested them on files we wrote ourselves, never on a real export. Zendesk leaves the tickets of its own AI agents out of that export, so the answers of that bot need a CSV or JSON file.
 
 Real answers mix a fact with advice, so each is read in two steps on the page of its own day.
 
@@ -43,7 +59,7 @@ Real answers mix a fact with advice, so each is read in two steps on the page of
 
 **Not settled** is a result of its own. The answer goes to a person, and it is read again as soon as a new version of the pages has a line close to it.
 
-The same answer to many people is read once, repaired once and shown once. One decision counts for all of them, and a letter to one of them names their own day.
+The same answer to many people, in the same words, is read once, repaired once and shown once. One decision counts for all of them, and a letter to one of them names their own day.
 
 ## Reading pages
 
@@ -52,12 +68,12 @@ A page is cut into statements: a group of sentences, a bullet with its heading, 
 `--look-every 6` reads the live pages every six hours. An outage must never look like a change:
 
 - A page that is down keeps its last copy, and letters name the day of that copy.
-- A page that comes back with less than half of its statements or amounts, or with less than a tenth of the old ones, waits for a person.
-- A PDF, a sign-in page or a page that only scripts can fill is refused with a sentence that says what to do.
+- A page that comes back with only half of its statements, with less than half of its amounts, or with less than a tenth of the old statements waits for a person.
+- A PDF, an error page, a sign-in page or a page that only scripts can fill is refused with a sentence that says what to do.
 
-**If two pages disagree,** the gate notices that another line gives a different amount for the same plan and the same thing. The agent gets one more look, in case that figure is about something else. If the two still disagree, nobody gets an answer until a person has seen both lines. The rule misses the same thing in other words, such as "allows 25 seats" beside "a workspace holds up to 40 seats". Now and then it holds back a true answer.
+**If two pages disagree,** the gate notices that another line gives a different amount for the same plan and the same thing. The agent gets one more look, in case that figure is about something else. If the two still disagree, nobody gets an answer until a person has seen both lines. The rule misses the same thing in other words, such as "allows 25 seats" beside "a workspace holds up to 40 seats". Now and then it holds back a true answer. And it can only see pages that it was given: on 24 December 2026 Docker's documentation gave a free account 200 pulls per 6 hours and its [pricing page](https://www.docker.com/pricing/) 100 an hour, and our recorded run reads the documentation alone.
 
-**A new service** is set up with `uv run putright new`. It reads the live pages, and a model proposes the names of the plans and what the limits count. Whatever is not on the pages is thrown away, and a person reads the rest in `service.json`. Nothing in the code belongs to one company.
+**A new service** is set up with `uv run putright new`. It reads the live pages, and a model proposes the names of the plans and what the limits count. Names that are not on the pages are thrown away. Other words that the model proposes for the same thing are kept, so a person has to read them once in `service.json`. Nothing in the code belongs to one company.
 
 ## The gate for pages
 
@@ -105,7 +121,7 @@ What would have happened if each of these releases had come out with Putright in
 
 This assumes that every repair passes, so the real numbers would be lower. We think few letters are right: a thread that was closed two years ago does not need a new message. People in the public history are never contacted. `scripts/size_contacts.py` repeats the count, from the files [`replay-0.10.1.json`](../evidence/replay-0.10.1.json), [`replay-0.11.0.json`](../evidence/replay-0.11.0.json), [`ragas-0.2.0.json`](../evidence/ragas-0.2.0.json) and the others of that kind.
 
-**Putright sends nothing by itself.** A bot takes along what was approved (`GET /api/corrections`) and asks once more just before sending (`POST /api/sent`), so a letter that was overtaken in the meantime, or that already went out through the helpdesk, stays unsent.
+**Putright sends nothing by itself.** A bot takes along what was approved (`GET /api/corrections`) and asks once more just before sending (`POST /api/sent`), so a letter that was overtaken in the meantime, or that somebody else has claimed, stays unsent. The desk also gives the letters as a CSV file. Downloading it claims nothing, so whoever sends from that file while a bot is connected has to call the second address too.
 
 ## What it learns from the desk
 
@@ -122,17 +138,21 @@ With both keys set, every run goes to the project `putright` in the dashboard. W
 - **Before an answer from a page leaves,** `groundedness` reads it with the same lines our second model gets. A score below 0.7 sends it back to the agent with the reason. If the cloud gives no verdict within 20 seconds, the desk says that Future AGI had no part in this answer, and the answer is not held up. An objection to an earlier try stands until there is a new verdict.
 - **After a repair** its scores stand on the desk and in the trace, each under the name of who judged it. They are never added up. `rightly_taken_back` holds an answer that was withdrawn against the page of today.
 - **In the dashboard** `scripts/future_agi_setup.py` makes two evaluations and a task that runs them on new traces: `groundedness`, and our own check in plain code that compares every amount with its unit, period and plan.
-- **Limits.** The free plan keeps traces for 14 days and allows 300 evaluations an hour.
+- **Limits.** The free plan keeps traces for 14 days and allows 300 evaluations an hour. `scripts/send_again.py` sends a recorded run once more, marked as a copy.
 
 Code repairs do not go through `groundedness`, because no line of a page says whether code is right.
+
+**What we use, and what not.** The kit is `agent-learning-kit`, because the older `ai-evaluation` was retired on 12 December 2026. It is an optional install, and the tests that need it are skipped without it. We chose Pydantic AI for the agent and have not compared it with Future AGI's Omega.
 
 Two things that cost us time. A task takes the filter in the form the dashboard saves; with the documented `span_attributes_filters` ours failed without a reason. And scores that we sent along with a span stood under "Events", not under "Evals".
 
 ## Private data
 
-Before a question or an answer goes to a model, to Future AGI or into a trace, e-mail addresses, phone numbers, card and account numbers, order numbers and keys are replaced by words such as [email]. The letter to the person holds the real value again.
+Before a question or an answer goes to a model, to Future AGI or into a trace, e-mail addresses, phone numbers, card and account numbers, order numbers of five digits or more, and keys are replaced by words such as [email]. The letter to the person holds the real value again.
 
 **Names, streets and illnesses are not hidden.** The mask knows the form of a value and not its meaning.
+
+Set `PUTRIGHT_KEEP_DAYS=90` and Putright deletes answers that are closed and older than 90 days, with their corrections, letters, questions and agent runs on this computer. Without it, answers are kept for ever.
 
 `uv run putright forget PERSON` deletes everything about one person from the ledger, also what the desk said about them, and names what it cannot reach: your own file, your bot, and what model providers and dashboards hold of earlier runs. The server has to be stopped first.
 
@@ -158,12 +178,13 @@ The benchmarks hold the full numbers. These are the questions whose answer chang
 | Is a new import enough? | **Not always.** For 4 of 6 answers on Ragas the new import only moved the error one line down. Calls are compared since | [calls-compared](../evidence/calls-compared.json) |
 | Did we count that right? | **Not at first.** We had counted calls to functions that take any argument as fitting, although nothing can be compared there. They count as "could not be asked" now: 335 of 1,567 | the same |
 | Does it give up too soon on code? | **Yes.** On Ragas it gave up on 29 of 53. For 28 of them AI readers found a way in the source. Nobody ran those | [repairs-ragas](../evidence/repairs-ragas-0.2.0.json) |
-| Can the second model judge code? | **Not alone.** Shown 16 repairs beside somebody else's question, it refused 14. But it had said "yes" to 6 of the 7 unfit repairs on Ragas. It answers eight closed questions since, and that has not been measured on new repairs | [second-model-check](../evidence/second-model-check.json), [repairs-ragas](../evidence/repairs-ragas-0.2.0.json) |
-| Does the agent beat its own model on code? | 12 of 13 passed the gate, against 10 of 13 for the same model with one try and no tools. **Too few to call it a lead**, and 7 of the 13 share a thread with an answer we had used while building | [repairs-0.13.0](../evidence/repairs-0.13.0-locked.json) |
+| Can the second model judge code? | **Not alone.** Shown 16 repairs from our own building phase beside somebody else's question, it refused 14. But it had said "yes" to 6 of the 7 unfit repairs on Ragas. It answers eight closed questions since, and that has not been measured on new repairs | [second-model-check](../evidence/second-model-check.json), [repairs-ragas](../evidence/repairs-ragas-0.2.0.json) |
+| Does the agent beat its own model on code? | 12 of 13 passed the gate, against 10 of 13 for the same model with one try and no tools. **Too few to call it a lead**, and 9 of the 13 are not independent of the answers we had used while building | [repairs-0.13.0](../evidence/repairs-0.13.0-locked.json) |
 | Is going on from a recorded step better than starting over? | **No difference worth claiming.** 8 of 9 against 9 of 9. We keep it because it survives a dropped connection | [branching](../evidence/branching.json) |
 | Can Future AGI's `faithfulness` do the gate's job? | **Not settled.** Our first comparison is withdrawn: the kit had run without its language model and only compared words. In that mode it let 15 of 36 false answers pass | [future-agi-scores](../evidence/future-agi-scores.json) |
 | Do evaluations of finished work find anything? | **Yes.** `contains_any` from Future AGI's kit showed that 2 of 14 letters did not say what was not checked | the same |
-| Do traces show what the desk does not? | **Yes.** On 3 of 3 code repairs the second model gave no opinion, because it spent its whole reply on thinking. Its thinking is limited since | [traces](../evidence/traces-no-opinion.json) |
+| Do traces show what the desk does not? | **Yes.** On 3 of 3 code repairs the second model gave no opinion, because it spent its whole reply on thinking. We saw it in the file that Future AGI's tracer writes on our computer. Since then its thinking is limited, and it gets a second try with more room ([`_ask` in review.py](../src/putright/review.py)). We kept no traces from after the change | [traces](../evidence/traces-no-opinion.json) |
+| Do real support bots give answers that a page overtakes? | **Yes, and we cannot say how often.** Of 56 answers by three public bots about a price, limit or default, 2 are outdated now, too few for a rate and from three services only. One change that we knew of had left 16 outdated threads behind | [real-bot-answers](../evidence/real-bot-answers.json) |
 | A rule against false claims that something "is gone"? | **Dropped.** Nearly all of its alarms were wrong | none kept |
 | An AI scanner for risky code in the gate? | **Dropped.** It took `asyncio.run` for a shell command and `"".join` for a file path. We saw no true finding | none kept |
 | What do hostile testers find? | Faults every time, also in the mending of earlier faults. The last and harshest round is public, with 89 faults and what each would cost to fix | [the review](judge-review.md) |
@@ -179,7 +200,7 @@ Commit numbers from before 24 December, such as `1a56e3d`, come from our local h
 |---|---|
 | [`engine.py`](../src/putright/engine.py), [`work.py`](../src/putright/work.py) | The loop, and what runs in the background |
 | [`questions.py`](../src/putright/questions.py), [`by_person.py`](../src/putright/by_person.py) | A visitor's question, and what a person at the desk writes |
-| [`fact_gate.py`](../src/putright/fact_gate.py) | The gate for answers from pages. No model |
+| [`fact_gate.py`](../src/putright/fact_gate.py), [`plan.py`](../src/putright/plan.py) | The gate for answers from pages, and the points a draft has to settle. No model |
 | [`facts.py`](../src/putright/facts.py), [`repair.py`](../src/putright/repair.py) | The two agents, for pages and for code |
 | [`proof.py`](../src/putright/proof.py), [`calls.py`](../src/putright/calls.py), [`claims.py`](../src/putright/claims.py), [`harm.py`](../src/putright/harm.py), [`wording.py`](../src/putright/wording.py) | The gate for code and for the words around it. No model |
 | [`moves.py`](../src/putright/moves.py), [`rewrite.py`](../src/putright/rewrite.py) | Repair by lookup. No model |
@@ -194,7 +215,8 @@ Commit numbers from before 24 December, such as `1a56e3d`, come from our local h
 | [`outbox.py`](../src/putright/outbox.py), [`routes_bot.py`](../src/putright/routes_bot.py), [`webhook.py`](../src/putright/webhook.py) | Approved corrections out, the addresses for a bot, and a call when somebody should look at the desk |
 | [`lab.py`](../src/putright/lab.py), [`rehearse.py`](../src/putright/rehearse.py) | The sealed container, and a second run with a real model's replies fetched outside it |
 | [`replay.py`](../src/putright/replay.py) | Moves a whole history from one release to the next and counts what breaks |
-| [`store.py`](../src/putright/store.py), [`forget.py`](../src/putright/forget.py) | The ledger, and deleting one person from it |
+| [`store.py`](../src/putright/store.py), [`forget.py`](../src/putright/forget.py), [`keep.py`](../src/putright/keep.py) | The ledger, deleting one person from it, and deleting what is too old |
+| [`cli.py`](../src/putright/cli.py), [`settings.py`](../src/putright/settings.py), [`pace.py`](../src/putright/pace.py) | The commands, the model provider, and keeping to its limits |
 | [`tracing.py`](../src/putright/tracing.py), [`runs.py`](../src/putright/runs.py), [`version.py`](../src/putright/version.py) | The traces, TrajectDB, and which rules made a trace |
 | [`web.py`](../src/putright/web.py), [`routes_visitor.py`](../src/putright/routes_visitor.py), [`routes_desk.py`](../src/putright/routes_desk.py), [`pages/`](../src/putright/pages/) | The website: plain HTML, CSS and JavaScript |
 | [`story.py`](../src/putright/story.py), [`site.py`](../src/putright/site.py), [`plain.py`](../src/putright/plain.py) | The recorded run, as plain files |

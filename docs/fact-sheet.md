@@ -11,18 +11,19 @@ It is a prototype. Team Crashout built it with AI agents for Future AGI Hacks 20
 ## What it is not
 
 - **It does not send anything.** Your bot or your helpdesk collects the approved letters and sends them.
-- **It does not decide alone.** Only an answer that is still true, on other lines of the page, closes by itself. That sends nothing, and a person can undo it.
+- **It corrects nothing alone.** A person approves every correction. An old answer that is still true, on other lines of the page, closes by itself, sends nothing and can be opened again. Only a new question is answered without a person, if every check passes.
 - **It does not know what is true.** It compares an answer with your published page or with an installed release. If the page is wrong, so is the correction.
 - **It is not in use anywhere.** No support team has tried it on its own answers.
-- **It is not open source.** Judges may run it, and anybody may read it. [Licence](../LICENSE)
+- **It is not open source.** The organisers, mentors and judges of the event may run it, and anybody may read it. [Licence](../LICENSE)
 
 ## What is made up, and what is real
 
 | Made up, by AI agents | Real |
 |---|---|
-| The 24 customers and old answers of the recorded run, and the 20 for Cloudflare Workers | The pages of Docker and Cloudflare, copied from their public history |
+| The 24 customers and old answers of the recorded run, with the note whether a conversation is still open, and the 20 for Cloudflare Workers | The pages of Docker and Cloudflare, copied from their public history |
 | All attacks on the checks, and all test questions | 1,976 answers that one support bot gave on GitHub about LlamaIndex, LangChain and Ragas |
 | The approvals in the recorded run. A script clicked, by a rule that stands in it | 280 public answers about prices and limits, by staff, other users and bots |
+| | The answers of three public support bots about prices, limits and defaults: Railway, Dify and Langfuse |
 
 The recorded run on the website is a set of plain files with no model behind it. The pages with Docker's hourly limits are real too, but Docker [never applied those limits](https://www.docker.com/blog/revisiting-docker-hub-policies-prioritizing-developer-experience/).
 
@@ -34,13 +35,14 @@ The recorded run on the website is a set of plain files with no model behind it.
 
 | Claim | Number | File in `evidence/` | Repeat it |
 |---|---|---|---|
+| A real support bot's answers went out of date when a page changed | Railway's bot named $1 of free usage a month in at least 16 threads. The price page says $5 since 2 December 2026, and on 25 December none was corrected. It is an example and no rate: in a count by a fixed rule, 2 out of 56 bot answers were outdated | `real-bot-answers.json` | open the links in the file |
 | One release of LangChain broke many of the bot's answers | 462 of 598, given to 315 people. Another 131 of 598 had failed before | `langchain-1.0.0.json`, `langchain-went-back.json` | A |
 | So did the releases of LlamaIndex | 271 of 1,179, given to 174 people | `went-back.json` | A, with other versions and files |
 | Few of them would lead to a letter | 75 of 733 | `replay-*.json`, `langchain-1.0.0.json` | B, once for each release |
-| Public answers about prices go out of date too | Today's page contradicts 112 of 280. Of these 68 were right on their day, and 48 of 112 are borderline | `public-answers.json`, `real-answers*.json` | needs the texts |
+| Public answers about prices go out of date too | Today's page contradicts 112 of 280. Of these 68 were right on their day, none of them from a bot, and 48 of 112 are borderline | `public-answers.json`, `real-answers*.json` | needs the texts |
 | The checks stop false answers about pages | First run on 60 fresh answers: 36 of 36 false ones stopped, 17 of 24 true ones passed at the first try | `chain-attacks.json` | C |
 | Future AGI's `groundedness` is as good as our second model | 35 of 36 false ones stopped and 24 of 24 true ones passed, on these 60 | `cloud-evals.json` | D |
-| It works on a service it was not tuned for | Cloudflare Workers, first run: 14 of 16 questions right, 26 of 28 outcomes as written down before | `pages-cloudflare-workers-first.json` | E |
+| It works on a service it was not tuned for | Cloudflare Workers, first run: 14 of 16 questions ended right, 12 answered and 2 rightly not answered. 26 of 28 outcomes as written down before, where 9 had allowed two | `pages-cloudflare-workers-first.json` | E |
 | Moved imports are repaired without a model | 203 of 249, held back. No answer was run | `lookup-held-to-calls.json` | F, imports only |
 | The check of library calls is right | 90 of 97 refused calls fail as named. Of 726 accepted ones 1 raises an error about the call. With stand-in values, 582 of them raise an error of some kind | `calls-control.json` | needs the texts |
 | Bad code is refused | 95 of 103, 7 of 103 let through with a warning, 1 of 103 without. 32 of 37 good repairs passed. Seen | `gate-attacks-after-review.json` | G |
@@ -84,6 +86,7 @@ Numbers with "out of" are not in the table that the first command reads. Open th
 - **Of the 42 letters from that run** 3 said something untrue. A reader, also an AI agent, found 20 misleading and would have sent 13 unchanged. `real-answers-messages.json`
 - **Code rewritten by the agent.** On Ragas, held back until the end, 8 out of 24 repairs were fit to send, and 17 of 24 messages held an untrue sentence. It gave up on 29 more, 28 of them without need. `repairs-ragas-0.2.0.json`
 - **False sentences without a figure.** Against answers written by an AI agent that had read the rules, plain code alone stops 38 of 78 and lets 24 of 33 true ones pass. The two models have to stop the rest. Seen. `versions.json`
+- **Answers that were wrong from the start.** Of 19 such public answers it noticed 1, took 12 for right and left 6 open. `real-answers-github-actions.json` and the three others of that kind
 - **A page that contradicts itself later.** If a new line contradicts an old answer while its old line still stands on the page, the re-test takes the answer for right. We saw this on a made-up page.
 - **Private data.** E-mail addresses, phone numbers, account numbers and keys are hidden before anything leaves the computer. Names, streets and illnesses are not.
 
@@ -93,6 +96,7 @@ The mistakes of 23 December led to new rules. We have not measured whether they 
 
 [`summary.json`](../evidence/summary.json) names the commands for most of these, under `not_measured`.
 
+- Putright on real answers of the support bots of Railway and Dify
 - The three blind sets in [`data/blind/`](../data/blind/README.md)
 - Putright beside one plain request to the same model
 - Whether earlier decisions of the desk improve the next draft

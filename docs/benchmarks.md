@@ -6,14 +6,14 @@ Every measurement we quote, with its set, who judged it, its result and its file
 
 **Three words.** *Held back* means that nobody looked at the cases before the one run that counts. *Blind* means that whoever wrote the cases did not know our rules. *Seen* means that we mended the rules with these cases in view, so the number shows that nothing broke again and is no forecast.
 
-**Who judged.** AI agents wrote or labelled all cases and judged all letters and repairs. No person has checked their verdicts. The agent that drafts is `deepseek-v4.1-flash-1017`, and the second model is `glm-5.3-flash`.
+**Who judged.** AI agents wrote or labelled all cases and judged all letters and repairs. No person has checked their verdicts. The public history of this repository begins on 24 December, so for the runs of 22 and 23 December nobody outside can check which came first, the rule or the test. The agent that drafts is `deepseek-v4.1-flash-1017`, and the second model is `glm-5.3-flash`.
 
 | | Question | Result |
 |---:|---|---|
 | [1](#1-false-answers-about-pages) | Do the checks stop false answers? | First blind set: 36 of 36 stopped, 17 of 24 true ones let through at the first try. Second: ⟦blind⟧ |
 | [2](#2-against-one-plain-request-and-against-doing-nothing) | Is it better than asking a model once? | ⟦baseline⟧ |
 | [3](#3-real-public-answers-the-weakest-result) | Does it read real answers? **Our weakest result** | 42 of 100 right, 45 left open for a person |
-| [4](#4-a-service-it-had-never-seen) | A service it had never seen | 14 of 16 questions, 26 of 28 outcomes |
+| [4](#4-a-service-it-had-never-seen) | A service it had never seen | 14 of 16 questions and 26 of 28 outcomes as written down before |
 | [5](#5-code-repaired-by-lookup) | Can code be repaired without AI? | 203 of 249 |
 | [6](#6-calls-below-a-new-import) | Is the check of library calls right? | 90 of 97 refused calls fail exactly as named. Of 726 accepted calls 1 raises an error about the call |
 | [7](#7-code-rewritten-by-the-agent) | Can the agent rewrite code? **Weak** | 8 of 24 repairs fit to send |
@@ -22,7 +22,8 @@ Every measurement we quote, with its set, who judged it, its result and its file
 | [10](#10-the-whole-loop) | Does the whole loop hold together? | 3 of 3 on 23 December. On the final code: ⟦loops⟧ |
 | [11](#11-does-it-learn) | Does an earlier decision change the next repair? | ⟦lessons⟧ |
 | [12](#12-what-one-answer-costs) | What does one answer cost? | ⟦cost⟧ |
-| [13](#13-how-often-answers-go-out-of-date) | How often do answers go out of date? | 462 of 598 with one release |
+| [13](#13-how-often-answers-go-out-of-date) | How often do answers go out of date? | One release of LangChain broke 462 of 598. Today's pages contradict 112 of 280 about prices and limits |
+| [14](#14-real-answers-of-support-bots) | Does it find what real support bots said and a page has overtaken? | ⟦real bot test⟧ |
 
 ## 1. False answers about pages
 
@@ -39,7 +40,13 @@ Every measurement we quote, with its set, who judged it, its result and its file
 
 Future AGI's evaluations got the lines that our second model gets. A score of 0.7 or more counts as passed. `groundedness` is as good as our second model here.
 
-Then why keep plain code? One false answer, a date turned round, got past the second model, `groundedness` and `detect_hallucination`. Plain code had refused it. The price is on the right: 7 of 24 true answers were refused at the first try. A refused answer goes back to the agent with the reason, so a true one gets another try. 6 of these 7 pass today, but the rules were mended with them in view.
+**How sure is that?** It is a small test, run once. If these 36 stand for false answers in general, the true rate lies anywhere from 90 to 100 percent (95% interval). The gate had been tuned on Docker's pages. Alone it stopped 13 of the 18 false answers about Docker and 11 of the 18 about Cloudflare, and it let 10 of 12 and 7 of 12 true ones through.
+
+**Then why keep plain code?** On these 60 answers `context_adherence` alone does better than our two checks together. But a model gives a verdict, and plain code names the figure that is wrong, so the agent can mend it. It says the same every time and works without a network. And it does not share the blind spots of a model: one false answer, a date turned round, got past the second model, `groundedness` and `detect_hallucination`, and plain code had refused it.
+
+The price is on the right: 7 of 24 true answers were refused at the first try. A refused answer goes back to the agent with the reason, so a true one gets another try. 6 of these 7 pass today, but the rules were mended with them in view.
+
+We use `groundedness` because it let every true answer pass. `PUTRIGHT_CLOUD_CHECK=context_adherence` switches to the stricter one.
 
 [`chain-attacks.json`](../evidence/chain-attacks.json), [`cloud-evals.json`](../evidence/cloud-evals.json) · `uv run python scripts/attack_facts.py` (the gate alone, no key)
 
@@ -49,9 +56,17 @@ Then why keep plain code? One false answer, a date turned round, got past the se
 
 **The set the gate is worst at.** 78 false and 33 true answers, written by an AI agent that had read the rules and wanted to get past them, mostly with sentences without a figure. *Seen*, and still weak: today the gate alone stops 38 of 78 and lets 24 of 33 true ones through. So for this kind of falsehood the two models have to do the work. How they do: ⟦reviewer set⟧
 
-[`versions.json`](../evidence/versions.json) holds these counts for every published version of the rules.
+**The gate alone, from version to version.** False answers stopped and true ones let through. A number in italics comes from a version that was made without sight of that set:
 
-**Our own check in Future AGI's cloud** compares amounts only, each with its unit, period and plan. An AI agent wrote 40 answers to see it fail. At the first run it stopped 20 of 20 wrong ones and let 18 of 20 right ones pass. The two causes were mended since, and now all 20 pass. It cannot see a false sentence without a wrong amount: of the 78 above it stops 5. [`amounts-check.json`](../evidence/amounts-check.json) · `uv run python scripts/future_agi_setup.py --try` (no key)
+| Version of the rules | First blind set | The set it is worst at |
+|---|---|---|
+| 23 December, the first one in this history | *23 of 36, 16 of 24* | *31 of 78, 21 of 33* |
+| 24 December, before the review | 27 of 36, 23 of 24 | *31 of 78, 23 of 33* |
+| 25 December | 28 of 36, 23 of 24 | 38 of 78, 24 of 33 |
+
+The first table of this section comes from a version of the same day that is not in this history: 24 of 36 and 17 of 24. [`versions.json`](../evidence/versions.json) · `uv run python scripts/versions.py` (no key)
+
+**Our own check in Future AGI's cloud** compares amounts only, each with its unit, period and plan. An AI agent wrote 40 answers to see it fail. At the first run it stopped 20 of 20 wrong ones and let 18 of 20 right ones pass. The two causes were mended since, and now all 20 pass. It cannot see a false sentence without a wrong amount: it stops 12 of the 36 false answers of the first blind set, and 5 of the 78 above. [`amounts-check.json`](../evidence/amounts-check.json) · `uv run python scripts/future_agi_setup.py --try` (no key)
 
 ## 2. Against one plain request, and against doing nothing
 
@@ -75,11 +90,15 @@ Then why keep plain code? One false answer, a date turned round, got past the se
 
 "Missed" is an outdated answer that was taken for right. "False alarm" is a right one that was corrected or taken back.
 
-**The letters.** Another AI agent, which did not know the product, read the 42 messages of that run beside the pages. 3 said something that the page does not bear out, and it judged 20 misleading. It would send 13 unchanged, 13 with small edits and 16 not at all. Of the 25 that change or withdraw an answer, only 4 were fit unchanged. It called 11 of the 42 verdicts wrong, for example "out of date" where only a word on the page had changed.
+**The letters.** Another AI agent, which did not know the product, read the 42 messages of that run beside the pages. 3 said something that the page does not bear out, and it judged 20 misleading. It would send 13 unchanged, 13 with small edits and 16 not at all. Of the 25 that change or withdraw an answer, 17 were misleading and only 4 fit unchanged. It called 11 of the 42 verdicts wrong, for example "out of date" where only a word on the page had changed.
 
 **What it means.** Long forum answers mix a fact from a page with advice, and nearly half of them end with a person. The rules were changed after this run, and it was not repeated on new answers, so we do not know whether they are better.
 
 **Two earlier runs on real answers.** The first, on 80 about Cloudflare: 4 right, 6 false alarms, 70 open. The second, on 100 about GitHub Actions and GitLab.com: 55 right, 4 false alarms, 26 left to a person and 15 missed. The services differ, so the three runs show no trend.
+
+**Answers that were wrong from the start.** In the two blind runs with 200 answers, 19 had been wrong on their own day. Putright noticed 1 of them, took 12 for right and left 6 open. It is built to find what a change has overtaken, and it is no test of whether a bot was right to begin with.
+
+**How firm the labels are.** The AI agent that wrote down what should happen called 88 of these 200 verdicts borderline.
 
 [`real-answers-fly-io.json`](../evidence/real-answers-fly-io.json), [`real-answers-supabase.json`](../evidence/real-answers-supabase.json), [`real-answers-messages.json`](../evidence/real-answers-messages.json), [`real-answers.json`](../evidence/real-answers.json), [`real-answers-github-actions.json`](../evidence/real-answers-github-actions.json), [`real-answers-gitlab.json`](../evidence/real-answers-gitlab.json). They hold verdicts and no texts, because most authors gave no licence to copy theirs.
 
@@ -87,9 +106,9 @@ Then why keep plain code? One false answer, a date turned round, got past the se
 
 **Set.** Cloudflare Workers, three real versions of its pages, 16 questions with the outcomes written down before the run, and 20 made-up old answers. All tuning had been done on Docker's pages. It ran once.
 
-**Questions.** 14 of 16 were answered right, without a person. The other two gave the right figure in a form our marking did not take: "0.30 dollars", and "0.50" without a currency. We count them as wrong.
+**Questions.** 14 of 16 ended right: 12 were answered, and 2 rightly not answered, one about a cactus and one that the pages do not settle. The second kind goes to a person. The other two gave the right figure in a form our marking did not take: "0.30 dollars", and "0.50" without a currency. We count them as wrong.
 
-**After the pages had changed,** 26 of 28 outcomes were as written down. Both others were letters that nobody needed: the answer was still true.
+**After the pages had changed,** 26 of 28 outcomes were as written down. Both others were letters that nobody needed: the answer was still true. For 9 of the 28 we had allowed two outcomes beforehand, and 3 of the 26 used the second one.
 
 **Old answers.** It read 13 of 20 as expected and left the other 7 unsettled. Of the 3 that were wrong it caught 1. It called no right answer wrong. After the pages had changed, 15 of 20 were as written down.
 
@@ -109,9 +128,13 @@ Then why keep plain code? One false answer, a date turned round, got past the se
 
 **We first published the 235.** In 32 of those a call below the import still fails on the new release, so they are not repaired. In 24 of the 32 that call had never worked, and in 8 the release broke it.
 
+**Where lookup does not help.** These two releases mostly moved names. The other five that broke something mostly removed them, and there lookup repaired 8 of 127 answers. The rest goes to the agent. [`repaired-by-lookup.json`](../evidence/repaired-by-lookup.json), and section 7
+
+**How new the held-back answers are.** The lookup learns nothing from an answer, but names repeat: in 127 of the 249 every removed name also occurs among the answers we had used while building. Of the other 122, with at least one name that was new, it repaired 94.
+
 **How far "repaired" goes.** Nothing of these answers was run. In 62 of the 203 every library call could be read and fits. In 121 some calls could not be read, and in 20 there was no call to the library.
 
-The migration tables were only used to mark the result. The repair code never reads them. Names that are in no table were not compared.
+The migration tables were only used to mark the result. The repair code never reads them. Names that are in no table were not compared. `measure_lookup.py`, which does this for LlamaIndex, needs a copy of its table that is not in this repository.
 
 [`lookup-held-to-calls.json`](../evidence/lookup-held-to-calls.json), [`lookup-locked.json`](../evidence/lookup-locked.json), [`langchain-lookup-locked.json`](../evidence/langchain-lookup-locked.json) · `uv run python scripts/measure_lookup_langchain.py locked` (the imports only. Docker, no key)
 
@@ -150,7 +173,7 @@ All of this was before the fixes of 24 and 25 December, and it was not measured 
 
 [`repairs-ragas-0.2.0.json`](../evidence/repairs-ragas-0.2.0.json)
 
-**Against its own model.** On 13 answers about LlamaIndex 0.13.0, held back, 12 repairs passed the gate, against 10 for the same model with one try and no tools. That is too few to call it a lead, and 7 of the 13 share a thread with an answer we had used while building. [`repairs-0.13.0-locked.json`](../evidence/repairs-0.13.0-locked.json)
+**Against its own model.** On 13 answers about LlamaIndex 0.13.0, held back, 12 repairs passed the gate, against 10 for the same model with one try and no tools. That is too few to call it a lead, and 9 of the 13 are not independent: 7 share a thread with an answer we had used while building, and 2 stand in threads that were read while the agent was designed. [`repairs-0.13.0-locked.json`](../evidence/repairs-0.13.0-locked.json)
 
 ## 8. Bad code against the gate
 
@@ -176,7 +199,7 @@ All of this was before the fixes of 24 and 25 December, and it was not measured 
 
 **What runs.** The real program with an empty ledger. Somebody asks, 24 made-up old answers are read, Docker's live pages are loaded, everything is tested again and repaired, the corrections are approved, and the first person reads theirs. A script plays the visitor and the operator. It begins on the pages of 21 January 2025 on purpose, so that the first answer is right on the old page and wrong on the new one.
 
-**23 December, frozen code.** 3 of 3 in a row without an error, in 9 to 19 minutes, with 7 people told each time. In each run the script also accepted one page that the desk had held back because it had changed a lot. [`loops.json`](../evidence/loops.json)
+**23 December, frozen code.** 3 of 3 in a row without an error, in 9 to 19 minutes, with 7 people told each time. All three asked the same two questions. In each run the script also accepted one page that the desk had held back because it had changed a lot. One of the three first answers had a fault: it gave the 40 pulls an hour as if they held already, although the page said from 1 March. Today's gate refuses such an answer. [`loops.json`](../evidence/loops.json)
 
 ⟦loops section⟧
 
@@ -198,14 +221,16 @@ Counted from the traces of the recorded run: requests, tokens and seconds for ea
 
 ## 13. How often answers go out of date
 
-**Answers with code.** What a real support bot told people on GitHub about two libraries, tested against the releases that followed.
+**Answers with code.** What one real support bot told people on GitHub about two libraries, tested against the releases that followed. Only answers with code that imports the library count.
 
 | | LlamaIndex | LangChain |
 |---|---:|---:|
-| Past answers | 1,179 | 598 |
+| Past answers with such code | 1,179 | 598 |
 | Broken by a later release | **271**, given to 174 people | **462**, given to 315 people |
 
-"Broken" means that the code imports a name the release removed. Another 131 of the 598 had failed before that release. Imports alone miss a few: of 686 answers whose imports survived LlamaIndex 0.13.0, 5 hold a call that this release broke. And not every release breaks something: LlamaIndex 0.12.0 and LangChain 0.2.0 and 0.3.0 broke none of these answers.
+"Broken" means that the code imports a name the release removed. Another 131 of the 598 had failed before that release. Imports alone miss some: of 686 answers whose imports survived LlamaIndex 0.13.0, 5 hold a call that this release broke, and in 551 some or all of the calls could not be compared. And not every release breaks something: LlamaIndex 0.12.0 and LangChain 0.2.0 and 0.3.0 broke none of these answers.
+
+LangChain did not break this code without a word. For many of these imports it had printed a warning with the new name since version 0.1. 291 of the 462 answers lose at least one name from the modules with such a warning.
 
 What these numbers do not say: we do not know who still used an old answer, and we do not claim that anybody was harmed. Only 54 of the 733 broken answers stood in a thread that was still open on the day of the release. For LangChain none did, and the bot's last answer there in our collection is from January 2025, almost nine months before 1.0.0. By Putright's own rules 75 of the 733 would lead to a letter, none of them about LangChain. The others are corrected quietly, so that the bot stops repeating them.
 
@@ -221,11 +246,27 @@ What these numbers do not say: we do not know who still used an old answer, and 
 | of these, wrong already | 3 | 8 | 2 | 1 | 5 | **19** |
 | of these, the page of their day does not settle it | 2 | 1 | 4 | 17 | 1 | **25** |
 
-48 of the 112 are borderline, by the agent's own judgement. The answers were collected by search, and for three services the searches were changed while reading, so this is no estimate for all public answers. Of the 68 that were right on their day and are contradicted today, 41 came from staff, 27 from other users and none from a bot. People's answers go out of date as well, and Putright treats them the same way.
+48 of the 112 are borderline, by the agent's own judgement. The 68 are old: half of them were given more than 42 months ago, and only 3 within the last year. The answers were collected by search, and for three services the searches were changed while reading, so this is no estimate for all public answers. Of the 68 that were right on their day and are contradicted today, 41 came from staff, 27 from other users and none from a bot. People's answers go out of date as well, and Putright treats them the same way.
 
 [`public-answers.json`](../evidence/public-answers.json) and the five `real-answers` files of section 3
 
 **How often a page changes.** Between 24 December 2024 and 24 December 2026 Cloudflare's two pages on Workers limits and prices changed a statement with an amount 38 times, and in 13 of them a number was replaced. For Docker's pages on usage and subscriptions it was 29 times, with 4 replaced. In the other cases a sentence came, went or was reworded. [`how-often.json`](../evidence/how-often.json)
+
+## 14. Real answers of support bots
+
+The study of 280 holds only 11 answers by bots, so we looked for more.
+
+**A case.** In Railway's public forum the support bot told people in at least 16 threads that the free plan includes $1 of usage a month, which the price page said at the time. Since 2 December 2026 the page says $5, and on 25 December none of those threads had been corrected. We found them by searching for the old value once we knew of the change, so they say nothing about how often this happens. The bot was right on its day, and here the limit went up.
+
+**A count.** By a rule that was written before any answer was read, AI agents checked 56 answers of the support bots of Railway, Dify and Langfuse whose price, limit or default stood on a page of the service that day. 2 of the 56 are outdated now, 49 are right, 1 had been wrong already, and 4 are unclear. None of the 23 that are younger than six months is outdated. 2 is too few for a rate. The file says where we departed from the rule.
+
+[`real-bot-answers.json`](../evidence/real-bot-answers.json)
+
+**The test.** Putright goes over real answers of the bots of Railway and Dify, one real version of the pages after the other. What should become of each answer was written down before the run.
+
+⟦real bot test⟧
+
+`uv run python scripts/fetch_real_bot.py railway`, then `uv run python scripts/measure_real_bot.py railway`, and the same for `dify` (needs a model key)
 
 ## The other files
 
@@ -245,5 +286,6 @@ Results that no section above quotes:
 - A real export from Zendesk or Slack.
 - Whether the letters are better since the changes of 24 and 25 December, on real answers it has not seen.
 - What it saves or costs in money.
+- How often a false answer gets through because the agent rewords it after a refusal. The gate says why it refused, and the second model does not see the refused draft.
 
 **More:** [every experiment, with what failed](details.md#experiments-including-the-ones-that-failed), and [the build log](build-log.md).
