@@ -7,11 +7,12 @@ import json
 import re
 from collections import Counter
 from collections.abc import Iterable
+from datetime import date
 from pathlib import Path
 
 from .fact_gate import loose, numbers, rival, same_amounts
 from .facts import cut_short, nothing_wrong
-from .letters import answer_in, deciding, excerpt
+from .letters import answer_in, deciding, excerpt, in_words
 from .levels import PASS
 from .libraries import Library
 from .pages import Pages, Statement, day_of
@@ -21,9 +22,9 @@ from .waterfall import _seconds as moment
 SHOWN = "visitor-15"  # the customer of the home page: a free account that logs in, the figure that Docker changed three times
 COMMIT = "https://github.com/docker/docs/commit/"
 DAYS = {
-    "2025.1.21": (f"{COMMIT}cd6b6e66f", "Docker announces 40 pulls an hour for a free account that is signed in, from 1 March."),
-    "2025.2.22": (f"{COMMIT}d9eb2332f", "It is 100 an hour now, from 1 April. Paid plans become unlimited, and their monthly allowances are gone."),
-    "2025.3.27": (f"{COMMIT}17c998c2d", "The hourly limits are gone. Two pages say 200 per 6 hours, and a third one says 100."),
+    "2025.1.21": (f"{COMMIT}cd6b6e66f", "Docker's pages say 40 pulls an hour for a free account that is signed in, from 1 March."),
+    "2025.2.22": (f"{COMMIT}d9eb2332f", "The pages say 100 an hour now, to start on 1 April. Paid plans become unlimited, and their monthly allowances are gone."),
+    "2025.3.27": (f"{COMMIT}17c998c2d", "Docker drops the hourly limits before they ever applied. Two pages say 200 per 6 hours, and a third one says 100."),
     "2025.4.2": (f"{COMMIT}477ecdaace", "Docker changes that one figure to 200. Its own note on the change reads \"fix typo\"."),
 }
 
@@ -34,7 +35,7 @@ WHAT = {
     "code": {"look up", "refused", "passed", "look again", "taken back", "disputed", "left out", "starts over", "calls", "goes on"},
     "second model": {"still says it", "no longer says it", "no objection", "objects", "no reply", "it matters", "it does not matter"},
     "Future AGI": {"grounded", "not grounded", "not asked", "rightly taken back", "still on the page"},
-    "person": {"question", "note", "waiting", "approved", "declined", "needed"},
+    "person": {"question", "note", "waiting", "approved", "declined", "needed", "overtaken"},
 }
 SENT_BACK = {"refused", "objects", "not grounded", "look again", "disputed"}  # each of these stopped a text that the agent had written
 RATE = re.compile(r"\b(?:unlimited|\d[\d,.]*(?: [A-Za-z][\w-]*){0,4}? (?:per|an?|every) (?:\d+ )?(?:second|minute|hour|day|week|month|year)s?)\b", re.I)
@@ -109,7 +110,7 @@ def load_spans(spans: list[dict]) -> dict[str, Run]:
 
 
 def of_the_agent(steps: list[dict], offset: float) -> list[dict]:
-    """The steps that the program wrote down while the agent worked. Its clock began with the agent."""
+    """The steps that the program wrote down while the agent worked. Its clock began with the agent, or, where no agent was needed, when the page had been read."""
     out = []
     for s in steps:
         at, about, ok = offset + (s.get("at") or 0), s["about"], bool(s["ok"])
@@ -143,14 +144,13 @@ def looked_up(steps: list[dict]) -> list[dict]:
 
 def _of_the_models(run: Run) -> list[dict]:
     """What only the trace holds: the drafts, and what the second model and Future AGI said about each of them."""
-    out, agent = [], run.agent
-    out += [step(d["at"], "agent", "draft", d["answer"]) for d in run.drafts() if d.get("answer")]
+    out = [step(d["at"], "agent", "draft", d["answer"]) for d in run.drafts() if d.get("answer")]
     for s in run.named("page agent"):
         said = _json(s["attributes"].get("output.value"))
         if "off_topic" in said:
             out.append(step(run.end(s), "agent", "gives up", said.get("reason", "")))
     for s in run.named("check the answer against the page"):
-        if agent is None or run.start(s) < agent or not (said := _json(s["attributes"].get("output.value"))):
+        if not (said := _json(s["attributes"].get("output.value"))):
             continue
         remark = " ".join(x for x in (said.get("problem"), said.get("contradiction")) if x and not nothing_wrong(x))
         fine = said.get("supported") and said.get("answers_it") and not remark
@@ -168,14 +168,18 @@ def _of_the_models(run: Run) -> list[dict]:
 
 
 def _same_words(run: Run, proof: dict) -> list[dict]:
-    """Before the agent begins, a second model looks whether the page has only put the same thing into new words."""
-    agent = run.agent
-    looked = [s for s in run.spans if s["name"] in ("find the lines an old answer stands on", "take out what the page settles") and (agent is None or run.start(s) < agent)]
-    if not looked:
+    """Before the agent begins, a second model looks whether the page has only put the same thing into new words. If it finds all of it there, it reads the old answer once more beside those lines, and may still object:
+    see _of_the_models()."""
+    if not (looked := _first_look(run)):
         return []
-    if proof.get("still_true") and not proof.get("tokens"):
+    said = [_json(s["attributes"].get("output.value")) for s in looked]
+    if said[-1].get("everything_is_said") or proof.get("still_true") and not proof.get("tokens"):
         return [step(run.end(looked[-1]), "second model", "still says it", "The page has new words for the same thing.", True)]
-    return [step(run.end(looked[-1]), "second model", "no longer says it", next((said for s in reversed(looked) if (said := _json(s["attributes"].get("output.value")).get("problem"))), ""), False)]
+    return [step(run.end(looked[-1]), "second model", "no longer says it", next((x["problem"] for x in reversed(said) if x.get("problem")), ""), False)]
+
+
+def _first_look(run: Run) -> list[dict]:
+    return [s for s in run.spans if s["name"] in ("find the lines an old answer stands on", "take out what the page settles") and (run.agent is None or run.start(s) < run.agent)]
 
 
 def _scores(proof: dict, at: float, seen: Iterable[str]) -> list[dict]:
@@ -213,11 +217,11 @@ def _in_turn(s: dict) -> tuple[float, int]:
     return s["at"], 0 if s["what"] == "plan" and not s["text"].startswith("changed ") else 1 if s["what"] in ("plan", "draft") else 2
 
 
-def steps(repair: dict, answer: dict, found: dict, pages: Pages, run: Run) -> list[dict]:
-    """Everything that happened to one answer, from the page that changed to the person who decides."""
+def steps(repair: dict, answer: dict, found: dict, pages: Pages, run: Run, came: str = "") -> list[dict]:
+    """Everything that happened to one answer, from the page that changed to the person who decides. came: the day of the next change, if nobody had decided by then."""
     proof = json.loads(repair["proof"])
     drafts = run.drafts()
-    noted = of_the_agent(json.loads(repair["steps"]), run.agent or run.seconds)
+    noted = of_the_agent(json.loads(repair["steps"]), run.agent if run.agent is not None else max((run.end(s) for s in _first_look(run)), default=run.seconds))
     judged = [s for s in noted if s["what"] in ("passed", "refused")]
     if len(judged) == len(drafts):  # the two clocks differ by a hundredth, and a draft comes before what the gate says about it
         for draft, verdict in zip(drafts, judged, strict=True):
@@ -225,9 +229,18 @@ def steps(repair: dict, answer: dict, found: dict, pages: Pages, run: Run) -> li
     out = [_began(answer, repair, found, pages), *_same_words(run, proof), *noted, *_of_the_models(run)]
     out += _scores(proof, run.seconds, [s["what"] for s in out])
     out = [out[0], *sorted(out[1:], key=_in_turn)]
-    what = "needed" if repair["status"] not in ("repaired", "taken back") else "waiting" if repair["approval"] in ("waiting", OVERTAKEN) else repair["approval"]
     end = max(run.seconds, out[-1]["at"])
-    return [*out, step(end, "person", what, repair["reason"] if what == "needed" else "", None)]
+    if repair["status"] not in ("repaired", "taken back"):
+        out.append(step(end, "person", "needed", repair["reason"]))
+    elif repair["approval"] != OVERTAKEN:
+        out.append(step(end, "person", repair["approval"]))
+    return [*out, step(end, "person", "overtaken", came)] if repair["approval"] == OVERTAKEN else out
+
+
+def sent_back(steps: list[dict]) -> int:
+    """How often a text of the agent was stopped. What a second model held against the old answer, before the agent had written anything, stopped none."""
+    begun = next((n for n, s in enumerate(steps) if s["who"] == "agent"), len(steps))
+    return sum(s["what"] in SENT_BACK for s in steps[begun:])
 
 
 def how_it_ended(repair: dict) -> str:
@@ -307,13 +320,16 @@ def _day(store: Store, about: Library, version: str, before: str, repairs: list[
     verdicts = Counter({r["answer"]: r["verdict"] for r in store.rows("select answer, verdict from results where release=? order by id", version)}.values())
     here = [r for r in repairs if _made_on(r) == version]
     source, note = DAYS.get(version, ("", ""))
+    order = {v: n for n, v in enumerate(about.releases)}
+    waited, carried = [r for r in here if r["approval"] in ("waiting", OVERTAKEN)], sum(order[_made_on(r)] < order[version] <= order[r["after_release"]] for r in repairs)
     broke = len(here) or verdicts["broken"] + verdicts["already broken"] + verdicts["still broken"]
     return {
         "day": day_of(version), "version": version, "source": source, "note": note,
         "lines": {"gone": len(then - now), "new": len(now - then)} if before else {"gone": 0, "new": 0},
         "answers": {"stood": verdicts["fine"], "broke": verdicts["broken"] + verdicts["already broken"] + verdicts["still broken"], "open": verdicts["unknown"]},
         "ends": {end: sum(how_it_ended(r) == end for r in here) for end in ENDS} if broke else dict.fromkeys(ENDS, 0),
-        "decided": {"by_script": sum(r["decided_by"] == SCRIPT for r in here), "by_itself": sum(r["decided_by"] == PROGRAM for r in here), "waiting": sum(r["approval"] in ("waiting", OVERTAKEN) and r["status"] in ("repaired", "taken back") for r in here)},
+        "decided": {"by_script": sum(r["decided_by"] == SCRIPT for r in here), "by_itself": sum(r["decided_by"] == PROGRAM for r in here), "waiting": len(waited), "tested_again": sum(r["approval"] == OVERTAKEN for r in waited)},
+        "carried": carried,  # corrections of an earlier day that nobody had decided on. They hold on these pages as well, so they went on waiting
         "disputed": [{"answer": r["answer"], "question": r["question"], "lines": lines, "reason": r["reason"]} for r in here if json.loads(r["proof"]).get("why") == "disputed" and (lines := _pair(r, runs.get(r["trace"], Run([])), pages))],
         "seconds": recording.get("rounds", {}).get(version, {}).get("seconds", 0),
     }  # fmt: skip
@@ -329,7 +345,8 @@ def _in_the_end(answer: dict, repairs: list[dict]) -> str:
 
 
 def _example(end: str, ended: dict[str, str], answers: dict[str, dict], repairs: list[dict], but_not: set[str]) -> dict | None:
-    """One answer that ended this way, for the home page: the one that broke first among those that can be read at a glance, or else among all. Never one that the page shows anyway."""
+    """One answer that ended this way, for the home page: among those that can be read at a glance, the one that broke first, and of the answers taken back one that was never corrected before. Never one that the page shows anyway.
+    before: what the bot had said. If all of these had been corrected before they were taken back, it is the text that was taken back."""
     found = []
     for name in (a for a in answers if ended[a] == end and a not in but_not):
         held = [r for r in repairs if r["answer"] == name and r["approval"] in ("approved", "waiting")]
@@ -337,20 +354,34 @@ def _example(end: str, ended: dict[str, str], answers: dict[str, dict], repairs:
         after = answer_in(last["message"]) if end == "corrected" else ""
         why = last.get("reason") or check.get("why") or (f"No line of the page settles this: {', '.join(check['unchecked'])}." if check.get("unchecked") else "")
         lines = " ".join(line["text"] for line in json.loads(last["proof"]).get("lines") or []) if last else ""
-        found.append({"answer": name, "question": answers[name]["question"], "before": answers[name]["was"], "after": after, "lines": lines, "why": why if end == "left to a person" else "", "repair": held[0]["id"] if held else None})
-    found.sort(key=lambda x: (len(x["before"]) > 220 or len(x["after"]) > 260, x["repair"] is None, x["repair"] or 0))
+        before = answer_in(held[-2]["message"]) if end == "taken back" and len(held) > 1 else answers[name]["was"]
+        found.append({"answer": name, "question": answers[name]["question"], "before": before, "times": len(held), "after": after, "lines": lines, "why": why if end == "left to a person" else "", "repair": held[0]["id"] if held else None})
+    found.sort(key=lambda x: (len(x["before"]) > 220 or len(x["after"]) > 260, x["repair"] is None, end == "taken back" and x["times"], x["repair"] or 0))
     return found[0] if found else None
 
 
-def shown_run(runs: list[dict], last: str) -> str:
-    """The run that the home page and /watch open with. The one of the home page's customer if a check sent the agent back to work in it, else the last day's run with the most refusals.
-    Without any refusal on that day it is the customer's again, and if there is none, the first one."""
-    here = [r for r in runs if r["day"] == last]
-    mine = next((r for r in here if r["person"] == SHOWN), None)
-    if mine and mine["refused"]:
-        return mine["answer"]
-    most = max(here, key=lambda r: r["refused"], default=None)
-    return (most if most and most["refused"] else mine or most or {"answer": ""})["answer"]
+def tells(steps: list[dict]) -> bool:
+    """Was a draft refused for something that a reader sees at once: a figure, several words that the page does not bear out, or a meaning that a model objected to? One single word can look like a quibble,
+    and a slip in the agent's own note on the change is no fault of its answer."""
+    draft = ""
+    for s in steps:
+        if s["what"] == "draft":
+            draft = s["text"]
+        elif draft and s["what"] in ("objects", "not grounded"):
+            return True
+        elif draft and s["what"] == "refused" and "`changed`" not in (first := re.split(r"; (?=[a-z`\"])", s["text"])[0]):
+            wrong = [q.strip(" .,") for q in re.findall(r'"([^"]+)"', first)] + re.findall(r"^the numbers? ([\d.,]*\d)", first)
+            if any(q in draft and (" " in q or re.search(r"\d", q)) for q in wrong):
+                return True
+    return False
+
+
+def shown_run(runs: list[dict]) -> int | None:
+    """The number of the run that the home page and /watch show step by step. It should show a check at work: first the ones with a refusal that a reader understands at once, then any other refusal.
+    Among those the home page's customer comes first, then an answer that was corrected in the end, then the latest day, and then the run that is easiest to follow, because it was refused least often.
+    Without any refusal it is the customer's last one."""
+    rank = lambda r: (r["refused"] and tells(r["steps"]), r["refused"] > 0, r["person"] == SHOWN, r["ended"] == "corrected", r["day"], -r["refused"], -r["repair"])  # noqa: E731
+    return max(runs, key=rank)["repair"] if runs else None
 
 
 def one_run(store: Store, about: Library, runs: dict[str, Run], repair: dict) -> dict:
@@ -360,10 +391,12 @@ def one_run(store: Store, about: Library, runs: dict[str, Run], repair: dict) ->
     found = store.one("select verdict, detail from results where answer=? and release=? order by id desc", answer["id"], version) or {"verdict": "", "detail": "{}"}
     last = store.one("select message from repairs where answer=? and id<? and approval='approved' and status='repaired' order by id desc", answer["id"], repair["id"])
     was = answer_in(last["message"]) if last else answer["original_body"] or answer["body"]  # what was held against the pages that day
-    every = steps(repair, answer | {"was": was}, json.loads(found["detail"]) | {"verdict": found["verdict"]}, about.lab(version), run)
+    after = list(about.releases)[list(about.releases).index(repair["after_release"]) + 1 :] if repair["approval"] == OVERTAKEN else []
+    came = in_words(date.fromisoformat(day_of(after[0]))) if after else ""
+    every = steps(repair, answer | {"was": was}, json.loads(found["detail"]) | {"verdict": found["verdict"]}, about.lab(version), run, came)
     people = store.one("select count(distinct a.person) as n from repairs r join answers a on a.id=r.answer where r.id=? or r.same_as=?", repair["id"], repair["id"])["n"]
     return {"answer": answer["id"], "repair": repair["id"], "day": day_of(version), "question": answer["question"], "person": answer["person"], "people": people, "trace": proof.get("trace") or "", "seconds": run.seconds or proof.get("seconds", 0),
-            "refused": sum(s["what"] in SENT_BACK for s in every), "status": repair["status"], "ended": how_it_ended(repair), "action": repair["action"], "steps": every}  # fmt: skip
+            "refused": sent_back(every), "status": repair["status"], "ended": how_it_ended(repair), "action": repair["action"], "steps": every}  # fmt: skip
 
 
 def one_question(store: Store, about: Library, runs: dict[str, Run], key: str) -> list[dict]:
@@ -400,11 +433,14 @@ def tell(store: Store, runs: dict[str, Run], about: Library, prepared: dict | No
             one["of"] += 1
             one["passed"] += e["score"] >= PASS
     ended = {i: _in_the_end(a, [r for r in repairs if r["answer"] == i]) for i, a in answers.items()}
-    show = shown_run(told, day_of(order[-1]))
+    show = shown_run(told)
+    judged = [s["ok"] for r in told for s in r["steps"] if s["who"] == "Future AGI" and s["what"] != "not asked"]
     return {
         "recorded": recording.get("recorded", ""), "models": recording.get("models", {}),
         "question": {"answer": mine["id"], "person": mine["person"], "question": mine["question"], "asked": mine["answered"][:10], "texts": _texts(mine, [r for r in repairs if r["answer"] == mine["id"]], sent, releases)},
         "days": days, "runs": told, "show": show,
-        "ends": {end: sum(e == end for e in ended.values()) for end in ENDS}, "examples": {end: _example(end, ended, answers, repairs, {show, mine["id"]}) for end in ENDS},
+        "answers": [{"answer": i, "person": a["person"], "question": a["question"], "asked": a["answered"][:10], "end": ended[i]} for i, a in answers.items()],
+        "ends": {end: sum(e == end for e in ended.values()) for end in ENDS}, "examples": {end: _example(end, ended, answers, repairs, {mine["id"], *(r["answer"] for r in told if r["repair"] == show)}) for end in ENDS},
         "prepared": prepared or {"notes": {}, "wrong": {}, "questions": []}, "code": code or [], "scores": scores,
+        "judged": {"by": "Future AGI", "of": len(judged), "refused": sum(not ok for ok in judged)},  # every text it read, also the drafts that it stopped
     }  # fmt: skip

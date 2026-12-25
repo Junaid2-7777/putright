@@ -36,10 +36,15 @@
       <h2>False answers, made to slip through.</h2>
       <p id="fooled-about"></p>
       <table><thead><tr><th>Who checks</th><th>False answers stopped</th><th>True answers let through</th></tr></thead><tbody id="fooled"></tbody></table>
+      <p id="past-future-agi"></p>
       <p class="note">This was the first run, on answers that were new to every check. The rules were mended afterwards with these answers in view, so doing it again would prove nothing. <a href="https://github.com/Junaid2-7777/putright/blob/main/evidence/chain-attacks.json">Read all of them</a></p>
       <h3>What plain code can and cannot do by itself, as it is today</h3>
       <table><thead><tr><th>False answers written by</th><th>False answers stopped</th><th>True answers let through</th></tr></thead><tbody id="alone"></tbody></table>
-      <p class="note">Most of what gets through holds no figure at all, such as “your account moves down to Pro”. Only a model or a person can stop that. The rules were written with all of these in view, so they are no forecast.</p>
+      <p class="note">Most of what gets through holds no figure at all, such as <span id="still-passes"></span>. Only a model or a person can stop that. We tuned the rules on these answers, so expect less on new ones.</p>
+      <details id="versions-all"><summary>The same answers through every version of the rules</summary>
+        <table><thead><tr><th>Version</th><th>What changed</th><th>False answers stopped</th><th>True answers let through</th></tr></thead><tbody id="versions"></tbody></table>
+        <p class="note">All three sets together, each time on the pages of today. Versions that changed neither figure are left out.</p>
+      </details>
     </section>
     <section class="table">
       <h2>Real answers, long and in public.</h2>
@@ -59,18 +64,23 @@
       <dl class="sums" id="often"></dl>
     </section>
     <section class="table">
-      <h2>On a service that no rule was made with.</h2>
+      <h2>First try on a new service.</h2>
+      <p id="elsewhere-about"></p>
       <dl class="sums" id="elsewhere"></dl>
+    </section>
+    <section class="table" id="done-again" hidden>
+      <h2>The recorded run, done again.</h2>
+      <dl class="sums" id="again"></dl>
     </section>
     <section class="table">
       <h2>When a bot answers with code.</h2>
       <p id="code-about"></p>
-      <table><thead><tr><th>Release</th><th>Released</th><th>Answers it broke</th><th>People given them</th><th>Messages Putright would send</th><th>People who would get one</th></tr></thead><tbody id="releases-told"></tbody></table>
+      <table><thead><tr><th>Release</th><th>Released</th><th>Answers it broke</th><th>People given them</th><th>Answers whose reader should be told</th><th>Readers to tell</th></tr></thead><tbody id="releases-told"></tbody></table>
       <p class="note" id="code-note"></p>
       <p id="held-back"></p>
     </section>
     <section class="table">
-      <h2>What nobody has shown yet.</h2>
+      <h2>What we have not shown yet.</h2>
       <ul class="plain" id="open">
         <li>No company has used Putright on its own customers so far.</li>
         <li>It reads English pages and English answers. Anything else goes to a person.</li>
@@ -87,13 +97,13 @@
     <section class="table">
       <h2>Every tested release in numbers</h2>
       <table>
-        <thead><tr><th>Release</th><th>Released</th><th>Answers it broke</th><th>People given them</th><th>Messages Putright would send</th><th>Threads</th><th>Threads the bot corrected</th><th>Threads a person corrected</th></tr></thead>
+        <thead><tr><th>Release</th><th>Released</th><th>Answers it broke</th><th>People given them</th><th>Answers whose reader should be told</th><th>Threads</th><th>Threads the bot corrected</th><th>Threads a person corrected</th></tr></thead>
         <tbody id="rows"></tbody>
       </table>
       <dl class="words">
         <dt>Broke</dt><dd>A name that the answer imports was removed, or was kept only to raise an error. It does not show that the person was still using the code.</dd>
         <dt>Every import is still there</dt><dd id="still">That is all it says. Nobody ran these answers again.</dd>
-        <dt>Would send</dt><dd>Putright writes to people who asked in the last 30 days, or whose thread is still open. For all others it corrects the stored answer and tells nobody. This takes every correction to be fit to send.</dd>
+        <dt>Should be told</dt><dd>They asked in the last 30 days, or their thread is still open. For all others Putright corrects the stored answer and tells nobody. Nobody checked here whether a correction would be fit to send.</dd>
         <dt>Corrected</dt><dd>Any later comment names the replacement or the new release, which is generous. One person can appear under several releases.</dd>
       </dl>
     </section>
@@ -120,12 +130,12 @@ function kinds(libraries) {
 
 /* Answers from pages */
 const WRITERS = {'fact-attacks-fresh': 'an agent that did not know the rules', 'fact-attacks-reviewer': 'an agent that had read the rules', 'fact-attacks': 'an agent whose only task was to get past them'}
-const CHECKS = {code: 'Plain code', 'second model': 'A second model', both: 'The two together', 'Future AGI': 'Future AGI’s groundedness'}
+const CHECKS = {code: 'Plain code', 'second model': 'A second model', both: 'The two together', 'Future AGI': 'Future AGI’s groundedness', 'Future AGI, strict': 'Future AGI’s context_adherence, which is stricter'}
 function onPages(m) {
   const {fooled, real, blind} = m, both = fooled.by.find(r => r.who === 'both'), got = blind ? blind.through.length : fooled.false - both.stopped, all = blind ? blind.false : fooled.false, read = m.alone.sets['fact-attacks-reviewer']
   $('headline').textContent = `${got || 'None'} of ${all} false answers got past ${blind ? 'every check' : 'both checks'}.`
   $('under').textContent = blind ? `They are about ${blind.service}’s pages, and no rule was made with them.` : `An AI agent that did not know our rules wrote them to slip through, about pages of Docker and Cloudflare. The price: the checks also stopped ${fooled.true - both.passed} of ${fooled.true} true ones.`
-  const weak = [`On ${real.answers} long public answers Putright was right about ${real.right} and left ${real.open} to a person.`, `Of its ${real.letters} messages there, ${real.untrue} said something untrue.`, `An agent that had read our rules got ${read.false_answers - read.false_stopped} of ${read.false_answers} false answers past the plain code. Then only a model or a person can stop them.`]
+  const weak = [`On ${real.answers} long public answers Putright was right about ${real.right} and left ${real.open} to a person.`, `Of its ${real.letters} messages there, ${real.untrue} said something untrue, and ${real.misleading} could mislead.`, `An agent that had read our rules got ${read.false_answers - read.false_stopped} of ${read.false_answers} false answers past the plain code. Then only a model or a person can stop them.`]
   $('beside').replaceChildren(el('h2', '', 'Where it is weak'), ...weak.map(w => el('p', '', w)))
 
   if (blind) {
@@ -137,16 +147,21 @@ function onPages(m) {
     $('newest-note').textContent = `${blind.through.length ? 'These are all that got through, word for word. ' : ''}Pages: GitHub Docs (CC BY 4.0).`
   }
   about('fooled-about', `${fooled.false} false answers and ${fooled.true} true ones about the prices and limits of Docker and Cloudflare. Each check saw all of them, so the table shows what each is worth alone.`)
+  const past = fooled.past_future_agi, too = past.filter(a => !a.second_model).length, strict = fooled.by.find(r => r.who === 'Future AGI, strict'), them = past.length === 1 ? 'it' : 'them', which = too === past.length ? them : `${too} of them`
+  about('past-future-agi', past.length ? `Groundedness let ${count(past.length, 'false answer')} through. ${too ? `Our second model let ${which} through as well. ` : ''}${past.every(a => a.code) ? `Plain code stopped ${them}` : `Plain code stopped ${past.filter(a => a.code).length}`}, and it needs no key, always says the same and names what does not fit. ` : '',
+    strict ? `Context_adherence stopped ${strict.stopped === fooled.false ? 'all of them' : of(strict.stopped, fooled.false)}, and ${count(fooled.true - strict.passed, 'true answer')} with them. Putright asks groundedness, and one setting changes it to the stricter one.` : '')
   for (const r of fooled.by) line([CHECKS[r.who], of(r.stopped, fooled.false), of(r.passed, fooled.true)], 'fooled')
   for (const [name, r] of Object.entries(m.alone.sets)) line([capital(WRITERS[name] || name), of(r.false_stopped, r.false_answers), of(r.true_passed, r.true_answers)], 'alone')
+  $('still-passes').textContent = `“${m.alone.example.replace(/\.$/, '')}”`  // the sentence goes on with a full stop of its own
+  for (const v of m.alone.versions) line([day(v.date), v.what, of(v.false_stopped, v.false_answers), of(v.true_passed, v.true_answers)], 'versions')
 
   about('real-about', `${real.answers} answers by staff, users and bots about the prices and limits of ${several(real.services)}, collected by rules that were written down first. New to every rule of ours, run once.`)
-  const ends = [['right', 'done', 'handled right'], ['open', 'person', 'left to a person'], ['false_alarm', 'broken', 'called wrong, although the page bears them out'], ['missed', 'before', 'wrong today, and not noticed']]
+  const ends = [['right', 'done', 'handled right'], ['open', 'person', 'left to a person'], ['false_alarm', 'broken', 'flagged, although the page supports them'], ['missed', 'before', 'wrong today, and not noticed']]
   for (const [key, look, words] of ends) {
     $('real-cells').append(...Array.from({length: real[key]}, () => el('span', 'cell ' + look)))
     const li = el('li'); li.append(el('span', 'cell ' + look), el('b', '', real[key]), words); $('real-legend').append(li)
   }
-  about('letters', `It wrote ${count(real.letters, 'message')}. ${real.fit} could go out as they were, ${real.small_edits} after small edits, and ${real.unfit} not. ${real.untrue} said something that the page does not bear out. A person sees each message before it leaves.`)
+  about('letters', `It wrote ${count(real.letters, 'message')}. ${real.fit} could go out as they were, ${real.small_edits} after small edits, and ${real.unfit} not. ${real.untrue} said something that is not on the page, and ${real.misleading} could mislead. A person sees each message before it leaves.`)
 
   if (m.baseline) {
     const b = m.baseline; $('without').hidden = false
@@ -155,18 +170,24 @@ function onPages(m) {
   }
 
   const row = (id, big, small, ...words) => { const dt = el('dt'), dd = el('dd'); dt.append(el('b', '', big), ' ' + small); dd.append(...words); $(id).append(dt, dd) }, years = Math.round((new Date(m.changes.to) - new Date(m.changes.from)) / 31_557_600_000)
-  for (const s of m.changes.services) row('often', s.days, 'days', `in ${count(years, 'year')} on which ${s.name} changed a sentence with an amount in it on its pages about limits and prices. In ${s.with_a_number_replaced} of ${s.changes} such changes one number replaced another. `, link('The history of the pages', s.source))
-  row('often', m.public.contradicted, `of ${m.public.answers}`, `public answers about prices and limits contradict the page of today. ${m.public.right_then} of them were right on their day. An AI agent looked up each, and calls ${m.public.borderline} of the ${m.public.contradicted} a close call.`)
-  row('elsewhere', m.elsewhere.right, `of ${m.elsewhere.questions}`, `questions about ${m.elsewhere.service} answered right at the first try.`)
-  row('elsewhere', m.elsewhere.as_written, `of ${m.elsewhere.outcomes}`, 'answers ended as we had written down before, when the pages of the service changed.')
-  if (m.again) row('elsewhere', m.again.same_in_every_run, `of ${m.again.cases}`, `answers of the recording ended the same way each time when the whole run was done ${m.again.runs} more times.`)
+  for (const s of m.changes.services) row('often', s.with_another_amount, 'times', `in ${count(years, 'year')} ${s.name} edited an amount on its pages about limits and prices. ${s.with_a_number_replaced ? `In ${s.with_a_number_replaced} of them one number took the place of another in the same sentence. ` : ''}`, link('The history of the pages', s.source))
+  row('often', m.public.contradicted, `of ${m.public.answers}`, `public answers about prices and limits contradict the page of today. An AI agent looked up each, and calls ${m.public.borderline} of the ${m.public.contradicted} a close call.`)
+  const by = m.public.given_by, age = Math.floor(m.public.age_in_months / 12)
+  row('often', m.public.right_then, `of ${m.public.contradicted}`, `were right when they were given. Half of them are more than ${count(age, 'year')} old, and ${m.public.under_a_year} of them less than a year. The ${m.public.answers} came from ${by.staff} posts by staff, ${by.community} by other users and ${by.bot} by bots. ${m.public.right_then_by_bots ? `${m.public.right_then_by_bots} of the ${m.public.right_then} came from a bot.` : `None of the ${m.public.right_then} came from a bot.`}`)
+  const e = m.elsewhere
+  about('elsewhere-about', `${e.service}, ${day(e.date)}, before any rule had seen its pages.`)
+  row('elsewhere', e.right, `of ${e.questions}`, `questions handled right. ${e.right - e.declined} were answered, and ${e.declined} rightly not.`)
+  row('elsewhere', e.as_written, `of ${e.outcomes}`, 'outcomes were as we had predicted in writing, after the pages had changed.')
+  $('done-again').hidden = !m.again
+  if (m.again) row('again', m.again.same_in_every_run, `of ${m.again.cases}`, `answers of the recording ended the same way each time when the whole run was done ${m.again.runs} more times.`)
 
   about('code-about', 'These bots answered in public on GitHub, in the projects of ', ...['LlamaIndex', 'LangChain', 'Ragas'].flatMap((n, i, l) => [i ? i === l.length - 1 ? ' and ' : ', ' : '', n]), '. We tested what each answer imports against the releases that came after it. The people are real, and nobody was written to.')
   const broke = m.releases.filter(r => r.broke), silent = broke.find(r => !r.told && r.people > 100 && r.last_answer)
   for (const r of broke) line([`${r.library} ${r.release}`, month(r.day, true), r.broke, r.people, r.told, r.told_people], 'releases-told')
-  about('code-note', 'Putright writes to people who asked in the last 30 days, or whose thread is still open. For all others it corrects the stored answer and tells nobody.', silent ? ` The bot of ${silent.library} gave its last answer here on ${day(silent.last_answer)}, long before ${silent.release}. So that release breaks the most answers and leads to no message.` : '')
-  const c = m.code, fit = c.repaired
-  about('held-back', el('b', '', `${c.library} ${c.release} was held back until the end, and run once.`), ` It broke ${c.answers} answers. ${c.looked_up} were repaired by looking up where an import went, without a model. The agent repaired ${fit.FIT + fit.WEAK + fit.UNFIT} and gave up on ${c.gave_up}. AI readers called ${fit.FIT} of its ${fit.FIT + fit.WEAK + fit.UNFIT} messages fit, ${fit.WEAK} weak and ${fit.UNFIT} unfit. So the agent is not good at code yet, and here too nothing leaves without a person.`)
+  const c = m.code, fit = c.repaired, ran = broke.find(r => r.library === c.library && r.release === c.release)
+  about('code-note', 'A reader should be told if the question was at most 30 days old on the day of the release, or the thread was still open. For all others Putright corrects the stored answer and tells nobody.',
+    ran ? ` It also needs a correction to send. We tried that with ${c.library} ${c.release}: there was one for ${c.had_a_correction} of the ${ran.told}.` : '', silent ? ` The newest answer of the ${silent.library} bot that we have is from ${day(silent.last_answer)}, long before ${silent.release}. So that release breaks the most answers, and nobody had to be told.` : '')
+  about('held-back', el('b', '', `${c.library} ${c.release} was held back until the end, and run once.`), ` It broke ${c.answers} answers. ${c.looked_up} were repaired by looking up where an import went, without a model. The agent repaired ${fit.FIT + fit.WEAK + fit.UNFIT} and gave up on ${c.gave_up}. AI readers called ${fit.FIT} of its ${fit.FIT + fit.WEAK + fit.UNFIT} messages fit, ${fit.WEAK} weak and ${fit.UNFIT} unfit. ${c.untrue} of them held an untrue sentence, and in ${c.gave_up_wrongly} of the ${c.gave_up} cases where it gave up there was an answer. So the agent is not good at code yet, and here too nothing leaves without a person.`)
   $('pages').hidden = false
 }
 
@@ -179,8 +200,8 @@ function show(to) {
   at = to
   const s = data.steps[at], totals = {}
   $('headline').textContent = s.broke ? `${data.name} ${s.release} broke ${count(s.broke, 'answer')} that a support bot had given ${count(s.people, 'person', 'people')}.` : `${data.name} ${s.release} broke nothing.`
-  $('under').textContent = !s.broke ? 'A re-test takes seconds, and most answers need nothing.' : (s.told ? `Putright would have written about ${s.told} of them, to ${count(s.told_people, 'person', 'people')} who had asked in the last 30 days or whose thread was still open.` : 'Putright would have written to nobody: every thread was closed and older than 30 days.')
-    + (s.last_answer < s.day ? ` The bot gave its last answer here on ${day(s.last_answer)}.` : ` The bot itself went back to ${s.bot || 'none'} of the ${count(s.threads, 'thread')}.`)
+  $('under').textContent = !s.broke ? 'A re-test takes seconds, and most answers need nothing.' : (s.told ? `${s.told} of them had been given in the last 30 days, or in a thread that was still open. So ${count(s.told_people, 'person', 'people')} should have been told.` : 'Nobody had to be told: every thread was closed, and every question older than 30 days.')
+    + (s.last_answer < s.day ? ` The newest answer of this bot that we have is from ${day(s.last_answer)}.` : ` The bot itself wrote again in ${s.bot_again || 'none'} of the ${count(s.threads, 'thread')}${s.bot_again ? `, and put its answer right in ${s.bot || 'none'}` : ''}.`)
   data.answers.forEach((a, i) => {
     const state = a.states[at]
     totals[state] = (totals[state] || 0) + 1

@@ -25,6 +25,7 @@ from pathlib import Path
 from recorded import maker, places, refuse_another, refuse_what_no_commit_has
 
 from putright.engine import Release, _whole_code, first_check, import_threads, mend, retest
+from putright.letters import SENT
 from putright.libraries import LIBRARIES
 from putright.mask import hide
 from putright.replay import load
@@ -108,6 +109,7 @@ def record_of(about, version: str, thread: dict, answer: dict, row: dict, detail
         "library": about.name, "release": version, "question": title(thread), "url": answer["url"], "answered": answer["answered"][:10],
         "old": (_whole_code(answer, {})[0] or "\n\n".join(code_blocks(answer["body"]))).strip(), "broke": told_broke(detail),
         "how": how, "status": row["status"], "new": row["code"].strip() if how != "given up" else "", "reason": row["reason"] if how == "given up" else "",
+        "letter": row["message"].replace(SENT, "").strip() if row["status"] in ("repaired", "taken back") else "",  # nobody approved it, and it went nowhere
         "level_says": proof.get("level_says", "") if how != "given up" else "", "refused": sum(s["step"] == "proof" and not s["ok"] for s in steps),
         "seconds": round(proof.get("seconds") or seconds, 1), "steps": of_the_agent(steps, 0.0) if by_agent else looked_up(steps),
     }  # fmt: skip

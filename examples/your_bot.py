@@ -11,7 +11,7 @@ import httpx
 
 KEY = os.getenv("PUTRIGHT_BOT_KEY", "")
 putright = httpx.Client(base_url=os.getenv("PUTRIGHT", "http://127.0.0.1:8017"), headers={"x-bot-key": KEY}, timeout=30)
-answers = {"How many images can I pull with a free account?": "Signed in with a free account, you can pull 40 images per hour."}  # what your bot says, wherever you keep it
+answers = {"How many images can I pull with a free account?": "Signed in with a free account, you can pull 40 images per hour."}  # what your bot says, wherever you keep it. Docker announced this limit in 2025 and never applied it
 
 
 def remember(person: str, question: str, answer: str, open: bool = True, day: str | None = None) -> dict:

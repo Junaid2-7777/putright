@@ -50,6 +50,10 @@
 .desk .item span{font-size:14px}
 .desk .bulk{font-size:15.5px;justify-items:start}
 .desk .bulk>:not(button){color:inherit}
+.find{display:grid;gap:4px;margin:4px 0 12px;font-size:14px;color:var(--soft)}
+.unused{display:grid;gap:8px;justify-items:start;margin-top:12px;padding:10px 14px 12px;border:1.5px solid var(--ink)}
+.unused .print{white-space:pre-line;overflow-wrap:anywhere}
+.settle pre{padding:8px 12px;background:var(--wash)}
 .hints{display:grid;gap:10px;margin-top:18px;padding-top:12px;border-top:1px solid var(--ink);font-size:14px;line-height:1.45;color:var(--soft)}
 .name{display:grid;gap:4px;color:var(--ink)}
 .desk input{width:100%;min-height:40px;padding:7px 10px;border:1.5px solid var(--ink);border-radius:0;font:inherit;color:inherit;background:var(--paper)}
@@ -133,7 +137,9 @@ kbd{font:inherit;font-weight:700;color:var(--ink)}
 .below details{border-bottom:1px solid var(--line);font-size:15.5px}
 .below summary{font-weight:700}
 .below p{padding-bottom:6px;overflow-wrap:anywhere;max-width:80em}
-.lesson .link{min-height:0;padding:2px 0}
+.below p :is(.time,.link){color:var(--soft)}
+.below p .time{font-variant-numeric:tabular-nums}
+.below p .link,.lesson .link{min-height:0;padding:2px 0;text-align:left;font-size:inherit}
 
 @media(min-width:901px){
   .settle .room:not(:empty){max-height:46vh;overflow:auto;padding-right:2px}
@@ -177,6 +183,6 @@ kbd{font:inherit;font-weight:700;color:var(--ink)}
   .settle .actions .link{flex:0 0 auto}
   .one-line{grid-template-columns:minmax(0,1fr)}
 }
-@media (max-height:600px){  /* a page at twice its size has no room for a bar that stays */
+@media (max-height:850px){  /* a small laptop, or a page at twice its size, has no room for a bar that stays: it would hide the letter */
   .settle{position:static}
 }

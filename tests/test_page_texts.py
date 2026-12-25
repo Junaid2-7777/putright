@@ -82,6 +82,14 @@ def waits(client, status="repaired", action="tell"):
     return next(r for r in client.get("/api/desk").json()["repairs"] if (r["approval"], r["status"], r["action"]) == ("waiting", status, action))
 
 
+def test_a_letter_that_waits_says_who_sends_it(demo):
+    """The button reads "Approve and tell 1 person", and Putright itself writes to nobody."""
+    r = waits(demo)
+    assert "Who sends it. Your helpdesk or your bot" in on_the_desk(demo, r["answer"])["panel"]
+    approve(demo, r)
+    assert "Who sends it." not in on_the_desk(demo, r["answer"])["panel"]
+
+
 def scored(client, repair, *scores):
     client.app.state.store.write("update repairs set proof=json_set(proof, '$.evals', json(?)) where id=?", json.dumps(scores), repair["id"])
 
@@ -126,12 +134,12 @@ def test_open_answers_are_in_the_queue(demo):
     for a in demo.get("/api/desk").json()["to_read"]:
         demo.post(f"/api/by-hand/{a['answer']}", json={"right": True}).raise_for_status()
     seen = on_the_desk(demo)
-    assert seen["headline"] == "Nothing waits for you" and seen["under"] == "You have decided on every repair."
+    assert seen["headline"] == "Nothing waits for you" and seen["under"] == "You have decided on every correction."
 
 
 @pytest.mark.parametrize(("status", "same", "before", "after"), [
     ("taken back", False, "If you approve, the old answer is taken back, and the bot has none then.", "Taken back. Nobody was messaged."),
-    ("repaired", True, "The page still says it, in other lines.", "Confirmed. Nobody was messaged."),
+    ("repaired", True, "The page still says it, in other lines.", "Still true. Nobody was messaged."),
     ("repaired", False, "If you approve, the stored answer is corrected.", "Corrected. Nobody was messaged."),
 ])  # fmt: skip
 def test_the_desk_says_what_really_happened(demo, status, same, before, after):
@@ -141,7 +149,7 @@ def test_the_desk_says_what_really_happened(demo, status, same, before, after):
     approve(demo, r)
     said = on_the_desk(demo, r["answer"])
     assert after in said["panel"]
-    assert f"{after.split('.')[0]} on the desk, and this person got no message about it." in for_the_person(demo, r["person"])["thread"]
+    assert (f"The answer was {after.split('.')[0].lower()} later, and they got no message about it." if after.startswith(("Taken back", "Corrected")) else "Putright found that the page still says this, so there was nothing to tell.") in for_the_person(demo, r["person"])["thread"]
 
 
 def test_a_low_score_gets_no_excuse(demo):
@@ -167,7 +175,7 @@ def test_scores_of_different_judges_are_never_added_up(demo):
 def test_a_doubt_about_taking_an_answer_back_is_shown_before_the_decision(demo):
     r = waits(demo, "taken back")
     scored(demo, r)
-    assert "Future AGI" not in on_the_desk(demo, r["answer"])["panel"].split("The trace")[0]
+    assert "Future AGI gave no verdict." in on_the_desk(demo, r["answer"])["panel"], "silence is no approval, so the desk says that there was none"
     scored(demo, r, {"name": "rightly_taken_back", "by": "Future AGI", "score": 0, "why": "Future AGI finds the old answer on the page of today, so look before you send this."})
     assert "Future AGI does not agree that it had to be taken back, 0.0. Future AGI finds the old answer on the page of today, so look before you send this." in on_the_desk(demo, r["answer"])["panel"]
 
@@ -211,9 +219,9 @@ def test_a_correction_that_was_taken_back_says_so_to_the_person(demo):
     twice = store.one("select w.id, person from repairs w join repairs a on a.answer=w.answer join answers on answers.id=w.answer where w.approval='waiting' and a.approval='approved' and not coalesce(json_extract(a.proof, '$.still_true'), 0)")
     row = store.one("select * from repairs where id=?", like["id"])
     store.write("update repairs set status='taken back', code='', message=?, action='correct quietly', action_reason=?, proof=? where id=?", *(row[k] for k in ("message", "action_reason", "proof")), twice["id"])
-    assert "Taken back on the desk" not in for_the_person(demo, twice["person"])["thread"]
+    assert "The answer was taken back later" not in for_the_person(demo, twice["person"])["thread"]
     approve(demo, twice)
-    assert "Taken back on the desk, and this person got no message about it." in for_the_person(demo, twice["person"])["thread"]
+    assert "The answer was taken back later, and they got no message about it." in for_the_person(demo, twice["person"])["thread"]
 
 
 def test_a_doubt_on_the_first_version_does_not_blame_the_pages(desk, monkeypatch):  # noqa: F811
@@ -310,7 +318,7 @@ def test_a_report_comes_back_into_the_queue_after_a_later_decision(desk, reworde
         assert seen["under"].endswith("1 needs a person.") and seen["headline"] == "1 card waits for your decision" and "It stops after 3" in seen["panel"] and "Close it" in seen["panel"]
         assert "Your report went to the operator." in for_the_person(client)["thread"]
         client.post("/api/decline/1").raise_for_status()
-        assert on_the_desk(client)["under"] == "You have decided on every repair."
+        assert on_the_desk(client)["under"] == "You have decided on every correction."
 
 
 def test_a_confirmed_answer_offers_no_report_that_would_be_refused(desk, reworded):  # noqa: F811
@@ -445,7 +453,7 @@ def test_the_release_in_use_is_not_blamed_for_a_break_on_another_one(monkeypatch
         store.put("release", "0.13.0")
         broken_on(store, "mine", "0.14.26")
         seen = on_the_desk(c)
-        assert "1 has no repair yet." in seen["under"] and "broke" not in on_the_desk(c, then="openDay('0.13.0')")["day"].split("broken, not corrected")[0]
+        assert "1 has no correction yet." in seen["under"] and "broke" not in on_the_desk(c, then="openDay('0.13.0')")["day"].split("broken, not corrected")[0]
 
 
 def test_a_guest_reads_the_same_number_of_people(desk):  # noqa: F811

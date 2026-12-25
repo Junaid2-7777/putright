@@ -50,7 +50,11 @@ def test_the_numbers_of_a_day_are_those_of_the_ledger(told, ledger):
         assert day["source"].startswith("https://github.com/docker/docs/commit/") and day["note"] and day["seconds"] > 0
     assert days["2025.4.2"]["lines"] == {"gone": 1, "new": 1}, "one figure changed on the last day"
     assert [days[v]["decided"]["by_script"] for v in list(days)[:-1]] == [2, 3, 0, 0], "on the last two days nothing is decided for the visitor"
-    assert days["2025.3.27"]["decided"]["waiting"] == 1 and days["2025.4.2"]["decided"]["waiting"] == 2
+    assert days["2025.3.27"]["decided"]["waiting"] == days["2025.3.27"]["decided"]["tested_again"] + 1, "every card that nobody decided waited, and the two that the next change overtook are among them"
+    assert days["2025.4.2"]["decided"]["waiting"] == 2 and days["2025.4.2"]["decided"]["tested_again"] == 0
+    for day in list(days.values())[:-1]:
+        fresh = [r for r in told["runs"] if r["day"] == day["day"]]
+        assert day["carried"] == day["answers"]["broke"] - len(fresh), "what does not hold is either looked into that day, or its correction from before still waits"
 
 
 def test_two_pages_that_disagree_are_shown_with_both_lines(told):
@@ -107,7 +111,7 @@ def test_every_step_is_one_that_the_pages_know(told):
         for s in run["steps"]:
             assert s["what"] in story.WHAT[s["who"]], (s["who"], s["what"])
             seen.add((s["who"], s["what"]))
-        assert run["refused"] == sum(s["what"] in story.SENT_BACK for s in run["steps"]) and run["ended"] in story.ENDS and run["trace"]
+        assert run["ended"] in story.ENDS and run["trace"]
     assert {("page", "line gone"), ("agent", "search"), ("agent", "draft"), ("code", "refused"), ("code", "passed"), ("second model", "no objection"), ("Future AGI", "grounded"), ("Future AGI", "not grounded"), ("person", "waiting"), ("person", "approved"), ("person", "needed")} <= seen
 
 
@@ -132,21 +136,58 @@ def test_confirmed_after_a_correction_is_a_corrected_answer(told):
 def test_each_end_has_an_example_that_the_page_does_not_show_anyway(told, ledger):
     last = {r["answer"]: r for r in ledger.rows("select * from repairs where approval in ('approved', 'waiting') and method!='none' order by id")}
     was = {a["id"]: a["original_body"] or a["body"] for a in ledger.rows("select * from answers")}
+    shown = next(r["answer"] for r in told["runs"] if r["repair"] == told["show"])
     for end, one in told["examples"].items():
         assert (one is None) == (told["ends"][end] == 0), end
         if one:
-            assert one["answer"] not in (told["show"], told["question"]["answer"]) and one["before"] == was[one["answer"]]
+            assert one["answer"] not in (shown, told["question"]["answer"]) and one["before"] == was[one["answer"]]
             assert (one["after"] != "" and one["after"] in last[one["answer"]]["message"]) == (end == "corrected") and (one["why"] != "") == (end == "left to a person")
 
 
-def test_the_run_that_is_shown_follows_a_rule():
-    run = lambda answer, refused, person="visitor-01", day="2025-04-02": {"answer": answer, "refused": refused, "person": person, "day": day}  # noqa: E731
-    mine = lambda refused: run("mine", refused, story.SHOWN)  # noqa: E731
-    assert story.shown_run([run("a", 3), mine(1)], "2025-04-02") == "mine"
-    assert story.shown_run([run("a", 1), run("b", 3), mine(0)], "2025-04-02") == "b"
-    assert story.shown_run([run("a", 0), mine(0)], "2025-04-02") == "mine"
-    assert story.shown_run([run("a", 9, day="2025-03-27"), run("b", 0)], "2025-04-02") == "b"
-    assert story.shown_run([], "2025-04-02") == ""
+FALSE_FIGURE, ONE_WORD = 'the number 40 is in none of the statements. Do not calculate or estimate', 'the answer says "free", which is on no line of the page'
+
+
+def a_run(repair, refusals=(), person="visitor-01", day="2025-04-02", ended="corrected"):
+    steps = [s for why in refusals for s in (story.step(1, "agent", "draft", "A free account gets 40 pulls per hour."), story.step(1, "code", "refused", why, False))]
+    return {"repair": repair, "refused": len(refusals), "person": person, "day": day, "ended": ended, "steps": steps}
+
+
+def test_the_run_that_is_shown_has_a_refusal_that_a_reader_understands():
+    mine = lambda *refusals: a_run(9, refusals, story.SHOWN)  # noqa: E731
+    assert story.shown_run([a_run(1, [FALSE_FIGURE]), mine(FALSE_FIGURE)]) == 9, "the customer of the home page, if there is something to see"
+    assert story.shown_run([a_run(1, [FALSE_FIGURE]), mine(ONE_WORD)]) == 1, "a stop at one word that a reader would let pass is no proof of anything"
+    assert story.shown_run([a_run(1, [ONE_WORD]), mine()]) == 1 and story.shown_run([a_run(1), mine()]) == 9
+    assert story.shown_run([a_run(1, [FALSE_FIGURE] * 3), a_run(2, [FALSE_FIGURE])]) == 2, "the one that is easiest to follow"
+    assert story.shown_run([a_run(1, [FALSE_FIGURE], ended="left to a person"), a_run(2, [FALSE_FIGURE], day="2025-03-27")]) == 2, "and one that ends in an answer"
+    assert story.shown_run([]) is None
+
+
+def test_a_check_before_the_agent_is_shown_and_is_no_refused_draft(told):
+    """A second model may object to the old answer while Putright still looks whether it holds. The agent has written nothing then."""
+    for run in told["runs"]:
+        begins = next((n for n, s in enumerate(run["steps"]) if s["who"] == "agent"), len(run["steps"]))
+        assert run["refused"] == sum(s["what"] in story.SENT_BACK for s in run["steps"][begins:])
+        looked = [s["at"] for s in run["steps"][:begins] if s["who"] == "code" and s["what"] in ("passed", "proof")]
+        assert not looked or min(looked) > 0, "plain code compares after the second model has pointed at the lines, and not in the second before it was asked"
+
+
+def test_a_card_that_the_next_change_overtook_says_so(told, ledger):
+    gone = {r["id"] for r in ledger.rows("select id from repairs where approval='overtaken' and method!='none'")}
+    ends = {r["repair"]: [s for s in r["steps"] if s["who"] == "person"][-1] for r in told["runs"]}
+    assert gone and {n for n, s in ends.items() if s["what"] == "overtaken"} == gone
+    after = {"2025-02-22": "27 March 2025", "2025-03-27": "2 April 2025"}
+    assert all(ends[r["repair"]]["text"] == after.get(r["day"], "22 February 2025") for r in told["runs"] if r["repair"] in gone), "the day of the change that came in between"
+
+
+def test_everybody_has_one_end_and_the_ends_add_up(told, ledger):
+    assert [a["answer"] for a in told["answers"]] == [a["id"] for a in ledger.rows("select id from answers order by answered, rowid")]
+    assert {end: sum(a["end"] == end for a in told["answers"]) for end in story.ENDS} == told["ends"]
+
+
+def test_every_text_that_was_judged_is_counted_with_the_refused_ones(told):
+    seen = [s["what"] for r in told["runs"] for s in r["steps"] if s["who"] == "Future AGI"]
+    assert told["judged"] == {"by": "Future AGI", "of": len([w for w in seen if w != "not asked"]), "refused": seen.count("not grounded")} and told["judged"]["refused"] > 0
+    assert told["judged"]["of"] > told["scores"]["groundedness"]["of"], "the score holds only the texts that went on to a person"
 
 
 def test_scores_say_who_gave_them(told):

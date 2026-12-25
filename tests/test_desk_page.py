@@ -79,13 +79,13 @@ def test_the_list_tells_which_open_answer_does_harm(desk, monkeypatch):  # noqa:
         seen = on_the_desk(c)
         assert [seen["list"].index(f"asks {name}") for name in ("cy", "bob", "ann")] == sorted(seen["list"].index(f"asks {name}") for name in ("ann", "bob", "cy")), "what does harm comes first"
         said = line(on_the_desk(c, key(c, "cy"))["panel"])
-        assert "The page points the other way: The Free plan allows 10 exports per day." in said and said.count("allows 10 exports per day") == 2, "the answer and the line, each of them once"
+        assert "The page seems to say something else: The Free plan allows 10 exports per day." in said and said.count("allows 10 exports per day") == 2, "the answer and the line, each of them once"
         assert said.index("It is wrong") < said.index("It is right"), "the likely one stands first"
 
 
 def test_an_empty_pile_says_why_it_is_empty(card):
     says = lambda pile, **changed: line(on_the_desk(card, then=do(f"await press('{pile}')"), **changed)["list"])  # noqa: E731
-    assert says("To read") == "The pages settle every answer that is still in use."
+    assert says("To read") == "Nothing is left for you to read."
     assert says("Questions").startswith("No question is open.") and says("Quiet") == "No stored answer waits for a correction that nobody is told about."
     assert says("Done") == "You have not decided anything on this version yet.", "decisions on an older one are not in this pile, so it must not say that there were none"
     card.post("/api/approve/1", json={}).raise_for_status()
@@ -189,7 +189,7 @@ def test_an_answer_that_is_taken_back_is_struck_as_a_whole(card):
 def test_a_live_card_without_scores_and_an_old_ledger_without_names(card):
     """Every check that was not made is left out. Nobody is named who is not on record."""
     said = line(on_the_desk(card, key(card))["panel"])
-    assert "Future AGI" not in said.split("The trace")[0] and "All scores" not in said and "undefined" not in said and "null" not in said
+    assert "Future AGI gave no verdict." in said and "All scores" not in said and "undefined" not in said and "null" not in said
     assert "A second model gave no reply, so read this one closely." in said
     card.post("/api/approve/1", json={}).raise_for_status()
     card.store.write("update repairs set decided_by=''")
@@ -350,8 +350,146 @@ def test_what_is_held_back_is_said_beside_the_download(card):
     assert "Download the approved correction" in on_the_desk(card, then=done)["bulk"] and "held back" not in on_the_desk(card, then=done)["bulk"]
     assert "2 approved corrections are held back, because the newest pages say something else." in on_the_desk(card, then=done, held_back=2)["bulk"]
     some = line(on_the_desk(card, then=done, file=4, file_new=1)["bulk"])
-    assert "Download the 4 approved corrections. 3 of them were collected before, and the column “collected” says so." in some
-    assert "correction. It was collected before," in line(on_the_desk(card, then=done, file=1, file_new=0)["bulk"])
+    assert "Download 1 new correction, or all 4. The others were collected before." in some
+    assert "correction. It was collected before." in line(on_the_desk(card, then=done, file=1, file_new=0)["bulk"])
+
+
+# ---- What somebody has typed, and two people at one desk
+
+
+def test_what_was_typed_outlives_another_card_and_a_closed_box(desk):  # noqa: F811
+    with desk(on="2026.6.1") as c:
+        c.post("/api/answers", json=[given(10, name, question=f"How many, asks {name}?") for name in ("ann", "bob")]).raise_for_status()
+        quiet(c)
+        text = "$('panel').querySelectorAll('textarea').map(t => t.value)"
+        begun = f"await pick('{key(c, 'ann')}'); await press('Answer it myself'); type('It is 5 a day now.'); "
+        there = lambda then: on_the_desk(c, then=do(begun + then + f"return [{text}, $('list').textContent]"))["value"]  # noqa: E731
+        assert there(f"await pick('{key(c, 'bob')}'); ")[0] == [], "the other card has no box open"
+        assert "You have a draft here" in there(f"await pick('{key(c, 'bob')}'); ")[1]
+        assert there(f"await pick('{key(c, 'bob')}'); await pick('{key(c, 'ann')}'); ")[0] == ["It is 5 a day now."], "it is open again, with the text in it"
+        assert there("await press('Answer it myself'); await press('Answer it myself'); ")[0] == ["It is 5 a day now."], "Escape closes the box in the same way"
+        assert there("await submit(); ")[0] == [] and "draft" not in there("await submit(); ")[1], "once it is sent, no draft is left"
+
+
+def test_a_colleague_who_was_faster_costs_nobody_their_words(card):
+    """The program refuses, the card says what was decided, and the typed answer is still there."""
+    before = all_replies(card)
+    card.post("/api/decline/1", json={"reason": "", "by": "Kim"}).raise_for_status()
+    refused = card.post("/api/approve/1", json={"message": "x"})
+    assert refused.status_code == 409 and refused.json()["decided"] == "declined"
+    later = f"const now = {json.dumps(all_replies(card))}, was = fetch; fetch = async (url, options) => options ? {{ok: false, status: 409, json: async () => ({json.dumps(refused.json())})}} : {{ok: url in now, json: async () => now[url]}}; "
+    seen = read("desk.html", before, do(f"await pick('{key(card)}'); await press('Change the words'); type('Our own words.'); {later} await press('Approve my words')"))
+    assert "Kim declined this a moment ago, so nothing goes out. If that was a mistake, undo it first." in seen["said"]
+    said = line(seen["panel"])
+    assert "Declined by Kim." in said and "Your words, which were not used" in said and "Our own words." in said
+
+
+def test_two_customers_in_one_card_are_two_in_the_sentence_after_it(desk):  # noqa: F811
+    with desk(on="2026.6.1") as c:
+        c.post("/api/answers", json=[given(10, name) for name in ("ann", "bob", "cy")]).raise_for_status()
+        quiet(c)
+        assert "and 2 more keep the old answer." in on_the_desk(c, then=do("await press('Decline'); await submit()"))["said"]
+
+
+# ---- What the desk says about itself
+
+
+def test_an_answer_that_nobody_could_test_is_not_called_tested(card):
+    card.store.write("delete from repairs")
+    card.store.write("update answers set status='unchecked', check_data='{}'")
+    seen = on_the_desk(card, then=do("await press('To read')"))
+    assert seen["headline"] == "1 answer is not tested yet" and "were tested" not in seen["under"]
+    assert seen["list"] == "1 answer was not tested yet, so nobody knows whether you have to read it."
+
+
+def test_a_version_without_a_test_is_called_skipped(card):
+    folder_ = card.get("/api/desk").json()
+    versions = ["2026.1.5", "2026.3.1", "2026.6.1"]
+    seen = on_the_desk(card, then="openDay('2026.3.1')", releases=versions, tested=["2026.1.5", "2026.6.1"])
+    assert folder_["tested"] and "Skipped" in seen["days"] and "This version was skipped. No answer was tested on it." in line(seen["day"])
+    assert "tested on this version before" in line(on_the_desk(card, then="openDay('2026.1.5')", releases=versions, tested=["2026.1.5", "2026.6.1"])["day"])
+
+
+def test_an_empty_pile_shows_no_card_of_another(card):
+    seen = on_the_desk(card, then=do("await press('Questions')"))
+    assert seen["panel"] == "" and "No question is open." in seen["list"]
+    assert "Approve and tell 1 person" in on_the_desk(card, then=do("await press('Questions'); await press('To send')"))["panel"]
+
+
+def test_a_quiet_desk_shows_what_it_watches(desk):  # noqa: F811
+    """Whoever starts it for the first time has nothing to decide, and still has to see what there is and what to press."""
+    with desk() as c:
+        c.post("/api/answers", json=[given(10)]).raise_for_status()
+        quiet(c)
+        seen = line(on_the_desk(c)["panel"])
+        assert "1 answer is watched here" in seen and "Press “1 June” above and load it, to see what the next change does to it." in seen
+        assert "How many exports" in seen and "ann. Stands on the page" in seen
+
+
+def test_the_customer_on_the_phone_is_found_in_every_pile(desk):  # noqa: F811
+    with desk(on="2026.6.1") as c:
+        c.post("/api/answers", json=[given(10, name, question=f"How many, asks {name}?") for name in ("ann", "bob", "cy")]).raise_for_status()
+        quiet(c)
+        c.post("/api/decline/1", json={}).raise_for_status()
+        person = c.store.one("select person from answers a join repairs r on r.answer=a.id where r.id=1")["person"]
+        find = lambda words: line(on_the_desk(c, then=do(f"$('find').value = '{words}'; $('find').oninput()"))["list"])  # noqa: E731
+        assert find(person).startswith(f"How many, asks {person}?") and "Done. Declined" in find(person) and find(person).count("asks") == 1
+        assert find("nobody").startswith("No card fits.")
+
+
+def test_the_log_tells_whole_sentences_with_the_person_and_the_question(card):
+    said = line(on_the_desk(card, then="$('journal').open = true")["journal"])
+    assert "The agent wrote a corrected answer and a letter. The conversation is still open" in said and "ann: “How many exports" in said
+    assert "Read 1 past answer against the pages: " not in said and "1 was wrong from the start." in said or "1 does not hold any more." in said
+    assert not re.search(r"repaired by|; tell|Traces go to nowhere", said) and "Download the whole log" in said
+
+
+def test_what_was_decided_on_an_older_version_is_still_found(card):
+    row = {"id": 90, "answer": key(card), "status": "repaired", "method": "agent", "approval": "approved", "action": "tell", "decided_by": "Kim", "after_release": "2026.3.1", "still_true": None, "person": "ann", "source": "file", "answered": "2026-01-06", "question": "How many exports?", "seen": None, "sent": None, "collected": None}
+    replies = all_replies(card) | {"/api/earlier": [row]}
+    seen = read("desk.html", replies, do("await press('Done'); await rest(); $('list').querySelector('details').open = true"))["list"]
+    assert "Decided on earlier versions: 1" in seen and "The pages of 1 March 2026. Corrected by Kim." in seen
+
+
+def test_a_letter_that_stands_again_shows_what_was_tried(card):
+    proof(card, tried={"reason": "Nothing shorter passed.", "steps": [{"step": "draft", "about": "5.", "ok": False}], "trace": "t2"})
+    said = line(on_the_desk(card, then=do(f"await pick('{key(card)}'); for (const d of $('panel').querySelectorAll('details')) d.open = true"))["panel"])
+    assert "A second try with your note found nothing that passed, so this one stands again Nothing shorter passed." in said and "Approve and tell 1 person" in said
+
+
+# ---- Right, wrong, and back again
+
+
+def test_it_is_right_can_be_undone_until_the_next_version(desk, monkeypatch):  # noqa: F811
+    unsettled(monkeypatch)
+    with desk() as c:
+        c.post("/api/answers", json=[given(10)]).raise_for_status()
+        quiet(c)
+        seen = on_the_desk(c, then=do("await press('It is right')"))
+        assert "Undo" in seen["said"] and "You can undo that until the next version is loaded." in line(on_the_desk(c)["panel"])
+        send(c, seen)[0].raise_for_status()
+        empty = line(on_the_desk(c, then=do("await press('To read')"))["list"])
+        assert empty == "Nothing is left for you to read. No page settles 1 of the answers. You said it is right."
+        back = on_the_desk(c, key(c), then=do(f"await pick('{key(c)}'); await press('Undo')"))
+        assert back["sent"][0][0] == f"/api/by-hand/{key(c)}/undo"
+        assert send(c, back)[0].is_success and c.get("/api/desk").json()["to_read"][0]["answer"] == key(c)
+
+
+def test_an_objection_leads_to_a_box_with_the_cursor_in_it(told):  # noqa: F811
+    told.post(f"/api/object/{letters(told)[0]['repair']}", json={"note": "I still get 10."}).raise_for_status()
+    then = do(f"await pick('q-{told.get('/api/desk').json()['questions'][0]['id']}'); await press('Write a new answer'); type('It is 5 a day, and 10 with the old app.'); await submit()")
+    seen = on_the_desk(told, then=then)
+    assert [url for url, _ in seen["sent"]] == ["/api/write/mine"] and seen["sent"][0][1]["text"].startswith("It is 5 a day")
+    said = line(on_the_desk(told, then=do("await pick('mine'); await press('Answer it myself')"))["panel"])
+    assert "Only the visitor gets it." in said and "It goes out as you write it." in said
+
+
+def test_an_own_answer_says_first_whether_anybody_hears_it(desk):  # noqa: F811
+    with desk(on="2026.6.1") as c:
+        c.post("/api/answers", json=[given(10, "ann"), given(10, "bob", question="How many may I make?", open=False)]).raise_for_status()
+        quiet(c)
+        box = lambda who: line(on_the_desk(c, then=do(f"await pick('{key(c, who)}'); await press('Answer it myself')"))["panel"])  # noqa: E731
+        assert "Send my answer to ann" in box("ann") and "Nobody is messaged." in box("bob") and "Store my answer" in box("bob")
 
 
 # ---- The recording, with its days
@@ -369,7 +507,7 @@ def recorded(c, **more):
             base | {"day": "2026-01-05", "answers": {"stood": 7, "broke": 2, "open": 1}},
             base | {"day": "2026-03-01", "answers": {"stood": 3, "broke": 6, "open": 1}, "ends": {"corrected": 5, "left to a person": 1}, "disputed": [{"question": "How many exports?", "lines": [{"page": "Prices", "text": "It is 5."}, {"page": "Plans", "text": "It is 6."}]}]},
             base | {"day": "2026-06-01", "answers": {"stood": 9, "broke": 1, "open": 0}, "ends": {"corrected": 1}},
-            {"day": "2026-12-23", "check": True, "still": 8, "of": 9, "answers": {one: False}, "note": "Read again.", "source": "https://example.com/live"},
+            {"day": "2026-12-23", "check": True, "still": 8, "of": 9, "answers": {one: {"holds": False, "back": False, "says": "", "repair": repair}}, "note": "Read again.", "source": "https://example.com/live"},
         ],
     } | more  # fmt: skip
     return replies
@@ -378,12 +516,37 @@ def recorded(c, **more):
 def test_the_days_of_the_recording_stand_on_top(card):
     replies = recorded(card)
     seen = line(read("desk.html", replies)["days"])
-    assert seen == "5 January 2026 10 answers checked, 2 did not hold 1 March Two pages disagree: 1 left to a person 1 June 1 card waits for you 23 December 8 of 9 still stand on the same words"
+    assert seen == "5 January 2026 10 answers checked, 2 did not hold 1 March Two pages disagree: 1 left to a person 1 June 1 card waits for you 23 December 8 of 9 answers still stand"
     past = line(read("desk.html", replies, "openDay('2026-03-01')")["day"])
     assert "These two lines disagree, so the agent did not choose “It is 5.” Prices “It is 6.” Plans" in past and "3 answers stood 6 did not hold 1 stays open" in past and "What the agent proposed for the 6: 5 to correct 1 to leave to a person" in past and "The work took 2 minutes." in past
     last = line(read("desk.html", replies, "openDay('2026-12-23')")["day"])
-    assert "8 still stand on the same words 1 does not" in last and "still true" not in last and "The 1 answer whose words are gone" in last
-    assert "On 23 December 2026 the live page still has this line." in line(read("desk.html", replies, f"pick('{key(card)}')")["panel"])
+    assert "8 answers still stand, in the same words or in new ones 1 has no line there any more" in last and "The 1 answer without a line" in last
+
+
+def test_the_numbers_of_a_day_add_up(card):
+    """Eight that did not hold are three new ones and five from before. Answers that were taken back are counted apart."""
+    replies = recorded(card)
+    day, check = replies["/api/story"]["days"][1:4:2]
+    day |= {"answers": {"stood": 12, "broke": 8, "open": 4}, "carried": 5, "ends": {"corrected": 3}, "decided": {"by_script": 0, "waiting": 8, "tested_again": 3}}
+    check |= {"still": 13, "of": 18, "back": {"still": 2, "of": 2}, "answers": {}}
+    said = line(read("desk.html", replies, "openDay('2026-03-01')")["day"])
+    assert "Of the 8 that did not hold, 3 are new. The other 5 have a correction from an earlier day that still holds, and it still waited for you." in said and "What the agent proposed for the 3: 3 to correct" in said
+    assert "8 cards still waited for a decision when the pages changed again. 5 still held. The other 3 were tested once more." in said
+    said = line(read("desk.html", replies, "openDay('2026-12-23')")["day"])
+    assert "13 answers still stand, in the same words or in new ones 5 have no line there any more 2 were taken back, and are still not on the page" in said
+
+
+@pytest.mark.parametrize("found, says", [
+    ({"holds": True, "back": False, "says": "5 exports per day"}, "On 23 December 2026 the live page still said 5 exports per day."),
+    ({"holds": True, "back": False, "says": ""}, "On 23 December 2026 the live page still said the same."),
+    ({"holds": False, "back": False, "says": ""}, "On 23 December 2026 Putright found no line for it on the live pages."),
+    ({"holds": True, "back": True, "says": ""}, "On 23 December 2026 the live pages still did not say it."),
+])  # fmt: skip
+def test_the_card_tells_what_became_of_its_text_later(card, found, says):
+    """Only of the text that this card wrote. The word is what the live page gave that day, never that it is still so."""
+    replies, one = recorded(card), key(card)
+    said = lambda repair: line(read("desk.html", replies | {"/api/story": replies["/api/story"] | {"days": [*replies["/api/story"]["days"][:3], {"day": "2026-12-23", "check": True, "still": 8, "of": 9, "answers": {one: found | {"repair": repair}}}]}}, f"pick('{one}')")["panel"])  # noqa: E731
+    assert says in said(1) and "23 December" not in said(2), "a later text of the same answer is another one"
 
 
 def test_a_recording_without_a_story_still_opens(demo):  # noqa: F811
@@ -400,8 +563,8 @@ def test_the_desk_opens_on_the_card_that_shows_most(desk):  # noqa: F811
         opens = lambda **more: re.search(r"(\w+) asked, and", read("desk.html", recorded(c, **more))["panel"])[1]  # noqa: E731
         first = opens()
         other = next(name for name in repairs if name != first)
-        assert opens(runs=[run(first, 0), run(other, 2)]) == other, "the first one with a refusal"
-        assert opens(runs=[run(first, 2)], show=repairs[other]["answer"]) == other, "the one that the recording names"
+        assert opens(runs=[run(first, 0), run(other, 2)], show=repairs[other]["id"]) == other, "the run that the home page shows"
+        assert opens(runs=[run(first, 2)], show=repairs[first]["id"], question={"answer": repairs[other]["answer"]}) == other, "before that, the customer whom the home page follows"
 
 
 def test_a_refusal_stands_below_the_draft_it_belongs_to(card):
@@ -463,5 +626,5 @@ def test_an_empty_desk_says_where_answers_come_from(desk):  # noqa: F811
 def test_big_numbers_are_easy_to_read(card):
     row = {"person": "ann", "source": "file", "answered": "2026-01-06", "verdict": "broken", "tested_on": "2026.6.1", "answers": 1, "people": 1, "question": "How many exports?"}
     seen = on_the_desk(card, pending=[row | {"id": f"past-{i}"} for i in range(10_000)])
-    assert "10,000 have no repair yet." in seen["under"] and seen["headline"] == "10,001 cards wait for your decision"
+    assert "10,000 have no correction yet." in seen["under"] and seen["headline"] == "10,001 cards wait for your decision"
     assert "The work on these stopped before a correction was done." in on_the_desk(card, then=do("await press('To read')"), pending=[row | {"id": "past-1"}])["list"]

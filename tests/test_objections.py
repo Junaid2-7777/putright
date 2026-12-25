@@ -52,7 +52,10 @@ def test_only_the_one_who_was_corrected_can_object(told):
 def test_a_reply_reaches_the_customer(told):
     told.post(f"/api/object/{letters(told)[0]['repair']}", json={"note": "I still get 10."}).raise_for_status()
     key = told.get("/api/desk").json()["questions"][0]["id"]
-    told.post(f"/api/reply/{key}", json={"text": "Your contract from last year still gives you 10."}).raise_for_status()
+    text = "Your contract from last year still gives you 10."
+    stopped = told.post(f"/api/reply/{key}", json={"text": text})
+    assert stopped.status_code == 409 and "10" in stopped.json()["detail"], "it is looked over like every other text that goes to a customer"
+    told.post(f"/api/reply/{key}", json={"text": text, "anyway": True}).raise_for_status()
     seen = letters(told)[0]["objection"]
     assert (seen["state"], seen["reply"]) == ("replied", "Your contract from last year still gives you 10.") and told.get("/api/desk").json()["questions"] == []
 

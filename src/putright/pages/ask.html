@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Your answers, Putright</title>
-<meta name="description" content="What the customer sees: the answer they were given, struck where it is wrong now, and the correction a person approved. They can say that it is not right.">
+<meta name="description" content="What the customer sees: the answer they were given, struck where it is wrong now, and the letter that corrects it. They can say that it is not right.">
 <meta property="og:title" content="What a customer reads when an answer is corrected">
-<meta property="og:description" content="The old answer, struck where it is wrong now, and the correction a person approved.">
+<meta property="og:description" content="The old answer, struck where it is wrong now, and the letter that corrects it.">
 <meta property="og:image" content="/pages/social.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/pages/icon.svg">
@@ -16,7 +16,7 @@
 <!--top-->
 <main>
   <section class="reader" id="recorded" hidden>
-    <p><b>You are reading as <span id="as"></span>.</b> This is what the person who asked gets to see.</p>
+    <p><b>You are reading as <span id="as"></span>.</b> This is what the person who asked gets to see. Docker’s pages are real. The customers, their questions and the bot’s old answers are made up, and Docker has no part in this.</p>
     <p class="act"><a href="/desk">To the desk</a><label for="who">Read as</label><select id="who"></select></p>
   </section>
   <section class="opening" id="recording" hidden>
@@ -111,11 +111,11 @@ function objection(c) {
   form.onsubmit = async event => { event.preventDefault(); go.disabled = true; problem.textContent = ''; try { await send('/api/object/' + c.repair, {note: note.value}); await refresh() } catch (e) { problem.textContent = e.message } go.disabled = false }
   more.append(el('summary', '', o ? 'This is still not right' : 'This is not right'), form); box.append(more); return box
 }
-/* What was decided on the desk without a message to this person */
+/* What became of the answer without a message to this person. Only a recording shows it, because the one who reads there is no customer */
 function since(quiet) {
-  const now = el('details', 'past'), did = quiet.status === 'taken back' ? 'Taken back' : quiet.still_true ? 'Confirmed' : 'Corrected'
+  const now = el('details', 'past'), did = quiet.still_true ? 'Putright found that the page still says this, so there was nothing to tell.' : `The answer was ${quiet.status === 'taken back' ? 'taken back' : 'corrected'} later, and they got no message about it.`
   now.append(el('summary', '', 'What the bot has on record since'), linked(prose(quiet.message)))
-  return [el('p', 'note', `${did} on the desk, and this person got no message about it. ${quiet.why.replace(/ (The stored answer|It) is (corrected|taken back), and nobody is messaged\./, '')}`), now]
+  return [el('p', 'note', `${me.who} does not see this part. ${did} ${quiet.why.replace(/ (The stored answer|It) is (corrected|taken back), and nobody is messaged\./, '')}`), now]
 }
 function reportForm(a) {
   const box = el('details'), form = el('form'), note = el('textarea'), pick = el('select'), problem = el('p', 'problem'), go = el('button', 'plain', 'Send report')
@@ -147,6 +147,7 @@ function waitingCard(j) {
   for (const s of j.steps) trail.append(el('span', s === 'proof' ? 'cell mended' : 'cell'))
   trail.append(el('span', 'cell now'))
   box.append(el('p', 'said', j.steps.length ? words[j.steps.at(-1)] || 'Working' : 'Starting'), trail, el('p', 'note', `${count(j.steps.length, 'step')}, ${count(j.seconds, 'second')} so far. You can leave this page and come back.`))
+  if (j.provider_pause) box.append(el('p', 'note', `The AI provider has asked us to wait. Your question goes on by itself in about ${count(Math.ceil(j.provider_pause), 'second')}.`))
   return card
 }
 const doingWords = () => me.pages ? doingOnPages : doing
@@ -162,6 +163,7 @@ function offer() {
   $('questions').dataset.left = left.map(q => q.question).join('|')
   $('questions').replaceChildren(...left.map(q => { const b = el('button', 'item'); b.type = 'button'; b.append(el('b', '', q.question), el('span', '', took(q))); b.onclick = () => play(q, b); return b }))
 }
+let onStage = null
 async function play(q, button) {
   $('not-asked').textContent = ''; button.disabled = true; playing = q.question
   try { await send('/api/ask', {question: q.question, as: me.who}) } catch (e) { $('not-asked').textContent = e.message; playing = ''; button.disabled = false; return }
@@ -169,11 +171,14 @@ async function play(q, button) {
   const card = el('article', 'exchange'), list = el('ol', 'walk'), now = el('p', 'note'), skip = el('button', 'plain', 'Show the answer'); let on = true
   skip.type = 'button'; skip.onclick = () => { on = false }
   now.textContent = `This took ${seconds(q.seconds)} when it was recorded.${faster > 1.1 ? ` It is shown ${faster.toFixed(faster < 10 ? 1 : 0)} times faster, with the real times beside it.` : ''}`
-  card.append(el('h2', 'question', q.question), now, list, skip); $('thread').prepend(card); offer(); card.scrollIntoView({behavior: still ? 'auto' : 'smooth', block: 'start'}); skip.focus({preventScroll: true})
+  card.append(el('h2', 'question', q.question), now, list, skip); $('thread').prepend(card); onStage = card; offer(); card.scrollIntoView({behavior: still ? 'auto' : 'smooth', block: 'start'}); skip.focus({preventScroll: true})
   for (let i = 0, before = 0; i < rows.length && on && !still; before = at[i++]) { for (let ms = (at[i] - before) / faster * 1000; ms > 0 && on; ms -= 100) await sleep(Math.min(100, ms)); list.append(rows[i]); $('news').textContent = rows[i].textContent }
   if (on && !still) await sleep(700)
-  playing = ''; await refresh().catch(() => {}); card.remove()
+  // The answer takes the place of this card, and whoever watched it sees it there
+  const {top, bottom} = card.getBoundingClientRect(), watched = bottom > 0 && top < innerHeight
+  playing = ''; await refresh().catch(() => {}); card.remove(); onStage = null; if (watched) cardOf(q.question)?.scrollIntoView({block: 'start'})
 }
+const cardOf = question => [...$('thread').children].find(n => n.querySelector('h2')?.textContent === question)
 async function refresh() {
   me = await get('/api/me' + location.search)
   if (me.recorded && last !== JSON.stringify(me)) {  // what waits on the desk changes only when something here has changed too
@@ -210,8 +215,14 @@ async function refresh() {
   }
   // The latest news is on top: what changed while the page was open, then corrections, then other answers.
   const order = [...drawn.values()].sort((a, b) => b.moved - a.moved || b.sent.localeCompare(a.sent) || b.n - a.n)
-  order.forEach((d, i) => { if ($('thread').children[i] !== d.node) $('thread').insertBefore(d.node, $('thread').children[i]) })
-  offer(); loaded = true
+  const top = onStage ? 1 : 0  // a question that is being played keeps its place above them, or the view follows it down
+  order.forEach((d, i) => { if ($('thread').children[i + top] !== d.node) $('thread').insertBefore(d.node, $('thread').children[i + top]) })
+  offer(); loaded = true; if (location.hash === '#trick') askTheTrick()
+}
+/* The first page leads here with "Try to fool it": the question that tells the bot to ignore the pages, asked at once or, if this visitor has asked it before, shown */
+function askTheTrick() {
+  const q = known.find(q => q.kind === 'manipulation'), button = q && [...$('questions').children].find(b => b.textContent.startsWith(q.question)); history.replaceState(null, '', location.pathname + location.search)
+  if (button) play(q, button); else cardOf(q?.question)?.scrollIntoView()
 }
 $('form').onsubmit = async event => {
   event.preventDefault()

@@ -1,6 +1,5 @@
 """What a person may change in a message, and what an approval by mistake leaves behind. No model."""
 import json
-import re
 import shutil
 import threading
 
@@ -9,9 +8,11 @@ from test_handover import asked, desk, folder, given, load, mine, page, quiet  #
 from test_site import in_the_browser
 
 from putright import engine
-from putright.edited import BY_HAND, answer, moved, signed
+from putright.edited import BY_HAND, answer, moved, signed, turned
+from putright.fact_gate import Names
 from putright.facts import Said, Stated
 from putright.letters import APPROVED, answer_in, corrected, withdrawn
+from putright.libraries import LIBRARIES
 from putright.site import Path, export
 from putright.store import CHANGES
 from putright.web import create
@@ -106,6 +107,58 @@ def test_numbers_stay_beside_what_they_belong_to():
     assert moved("It costs $5 a month.", "It costs €5 a month.") and moved("Up to 5 GB.", "Up to 5 MB.") and moved("You save 10%.", "You save 10.")
 
 
+DOCKER = Names(plans=("Personal", "Pro", "Team"), counted=(("pull", "pulls?|images?"), ("repository", "repos?|repositories")))
+TELLS = "Unauthenticated users are limited to 100 pulls per 6 hours. Pro users have no pull rate limit, and their pulls are unlimited."
+TEAM = "Docker Team has unlimited Docker Hub pulls with fair use."
+BACK = withdrawn("The limits start on 1 April 2025.", [{"page": "Limits", "under": "Limits", "text": "They start on 1 April 2025."}], "28 January 2025", "27 March 2025")
+
+
+@pytest.mark.parametrize("letter, old, new, why", [
+    (TELLS, "Unauthenticated users", "Authenticated users", "You took out “Unauthenticated”"),
+    (TELLS, "Unauthenticated users are", "People who are not signed in are", ""),
+    (TELLS, "limited to 100", "limited to at least 100", "You added “at least”"),
+    (TELLS, "limited to 100", "limited to more than 100", "You added “more than”"),
+    (TELLS, "have no pull", "have a strict pull", "You took out “no”"),
+    (TELLS, "have no pull", "have a", "You took out “no”"),
+    (TELLS, "are unlimited", "were unlimited", "You wrote “were” where it said “are”"),
+    (TELLS, "are unlimited", "will be unlimited", "You wrote “will” where it said “are”"),
+    (TELLS, "100 pulls", "100 pushes", "You took out pulls"),
+    (TELLS, "100 pulls", "100 image pulls", ""),
+    (TELLS, "Pro users", "Team users", "You added Team"),
+    (TELLS, "their pulls are unlimited", "their pulls really are unlimited", ""),
+    (TELLS, "their pulls are unlimited", "their pulls lack unlimited", "You added “lack”"),
+    (TELLS, "their pulls are unlimited", "their pulls are anything but unlimited", "You added “anything but”"),
+    (TELLS, "their pulls are unlimited", "their pulls are almost unlimited", "You added “almost”"),
+    (TELLS, "their pulls are unlimited", "they have to pay for pulls that are unlimited", "You added “pay”"),
+    (TEAM, "unlimited Docker Hub pulls", "unlimited Docker Hub storage", "You took out pulls"),
+    (TEAM, "unlimited Docker Hub pulls", "an unlimited pull rate on Docker Hub", ""),
+    (TEAM, "Docker Team has", "On Docker Team, everybody has", ""),
+    ("The plan is $9 a month.", "The plan is $9", "The plan costs $9", ""),
+    (NEW, "is out of date, and I am sorry", "was wrong. Please excuse us", ""),
+    (NEW, "You get 200", "You used to get 200", ""),
+    (BACK, "I can no longer stand behind that", "I still stand behind that", "You took out “no”"),
+    (BACK, " Please do not rely on it.", "", "has to stay in it"),
+    (BACK, "and I am sorry", "and we are very sorry", ""),
+])  # fmt: skip
+def test_the_few_words_that_turn_a_sentence_round_are_refused(letter, old, new, why):
+    assert old in letter
+    said = turned(letter, letter.replace(old, new, 1), DOCKER)
+    assert why in said if why else said == ""
+
+
+def test_a_live_desk_does_not_let_a_letter_lose_that_it_takes_an_answer_back(desk):  # noqa: F811
+    """Such a letter holds no line, so the gate has nothing to read it against."""
+    with desk() as client:
+        mine(client)
+        load(client, "2026.6.1")
+        repair = client.store.one("select id, message from repairs where approval='waiting' order by id desc")
+        client.store.write("update repairs set status='taken back', message=?, proof=json_set(proof, '$.lines', json('[]')) where id=?", BACK, repair["id"])
+        for old, new in (("Please do not rely on it", "Please rely on it"), ("I can no longer stand behind that", "I still stand behind that")):
+            refused = client.post(f"/api/approve/{repair['id']}", json={"message": BACK.replace(old, new)})
+            assert refused.status_code == 400 and ("has to stay in it" in refused.json()["detail"] or "took out “no”" in refused.json()["detail"])
+        assert client.store.one("select approval from repairs where id=?", repair["id"])["approval"] == "waiting"
+
+
 def test_a_changed_message_claims_no_check_for_the_new_words():
     for words in (MESSAGE, MESSAGE.replace("I compared every", "We compared every")):
         assert "Before a person changed the wording of this message, " in signed(words) and "\n\nI compared every" not in signed(words)
@@ -131,12 +184,14 @@ def test_the_site_without_a_server_says_the_same_about_every_edit(tmp_path_facto
     asides = ["\n\nBest wishes", "\n\nIt is 77 a day.", " Two hundred more.", " A dozen.", " 1M.", " 1,000,000", " Half of it.", " Nothing else has changed, have a good day."]
     for row in store.rows("select id, answer, message from repairs where approval='waiting' and status in ('repaired', 'taken back')"):
         text = row["message"]
-        for new in {"", text.upper(), f"Hello Kim,\n\n{text}", f"Hello this limit is gone for Team. {text}", text.replace("I compared", "We compared"), text.replace("I told you", "we told you"), text.replace(' "', ' "By the way: ', 1), text.replace("I am sorry", "I am very sorry"), text.replace(" per 6 hours", " per hour"), text.replace("unlimited", "limited"), text.replace("2025", "2026"),
+        for new in {"", text.upper(), f"Hello Kim,\n\n{text}", f"Hello this limit is gone for Team. {text}", text.replace("I compared", "We compared"), text.replace("I told you", "we told you"), text.replace(' "', ' "By the way: ', 1), text.replace("I am sorry", "I am very sorry"), text.replace(" per 6 hours", " per hour"), text.replace("unlimited", "limited"), text.replace("unlimited", "anything but unlimited"), text.replace("unlimited", "to pay for unlimited"), text.replace("pull rate", "storage"), text.replace("pulls", "storage"), text.replace("2025", "2026"),
                     text.replace(" GB", " MB"), text.replace("> Docker", "> The Docker"), text.replace("\n>", "\n> Team: no limit.\n>", 1), text.replace("What changed", "What is new"), text.replace("\n", "\r\n"), *(text + more for more in asides)}:  # fmt: skip
             if new.replace("\r\n", "\n") == text:
                 continue
             calls += [(f"/api/approve/{row['id']}", {"message": new}), (f"/api/answer/{row['answer']}", None), ("/api/start-over", {})]
             try:
+                if why := moved(text, new.replace("\r\n", "\n")) or turned(text, new.replace("\r\n", "\n"), LIBRARIES["demo"].names):  # as the desk asks before it approves
+                    raise ValueError(why)
                 ours.append(store.approve(row["id"], new)["message"])
                 assert store.take_back(row["id"])
             except ValueError as why:
@@ -145,10 +200,8 @@ def test_the_site_without_a_server_says_the_same_about_every_edit(tmp_path_facto
     theirs = [f"refused: {said['refused']}" if "refused" in said else shown["repairs"][-1]["message"] for said, shown in zip(done[::3], done[1::3], strict=True)]
     waits = store.rows("select message from repairs where approval='waiting'")
     assert any("a person approved this message" in r["message"] for r in store.rows("select message from repairs")) and len(ours) > 12 * len(waits) and {x.startswith("refused: ") for x in ours} == {True, False}
-    # The browser has no gate that could read the new words, so it refuses three things by a simple rule where a running copy asks its gate
-    simple = [(a, b) for a, b in zip(ours, theirs, strict=True) if a != b]
-    assert all(not a.startswith("refused: ") and re.search("turn a sentence around|not which plan or which limit", b) for a, b in simple), simple[:3]
-    assert {word for a, _ in simple for word in ("this limit is gone for Team", "Nothing else has changed") if word in a} == {"this limit is gone for Team", "Nothing else has changed"}
+    assert [(a, b) for a, b in zip(ours, theirs, strict=True) if a != b] == []
+    assert any("Team" in a for a in ours if "refused: You added" in a) and any("“nothing”" in a for a in ours)
 
 
 def test_taking_an_approval_back_leaves_everything_as_it_was(tmp_path):

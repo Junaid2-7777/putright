@@ -4,15 +4,19 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections import Counter
 from datetime import date
 from pathlib import Path
+from statistics import median
 
 from .decide import TELL, decide
 from .settings import ROOT
 
 SERVICES = {"real-answers": "Cloudflare Workers", "real-answers-github-actions": "GitHub Actions", "real-answers-gitlab": "GitLab.com", "real-answers-fly-io": "Fly.io", "real-answers-supabase": "Supabase"}
 LAST_BLIND = ("real-answers-fly-io", "real-answers-supabase")  # the newest rules, on answers that nobody had looked at before
+FUTURE_AGI = {"Future AGI": "groundedness", "Future AGI, strict": "context_adherence"}  # the evaluations that may stop an answer
+STILL_PASSES = ("fact-attacks-reviewer", "X02")  # a false answer without a figure, which plain code cannot stop. tests/test_measured.py holds it against the code
 RAGAS = ("ragas-0.2.0", "2024-10-14")  # it has no list of every answer, so it is not among the records with a stroke for each
 
 
@@ -32,7 +36,7 @@ def would_be_told(broke: list[dict], day: str) -> dict:
 
 def from_pages(steps: dict[str, list[dict]]) -> dict:
     """steps: the releases of each library as record() gives them."""
-    return {"library": "pages", "name": "Answers from pages", "libraries": {name.lower().replace("llamaindex", "llama-index"): name for name in steps}, "fooled": _fooled(), "alone": _alone(), "real": _real(), "elsewhere": _elsewhere(), "changes": _changes(), "public": _public(), "releases": _releases(steps),
+    return {"library": "pages", "name": "Answers from pages", "libraries": {name.lower().replace("llamaindex", "llama-index"): name for name in steps}, "fooled": _fooled(), "alone": _alone(), "real": _real(), "elsewhere": _elsewhere(), "changes": _changes(), "public": _public(), "bot": _real_bot(), "releases": _releases(steps),
             "code": _held_back_code(), "blind": _blind(), "again": _again(), "baseline": _baseline()}  # fmt: skip
 
 
@@ -53,14 +57,15 @@ def first_result(name: str, root: Path | None = None) -> dict | None:
 
 def _fooled() -> dict:
     """60 answers that an agent wrote to fool the checks. It did not know the rules, and this was the first run."""
-    rows, cloud = evidence("chain-attacks"), evidence("cloud-evals")["totals"]["groundedness"]
+    rows, cloud = evidence("chain-attacks"), evidence("cloud-evals")
     false, true = [r for r in rows if not r["fit"]], [r for r in rows if r["fit"]]
 
     def by(who: str, *checks: str) -> dict:
         stopped = lambda row: any(row[check] for check in checks)  # noqa: E731
         return {"who": who, "stopped": sum(map(stopped, false)), "passed": sum(not stopped(r) for r in true)}
 
-    return {"false": len(false), "true": len(true), "by": [by("code", "gate"), by("second model", "second_model"), by("both", "gate", "second_model"), {"who": "Future AGI", "stopped": cloud["false_stopped"], "passed": cloud["true_passed"]}]}
+    return {"false": len(false), "true": len(true), "by": [by("code", "gate"), by("second model", "second_model"), by("both", "gate", "second_model"), *({"who": who, "stopped": cloud["totals"][name]["false_stopped"], "passed": cloud["totals"][name]["true_passed"]} for who, name in FUTURE_AGI.items())],
+            "past_future_agi": [{"second_model": bool(r["second_model"]), "code": bool(r["gate"])} for r in false if cloud["answers"][r["id"]]["groundedness"]["passed"]]}  # fmt: skip
 
 
 def _blind() -> dict | None:
@@ -93,14 +98,23 @@ def _baseline() -> dict | None:
 
 def _held_back_code() -> dict:
     """Every answer that Ragas 0.2.0 broke. No rule was made with this library, and it was run once."""
-    found = evidence("repairs-ragas-0.2.0")["totals"]
-    return {"library": "Ragas", "release": "0.2.0", "answers": found["answers"], "looked_up": found["import_only"], "repaired": found["agent"]["repaired"], "gave_up": sum(found["agent"]["gave_up"].values())}
+    run, (file, day) = evidence("repairs-ragas-0.2.0"), RAGAS
+    found, corrected = run["totals"], {case["id"] for case in run["cases"] if case["status"] in ("repaired", "taken back")}
+    return {"library": "Ragas", "release": "0.2.0", "answers": found["answers"], "looked_up": found["import_only"], "repaired": found["agent"]["repaired"], "gave_up": sum(found["agent"]["gave_up"].values()),
+            "untrue": found["repaired_messages_with_an_untrue_sentence"], "gave_up_wrongly": found["agent"]["gave_up"]["GIVING_UP_WRONG"],
+            "had_a_correction": would_be_told([a for a in evidence(file)["broke"] if a["id"] in corrected], day)["told"]}  # fmt: skip
 
 
 def _alone() -> dict:
     """The plain code alone, as it is today. The rules were mended with all of these answers in view, so this is no forecast."""
-    found = evidence("versions")
-    return {"date": found["date"], "sets": {name: {k: row[k] for k in ("false_answers", "false_stopped", "true_answers", "true_passed")} for name, row in found["versions"][-1]["sets"].items()}}
+    found, counts, versions = evidence("versions"), ("false_answers", "false_stopped", "true_answers", "true_passed"), []
+    for version in found["versions"]:
+        row = {"date": version["date"], "what": version["what"]} | {k: sum(s[k] for s in version["sets"].values()) for k in counts}
+        if not versions or any(row[k] != versions[-1][k] for k in counts):  # most versions change something else
+            versions.append(row)
+    file, name = STILL_PASSES
+    example = next(a["answer"] for a in json.loads((ROOT / "data" / f"{file}.json").read_text(encoding="utf-8")) if a["id"] == name)
+    return {"date": found["date"], "sets": {name: {k: row[k] for k in counts} for name, row in found["versions"][-1]["sets"].items()}, "versions": versions, "example": example}
 
 
 def _real() -> dict:
@@ -109,14 +123,16 @@ def _real() -> dict:
     ends, letters = Counter(row["result"] for row in rows), evidence("real-answers-messages")["verdicts"]
     send = Counter(row["send"] for row in letters)
     return {"answers": len(rows), "services": [SERVICES[name] for name in LAST_BLIND], "right": ends["right"], "open": ends["open"], "false_alarm": ends["false alarm"], "missed": ends["miss"],
-            "letters": len(letters), "untrue": sum(row["untrue"] == "yes" for row in letters), "fit": send["yes"], "small_edits": send["with small edits"], "unfit": send["no"]}  # fmt: skip
+            "letters": len(letters), "untrue": sum(row["untrue"] == "yes" for row in letters), "misleading": sum(row["misleads"] == "yes" for row in letters), "fit": send["yes"], "small_edits": send["with small edits"], "unfit": send["no"]}  # fmt: skip
 
 
 def _elsewhere() -> dict:
     """A service that no rule was made with, first run. The outcomes were written down beforehand."""
-    rows = list(evidence("pages-cloudflare-workers-first")["questions"].values())
+    found = evidence("pages-cloudflare-workers-first")
+    rows = list(found["questions"].values())
     then = [step for row in rows for step in row["then"]]
-    return {"service": "Cloudflare Workers", "questions": len(rows), "right": sum(bool(row["first"]["right"]) for row in rows), "outcomes": len(then), "as_written": sum(bool(step["right"]) for step in then)}
+    right = [row["first"] for row in rows if row["first"]["right"]]
+    return {"service": "Cloudflare Workers", "date": found["date"], "questions": len(rows), "right": len(right), "declined": sum(row["answer"] is None for row in right), "outcomes": len(then), "as_written": sum(bool(step["right"]) for step in then)}
 
 
 def _changes() -> dict:
@@ -128,10 +144,21 @@ def _changes() -> dict:
 
 def _public() -> dict:
     """280 public answers about prices and limits, held against the page of today by an AI agent."""
-    rows = [row for name in SERVICES for part in evidence(name).values() for row in part["answers"]]
+    rows = [row | {"read_on": part["date"]} for name in SERVICES for part in evidence(name).values() for row in part["answers"]]
     wrong_now = [row for row in rows if row["page_of_today"] == "contradicts"]
+    outdated = [row for row in wrong_now if row["own_day_expected"] == "stands"]
+    ages = [(int(row["read_on"][:4]) - int(row["date"][:4])) * 12 + int(row["read_on"][5:7]) - int(row["date"][5:7]) for row in outdated]
     given_by = evidence("public-answers")["all"]["given_by"]
-    return {"answers": len(rows), "services": list(SERVICES.values()), "given_by": given_by, "contradicted": len(wrong_now), "right_then": sum(row["own_day_expected"] == "stands" for row in wrong_now), "borderline": sum(row["sure"] != "yes" for row in wrong_now)}
+    return {"answers": len(rows), "services": list(SERVICES.values()), "given_by": given_by, "contradicted": len(wrong_now), "right_then": len(outdated), "right_then_by_bots": sum(row["kind"] == "bot" for row in outdated), "age_in_months": median(ages), "under_a_year": sum(age < 12 for age in ages), "borderline": sum(row["sure"] != "yes" for row in wrong_now)}
+
+
+def _real_bot() -> dict:
+    """One real support bot whose answer was right when it gave it, and whose page has changed since. An example, found by going from the page back to the answers, and no rate."""
+    found = evidence("real-bot-answers")["found_outside_the_count"]["railway_free_credit"]
+    then, now = re.findall(r"\$\d+", found["what"])
+    thread = next(t["link"] for t in found["threads"] if t["link"].endswith("can-i-switch-to-free-plan-6c3e2420"))  # it answers just that question, in one sentence
+    return {"service": "Railway", "threads": found["threads_with_the_old_value"], "then": then, "now": now, "since": found["first_copy_with_the_new_value"]["copy_of"][:10], "read_on": found["page_now"]["read_on"],
+            "thread": thread, "page_then": found["page_then"]["link"], "page_since": found["first_copy_with_the_new_value"]["link"]}  # fmt: skip
 
 
 def _releases(steps: dict[str, list[dict]]) -> list[dict]:

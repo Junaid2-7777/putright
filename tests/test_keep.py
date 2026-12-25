@@ -1,6 +1,7 @@
 """PUTRIGHT_KEEP_DAYS: closed answers that are too old are deleted with everything that belongs to them, and whatever somebody still has to do stays. No model and no network."""
 import asyncio
 import csv
+import inspect
 import json
 from datetime import UTC, datetime, timedelta
 
@@ -10,6 +11,7 @@ from test_questions import ASKED, ask, nobody_knows  # noqa: F401
 from test_smaller import everything
 
 from putright import keep, web
+from putright.settings import ROOT
 from putright.store import calendar
 
 
@@ -187,6 +189,11 @@ def test_it_is_done_again_every_day_and_not_in_the_middle_of_work(desk, on, monk
             client.portal.call(asyncio.sleep, 0.02)
         assert not people(client) and len(log(client)) == 1
         assert quiet(client)["work"]["running"] == ""
+
+
+def test_no_test_goes_through_the_runs_that_this_computer_has_kept():
+    default = inspect.signature(web.create).parameters["traces"].default
+    assert not default.is_relative_to(ROOT), "a clean-up in a test would read them all, and delete what nobody can read"
 
 
 def test_a_clean_up_that_fails_is_said_and_stops_nothing(desk, on, monkeypatch):  # noqa: F811
