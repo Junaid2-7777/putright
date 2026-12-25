@@ -40,6 +40,8 @@ def ready(folder: Path = FOLDER, say=print) -> Path:
 def serve(folder: Path) -> FastAPI:
     """The files under the addresses they have on a web host: /desk is desk.html, and what is not there is the page 404.html."""
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    # Listed once, and an address is only looked up here. Joined to the folder, "\\\\host\\share" would be another computer to Windows, which then asks that one for the file
+    there = {f.relative_to(folder).as_posix(): f for f in folder.rglob("*") if f.is_file() and f.name != "vercel.json"}
 
     @app.get("/health")
     def health() -> dict:
@@ -48,10 +50,8 @@ def serve(folder: Path) -> FastAPI:
     @app.api_route("/{path:path}", methods=["GET", "HEAD"])
     def file(path: str, request: Request) -> Response:
         path = path or "index"
-        for name in (path, f"{path}.html"):
-            found = (folder / name).resolve()
-            if found.is_file() and found.is_relative_to(folder.resolve()) and found.name != "vercel.json":
-                return FileResponse(found, headers=HEADERS, media_type=KINDS.get(found.suffix, "application/octet-stream"))
+        if found := there.get(path) or there.get(f"{path}.html"):
+            return FileResponse(found, headers=HEADERS, media_type=KINDS.get(found.suffix, "application/octet-stream"))
         if (lost := folder / "404.html").is_file() and "text/html" in request.headers.get("accept", ""):
             return FileResponse(lost, 404, headers=HEADERS, media_type="text/html")
         return JSONResponse({"detail": "Not Found"}, 404, headers=HEADERS)
