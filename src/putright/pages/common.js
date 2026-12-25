@@ -175,7 +175,8 @@ function phrases(text) {
 }
 /* The words that carry the meaning, by their first five letters */
 const carrying = text => new Set((text.toLowerCase().match(/[a-z][a-z-]{3,}/g) || []).filter(w => !/^(?:that|this|with|from|when|have|your|will|they|them|there|their|than|then|what|which|each|every|also|only|more|most|does|docker|january|february|march|april|june|july|august|september|october|november|december)$/.test(w)).map(w => w.slice(0, 5).replace(/s$/, '')))
-const DENIED = /\b(?:no|not|never|without)\b[^,.;]*/gi  // "there is no on-demand charge" does not say that there is one
+const DENIED = /[^,.;]*\b(?:no|not|never|without)\b[^,.;]*/gi  // "going over it does not incur a charge" does not say that there is one
+const STATEMENTS = /(?<=[.!?;])\s+(?![A-Z][^:.“"]{1,60}: \S)/  // one sentence, or one row of a table: "Plan: Pro. Pulls: Unlimited."
 const all = (text, tag, cls) => { if (text.includes('```')) return prose(text); const box = el('p', text.length > 420 ? 'print long' : 'print'); box.append(tag ? el(tag, cls || '', text) : text); return box }
 function marks(text, hit, tag, parts = figures(text)) {
   if (text.includes('```')) return prose(text)
@@ -184,7 +185,7 @@ function marks(text, hit, tag, parts = figures(text)) {
   box.append(text.slice(at)); return box
 }
 /* before: what was said. after: the new answer. lines: what the page says now. A figure is struck if neither has it any more, or if the new answer gives it at another rate.
-   A part of a sentence is struck as a whole if neither the new answer nor the page has more than a few of its words, and it holds no figure or only a day that is gone.
+   A part of a sentence is struck as a whole if no single statement of the new answer or the page has more than a few of its words, and it holds no figure or only a day that is gone. Words that stand here and there say nothing together.
    "There is no charge" may stay true although nobody says it again, so a denial without a figure is left alone. */
 function struck(before, after, lines) {
   const said = figures(after), there = new Set([...said, ...figures(lines)].map(f => f.number)), all = `${after} ${lines}`
@@ -193,8 +194,8 @@ function struck(before, after, lines) {
   let parts = phrases(before)
   if (lines) for (const part of before.matchAll(/[^\s,;](?:[^.!?;]|[.!?](?!\s|$))*?(?:[.!?](?=\s|$)|;|$|,(?= (?:so|and|but|with|because|while)\b))/g)) {
     const at = part.index, words = [...carrying(part[0])], inside = parts.filter(f => f.at >= at && f.at < at + part[0].length)
-    const denies = part[0].match(DENIED), now = carrying(denies ? all : all.replace(DENIED, ''))
-    if ((inside.length || !denies) && inside.every(f => f.day && gone(f)) && words.length > 2 && words.filter(w => now.has(w)).length < words.length / 2) parts = [...parts.filter(f => !inside.includes(f)), {at, words: part[0].replace(/[,;]$/, ''), whole: true}].sort((a, b) => a.at - b.at)
+    const denies = part[0].match(DENIED), now = (denies ? all : all.replace(DENIED, '')).split(STATEMENTS).map(carrying), most = Math.max(...now.map(one => words.filter(w => one.has(w)).length))
+    if ((inside.length || !denies) && inside.every(f => f.day && gone(f)) && words.length > 2 && most < words.length / 2) parts = [...parts.filter(f => !inside.includes(f)), {at, words: part[0].replace(/[,;]$/, ''), whole: true}].sort((a, b) => a.at - b.at)
   }
   return marks(before, f => f.whole || gone(f), 'del', parts)
 }
