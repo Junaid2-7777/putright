@@ -78,6 +78,13 @@ def test_a_value_that_a_person_gave_too_gets_the_same_word_on_the_page(kite):
     assert m.hide(question) == "Is it still [number]?" and "`UPLOAD_MAX_BYTES`".strip("`") + " is [number] by default" in m.hide(lines) and "999999999" in m.hide(lines)
 
 
+def test_a_short_number_of_a_person_says_nothing_about_the_same_number_on_the_page(monkeypatch):
+    """A ticket may have the number of a port. With four digits that is chance, and the page has to stay true."""
+    line = "The database listens on port 5432 by default."
+    monkeypatch.setattr(mask, "READ", {1: f"{line}\n"})
+    assert line in mask.hide(f"My ticket 5432 is open.\n\n[1] (Settings) {line}")
+
+
 def test_a_trace_and_an_evaluation_hold_the_line_and_not_the_person(kite, monkeypatch):
     line = next(s for s in kite.statements() if "python3" in s.text)
     told = tracing.text({"question": "I am ann@example.com", "lines": [{"under": line.under, "text": line.text}], "seen": all_lines(kite)})
