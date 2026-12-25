@@ -28,6 +28,7 @@ docker run -p 8080:8080 -v putright:/keep -e ADAPTION_API_KEY=... -e PUTRIGHT_DE
 
 - `/keep` holds the ledger and the pages. Without a volume, a restart begins again. The steps of the agent stay in `/app/.cache` and go with the container.
 - `PUTRIGHT_SERVICE` names a folder of `data/pages`, or one of your own under `/keep`. The default is `docker-hub`.
+- `PUTRIGHT_KEEP_DAYS` deletes closed answers after that many days. Without it they are kept for ever. `.env.example` says what it reaches.
 - Past answers are loaded at each start if the folder of the service holds `past-answers.csv` or `past-answers.json`. Without either, the desk begins empty. The answers that come with `docker-hub` are made up.
 - `--open-desk` lets anyone look at the desk. Only the key can decide. Use it for made-up answers and public data only.
 - `PUTRIGHT_PROXIES` is the number of proxies between the visitor and the container. It is 1 on most hosts. Each proxy adds the address it saw to the end of `X-Forwarded-For`, and the app counts from there, because a visitor can write anything in front. Set it too high and visitors can invent addresses. The setting is 1 when `FORWARDED_ALLOW_IPS` is `*`. Without either, all visitors count as one address and share 8 questions an hour.
