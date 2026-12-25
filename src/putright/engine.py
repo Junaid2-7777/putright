@@ -407,6 +407,14 @@ def _whole_code(answer: dict, check: dict) -> tuple[str, int]:
     return "\n\n".join(b for b in blocks if _parses(b)), sum(not _parses(b) for b in blocks)
 
 
+def _still_missing(code: str, after: Lab, moves: list[Move], worked: set[tuple[str, str]]) -> list[tuple[str, str]]:
+    """The imports of rewritten code that the release does not have. Each new home was tried when it was found, and worked holds what was looked up for this answer, so mostly nothing is left to ask."""
+    every = imports(code, after.family or after.root)  # what the letter says exists
+    left = [p for p in every if p not in worked | {m.new for m in moves}]
+    found = dict.fromkeys(every, "ok") | (after.probe(left) if left else {})
+    return [p for p, verdict in one_is_enough(choices([code], after.roots), found).items() if verdict == "missing"]
+
+
 def compare_ahead(answers: list[dict], gone: dict[str, list], known: dict, release: Release) -> None:
     """Hold the calls of many answers against the new release in a few containers, in place of one for each answer."""
     found = []
@@ -512,6 +520,10 @@ async def _mend_code(store: Store, answer: dict, detail: dict, release: Release,
         try:
             compared = None
             if answer["check_kind"] != "proof":
+                if missing := await asyncio.to_thread(_still_missing, code, after, found, {tuple(p) for p in check["imports"]} - set(gone)):
+                    names = ", ".join(f"{name} in {module}" if name else module for module, name in missing[:3])
+                    detail = detail | {"error": f"With the other imports moved, {version} still has no {names}"}
+                    raise Rejected(f"{version} has no {names}")
                 compared = await asyncio.to_thread(compare, source, code, release.before, after)
                 proven |= {"calls": compared.fit, "calls_not_checked": list(compared.unread)[:12]}
                 if compared.fails:  # also a call that the release before refused: nobody is sent code that is known to fail

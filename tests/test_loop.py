@@ -293,7 +293,8 @@ CLASSIC = ("lib.classic", "Old")
 
 def guarded(store, code, **more):
     """An answer with this code, and nothing else on the ledger."""
-    store.write("delete from answers")
+    for table in ("repairs", "results", "answers"):
+        store.write(f"delete from {table}")
     about = {"source": "live", "person": "ann", "question": "q", "body": f"```python\n{code}\n```", "answered": "2025-07-20", "release": "1", "check_kind": "imports", "check": {"imports": imports(code, "lib")}, "thread_open": True} | more
     store.add_answer(id="ann", **about)
     return store.one("select * from answers")
@@ -352,3 +353,39 @@ def test_the_desk_does_not_warn_of_an_import_with_a_fallback():
     lab.ready = lambda: lab
     assert doubts(f"```python\n{GUARD}```", "q", lab, ("lib",)) == []
     assert doubts("```python\nfrom lib.core import Old\n```", "q", lab, ("lib",)) == ["Old is not in lib.core on 2"]
+
+
+# The rewritten code is held against the release once more
+
+
+def test_code_that_still_imports_what_is_gone_is_no_repair(world, monkeypatch):
+    """Two imports on one line, and only one of them was moved. The letter said that the imports exist."""
+    store, release = world
+    release = replace(release, after=FakeLab("2", [OLD, ("lib.core", "Other")]))
+    monkeypatch.setattr(engine, "look_ahead", lambda *_: None)
+    half = lambda code, moves: code.replace("from lib.core import Old", "from lib.new import Old")  # noqa: E731
+    monkeypatch.setattr(engine, "find_move", lambda old, *_: Move(old, ("lib.new", old[1]), RELEASE))
+    for apply, status in ((half, "needs a person"), (engine.apply, "repaired")):
+        monkeypatch.setattr(engine, "apply", apply)
+        answer = guarded(store, "from lib.core import Old; from lib.core import Other\nx = Other(Old())")
+        row = asyncio.run(engine.mend(store, answer, {"gone": [OLD, ("lib.core", "Other")]}, release, use_agent=False))
+        assert row["status"] == status and ("2 has no Other in lib.core" in row["steps"][0]["about"]) == (status != "repaired")
+
+
+def test_an_import_that_nobody_had_looked_up_is_looked_up_before_the_letter(world):
+    """The ledger of the public answers names only the imports from the main package, and the code may hold others of the family."""
+    store, release = world
+    code, asked = "from lib.core import Old\nfrom lib.kin import Gone\nx = Gone(Old())", []
+
+    class Asked(FakeLab):
+        family = ("lib",)
+
+        def probe(self, pairs):
+            asked.append(list(pairs))
+            return super().probe(pairs)
+
+    for missing, status in (([OLD, ("lib.kin", "Gone")], "needs a person"), ([OLD], "repaired")):
+        answer = guarded(store, code, check={"imports": [OLD]})
+        row = asyncio.run(engine.mend(store, answer, {"gone": [OLD]}, replace(release, after=Asked("2", missing)), use_agent=False))
+        assert row["status"] == status
+    assert asked == [[("lib.kin", "Gone")]] * 2, "what is known already costs no container"
