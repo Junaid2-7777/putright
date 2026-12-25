@@ -8,6 +8,7 @@ This site is a recorded run as static files. No model is asked here, and what a 
 
 - [Home](/): what it does, with one answer followed from the change of the page to the letter
 - [Watch a run](/watch): the recorded run in a minute, one version of the pages after the other
+- [Try to fool it](/try): the first check, live in the browser, on whatever the visitor types
 - [Desk](/desk): where a person reads each correction, and approves, changes or declines it
 - [Evidence](/record): how many false answers got through the checks, real public answers, and where it is weak
 - [Use it with your bot](/connect): the pages, the file and the three calls it needs, and what is hidden before a model reads it

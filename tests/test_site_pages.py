@@ -417,7 +417,7 @@ def test_every_page_says_what_it_is():
 def test_the_file_for_machines_names_every_page_and_day():
     """llms.txt is what an AI agent reads instead of the pages."""
     said = (PAGES / "llms.txt").read_text(encoding="utf-8")
-    assert re.findall(r"\]\((/\w*)\)", said) == ["/", "/watch", "/desk", "/record", "/connect"] and "three calls" in said
+    assert re.findall(r"\]\((/\w*)\)", said) == ["/", "/watch", "/try", "/desk", "/record", "/connect"] and "three calls" in said
     days = {date.fromisoformat(f"{y}-{int(m):02}-{int(d):02}") for y, m, d in (v.split(".") for v in from_pages(ROOT / "data" / "pages" / "docker-hub").releases)}
     assert all(f"{d.day} {d:%B}" in said for d in days if d.year == 2025), "each day on which we hold Docker's pages"
 
