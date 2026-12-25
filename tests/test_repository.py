@@ -2,6 +2,7 @@
 import ast
 import re
 import subprocess
+import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).parents[1]
@@ -39,3 +40,11 @@ def test_no_history_and_no_picture_lies_here_unused():
     assert histories and pictures
     assert not [f.name for f in histories if not re.search(rf"(?<![\w-]){re.escape(f.stem)}(?![\w-])", code)]
     assert not [f.name for f in pictures if f.name not in texts]
+
+
+def test_the_version_is_the_same_everywhere_and_the_list_of_changes_begins_with_it():
+    """The installed version stands on every trace, so two numbers in the repository would point at two programs."""
+    ours = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+    locked = next(p["version"] for p in tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))["package"] if p["name"] == "putright")
+    newest = re.search(r"(?m)^## (\d+\.\d+\.\d+)", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))[1]
+    assert ours == locked == newest
