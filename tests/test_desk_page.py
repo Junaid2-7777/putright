@@ -258,7 +258,7 @@ def test_after_a_decision_the_next_card_opens_and_undo_is_at_hand(desk):  # noqa
         after = all_replies(c)
         script = f"await pick('{mine['answer']}'); const real = fetch, after = {json.dumps(after)}; fetch = async (url, o) => {{ if (o) {{ await real(url, o); fetch = async url => ({{ok: true, json: async () => after[url]}}); return {{ok: true, json: async () => ({{}})}} }} return real(url) }}; await press('Approve and tell')"
         seen = read("desk.html", before, do(script))
-        assert seen["sent"] == [[f"/api/approve/{mine['id']}", {"message": None, "by": ""}]]
+        assert seen["sent"] == [[f"/api/approve/{mine['id']}", {"message": None, "letters": 1, "by": ""}]]
         assert "Approved. ann gets this letter as soon as your helpdesk or your bot sends it." in line(seen["said"]) and "Undo" in seen["said"]
         assert "bob asked" in seen["panel"] and "ann asked" not in seen["panel"]
         seen = read("desk.html", before, do(script + "; $('list').querySelectorAll('.item')[0].onclick(); await rest()"))
@@ -595,7 +595,7 @@ def test_a_prepared_note_is_played_back_with_its_real_time(card):
 def clock(tmp_path):
     """The page looks again by itself after a while. Here a test says when: later() is the next look."""
     (tmp_path / "clock.js").write_text("setTimeout = next => { globalThis.later = next }", encoding="utf-8")
-    return lambda client, script: read("desk.html", all_replies(client), do(script), more=[tmp_path / "clock.js"])
+    return lambda client, script: read("desk.html", client if isinstance(client, dict) else all_replies(client), do(script), more=[tmp_path / "clock.js"])
 
 
 def test_a_card_that_could_not_be_read_comes_back_with_the_connection(card, clock):

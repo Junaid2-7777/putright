@@ -271,7 +271,8 @@ function sort() {
     quiet: [
       ['Nobody is messaged about these, and nothing stands out.', fixed.filter(r => r.together).map(r => of(r, kindOf(r)))],
       ['These need a look of their own.', fixed.filter(r => !told(r) && !r.together).map(r => of(r, r.status === 'taken back' && !r.blocked && !r.flags?.length ? 'Takes the old answer back, and the bot has none then' : kindOf(r)))]],
-    owed: [['Still owed an answer. These people were told that we have no better one.', data.owed.map(o => ({id: o.answer, q: o.question, who: whoAsked(o), text: toldOn(o)}))]],
+    owed: [['Still owed an answer. These people were told that we have no better one.', o => !notTold(o)], ['Still owed an answer. The letter that says so has not been taken along yet.', notTold]]
+      .map(([about, which]) => [about, data.owed.filter(which).map(o => ({id: o.answer, q: o.question, who: whoAsked(o), text: toldOn(o)}))]),
     done: [['', data.repairs.filter(r => r.approval !== 'waiting').sort((a, b) => (a.decided_by === 'Putright') - (b.decided_by === 'Putright')).map(r => of(r, outcome(r)))],
       ['You read these and said they are right.', data.cells.filter(c => c.by_hand && !c.decided && !c.same_as && !byAnswer.has(c.id)).map(c => ({id: c.id, q: titles.get(c.id) || 'An answer that you read yourself', who: day(c.answered), text: 'Right, you said', hand: true}))]],
   }
@@ -505,11 +506,11 @@ function draw(a, live) {
 }
 const first3 = flags => { const box = el('div', 'flags'), list = el('ul'); list.append(...flags.map(f => el('li', '', f))); box.append(el('h3', '', 'Look at this first'), list); return box }
 
-const toldOn = o => o.told ? `Told on ${day(o.told)}` : 'Told'
+const notTold = o => o.told === '', toldOn = o => notTold(o) ? 'Not told yet' : o.told ? `Told on ${day(o.told)}` : 'Told'  // approved, and no bot and no file has taken the letter along
 /* This person was told not to rely on an answer, and got no other. The lines that come closest are where a better one may be. */
 function stillOwed(owes) {
   const box = el('section', 'why')
-  box.append(el('h3', '', 'Still owed an answer'), el('p', '', `${toldOn(owes)} that we have no better answer.${owes.people > 1 ? ` ${owes.people} people wait for it.` : ''}`))
+  box.append(el('h3', '', 'Still owed an answer'), el('p', '', `${notTold(owes) ? 'The letter that says so has not been taken along yet.' : `${toldOn(owes)} that we have no better answer.`}${owes.people > 1 ? ` ${owes.people} people wait for ${notTold(owes) ? 'a better answer' : 'it'}.` : ''}`))
   if (owes.nearby.length) box.append(el('p', '', 'Closest on the pages:'), quoted(owes.nearby, true))
   return box
 }
@@ -860,10 +861,11 @@ function work(pressed, problem, ask, say) {
     } catch (e) {
       const before = shown
       if ([400, 409].includes(e.status) && !e.warnings) await refresh().catch(() => {})
-      if (chosen === was && (e.decided || before && stamp(was) !== before)) { tell({text: e.message}); shown = ''; pile = ''; drawQueue(); await show(); toTop() }  // a colleague was faster, and the card says what they decided
-      else { problem.textContent = e.message; pressed.disabled = false; pressed.focus?.() }
+      if (chosen === was && (e.decided || before && stamp(was) !== before)) {  // a colleague was faster, and the card says what they decided or chose
+        tell({text: e.message.replace(' Load the card again.', '')}); shown = ''; pile = ''; drawQueue(); await show(); if (!e.decided) await follow(was); toTop()
+      } else { problem.textContent = e.message; pressed.disabled = undoing.has(pressed.undoes); pressed.focus?.() }
     }
-    pressed.disabled = false
+    pressed.disabled = undoing.has(pressed.undoes)
   }
 }
 /* One card stands for everybody with the same answer, and it is the one of somebody who gets a letter. After a choice about the letters that may be another person, so the card and what was typed on it go there. */
@@ -879,10 +881,21 @@ function tell({text = '', undo: url, answer, read, own, until = '', takeBack} = 
   if (url || takeBack) line.append(undo(...(takeBack || [url, answer, $('problem'), own])), ' ')
   if (read) { const a = el('a', '', `Read it as ${read}`); a.href = '/read?as=' + encodeURIComponent(read); line.append(a) }
 }
+/* One address takes back the approval first and the choice about the letter after it, and two buttons may stand for it. So after a press none of them works until the desk has been read again. */
+const undoing = new Map()  // an address, and whether a reply has come or the connection was lost
+const undos = () => [$('said'), $('panel')].flatMap(box => [...box.querySelectorAll('.undo')])
+const undone = b => every.some(r => b.undoes === '/api/undo/' + r.id && r.approval === 'waiting')  // the card itself is drawn a moment later than the list
+const lock = () => { for (const b of undos()) b.disabled = undoing.has(b.undoes) || undone(b) }
+function unlock(read) {  // read: the addresses that had their reply before this look at the desk
+  for (const url of read) undoing.delete(url)
+  const line = undos().find(b => b.parentNode === $('said') && read.includes(b.undoes) && undone(b))
+  lock(); if (line) tell({text: line.says})  // the reply was lost, and it has been undone all the same
+}
 /* own: the text is the person's own. A recording has no state for a card that holds it */
 function undo(url, card, problem, own, body = {}, says = 'Undone. The card waits for you again.') {
-  const b = button('Undo', 'link undo')
-  b.onclick = work(b, problem, () => send(url, {...body, by: me()}), () => ({text: `${says}${own && data.recorded ? ' In a running copy it would still hold your text.' : ''}`, back: card}))
+  const b = button('Undo', 'link undo'); b.undoes = url; b.says = says; b.disabled = undoing.has(url)
+  const ask = async () => { undoing.set(url, false); lock(); try { return await send(url, {...body, by: me()}) } finally { undoing.set(url, true) } }
+  b.onclick = work(b, problem, ask, () => ({text: `${says}${own && data.recorded ? ' In a running copy it would still hold your text.' : ''}`, back: card}))
   return b
 }
 const hush = () => { if (!working) tell() }  // whoever opens another card has read the line. One about work in hand stays until the work is done.
@@ -897,7 +910,7 @@ const whom = ({letters, a}) => letters > 1 ? `${letters} people` : a.source === 
 function approve(c, boxes) {
   const {a, r, sent} = c, words = sent ? `Approve and tell ${whom(c)}` : 'Approve quietly', b = button(words, 'yes'); b.dataset.words = words
   b.careful = sent && a.source === 'live' || !!r.flags?.length || careful(c).length > 0
-  b.onclick = work(b, boxes.problem, () => { const own = $('message'); return send('/api/approve/' + r.id, {message: own ? own.value : null, by: me()}) }, () => ({
+  b.onclick = work(b, boxes.problem, () => { const own = $('message'); return send('/api/approve/' + r.id, {message: own ? own.value : null, letters: c.card?.letters, by: me()}) }, () => ({
     text: !sent ? `Approved. ${{'Taken back': 'The old answer is taken back', 'Still true': 'The old answer stays'}[did(r)] || 'The stored answer is corrected'}, and nobody is messaged.` : a.source === 'live' ? 'Approved. The visitor can read it now.' : `Approved. ${c.letters > 1 ? whom(c) : a.person} ${data.recorded ? 'would now get this letter' : c.letters > 1 ? 'get this letter as soon as your helpdesk or your bot sends it' : 'gets this letter as soon as your helpdesk or your bot sends it'}.`,
     undo: sent && a.source === 'live' ? '' : '/api/undo/' + r.id, answer: a.id, read: data.recorded && !data.forgets && sent ? a.person : ''}))
   return b
@@ -1215,7 +1228,7 @@ function drawLog() {
 let turn = Promise.resolve(), asleep = 0
 const refresh = () => turn = turn.catch(() => {}).then(update)
 async function update() {
-  const now = await get('/api/desk')
+  const read = [...undoing.keys()].filter(url => undoing.get(url)), now = await get('/api/desk')
   if (now.recorded && now.day && !story) story = await get('/api/story').catch(() => null)  // a live copy and an older recording have none, so they are not asked for one
   data = now
   for (const n of [$('problem'), ...$('panel').querySelectorAll('.problem')]) if (/^The connection was lost/.test(n.textContent)) n.textContent = ''
@@ -1225,7 +1238,7 @@ async function update() {
   const rank = r => !r ? 0 : undecided(r) ? 3 : r.approval === 'waiting' ? 2 : 1  // the last one, but what waits is never hidden behind what is decided, nor a finished repair behind a report
   for (const r of every) if (rank(r) >= rank(byAnswer.get(r.answer))) byAnswer.set(r.answer, r)
   data.repairs = [...byAnswer.values()]
-  sort(); drawTop(); drawQueue(); drawDays(); drawLog(); drawLessons()
+  sort(); drawTop(); drawQueue(); drawDays(); drawLog(); drawLessons(); unlock(read)
   await show()
   isBack()
 }

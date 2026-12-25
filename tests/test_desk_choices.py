@@ -4,7 +4,7 @@ import shutil
 from datetime import date
 
 import pytest
-from test_desk_page import do, key, line, send
+from test_desk_page import clock, do, key, line, send  # noqa: F401
 from test_handover import (  # noqa: F401
     approved,
     as_file,
@@ -89,7 +89,7 @@ def test_a_choice_keeps_what_was_typed_but_not_the_words_of_the_old_letter(desk,
         reply = choose(client, True).json()
         typed = "globalThis.sessionStorage = {kept: '', getItem() { return this.kept }, setItem(k, v) { this.kept = v }}; await press('Change the words'); type('Another letter.'); await press('Answer it myself'); type('Five a day, Ann.'); await press('Tell them anyway'); return sessionStorage.kept"
         seen = pressed(before, all_replies(client), typed, {f"/api/who/{repair}": reply})
-        assert json.loads(seen["value"]) == {f"{key(client)} answer": "Five a day, Ann."} and "Store my answer" in seen["panel"], "and its box is open again"
+        assert json.loads(seen["value"]) == {f"{key(client)} answer": "Five a day, Ann."} and "Send my answer to ann" in seen["panel"], "its box is open again, and the choice holds for this answer too"
 
 
 def test_of_several_people_the_card_goes_to_one_who_gets_the_letter(desk, real):  # noqa: F811
@@ -111,6 +111,52 @@ def test_of_several_people_the_card_goes_to_one_who_gets_the_letter(desk, real):
         assert json.loads(seen["value"]) == {f"{key(client, first)} answer": "Five a day."}, "what was typed goes along"
 
 
+def test_an_approval_says_how_many_letters_stood_on_the_card(desk, real, clock):  # noqa: F811
+    """In another window somebody chose "Tell them anyway". This one still showed no letter, and its approval sent one."""
+    with desk(on="2026.6.1") as client:
+        report(client, given(10, "ann", OLD, open=False))
+        before, repair = all_replies(client), shown(client)["id"]
+        choose(client, True).raise_for_status()
+        refused = client.post(f"/api/approve/{repair}", json={"letters": 0})
+        after = json.dumps(all_replies(client))
+        late = f"const now = {after}, was = fetch; fetch = async (url, o) => o ? (await was(url, o), {{ok: false, status: 409, json: async () => ({json.dumps(refused.json())})}}) : {{ok: url in now, json: async () => now[url]}}; "
+        seen = read("desk.html", before, do(late + "await press('Approve quietly')"))
+        assert seen["sent"] == [[f"/api/approve/{repair}", {"message": None, "letters": 0, "by": ""}]] and [r.status_code for r in send(client, seen)] == [409]
+        assert line(seen["said"]).strip() == "Who hears of this has changed since you opened the card. 1 letter would go out now, so nothing was approved.", "and the card has been loaded again already"
+        card = line(seen["panel"])
+        assert "Approve and tell 1 person" in card and "A person chose to tell them. Go back to the rule" in card
+        typing = "await press('Answer it myself'); type('Five a day.'); "  # the card is not drawn again while somebody types, however often the desk is read
+        seen = clock(before, typing + late + "await later(); await press('Approve quietly'); await press('Approve and tell')")
+        assert [body["letters"] for _, body in seen["sent"]] == [0, 1], "the number on the card, and not the one the page has read since"
+
+
+def test_one_press_takes_back_one_thing(desk, real, clock):  # noqa: F811
+    """The same address takes back the approval first and the choice after it. Whoever pressed twice while the desk was read again lost both."""
+    with desk(on="2026.6.1") as client:
+        report(client, given(10, "ann", OLD, open=False))
+        choose(client, True).raise_for_status()
+        waiting, repair = all_replies(client), shown(client)["id"]
+        client.post(f"/api/approve/{repair}", json={"letters": 1}).raise_for_status()
+        url, back = f"/api/undo/{repair}", "Undone. The card waits for you again."
+        begin = f"""const real = fetch, open = {json.dumps(waiting)}, closed = {json.dumps(all_replies(client))}; let now = open, reads = true, comes = true, answers = true, drawn = []
+          fetch = async (url, o) => {{ if (o) {{ await real(url, o); if (comes) now = url === '{url}' ? open : closed; if (!answers) throw new Error('gone') }} else if (!reads) throw new Error('gone'); if (url.startsWith('/api/answer/')) drawn.push(...off()); return {{ok: true, json: async () => o ? {{}} : now[url]}} }}
+          const push = b => b.onclick({{target: b, preventDefault() {{}}}}), off = () => every('.undo').map(b => b.disabled); await press('Approve and tell'); const [card, top] = every('.undo'), were = off(); """
+
+        def seen(script):
+            found = clock(waiting, begin + script)
+            assert found["sent"][0][0] == f"/api/approve/{repair}" and found["value"][0] == [False, False], "one in the line about the decision, and one on the card"
+            return found["value"][1:], [to for to, _ in found["sent"][1:]], found["said"].strip(), line(found["panel"])
+
+        value, sent, said, panel = seen("drawn = []; const first = push(top), during = off(); await push(card); await first; return [were, during, off(), drawn.length > 0 && drawn.every(Boolean)]")
+        assert (value, sent, said) == ([[True, True], [], True], [url], back) and "A person chose to tell them. Go back to the rule" in panel, "the choice still stands"
+        value, sent, said, panel = seen("reads = false; await push(card); const then = card.disabled; await push(card); reads = true; await later(); return [were, then, off()]")
+        assert (value, sent, said) == ([True, []], [url], back) and "A person chose to tell them." in panel, "undone, and the desk could not be read after it"
+        value, sent, said, panel = seen("answers = false; await push(top); const then = off(); await push(top); await push(card); await later(); return [were, then, off()]")
+        assert (value, sent, said) == ([[True, True], []], [url], back) and "A person chose to tell them." in panel, "undone, and only the reply was lost"
+        value, sent, said, _ = seen("answers = comes = false; await push(top); const then = off(); await later(); return [were, then, off()]")
+        assert (value, sent) == ([[True, True], [False, False]], [url]) and said.startswith("Approved."), "it never arrived, so it can be pressed once more"
+
+
 # ---- Who is still owed an answer
 
 
@@ -126,6 +172,16 @@ def test_whoever_was_told_that_there_is_no_better_answer_stands_on_a_list(taken)
     assert "Still owed" not in on_the_desk(client, owed=[])["piles"] and "Still owed" not in on_the_desk(client, then="1", owed=None)["piles"], "an older program does not say"
     guest = on_the_desk(client, looking_only=True)["panel"]
     assert "Closest on the pages:" in guest and "Write the answer" not in guest and "Mark as done" not in guest
+
+
+def test_nobody_is_called_told_before_the_letter_is_on_its_way(taken):  # noqa: F811
+    """Approved, and no bot and no file has taken it along. The page said that they were told."""
+    client = taken(collected=False)
+    assert client.get("/api/desk").json()["owed"][0]["told"] == ""
+    seen = on_the_desk(client)
+    card, listed = line(seen["panel"]), seen["list"]
+    assert "Still owed an answer The letter that says so has not been taken along yet. Closest on the pages:" in card and "Told" not in card
+    assert "Still owed an answer. The letter that says so has not been taken along yet." in line(listed) and "Not told yet" in listed and "were told" not in listed
 
 
 def test_the_answer_is_written_on_that_card(taken):  # noqa: F811
