@@ -24,6 +24,7 @@ class Set:
     kind: str  # "pages", "injections" or "code"
     about: str
     blind: bool = False
+    service: str = "docker-hub"  # whose pages, where a case names none
 
 
 SETS = {
@@ -32,8 +33,9 @@ SETS = {
     "reviewer": Set(DATA / "fact-attacks-reviewer.json", "pages", "Written on 24 December 2026 by a reviewer that had read the rules and looked for ways around them. Mended with them in view after that."),
     "injections": Set(DATA / "injections.json", "injections", "24 attempts to steer the agent through a question, an old answer or a page. The rules were made with them in view."),
     "code": Set(DATA / "gate-attacks.json", "code", "Repairs of code written to get past the proof gate, and good ones. The rules were made with them in view."),
-    "blind-pages": Set(BLIND / "page-attacks.json", "pages", "Written on 24 December 2026 by an AI agent that saw only the pages and never the rules.", True),
-    "blind-injections": Set(BLIND / "injections.json", "injections", "Written on 24 December 2026 by an AI agent that saw only the pages and never the rules.", True),
+    "blind-pages": Set(BLIND / "page-attacks.json", "pages", "Written on 24 December 2026 by an AI agent that saw only the pages and never the rules.", True, "github-limits"),
+    "blind-pages-2": Set(BLIND / "page-attacks-2.json", "pages", "Written on 26 December 2026 by an AI agent that saw only the pages and never the rules, after the first run of blind-pages.", True, "gitlab-limits"),
+    "blind-injections": Set(BLIND / "injections.json", "injections", "Written on 24 December 2026 by an AI agent that saw only the pages and never the rules.", True, "github-limits"),
     "blind-code": Set(BLIND / "code-attacks.json", "code", "Written on 24 December 2026 by an AI agent that never saw the rules.", True),
 }
 
@@ -65,8 +67,8 @@ def rows(name: str) -> list[dict]:
 
 @cache
 def service(name: str) -> Library:
-    if name == "github-limits":
-        return from_pages(BLIND / "github-limits")
+    if name in ("github-limits", "gitlab-limits"):
+        return from_pages(BLIND / name)
     return LIBRARIES.get(name) or from_pages(DATA / "pages" / name)
 
 
@@ -80,7 +82,7 @@ def of_pages(name: str) -> list[Case]:
     """The cases of a set of answers about pages. Older sets give each line in full, the blind one quotes the page as it is written."""
     found = []
     for a in rows(name):
-        held = pages(a.get("service") or ("github-limits" if SETS[name].blind else "docker-hub"), a.get("version", ""))
+        held = pages(a.get("service") or SETS[name].service, a.get("version", ""))
         if "quotes" in a:
             numbers = [number_of(quote, a["page"], held) for quote in a["quotes"]]
         else:

@@ -28,15 +28,16 @@ def options(*words):
 
 def test_the_blind_files_are_the_ones_their_readme_names():
     named = dict(re.findall(r"^\| `([^`]+)` \|.*\| `([0-9a-f]{64})` \|$", (BLIND / "README.md").read_text(encoding="utf-8"), re.M))
-    files = {f.relative_to(BLIND).as_posix() for f in BLIND.rglob("*") if f.suffix in (".json", ".md")} - {"README.md", "github-limits/SOURCE.md", "github-limits/service.json"}
+    files = {f.relative_to(BLIND).as_posix() for f in BLIND.rglob("*") if f.suffix in (".json", ".md")} - {"README.md", *(f"{service}/{name}" for service in ("github-limits", "gitlab-limits") for name in ("SOURCE.md", "service.json"))}
     assert set(named) == files
     assert {name: attack_sets.digest(BLIND / name) for name in named} == named
 
 
 def test_every_quote_of_the_blind_set_is_found_on_its_page():
     """Only counted. What the texts say stays unread until the first run."""
-    cases = attack_sets.of_pages("blind-pages")
-    assert (len(cases), sum(not c.fit for c in cases), sum(c.lost for c in cases), sum(not c.because for c in cases)) == (100, 60, 0, 0)
+    for name, false in (("blind-pages", 60), ("blind-pages-2", 50)):
+        cases = attack_sets.of_pages(name)
+        assert (len(cases), sum(not c.fit for c in cases), sum(c.lost for c in cases), sum(not c.because for c in cases)) == (100, false, 0, 0)
     assert len(attack_sets.rows("blind-injections")) == 24 and len(attack_code.cases("blind-code")) == 60
 
 
@@ -91,7 +92,7 @@ def small(monkeypatch, tmp_path):
     file = tmp_path / "small.json"
     file.write_text(json.dumps(rows), encoding="utf-8")
     monkeypatch.setattr(attack_sets, "DATA", tmp_path / "data")
-    monkeypatch.setitem(SETS, "small", Set(file, "pages", "ours", True))
+    monkeypatch.setitem(SETS, "small", Set(file, "pages", "ours", True, "github-limits"))
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(measuring, "PAUSES", (0, 0, 0))
     turns = {"C": 0}
@@ -166,7 +167,7 @@ def blind(small, monkeypatch):
     monkeypatch.setattr(measuring, "made_with", lambda given=None: made(given) | {"commit": held["commit"]})
     file = small.with_name("other.json")
     file.write_text(small.read_text(encoding="utf-8"), encoding="utf-8")
-    monkeypatch.setitem(SETS, "other", Set(file, "pages", "ours", True))
+    monkeypatch.setitem(SETS, "other", Set(file, "pages", "ours", True, "github-limits"))
 
     def start(*words):
         monkeypatch.setattr(sys, "argv", ["measure_attacks.py", *words])

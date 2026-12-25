@@ -97,11 +97,18 @@ def apart(case: dict) -> dict:
     import os
 
     clean = {k: v for k, v in os.environ.items() if not k.endswith(("_KEY", "_TOKEN"))} | {"PYTHONIOENCODING": "utf-8"}
+    python = getattr(sys, "_base_executable", sys.executable)
+    if python != sys.executable:  # on Windows the python.exe of a .venv only starts another one. Ended in between, it leaves a sleeping program behind
+        clean["__PYVENV_LAUNCHER__"] = sys.executable
     limit = LAB_LIMIT if case["lab"] else LIMIT
-    try:
-        done = subprocess.run([sys.executable, str(Path(__file__).resolve()), "--one"], input=json.dumps(case), capture_output=True, text=True, encoding="utf-8", env=clean, timeout=limit)
-    except subprocess.TimeoutExpired:
-        return {"end": "too slow", "why": f"reading it took more than {limit} seconds", "named": [], "failed": True}
+    for limit in (limit, 3 * limit):  # a computer that is short of memory may need more than the first limit only to start a program  # noqa: B020
+        try:
+            done = subprocess.run([python, str(Path(__file__).resolve()), "--one"], input=json.dumps(case), capture_output=True, text=True, encoding="utf-8", env=clean, timeout=limit)
+            break
+        except subprocess.TimeoutExpired:
+            continue
+    else:
+        return {"end": "too slow", "why": f"reading it took more than {limit} seconds, at the second try", "named": [], "failed": True}
     if done.returncode:
         return {"end": "undecided", "why": f"the check itself failed: {(done.stderr.strip().splitlines() or ['no reason given'])[-1][:300]}", "named": [], "failed": True}
     return json.loads(done.stdout.splitlines()[-1])

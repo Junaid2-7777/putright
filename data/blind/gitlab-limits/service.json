@@ -1,0 +1,52 @@
+{
+ "name": "GitLab.com",
+ "example": "How many compute minutes do we get each month on the Free tier?",
+ "sources": {
+  "compute-minutes.md": "https://docs.gitlab.com/ci/pipelines/compute_minutes/",
+  "storage-usage-quotas.md": "https://docs.gitlab.com/user/storage_usage_quotas/",
+  "gitlab-com-settings.md": "https://docs.gitlab.com/user/gitlab_com/",
+  "rate-limits.md": "https://docs.gitlab.com/user/gitlab_com/rate_limits/",
+  "free-user-limit.md": "https://docs.gitlab.com/user/free_user_limit/"
+ },
+ "contact": "",
+ "words": {
+  "brand": ["GitLab"],
+  "plans": ["Ultimate trial paid customer", "GitLab for Open Source", "GitLab for Education", "GitLab for Startups", "Ultimate trial", "Premium trial", "Open Source", "Ultimate", "Premium", "Free"],
+  "paid": ["Premium", "Ultimate"],
+  "free": "Free",
+  "counted": {
+   "request": "requests?|calls?",
+   "compute minute": "compute minutes?",
+   "cost factor": "cost factors?",
+   "user": "users?|members?|people",
+   "seat": "seats?",
+   "group": "(?:top-level )?groups?|namespaces?",
+   "project": "projects?",
+   "job": "jobs?",
+   "pipeline": "pipelines?",
+   "pipeline schedule": "(?:pipeline )?schedules?",
+   "pipeline trigger": "(?:pipeline )?triggers?",
+   "runner": "runners?",
+   "variable": "variables?",
+   "CI/CD input": "(?:CI/CD )?inputs?",
+   "test case": "test cases?",
+   "webhook": "(?:web|system )?hooks?",
+   "policy": "polic(?:y|ies)",
+   "custom domain": "(?:custom )?domains?",
+   "deployment": "(?:extra )?deployments?",
+   "email": "(?:notification )?e-?mails?",
+   "external participant": "(?:external )?participants?",
+   "failed authentication request": "failed (?:authentication requests?|log-?ins?|sign-?ins?)",
+   "Git operation": "(?:concurrent )?operations?",
+   "connection": "connections?",
+   "diff version": "diff versions?",
+   "diff commit": "(?:diff )?commits?",
+   "diff file": "files?",
+   "diff line": "lines?",
+   "assignee": "assignees?",
+   "reviewer": "reviewers?",
+   "character": "characters?",
+   "record": "records?"
+  }
+ }
+}
