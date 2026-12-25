@@ -169,20 +169,31 @@ def something_new(answer: dict, release: Release) -> bool:
     return any(s.text not in old for s in every) and any(every[i].text not in old for i in lines_near(answer["question"], answer["body"], release.after))
 
 
+def _untouched(repair: dict, release: Release) -> bool:
+    """Does a repair from pages hold on this version just as it is? Its lines are still there, whatever was gone is still gone, and nothing new stands near the question."""
+    proof, stood, before, after = json.loads(repair["proof"]), json.loads(repair["check_data"])["lines"], release.before, release.after
+    return not after.missing([*proof.get("lines", []), *proof.get("watched", [])]) and after.missing(stood) == before.missing(stood) and not something_new(repair, release)
+
+
+ABOUT = "select r.id, r.answer, r.proof, a.question, a.body, a.check_data from repairs r join answers a on a.id=r.answer where a.check_kind='pages' and"
+LAST_WORD = "r.approval='declined' and r.id=(select max(id) from repairs last where last.answer=r.answer)"  # a person turned it down, and nothing has happened to the answer since
+
+
 def undecided(store: Store, release: Release) -> dict[int, str]:
-    """Corrections that wait for a decision and that this version does not touch: their lines are still there, whatever was gone is still gone, and nothing new stands near the question.
-    They wait on, now for this version. Any other one is overtaken. Returns the number of the repair, and its answer."""
-    found, after, before = {}, release.after, release.before
-    for r in store.rows("select r.id, r.answer, r.proof, a.question, a.body, a.check_data from repairs r join answers a on a.id=r.answer where a.check_kind='pages' and r.approval='waiting' and r.status in ('repaired', 'taken back') and r.after_release=?", before.version):
-        proof, stood = json.loads(r["proof"]), json.loads(r["check_data"])["lines"]
-        if not after.missing([*proof.get("lines", []), *proof.get("watched", [])]) and after.missing(stood) == before.missing(stood) and not something_new(r, release):
-            found[r["id"]] = r["answer"]
-    return found
+    """Corrections that wait for a decision and that this version does not touch. They wait on, now for this version, and one that was declined can still be undone there.
+    Any other one is overtaken. Returns the number of the repair, and its answer."""
+    rows = store.rows(f"{ABOUT} (r.approval='waiting' and r.status in ('repaired', 'taken back') or {LAST_WORD} and r.method!='none') and r.after_release=?", release.before.version)
+    return {r["id"]: r["answer"] for r in rows if _untouched(r, release)}
 
 
 def _declined(store: Store) -> set[str]:
     """Answers whose last repair a person turned down. They are not repaired again by themselves."""
     return {r["answer"] for r in store.rows("select answer, approval, max(id) from repairs group by answer") if r["approval"] == "declined"}
+
+
+def _open_again(store: Store, release: Release) -> set[str]:
+    """Broken answers whose repair was declined, and about which the pages say something new now. The person decided about other words than these, so the answer gets a new repair and a new decision."""
+    return {r["answer"] for r in store.rows(f"{ABOUT} a.status in ('{BROKEN}', '{ALREADY}') and {LAST_WORD}") if not _untouched(r, release)}
 
 
 def _record(store: Store, answer: dict, version: str, verdict: str, detail: dict) -> None:
@@ -193,14 +204,15 @@ def retest(store: Store, release: Release, watch: Callable[[dict, str], None] | 
     """Run every stored check on the new release. Answers this release broke are kept apart from ones that were wrong before it.
     One that broke earlier and never got a repair stays in line for one: a new release is a new chance."""
     answers = store.rows("select * from answers where status!='unchecked' order by answered, id")  # the others are read after this
-    declined, settled = _declined(store), set(undecided(store, release).values())
+    again, settled = _open_again(store, release), set(undecided(store, release).values())
+    declined = _declined(store) - again
     pairs = sorted({tuple(p) for a in answers if a["check_kind"] == "imports" for p in json.loads(a["check_data"])["imports"]})
     old, new = release.before.probe(pairs), release.after.probe(pairs)
     by_imports = {a["id"]: _compared([tuple(p) for p in json.loads(a["check_data"])["imports"]], old, new) for a in answers if a["check_kind"] == "imports"}
     held = hold_calls([a for a in answers if a["id"] in by_imports and by_imports[a["id"]][0] == FINE], release.before, release.after)
     counts, not_read = {}, 0  # not_read: fine by their imports, with calls that nobody could compare
     for answer in answers:
-        waits = answer["status"] == BROKEN and answer["id"] not in declined
+        waits = answer["status"] == BROKEN and answer["id"] not in declined or answer["id"] in again
         check = json.loads(answer["check_data"])
         if waits and check.get("standing") == WRONG and answer["id"] not in settled:  # the new page may agree with it, so it is read again there, and its lines are then from a later page than the answer
             store.write("update answers set status='unchecked', release=?, check_data=? where id=?", release.after.version, json.dumps(check | {"before_the_pages": True}), answer["id"])
@@ -224,7 +236,7 @@ def retest(store: Store, release: Release, watch: Callable[[dict, str], None] | 
             except Exception as error:  # one answer nobody can test must not keep a release from everybody
                 verdict, detail = UNKNOWN, {"error": f"It could not be tested: {type(error).__name__}: {str(error)[:300]}", "gone": []}
                 store.event("error", f"One answer could not be tested on {release.after.version}: {type(error).__name__}", answer["id"])
-        if verdict == ALREADY and waits or verdict in (UNKNOWN, FINE) and check.get("doubted") and answer["id"] not in declined:  # a person said that it is wrong, and the pages do not say otherwise
+        if verdict == ALREADY and (waits or answer["id"] in settled) or verdict in (UNKNOWN, FINE) and check.get("doubted") and answer["id"] not in declined:  # a person said that it is wrong, and the pages do not say otherwise
             verdict = STILL
         _record(store, answer, release.after.version, verdict, detail)
         if verdict != FINE or answer["status"] in (BROKEN, ALREADY, UNKNOWN):

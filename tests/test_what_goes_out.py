@@ -199,6 +199,25 @@ def test_one_person_gets_one_letter_also_if_the_bot_chose_other_words(desk, fold
         assert len(letters) == 2 and {r["question"]: r["message"].split(" I ")[0] for r in letters} == {HOW: "On 7 January 2026", others["question"]: "On 8 January 2026"}
 
 
+# What a person decided
+
+
+def test_a_declined_answer_comes_back_when_the_page_says_something_new(desk, folder, real):  # noqa: F811
+    more_versions(folder, ("2026-01-05", page(10) + SEATS), ("2026-06-01", page(5) + SEATS), ("2026-09-01", page(5) + SEATS.replace("size 90 pays for 90", "size 90 pays for 80")), ("2026-10-01", page(4) + SEATS))
+    with desk() as client:
+        report(client, given(10))
+        load(client, "2026.6.1")
+        client.post("/api/decline/1", json={"reason": "Too stiff."}).raise_for_status()
+        seen = load(client, "2026.9.1")
+        assert [(c["id"], c["approval"]) for c in seen["repairs"]] == [(1, "declined")] and seen["pending"] == [], "another line changed, so what they decided stands"
+        client.post("/api/undo/1").raise_for_status()
+        client.post("/api/decline/1", json={}).raise_for_status()
+        assert client.store.one("select verdict from results order by id desc")["verdict"] == engine.STILL, "it was right on its day"
+        seen = load(client, "2026.10.1")
+        assert [(c["id"], c["approval"]) for c in seen["repairs"]] == [(2, "waiting")]
+        assert "allows 4 exports" in cards(client)[-1]["message"]
+
+
 # A letter that was given back
 
 
