@@ -595,16 +595,17 @@ function walkRow(s, long) {
 const walkOf = (steps, long) => { const ol = el('ol', 'steps-of'); ol.append(...steps.map(s => walkRow(s, long))); return ol }
 /* A draft was written before it was checked, though both may have the same time. A check that is older belongs to the draft before it */
 const inOrder = steps => { const out = [...steps]; out.forEach((s, i) => { if (s.what === 'draft' && i && out[i - 1].who === 'code' && ['passed', 'refused'].includes(out[i - 1].what) && !(s.at - out[i - 1].at >= .2)) [out[i - 1], out[i]] = [s, out[i - 1]] }); return out }
-/* What the agent set out to settle before it wrote, and what became of each point. The agent said it, and plain code held it against the lines that the answer cites. */
+/* What the agent set out to settle before it wrote, and what became of each point. "but" is what plain code has against that. */
 function planned({p, fixed, taken}) {
-  const points = p.plan?.points || [], box = el('section', 'how'), list = el('ul', 'marks'), judged = fixed && !taken, left = judged ? points.filter(x => !x.by.length).length : 0
+  const points = p.plan?.points || [], box = el('section', 'how'), list = el('ul', 'marks'), judged = fixed && !taken, open = x => !x.by.length || !!x.but, left = judged ? points.filter(open).length : 0
   if (!points.length) return []
   for (const x of points) {
-    const li = el('li', !judged || x.by.length ? 'met' : 'open')
-    if (judged) li.append(el('b', '', x.by.length ? 'Settled. ' : x.open ? 'Left open by the pages. ' : 'The agent did not say what settles this. '))
-    li.append(curly(full(x.point)), ' ', el('span', '', judged ? x.by.length ? x.by.map(t => `“${cut(t, 160)}”`).join(' and ') : x.open ? `The agent says: ${plain(x.open)}` : '' : '')); list.append(li)
+    const li = el('li', !judged || !open(x) ? 'met' : 'open'), lines = x.by.map(t => `“${cut(t, 160)}”`).join(' and ')
+    if (judged) li.append(el('b', '', !open(x) ? 'Settled. ' : x.open || x.but ? 'Open. ' : 'The agent did not say what settles this. '))
+    li.append(curly(full(x.point)), ' ', el('span', '', judged ? [lines, x.open && `The agent says: ${plain(x.open)}`, x.but].filter(Boolean).join(' ') : '')); list.append(li)
   }
   box.append(el('h3', '', `What the answer had to settle${left ? `: ${count(left, 'point')} of ${points.length} ${left === 1 ? 'is' : 'are'} open` : ''}`), list)
+  if (left < points.length && judged) box.append(el('p', 'note', 'The agent named the line for each point. Plain code only checked that the answer cites it, and that it holds a number or a day where the point asks for one.'))
   for (const x of p.plan.changes || []) box.append(el('p', '', `The agent changed this plan${x.why ? `: ${plain(x.why)}` : ' and gave no reason.'} Before that it asked: ${curly(x.points.join(' '))}`))
   return [box]
 }

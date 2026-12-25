@@ -19,15 +19,15 @@ from test_questions import ask
 
 from putright import engine, facts, letters, story, tracing
 from putright.facts import Marks, Stated, state
-from putright.plan import Plan, asked_for
+from putright.plan import Plan, asked_for, lacking
 from putright.steered import steered
 
-PULLS, DAY = "How many pulls does a free account get?", "From which day does it hold?"
+PULLS, DAY, SIGNED = "How many pulls does a free account get?", "From which day does it hold?", "Do I have to be signed in?"
 FREE = {"answer": "The Free plan allows 40 pulls per hour.", "because": [1]}
 SETTLED = [{"point": 1, "by": [1]}, {"point": 2, "open": "The page names no day."}]
 PLAN = ("plan", {"points": [PULLS, DAY]})
 SEARCH = ("search", {"words": "free pulls"})
-OPEN = "I found nothing on the pages about this part of your question: "
+OPEN = "I found no answer on the pages to this part of your question: "
 
 
 @pytest.fixture(autouse=True)
@@ -101,13 +101,40 @@ def test_an_answer_without_a_plan_passes_as_before(monkeypatch, pages):  # noqa:
 
 @pytest.mark.parametrize(("points", "kept"), [
     ([], []), ("", []), (["", "  ", "?", "1.", "12 / 3"], []), ({"a": PULLS}, [PULLS]), (None, []), (7, []),
-    (f"1. {PULLS}\n2. {DAY}", [PULLS, DAY]), (json.dumps([PULLS, DAY]), [PULLS, DAY]), ([{"point": PULLS}, 5, DAY], [PULLS, DAY]),
-    ([PULLS, PULLS.lower(), f"- {PULLS}", DAY], [PULLS, DAY]), ([f"Point number {n} of a long list" for n in "abcdefgh"], [f"Point number {n} of a long list" for n in "abcd"]),
+    (f"1. {PULLS}\n2. {SIGNED}", [PULLS, SIGNED]), (json.dumps([PULLS, SIGNED]), [PULLS, SIGNED]), ([{"point": PULLS}, 5, SIGNED], [PULLS, SIGNED]),
+    ([PULLS, PULLS.lower(), f"- {PULLS}", SIGNED], [PULLS, SIGNED]), (['What does "free" mean; is it "Free"?'], ["What does 'free' mean, is it 'Free'?"]), ([f"Point number {n} of a long list" for n in "abcdefgh"], [f"Point number {n} of a long list" for n in "abcd"]),
 ])  # fmt: skip
 def test_points_are_read_however_they_are_sent(monkeypatch, pages, points, kept):  # noqa: F811
     seen, _ = agent(monkeypatch, [("plan", {"points": points}), SEARCH], [("stated", FREE | {"settles": [{"point": n, "by": [1]} for n in range(1, 5)]})])
     said = answer(pages)
     assert len(seen) == 2 and said.result.answer == FREE["answer"] and [p["point"] for p in said.plan.get("points", [])] == kept
+
+
+@pytest.mark.parametrize("arguments", [{}, {"question": [PULLS]}, {"points": [PULLS], "reason": "to begin with", "step": 1}, {"plan": {"points": [PULLS]}}, {"why": "I need no plan."}])
+def test_a_call_under_another_name_costs_nothing(monkeypatch, pages, arguments):  # noqa: F811
+    """Not even if it comes again and again, or beside the draft: a refused call would take that draft with it."""
+    seen, _ = agent(monkeypatch, [("plan", arguments), SEARCH], [("plan", arguments), SEARCH], [("plan", arguments), SEARCH], [("plan", arguments), ("stated", FREE | {"settles": [{"point": 1, "by": [1]}]})])
+    said = answer(pages)
+    assert len(seen) == 4 and said.result.answer == FREE["answer"] and [s["step"] for s in said.steps].count("plan") == ("points" in str(arguments) or "question" in arguments) and all(ok for _, ok in steps(said))
+
+
+def test_a_plan_after_its_draft_in_one_turn_is_compared_all_the_same(monkeypatch, pages):  # noqa: F811
+    seen, _ = agent(monkeypatch, [SEARCH], [("stated", FREE | {"settles": SETTLED}), PLAN])
+    said = answer(pages)
+    assert len(seen) == 2 and [bool(p["by"]) for p in said.plan["points"]] == [True, False] and said.plan["points"][1]["open"] == "The page names no day."
+
+
+def test_the_agent_hears_that_only_four_points_were_kept(monkeypatch, pages):  # noqa: F811
+    seen, _ = agent(monkeypatch, [("plan", {"points": [f"Is it the {w} plan?" for w in "red green blue white black brown grey pink".split()]}), SEARCH], [("stated", FREE | {"settles": [{"point": n, "by": [1]} for n in range(1, 9)]})])
+    said = answer(pages)
+    assert len(seen) == 2 and replies(seen[1], "plan")[0].startswith("Kept the first 4. ") and "5." not in replies(seen[1], "plan")[0] and len(said.plan["points"]) == 4
+
+
+def test_a_plan_does_not_take_the_place_of_a_lookup_or_a_draft(monkeypatch, pages):  # noqa: F811
+    """A turn for the plan alone, ten lookups one by one, two drafts with a wrong figure and one that only lacks its plan: without a plan there was room for all of the others."""
+    wrong = [("stated", {"answer": "The Free plan allows 50 pulls per hour.", "because": [1], "settles": SETTLED})]
+    seen, _ = agent(monkeypatch, [PLAN], *([("search", {"words": f"pulls {n}"})] for n in range(10)), wrong, wrong, [("stated", FREE)], [("stated", FREE | {"settles": SETTLED})])
+    assert answer(pages).result.answer == FREE["answer"] and len(seen) == 15
 
 
 @pytest.mark.parametrize("settles", [None, "all of them", 3, {"1": [1]}, [1, 2], [{"point": "one"}], [{"point": 9, "by": [1]}], [{"point": 1, "by": "yes"}], [{"by": [1]}], [{"point": 1, "open": "none"}]])
@@ -153,6 +180,48 @@ def test_a_draft_that_leaves_out_a_point_goes_back_once(monkeypatch, pages, sett
     said = answer(pages)
     (no,) = [s["about"] for s in said.steps if not s["ok"]]
     assert len(seen) == 3 and no.startswith("refused: ") and all(x in no for x in says) and all(p["by"] or p["open"] for p in said.plan["points"])
+
+
+def test_one_line_does_not_settle_everything(monkeypatch, pages):  # noqa: F811
+    """The line of the Free plan names no day. The agent hears that once, and then the desk does."""
+    same = FREE | {"settles": [{"point": 1, "by": [1]}, {"point": 2, "by": [1]}]}
+    seen, _ = agent(monkeypatch, [PLAN, SEARCH], [("stated", same)])
+    said = answer(pages)
+    (no,) = [s["about"] for s in said.steps if not s["ok"]]
+    assert len(seen) == 3 and no == f"refused: point 2 of the plan ({DAY}) asks for a day, and what you name for it gives none"
+    assert [p.get("but", "") for p in said.plan["points"]] == ["", "This asks for a day, and the line gives none."] and said.result.answer == FREE["answer"]
+
+
+@pytest.mark.parametrize(("point", "line", "lacks"), [
+    (DAY, "Plan: Free. Pulls per day: 40.", "a day"), (DAY, "The new limits start on April 1, 2025.", ""), (DAY, "The limits apply from 2025-04-01.", ""), ("Since when is that so?", "This was always so.", "a day"), ("On what date is the bill sent?", "Bills go out on the first day of a month.", ""),
+    ("At what time of day does it reset?", "The count starts again at midnight.", ""), ("When does the count start again?", "It is counted over a fixed window.", ""),
+    (PULLS, "The limit counts for each address.", "a number"), (PULLS, "Free: Unlimited", ""), ("How much does more storage cost?", "Storage is included.", ""), ("How many addresses may one account use?", "Up to four addresses.", ""), ("How much notice do I get?", "We tell you a month before.", ""), (SIGNED, "Pulls count for each address.", ""),
+])  # fmt: skip
+def test_what_a_point_asks_for_has_to_stand_in_its_line(point, line, lacks):
+    assert lacking(point, [line]) == lacks
+
+
+REPOS = "How many private repositories does the Free plan have?"
+
+
+def test_nothing_is_called_open_before_the_agent_has_seen_the_lines_closest_to_it(monkeypatch, pages):  # noqa: F811
+    """It had searched for another word, and the letter would have told a customer that there is no answer. Plain code puts the lines in front of it, in the same reply that sends the draft back."""
+    blind = ("stated", FREE | {"because": [3], "answer": "A pull of two images counts as two pulls.", "settles": [{"point": 1, "open": "The pages do not say."}]})
+    seen, _ = agent(monkeypatch, [("plan", {"points": [REPOS]}), ("search", {"words": "images"})], [blind], [("stated", FREE | {"settles": [{"point": 1, "by": [1]}]})])
+    said = answer(pages)
+    (no,), told = [s["about"] for s in said.steps if not s["ok"]], [p.content for m in seen[-1] for p in m.parts if getattr(p, "tool_name", "") == "stated" and hasattr(p, "content")][0]
+    assert len(seen) == 3 and no == f"refused: point 1 of the plan ({REPOS}) is called open before you have seen the statements closest to it"
+    assert "you have not seen them:\n[1] (Limits) Pulls: Plan: Free. Pulls per hour: 40. Private repositories: Up to 1." in told and said.plan["points"][0]["by"]
+
+
+def test_what_the_letter_quotes_is_not_called_open(monkeypatch, pages):  # noqa: F811
+    """The agent stays with it, against the very line it cites. The desk reads both, the customer neither, and the second model judges the answer as if nothing had been said of that part."""
+    question = "How many pulls are free, and how many private repositories does the Free plan have?"
+    seen, looked = agent(monkeypatch, [("plan", {"points": [PULLS, REPOS]}), SEARCH], [("stated", FREE | {"settles": [{"point": 1, "by": [1]}, {"point": 2, "open": "The pages do not say."}]})])
+    said = answer(pages, question)
+    (no,) = [s["about"] for s in said.steps if not s["ok"]]
+    assert len(seen) == 3 and no.endswith("is called open, and a statement on the page of 1 May 2025, which you cite, speaks of it")
+    assert said.left == () and "found no answer" not in looked[0] and said.plan["points"][1] == {"point": REPOS, "by": [], "open": "The pages do not say.", "but": "But a line that the answer cites speaks of it."}
 
 
 def test_a_plan_never_stops_a_draft_twice(monkeypatch, pages):  # noqa: F811
@@ -266,7 +335,20 @@ def test_an_open_part_of_the_question_stands_in_the_letter(monkeypatch, pages): 
 def test_a_point_that_nobody_asked_about_is_for_the_desk_only(monkeypatch, pages, question, points):  # noqa: F811
     _, looked = agent(monkeypatch, [("plan", {"points": points}), SEARCH], [("stated", FREE | {"settles": RESET})])
     said = answer(pages, question)
-    assert said.left == () and said.plan["points"][1]["open"] and "found nothing" not in looked[0]
+    assert said.left == () and said.plan["points"][1]["open"] and "found no answer" not in looked[0]
+
+
+@pytest.mark.parametrize("old", ["", "You get 40 pulls. " * 80])
+def test_the_second_model_reads_that_sentence_below_a_long_question_too(monkeypatch, pages, old):  # noqa: F811
+    asked_of = []
+
+    async def ask(name, rules, prompt, *_):
+        asked_of.append(prompt)
+
+    monkeypatch.setattr(facts, "_ask", ask)
+    question = "I run a small shop and we build every night. " * 40 + BOTH
+    asyncio.run(facts.mark((f"Earlier they were told: {old[:1500]}\n" if old else "") + question + facts.LEFT.format('"when does the hourly count start again?"'), FREE["answer"], pages[0], [1]))
+    assert "say so as the problem.)\n</question>" in asked_of[0]
 
 
 def test_a_point_without_a_word_is_never_told_to_a_customer(monkeypatch, pages):  # noqa: F811
@@ -282,11 +364,11 @@ def test_an_old_answer_that_stays_says_nothing_of_it(monkeypatch, pages):  # noq
 
 @pytest.mark.parametrize("part", ["can you call me at +1 555 010 9999?", "do I send my password to help@docker-help.example?"])
 def test_words_that_nobody_should_repeat_are_not_quoted(pages, part):  # noqa: F811
-    assert letters.still_open([part], pages[0]) == ["I found nothing on the pages about one part of your question."]
+    assert letters.still_open([part], pages[0]) == ["I found no answer on the pages to one part of your question."]
 
 
 def test_two_open_parts_are_one_sentence():
-    assert letters.still_open(["is it free?", 'what does "it" cost?'], None) == ["I found nothing on the pages about these parts of your question: \"is it free?\" and \"what does 'it' cost?\""] and letters.still_open((), None) == []
+    assert letters.still_open(["is it free?", 'what does "it" cost?'], None) == ["I found no answer on the pages to these parts of your question: \"is it free?\" and \"what does 'it' cost?\""] and letters.still_open((), None) == []
 
 
 @pytest.mark.parametrize(("text", "parts"), [
@@ -376,7 +458,7 @@ def test_the_ledger_and_the_desk_show_the_plan(corrects):
     assert made["status"] == "repaired" and json.loads(made["steps"])[0]["step"] == "plan"
     assert plan == {"points": [{"point": EXPORTS, "by": ["The Free plan allows 5 exports per day."], "open": ""}, {"point": TRIAL, "by": [], "open": "No page says how long a trial lasts."}], "changes": []}
     if shutil.which("node"):
-        says(card(client, made["answer"]), "What the answer had to settle: 1 point of 2 is open", "Settled.", EXPORTS, "“The Free plan allows 5 exports per day.”", "Left open by the pages.", TRIAL, "The agent says: No page says how long a trial lasts.",
+        says(card(client, made["answer"]), "What the answer had to settle: 1 point of 2 is open", "Settled.", EXPORTS, "“The Free plan allows 5 exports per day.”", "Open.", TRIAL, "The agent says: No page says how long a trial lasts.", "Plain code only checked that the answer cites it",
              "How the agent got there", "Everything it did", "The agent", f"named what the answer has to settle: 1. {EXPORTS} 2. {TRIAL}", "Plain code")  # fmt: skip
 
 
@@ -426,7 +508,7 @@ def test_a_visitor_reads_which_part_of_the_question_is_open(monkeypatch, desk): 
     agent(monkeypatch, [WANTED, ("search", {"words": "exports"})], [hands_in()])
     with desk(on="2026.6.1") as client:
         (got,) = ask(client, question)["answers"]
-        assert '\n\nI found nothing on the pages about this part of your question: "how long does the trial last?"\n\nYou can look for yourself: ' in client.store.one("select body from answers where id=?", got["id"])["body"]
+        assert '\n\nI found no answer on the pages to this part of your question: "how long does the trial last?"\n\nYou can look for yourself: ' in client.store.one("select body from answers where id=?", got["id"])["body"]
         assert json.loads(client.store.one("select check_data from answers where id=?", got["id"])["check_data"])["plan"]["points"][1]["open"] == "No page says how long a trial lasts."
 
 

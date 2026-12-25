@@ -30,9 +30,9 @@ LOOK = "You can look for yourself: "
 ASK, ASK_INSTEAD = "Ask a person: ", "Please ask a person instead: "  # before the contact that service.json gives, unless that is a sentence of its own. Without one nobody is promised a person
 NOW = "This is what the page says about that now"
 NOT_ANY_MORE = "Please do not rely on "
-NOTHING_ON = "I found nothing on the pages about "
+NO_ANSWER = "I found no answer on the pages to "
 NOTES = ("What changed: ", "What was wrong: ", "What differs: ", "What is different: ")
-OURS = ("A program compared every ", "Only this part of the answer was checked: ", "A person approved this message.", "A person wrote this answer", LOOK, NOTHING_ON)  # the sentences below an answer. The contact comes last
+OURS = ("A program compared every ", "Only this part of the answer was checked: ", "A person approved this message.", "A person wrote this answer", LOOK, NO_ANSWER)  # the sentences below an answer. The contact comes last
 # How a correction begins, today and in the letters of older versions. The old answer stands between the two quotation marks, and holds none itself.
 TOLD = re.compile(r'On \d{1,2} \w+ \d{4} (?:I|we) (?:told|answered) you\b[^"\n]*: "([^"\n]*)" ?')
 MOST_WORDS, LONG_LINE = 40, 18  # of an old answer in a letter, and of a line of the page before the rest of its row is left out
@@ -146,14 +146,14 @@ def _look(lines: list[dict], pages: Pages | None) -> list[str]:
 
 
 def still_open(parts: Sequence[str], pages: Pages | None) -> list[str]:
-    """What the person asked as well and the pages leave open, in the words of their own question. It says what I found, and not what the pages say. Words that nobody should repeat are not quoted."""
+    """What the person asked as well and the pages leave open, in the words of their own question. It says what I found, and not what the pages say: a line may well speak of it and settle nothing. Words that nobody should repeat are not quoted."""
     if not parts:
         return []
     page = [str(s) for s in pages.statements()] if pages else []
     named = [f'"{said}"' for x in parts if (said := brief(x, page=page))]
     if len(named) < len(parts):
-        return [f"{NOTHING_ON}one part of your question."]
-    return [f"{NOTHING_ON}{'this part' if len(named) == 1 else 'these parts'} of your question: {' and '.join(named)}"]
+        return [f"{NO_ANSWER}one part of your question."]
+    return [f"{NO_ANSWER}{'this part' if len(named) == 1 else 'these parts'} of your question: {' and '.join(named)}"]
 
 
 def ask(there: Pages | Lab | None, instead: bool = False) -> list[str]:
