@@ -15,7 +15,7 @@ How well the gates do is in the [benchmarks](benchmarks.md#1-false-answers-about
 3. The rules below hold each sentence of the draft against these lines. Every reason goes back to the agent. After the seventh refused draft it starts over once from the beginning, and after seven more a person gets the case. A draft that leaves out a point of the plan is sent back too, but only once.
 4. In a correction, the program writes the sentence on what changed if both versions of the page give a figure for the same thing, or if the old figure is simply gone. If the agent writes it, it has to pass the same rules, and after two refusals it is left out.
 5. When an old answer is corrected, "the page does not say" is checked too. If a line gives another figure for the same thing, the agent has to look again, once. If it still says so, a person gets the case with that line.
-6. If two pages give two figures for the same thing, the draft goes back to the agent.
+6. If two pages give two figures for the same thing, the draft goes back to the agent. Within one page only two lines under the same subheading count, because two headings mostly speak of two things. If two sections of one page disagree, no rule here notices it, and either figure passes.
 7. A second model from another maker reads the draft and its lines. It finds what no rule knows, such as a condition that is left out. If it does not reply, twice, a person gets the case.
 8. If its keys are set, Future AGI's `groundedness` reads the draft last. It can stop an answer and never approves one. If it is down, the answer does not wait for it, unless it had already objected to the draft before.
 
