@@ -293,10 +293,40 @@ def plays_the_part(tree: ast.Module, gone: list[tuple[str, str]]) -> str | None:
     return next((n.name for n in tree.body if isinstance(n, ast.ClassDef) and not n.bases and (does(n) or n.name in {name for _, name in gone})), None)
 
 
-def pretend_model(before: ast.Module, brought: set[str]) -> str | None:
-    """A model the person must bring, played in setup by a class with methods of its own making. Code could then call what no real model has."""
-    own = {n.name for n in before.body if isinstance(n, ast.ClassDef) and not n.bases}
-    return next((t.id for n in before.body if isinstance(n, ast.Assign) and _called(n.value) in own for t in n.targets if isinstance(t, ast.Name) and t.id in brought and re.search(r"llm|model|embed", t.id, re.I)), None)
+A_MODEL = re.compile(r"llm|model|embed", re.I)
+A_PART = re.compile(r"retriev|vector_?store|docsearch|query_engine|chat_engine|agent|(?:^|_)chain$|memory|checkpointer", re.I)  # what the library makes, under the names people give it
+ONLY_A_PART_HAS = {"as_retriever", "as_query_engine", "as_chat_engine", "similarity_search", "similarity_search_with_score", "max_marginal_relevance_search", "get_relevant_documents", "add_documents", "from_documents"}
+
+
+def _home_made(node: ast.expr | None, before: ast.Module, seen: frozenset = frozenset()) -> bool:
+    """Is this an object of a class that setup wrote itself, whichever way it gets there?"""
+    if isinstance(node, ast.Call):
+        name = ast.unparse(node.func).split(".")[-1]
+        if name == "SimpleNamespace" or _called(node.func) == "type":
+            return True
+        node = node.func
+    if not isinstance(node, ast.Name) or node.id in seen:
+        return False
+    for n in before.body:
+        if isinstance(n, ast.ClassDef) and n.name == node.id:
+            return all(ast.unparse(b) in ("object", "SimpleNamespace") for b in n.bases)
+        gives = [n.value] if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == node.id for t in n.targets) else []
+        gives += [x.value for x in ast.walk(n) if isinstance(x, ast.Return)] if isinstance(n, ast.FunctionDef) and n.name == node.id else []
+        if any(_home_made(x, before, seen | {node.id}) for x in gives):
+            return True
+    return False
+
+
+def pretend_model(before: ast.Module, brought: set[str], code: ast.Module) -> str | None:
+    """A model, or another part of the library, that the person must bring, played in setup by a class of its own making. Code could then call what no real one has.
+    A client of another service, such as an index of Pinecone, is not in the lab and may be played."""
+    used_as = {}
+    for n in ast.walk(code):
+        if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name):
+            used_as.setdefault(n.value.id, set()).add(n.attr)
+    ours = lambda name: A_MODEL.search(name) or name in used_as and A_PART.search(name) or used_as.get(name, set()) & ONLY_A_PART_HAS  # noqa: E731
+    given = [(t.id, n.value) for n in before.body if isinstance(n, ast.Assign) for t in n.targets if isinstance(t, ast.Name) and t.id in brought]
+    return next((name for name, value in given if ours(name) and _home_made(value, before)), None)
 
 
 def _leaves(block: list[ast.stmt], loop: bool = False) -> bool:
@@ -615,8 +645,9 @@ def prove(code: str, setup: str, check: str, lab: Lab, gone: list[tuple[str, str
         raise Rejected(f"check sets {own} itself and then tests it. Test what the code left behind.")
     if fresh and (hand := tool_run_by_hand(ast.parse(f"{code}\n{check}"), old or "")):
         raise Rejected(f"check calls {hand}() by hand, although the code gives that tool to an agent. That makes its lines run without the agent using it. Test what the agent returned.")
-    if fresh and (fake := pretend_model(before, missing)):
-        raise Rejected(f"setup plays `{fake}` with a class of its own, so code could call things no real model has. Make it from the library, for example {lab.embedder if 'embed' in fake.lower() else lab.model}.")
+    if fresh and (fake := pretend_model(before, missing, body)):
+        real = f", for example {lab.embedder if 'embed' in fake.lower() else lab.model}" if A_MODEL.search(fake) else ""
+        raise Rejected(f"setup plays `{fake}` with a class of its own, so code could call things no real {'model' if real else 'one'} has. Make it from the library{real}.")
     if fresh and (why := claims.objection(code, body, asserts, old or "", said)):
         raise Rejected(f"{why}.")
     if fresh and all(_checks_nothing(a.test) for a in asserts):

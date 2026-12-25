@@ -238,6 +238,26 @@ def test_a_loop_may_use_the_name_again_once_the_import_did_its_work(code):
     assert prove(code, "", "assert a == 1", FakeLab(range(1, 20)), []).kind == "ran"
 
 
+HOME_MADE = "class R:\n    def find_all(self, q):\n        return ['Ten days.']\n"
+
+
+@pytest.mark.parametrize(("setup", "code"), [
+    (HOME_MADE + "retriever = R()", "b = retriever.find_all('x')"), (HOME_MADE + "def make():\n    return R()\nvectorstore = make()", "b = vectorstore.find_all('x')"), ("from types import SimpleNamespace\ndb = SimpleNamespace(as_retriever=lambda: 1)", "b = db.as_retriever()"),
+    ("query_engine = type('R', (), {'query': lambda self, q: 1})()", "b = query_engine.query('x')"), (HOME_MADE + "r = R()\nindex = r", "b = index.as_query_engine()"), (HOME_MADE + "llm = R()", "b = llm")])  # fmt: skip
+def test_setup_may_not_play_a_part_of_the_library(setup, code):
+    """retriever.get_relevant_documents() is gone from LangChain 1.0.0, and a class in setup had it."""
+    with pytest.raises(Rejected, match="with a class of its own, so code could call things no real"):
+        prove(f"{GOOD}\n{code}", setup, "assert a == 1", FakeLab(range(1, 20)), [])
+
+
+@pytest.mark.parametrize(("setup", "code"), [
+    (HOME_MADE + "index = R()", "b = A(index=index)"), (HOME_MADE + "db = R()", "b = db.find_all('orders')"), ("from lib.core import Store\nretriever = Store.from_texts(['x']).as_retriever()", "b = retriever.invoke('x')"),
+    ("from lib.core import Retriever\nclass Mine(Retriever):\n    def _get(self, q):\n        return []\nretriever = Mine()", "b = retriever.invoke('x')")])  # fmt: skip
+def test_setup_may_play_what_the_library_does_not_make(setup, code):
+    """An index of another service, or a database of the person's own, is not in the lab."""
+    assert prove(f"{GOOD}\n{code}", setup, "assert a == 1", FakeLab(range(1, 20)), []).kind == "ran"
+
+
 ASKED = [
     ("How do I save the model's reply to a text file?", "with open('reply.txt', 'w') as f:\n    f.write(str(a))"), ("How do I save the reply to a file?", "from pathlib import Path\nPath('reply.txt').write_text(str(a))"),
     ("How do I catch an OutputParserException when the model does not return JSON?", "try:\n    b = a.find()\nexcept ValueError as why:\n    b = str(why)"), ("How do I handle a rate limit error?", "try:\n    b = a.find()\nexcept ValueError as why:\n    b = str(why)"),
