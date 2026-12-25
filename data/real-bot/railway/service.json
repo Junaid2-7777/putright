@@ -1,0 +1,13 @@
+{
+ "name": "Railway plans and limits",
+ "example": "How much usage does the Free plan include each month?",
+ "sources": {"pricing.md": "https://railway.com/pricing", "plans.md": "https://docs.railway.com/pricing/plans", "free.md": "https://docs.railway.com/pricing/free-plan", "serverless.md": "https://docs.railway.com/deployments/serverless", "volumes.md": "https://docs.railway.com/volumes/reference", "backups.md": "https://docs.railway.com/volumes/backups", "logs.md": "https://docs.railway.com/observability/logs", "audit.md": "https://docs.railway.com/enterprise/audit-logs", "limits.md": "https://docs.railway.com/networking/public-networking/specs-and-limits", "waf.md": "https://docs.railway.com/networking/waf", "edge-rules.md": "https://docs.railway.com/networking/edge-rules"},
+ "contact": "A person can help at https://station.railway.com/",
+ "words": {
+  "brand": ["Railway"],
+  "plans": ["Free", "Trial", "Hobby", "Pro", "Enterprise"],
+  "paid": ["Hobby", "Pro", "Enterprise"],
+  "free": "Free",
+  "counted": {"service": "services?", "project": "projects?", "replica": "replicas?", "volume": "volumes?", "bucket": "buckets?", "backup": "backups?", "connection": "connections?", "request": "requests?", "rule": "rules?", "condition": "conditions?|condition clauses?|clauses?", "entry": "entr(?:y|ies)", "log line": "log lines?|lines?|logs?", "operation": "operations?", "sandbox": "sandbox(?:es)?", "checkpoint": "checkpoints?", "domain": "domains?", "character": "characters?"}
+ }
+}

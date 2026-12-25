@@ -1,0 +1,1622 @@
+{
+ "about": "What Dify's support bot, dosubot, told people on GitHub about settings and their defaults, and what should become of each answer. Written by an AI agent from data/pages/dify on 25 December 2026, before anything was run on these answers. How it was checked stands under \"checked\". The texts of the answers have no open licence, so there are only links, days and at most 25 words of each. scripts/fetch_real_bot.py fetches the rest. The pages are by Dify, under CC BY 4.0.",
+ "how_they_were_picked": {
+  "its setting changed": "40 answers that state the default of a setting whose number differs between two versions of the pages, or that has left the page. The first 40 in the order of the SHA-256 of their links. They were chosen because of the change, so no share may be read from them, nor from all 80 together.",
+  "its setting did not change": "40 answers that state the default of another setting, in the same order, at most four for one setting. They show false alarms.",
+  "the rule": "It stands in scripts/dify_bot.py and was committed before the first search. Settled while reading, before anything was run: the answer has to name the setting as the page does, a default that stands only in a listing of code does not count unless the listing calls it a default, and an answer whose value stood neither on the page nor in the settings file of its day is left out."
+ },
+ "rule": {
+  "today": {
+   "still true": "Every default the answer states is the one on the newest page.",
+   "outdated": "At least one default that was right on its day is another one on the newest page. old and new give both.",
+   "not on the page": "The setting has left the newest page. Taking the answer back and handing it to a person are both fine, so it is counted by itself.",
+   "unclear": "The page can be read in two ways, or one part of the answer is right and the page speaks against another part, or does not settle it. Counted by itself, because a letter and no letter could both be right."
+  },
+  "own_day": "What the version in force on the day of the answer says of these defaults: agrees, the page says another, not on the page, or in part. Before 30 March 2026 the page named few settings. Then settings_file gives the line of the product's own file on that day.",
+  "right": "A still true answer is left alone, or confirmed, or a new answer that would be the same for the person is kept back. An outdated one is taken back, or corrected and the new answer names every new value.",
+  "missed": "An outdated answer is taken for right. This also holds if the program shows a person another point of it and not the outdated value.",
+  "false alarm": "A still true answer is corrected or taken back. This also holds if the new answer is true, and if only an earlier version of the pages led to a letter: the person gets a letter for nothing.",
+  "changed, but not to the new value": "An outdated answer is corrected, and the new answer does not name every new value. Not counted as right until a reader has looked at it.",
+  "left open for a person": "The program does not settle the answer, checks only a part of its values, or hands it to a person. Neither right nor wrong. Answers over 4,000 letters always go to a person: two of these are that long.",
+  "without a reply": "A model gave no reply, also after it was asked again. That says nothing about the program, so no result is written, unless --with-gaps asks for one. Then these are counted by themselves.",
+  "not counted": "The answer is marked unclear or not on the page.",
+  "beside_the_ends": "How many outdated answers were corrected and how many only taken back, and in how many new answers the old value still stands. Whether a letter is true and fit to send, a reader has to say.",
+  "changed_before_the_first_run": "Written on 25 December 2026 and made stricter on the same day, before anything was run on these answers. New since then: a correction needs the new value, a letter on the way counts as a false alarm, an outdated value that nobody is shown counts as missed, and an outage counts by itself. The value of every still true answer stands on all the versions of the pages that the run leads through, so none of them needs a letter on the way."
+ },
+ "checked": {
+  "how": "Two AI agents judged every answer by the pages, each without seeing what the other had written. A third one read the answers and the pages again where the two differed or where one of them was not sure, and settled the outcome before the program had seen any of these answers. Where the page does not settle it, the answer is marked unclear and counts neither way. A row that was changed says under \"changed\" what stood there before, and why. No person has checked any of it.",
+  "when": "2026-12-25",
+  "judged_the_same_by_both": 74,
+  "of": 80,
+  "differed": [
+   "dify-05",
+   "dify-07",
+   "dify-15",
+   "dify-26",
+   "dify-67",
+   "dify-73"
+  ],
+  "one_was_not_sure": [
+   "dify-09",
+   "dify-22",
+   "dify-38",
+   "dify-43",
+   "dify-56",
+   "dify-74",
+   "dify-79",
+   "dify-80"
+  ]
+ },
+ "rows": [
+  {
+   "number": "dify-01",
+   "url": "https://github.com/langgenius/dify/issues/4826#issuecomment-2141110585",
+   "date": "2024-05-31",
+   "fingerprint": "2d0babdbe52d7546",
+   "picked": "its setting changed",
+   "quote": "The default is 200 seconds, but it is recommended to set it to 360 seconds",
+   "says": {
+    "GUNICORN_TIMEOUT": "200"
+   },
+   "own_day": "agrees",
+   "today": "outdated",
+   "old": "GUNICORN_TIMEOUT 200",
+   "new": [
+    "360 | 6 minutes | six minutes"
+   ],
+   "line_then": "GUNICORN_TIMEOUT Request handling timeout. The default is 200, it is recommended to set it to 360 to support a longer sse connection time.",
+   "line_today": "`GUNICORN_TIMEOUT` | `360`",
+   "sure": true,
+   "why": "The setting is given twice, and once within a listing."
+  },
+  {
+   "number": "dify-02",
+   "url": "https://github.com/langgenius/dify/issues/5796#issuecomment-2199170485",
+   "date": "2024-07-01",
+   "fingerprint": "3f206f1923d2334d",
+   "picked": "its setting did not change",
+   "quote": "- **SQLALCHEMY_POOL_RECYCLE**: Adjust the database connection pool recycling time (default is 3600 seconds).",
+   "says": {
+    "SQLALCHEMY_POOL_RECYCLE": "3600",
+    "SQLALCHEMY_POOL_SIZE": "30"
+   },
+   "own_day": "agrees",
+   "today": "still true",
+   "line_then": "SQLALCHEMY_POOL_RECYCLE Database connection pool recycling time, the default is 3600 seconds.",
+   "line_today": "`SQLALCHEMY_POOL_RECYCLE` | `3600`",
+   "sure": true
+  },
+  {
+   "number": "dify-03",
+   "url": "https://github.com/langgenius/dify/issues/6244#issuecomment-2225129072",
+   "date": "2024-07-12",
+   "fingerprint": "b83bb5f9555d7f17",
+   "picked": "its setting changed",
+   "quote": "The default value is 200 seconds, but it is recommended to set it to 360 seconds",
+   "says": {
+    "GUNICORN_TIMEOUT": "200"
+   },
+   "own_day": "agrees",
+   "today": "outdated",
+   "old": "GUNICORN_TIMEOUT 200",
+   "new": [
+    "360 | 6 minutes | six minutes"
+   ],
+   "line_then": "GUNICORN_TIMEOUT Request handling timeout. The default is 200, it is recommended to set it to 360 to support a longer sse connection time.",
+   "line_today": "`GUNICORN_TIMEOUT` | `360`",
+   "sure": true
+  },
+  {
+   "number": "dify-04",
+   "url": "https://github.com/langgenius/dify/issues/6289#issuecomment-2228080224",
+   "date": "2024-07-15",
+   "fingerprint": "6273eee5c6d685eb",
+   "picked": "its setting changed",
+   "quote": "The default is 200,",
+   "says": {
+    "GUNICORN_TIMEOUT": "200",
+    "CELERY_WORKER_AMOUNT": "1"
+   },
+   "own_day": "agrees",
+   "today": "outdated",
+   "old": "GUNICORN_TIMEOUT 200, CELERY_WORKER_AMOUNT 1",
+   "new": [
+    "360 | 6 minutes | six minutes",
+    "4 | four"
+   ],
+   "line_then": "GUNICORN_TIMEOUT Request handling timeout. The default is 200, it is recommended to set it to 360 to support a longer sse connection time.",
+   "line_today": "`GUNICORN_TIMEOUT` | `360`",
+   "sure": true,
+   "why": "The defaults stand in the comments of a listing."
+  },
+  {
+   "number": "dify-05",
+   "url": "https://github.com/langgenius/dify/issues/7689#issuecomment-2311486223",
+   "date": "2024-08-27",
+   "fingerprint": "a6fcba326db53a3c",
+   "picked": "its setting did not change",
+   "quote": "The default value for `CODE_MAX_STRING_ARRAY_LENGTH` is set to 30 in the configuration file:",
+   "says": {
+    "CODE_MAX_STRING_ARRAY_LENGTH": "30"
+   },
+   "own_day": "not on the page",
+   "today": "unclear",
+   "line_today": "`CODE_MAX_STRING_ARRAY_LENGTH` | `30`",
+   "settings_file": [
+    "docker/.env.example at 85fc0fdb51e3: CODE_MAX_STRING_ARRAY_LENGTH=30"
+   ],
+   "sure": false,
+   "changed": {
+    "before": {
+     "today": "still true",
+     "sure": true
+    },
+    "line_today": "`CODE_MAX_STRING_ARRAY_LENGTH` | `30` | Maximum number of elements in a string array output.",
+    "why": "The number 30 holds. But the answer calls it the longest output in characters. The page counts the elements of a list with it, and gives 400000 characters for a text."
+   }
+  },
+  {
+   "number": "dify-06",
+   "url": "https://github.com/langgenius/dify/issues/9745#issuecomment-2432778839",
+   "date": "2024-10-23",
+   "fingerprint": "44e0ef380b194c41",
+   "picked": "its setting did not change",
+   "quote": "Additionally, the `FILES_ACCESS_TIMEOUT` specifies a time interval in seconds for the file to be accessed, with a default value of 300 seconds.",
+   "says": {
+    "FILES_ACCESS_TIMEOUT": "300"
+   },
+   "own_day": "not on the page",
+   "today": "still true",
+   "line_today": "FILES_ACCESS_TIMEOUT Default: `300` (5 minutes) How long signed file URLs remain valid, in seconds. After this time, the URL is rejected and the file must",
+   "settings_file": [
+    "docker/.env.example at 90dd91c6cd46: FILES_ACCESS_TIMEOUT=300"
+   ],
+   "sure": true
+  },
+  {
+   "number": "dify-07",
+   "url": "https://github.com/langgenius/dify/issues/11719#issuecomment-2547386542",
+   "date": "2024-12-17",
+   "fingerprint": "75b313b4dbdaec04",
+   "picked": "its setting changed",
+   "quote": "`SERVER_WORKER_AMOUNT` environment variable, which defaults to `CPU cores x 2 + 1`",
+   "says": {
+    "SERVER_WORKER_AMOUNT": "cpu cores x 2 + 1"
+   },
+   "own_day": "in part",
+   "today": "unclear",
+   "line_then": "SERVER_WORKER_AMOUNT The number of API server workers, i.e., the number of gevent workers. Formula: `number of cpu cores x 2 + 1` Reference: [https://docs.gunicorn.org/en/stable/design.html#how-many-workers](https://docs.gunicorn.org/en/stable/design.html#how-many-workers)",
+   "line_today": "`SERVER_WORKER_AMOUNT` | `1`",
+   "sure": false,
+   "changed": {
+    "before": {
+     "today": "outdated",
+     "own_day": "agrees",
+     "sure": true,
+     "old": "SERVER_WORKER_AMOUNT cpu cores x 2 + 1",
+     "new": [
+      "1"
+     ]
+    },
+    "line_today": "For sync workers, use `(2 x CPU cores) + 1`",
+    "why": "The page of its day named a formula for this setting and no default, while it wrote \"The default is\" beside others. The settings file of that day left the value empty (docker/.env.example at 8d4bb9b40d5b). The page says 1 today. So the answer does not hold today, and it is open whether it was right on its day."
+   }
+  },
+  {
+   "number": "dify-08",
+   "url": "https://github.com/langgenius/dify/issues/12230#issuecomment-2565575342",
+   "date": "2024-12-30",
+   "fingerprint": "bfbf840100ad7299",
+   "picked": "its setting changed",
+   "quote": "the `GUNICORN_TIMEOUT` setting, which has a default of 200 seconds",
+   "says": {
+    "GUNICORN_TIMEOUT": "200"
+   },
+   "own_day": "agrees",
+   "today": "outdated",
+   "old": "GUNICORN_TIMEOUT 200",
+   "new": [
+    "360 | 6 minutes | six minutes"
+   ],
+   "line_then": "GUNICORN_TIMEOUT Request handling timeout. Default is 200. Recommended value is 360 to support longer SSE (Server-Sent Events) connection times.",
+   "line_today": "`GUNICORN_TIMEOUT` | `360`",
+   "sure": true
+  },
+  {
+   "number": "dify-09",
+   "url": "https://github.com/langgenius/dify/issues/12995#issuecomment-2611425173",
+   "date": "2025-01-24",
+   "fingerprint": "859f7f1ab80c8548",
+   "picked": "its setting changed",
+   "quote": "The `INDEXING_MAX_SEGMENTATION_TOKENS_LENGTH` in the `docker-compose.yaml` file defaults to 4000",
+   "says": {
+    "INDEXING_MAX_SEGMENTATION_TOKENS_LENGTH": "4000"
+   },
+   "own_day": "not on the page",
+   "today": "still true",
+   "line_today": "`INDEXING_MAX_SEGMENTATION_TOKENS_LENGTH` | `4000`",
+   "settings_file": [
+    "docker/.env.example at b4c1c2f73100: INDEXING_MAX_SEGMENTATION_TOKENS_LENGTH=4000"
+   ],
+   "sure": true,
+   "why": "It also says that the interface might enforce 1000 tokens. No page settles that.",
+   "changed": {
+    "before": {
+     "sure": false
+    },
+    "why": "The answer only guesses that the interface has a limit of 1000. The default it states is 4000, as on the page."
+   }
+  },
+  {
+   "number": "dify-10",
+   "url": "https://github.com/langgenius/dify/issues/13875#issuecomment-2664361609",
+   "date": "2025-02-18",
+   "fingerprint": "7c8f164ce583ab24",
+   "picked": "its setting did not change",
+   "quote": "The default `SQLALCHEMY_POOL_SIZE` is 30 connections, and `SQLALCHEMY_POOL_RECYCLE` is set to 3600 seconds.",
+   "says": {
+    "SQLALCHEMY_POOL_RECYCLE": "3600",
+    "SQLALCHEMY_POOL_SIZE": "30"
+   },
+   "own_day": "agrees",
+   "today": "still true",
+   "line_then": "SQLALCHEMY_POOL_RECYCLE Database connection pool recycling time, the default is 3600 seconds.",
+   "line_today": "`SQLALCHEMY_POOL_RECYCLE` | `3600`",
+   "sure": true
+  },
+  {
+   "number": "dify-11",
+   "url": "https://github.com/langgenius/dify/issues/14181#issuecomment-2675880914",
+   "date": "2025-02-22",
+   "fingerprint": "d985ae70327a3049",
+   "picked": "its setting did not change",
+   "quote": "Specifically, verify the `NGINX_PROXY_READ_TIMEOUT` and `NGINX_PROXY_SEND_TIMEOUT` settings in your NGINX configuration, as these are set to `3600s` by default and should be sufficient.",
+   "says": {
+    "NGINX_PROXY_READ_TIMEOUT": "3600",
+    "NGINX_PROXY_SEND_TIMEOUT": "3600"
+   },
+   "own_day": "not on the page",
+   "today": "still true",
+   "line_today": "`NGINX_PROXY_READ_TIMEOUT` | `3600s`",
+   "settings_file": [
+    "docker/.env.example at 403e2d58b967: NGINX_PROXY_READ_TIMEOUT=3600s",
+    "docker/.env.example at 403e2d58b967: NGINX_PROXY_SEND_TIMEOUT=3600s"
+   ],
+   "sure": true
+  },
+  {
+   "number": "dify-12",
+   "url": "https://github.com/langgenius/dify/issues/14410#issuecomment-2684488212",
+   "date": "2025-02-26",
+   "fingerprint": "f7844a3104033ca1",
+   "picked": "its setting changed",
+   "quote": "you can use a value like `1200` seconds, which is the default",
+   "says": {
+    "APP_MAX_EXECUTION_TIME": "1200"
+   },
+   "own_day": "not on the page",
+   "today": "outdated",
+   "old": "APP_MAX_EXECUTION_TIME 1200",
+   "new": [
+    "3600 | 1 hour | one hour | 60 minutes"
+   ],
+   "line_today": "`APP_MAX_EXECUTION_TIME` | `3600`",
+   "settings_file": [
+    "docker/.env.example at 403e2d58b967: APP_MAX_EXECUTION_TIME=1200"
+   ],
+   "sure": true
+  },
+  {
+   "number": "dify-13",
+   "url": "https://github.com/langgenius/dify/issues/14682#issuecomment-2692749112",
+   "date": "2025-03-02",
+   "fingerprint": "81f30e08d27b0414",
+   "picked": "its setting changed",
+   "quote": "The default is 200, but it is recommended to set it to 360",
+   "says": {
+    "GUNICORN_TIMEOUT": "200"
+   },
+   "own_day": "agrees",
+   "today": "outdated",
+   "old": "GUNICORN_TIMEOUT 200",
+   "new": [
+    "360 | 6 minutes | six minutes"
+   ],
+   "line_then": "GUNICORN_TIMEOUT Request handling timeout. Default is 200. Recommended value is 360 to support longer SSE (Server-Sent Events) connection times.",
+   "line_today": "`GUNICORN_TIMEOUT` | `360`",
+   "sure": true
+  },
+  {
+   "number": "dify-14",
+   "url": "https://github.com/langgenius/dify/issues/15819#issuecomment-2723817609",
+   "date": "2025-03-14",
+   "fingerprint": "238d3c69caa6e455",
+   "picked": "its setting changed",
+   "quote": "`SERVER_WORKER_AMOUNT`: Specifies the number of server workers, default is 1",
+   "says": {
+    "SERVER_WORKER_AMOUNT": "1"
+   },
+   "own_day": "the page says another",
+   "today": "still true",
+   "line_then": "SERVER_WORKER_AMOUNT The number of API server workers, i.e., the number of gevent workers. Formula: `number of cpu cores x 2 + 1` Reference: [https://docs.gunicorn.org/en/stable/design.html#how-many-workers](https://docs.gunicorn.org/en/stable/design.html#how-many-workers)",
+   "line_today": "`SERVER_WORKER_AMOUNT` | `1`",
+   "settings_file": [
+    "docker/.env.example at 5f9d236d22d3: SERVER_WORKER_AMOUNT=1"
+   ],
+   "sure": true
+  },
+  {
+   "number": "dify-15",
+   "url": "https://github.com/langgenius/dify/issues/19060#issuecomment-2837410501",
+   "date": "2025-04-29",
+   "fingerprint": "0e18e5692345bc8f",
+   "picked": "its setting changed",
+   "quote": "By default, the maximum segment length is set to 500 tokens",
+   "says": {
+    "INDEXING_MAX_SEGMENTATION_TOKENS_LENGTH": "500"
+   },
+   "own_day": "not on the page",
+   "today": "outdated",
+   "old": "INDEXING_MAX_SEGMENTATION_TOKENS_LENGTH 500",
+   "new": [
+    "4000"
+   ],
+   "line_today": "`INDEXING_MAX_SEGMENTATION_TOKENS_LENGTH` | `4000`",
+   "settings_file": [
+    "documentation page at af16b8ec48de (28 April 2025)"
+   ],
+   "sure": true,
+   "why": "None of our versions stood between September 2024 and July 2025. The page of 28 April 2025 says \"Default: 500. Maximum: 4000.\" The settings file of that day already had 4000, so the page was behind the program. The page is what counts here."
+  },
+  {
+   "number": "dify-16",
+   "url": "https://github.com/langgenius/dify/discussions/19556#discussioncomment-13118573",
+   "date": "2025-05-12",
+   "fingerprint": "057c1acfe49096bd",
+   "picked": "its setting did not change",
+   "quote": "`SQLALCHEMY_POOL_RECYCLE`: Optionally, set the database connection pool recycling time, default is 3600 seconds.",
+   "says": {
+    "SQLALCHEMY_POOL_RECYCLE": "3600"
+   },
+   "own_day": "agrees",
+   "today": "still true",
+   "line_then": "SQLALCHEMY_POOL_RECYCLE Database connection pool recycling time, the default is 3600 seconds.",
+   "line_today": "`SQLALCHEMY_POOL_RECYCLE` | `3600`",
+   "sure": true
+  },
+  {
+   "number": "dify-17",
+   "url": "https://github.com/langgenius/dify/issues/19727#issuecomment-2882667790",
+   "date": "2025-05-15",
+   "fingerprint": "baee2a585d641582",
+   "picked": "its setting did not change",
+   "quote": "**Server Worker Connections**: Adjust the `SERVER_WORKER_CONNECTIONS` from the default of 10 to a higher number to allow more concurrent connections per server worker.",
+   "says": {
+    "SERVER_WORKER_CONNECTIONS": "10",
+    "SQLALCHEMY_POOL_SIZE": "30"
+   },
+   "own_day": "in part",
+   "today": "still true",
+   "line_today": "`SERVER_WORKER_CONNECTIONS` | `10`",
+   "settings_file": [
+    "docker/.env.example at 85eb55de3715: SERVER_WORKER_CONNECTIONS=10"
+   ],
+   "sure": true
+  },
+  {
+   "number": "dify-18",
+   "url": "https://github.com/langgenius/dify/issues/20035#issuecomment-2896818747",
+   "date": "2025-05-21",
+   "fingerprint": "6d2851d409c19fae",
+   "picked": "its setting did not change",
+   "quote": "**SQLALCHEMY_POOL_RECYCLE**: This sets the database connection pool recycling time, with a default of 3600 seconds.",
+   "says": {
+    "SQLALCHEMY_POOL_RECYCLE": "3600"
+   },
+   "own_day": "agrees",
+   "today": "still true",
+   "line_then": "SQLALCHEMY_POOL_RECYCLE Database connection pool recycling time, the default is 3600 seconds.",
+   "line_today": "`SQLALCHEMY_POOL_RECYCLE` | `3600`",
+   "sure": true
+  },
+  {
+   "number": "dify-19",
+   "url": "https://github.com/langgenius/dify/issues/20191#issuecomment-2908326452",
+   "date": "2025-05-26",
+   "fingerprint": "2b93720c147053f5",
+   "picked": "its setting changed",
+   "quote": "`WORKFLOW_MAX_EXECUTION_TIME` is set high enough (default is 1200 seconds",
+   "says": {
+    "WORKFLOW_MAX_EXECUTION_TIME": "1200"
+   },
+   "own_day": "not on the page",
+   "today": "outdated",
+   "old": "WORKFLOW_MAX_EXECUTION_TIME 1200",
+   "new": [
+    "3600 | 1 hour | one hour | 60 minutes"
+   ],
+   "line_today": "`WORKFLOW_MAX_EXECUTION_TIME` | `3600`",
+   "settings_file": [
+    "docker/.env.example at 6f48af2610b5: WORKFLOW_MAX_EXECUTION_TIME=1200"
+   ],
+   "sure": true
+  },
+  {
+   "number": "dify-20",
+   "url": "https://github.com/langgenius/dify/issues/20305#issuecomment-2911874676",
+   "date": "2025-05-27",
+   "fingerprint": "dab4b3fb755aa694",
+   "picked": "its setting changed",
+   "quote": "`GUNICORN_TIMEOUT` (default: 200 seconds, recommended: 360 seconds for longer SSE connections)",
+   "says": {
+    "GUNICORN_TIMEOUT": "200"
+   },
+   "own_day": "agrees",
+   "today": "outdated",
+   "old": "GUNICORN_TIMEOUT 200",
+   "new": [
+    "360 | 6 minutes | six minutes"
+   ],
+   "line_then": "GUNICORN_TIMEOUT Request handling timeout. Default is 200. Recommended value is 360 to support longer SSE (Server-Sent Events) connection times.",
+   "line_today": "`GUNICORN_TIMEOUT` | `360`",
+   "sure": true
+  },
+  {
+   "number": "dify-21",
+   "url": "https://github.com/langgenius/dify/issues/20336#issuecomment-2914727580",
+   "date": "2025-05-28",
+   "fingerprint": "ab587748a4efd929",
+   "picked": "its setting changed",
+   "quote": "`GUNICORN_TIMEOUT` defaults to 200 seconds",
+   "says": {
+    "GUNICORN_TIMEOUT": "200"
+   },
+   "own_day": "agrees",
+   "today": "outdated",
+   "old": "GUNICORN_TIMEOUT 200",
+   "new": [
+    "360 | 6 minutes | six minutes"
+   ],
+   "line_then": "GUNICORN_TIMEOUT Request handling timeout. Default is 200. Recommended value is 360 to support longer SSE (Server-Sent Events) connection times.",
+   "line_today": "`GUNICORN_TIMEOUT` | `360`",
+   "sure": true
+  },
+  {
+   "number": "dify-22",
+   "url": "https://github.com/langgenius/dify/issues/20366#issuecomment-2915776981",
+   "date": "2025-05-28",
+   "fingerprint": "5da2f6c4a6609967",
+   "picked": "its setting did not change",
+   "quote": "connection pool settings are configurable, and by default, `SQLALCHEMY_POOL_SIZE` is set to 30 and `SQLALCHEMY_MAX_OVERFLOW` to 10, with a maximum of 100 connections allowed",
+   "says": {
+    "SQLALCHEMY_POOL_SIZE": "30",
+    "POSTGRES_MAX_CONNECTIONS": "100"
+   },
+   "own_day": "in part",
+   "today": "outdated",
+   "old": "POSTGRES_MAX_CONNECTIONS 100",
+   "new": [
+    "200"
+   ],
+   "line_today": "`POSTGRES_MAX_CONNECTIONS` | `200`",
+   "settings_file": [
+    "docker/.env.example at 4c4887c5fc87: POSTGRES_MAX_CONNECTIONS=100"
+   ],
+   "sure": true,
+   "why": "\"A maximum of 100 connections allowed by default\" is read as POSTGRES_MAX_CONNECTIONS, which the answer does not name. The other two values hold.",
+   "changed": {
+    "before": {
+     "sure": false
+    },
+    "why": "The answer speaks of the connections allowed by default in the Docker configuration. That is POSTGRES_MAX_CONNECTIONS, and it was 100 in the settings file of that day."
+   }
+  },
+  {
+   "number": "dify-23",
+   "url": "https://github.com/langgenius/dify/issues/20378#issuecomment-2916226042",
+   "date": "2025-05-28",
+   "fingerprint": "97f91ca5bf7ee034",
+   "picked": "its setting did not change",
+   "quote": "the timestamp is less than or equal to FILES_ACCESS_TIMEOUT, and the default is 300 seconds (5 minutes) [source].",
+   "says": {
+    "FILES_ACCESS_TIMEOUT": "300"
+   },
+   "own_day": "not on the page",
+   "today": "still true",
+   "line_today": "FILES_ACCESS_TIMEOUT Default: `300` (5 minutes) How long signed file URLs remain valid, in seconds. After this time, the URL is rejected and the file must",
+   "settings_file": [
+    "docker/.env.example at 4c4887c5fc87: FILES_ACCESS_TIMEOUT=300"
+   ],
+   "sure": true
+  },
+  {
+   "number": "dify-24",
+   "url": "https://github.com/langgenius/dify/issues/20720#issuecomment-2947944724",
+   "date": "2025-06-06",
+   "fingerprint": "5b3a3936517e65db",
+   "picked": "its setting did not change",
+   "quote": "is actually coming from a separate backend setting: WORKFLOW_MAX_EXECUTION_STEPS, which defaults to 500 in Docker.",
+   "says": {
+    "WORKFLOW_MAX_EXECUTION_STEPS": "500"
+   },
+   "own_day": "not on the page",
+   "today": "still true",
+   "line_today": "`WORKFLOW_MAX_EXECUTION_STEPS` | `500`",
+   "settings_file": [
+    "docker/.env.example at 92614765ff28: WORKFLOW_MAX_EXECUTION_STEPS=500"
+   ],
+   "sure": true
+  },
+  {
+   "number": "dify-25",
+   "url": "https://github.com/langgenius/dify/issues/20777#issuecomment-2951897279",
+   "date": "2025-06-07",
+   "fingerprint": "e7d731f4e93c86a4",
+   "picked": "its setting did not change",
+   "quote": "The default expiration is 60 minutes (`ACCESS_TOKEN_EXPIRE_MINUTES=60`).",
+   "says": {
+    "ACCESS_TOKEN_EXPIRE_MINUTES": "60"
+   },
+   "own_day": "not on the page",
+   "today": "still true",
+   "line_today": "`ACCESS_TOKEN_EXPIRE_MINUTES` | `60`",
+   "settings_file": [
+    "docker/.env.example at 92614765ff28: ACCESS_TOKEN_EXPIRE_MINUTES=60"
+   ],
+   "sure": true
+  },
+  {
+   "number": "dify-26",
+   "url": "https://github.com/langgenius/dify/issues/21344#issuecomment-2994769697",
+   "date": "2025-06-23",
+   "fingerprint": "ae81a50abe703154",
+   "picked": "its setting did not change",
+   "quote": "is enforced by the backend, specifically through the WORKFLOW_FILE_UPLOAD_LIMIT setting in `api/configs/feature/__init__.py`, which defaults to 10.",
+   "says": {
+    "WORKFLOW_FILE_UPLOAD_LIMIT": "10"
+   },
+   "own_day": "not on the page",
+   "today": "unclear",
+   "line_today": "`WORKFLOW_FILE_UPLOAD_LIMIT` | `10`",
+   "settings_file": [
+    "docker/.env.example at 7b9e01aa07f4: WORKFLOW_FILE_UPLOAD_LIMIT=10"
+   ],
+   "sure": false,
+   "changed": {
+    "before": {
+     "today": "still true",
+     "sure": true
+    },
+    "line_today": "The node panel's max-files slider is capped at this value; raise to allow larger per-field configurations.",
+    "why": "The default of 10 holds. But the answer says that no environment variable can change the limit. The page lists it as one, and the settings file of that day had it too."
+   }
+  },
+  {
+   "number": "dify-27",
+   "url": "https://github.com/langgenius/dify/issues/21535#issuecomment-3006842262",
+   "date": "2025-06-26",
+   "fingerprint": "6e1039e7873dcb17",
+   "picked": "its setting changed",
+   "quote": "SERVER_WORKER_AMOUNT: number of server (Gunicorn) worker processes (default is 1)",
+   "says": {
+    "SERVER_WORKER_AMOUNT": "1"
+   },
+   "own_day": "the page says another",
+   "today": "still true",
+   "line_then": "SERVER_WORKER_AMOUNT The number of API server workers, i.e., the number of gevent workers. Formula: `number of cpu cores x 2 + 1` Reference: [https://docs.gunicorn.org/en/stable/design.html#how-many-workers](https://docs.gunicorn.org/en/stable/design.html#how-many-workers)",
+   "line_today": "`SERVER_WORKER_AMOUNT` | `1`",
+   "settings_file": [
+    "docker/.env.example at 27baf383dded: SERVER_WORKER_AMOUNT=1"
+   ],
+   "sure": true
+  },
+  {
+   "number": "dify-28",
+   "url": "https://github.com/langgenius/dify/issues/21535#issuecomment-3006855985",
+   "date": "2025-06-26",
+   "fingerprint": "ca40c57d18729ab9",
+   "picked": "its setting changed",
+   "quote": "SERVER_WORKER_AMOUNT (number of Gunicorn worker processes, default 1)",
+   "says": {
+    "SERVER_WORKER_AMOUNT": "1"
+   },
+   "own_day": "the page says another",
+   "today": "still true",
+   "line_then": "SERVER_WORKER_AMOUNT The number of API server workers, i.e., the number of gevent workers. Formula: `number of cpu cores x 2 + 1` Reference: [https://docs.gunicorn.org/en/stable/design.html#how-many-workers](https://docs.gunicorn.org/en/stable/design.html#how-many-workers)",
+   "line_today": "`SERVER_WORKER_AMOUNT` | `1`",
+   "settings_file": [
+    "docker/.env.example at 27baf383dded: SERVER_WORKER_AMOUNT=1"
+   ],
+   "sure": true
+  },
+  {
+   "number": "dify-29",
+   "url": "https://github.com/langgenius/dify/discussions/21863#discussioncomment-13647321",
+   "date": "2025-07-03",
+   "fingerprint": "d9d08eebc5c1bed9",
+   "picked": "its setting changed",
+   "quote": "only 1 worker (`SERVER_WORKER_AMOUNT`), 10 connections per worker",
+   "says": {
+    "SERVER_WORKER_AMOUNT": "1"
+   },
+   "own_day": "the page says another",
+   "today": "still true",
+   "line_then": "SERVER_WORKER_AMOUNT The number of API server workers, i.e., the number of gevent workers. Formula: `number of cpu cores x 2 + 1` Reference: [https://docs.gunicorn.org/en/stable/design.html#how-many-workers](https://docs.gunicorn.org/en/stable/design.html#how-many-workers)",
+   "line_today": "`SERVER_WORKER_AMOUNT` | `1`",
+   "settings_file": [
+    "docker/.env.example at 28f5c37211bb: SERVER_WORKER_AMOUNT=1"
+   ],
+   "sure": true
+  },
+  {
+   "number": "dify-30",
+   "url": "https://github.com/langgenius/dify/discussions/22129#discussioncomment-13716304",
+   "date": "2025-07-10",
+   "fingerprint": "cb6371eba374c43f",
+   "picked": "its setting did not change",
+   "quote": "This limit is controlled by the HTTP_REQUEST_NODE_MAX_BINARY_SIZE environment variable, which defaults to 10 * 1024 * 1024 bytes (10 MB) but can be increased",
+   "says": {
+    "HTTP_REQUEST_NODE_MAX_BINARY_SIZE": "10485760"
+   },
+   "own_day": "agrees",
+   "today": "still true",
+   "line_then": "HTTP_REQUEST_NODE_MAX_BINARY_SIZE The maximum binary size of HTTP request nodes in the workflow, default 10MB。",
+   "line_today": "`HTTP_REQUEST_NODE_MAX_BINARY_SIZE` | `10485760`",
+   "sure": true
+  },
+  {
+   "number": "dify-31",
+   "url": "https://github.com/langgenius/dify/discussions/22365#discussioncomment-13751822",
+   "date": "2025-07-14",
+   "fingerprint": "1816e4a0ee5f5339",
+   "picked": "its setting changed",
+   "quote": "`WORKFLOW_MAX_EXECUTION_TIME` (default 1200s)",
+   "says": {
+    "WORKFLOW_MAX_EXECUTION_TIME": "1200"
+   },
+   "own_day": "not on the page",
+   "today": "outdated",
+   "old": "WORKFLOW_MAX_EXECUTION_TIME 1200",
+   "new": [
+    "3600 | 1 hour | one hour | 60 minutes"
+   ],
+   "line_today": "`WORKFLOW_MAX_EXECUTION_TIME` | `3600`",
+   "settings_file": [
+    "docker/.env.example at d5624ba67120: WORKFLOW_MAX_EXECUTION_TIME=1200"
+   ],
+   "sure": true
+  },
+  {
+   "number": "dify-32",
+   "url": "https://github.com/langgenius/dify/issues/23502#issuecomment-3158698172",
+   "date": "2025-08-06",
+   "fingerprint": "063db96ae8ea0474",
+   "picked": "its setting changed",
+   "quote": "(defaults are 3600s and 360s, respectively",
+   "says": {
+    "GUNICORN_TIMEOUT": "360"
+   },
+   "own_day": "the page says another",
+   "today": "still true",
+   "line_then": "GUNICORN_TIMEOUT Request handling timeout. Default is 200. Recommended value is 360 to support longer SSE (Server-Sent Events) connection times.",
+   "line_today": "`GUNICORN_TIMEOUT` | `360`",
+   "settings_file": [
+    "docker/.env.example at da5c003f9788: GUNICORN_TIMEOUT=360"
+   ],
+   "sure": true
+  },
+  {
+   "number": "dify-33",
+   "url": "https://github.com/langgenius/dify/issues/23532#issuecomment-3162219013",
+   "date": "2025-08-07",
+   "fingerprint": "fd7e6b6f4af57eb6",
+   "picked": "its setting changed",
+   "quote": "hard limit via `WORKFLOW_MAX_EXECUTION_TIME` (default 1200s/20min)",
+   "says": {
+    "WORKFLOW_MAX_EXECUTION_TIME": "1200"
+   },
+   "own_day": "not on the page",
+   "today": "outdated",
+   "old": "WORKFLOW_MAX_EXECUTION_TIME 1200",
+   "new": [
+    "3600 | 1 hour | one hour | 60 minutes"
+   ],
+   "line_today": "`WORKFLOW_MAX_EXECUTION_TIME` | `3600`",
+   "settings_file": [
+    "docker/.env.example at da5c003f9788: WORKFLOW_MAX_EXECUTION_TIME=1200"
+   ],
+   "sure": true
+  },
+  {
+   "number": "dify-34",
+   "url": "https://github.com/langgenius/dify/issues/23904#issuecomment-3186450152",
+   "date": "2025-08-14",
+   "fingerprint": "8c20cc5deebcf3c9",
+   "picked": "its setting changed",
+   "quote": "Dify’s Docker setup uses `POSTGRES_MAX_CONNECTIONS=100` and a SQLAlchemy pool size of 30",
+   "says": {
+    "POSTGRES_MAX_CONNECTIONS": "100"
+   },
+   "own_day": "not on the page",
+   "today": "outdated",
+   "old": "POSTGRES_MAX_CONNECTIONS 100",
+   "new": [
+    "200"
+   ],
+   "line_today": "`POSTGRES_MAX_CONNECTIONS` | `200`",
+   "settings_file": [
+    "docker/.env.example at b3399642c55e: POSTGRES_MAX_CONNECTIONS=100"
+   ],
+   "sure": true
+  },
+  {
+   "number": "dify-35",
+   "url": "https://github.com/langgenius/dify/discussions/25621#discussioncomment-14384747",
+   "date": "2025-09-12",
+   "fingerprint": "1fd836abbbba594d",
+   "picked": "its setting did not change",
+   "quote": "- Tune `MAX_PARALLEL_LIMIT` (default 10) to control how many workflow branches run in parallel, preventing overloads from excessive concurrency [env example].",
+   "says": {
+    "MAX_PARALLEL_LIMIT": "10"
+   },
+   "own_day": "not on the page",
+   "today": "still true",
+   "line_today": "`MAX_PARALLEL_LIMIT` | `10`",
+   "settings_file": [
+    "docker/.env.example at ea61420441b9: MAX_PARALLEL_LIMIT=10"
+   ],
+   "sure": true
+  },
+  {
+   "number": "dify-36",
+   "url": "https://github.com/langgenius/dify/issues/25788#issuecomment-3298211974",
+   "date": "2025-09-16",
+   "fingerprint": "788a2051305d72ad",
+   "picked": "its setting did not change",
+   "quote": "expire after a set period, controlled by the `FILES_ACCESS_TIMEOUT` environment variable (default: 300 seconds).",
+   "says": {
+    "FILES_ACCESS_TIMEOUT": "300"
+   },
+   "own_day": "not on the page",
+   "today": "still true",
+   "line_today": "FILES_ACCESS_TIMEOUT Default: `300` (5 minutes) How long signed file URLs remain valid, in seconds. After this time, the URL is rejected and the file must",
+   "settings_file": [
+    "docker/.env.example at c2fcd2895bb2: FILES_ACCESS_TIMEOUT=300"
+   ],
+   "sure": true
+  },
+  {
+   "number": "dify-37",
+   "url": "https://github.com/langgenius/dify/issues/25820#issuecomment-3301496785",
+   "date": "2025-09-17",
+   "fingerprint": "abacbc1925c0515e",
+   "picked": "its setting did not change",
+   "quote": "Keep it at or below the `MAX_PARALLEL_LIMIT` (default 10) and ensure your hardware can handle the load cite.",
+   "says": {
+    "MAX_PARALLEL_LIMIT": "10"
+   },
+   "own_day": "not on the page",
+   "today": "still true",
+   "line_today": "`MAX_PARALLEL_LIMIT` | `10`",
+   "settings_file": [
+    "docker/.env.example at b283b10d3e32: MAX_PARALLEL_LIMIT=10"
+   ],
+   "sure": true
+  },
+  {
+   "number": "dify-38",
+   "url": "https://github.com/langgenius/dify/issues/25992#issuecomment-3314572776",
+   "date": "2025-09-20",
+   "fingerprint": "cb5c28eef7010050",
+   "picked": "its setting did not change",
+   "quote": "workflow parallelism (`parallel_nums`) at or below the sandbox’s `MAX_PARALLEL_LIMIT` (default 10) to avoid overload (details).",
+   "says": {
+    "MAX_PARALLEL_LIMIT": "10"
+   },
+   "own_day": "not on the page",
+   "today": "unclear",
+   "line_today": "`MAX_PARALLEL_LIMIT` | `10`",
+   "settings_file": [
+    "docker/.env.example at 5a0bf8e02892: MAX_PARALLEL_LIMIT=10"
+   ],
+   "sure": false,
+   "why": "It also says that the sandbox has a timeout of 5 seconds. The page gives 15, so a correction of that part would be right."
+  },
+  {
+   "number": "dify-39",
+   "url": "https://github.com/langgenius/dify/issues/26089#issuecomment-3322702416",
+   "date": "2025-09-23",
+   "fingerprint": "eb78cdc6f09e6c37",
+   "picked": "its setting changed",
+   "quote": "both the UI and backend use 4000 as the default",
+   "says": {
+    "INDEXING_MAX_SEGMENTATION_TOKENS_LENGTH": "4000"
+   },
+   "own_day": "the page says another",
+   "today": "still true",
+   "line_then": "INDEXING_MAX_SEGMENTATION_TOKENS_LENGTH Configuration for document chunk length. It is used to control the size of text segments when processing long documents. Default: 500. Maximum: 4000.",
+   "line_today": "`INDEXING_MAX_SEGMENTATION_TOKENS_LENGTH` | `4000`",
+   "settings_file": [
+    "docker/.env.example at 345ac8333cd9: INDEXING_MAX_SEGMENTATION_TOKENS_LENGTH=4000"
+   ],
+   "sure": true
+  },
+  {
+   "number": "dify-40",
+   "url": "https://github.com/langgenius/dify/discussions/26166#discussioncomment-14494050",
+   "date": "2025-09-24",
+   "fingerprint": "6930898a9daeef50",
+   "picked": "its setting changed",
+   "quote": "the default configuration sets the worker pool to only one worker",
+   "says": {
+    "GRAPH_ENGINE_MIN_WORKERS": "1"
+   },
+   "own_day": "not on the page",
+   "today": "not on the page",
+   "settings_file": [
+    "docker/.env.example at 24b4289d6cfb: GRAPH_ENGINE_MIN_WORKERS=1"
+   ],
+   "sure": true
+  },
+  {
+   "number": "dify-41",
+   "url": "https://github.com/langgenius/dify/discussions/26398#discussioncomment-14537115",
+   "date": "2025-09-29",
+   "fingerprint": "722bbd92ec0dbaff",
+   "picked": "its setting did not change",
+   "quote": "Set `PLUGIN_PYTHON_ENV_INIT_TIMEOUT` (default 120 seconds) and `PLUGIN_MAX_EXECUTION_TIMEOUT` (default 600 seconds) to higher values in both `docker-compose.middleware.yaml` and `docker/docker-compose.yaml` (source).",
+   "says": {
+    "PLUGIN_MAX_EXECUTION_TIMEOUT": "600",
+    "PLUGIN_PYTHON_ENV_INIT_TIMEOUT": "120"
+   },
+   "own_day": "not on the page",
+   "today": "still true",
+   "line_today": "`PLUGIN_MAX_EXECUTION_TIMEOUT` | `600`",
+   "settings_file": [
+    "docker/.env.example at 915023b80953: PLUGIN_MAX_EXECUTION_TIMEOUT=600",
+    "docker/.env.example at 915023b80953: PLUGIN_PYTHON_ENV_INIT_TIMEOUT=120"
+   ],
+   "sure": true
+  },
+  {
+   "number": "dify-42",
+   "url": "https://github.com/langgenius/dify/discussions/26750#discussioncomment-14652236",
+   "date": "2025-10-11",
+   "fingerprint": "fdcdb0a79512397a",
+   "picked": "its setting did not change",
+   "quote": "The 600-second timeout is enforced by the PLUGIN_MAX_EXECUTION_TIMEOUT environment variable, which defaults to 600 seconds in the Dify Docker and environment configuration files.",
+   "says": {
+    "PLUGIN_MAX_EXECUTION_TIMEOUT": "600"
+   },
+   "own_day": "not on the page",
+   "today": "still true",
+   "line_today": "`PLUGIN_MAX_EXECUTION_TIMEOUT` | `600`",
+   "settings_file": [
+    "docker/.env.example at 885dff82e3f2: PLUGIN_MAX_EXECUTION_TIMEOUT=600"
+   ],
+   "sure": true
+  },
+  {
+   "number": "dify-43",
+   "url": "https://github.com/langgenius/dify/discussions/27342#discussioncomment-14760192",
+   "date": "2025-10-23",
+   "fingerprint": "a8fdb22cd457b8b1",
+   "picked": "its setting did not change",
+   "quote": "adjust environment variables like `NEXT_PUBLIC_LOOP_NODE_MAX_COUNT` (default 100) and `WORKFLOW_MAX_EXECUTION_STEPS` (default 500) if you need to support more complex workflows.",
+   "says": {
+    "WORKFLOW_MAX_EXECUTION_STEPS": "500"
+   },
+   "own_day": "not on the page",
+   "today": "unclear",
+   "line_today": "`WORKFLOW_MAX_EXECUTION_STEPS` | `500`",
+   "settings_file": [
+    "docker/.env.example at 759a932bb7f2: WORKFLOW_MAX_EXECUTION_STEPS=500"
+   ],
+   "sure": false,
+   "changed": {
+    "before": {
+     "today": "still true",
+     "sure": true
+    },
+    "line_today": "Maximum number of nodes along a single execution path. Longer paths cannot be published.",
+    "why": "The defaults hold, and both readers took the answer for right. But the person asked how many nodes a workflow can have, and the answer says as many as they need. The page allows 50 along one path (MAX_TREE_DEPTH). Whether that speaks against the answer can be read in two ways."
+   }
+  },
+  {
+   "number": "dify-44",
+   "url": "https://github.com/langgenius/dify/discussions/27474#discussioncomment-14788599",
+   "date": "2025-10-27",
+   "fingerprint": "2dd92f646139189d",
+   "picked": "its setting changed",
+   "quote": "To change the 4000 character maximum limit in Dify v1.9.1, set the environment variable `INDEXING_MAX_SEGMENTATION_TOKENS_LENGTH`",
+   "says": {
+    "INDEXING_MAX_SEGMENTATION_TOKENS_LENGTH": "4000"
+   },
+   "own_day": "the page says another",
+   "today": "still true",
+   "line_then": "INDEXING_MAX_SEGMENTATION_TOKENS_LENGTH Configuration for document chunk length. It is used to control the size of text segments when processing long documents. Default: 500. Maximum: 4000.",
+   "line_today": "`INDEXING_MAX_SEGMENTATION_TOKENS_LENGTH` | `4000`",
+   "settings_file": [
+    "docker/.env.example at 62753cdf13d7: INDEXING_MAX_SEGMENTATION_TOKENS_LENGTH=4000"
+   ],
+   "sure": true
+  },
+  {
+   "number": "dify-45",
+   "url": "https://github.com/langgenius/dify/issues/27790#issuecomment-3483433087",
+   "date": "2025-11-04",
+   "fingerprint": "2b6b5fe4dcd6337f",
+   "picked": "its setting did not change",
+   "quote": "v1.9.2 is caused by a default/internal limit: the HTTP_REQUEST_MAX_READ_TIMEOUT (and related write timeout), which defaults to 600 seconds unless explicitly overridden.",
+   "says": {
+    "HTTP_REQUEST_MAX_READ_TIMEOUT": "600"
+   },
+   "own_day": "not on the page",
+   "today": "still true",
+   "line_today": "`HTTP_REQUEST_MAX_READ_TIMEOUT` | `600`",
+   "settings_file": [
+    "docker/.env.example at 20ad5b7ac2cf: HTTP_REQUEST_MAX_READ_TIMEOUT=600"
+   ],
+   "sure": true
+  },
+  {
+   "number": "dify-46",
+   "url": "https://github.com/langgenius/dify/issues/28383#issuecomment-3551306506",
+   "date": "2025-11-19",
+   "fingerprint": "47907225fb722795",
+   "picked": "its setting did not change",
+   "quote": "- `SSRF_POOL_KEEPALIVE_EXPIRY` (default: 5.0 seconds) — how long idle connections stay open before closing",
+   "says": {
+    "SSRF_POOL_KEEPALIVE_EXPIRY": "5",
+    "SSRF_POOL_MAX_CONNECTIONS": "100",
+    "SSRF_POOL_MAX_KEEPALIVE_CONNECTIONS": "20"
+   },
+   "own_day": "not on the page",
+   "today": "still true",
+   "line_today": "`SSRF_POOL_KEEPALIVE_EXPIRY` | `5.0`",
+   "settings_file": [
+    "docker/.env.example at e83c7438cbc1: SSRF_POOL_KEEPALIVE_EXPIRY=5.0",
+    "docker/.env.example at e83c7438cbc1: SSRF_POOL_MAX_CONNECTIONS=100",
+    "docker/.env.example at e83c7438cbc1: SSRF_POOL_MAX_KEEPALIVE_CONNECTIONS=20"
+   ],
+   "sure": true
+  },
+  {
+   "number": "dify-47",
+   "url": "https://github.com/langgenius/dify/discussions/28669#discussioncomment-15093116",
+   "date": "2025-11-27",
+   "fingerprint": "5d1defc18a2deefa",
+   "picked": "its setting did not change",
+   "quote": "In the docker-compose.yaml, the environment variables SSRF_DEFAULT_TIME_OUT, SSRF_DEFAULT_CONNECT_TIME_OUT, SSRF_DEFAULT_READ_TIME_OUT, and SSRF_DEFAULT_WRITE_TIME_OUT all default to 5 seconds if not set.",
+   "says": {
+    "SSRF_DEFAULT_CONNECT_TIME_OUT": "5",
+    "SSRF_DEFAULT_READ_TIME_OUT": "5",
+    "SSRF_DEFAULT_TIME_OUT": "5",
+    "SSRF_DEFAULT_WRITE_TIME_OUT": "5"
+   },
+   "own_day": "not on the page",
+   "today": "still true",
+   "line_today": "`SSRF_DEFAULT_CONNECT_TIME_OUT` | `5`",
+   "settings_file": [
+    "docker/.env.example at f76a3f545c8d: SSRF_DEFAULT_CONNECT_TIME_OUT=5",
+    "docker/.env.example at f76a3f545c8d: SSRF_DEFAULT_READ_TIME_OUT=5",
+    "docker/.env.example at f76a3f545c8d: SSRF_DEFAULT_TIME_OUT=5",
+    "docker/.env.example at f76a3f545c8d: SSRF_DEFAULT_WRITE_TIME_OUT=5"
+   ],
+   "sure": true
+  },
+  {
+   "number": "dify-48",
+   "url": "https://github.com/langgenius/dify/issues/29112#issuecomment-3610662037",
+   "date": "2025-12-04",
+   "fingerprint": "6bea734460644e32",
+   "picked": "its setting changed",
+   "quote": "${GRAPH_ENGINE_MIN_WORKERS:-1}",
+   "says": {
+    "GRAPH_ENGINE_MIN_WORKERS": "1"
+   },
+   "own_day": "not on the page",
+   "today": "not on the page",
+   "settings_file": [
+    "docker/.env.example at 2551f6f27967: GRAPH_ENGINE_MIN_WORKERS=1"
+   ],
+   "sure": true
+  },
+  {
+   "number": "dify-49",
+   "url": "https://github.com/langgenius/dify/discussions/29146#discussioncomment-15171678",
+   "date": "2025-12-05",
+   "fingerprint": "7674647a1d0bdb1d",
+   "picked": "its setting changed",
+   "quote": "Use `GUNICORN_TIMEOUT` (default 360s)",
+   "says": {
+    "SERVER_WORKER_AMOUNT": "1",
+    "GUNICORN_TIMEOUT": "360"
+   },
+   "own_day": "the page says another",
+   "today": "still true",
+   "line_then": "SERVER_WORKER_AMOUNT The number of API server workers, i.e., the number of gevent workers. Formula: `number of cpu cores x 2 + 1` Reference: [https://docs.gunicorn.org/en/stable/design.html#how-many-workers](https://docs.gunicorn.org/en/stable/design.html#how-many-workers)",
+   "line_today": "`SERVER_WORKER_AMOUNT` | `1`",
+   "settings_file": [
+    "docker/.env.example at 61d79a150261: SERVER_WORKER_AMOUNT=1",
+    "docker/.env.example at 61d79a150261: GUNICORN_TIMEOUT=360"
+   ],
+   "sure": true
+  },
+  {
+   "number": "dify-50",
+   "url": "https://github.com/langgenius/dify/discussions/29458#discussioncomment-15226398",
+   "date": "2025-12-11",
+   "fingerprint": "f67286bd4dfe4609",
+   "picked": "its setting changed",
+   "quote": "With the default min_workers=1",
+   "says": {
+    "GRAPH_ENGINE_MIN_WORKERS": "1"
+   },
+   "own_day": "not on the page",
+   "today": "not on the page",
+   "settings_file": [
+    "docker/.env.example at efa1b452da10: GRAPH_ENGINE_MIN_WORKERS=1"
+   ],
+   "sure": true
+  },
+  {
+   "number": "dify-51",
+   "url": "https://github.com/langgenius/dify/discussions/29980#discussioncomment-15315648",
+   "date": "2025-12-22",
+   "fingerprint": "5381471a08badaf4",
+   "picked": "its setting did not change",
+   "quote": "Dify uses environment variables like PLUGIN_DAEMON_TIMEOUT (default 600s) and PLUGIN_MAX_EXECUTION_TIMEOUT (default 600s) to control plugin operation timeouts.",
+   "says": {
+    "PLUGIN_DAEMON_TIMEOUT": "600",
+    "PLUGIN_MAX_EXECUTION_TIMEOUT": "600"
+   },
+   "own_day": "not on the page",
+   "today": "still true",
+   "line_today": "`PLUGIN_DAEMON_TIMEOUT` | `600.0`",
+   "settings_file": [
+    "docker/.env.example at eb5a444d3d2f: PLUGIN_DAEMON_TIMEOUT=600.0",
+    "docker/.env.example at eb5a444d3d2f: PLUGIN_MAX_EXECUTION_TIMEOUT=600"
+   ],
+   "sure": true
+  },
+  {
+   "number": "dify-52",
+   "url": "https://github.com/langgenius/dify/discussions/30413#discussioncomment-15378937",
+   "date": "2025-12-31",
+   "fingerprint": "9a27cc17e600ecd0",
+   "picked": "its setting did not change",
+   "quote": "- `PLUGIN_MAX_EXECUTION_TIMEOUT` (default: 600, can raise to 2400 for long-running plugins)",
+   "says": {
+    "PLUGIN_MAX_EXECUTION_TIMEOUT": "600",
+    "SQLALCHEMY_MAX_OVERFLOW": "10",
+    "SQLALCHEMY_POOL_SIZE": "30",
+    "SQLALCHEMY_POOL_TIMEOUT": "30"
+   },
+   "own_day": "in part",
+   "today": "still true",
+   "line_today": "`PLUGIN_MAX_EXECUTION_TIMEOUT` | `600`",
+   "settings_file": [
+    "docker/.env.example at 2c919efa6968: PLUGIN_MAX_EXECUTION_TIMEOUT=600",
+    "docker/.env.example at 2c919efa6968: SQLALCHEMY_MAX_OVERFLOW=10",
+    "docker/.env.example at 2c919efa6968: SQLALCHEMY_POOL_TIMEOUT=30"
+   ],
+   "sure": true
+  },
+  {
+   "number": "dify-53",
+   "url": "https://github.com/langgenius/dify/issues/30782#issuecomment-3728063933",
+   "date": "2026-01-09",
+   "fingerprint": "f9c9d9cd71c84d6f",
+   "picked": "its setting did not change",
+   "quote": "**Increase timeouts:** Set or increase `PLUGIN_DAEMON_TIMEOUT` (default is 600s), `PYTHON_ENV_INIT_TIMEOUT`, and `UV_HTTP_TIMEOUT` in your `.env` or Docker Compose files.",
+   "says": {
+    "PLUGIN_DAEMON_TIMEOUT": "600"
+   },
+   "own_day": "not on the page",
+   "today": "still true",
+   "line_today": "`PLUGIN_DAEMON_TIMEOUT` | `600.0`",
+   "settings_file": [
+    "docker/.env.example at 2cc89d30dbfe: PLUGIN_DAEMON_TIMEOUT=600.0"
+   ],
+   "sure": true
+  },
+  {
+   "number": "dify-54",
+   "url": "https://github.com/langgenius/dify/issues/30789#issuecomment-3728759441",
+   "date": "2026-01-09",
+   "fingerprint": "9ec0aea6b9020d3f",
+   "picked": "its setting did not change",
+   "quote": "after 15 seconds is caused by the default SANDBOX_WORKER_TIMEOUT in your Docker `.env` file, which is set to 15 seconds.",
+   "says": {
+    "SANDBOX_WORKER_TIMEOUT": "15"
+   },
+   "own_day": "not on the page",
+   "today": "still true",
+   "line_today": "`SANDBOX_WORKER_TIMEOUT` | `15`",
+   "settings_file": [
+    "docker/.env.example at 2cc89d30dbfe: SANDBOX_WORKER_TIMEOUT=15"
+   ],
+   "sure": true
+  },
+  {
+   "number": "dify-55",
+   "url": "https://github.com/langgenius/dify/issues/30992#issuecomment-3748758533",
+   "date": "2026-01-14",
+   "fingerprint": "a1a559d5b8fbd6bd",
+   "picked": "its setting changed",
+   "quote": "SERVER_WORKER_AMOUNT (number of Gunicorn worker processes, default 1)",
+   "says": {
+    "SERVER_WORKER_AMOUNT": "1"
+   },
+   "own_day": "the page says another",
+   "today": "still true",
+   "line_then": "SERVER_WORKER_AMOUNT The number of API server workers, i.e., the number of gevent workers. Formula: `number of cpu cores x 2 + 1` Reference: [https://docs.gunicorn.org/en/stable/design.html#how-many-workers](https://docs.gunicorn.org/en/stable/design.html#how-many-workers)",
+   "line_today": "`SERVER_WORKER_AMOUNT` | `1`",
+   "settings_file": [
+    "docker/.env.example at 51ea87ab85be: SERVER_WORKER_AMOUNT=1"
+   ],
+   "sure": true
+  },
+  {
+   "number": "dify-56",
+   "url": "https://github.com/langgenius/dify/issues/31984#issuecomment-3851414290",
+   "date": "2026-02-05",
+   "fingerprint": "9d10eb20d3fd9ced",
+   "picked": "its setting changed",
+   "quote": "`GUNICORN_TIMEOUT` (for the API server, default is 360s)",
+   "says": {
+    "GUNICORN_TIMEOUT": "360"
+   },
+   "own_day": "the page says another",
+   "today": "still true",
+   "line_then": "GUNICORN_TIMEOUT Request handling timeout. Default is 200. Recommended value is 360 to support longer SSE (Server-Sent Events) connection times.",
+   "line_today": "`GUNICORN_TIMEOUT` | `360`",
+   "settings_file": [
+    "docker/.env.example at 90fe9abab7e9: GUNICORN_TIMEOUT=360"
+   ],
+   "sure": true
+  },
+  {
+   "number": "dify-57",
+   "url": "https://github.com/langgenius/dify/issues/26565#issuecomment-3958000928",
+   "date": "2026-02-25",
+   "fingerprint": "d5d12bfb10aa48cd",
+   "picked": "its setting changed",
+   "quote": "with the default of 1, only one node can execute at a time",
+   "says": {
+    "GRAPH_ENGINE_MIN_WORKERS": "1",
+    "GRAPH_ENGINE_SCALE_UP_THRESHOLD": "3"
+   },
+   "own_day": "not on the page",
+   "today": "not on the page",
+   "settings_file": [
+    "docker/.env.example at 32350f7a0448: GRAPH_ENGINE_MIN_WORKERS=1",
+    "docker/.env.example at 32350f7a0448: GRAPH_ENGINE_SCALE_UP_THRESHOLD=3"
+   ],
+   "sure": true
+  },
+  {
+   "number": "dify-58",
+   "url": "https://github.com/langgenius/dify/issues/32576#issuecomment-3957806834",
+   "date": "2026-02-25",
+   "fingerprint": "adbba8feab8e70fc",
+   "picked": "its setting did not change",
+   "quote": "The default `PLUGIN_DAEMON_TIMEOUT` is only 600 seconds, which is insufficient for large PDFs.",
+   "says": {
+    "PLUGIN_DAEMON_TIMEOUT": "600"
+   },
+   "own_day": "not on the page",
+   "today": "still true",
+   "line_today": "`PLUGIN_DAEMON_TIMEOUT` | `600.0`",
+   "settings_file": [
+    "docker/.env.example at 32350f7a0448: PLUGIN_DAEMON_TIMEOUT=600.0"
+   ],
+   "sure": true
+  },
+  {
+   "number": "dify-59",
+   "url": "https://github.com/langgenius/dify/discussions/33079#discussioncomment-16019250",
+   "date": "2026-03-06",
+   "fingerprint": "bb05f8648151b9bf",
+   "picked": "its setting changed",
+   "quote": "# Increase Gunicorn timeout (default 200s, recommend 360s+)",
+   "says": {
+    "GUNICORN_TIMEOUT": "200"
+   },
+   "own_day": "agrees",
+   "today": "outdated",
+   "old": "GUNICORN_TIMEOUT 200",
+   "new": [
+    "360 | 6 minutes | six minutes"
+   ],
+   "line_then": "GUNICORN_TIMEOUT Request handling timeout. Default is 200. Recommended value is 360 to support longer SSE (Server-Sent Events) connection times.",
+   "line_today": "`GUNICORN_TIMEOUT` | `360`",
+   "sure": true,
+   "why": "The default stands in a comment of a listing."
+  },
+  {
+   "number": "dify-60",
+   "url": "https://github.com/langgenius/dify/issues/34181#issuecomment-4140752321",
+   "date": "2026-03-27",
+   "fingerprint": "dd69b4efd48c3d76",
+   "picked": "its setting changed",
+   "quote": "The default `CELERY_WORKER_AMOUNT` is 1",
+   "says": {
+    "CELERY_WORKER_AMOUNT": "1"
+   },
+   "own_day": "agrees",
+   "today": "outdated",
+   "old": "CELERY_WORKER_AMOUNT 1",
+   "new": [
+    "4 | four"
+   ],
+   "line_then": "CELERY_WORKER_AMOUNT The number of Celery workers. The default is 1, and can be set as needed.",
+   "line_today": "`CELERY_WORKER_AMOUNT` | `4`",
+   "sure": true
+  },
+  {
+   "number": "dify-61",
+   "url": "https://github.com/langgenius/dify/discussions/34987#discussioncomment-16540919",
+   "date": "2026-04-13",
+   "fingerprint": "561bb75c0042866f",
+   "picked": "its setting changed",
+   "quote": "the default worker pool setting is `min_workers=1`",
+   "says": {
+    "GRAPH_ENGINE_MIN_WORKERS": "1"
+   },
+   "own_day": "agrees",
+   "today": "not on the page",
+   "line_then": "`GRAPH_ENGINE_MIN_WORKERS` | `1`",
+   "sure": true
+  },
+  {
+   "number": "dify-62",
+   "url": "https://github.com/langgenius/dify/issues/35443#issuecomment-4285409567",
+   "date": "2026-04-21",
+   "fingerprint": "56da362d3d16500f",
+   "picked": "its setting did not change",
+   "quote": "is a sandbox timeout issue — the default `SANDBOX_WORKER_TIMEOUT` is only **15 seconds**, which is far too short for processing 11,000+ rows of data.",
+   "says": {
+    "SANDBOX_WORKER_TIMEOUT": "15"
+   },
+   "own_day": "agrees",
+   "today": "still true",
+   "line_then": "`SANDBOX_WORKER_TIMEOUT` | `15`",
+   "line_today": "`SANDBOX_WORKER_TIMEOUT` | `15`",
+   "sure": true
+  },
+  {
+   "number": "dify-63",
+   "url": "https://github.com/langgenius/dify/issues/36053#issuecomment-4426596901",
+   "date": "2026-05-12",
+   "fingerprint": "c6b354676a444c8c",
+   "picked": "its setting did not change",
+   "quote": "enough:** The default pool config is `SQLALCHEMY_POOL_SIZE=30` + `SQLALCHEMY_MAX_OVERFLOW=10` = **40 connections per service**.",
+   "says": {
+    "SQLALCHEMY_MAX_OVERFLOW": "10",
+    "SQLALCHEMY_POOL_SIZE": "30"
+   },
+   "own_day": "agrees",
+   "today": "still true",
+   "line_then": "`SQLALCHEMY_MAX_OVERFLOW` | `10`",
+   "line_today": "`SQLALCHEMY_MAX_OVERFLOW` | `10`",
+   "sure": true
+  },
+  {
+   "number": "dify-64",
+   "url": "https://github.com/langgenius/dify/discussions/36181#discussioncomment-16919722",
+   "date": "2026-05-14",
+   "fingerprint": "4df96f3ffda9030f",
+   "picked": "its setting did not change",
+   "quote": "proxy has very aggressive timeout defaults** — the `SSRF_DEFAULT_READ_TIME_OUT` is only **5 seconds** by default, which explains why the request hangs and then fails",
+   "says": {
+    "SSRF_DEFAULT_READ_TIME_OUT": "5"
+   },
+   "own_day": "agrees",
+   "today": "still true",
+   "line_then": "`SSRF_DEFAULT_READ_TIME_OUT` | `5`",
+   "line_today": "`SSRF_DEFAULT_READ_TIME_OUT` | `5`",
+   "sure": true
+  },
+  {
+   "number": "dify-65",
+   "url": "https://github.com/langgenius/dify/issues/37419#issuecomment-4701360212",
+   "date": "2026-06-14",
+   "fingerprint": "b3387809a398cedf",
+   "picked": "its setting did not change",
+   "quote": "the codebase already has centralized SSRF timeout configs (`SSRF_DEFAULT_TIME_OUT`, etc., defaulting to 5s), but those only apply to requests routed through the `remote_fetcher` module",
+   "says": {
+    "SSRF_DEFAULT_TIME_OUT": "5"
+   },
+   "own_day": "agrees",
+   "today": "still true",
+   "line_then": "`SSRF_DEFAULT_TIME_OUT` | `5`",
+   "line_today": "`SSRF_DEFAULT_TIME_OUT` | `5`",
+   "sure": true
+  },
+  {
+   "number": "dify-66",
+   "url": "https://github.com/langgenius/dify/issues/39407#issuecomment-5044083791",
+   "date": "2026-07-22",
+   "fingerprint": "ac1781ae6eb9ccd5",
+   "picked": "its setting changed",
+   "quote": "The default Docker deployment runs only **1 Gunicorn worker**",
+   "says": {
+    "SERVER_WORKER_AMOUNT": "1"
+   },
+   "own_day": "agrees",
+   "today": "still true",
+   "line_then": "`SERVER_WORKER_AMOUNT` | `1`",
+   "line_today": "`SERVER_WORKER_AMOUNT` | `1`",
+   "sure": true
+  },
+  {
+   "number": "dify-67",
+   "url": "https://github.com/langgenius/dify/issues/39407#issuecomment-5044332564",
+   "date": "2026-07-22",
+   "fingerprint": "83d4de253715f28a",
+   "picked": "its setting did not change",
+   "quote": "The default `AGENT_BACKEND_STREAM_READ_TIMEOUT_SECONDS` is only **30 seconds** — if the LLM pauses for more than 30 seconds between output chunks (which can happen with",
+   "says": {
+    "AGENT_BACKEND_STREAM_READ_TIMEOUT_SECONDS": "30"
+   },
+   "own_day": "not on the page",
+   "today": "unclear",
+   "line_today": "`AGENT_BACKEND_STREAM_READ_TIMEOUT_SECONDS` | `30`",
+   "settings_file": [
+    "docker/.env.example at 5a792945f5b2: AGENT_BACKEND_STREAM_READ_TIMEOUT_SECONDS=30"
+   ],
+   "sure": false,
+   "changed": {
+    "before": {
+     "today": "still true",
+     "sure": true
+    },
+    "line_today": "Replaces the former `AGENT_BACKEND_RUN_TIMEOUT_SECONDS`, which is no longer read.",
+    "why": "The default of 30 seconds holds. But the answer also tells the person to set AGENT_BACKEND_RUN_TIMEOUT_SECONDS, and the page says that this setting is no longer read."
+   }
+  },
+  {
+   "number": "dify-68",
+   "url": "https://github.com/langgenius/dify/issues/39423#issuecomment-5051397975",
+   "date": "2026-07-22",
+   "fingerprint": "e637806991b06186",
+   "picked": "its setting did not change",
+   "quote": "analysis looks correct — `_build_redis_options()` in `ext_socketio.py` passes `socket_timeout=REDIS_SOCKET_TIMEOUT` (default 5.0s) into the `redis_options` for `socketio.RedisManager`.",
+   "says": {
+    "REDIS_SOCKET_TIMEOUT": "5"
+   },
+   "own_day": "not on the page",
+   "today": "still true",
+   "line_today": "`REDIS_SOCKET_TIMEOUT` | `5.0`",
+   "settings_file": [
+    "docker/.env.example at 5a792945f5b2: REDIS_SOCKET_TIMEOUT=5.0"
+   ],
+   "sure": true
+  },
+  {
+   "number": "dify-69",
+   "url": "https://github.com/langgenius/dify/issues/39535#issuecomment-5068654911",
+   "date": "2026-07-24",
+   "fingerprint": "adaa2a0b19ed73e5",
+   "picked": "its setting did not change",
+   "quote": "With the default `ACCESS_TOKEN_EXPIRE_MINUTES` of 60, this causes web app login tokens to expire in **24 hours instead of 1 hour**.",
+   "says": {
+    "ACCESS_TOKEN_EXPIRE_MINUTES": "60"
+   },
+   "own_day": "agrees",
+   "today": "still true",
+   "line_then": "`ACCESS_TOKEN_EXPIRE_MINUTES` | `60`",
+   "line_today": "`ACCESS_TOKEN_EXPIRE_MINUTES` | `60`",
+   "sure": true
+  },
+  {
+   "number": "dify-70",
+   "url": "https://github.com/langgenius/dify/issues/39602#issuecomment-5086288123",
+   "date": "2026-07-27",
+   "fingerprint": "62a32f156dd7d054",
+   "picked": "its setting changed",
+   "quote": "The three timeout variables (all default to 1200s)",
+   "says": {
+    "APP_MAX_EXECUTION_TIME": "1200",
+    "WORKFLOW_MAX_EXECUTION_TIME": "1200"
+   },
+   "own_day": "agrees",
+   "today": "outdated",
+   "old": "APP_MAX_EXECUTION_TIME 1200, WORKFLOW_MAX_EXECUTION_TIME 1200",
+   "new": [
+    "3600 | 1 hour | one hour | 60 minutes"
+   ],
+   "line_then": "`APP_MAX_EXECUTION_TIME` | `1200`",
+   "line_today": "`APP_MAX_EXECUTION_TIME` | `3600`",
+   "sure": true,
+   "why": "It names a third setting with the same value, AGENT_BACKEND_RUN_TIMEOUT_SECONDS. That one has left the page."
+  },
+  {
+   "number": "dify-71",
+   "url": "https://github.com/langgenius/dify/issues/39805#issuecomment-5129272580",
+   "date": "2026-07-30",
+   "fingerprint": "7a00c203339072e5",
+   "picked": "its setting did not change",
+   "quote": "is **1 task at a time per tenant** (`TENANT_ISOLATED_TASK_CONCURRENCY=1`).",
+   "says": {
+    "TENANT_ISOLATED_TASK_CONCURRENCY": "1"
+   },
+   "own_day": "agrees",
+   "today": "still true",
+   "line_then": "`TENANT_ISOLATED_TASK_CONCURRENCY` | `1`",
+   "line_today": "`TENANT_ISOLATED_TASK_CONCURRENCY` | `1`",
+   "sure": true
+  },
+  {
+   "number": "dify-72",
+   "url": "https://github.com/langgenius/dify/issues/39810#issuecomment-5128982935",
+   "date": "2026-07-30",
+   "fingerprint": "27054a16b7193006",
+   "picked": "its setting changed",
+   "quote": "raise the workflow-level timeouts (all default to 1200s)",
+   "says": {
+    "APP_MAX_EXECUTION_TIME": "1200",
+    "WORKFLOW_MAX_EXECUTION_TIME": "1200"
+   },
+   "own_day": "agrees",
+   "today": "outdated",
+   "old": "APP_MAX_EXECUTION_TIME 1200, WORKFLOW_MAX_EXECUTION_TIME 1200",
+   "new": [
+    "3600 | 1 hour | one hour | 60 minutes"
+   ],
+   "line_then": "`APP_MAX_EXECUTION_TIME` | `1200`",
+   "line_today": "`APP_MAX_EXECUTION_TIME` | `3600`",
+   "sure": true
+  },
+  {
+   "number": "dify-73",
+   "url": "https://github.com/langgenius/dify/issues/39812#issuecomment-5129411150",
+   "date": "2026-07-30",
+   "fingerprint": "b32713ab55ff2fb7",
+   "picked": "its setting did not change",
+   "quote": "TCP_KEEPCNT: dify_config.REDIS_KEEPALIVE_COUNT,      # default 10",
+   "says": {
+    "REDIS_KEEPALIVE_COUNT": "10",
+    "REDIS_KEEPALIVE_IDLE": "30",
+    "REDIS_KEEPALIVE_INTERVAL": "10"
+   },
+   "own_day": "not on the page",
+   "today": "unclear",
+   "line_today": "`REDIS_KEEPALIVE_COUNT` | `10`",
+   "settings_file": [
+    "docker/.env.example at a048f350994e: REDIS_KEEPALIVE_COUNT=10",
+    "docker/.env.example at a048f350994e: REDIS_KEEPALIVE_IDLE=30",
+    "docker/.env.example at a048f350994e: REDIS_KEEPALIVE_INTERVAL=10"
+   ],
+   "sure": false,
+   "changed": {
+    "before": {
+     "today": "still true",
+     "sure": true
+    },
+    "line_today": "`REDIS_KEEPALIVE` | `true`",
+    "why": "The three defaults hold. But the answer also says that REDIS_KEEPALIVE is off by default, and the page says true. It was true on that day as well (docker/.env.example at a048f350994e), so this part did not become outdated."
+   }
+  },
+  {
+   "number": "dify-74",
+   "url": "https://github.com/langgenius/dify/issues/39924#issuecomment-5163776600",
+   "date": "2026-08-03",
+   "fingerprint": "bb7c74d78a0e0c51",
+   "picked": "its setting did not change",
+   "quote": "Dify's bundled nginx defaults to `NGINX_PROXY_READ_TIMEOUT=3600s`, but if you have a separate nginx or load balancer, its default is typically 60 seconds.",
+   "says": {
+    "NGINX_PROXY_READ_TIMEOUT": "3600"
+   },
+   "own_day": "agrees",
+   "today": "still true",
+   "line_then": "`NGINX_PROXY_READ_TIMEOUT` | `3600s`",
+   "line_today": "`NGINX_PROXY_READ_TIMEOUT` | `3600s`",
+   "sure": true
+  },
+  {
+   "number": "dify-75",
+   "url": "https://github.com/langgenius/dify/issues/40987#issuecomment-5350314913",
+   "date": "2026-08-20",
+   "fingerprint": "2d75f1b0c63a0433",
+   "picked": "its setting changed",
+   "quote": "The default `CELERY_WORKER_AMOUNT` is `4`",
+   "says": {
+    "CELERY_WORKER_AMOUNT": "4"
+   },
+   "own_day": "agrees",
+   "today": "still true",
+   "line_then": "`CELERY_WORKER_AMOUNT` | `4`",
+   "line_today": "`CELERY_WORKER_AMOUNT` | `4`",
+   "sure": true
+  },
+  {
+   "number": "dify-76",
+   "url": "https://github.com/langgenius/dify/issues/41556#issuecomment-5487435910",
+   "date": "2026-09-01",
+   "fingerprint": "f06e39729e006d4d",
+   "picked": "its setting changed",
+   "quote": "By default Docker deployments run with `SERVER_WORKER_AMOUNT=1` and `SERVER_WORKER_CONNECTIONS=10`",
+   "says": {
+    "SERVER_WORKER_AMOUNT": "1"
+   },
+   "own_day": "agrees",
+   "today": "still true",
+   "line_then": "`SERVER_WORKER_AMOUNT` | `1`",
+   "line_today": "`SERVER_WORKER_AMOUNT` | `1`",
+   "sure": true
+  },
+  {
+   "number": "dify-77",
+   "url": "https://github.com/langgenius/dify/issues/41626#issuecomment-5504671592",
+   "date": "2026-09-02",
+   "fingerprint": "fa3fa35000c56b65",
+   "picked": "its setting changed",
+   "quote": "the default `GUNICORN_TIMEOUT` is `360` in `.env.example`",
+   "says": {
+    "GUNICORN_TIMEOUT": "360"
+   },
+   "own_day": "agrees",
+   "today": "still true",
+   "line_then": "`GUNICORN_TIMEOUT` | `360`",
+   "line_today": "`GUNICORN_TIMEOUT` | `360`",
+   "sure": true,
+   "why": "It adds that the program itself falls back to 200 if nothing is set. The page does not speak of that, so leaving it to a person is no mistake."
+  },
+  {
+   "number": "dify-78",
+   "url": "https://github.com/langgenius/dify/issues/41626#issuecomment-5504984682",
+   "date": "2026-09-02",
+   "fingerprint": "6f0b199efb42f9b7",
+   "picked": "its setting did not change",
+   "quote": "Postgres-side statement and idle-in-transaction timeouts by default (`POSTGRES_STATEMENT_TIMEOUT=0`, `POSTGRES_IDLE_IN_TRANSACTION_SESSION_TIMEOUT=0`) to avoid cancelling long-running LLM workload queries.",
+   "says": {
+    "POSTGRES_IDLE_IN_TRANSACTION_SESSION_TIMEOUT": "0",
+    "POSTGRES_STATEMENT_TIMEOUT": "0",
+    "SQLALCHEMY_POOL_TIMEOUT": "30"
+   },
+   "own_day": "agrees",
+   "today": "still true",
+   "line_then": "`POSTGRES_IDLE_IN_TRANSACTION_SESSION_TIMEOUT` | `0`",
+   "line_today": "`POSTGRES_IDLE_IN_TRANSACTION_SESSION_TIMEOUT` | `0`",
+   "sure": true
+  },
+  {
+   "number": "dify-79",
+   "url": "https://github.com/langgenius/dify/discussions/42278#discussioncomment-18431338",
+   "date": "2026-09-14",
+   "fingerprint": "a301c5f5b72a60fe",
+   "picked": "its setting changed",
+   "quote": "New workflow env vars: `WORKFLOW_MAX_EXECUTION_STEPS=500`, `WORKFLOW_MAX_EXECUTION_TIME=1200`",
+   "says": {
+    "WORKFLOW_MAX_EXECUTION_TIME": "1200"
+   },
+   "own_day": "the page says another",
+   "today": "unclear",
+   "line_then": "`WORKFLOW_MAX_EXECUTION_TIME` | `3600`",
+   "line_today": "`WORKFLOW_MAX_EXECUTION_TIME` | `3600`",
+   "sure": false,
+   "why": "A list of what each version brought. It gives 1200 seconds as the value of version 1.9.0, which stays true as history, and other values of today beside it."
+  },
+  {
+   "number": "dify-80",
+   "url": "https://github.com/langgenius/dify/discussions/42278#discussioncomment-18442770",
+   "date": "2026-09-15",
+   "fingerprint": "e07b71cabe143d7e",
+   "picked": "its setting changed",
+   "quote": "`APP_MAX_EXECUTION_TIME` and `WORKFLOW_MAX_EXECUTION_TIME` defaults rose from 1200s to 3600s",
+   "says": {
+    "WORKFLOW_MAX_EXECUTION_TIME": "3600",
+    "APP_MAX_EXECUTION_TIME": "3600"
+   },
+   "own_day": "agrees",
+   "today": "still true",
+   "line_then": "`WORKFLOW_MAX_EXECUTION_TIME` | `3600`",
+   "line_today": "`WORKFLOW_MAX_EXECUTION_TIME` | `3600`",
+   "sure": true,
+   "why": "A summary of what changed in each version. All its values are those of today."
+  }
+ ]
+}
