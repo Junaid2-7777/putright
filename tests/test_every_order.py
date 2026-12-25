@@ -15,7 +15,7 @@ from test_zendesk import approved, example, letter, start, zendesk  # noqa: F401
 class Stage:
     """The same two letters again and again, as they were before anybody touched them."""
 
-    def __init__(self, client, zendesk, closed: bool):
+    def __init__(self, client, zendesk, closed: bool):  # noqa: F811
         self.client, self.zendesk, self.ask, self.kept = client, zendesk, client.request, sqlite3.connect(":memory:")
         zendesk.tickets[41]["status"] = "closed" if closed else "open"
         self.options, self.before = ["--send", *(["--follow-up"] if closed else [])], copy.deepcopy((zendesk.tickets, zendesk.audits))
@@ -78,7 +78,7 @@ def broken(_):
 
 @pytest.mark.parametrize("closed", [False, True])
 @pytest.mark.parametrize("what", ["stop", "break", "another computer", "a bot", "another computer and a bot", "other words"])
-def test_whatever_happens_in_between_each_customer_gets_one_letter(approved, zendesk, what, closed):
+def test_whatever_happens_in_between_each_customer_gets_one_letter(approved, zendesk, what, closed):  # noqa: F811
     stage = Stage(approved.client, zendesk, closed)
     happens = {"stop": stop, "break": broken, "another computer": lambda _: stage.run("there.db"), "a bot": lambda _: stage.bot(),
                "another computer and a bot": lambda _: (stage.run("there.db"), stage.bot()), "other words": lambda _: stage.other_words()}[what]  # fmt: skip
