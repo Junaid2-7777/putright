@@ -1,29 +1,31 @@
 ---
 title: Additional Features
-version: 'English'
 ---
+
 
 Both Workflow and Chatflow applications support enabling additional features to enhance the user interaction experience. For example, adding a file upload entry, giving the LLM application a self-introduction, or using a welcome message can provide users with a richer interactive experience.
 
 Click the **"Features"** button in the upper right corner of the application to add more functionality.
 
 <iframe
-  src="https://app.arcade.software/share/a0tbwuEIT5I3y5RdHsJp"
-  frameborder="0"
+  src="https://www.motionshot.app/walkthrough/6773d34ad27e58127b913945/embed?fullscreen=1&hideAsSteps=1&hideCopy=1&hideDownload=1&hideSteps=1"
   width="100%"
-  height="500px"
+  height="400px"
+  frameborder="0"
   allowfullscreen
 ></iframe>
 
 #### Workflow
 
+> Note: This method of adding file uploads to Workflow applications is deprecated. We recommend adding custom file variables on the start node instead.
+
 Workflow type applications only support the **"Image Upload"** feature. When enabled, an image upload entry will appear on the usage page of the Workflow application.
 
 <iframe
-  src="https://app.arcade.software/share/DqlK9RV79K25ElxMq1BJ"
-  frameborder="0"
+  src="https://www.motionshot.app/walkthrough/6773d3d86a0c3ed534f24da9/embed?fullscreen=1&hideAsSteps=1&hideCopy=1&hideDownload=1&hideSteps=1"
   width="100%"
-  height="500px"
+  height="400px"
+  frameborder="0"
   allowfullscreen
 ></iframe>
 
@@ -34,10 +36,6 @@ Workflow type applications only support the **"Image Upload"** feature. When ena
 **For application developers:** After enabling the image upload feature, the uploaded image files will be stored in the `sys.files` variable. Next, add an LLM node, select a large model with vision capabilities, and enable the VISION feature within it. Choose the `sys.files` variable to allow the LLM to read the image file.
 
 Finally, select the output variable of the LLM node in the END node to complete the setup.
-
-<Frame caption="Enabling visual analysis capabilities">
-  <img src="/ja-jp/user-guide/.gitbook/assets/image (7).png" alt="Setting interface for enabling visual analysis capabilities in LLM nodes" />
-</Frame>
 
 #### Chatflow
 
@@ -51,15 +49,10 @@ Chatflow type applications support the following features:
     Automatically add suggestions for the next question after the conversation is complete, to increase the depth and frequency of dialogue topics.
 *   **Text-to-Speech**
 
-    Add an audio playback button in the Q&A text box, using a TTS service (needs to be set up in Model Providers) to read out the text.
+    Add an audio playback button in the Q\&A text box, using a TTS service (needs to be set up in Model Providers) to read out the text.
 *   **File Upload**
 
     Supports the following file types: documents, images, audio, video, and other file types. After enabling this feature, application users can upload and update files at any time during the application dialogue. A maximum of 10 files can be uploaded simultaneously, with a size limit of 15MB per file.
-
-    <Frame caption="ファイルのアップロード機能">
-      <img src="/ja-jp/user-guide/.gitbook/assets/image (8).png" alt="Chatflow应用中文件上传功能的设置界面" />
-    </Frame>
-    
 *   **Citation and Attribution**
 
     Commonly used in conjunction with the "Knowledge Retrieval" node to display the reference source documents and attribution parts of the LLM's responses.
@@ -75,9 +68,7 @@ This section will mainly introduce the specific usage of the **File Upload** fea
 
 **For application users:** Chatflow applications with file upload enabled will display a "paperclip" icon on the right side of the dialogue box. Click it to upload files and interact with the LLM.
 
-<Frame>
-  <img src="/images/assets/image-8.png" alt="Upload file" />
-</Frame>
+![Upload file](https://assets-docs.dify.ai/dify-enterprise-mintlify/en/guides/workflow/b18af11da3f339c496193d9732906849.png)
 
 **For application developers:**
 
@@ -106,9 +97,7 @@ The orchestration steps are as follows:
 2. Add an LLM node, enable the VISION feature, and select the `sys.files` variable.
 3. Add a "Answer" node at the end, filling in the output variable of the LLM node.
 
-<Frame>
-  <img src="/images/assets/image-9.png" alt="Enable vision" />
-</Frame>
+![Enable vision](https://assets-docs.dify.ai/dify-enterprise-mintlify/en/guides/workflow/3a3582bd9bc8ea94bbdbfeefe6a78571.png)
 
 * **Mixed File Types**
 
@@ -121,10 +110,19 @@ If you want the application to have the ability to process both document files a
 
 After the application user uploads both document files and images, document files are automatically diverted to the document extractor node, and image files are automatically diverted to the LLM node to achieve joint processing of files.
 
-<Frame>
-  <img src="/images/assets/image-10.png" alt="Mixed File Types" />
-</Frame>
+![<strong>Mixed File Types</strong>](https://assets-docs.dify.ai/dify-enterprise-mintlify/en/guides/workflow/66471e8e67b2ede0c94bfa1cffeab834.png)
 
 * **Audio and Video Files**
 
-LLMs do not yet support direct reading of audio and video files, and the Dify platform has not yet built-in related file processing tools. Application developers can refer to [External Data Tools](/extension/api-based-extension/external-data-tool) to integrate tools for processing file information themselves.
+LLMs do not yet support direct reading of audio and video files, and the Dify platform has not yet built-in related file processing tools. Application developers can refer to [External Data Tools](/en/guides/extension/api-based-extension/external-data-tool) to integrate tools for processing file information themselves.
+
+{/*
+Contributing Section
+DO NOT edit this section!
+It will be automatically generated by the script.
+*/}
+
+---
+
+[Edit this page](https://github.com/langgenius/dify-docs/edit/main/en/guides/workflow/additional-features.mdx) | [Report an issue](https://github.com/langgenius/dify-docs/issues/new?title=Documentation%20Issue%3A%20ional-featu&body=%23%23%20Issue%20Description%0A%3C%21--%20Please%20briefly%20describe%20the%20issue%20you%20found%20--%3E%0A%0A%23%23%20Page%20Link%0Ahttps%3A%2F%2Fgithub.com%2Flanggenius%2Fdify-docs%2Fblob%2Fmain%2Fen/guides/workflow%2Fadditional-features.mdx%0A%0A%23%23%20Suggested%20Changes%0A%3C%21--%20If%20you%20have%20specific%20suggestions%20for%20changes%2C%20please%20describe%20them%20here%20--%3E%0A%0A%3C%21--%20Thank%20you%20for%20helping%20improve%20our%20documentation%21%20--%3E)
+
