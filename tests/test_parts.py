@@ -250,3 +250,68 @@ def test_a_claim_without_a_number_needs_the_second_model(monkeypatch, two, suppo
     monkeypatch.setattr(tie, "mark", mark)
     found = asyncio.run(tie.reading(QUESTION, "The Worker size limit grows with your team, so talk to them first.", two[0]))
     assert found["standing"] == standing and asked == ["The Worker size limit grows with your team"]
+
+
+HOURS, CACHE = "A job may run for 6 hours", "A cache may be 5 GB in size"
+
+
+@pytest.fixture
+def rewritten(tmp_path):
+    """Both lines have other words now. The hours still hold, and the cache has grown."""
+    for day, lines in (("2025-01-01", f"{HOURS}.\n\n{CACHE}."), ("2026-01-01", "Every job may run for up to 6 hours in one go.\n\nA cache may be 10 GB in size, for all branches together.")):
+        (tmp_path / day).mkdir()
+        (tmp_path / day / "limits.md").write_text(f"# Limits\n\n{lines}\n", encoding="utf-8")
+    return [Pages("Actions", tmp_path, day) for day in ("2025-01-01", "2026-01-01")]
+
+
+def reads(monkeypatch, one_by_one, together=()):
+    """What the model takes out of an old text: of each part alone, and of all of them in one go."""
+    async def ask(name, rules, prompt, kind, model_name):
+        answer = prompt.split("<answer>\n")[1].split("\n</answer>")[0]
+        return tie.Parts(facts=[tie.Part(**f) for f in (together if "\n" in answer else one_by_one[answer])])
+
+    monkeypatch.setattr(tie, "_ask", ask)
+
+
+def correct_both(monkeypatch, before, after):
+    """The old answer said two things, and both lines are gone. Returns the repair and what the agent was given."""
+    given = []
+
+    async def state(question, pages, watch, old, gone, note, was_wrong, only_part, *_):
+        given.append((old, [x["text"] for x in gone]))
+        line = pages.statements()[1]
+        return facts.Said(facts.Stated(answer="A cache may be 10 GB in size.", because=[1], changed="The size went up."), [{"page": line.page, "under": line.under, "text": line.text}], None, [], 1, 1)
+
+    monkeypatch.setattr(facts, "state", state)
+    second(monkeypatch)
+    old = [{"page": s.page, "under": s.under, "text": s.text} for s in before.statements()]
+    check = {"lines": old, "standing": tie.FINE, "why": "", "parts": [{"said": said, "standing": tie.FINE, "lines": [line]} for said, line in zip((HOURS, CACHE), old, strict=True)], "rest": "advice"}
+    answer = {"question": "Why did my job stop?", "body": f"{HOURS}. {CACHE}. I would split the job.", "original_body": None}
+    return asyncio.run(facts.correct(answer, check, old, after, "1 May 2025", "1 January 2026", before=before)), given
+
+
+def test_a_part_that_is_out_of_date_does_not_take_the_others_with_it(monkeypatch, rewritten):
+    before, after = rewritten
+    reads(monkeypatch, {HOURS: [{"said": HOURS, "because": [0]}], CACHE: [{"said": CACHE, "against": [1]}]}, [{"said": HOURS, "because": [0]}, {"said": CACHE, "against": [1]}])
+    row, given = correct_both(monkeypatch, before, after)
+    assert given == [(CACHE, [f"{CACHE}."])]
+    assert row["status"] == "repaired" and "5 GB" in row["message"] and "6 hours" not in row["message"]
+    assert [(p["said"], p["lines"][0]["text"]) for p in row["proof"]["parts"]] == [(HOURS, "Every job may run for up to 6 hours in one go."), ("A cache may be 10 GB in size.", "A cache may be 10 GB in size, for all branches together.")]
+    assert len(row["proof"]["watched"]) == 2 and any(HOURS in step["about"] for step in row["steps"])
+
+
+def test_parts_that_all_still_hold_are_kept_though_the_model_left_one_out_of_the_whole(monkeypatch, rewritten):
+    before, _ = rewritten
+    (before.folder / "2026-02-01").mkdir()
+    (before.folder / "2026-02-01" / "limits.md").write_text("# Limits\n\nEvery job may run for up to 6 hours in one go.\n\nCaches can have a size of 5 GB each.\n", encoding="utf-8")
+    after = Pages("Actions", before.folder, "2026-02-01")
+    reads(monkeypatch, {HOURS: [{"said": HOURS, "because": [0]}], CACHE: [{"said": CACHE, "because": [1]}]}, [{"said": HOURS, "because": [0]}])
+    row, given = correct_both(monkeypatch, before, after)
+    assert not given and row["proof"]["still_true"] and len(row["proof"]["lines"]) == 2
+
+
+def test_parts_that_are_all_gone_go_to_the_agent_together(monkeypatch, rewritten):
+    before, after = rewritten
+    reads(monkeypatch, {HOURS: [], CACHE: [{"said": CACHE, "against": [1]}]})
+    row, given = correct_both(monkeypatch, before, after)
+    assert given == [(f"{HOURS}\n{CACHE}", [f"{HOURS}.", f"{CACHE}."])] and "parts" not in row["proof"]
