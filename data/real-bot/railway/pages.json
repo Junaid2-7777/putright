@@ -1,0 +1,422 @@
+{
+ "about": "Railway's own pages on eight days, as web.archive.org keeps them. They have no open licence, so only the address, the moment of each copy and a fingerprint of its words stand here. scripts/fetch_real_bot.py railway fetches them into .cache/real-bot/railway/. For each day the last copy up to that day is taken, except for the price page of 2026-11-29: its last copy was saved before the page had loaded in full, so the one from an hour before stands here. The desk of the measurement begins on 2026-08-22. The three days before it only serve to read an answer on the page of its own time. 2026-09-02 is the first copy with the new rule for sleeping services, 2026-11-29 the last day on which every page gives $1 of usage in the Free plan, and 2026-12-25 is today. The price page has said $5 since 2 December 2026, but there is no copy of the page about plans between 11 November and 19 December, so a version of 2 December would contradict itself. On 25 December 2026 the newest copies had the same words as the live pages. Only the pages about logs and about limits had changed since their last copy, so these two are read live. If they change again, the script says so.",
+ "versions": {
+  "2025-09-22": {
+   "pricing.md": "pricing 2025-09-14",
+   "plans.md": "plans 2025-09-22"
+  },
+  "2026-03-16": {
+   "pricing.md": "pricing 2026-03-16",
+   "plans.md": "plans 2026-03-16",
+   "free.md": "free 2026-03-10",
+   "serverless.md": "serverless 2026-03-10",
+   "volumes.md": "volumes 2026-03-10",
+   "backups.md": "backups 2026-03-10",
+   "logs.md": "logs 2026-03-14",
+   "audit.md": "audit 2026-03-14",
+   "limits.md": "limits 2026-03-14"
+  },
+  "2026-07-04": {
+   "pricing.md": "pricing 2026-07-04",
+   "plans.md": "plans 2026-06-21",
+   "free.md": "free 2026-05-12",
+   "serverless.md": "serverless 2026-06-18",
+   "volumes.md": "volumes 2026-06-22",
+   "backups.md": "backups 2026-06-23",
+   "logs.md": "logs 2026-06-18",
+   "audit.md": "audit 2026-06-18",
+   "limits.md": "limits 2026-04-28",
+   "waf.md": "waf 2026-07-04"
+  },
+  "2026-08-22": {
+   "pricing.md": "pricing 2026-08-22",
+   "plans.md": "plans 2026-07-28",
+   "free.md": "free 2026-08-22",
+   "serverless.md": "serverless 2026-08-22",
+   "volumes.md": "volumes 2026-08-04",
+   "backups.md": "backups 2026-06-23",
+   "logs.md": "logs 2026-08-22",
+   "audit.md": "audit 2026-07-28",
+   "limits.md": "limits 2026-08-09",
+   "waf.md": "waf 2026-07-13"
+  },
+  "2026-09-02": {
+   "pricing.md": "pricing 2026-09-02",
+   "plans.md": "plans 2026-09-01",
+   "free.md": "free 2026-08-22",
+   "serverless.md": "serverless 2026-09-02",
+   "volumes.md": "volumes 2026-08-04",
+   "backups.md": "backups 2026-09-01",
+   "logs.md": "logs 2026-08-22",
+   "audit.md": "audit 2026-09-01",
+   "limits.md": "limits 2026-08-09",
+   "waf.md": "waf 2026-08-25"
+  },
+  "2026-10-23": {
+   "pricing.md": "pricing 2026-10-23",
+   "plans.md": "plans 2026-10-23",
+   "free.md": "free 2026-10-23",
+   "serverless.md": "serverless 2026-10-23",
+   "volumes.md": "volumes 2026-10-23",
+   "backups.md": "backups 2026-10-23",
+   "logs.md": "logs 2026-10-23",
+   "audit.md": "audit 2026-10-23",
+   "limits.md": "limits 2026-09-13",
+   "waf.md": "waf 2026-08-25",
+   "edge-rules.md": "edge-rules 2026-10-22"
+  },
+  "2026-11-29": {
+   "pricing.md": "pricing 2026-11-29",
+   "plans.md": "plans 2026-11-11",
+   "free.md": "free 2026-11-29",
+   "serverless.md": "serverless 2026-11-29",
+   "volumes.md": "volumes 2026-11-11",
+   "backups.md": "backups 2026-11-21",
+   "logs.md": "logs 2026-11-04",
+   "audit.md": "audit 2026-10-23",
+   "limits.md": "limits 2026-11-20",
+   "waf.md": "waf 2026-10-31",
+   "edge-rules.md": "edge-rules 2026-10-22"
+  },
+  "2026-12-25": {
+   "pricing.md": "pricing 2026-12-24",
+   "plans.md": "plans 2026-12-19",
+   "free.md": "free 2026-12-21",
+   "serverless.md": "serverless 2026-12-07",
+   "volumes.md": "volumes 2026-12-10",
+   "backups.md": "backups 2026-12-22",
+   "logs.md": "logs 2026-12-25",
+   "audit.md": "audit 2026-10-23",
+   "limits.md": "limits 2026-12-25",
+   "waf.md": "waf 2026-12-11",
+   "edge-rules.md": "edge-rules 2026-12-12"
+  }
+ },
+ "copies": {
+  "pricing 2025-09-14": {
+   "address": "railway.com/pricing",
+   "copy": "20250914152511",
+   "fingerprint": "fb75dee4f205b59a"
+  },
+  "plans 2025-09-22": {
+   "address": "docs.railway.com/reference/pricing/plans",
+   "copy": "20250922202200",
+   "fingerprint": "37eede05a5d74db7"
+  },
+  "pricing 2026-03-16": {
+   "address": "railway.com/pricing",
+   "copy": "20260316022710",
+   "fingerprint": "fc7e35c29fc3d0b4"
+  },
+  "plans 2026-03-16": {
+   "address": "docs.railway.com/pricing/plans",
+   "copy": "20260316205903",
+   "fingerprint": "b2f0e4f3f5774fd1"
+  },
+  "free 2026-03-10": {
+   "address": "docs.railway.com/pricing/free-trial",
+   "copy": "20260310123622",
+   "fingerprint": "b0771938f5b7af74"
+  },
+  "serverless 2026-03-10": {
+   "address": "docs.railway.com/deployments/serverless",
+   "copy": "20260310122636",
+   "fingerprint": "330da618ace561ae"
+  },
+  "volumes 2026-03-10": {
+   "address": "docs.railway.com/volumes/reference",
+   "copy": "20260310130038",
+   "fingerprint": "f07bc742f927496f"
+  },
+  "backups 2026-03-10": {
+   "address": "docs.railway.com/volumes/backups",
+   "copy": "20260310120703",
+   "fingerprint": "82b2f8f3fb7ede96"
+  },
+  "logs 2026-03-14": {
+   "address": "docs.railway.com/observability/logs",
+   "copy": "20260314142742",
+   "fingerprint": "d42b531c208f6d30"
+  },
+  "audit 2026-03-14": {
+   "address": "docs.railway.com/enterprise/audit-logs",
+   "copy": "20260314142153",
+   "fingerprint": "a9b04813baeb8867"
+  },
+  "limits 2026-03-14": {
+   "address": "docs.railway.com/networking/public-networking/specs-and-limits",
+   "copy": "20260314142600",
+   "fingerprint": "4164e91b262802d0"
+  },
+  "pricing 2026-07-04": {
+   "address": "railway.com/pricing",
+   "copy": "20260704183712",
+   "fingerprint": "7608f0ed0f6ddb79"
+  },
+  "plans 2026-06-21": {
+   "address": "docs.railway.com/pricing/plans",
+   "copy": "20260621174955",
+   "fingerprint": "238d97969e1f2d69"
+  },
+  "free 2026-05-12": {
+   "address": "docs.railway.com/pricing/free-trial",
+   "copy": "20260512032645",
+   "fingerprint": "ce2f9697385682a4"
+  },
+  "serverless 2026-06-18": {
+   "address": "docs.railway.com/deployments/serverless",
+   "copy": "20260618011806",
+   "fingerprint": "24c1e02baa2fb166"
+  },
+  "volumes 2026-06-22": {
+   "address": "docs.railway.com/volumes/reference",
+   "copy": "20260622205339",
+   "fingerprint": "7e9c9638ef571a37"
+  },
+  "backups 2026-06-23": {
+   "address": "docs.railway.com/volumes/backups",
+   "copy": "20260623140434",
+   "fingerprint": "04072c70b4fd0af2"
+  },
+  "logs 2026-06-18": {
+   "address": "docs.railway.com/observability/logs",
+   "copy": "20260618014223",
+   "fingerprint": "10eafe2ef367d664"
+  },
+  "audit 2026-06-18": {
+   "address": "docs.railway.com/enterprise/audit-logs",
+   "copy": "20260618020313",
+   "fingerprint": "465d631769a0a650"
+  },
+  "limits 2026-04-28": {
+   "address": "docs.railway.com/networking/public-networking/specs-and-limits",
+   "copy": "20260428095926",
+   "fingerprint": "8e8628b6fa3482ee"
+  },
+  "waf 2026-07-04": {
+   "address": "docs.railway.com/networking/waf",
+   "copy": "20260704185155",
+   "fingerprint": "3d1307aad95a05b3"
+  },
+  "pricing 2026-08-22": {
+   "address": "railway.com/pricing",
+   "copy": "20260822045422",
+   "fingerprint": "aab50ac8754ee813"
+  },
+  "plans 2026-07-28": {
+   "address": "docs.railway.com/pricing/plans",
+   "copy": "20260728220835",
+   "fingerprint": "2bd45f429c0e2b0e"
+  },
+  "free 2026-08-22": {
+   "address": "docs.railway.com/pricing/free-trial",
+   "copy": "20260822043533",
+   "fingerprint": "b834e19a31640bc3"
+  },
+  "serverless 2026-08-22": {
+   "address": "docs.railway.com/deployments/serverless",
+   "copy": "20260822053507",
+   "fingerprint": "c0eb7c864a9edfe5"
+  },
+  "volumes 2026-08-04": {
+   "address": "docs.railway.com/volumes/reference",
+   "copy": "20260804173700",
+   "fingerprint": "879b9b8d94028b56"
+  },
+  "logs 2026-08-22": {
+   "address": "docs.railway.com/observability/logs",
+   "copy": "20260822052649",
+   "fingerprint": "1d076cdcdc4e0c68"
+  },
+  "audit 2026-07-28": {
+   "address": "docs.railway.com/enterprise/audit-logs",
+   "copy": "20260728220835",
+   "fingerprint": "6edc535418c88354"
+  },
+  "limits 2026-08-09": {
+   "address": "docs.railway.com/networking/public-networking/specs-and-limits",
+   "copy": "20260809043813",
+   "fingerprint": "eaae826d715c6ff4"
+  },
+  "waf 2026-07-13": {
+   "address": "docs.railway.com/networking/waf",
+   "copy": "20260713003813",
+   "fingerprint": "5a142521fa2b17e6"
+  },
+  "pricing 2026-09-02": {
+   "address": "railway.com/pricing",
+   "copy": "20260902102226",
+   "fingerprint": "fbefab29f17ac81a"
+  },
+  "plans 2026-09-01": {
+   "address": "docs.railway.com/pricing/plans",
+   "copy": "20260901112346",
+   "fingerprint": "7cb9a75cedb15b9b"
+  },
+  "serverless 2026-09-02": {
+   "address": "docs.railway.com/deployments/serverless",
+   "copy": "20260902023836",
+   "fingerprint": "dc04a317a343b391"
+  },
+  "backups 2026-09-01": {
+   "address": "docs.railway.com/volumes/backups",
+   "copy": "20260901113324",
+   "fingerprint": "7b1be4a48202bfb0"
+  },
+  "audit 2026-09-01": {
+   "address": "docs.railway.com/enterprise/audit-logs",
+   "copy": "20260901112413",
+   "fingerprint": "40a22f17e45e774f"
+  },
+  "waf 2026-08-25": {
+   "address": "docs.railway.com/networking/waf",
+   "copy": "20260825191526",
+   "fingerprint": "63eaf279d50d7d45"
+  },
+  "pricing 2026-10-23": {
+   "address": "railway.com/pricing",
+   "copy": "20261023023339",
+   "fingerprint": "7f8bec53a61bc9ac"
+  },
+  "plans 2026-10-23": {
+   "address": "docs.railway.com/pricing/plans",
+   "copy": "20261023073309",
+   "fingerprint": "5b7f8834e6613c9a"
+  },
+  "free 2026-10-23": {
+   "address": "docs.railway.com/pricing/free-trial",
+   "copy": "20261023074143",
+   "fingerprint": "0dc4b51aa6293d72"
+  },
+  "serverless 2026-10-23": {
+   "address": "docs.railway.com/deployments/serverless",
+   "copy": "20261023074117",
+   "fingerprint": "7866129a78b0d0b5"
+  },
+  "volumes 2026-10-23": {
+   "address": "docs.railway.com/volumes/reference",
+   "copy": "20261023074907",
+   "fingerprint": "0d861967126adf26"
+  },
+  "backups 2026-10-23": {
+   "address": "docs.railway.com/volumes/backups",
+   "copy": "20261023073432",
+   "fingerprint": "bae66ebf1bab9e54"
+  },
+  "logs 2026-10-23": {
+   "address": "docs.railway.com/observability/logs",
+   "copy": "20261023073401",
+   "fingerprint": "cf579cc667bd7321"
+  },
+  "audit 2026-10-23": {
+   "address": "docs.railway.com/enterprise/audit-logs",
+   "copy": "20261023073338",
+   "fingerprint": "40a22f17e45e774f"
+  },
+  "limits 2026-09-13": {
+   "address": "docs.railway.com/networking/public-networking/specs-and-limits",
+   "copy": "20260913143010",
+   "fingerprint": "eaae826d715c6ff4"
+  },
+  "edge-rules 2026-10-22": {
+   "address": "docs.railway.com/networking/edge-rules",
+   "copy": "20261022030749",
+   "fingerprint": "446ffbb26b127a3f"
+  },
+  "pricing 2026-11-29": {
+   "address": "railway.com/pricing",
+   "copy": "20261129201109",
+   "fingerprint": "6754cb63fa63043e"
+  },
+  "plans 2026-11-11": {
+   "address": "docs.railway.com/pricing/plans",
+   "copy": "20261111085721",
+   "fingerprint": "7938cf7fb29096b4"
+  },
+  "free 2026-11-29": {
+   "address": "docs.railway.com/pricing/free-plan",
+   "copy": "20261129090754",
+   "fingerprint": "34443c1b8dc4da0d"
+  },
+  "serverless 2026-11-29": {
+   "address": "docs.railway.com/deployments/serverless",
+   "copy": "20261129094125",
+   "fingerprint": "8576239aa26cbd9e"
+  },
+  "volumes 2026-11-11": {
+   "address": "docs.railway.com/volumes/reference",
+   "copy": "20261111085740",
+   "fingerprint": "ebc44c01ca39b167"
+  },
+  "backups 2026-11-21": {
+   "address": "docs.railway.com/volumes/backups",
+   "copy": "20261121165433",
+   "fingerprint": "b98e668369805797"
+  },
+  "logs 2026-11-04": {
+   "address": "docs.railway.com/observability/logs",
+   "copy": "20261104204319",
+   "fingerprint": "cf579cc667bd7321"
+  },
+  "limits 2026-11-20": {
+   "address": "docs.railway.com/networking/public-networking/specs-and-limits",
+   "copy": "20261120212744",
+   "fingerprint": "3c08f9585f179b20"
+  },
+  "waf 2026-10-31": {
+   "address": "docs.railway.com/networking/waf",
+   "copy": "20261031091854",
+   "fingerprint": "63eaf279d50d7d45"
+  },
+  "pricing 2026-12-24": {
+   "address": "railway.com/pricing",
+   "copy": "20261224140548",
+   "fingerprint": "d2b5e34e48b72f69"
+  },
+  "plans 2026-12-19": {
+   "address": "docs.railway.com/pricing/plans",
+   "copy": "20261219151707",
+   "fingerprint": "70975d70e39ed5c6"
+  },
+  "free 2026-12-21": {
+   "address": "docs.railway.com/pricing/free-plan",
+   "copy": "20261221171033",
+   "fingerprint": "ef10c244112e85e9"
+  },
+  "serverless 2026-12-07": {
+   "address": "docs.railway.com/deployments/serverless",
+   "copy": "20261207021251",
+   "fingerprint": "8576239aa26cbd9e"
+  },
+  "volumes 2026-12-10": {
+   "address": "docs.railway.com/volumes/reference",
+   "copy": "20261210061543",
+   "fingerprint": "e58a4301d48e8185"
+  },
+  "backups 2026-12-22": {
+   "address": "docs.railway.com/volumes/backups",
+   "copy": "20261222210623",
+   "fingerprint": "d062fb0fa938b781"
+  },
+  "waf 2026-12-11": {
+   "address": "docs.railway.com/networking/waf",
+   "copy": "20261211151043",
+   "fingerprint": "2a4621c5c4746cfc"
+  },
+  "edge-rules 2026-12-12": {
+   "address": "docs.railway.com/networking/edge-rules",
+   "copy": "20261212130516",
+   "fingerprint": "76ad0d9aaeb13042"
+  },
+  "logs 2026-12-25": {
+   "address": "docs.railway.com/observability/logs",
+   "copy": "live",
+   "fingerprint": "1260f180063327fb"
+  },
+  "limits 2026-12-25": {
+   "address": "docs.railway.com/networking/public-networking/specs-and-limits",
+   "copy": "live",
+   "fingerprint": "1986dd283d97aa46"
+  }
+ }
+}
