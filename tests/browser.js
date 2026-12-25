@@ -34,7 +34,7 @@ class El {
   scrollIntoView() {}
   scrollTo() {}
   focus() {}
-  getBoundingClientRect() { return {top: 0} }
+  getBoundingClientRect() { return {top: 0, bottom: 10} }
   // What can be read: nothing hidden, and of a closed <details> only its first line
   seen() { return this.hidden ? '' : this.childNodes.map((n, i) => typeof n === 'string' ? n : this.tagName === 'DETAILS' && !this.open && i ? '' : n.seen()).filter(t => t.trim()).join(this.childNodes.some(n => typeof n === 'string' && n.trim()) ? '' : '\n') }
 }
@@ -52,7 +52,7 @@ const given = JSON.parse(require('node:fs').readFileSync(0, 'utf8')), root = par
 const byId = id => root.all().find(n => n.id === id)
 const page = vm.createContext({
   localStorage: {getItem: k => kept[k] ?? null, setItem: (k, v) => { kept[k] = String(v) }},
-  console, URLSearchParams, window: {}, innerWidth: 1280, heard: {}, addEventListener(what, tell) { page.heard[what] = tell }, location: {search: given.search || '', hash: given.hash || '', pathname: given.path || '/'}, navigator: {}, history: {pushState() {}, replaceState() {}}, setTimeout() {}, clearTimeout() {}, setInterval() {}, clearInterval() {}, performance: {now: () => 0}, requestAnimationFrame() {}, scrollTo() {}, matchMedia: () => ({matches: false}), CSS: {escape: x => x},
+  console, URLSearchParams, window: {}, innerWidth: 1280, innerHeight: 800, heard: {}, addEventListener(what, tell) { page.heard[what] = tell }, location: {search: given.search || '', hash: given.hash || '', pathname: given.path || '/'}, navigator: {}, history: {pushState() {}, replaceState() {}}, setTimeout() {}, clearTimeout() {}, setInterval() {}, clearInterval() {}, performance: {now: () => 0}, requestAnimationFrame() {}, scrollTo() {}, matchMedia: () => ({matches: false}), CSS: {escape: x => x},
   document: Object.assign(root, {getElementById: byId, createElement: tag => new El(tag), body: root.all().find(n => n.tagName === 'BODY'), activeElement: {matches: () => false, dataset: {}}}),
   fetch: async (url, options) => { if (options) sent.push([url, options.body]); return {ok: url in given.replies || !!options, json: async () => structuredClone(given.replies[url] ?? {})} },
 })

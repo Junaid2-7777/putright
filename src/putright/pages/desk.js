@@ -41,15 +41,15 @@ function remembers(input, box, now = '') {
 /* What a repair is */
 const ready = r => r?.status === 'repaired' || r?.status === 'taken back'
 const undecided = r => r?.approval === 'waiting' && ready(r)
-const did = r => r.status === 'taken back' ? 'Taken back' : (r.proof || r).still_true ? 'Confirmed' : 'Corrected'
+const did = r => r.status === 'taken back' ? 'Taken back' : (r.proof || r).still_true ? 'Still true' : 'Corrected'
 const told = r => r.source !== 'history' && r.action === 'tell' && ready(r) && !r.blocked
 const going = id => !!data.work.running || data.work.again.includes(id) || id in data.work.steps
-const quietly = r => ({'Taken back': 'Nobody is messaged. If you approve, the old answer is taken back, and the bot has none then.', Confirmed: 'Nobody is messaged. The page still says it, in other lines.'})[did(r)]
+const quietly = r => ({'Taken back': 'Nobody is messaged. If you approve, the old answer is taken back, and the bot has none then.', 'Still true': 'Nobody is messaged. The page still says it, in other lines.'})[did(r)]
   || `Nobody is messaged. If you approve, the stored answer is corrected${data.pages ? '' : ', and new questions about the same thing can use it'}.`
 function outcome(r) {
   const by = r.decided_by === 'Putright' ? ' by Putright itself' : r.decided_by ? ` by ${r.decided_by}` : ''  // an older ledger does not say who decided
   if (r.approval === 'declined') return `${r.method === 'none' ? 'Closed' : 'Declined'}${by}. Nothing was sent or changed`
-  if (!r.sent) return `${did(r)}${by}. ${r.action === 'tell' && r.source === 'history' ? 'Not sent: this person is from public history' : 'Nobody was messaged'}`
+  if (!r.sent) return `${by && did(r) === 'Still true' ? 'Found still true' : did(r)}${by}. ${r.action === 'tell' && r.source === 'history' ? 'Not sent: this person is from public history' : 'Nobody was messaged'}`
   if (r.source === 'file' && data.recorded) return r.seen ? `Approved${by}. You have read it as this person` : `Approved${by}. Your helpdesk or your bot can send it now`
   if (r.source === 'file') return `Approved${by}${r.collected ? ', and collected for sending' : r.collected === '' ? ' for sending' : '. Neither your bot nor a download has collected it yet'}`
   return r.seen ? `Sent${by}, and the person has seen it` : `Sent${by}. The person has not opened the page yet`
@@ -185,7 +185,7 @@ function toldDay({d, here}) {
   out.push(numbers([[d.answers.stood, `${be(d.answers.stood, 'answer', 'answers')} stood`], [d.answers.broke, 'did not hold'], [d.answers.open, `${be(d.answers.open, 'stays', 'stay')} open, because no line settles ${be(d.answers.open, 'it', 'them')}`]], 'Tested again:'))
   const carried = d.carried || 0, fresh = d.answers.broke - carried
   if (carried) out.push(el('p', '', `Of the ${d.answers.broke} that did not hold, ${fresh} ${be(fresh, 'is', 'are')} new. The other ${carried} ${be(carried, 'has', 'have')} a correction from an earlier day that still holds, and it still waited for you.`))
-  if (fresh > 0) out.push(numbers([[e.corrected, 'to correct'], [e.confirmed, 'to let stand on other lines'], [e['taken back'], 'to take back'], [e['left to a person'], 'to leave to a person']], `What the agent proposed for ${fresh === 1 ? 'the new one' : `the ${fresh}`}:`))
+  if (fresh > 0) out.push(numbers([[e.corrected, 'to correct'], [e.confirmed, 'still true on other lines'], [e['taken back'], 'to take back'], [e['left to a person'], 'to leave to a person']], `What the agent proposed for ${fresh === 1 ? 'the new one' : `the ${fresh}`}:`))
   if (d.seconds) out.push(el('p', 'note', `The work took ${d.seconds < 100 ? count(Math.round(d.seconds), 'second') : count(Math.round(d.seconds / 60), 'minute')}.${!here && d.decided?.by_script ? ' The recording script approved the letters of that day. No person read them first.' : ''}`))
   const waited = d.decided?.waiting || 0, twice = d.decided?.tested_again || 0
   if (!here && waited) out.push(el('p', '', `${count(waited, 'card')} still waited for a decision when the pages changed again. ${[waited - twice && `${waited - twice === waited ? 'All' : waited - twice} still held.`, twice && `${waited === twice ? be(twice, 'It', 'All of them') : `The other ${twice}`} ${be(twice, 'was', 'were')} tested once more.`].filter(Boolean).join(' ')}`))
@@ -251,7 +251,7 @@ const WHY = {silent: 'No line speaks of it', disputed: 'The lines can be read in
 const askedFor = q => q.kind === 'objection' ? 'Objects to a correction' : WHY[q.why] || WHY['']
 function sort() {
   const wait = data.repairs.filter(r => r.approval === 'waiting' && !r.again), fixed = wait.filter(ready), of = (r, text, more) => ({id: r.answer, q: r.question, who: whoAsked(r), text, r, ...more})
-  const kindOf = r => r.blocked ? 'Can only be declined' : r.flags?.length ? 'Look first: ' + cut(r.flags[0].split(/(?<=\.) (?=[A-Z])/)[0], 100) : {'Taken back': 'Takes the old answer back', Confirmed: 'Still true, on other lines'}[did(r)]
+  const kindOf = r => r.blocked ? 'Can only be declined' : r.flags?.length ? 'Look first: ' + cut(r.flags[0].split(/(?<=\.) (?=[A-Z])/)[0], 100) : {'Taken back': 'Takes the old answer back', 'Still true': 'Still true, on other lines'}[did(r)]
   const same = r => (r.changed || '').replace(/^[^:]*: /, '')  // the same change stands together, so that one look serves for several
   const up = r => r.answer === story?.question?.answer ? 9 : urgent(r), work = [...data.repairs.filter(r => r.again), ...data.pending.map(p => ({...p, answer: p.id}))]
   const wrote = r => ({id: r.answer, q: r.question, who: whoAsked(r)}), reads = data.to_read
@@ -445,7 +445,7 @@ function back() {
 /* ---- One answer ---- */
 const galley = (text, margin) => { const row = el('div', margin.length ? 'galley' : 'galley alone'), a = el('div'), b = el('div'); a.append(...text); b.append(...margin); row.append(a, b); return row }
 const stage = (r, waits) => waits ? r.blocked ? 'Not approved' : 'Not approved yet' : r.approval === 'approved' ? 'Approved' : 'Declined'
-const label = r => ({'Taken back': 'Take-back', Confirmed: 'Confirmation'})[did(r)] || 'Correction'
+const label = r => ({'Taken back': 'Take-back', 'Still true': 'Still true'})[did(r)] || 'Correction'
 const CLOSING = /^(?:A program compared every |Only this part of the answer was checked: |A person approved this message\.|A person wrote this answer|Before a person changed the wording of this message, )/
 /* The letter as the person gets it. The answer stands in sight. What this program wrote around it is one click away, unless there is something in it that this program did not write. */
 function letter(r, was, family, waits, sent) {
@@ -848,7 +848,7 @@ function approve(c, boxes) {
   const {a, r, sent} = c, words = sent ? `Approve and tell ${whom(c)}` : 'Approve quietly', b = button(words, 'yes'); b.dataset.words = words
   b.careful = sent && a.source === 'live' || !!r.flags?.length || careful(c).length > 0
   b.onclick = work(b, boxes.problem, () => { const own = $('message'); return send('/api/approve/' + r.id, {message: own ? own.value : null, by: me()}) }, () => ({
-    text: !sent ? `Approved. ${{'Taken back': 'The old answer is taken back', Confirmed: 'The old answer stays'}[did(r)] || 'The stored answer is corrected'}, and nobody is messaged.` : a.source === 'live' ? 'Approved. The visitor can read it now.' : `Approved. ${c.letters > 1 ? whom(c) : a.person} ${data.recorded ? 'would now get this letter' : c.letters > 1 ? 'get this letter as soon as your helpdesk or your bot sends it' : 'gets this letter as soon as your helpdesk or your bot sends it'}.`,
+    text: !sent ? `Approved. ${{'Taken back': 'The old answer is taken back', 'Still true': 'The old answer stays'}[did(r)] || 'The stored answer is corrected'}, and nobody is messaged.` : a.source === 'live' ? 'Approved. The visitor can read it now.' : `Approved. ${c.letters > 1 ? whom(c) : a.person} ${data.recorded ? 'would now get this letter' : c.letters > 1 ? 'get this letter as soon as your helpdesk or your bot sends it' : 'gets this letter as soon as your helpdesk or your bot sends it'}.`,
     undo: sent && a.source === 'live' ? '' : '/api/undo/' + r.id, answer: a.id, read: data.recorded && !data.forgets && sent ? a.person : ''}))
   return b
 }

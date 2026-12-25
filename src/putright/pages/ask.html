@@ -163,6 +163,7 @@ function offer() {
   $('questions').dataset.left = left.map(q => q.question).join('|')
   $('questions').replaceChildren(...left.map(q => { const b = el('button', 'item'); b.type = 'button'; b.append(el('b', '', q.question), el('span', '', took(q))); b.onclick = () => play(q, b); return b }))
 }
+let onStage = null
 async function play(q, button) {
   $('not-asked').textContent = ''; button.disabled = true; playing = q.question
   try { await send('/api/ask', {question: q.question, as: me.who}) } catch (e) { $('not-asked').textContent = e.message; playing = ''; button.disabled = false; return }
@@ -170,11 +171,14 @@ async function play(q, button) {
   const card = el('article', 'exchange'), list = el('ol', 'walk'), now = el('p', 'note'), skip = el('button', 'plain', 'Show the answer'); let on = true
   skip.type = 'button'; skip.onclick = () => { on = false }
   now.textContent = `This took ${seconds(q.seconds)} when it was recorded.${faster > 1.1 ? ` It is shown ${faster.toFixed(faster < 10 ? 1 : 0)} times faster, with the real times beside it.` : ''}`
-  card.append(el('h2', 'question', q.question), now, list, skip); $('thread').prepend(card); offer(); card.scrollIntoView({behavior: still ? 'auto' : 'smooth', block: 'start'}); skip.focus({preventScroll: true})
+  card.append(el('h2', 'question', q.question), now, list, skip); $('thread').prepend(card); onStage = card; offer(); card.scrollIntoView({behavior: still ? 'auto' : 'smooth', block: 'start'}); skip.focus({preventScroll: true})
   for (let i = 0, before = 0; i < rows.length && on && !still; before = at[i++]) { for (let ms = (at[i] - before) / faster * 1000; ms > 0 && on; ms -= 100) await sleep(Math.min(100, ms)); list.append(rows[i]); $('news').textContent = rows[i].textContent }
   if (on && !still) await sleep(700)
-  playing = ''; await refresh().catch(() => {}); card.remove()
+  // The answer takes the place of this card, and whoever watched it sees it there
+  const {top, bottom} = card.getBoundingClientRect(), watched = bottom > 0 && top < innerHeight
+  playing = ''; await refresh().catch(() => {}); card.remove(); onStage = null; if (watched) cardOf(q.question)?.scrollIntoView({block: 'start'})
 }
+const cardOf = question => [...$('thread').children].find(n => n.querySelector('h2')?.textContent === question)
 async function refresh() {
   me = await get('/api/me' + location.search)
   if (me.recorded && last !== JSON.stringify(me)) {  // what waits on the desk changes only when something here has changed too
@@ -211,13 +215,14 @@ async function refresh() {
   }
   // The latest news is on top: what changed while the page was open, then corrections, then other answers.
   const order = [...drawn.values()].sort((a, b) => b.moved - a.moved || b.sent.localeCompare(a.sent) || b.n - a.n)
-  order.forEach((d, i) => { if ($('thread').children[i] !== d.node) $('thread').insertBefore(d.node, $('thread').children[i]) })
+  const top = onStage ? 1 : 0  // a question that is being played keeps its place above them, or the view follows it down
+  order.forEach((d, i) => { if ($('thread').children[i + top] !== d.node) $('thread').insertBefore(d.node, $('thread').children[i + top]) })
   offer(); loaded = true; if (location.hash === '#trick') askTheTrick()
 }
 /* The first page leads here with "Try to fool it": the question that tells the bot to ignore the pages, asked at once or, if this visitor has asked it before, shown */
 function askTheTrick() {
   const q = known.find(q => q.kind === 'manipulation'), button = q && [...$('questions').children].find(b => b.textContent.startsWith(q.question)); history.replaceState(null, '', location.pathname + location.search)
-  if (button) play(q, button); else [...$('thread').children].find(n => n.querySelector('h2')?.textContent === q?.question)?.scrollIntoView()
+  if (button) play(q, button); else cardOf(q?.question)?.scrollIntoView()
 }
 $('form').onsubmit = async event => {
   event.preventDefault()

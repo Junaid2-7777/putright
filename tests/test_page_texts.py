@@ -82,6 +82,14 @@ def waits(client, status="repaired", action="tell"):
     return next(r for r in client.get("/api/desk").json()["repairs"] if (r["approval"], r["status"], r["action"]) == ("waiting", status, action))
 
 
+def test_a_letter_that_waits_says_who_sends_it(demo):
+    """The button reads "Approve and tell 1 person", and Putright itself writes to nobody."""
+    r = waits(demo)
+    assert "Who sends it. Your helpdesk or your bot" in on_the_desk(demo, r["answer"])["panel"]
+    approve(demo, r)
+    assert "Who sends it." not in on_the_desk(demo, r["answer"])["panel"]
+
+
 def scored(client, repair, *scores):
     client.app.state.store.write("update repairs set proof=json_set(proof, '$.evals', json(?)) where id=?", json.dumps(scores), repair["id"])
 
@@ -131,7 +139,7 @@ def test_open_answers_are_in_the_queue(demo):
 
 @pytest.mark.parametrize(("status", "same", "before", "after"), [
     ("taken back", False, "If you approve, the old answer is taken back, and the bot has none then.", "Taken back. Nobody was messaged."),
-    ("repaired", True, "The page still says it, in other lines.", "Confirmed. Nobody was messaged."),
+    ("repaired", True, "The page still says it, in other lines.", "Still true. Nobody was messaged."),
     ("repaired", False, "If you approve, the stored answer is corrected.", "Corrected. Nobody was messaged."),
 ])  # fmt: skip
 def test_the_desk_says_what_really_happened(demo, status, same, before, after):

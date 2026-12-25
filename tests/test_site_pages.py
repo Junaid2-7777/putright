@@ -361,6 +361,25 @@ def test_try_to_fool_it_leads_to_the_question_that_tries():
     assert seen["value"] == [trick["question"], "item"]
 
 
+PLAYED = """(async () => {
+  const went = []; Object.getPrototypeOf($('thread')).scrollIntoView = function () { went.push(this.className) }; matchMedia = () => ({matches: true})
+  refresh = async () => { const card = el('article', 'answered'); card.append(el('h2', '', known[0].question)); $('thread').append(card) }
+  if (AWAY) innerHeight = -1
+  await play(known[0], el('button')); return went
+})()"""
+REDRAWN = """(async () => {
+  matchMedia = () => ({matches: false}); play(known[0], el('button')); for (let i = 0; i < 40; i++) await null  // no clock runs here, so it goes on playing
+  await refresh(); return [...$('thread').children].map(n => n.className.split(' ')[0] + (n.querySelector('h2')?.textContent === known[0].question ? ' played' : ''))
+})()"""
+
+
+def test_after_a_question_was_played_its_answer_is_in_view():
+    """Every redraw put the other answers above the card, the browser held on to it, and the visitor stood at the foot of the page without an answer."""
+    assert reader(then=REDRAWN)["value"][0].endswith("played")
+    assert reader(then=PLAYED.replace("AWAY", "false"))["value"] == ["exchange", "answered"]
+    assert reader(then=PLAYED.replace("AWAY", "true"))["value"] == ["exchange"], "who has scrolled on is left where they are"
+
+
 def test_a_recording_says_that_it_knows_only_its_own_questions():
     seen = reader()
     assert "it knows these questions only" in seen["known"] and "Is Pro unlimited?\nAnswered in 14.2 s" in seen["questions"] and "What does it cost?\nLeft to a person after 21.0 s" in seen["questions"]
