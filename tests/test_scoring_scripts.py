@@ -12,6 +12,8 @@ import score_with_future_agi as with_kit  # noqa: E402
 
 from putright import evals  # noqa: E402
 
+KEPT = Path(".cache/cloud-verdicts.jsonl")
+
 
 def test_each_run_writes_a_new_file(tmp_path, monkeypatch):
     monkeypatch.setattr(sys, "argv", ["script.py", "facts"])
@@ -52,7 +54,7 @@ def test_with_the_language_model_both_judge_the_same_answers(monkeypatch):
 @pytest.fixture
 def in_cloud(monkeypatch, tmp_path):
     """The script with both keys set and a stand-in for the cloud, which knows the truth unless told otherwise."""
-    monkeypatch.setattr(script, "KEPT", tmp_path / "kept.jsonl")
+    monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(script.cloud, "missing_keys", lambda: [])
     monkeypatch.setattr(script.cloud, "_rest", {"until": 0.0, "why": ""})
     monkeypatch.setattr(script.time, "sleep", lambda _: None)
@@ -83,9 +85,25 @@ def test_taken_back_answers_are_held_against_the_later_page(in_cloud, tmp_path, 
 def test_a_half_written_verdict_costs_only_itself(in_cloud, tmp_path):
     """The program was stopped while it wrote. The verdicts before that are paid for."""
     script.main()
-    lines = (tmp_path / "kept.jsonl").read_text(encoding="utf-8").splitlines(keepends=True)
-    (tmp_path / "kept.jsonl").write_text("".join(lines[:-1]) + lines[-1][:30], encoding="utf-8")
-    assert len(dict(script.earlier())) == 31
+    file = tmp_path / KEPT
+    lines = file.read_text(encoding="utf-8").splitlines(keepends=True)
+    file.write_text("".join(lines[:-1]) + lines[-1][:30], encoding="utf-8")
+    assert len(script.verdicts(script.measuring.parser("").parse_args([])).found) == 31
+
+
+def test_a_rehearsal_leaves_nothing_that_a_real_run_would_take_for_a_verdict(in_cloud, tmp_path, monkeypatch):
+    played = {"passed": True, "output": "Passed", "reason": "Played."}
+    script.main()  # a real one first, so that the key of a verdict is known
+    real = (tmp_path / KEPT).read_text(encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["script.py", "taken-back", "--stand-in"])
+    monkeypatch.setattr(script.measuring, "ready", lambda _: monkeypatch.setattr(script.cloud, "ask", lambda *_, **__: script.cloud.Verdict(1.0, "Played.", "Passed")))
+    script.main()
+    assert (tmp_path / KEPT).read_text(encoding="utf-8") == real
+    rehearsed = json.loads(next((tmp_path / ".cache" / "stand-in").glob("cloud-evals-*.json")).read_text(encoding="utf-8"))
+    assert rehearsed["stand_in"] and rehearsed["model"] == "none"
+    of = json.loads(real.splitlines()[0])["of"]
+    (tmp_path / KEPT).write_text(json.dumps({"of": of, "got": played}) + "\n", encoding="utf-8")  # as an older rehearsal left it
+    assert not script.verdicts(script.measuring.parser("").parse_args([])).found
 
 
 def test_the_60_answers_are_counted_right(in_cloud, tmp_path, monkeypatch):
@@ -106,7 +124,7 @@ def test_at_the_limit_nothing_is_written_and_the_verdicts_stay(in_cloud, tmp_pat
     monkeypatch.setattr(script.cloud, "ask", ask)
     with pytest.raises(SystemExit, match="gave no verdict: the limit of the plan is reached.*in 10 minutes"):
         script.main()
-    assert not (tmp_path / "out.json").exists() and len((tmp_path / "kept.jsonl").read_text(encoding="utf-8").splitlines()) == 5
+    assert not (tmp_path / "out.json").exists() and len((tmp_path / KEPT).read_text(encoding="utf-8").splitlines()) == 5
 
 
 def test_a_missing_key_is_named_and_nothing_is_sent(monkeypatch):
