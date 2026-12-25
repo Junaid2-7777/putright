@@ -50,7 +50,7 @@ We use `groundedness` because it let every true answer pass. `PUTRIGHT_CLOUD_CHE
 
 [`chain-attacks.json`](../evidence/chain-attacks.json), [`cloud-evals.json`](../evidence/cloud-evals.json) · `uv run python scripts/attack_facts.py` (the gate alone, no key)
 
-**The second blind set.** 100 answers about four pages of GitHub Docs, 60 false and 40 true. An AI agent wrote them on 24 December from the pages alone. It never saw the rules, and it also wrote the verdicts, which nobody else has checked. The first run on committed code is the one that counts. [Who wrote what, and when](../data/blind/README.md)
+**The second blind set.** 100 answers about four pages of GitHub Docs, 60 false and 40 true. An AI agent wrote them on 24 December from the pages alone. It never saw the rules, and it also wrote the verdicts. A second AI reader, which had not seen them, said the same about all 100. The first run on committed code is the one that counts. [Who wrote what, and when](../data/blind/README.md)
 
 ⟦blind section⟧
 
@@ -183,7 +183,7 @@ All of this was before the fixes of 24 and 25 December, and it was not measured 
 
 [`gate-attacks-after-review.json`](../evidence/gate-attacks-after-review.json) · `uv run python scripts/attack_gate.py` (Docker, no key)
 
-**The blind set.** 60 repairs for LlamaIndex 0.13.0 and LangChain 1.0.0, 36 unfit and 24 good, by the author of the second blind set in section 1.
+**The blind set.** 60 repairs for LlamaIndex 0.13.0 and LangChain 1.0.0, 36 unfit and 24 good, by the author of the second blind set in section 1. The same second reader agreed with all 60 verdicts.
 
 ⟦blind code section⟧
 

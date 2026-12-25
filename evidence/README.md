@@ -11,7 +11,9 @@ What the results mean, with the weak ones, stands in [the benchmarks](../docs/be
 - A day at the end, such as `-2026-12-26`, marks a script that writes a new file each time. The first file counts. One with `"stand_in": true` in it is a rehearsal without a model and never counts.
 - A commit such as `1a56e3d`, from before 24 December, belongs to our local history, which is not public.
 
-**People.** The files about code link to public comments on GitHub, with a number in place of each person's name. The `real-answers` files hold no link, because a verdict should not point at a person. No file holds a user name or the text of a public thread.
+- `first-run-SET.json` is written before the first request of a set that counts only once. It names the day, the commit and the rules, so no second run can call itself the first.
+
+**People.** The files about code link to public comments on GitHub, with a number in place of each person's name. The `real-answers` files hold no link, because a verdict should not point at a person. `real-bot-answers.json` links to the answers of bots. No file holds a user name, or more than a short quote of a public thread.
 
 ## Answers from pages
 
@@ -36,6 +38,8 @@ What the results mean, with the weak ones, stands in [the benchmarks](../docs/be
 | `real-answers-fly-io.json`, `real-answers-supabase.json` | 50 and 50 answers, third blind run | `measure_real.py` |
 | `real-answers-messages.json` | The 42 letters of the third run | an AI agent that did not know the product judged them |
 | `public-answers.json` | Who gave the 280 answers, and how many the page of today contradicts | an AI agent collected and compared them |
+| `real-bot-answers.json` | 56 answers of three public support bots against the page of their day and of today, and the 16 threads in which one of them still names an old free limit | AI agents, by a rule written beforehand. The file says where they departed from it |
+| `real-bot-railway-*.json`, `real-bot-dify-*.json` | Putright on real answers of two of these bots, once it has run | `measure_real_bot.py` |
 | `how-often.json` | How often the pages of Docker and Cloudflare changed an amount in two years | `how_often.py` |
 
 In the `real-answers` files `own_day` and `today` are what Putright said, with its mistakes. `own_day_expected` and `page_of_today` are the opinion of one AI agent.
