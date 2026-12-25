@@ -49,7 +49,8 @@ SAME = [(re.compile(pattern, re.I), put) for pattern, put in [
     (r"\b(?:no|not \w+) more than\b", "up to"),
     (r"\b(?:no|without|not have)(?: an?| any)? ((?:[\w-]+ ){0,6}?)(?:limits?|restrictions?|caps?)\b(?! of \d)", r"unlimited \1"),  # "no longer a limit of 5" may mean one of 20
     (r"\blimits? (?:are|is) removed\b|\bnot limited\b", "unlimited"),
-    (r"\b(hour|week|month|year)ly\b", r"per \1"),
+    (r"\b(hour|week|month|year)ly\b", r"per \1"), (r"\bannually\b|\b(?:per|each|every) annum\b", "per year"),
+    (r"\bpay(ing|s)? (?:for )?an? (?:(?:full|whole|entire) )?(month|year)\b", r"pay\1 per \2"),
     (r"\bas (?:many|much) ((?:[\w-]+ ){0,3}?)as (?:you|they|we|I) (?:like|want|need|wish)\b", r"unlimited \1"),
     (r"\bdaily\b", "per day"),
     (r"\bquarterly\b|\b(?:per|a|every|each) quarter\b", "per 3 months"),
@@ -152,6 +153,9 @@ NAMES: ContextVar[Names] = ContextVar("the words of the service whose answer is 
 CLAIMS = [
     (r"\b(?:costs?|charge[ds]?|bill(?:ed|s)?|fees?|pays?)\b", r"\b(?:cost|charge|bill|fee|pay)|\b(?:" + CODES + r")\b"),
     (r"\b(?:discontinued|retired|cancell?ed|no longer (?:available|offered|sold))\b", r"discontinued|retired|cancell?ed|no longer"),
+    (r"\b(?:at once|immediately|right away|straight away|instantly)\b", r"\bat once|immediate|right away|straight away|instant|as soon as|same time|simultan|concurren|parallel|at a time"),
+    (r"\b(?:delet|eras|wip(?:e|ed|es)\b|purg)\w*", r"delet|eras|wip(?:e|ing)|purg|remov|\blos[et]|\bgone|clean|clear|evict|expir|\bkept?\b|\bkeep|retain|retention|stor(?:ed|age)"),
+    (r"\brollover\b", r"rollover|\bcarr(?:y|ie)|unused"), (r"\b(?:buy|purchase|order) (?:\w+ )?more\b", r"\b(?:buy|purchas|order|add|upgrad|s[eo]ld?l?|extra|additional|more|pay|cost)|\b(?:" + CODES + r")\b"),
     (r"\b(?:refund|reimburs)\w*", r"refund|reimburs|money.*back"), *((rf"\b{word}\w*", word) for word in ("compensat", "guarantee", "promis")),
     (r"\b(?:vouchers?|coupons?|discounts?|gifts?|bonus(?:es)?|rebates?|cashback)\b|\bis on (?:us|the house)\b|\bmoney (?:\w+ ){0,3}?(?:back|returned)\b|\b(?:get|receive|give|offer)s? (?:you )?(?:an? |some |extra )?credits?\b", r"voucher|coupon|discount|\bgift|bonus|rebate|cash ?back|credit|money.*(?:back|return)|refund|\d% off"),
     (r"\b(?:twice|thrice|half|double|triple|quadruple)\w*|\btimes (?:as|more)\b|\w+fold\b|\bthe same (?=(?:as|for|on|with|amount|number|limit)\b)|\bthe same(?=[.,;]|$)", ""),
@@ -365,7 +369,7 @@ def cells(line: str) -> list[Cell]:
     parts = re.split(r"(?<=[.;]) ", wording(line))
     bare = [x if who(x := re.sub(r"\b(?:the same as|unlike|other than) [^,.:]*", " ", part)) else part for part in parts]  # "If you are on Bundled, your limits are the same as on Paid except" is about Bundled
     about = [next((frozenset().union(*(kinds for *_, kinds in who(x))) for x in reversed(part.split(": ")) if who(x)), frozenset()) for part in bare]
-    is_row = len(parts) > 1 and all(re.fullmatch(r"[^:]+: [^:]+\.", part) for part in parts[1:])
+    is_row = len(parts) > 1 and all(re.fullmatch(r"[^:]+: (?:[^:()]|\([^()]*\))+\.", part) for part in parts[1:])  # "Paid: 5 min (default: 30 seconds)." is one cell
     for i in range(1, len(parts)):
         about[i] = about[i] or (about[i - 1] if parts[i - 1].endswith(";") else frozenset())
     return [Cell(part, about[i] or about[0], line, part.split(": ")[0] if is_row and i else "", parts[0].rstrip(".").split(": ")[-1] if is_row and i else "") for i, part in enumerate(parts)]
@@ -400,7 +404,7 @@ def claims(clause: str) -> list[Claim]:
         code = reply_code(spot[0], clause[: spot.start()], clause[spot.end() :])
         units = [] if code else [(m.start(), name) for name, words in NAMES.get().units.items() if (m := re.search(rf"(?<![a-z])(?:{words})\b", bare[spot.end() : stop], re.I))]
         noun = "" if units else A_CODE if code else noun_after(bare[spot.end() :])
-        out.append(Claim(spot[0].lower(), min(units)[1] if units else "", "".join(direct), frozenset(near), (after, before), bool(FLOOR.search(clause[: spot.start()])), spot.start(), noun))
+        out.append(Claim(spot[0].lower(), min(units)[1] if units else "", "".join(direct), frozenset(near), (after, before), bool(FLOOR.search(clause[: spot.start()])) and not re.match(r"\W*(?:to|if you|when you) (?:\w+ ){0,3}?(?:more than|over|fewer than|less than|under) $", clause[: spot.start()], re.I), spot.start(), noun))  # "to get more than 100 seats, contact sales" gives nobody 100
     taken = frozenset().union(*(c.near for c in out))
     lengths = [Claim(m[1], m[2].lower(), "", frozenset(), ("", ""), False, m.start(1)) for m in RATE.finditer(clause) if m[1] and f"{m[1]} {m[2].lower()}" not in taken]
     return sorted([*out, *lengths], key=lambda c: c.at)  # "arrives within 5 days" is a claim of its own, "100 pulls within 5 days" is one with its rate
@@ -411,10 +415,19 @@ NOT_ENDLESS = re.compile(rf"\b(?:not|never|no longer|nor)\b{_SAME_HALF}\bunlimit
 WAS = r"\b(?:(?:was|were)(?: (?:only|just|limited to|up to|at|about))*|(?:previously|formerly|used to)(?: (?!(?:now|and|but|is|are)\b)[^\W\d][\w-]*){0,4}?)"  # "was raised to 10" is what it is now
 SPEAKS_OF_THEN = re.compile(r"\b(?:was|were|previously|formerly|used to|before|no longer|instead)\b", re.I)
 ABOUT_THE_PAGE = re.compile(r"\bonly (?:appears?|occurs?|shows? up|mentioned|(?:in|as|for) an example)\b|\b(?:appears?|occurs?|shows? up|(?:is|are) mentioned) (?:\w+ ){0,2}(?:only|nowhere|just)\b|\bnowhere (?:else )?(?:on|in) the pages?\b", re.I)
-NO_SUBJECT = {"dollar", "usd", "euro", "eur", "pound", "gbp", "rupe", "inr", "month", "hour", "minut", "second", "year", "week", "day", "per", "plan", "every", "each", "allow", "includ", "get", "giv", "same", "appli", "apply", "hold"}
+NO_SUBJECT = {"dollar", "usd", "euro", "eur", "pound", "gbp", "rupe", "inr", "month", "hour", "minut", "second", "millisecond", "kib", "mib", "gib", "year", "week", "day", "per", "plan", "every", "each", "allow", "includ", "get", "giv", "same", "appli", "apply", "hold"}
 
 
 PRICE_TALK = stems("price cost pay how much what does do would will was the you now today current currently still only just instead before from until since start account subscription tier user")
+
+
+KEPT = re.compile(r"\b(?:keeps?|kept|retain(?:s|ed)?)\b", re.I)
+
+
+def _counts_it(label: str, claim: Claim, said: str) -> bool:
+    """Is the row about what the number counts, though that word is also the name of the service? "Number of Workers: 100", and "Worker size: 64 MB" for "a Worker can be up to 64 MB"."""
+    things = _in_full(re.sub(r"\([^()]*\)", " ", label)) - {"number", "limit", "maximum", "size", "per"}
+    return bool(claim.noun and re.search(rf"\b{re.escape(claim.noun)}s?\b", label, re.I)) or claim.unit in KILOBYTES and bool(re.search(r"\bsize\b", label, re.I)) and bool(things) and things <= _in_full(said)
 
 
 def carriers(claim: Claim, statements: list[list[Cell]], said: str = "") -> list[Cell]:
@@ -423,9 +436,9 @@ def carriers(claim: Claim, statements: list[list[Cell]], said: str = "") -> list
     for row in statements:
         columns = [c for c in row if c.column and "Not applicable" not in c.text]
         label = row[0].text.rstrip(".").split(": ")[-1]
-        if said and columns and not who(label) and stems(label) and not {x[:4] for x in stems(label)} & {x[:4] for x in stems(said)}:
+        if said and columns and not who(label) and stems(label) and not {x[:4] for x in stems(label)} & {x[:4] for x in stems(said)} and not _counts_it(label, claim, said):
             continue
-        for words in map(stems, claim.around):
+        for words in (stems(KEPT.sub("retention", x)) for x in claim.around):
             fit = {c: (len(stems(c.column) & words), -len(stems(c.column) - words)) for c in columns}
             if any(n for n, _ in fit.values()):
                 row = [c for c in columns if fit[c] == max(fit.values())]
@@ -460,6 +473,181 @@ def _its_price(claim: Claim, cell: Cell, clause: str, question: str) -> bool:
     return claim.unit in MONEY.values() and bool(column) and column <= {"pric", "cost"} and row <= {"pric", "cost", "tier", "subscription", "compar", "limit", "overview"}
 
 
+# A condition that makes another figure of the same thing. The words of a text are compared, and these say in one word what it takes several to say: "if you pay yearly" and "billed annually".
+_LIMIT_WORDS = r"(?: (?:the|your|this|that|a|its|their|our|included|same|\w+ rate|rate|usage|plan))*(?: \w+)? (?:limits?|quotas?|allowances?|caps?|included amounts?)\b"
+_UP_TO, _OR_MORE = r"(?:under|below|less than|fewer than|shorter than|smaller than|up to|at most)", r"(?:over|above|more than|longer than|larger than|at least)"
+_WHICH = r"\b(?:for|with|if|when|that|which|where)(?: [a-z'-]+){1,4}?"  # "for intervals under 1 hour" says which intervals, and "for up to 7 days" says how long
+_SIZE = r"(\d[\d.]*[ -]?(?:%|[A-Za-z]+\b)?)"
+MARKS = [
+    (re.compile(r"\b(?:bill\w*|pa(?:y|ys|id|ying|yments?)|invoic\w*|charged)\b(?: (?!or\b|and\b|per\b)[a-z]+){0,3}? (?:(?:per|for 1|by the) year|annually|yearly)\b|\b(?:per year|annual) (?:billing|bills?|payments?|plan|subscription|basis|contract)\b|\bannually\b", re.I), "by the year"),
+    (re.compile(r"\b(?:bill\w*|pa(?:y|ys|id|ying|yments?)|invoic\w*|charged)\b(?: (?!or\b|and\b|per\b)[a-z]+){0,3}? (?:per|for 1|by the) month\b|\bper month (?:billing|bills?|payments?|plan|subscription|basis|contract)\b|\bmonth[- ]to[- ]month\b", re.I), "by the month"),
+    (re.compile(rf"\b(?:exceed\w*|over|above|beyond|past|reach\w*|hit(?:s|ting)?){_LIMIT_WORDS}", re.I), "over the limit"),
+    (re.compile(rf"\b(?:below|under|within|inside){_LIMIT_WORDS}", re.I), "below the limit"),
+    (re.compile(rf"{_WHICH}(?: of)? {_SIZE} (?:or|and) (?:more|longer|above|over|larger|greater)\b"), "from"),
+    (re.compile(rf"{_WHICH}(?: of)? {_SIZE} (?:or|and) (?:less|fewer|shorter|below|under|smaller)\b"), "up to"),
+    (re.compile(rf"{_WHICH} {_OR_MORE} {_SIZE}"), "from"), (re.compile(rf"{_WHICH} {_UP_TO} {_SIZE}"), "up to"),
+    (re.compile(r"\b(?:total|together|altogether|combined|overall)\b", re.I), "in all"),
+    (re.compile(rf"\b(?:each|every) (?!(?:extra|additional|further|plans?|accounts?|users?|{TIMES})\b|\d)(?=[a-z])", re.I), "each"),
+    (re.compile(r"\b(after|before)((?: (?:the|your|an?|you|they|it))*) (?!that\b|this\b)([a-z]{4,})"), "then"),
+]
+OTHER_CASE = {"by the year": "by the month", "by the month": "by the year", "over the limit": "below the limit", "below the limit": "over the limit", "in all": "each", "each": "in all"}
+_FILLER = stems("must may might will would should shall could there here been being which who whom whose what how where after before within until than then once while per also just more less other same use used make need take run work last lasts want one two not never cannot yes unlimited most least about up plus default maximum minimum only very already still")
+_THEN, _AND = re.compile(r"[,;]? (?:and|but|or|while|whereas|plus) |[,;]? \+ ?"), re.compile(r"[,;] ")
+_EXTRA = re.compile(r"\b(?:extra|additional|further) (?!costs?\b|charges?\b|fees?\b)|\b(?:after|above|beyond|over) (?:that|this|it|the (?:first|included|free))\b|^\W*\+ ?\d", re.I)
+_SAYS_EXTRA = re.compile(r"\b(?:extra|additional\w*|further|more|after\w*|above|over|beyond|exceed\w*|overage|then|on top|past|plus|another|next)\b|\+", re.I)
+_AT_LEAST, _AT_MOST = re.compile(r"\b(?:at least|minimum(?: of)?|no less than|no fewer than) $", re.I), re.compile(r"\b(?:up to|at most|maximum(?: of)?) $", re.I)
+# What is done with a thing. A table gives one row to reading keys and one to writing them, and both rows count keys.
+DONE_WITH = [re.compile(words, re.I) for words in (r"\b(?:reads?|reading|quer(?:y|ies|ied|ying))\b", r"\b(?:writes?|writing|written|wrote)\b", r"\b(?:delet(?:e|es|ed|ing|ions?))\b", r"\b(?:listed|listing|list (?=(?:\w+ )?(?:requests?|operations?|keys?)\b))", r"\bstor(?:e|es|ed|ing|age)\b",
+                                                   r"\b(?:uploads?|uploaded|uploading)\b", r"\b(?:downloads?|downloaded|downloading)\b")]  # fmt: skip
+
+
+@dataclass(frozen=True)
+class Part:
+    """The words that belong to one number of a text and to none of its other numbers: in "an upload can be up to 100 MB and a project up to 1 GB" the upload belongs to the first one."""
+
+    claim: Claim
+    text: str
+    before: str  # the text up to the number
+    words: frozenset[str]
+    about: frozenset[str] = frozenset()
+
+
+def _marked(text: str) -> tuple[str, list[tuple[int, str]]]:
+    """The text without its conditions and brackets, every other letter in its old place, and the conditions."""
+    found = []
+    for pattern, name in MARKS:
+        for m in pattern.finditer(text):
+            found.append((m.start(), f"{m[1]} {''.join(stems(m[3]))}" if name == "then" else f"{name} {m[1]}".rstrip("s") if m.groups() else name))
+        text = pattern.sub(lambda m: " " * len(m[0]), text)
+    return re.sub(r"\([^()]*\)", lambda m: " " * len(m[0]), text), found
+
+
+def _other_case(mark: str) -> str:
+    size = next((mark.replace(one, other, 1) for one, other in (("from ", "up to "), ("up to ", "from ")) if mark.startswith(one)), "")
+    return OTHER_CASE.get(mark, size)
+
+
+def _in_full(text: str) -> set[str]:
+    """Its words with those that are also the name of the service, but not where they belong to a plan: "Workers Free lets you have 100 Workers" speaks of Workers once."""
+    names = NAMES.get()
+    text = re.sub(rf"\b{names.branded}(?:{'|'.join(map(re.escape, names.plans))})\b", " ", text) if names.plans else text
+    return {re.sub(r"(?:es|s)$", "", w) for w in re.findall(r"[a-z]{3,}", text.lower())}
+
+
+def _own_words(text: str) -> set[str]:
+    text = re.sub(r"\b(?:written|wrote)\b", "write", text)
+    return stems(nameless(VALUE.sub(" ", RATE.sub(" ", text)))) - NO_SUBJECT - SMALL_WORDS - _FILLER
+
+
+def _all_words(text: str) -> set[str]:
+    bare, marks = _marked(text)
+    return _own_words(bare) | {word for _, word in marks}
+
+
+def _parts(sentences: list[tuple[str, frozenset[str]]]) -> list[Part]:
+    """Every number of these sentences with its own words. What stands before the first number is said of the next ones too, unless they have a subject of their own."""
+    out, last = [], set()
+    for text, about in sentences:
+        text = text.split(": ")[-1]  # a heading belongs to every number below it
+        bare, marks = _marked(text)
+        if not (found := claims(bare)):
+            last = _own_words(bare)
+            continue
+        parts = [[0, len(bare), [found[0]]]]
+        for one, other in zip(found, found[1:], strict=False):
+            end = one.at + len(one.value)
+            if m := _THEN.search(bare[end : other.at]) or _AND.search(bare[end : other.at]):
+                parts[-1][1] = end + m.start()
+                parts.append([end + m.start(), len(bare), []])
+            parts[-1][2].append(other)
+        condition = re.match(r"\W*(?:if|when|once|for|on|with)\b[^,]*,", bare[: found[0].at], re.I)
+        held = condition.end() if condition else 0  # "If a payment fails, we try again after 3 days, and your account is locked after 14 days": the condition holds for both
+        always, opening = _own_words(bare[:held]) | {word for at, word in marks if at < held}, _own_words(bare[: found[0].at])
+        for start, end, inside in parts:
+            first = bare[start : inside[0].at]
+            words = _own_words(bare[start:end]) | {word for at, word in marks if start <= at < end} | always
+            if start and (not _own_words(first) or re.search(r"\b(?:you|it|they|these|those|this|which)\b", first, re.I)):
+                words |= opening
+            elif not start and re.match(r"\W*(?:it|they|these|those|this)\b", first, re.I):
+                words |= last
+            named = frozenset().union(*(kinds for *_, kinds in who(text[start:end])))
+            out += [Part(c, text[start:end], bare[start : c.at], frozenset(words), named or about) for c in inside]
+        last = opening
+    return out
+
+
+@lru_cache(maxsize=20_000)
+def _parts_of(line: str, names: Names) -> tuple[Part, ...]:
+    return tuple(_parts([(c.text, c.about) for c in cells(line) if not c.column]))
+
+
+def for_another(claim: Claim, clause: str, cell: Cell, answer: str = "", question: str = "") -> str:
+    """Why the number of this cell belongs to something else than the clause speaks of, or nothing: the price for who pays yearly, the row on reading keys, the most that a setting allows.
+    The words closest to the number decide. Those of the whole answer and of the question only count if they say nothing."""
+    amount = f'"{" ".join(x for x in (claim.value, claim.unit or claim.noun, claim.direct and _per(claim.direct)) if x)}"'
+    near = next((x for x in _parts([(clause, frozenset())]) if x.claim.value == claim.value and _kind_of(x.claim) == _kind_of(claim)), None)
+    said = [near.text if near else clause, clause, answer, question]
+    row = f"{cell.label} {cell.column}"
+    done = {i for i, pattern in enumerate(DONE_WITH) if pattern.search(row)}
+    asked = next((x for text in said if (x := {i for i, pattern in enumerate(DONE_WITH) if pattern.search(text)})), set())
+    if done and asked and not done & asked:
+        return f'{amount} stands in the row "{(cell.label or cell.column).strip()}", and this sentence is about another row'
+    every = _parts([(cell.text, cell.about)]) if cell.column else _parts_of(cell.whole, NAMES.get())
+    mine = [x for x in every if x.claim.value == claim.value and _kind_of(x.claim) == _kind_of(claim) and (not claim.direct or not x.claim.direct or claim.direct == x.claim.direct) and _same_people(x.about, cell.about)]
+    if not mine or not near:
+        return ""
+    named = numbers(answer or clause) | numbers(question)
+    words, kinds = [near.words, *map(_all_words, said[1:])], frozenset().union(*(k for *_, k in who(near.text)))
+    rivals = [x for x in every if x.claim.value != claim.value and _kind_of(claim) and _kind_of(x.claim) == _kind_of(claim) and (not kinds or not x.about or kinds & x.about)]
+
+    def fits(part: Part) -> bool:
+        if _AT_LEAST.search(near.before) and _AT_MOST.search(part.before) or _AT_MOST.search(near.before) and _AT_LEAST.search(part.before):
+            return False
+        for mark in part.words:
+            if (other := _other_case(mark)) and other not in part.words and next((mark not in there for there in words if there & {mark, other}), False):
+                return False
+        for x in (x for x in rivals if part.words and _same_people(part.about, x.about)):
+            ours, theirs = part.words - x.words, x.words - part.words
+            told_apart = words[:1] if x.claim.value in named else words  # who names the other figure as well has given each its place
+            if not next((bool(there & ours) for there in told_apart if there & (ours | theirs)), True):
+                return False
+        return True
+
+    here = f"{row} {cell.text}".lower()
+    if plain := next((w for w in re.findall(r"[a-z]{7,}", re.sub(r"\bg?zip(?:ped)?\b", "compressed", clause.lower())) if f"un{w[:6]}" in here and not re.search(rf"\b{w[:6]}", here) and f"un{w[:6]}" not in clause.lower()), ""):
+        return f'{amount} is given for "{re.search(rf"un{plain[:6]}[a-z]*", here)[0]}", and this sentence says "{plain}"'
+    if not near.words & _own_words(cell.text) and any(NEGATES.search(c.text) and c.text != cell.text and not c.column and near.words & _own_words(c.text) for c in cells(cell.whole)):
+        return f'{amount} is not given for this: the page says "{cell.text.strip()}"'
+    if not any(map(fits, mine)):
+        return f'{amount} is not given for this: the page says "{mine[0].text.strip(" ,;")}"'
+    if claim.unit in MONEY.values() and all(_EXTRA.search(x.text) for x in mine) and not _SAYS_EXTRA.search(f"{answer or clause} {question}"):
+        return f'{amount} is the price of what goes beyond the included amount: the page says "{mine[0].text.strip(" ,;")}". Say so'
+    usual = _default(cell.text)
+    if usual and usual != claim.value and any(c.value == usual and _kind_of(c) == _kind_of(claim) for c in claims(cell.text)) and not _SETTABLE.search(clause):
+        return f'{amount} is only the most it can be set to, and the default is {usual}. Say so'
+    return ""
+
+
+_SETTABLE = re.compile(r"\b(?:up to|at most|can|may|could|allow\w*|max\w*|limit\w*|configur\w*|set|rais\w*|increas\w*|extend\w*|chang\w*|adjust\w*|default\w*|longest|most|largest|highest|unless)\b", re.I)
+
+
+def _default(text: str) -> str:
+    """The number that applies if nobody sets another one: "default: 30 seconds", "4 days default"."""
+    m = re.search(r"\bdefault(?:s to|:| is| of)? *(\d+(?:\.\d+)?)", text, re.I) or re.search(r"(?<![\w.])(\d+(?:\.\d+)?)(?: [A-Za-z]+)? (?:\(default\)|(?:by |as the )?default\b)", text, re.I)
+    return m[1] if m else ""
+
+
+def _better_row(claim: Claim, clause: str, found: list[Cell], kinds: frozenset[str], statements: list[list[Cell]], question: str) -> str:
+    """Another row among the lines of the answer whose name has more of its words: "static redirects: 2,000" for an answer on static redirects that gives the 2,100 of all redirects."""
+    if not all(c.column and c.label for c in found):
+        return ""
+    near = next((x.words for x in _parts([(clause, frozenset())]) if x.claim.value == claim.value), frozenset()) or _all_words(question)
+    shared = lambda c: len(near & _own_words(c.label))  # noqa: E731
+    others = [c for row in statements for c in row if c.column and c.label and c not in found and _same_people(c.about, kinds) and VALUE.search(c.text) and not c.says(claim) and any(c.column == x.column for x in found)]
+    best = max(others, key=shared, default=None)
+    return best.label if best and shared(best) > max(map(shared, found)) else ""
+
+
 def unproven(claim: Claim, kinds: frozenset[str], statements: list[list[Cell]], clause: str, answer: str, question: str) -> str:
     """Why the statements do not say this number of these people, or nothing."""
     found = carriers(claim, statements, f"{answer} {question}")
@@ -468,9 +656,19 @@ def unproven(claim: Claim, kinds: frozenset[str], statements: list[list[Cell]], 
         return f'no statement says "{what}" of {", ".join(missing)}'
     if not found:
         return f'no statement says "{what}"'
-    if not kinds and all(c.about for c in found):
+    alike = any(len(held := [c for c in row if c.column and c.about]) > 1 and all(c.says(claim) for c in held) for row in statements)  # each plan of the row has the same, so nobody has to be named
+    if claim.unit and (day := LATER.search(clause)) and not re.search(rf"\b(?:from|instead of|not) {re.escape(claim.value)}\b", clause) and not SPEAKS_OF_THEN.search(clause):
+        then = [c for row in statements for c in row if dated(day[0], c.text) and _amounts(_undated(c.text), claim)[0] and (not kinds or not c.about or c.about & kinds)]
+        if then and not any(c.says(claim) for c in then):
+            return f'"{what}" is not what the page gives from that day on: "{then[0].text.strip()}"'
+    if not kinds and all(c.about for c in found) and not alike:
         return f'say for whom "{what}" holds. The statement is about {" and ".join(sorted(found[0].about))}'
     found = [c for c in found if not kinds or not c.about or c.about & kinds]
+    if all(why := [for_another(claim, clause, c, answer, question) for c in found]):
+        return why[0]
+    found = [c for c, reason in zip(found, why, strict=True) if not reason]
+    if better := _better_row(claim, clause, found, kinds, statements, question):
+        return f'the row "{better}" fits "{what}" best, and it gives another number'
     words = stems(" ".join(claim.around))
     fits = lambda c: len(words & stems(c.whole if c.column else c.text))  # noqa: E731
     others = [c for row in statements for c in row if not c.column and c not in found and any(_amounts(c.text, claim)) and (not kinds or not c.about or c.about & kinds)] if claim.unit else []
@@ -479,7 +677,8 @@ def unproven(claim: Claim, kinds: frozenset[str], statements: list[list[Cell]], 
     everything = f"{answer} {question}"
     subject = stems(nameless(clause if len(stems(nameless(clause)) - NO_SUBJECT) > 2 else everything)) - NO_SUBJECT  # "$1 of credit" does not follow from "Wildcard certificates: $1/mo"
     subject -= {"unlimit"}  # two things without a limit are still two things
-    if subject and all((here := stems(nameless(wording(c.whole))) - NO_SUBJECT) and not subject & here and not _its_price(claim, c, clause, question) for c in found):
+    if subject and all((here := stems(nameless(wording(c.whole))) - NO_SUBJECT) and not subject & here and not _its_price(claim, c, clause, question) and (_own_words(clause) or not _counts_it(c.label, claim, everything))
+                       and not any(len(x) > 4 and y.startswith(x) for x in subject for y in here) for c in found):  # fmt: skip  # "to start up" is about the startup time
         return f'"{what}" stands in "{found[0].whole.strip()[:80]}", and this sentence does not say what it is in the words of that line'
     if claim.value == "unlimited" and all(bool(NOT_ENDLESS.search(c.text)) != bool(NOT_ENDLESS.search(clause)) for c in found):
         return f'only one of the two denies "unlimited": the page says "{found[0].whole.strip()[:80]}"'
@@ -501,10 +700,10 @@ def unproven(claim: Claim, kinds: frozenset[str], statements: list[list[Cell]], 
     sizes = [re.search(rf"(?<![\w.]){re.escape(claim.value)}\b\D{{0,8}}(?:/|\b(?:per|for every|for each|every|each)\b) ?(?:additional )?(\d{{3,}})\b", c.text, re.I) for c in found]
     if all(sizes) and not any(m[1] in numbers(answer) for m in sizes):
         return f'"{what}" is for every {int(sizes[0][1]):,}. Say so'
-    usual = [re.search(r"\bdefault(?:s to|:| is| of)? *(\d+(?:\.\d+)?)", c.text, re.I) for c in found]
-    if all(usual) and re.search(r"\bdefault", clause, re.I) and not any(m[1] in numbers(clause) for m in usual):
-        return f'"{what}" is not the default, {usual[0][1]} is'
-    if all(usual) and not re.search(r"\bdefault", answer, re.I) and all(m[1] == claim.value for m in usual):
+    usual = [_default(c.text) for c in found]
+    if all(usual) and re.search(r"\bdefault|\bunless (?:you|it|they)\b", clause, re.I) and not any(x in numbers(clause) for x in usual):
+        return f'"{what}" is not the default, {usual[0]} is'
+    if all(usual) and not re.search(r"\bdefault", answer, re.I) and not _CAN_CHANGE.search(answer) and all(x == claim.value for x in usual):
         return f'"{what}" is only the default. Say so'
     starts = [STARTING.search(c.whole) for c in found if not _ending(claim, c)]
     if starts and all(starts) and not any(dated(answer, s[0]) for s in starts):
@@ -517,6 +716,14 @@ def unproven(claim: Claim, kinds: frozenset[str], statements: list[list[Cell]], 
     if re.search(rf"\bfrom {claim.value}\b", clause, re.I) and all(re.search(r"\bfrom \d", c.text) and not re.search(rf"\bfrom {claim.value}\b", c.text) for c in found):
         return f'"{what}" is what it became, not what it was'
     return ""
+
+
+NOT_PAID = re.compile(r"\bnot (?:have to |need to )?pay(?: anything| extra)? for\b|\bnot (?:be )?(?:charged|billed)(?: extra)? for\b", re.I)
+
+
+def _free_either_way(one: str, other: str) -> bool:
+    """ "You do not pay for API requests" denies nothing that "API requests are free" says."""
+    return any(NOT_PAID.search(x) and re.search(r"\bfree\b", y, re.I) for x, y in ((one, other), (other, one)))
 
 
 def turned(clause: str, statements: list[list[Cell]]) -> str:
@@ -533,7 +740,7 @@ def turned(clause: str, statements: list[list[Cell]]) -> str:
         near = [(no, text) for there, no, text in page if len(words & there) == most]
         if any(len(words & there) > most for there in mixed):
             continue  # "Unused minutes are lost and do not roll over": what the second half denies is said of the first one's subject
-        if len(words) > 2 and most >= 0.6 * len(words) and all(no is not None and no != denies(half) for no, _ in near):
+        if len(words) > 2 and most >= 0.6 * len(words) and all(no is not None and no != denies(half) and not _free_either_way(half, text) for no, text in near):
             return near[0][1].strip()
     return ""
 
@@ -591,6 +798,83 @@ def denies_alone(answer: str, statements: list[list[Cell]], question: str = "") 
     return out
 
 
+_WITHIN = re.compile(rf"\b(?:within|below|under|inside|not (?:be |go )?(?:over|above|beyond|exceed)|less than|fewer than){_LIMIT_WORDS}", re.I)
+_BEYOND = re.compile(rf"\b(?:over|above|beyond|exceed\w*|past|more than){_LIMIT_WORDS}", re.I)
+_MAY_I = re.compile(r"^\W*(?:so |then |and )?(?:can|may|could) (?:I|we) (?!(?:not|only)\b)|^\W*(?:am I|are we) allowed to ", re.I)
+_ANOTHER_WAY = re.compile(r"\b(?:extra|additional\w*|further|after\w*|buy\w*|pay\w*|costs?|charge\w*|contact|request|ask|upgrad\w*|unless|except\w*|only if|if)\b", re.I)
+
+
+def _allowed(claim: Claim, about: str, kinds: frozenset[str], rows: list[list[Cell]]) -> tuple[float, str] | None:
+    """How much of this the page allows these people, in base units, with its words. None if it gives no single figure for it."""
+    words, fit = stems(nameless(about)), []
+    for c in [piece for row in rows for whole in row for piece in whole.by_plan()]:
+        there, endless = _amounts(_undated(c.text), claim)
+        there = there or ([] if endless else [float(x.strip("%")) for x in c.bare(NAMES.get().units[claim.unit]) if x[0].isdigit()][:1])
+        often = rates(c.text)
+        if (there or endless) and not (kinds and c.about and not kinds & c.about) and not re.search(r"\bminimum\b|\bat least\b|\bfrom \d", c.text, re.I) and (not often or not claim.direct or claim.direct in often):
+            fit.append((len(words & stems(nameless(f"{c.label} {c.column} {c.text}"))), max(there, default=float("inf")), c.text.strip()))
+    best = {size: text for shared, size, text in fit if shared == max(n for n, *_ in fit)}
+    return best.popitem() if len(best) == 1 else None
+
+
+def misjudged(answer: str, statements: list[list[Cell]], question: str) -> list[str]:
+    """Where the answer holds the person's own figure against the limit and gets it wrong: "yes, 3 are within the limit" beside "up to 1". All of its numbers are on the page or in the question, so nothing else sees it."""
+    read = wording(re.sub(r"\bmore than one\b", "more than 1", question, flags=re.I))  # elsewhere "more than one" counts nothing
+    asked = [(c, part[: c.at]) for part in CLAUSE.split(read) for c in claims(part) if c.unit and c.unit not in MONEY.values() and c.unit not in SECONDS and c.value != "unlimited"]
+    size = lambda c: float(c.value.strip("%")) * KILOBYTES.get(c.unit, 1)  # noqa: E731
+    plans = lambda text: frozenset().union(*(kinds for *_, kinds in who(text)))  # noqa: E731
+    out = []
+    for part in (part for clause in CLAUSE.split(answer) for part in re.split(r", (?:so|and|which|but) ", clause)):
+        within = _WITHIN.search(part)
+        if not (judged := within or _BEYOND.search(part)):
+            continue
+        theirs = next((x for c in claims(part) if c.at < judged.start() for x, _ in asked if x.value == c.value and c.unit in ("", x.unit)), None)
+        most = theirs and _allowed(theirs, f"{part} {read}", plans(part) or plans(answer) or plans(read), statements)
+        if most and (size(theirs) > most[0]) is bool(within):
+            out.append(f'"{part.strip()}" compares the wrong way: the page says "{most[1]}"')
+    said = re.match(r"\W*(yes|no)\b", answer, re.I)
+    if said and _MAY_I.search(read) and len(asked) == 1 and not _ANOTHER_WAY.search(answer) and (most := _allowed(asked[0][0], read, plans(answer) or plans(read), statements)):
+        wanted, before = asked[0]
+        fits = most[0] > size(wanted) if re.search(r"\b(?:more than|over|above) $", before, re.I) else most[0] >= size(wanted)
+        if fits is not (said[1].lower() == "yes"):
+            out.append(f'"{said[1]}" is the wrong answer to a question about {wanted.value} {wanted.unit}: the page says "{most[1]}"')
+    return out
+
+
+_ASKS_WHETHER = re.compile(r"^\W*(?:is|are|was|were|do|does|did|can|may|will|has|have)\b[^?]*\?\W*$", re.I)
+
+
+def answers_the_other_way(answer: str, question: str) -> str:
+    """ "No. Requests to static assets are free." to somebody who asked whether they are free: the word before the sentence says the opposite of the sentence."""
+    m = re.match(r"\W*(yes|no)\b[,.:;!]* (?=\S)", answer, re.I)
+    if not m or not _ASKS_WHETHER.search(question) or NEGATES.search(question) or re.search(r"\b(?:only|or|still|any ?more|more|less)\b", question, re.I):
+        return ""
+    first = CLAUSE.split(answer[m.end() :])[0]
+    held = lambda text: stems(text) - stems("does did will may must was were been being there here") | {k for *_, kinds in who(text) for k in kinds}  # noqa: E731
+    if VALUE.search(first) or re.search(r"\b(?:gone|lifted|over)\b", first, re.I) or HOLDS_BACK.search(first) and not NEGATES.search(first) or not held(question) <= held(first) or len(held(question)) < 2:
+        return ""
+    return m[1] if bool(NEGATES.search(first)) is (m[1].lower() == "yes") else ""
+
+
+# What happened on a day. "Bought before December 10" is no word on what ended that day. Each line has the verb, what a page says in its place, and the words right before a day that mean the same.
+HAPPENED = [(re.compile(rf"\b(?:{said})(?: [a-z]+){{0,3}} (?:on|in|at|from|by|since)$", re.I), re.compile(verbs, re.I), re.compile(rf"\b(?:{before})$", re.I), side) for said, verbs, before, side in (
+    (r"end(?:s|ed)?|stop(?:s|ped)?|expire[sd]?|retired?|ceased?|closed|(?:was|were) (?:removed|dropped|discontinued|shut down)", r"\b(?:end|stop|expir|retir|ceas|clos|remov|drop|discontinu|shut)|\bno longer\b", "until|through|till", -1),
+    (r"(?:took|takes?|came|comes?|went|goes) (?:in)?(?:to )?(?:effect|force)|start(?:s|ed)?|began|begins?|launched|introduced", r"\b(?:start|beg[aiu]n|effect|force|launch|introduc)", "from|as of|since", 0),
+    (r"(?:went|goes|go) (?:up|down)|rose|rises?|fell|falls?|increased?|decreased?|(?:was|were|is|are) (?:raised|lowered|changed|cut)|changed?", r"\b(?:start|beg[aiu]n|effect|force|introduc|chang|rais|ris|ros|increas|lower|decreas|cut)", "from|as of|since", 0),
+)]  # fmt: skip
+
+
+def happened(clause: str, statements: list[list[Cell]]) -> str:
+    """The day on which the clause says that something ended, began or changed, if the page gives that day for another kind of thing."""
+    for m in DATE.finditer(clause):
+        for said, verbs, right_before, side in HAPPENED:
+            there = [(c.text, day) for row in statements for c in row for day in DATE.finditer(c.text) if dated(m[0], day[0])] if said.search(clause[: m.start()].rstrip()) else []
+            spans = lambda text, day, side=side: bool(re.search(r"\bbetween\b", text) and _denied(DATE.sub(" ", clause)) & _denied(DATE.sub(" ", text))) and [*DATE.finditer(text)][side].start() == day.start()  # noqa: E731
+            if there and not any(verbs.search(text) or right_before.search(text[: day.start()].rstrip()) or spans(text, day) for text, day in there):
+                return m[0]
+    return ""
+
+
 def endless_rate(text: str) -> str:
     """ "Unlimited pulls per 6 hours": what is unlimited has no period, and a customer asks what the 6 hours are for. "No hourly limit" says something, and so does "unlimited pulls for $9 a month"."""
     for m in re.finditer(rf"\bunlimited\b{_SAME_HALF}", spelled_out(text), re.I):
@@ -622,13 +906,17 @@ def unsaid(answer: str, given: str, statements: list[list[Cell]], question: str)
         if not said and all(about) and (absent := sorted(k for *_, kinds in groups(clause) for k in kinds if not any(k in x for x in about))):
             out.append(f'no statement is about {", ".join(absent)}')
         for pattern, needs in NAMES.get().claims:
-            if m := pattern.search(clause):
-                found = [c for row in statements for c in row if re.search(needs or re.escape(m[0]), c.text, re.I)]
+            if m := next((m for m in pattern.finditer(clause) if not any(start <= m.start() < end for start, end, _ in who(clause))), None):  # the Free plan need not be free of charge
+                found = [c for row in statements for c in row if re.search(needs or re.escape(m[0]), c.text, re.I) or NOT_PAID.search(clause) and MONEY_TALK.search(m[0]) and re.search(r"\bfree\b", c.text, re.I)]
                 if not found or any(named) and not any(c.about & kinds or not c.about and "retired" not in needs for c in found for kinds in named):
                     out.append(f'"{m[0]}" does not follow from the statements')
         for turn in (BEGINS, ENDS):
             if turn.search(clause) and dates(clause) and not any(turn.search(c.text) and dated(clause, c.text) for row in statements for c in row):
                 out.append(f'no statement says that something starts or ends on the day in "{clause.strip()}"')
+                break
+        else:
+            if day := happened(clause, statements):
+                out.append(f'no statement says that this happened on {day}. The page gives that day for something else')
         for one, other in (*TURNED, *(pair[::-1] for pair in TURNED)):
             for m in re.finditer(rf"\b{one} ([a-z]{{4,}})\b", clause, re.I):
                 if re.search(rf"\b{other} {m[1]}\b", given, re.I) and not re.search(rf"\b{one} {m[1]}\b", f"{given} {question}", re.I):
@@ -677,11 +965,15 @@ def _loose(answer: str, lines: list[str], question: str) -> list[str]:
         out.append(f'no statement counts per "{", ".join(extra)}"')
     if re.search(r"\bnever\b", said, re.I) and not re.search(r"\b(?:never|not?|unlimited)\b", given, re.I):
         out.append('"never" does not follow from the statements')
+    if re.search(r"\balways\b", said, re.I) and not re.search(r"\b(?:always|every|each|all|any|never|not?|unlimited)\b", given, re.I):
+        out.append('"always" does not follow from the statements')
     if m := ABOUT_THE_PAGE.search(said):  # "100 appears only in an example" was untrue: another line of the page gave it to people who are not signed in
         out.append(f'"{m[0]}" is a claim about all of the pages, and a few statements cannot bear it out. Leave it out')
     known = {w.lower().rstrip("s") for w in re.findall(r"[A-Za-z][\w-]*", ' '.join(lines))} | {"i", "a", "you", "ip", *CODES.lower().split("|")} | {w.lower().rstrip("s") for w in NAMES.get().brand}
     named = {w for w in re.findall(r"(?<![.!?:] )(?<!^)(?<!\n)\b(?!(?:AU?|CA?|US|S)\$|Rs\b)([A-Z][\w-]*)", spelled_out(answer)) if w.lower().rstrip("s") not in known}
     spoken = frozenset().union(*(kinds for *_, kinds in who(given)))  # "each plan" speaks of Pro without naming it
+    if re.search(rf"\b(?:all|every|each|any) {NAMES.get().branded}(?:plan|subscription)s?\b", given, re.I) and len({k for *_, kinds in who(said) for k in kinds}) == 1:  # "every plan" speaks of Free. It says nothing of two plans that are held against each other
+        named -= {w for plan in spoken for w in plan.split()}
     named |= {plan for plan in NAMES.get().first(answer) if plan not in spoken and any(w.lower().rstrip("s") not in known for w in plan.split())}
     if named:
         out.append(f"the answer names {', '.join(sorted(named))}, which the statements do not")
@@ -695,7 +987,9 @@ def _loose(answer: str, lines: list[str], question: str) -> list[str]:
     if len(answer.split()) > 110:
         out.append("the answer is longer than 110 words")
     rows = [cells(line) for line in lines]
-    return out + unsaid(said, given, rows, wording(question)) + denies_alone(said, rows, wording(question)) + promises_alone(said, rows)
+    if other := answers_the_other_way(said, wording(question)):
+        out.append(f'"{other}" is the wrong word before this sentence: it says the opposite of what follows')
+    return out + unsaid(said, given, rows, wording(question)) + misjudged(said, rows, question) + denies_alone(said, rows, wording(question)) + promises_alone(said, rows)
 
 
 def loosely(text: str) -> str:
@@ -741,10 +1035,18 @@ def bears(said: str, lines: list[str], question: str = "", names: Names | None =
         lines = [loosely(line) for line in lines]
         text, given = wording(re.sub(rf"\bone (?!{TIMES})", "a ", loosely(said))), "\n".join(map(wording, lines))  # "on behalf of one incoming request" counts nothing
         here, asked = [piece for line in lines for c in cells(line) for piece in c.by_plan()], _asked(question)
-        amounts = [(claim, clause) for clause in CLAUSE.split(text) for claim in claims(clause)]
-        found = [{gives(claim, clause, cell) for cell in here} for claim, clause in amounts]
-        held = [(True in some or False not in some and claim.value in numbers(given), _theirs(claim, asked)) for (claim, _), some in zip(amounts, found, strict=True)]
+        amounts, fitting, named = [], [], frozenset()
+        for clause in CLAUSE.split(text):
+            named = frozenset().union(*(kinds for *_, kinds in who(clause))) or named  # who names nobody goes on about somebody from before
+            for claim in claims(clause):
+                amounts.append((claim, clause))
+                fitting.append([c for c in here if (not named or not c.about or named & c.about) and not for_another(claim, clause, c, text, wording(question))])
+        found = [{gives(claim, clause, cell) for cell in fit} for (claim, clause), fit in zip(amounts, fitting, strict=True)]
+        held = [(True in some or False not in some and any(claim.value in numbers(c.text) for c in fit), _theirs(claim, asked)) for (claim, _), some, fit in zip(amounts, found, fitting, strict=True)]
         if not all(there or theirs for there, theirs in held) or held and not any(there for there, _ in held):  # a number of the question needs no line, but one has to stand on the page
+            return False
+        rows = [cells(line) for line in lines]
+        if misjudged(text, rows, question) or any(_denied_outright(c, rows) for c in _clauses(said)):
             return False
         if any(_apart(clause, [c for c, spoken in amounts if spoken == clause and c.unit and not _theirs(c, asked)], here, lines) for clause in dict.fromkeys(c for _, c in amounts)):
             return False
@@ -1220,11 +1522,35 @@ def promises_alone(answer: str, statements: list[list[Cell]]) -> list[str]:
             if about and all(_denies(text, subject) and not _another_case(clause, text) for text in about):
                 out.append(f'"{clause.strip()}" promises what a statement denies: "{about[0].strip()}"')
                 break
+_CAN_CHANGE = re.compile(r"\b(?:can|may|could) (?:\w+ )??(?:be )?(?:chang|configur|adjust|set|extend|rais)\w*", re.I)
+_FIXED = re.compile(r"\b(?:not|never|cannot(?: be)?) (?:be )?(?:configur|chang|adjust|extend)\w*", re.I)
+
+
+def _denied_outright(clause: str, statements: list[list[Cell]]) -> str:
+    """The sentence that denies, without any condition, all that the clause says: "Renewals are not refunded" beside "renewals are refunded within 14 days". The number of days made the clause look proven."""
+    if NEGATES.search(clause):
+        return ""
+    words, kinds = _denied(clause), frozenset().union(*(k for *_, k in who(clause)))
+    there = [(c, _denied(c.text)) for row in statements for c in row if _same_people(c.about, kinds)]
+    for c, denied in there:
+        if _CAN_CHANGE.search(clause) and _FIXED.search(c.text) and not any(_CAN_CHANGE.search(x.text) for x, _ in there):
+            return c.text.strip()
+        verb = re.search(rf"{NEGATES.pattern}(?: (?:be|been|have|to|yet|currently|longer|an?|the|any))* ([a-z]{{3,}})", c.text, re.I)
+        if len(denied) < 2 or not denied <= words or not verb or not stems(verb[1]) <= stems(clause) or VALUE.search(c.text) or c.column or re.search(r"\b(?:if|when|unless|until|before|after|within|except|only|yet|but)\b", c.text, re.I):
+            continue
+        if not any(denied <= others and not NEGATES.search(x.text) for x, others in there):
+            return c.text.strip()
+    return ""
+
+
     return out
 
 
 def against(answer: str, lines: list[str], question: str = "", names: Names | None = None) -> list[int]:
     """The lines that deny what the answer promises about money or data, or promise what it denies: "you get a full refund" beside "the unused portion is not refundable".
+        if denial := _denied_outright(clause, statements):
+            out.append(f'"{clause.strip()}" says what a statement denies: "{denial}"')
+            continue
     That settles nothing by itself, because the two may speak of different cases. But a person has to see it first."""
     token = NAMES.set(names or Names())
     try:
