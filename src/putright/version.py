@@ -11,7 +11,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 # The files with the two gates, with what each model is told and with what decides afterwards. First those for answers from a page, then those for code
-RULES = ("fact_gate", "facts", "plan", "language", "steered", "letters", "tie", "pages", "decide", "evals", "amounts", "cloud",
+RULES = ("fact_gate", "facts", "plan", "language", "steered", "letters", "tie", "pages", "webpage", "mask", "decide", "evals", "amounts", "cloud",
          "proof", "calls", "claims", "harm", "explain", "repair", "rewrite", "review", "message", "moves", "snippets", "wording")
 
 
