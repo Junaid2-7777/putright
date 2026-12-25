@@ -15,7 +15,7 @@ Three words come up everywhere. The *desk* is the page where a person decides ab
 5. **The page counts as true.** If somebody mistypes a figure on it, a new question gets that figure. For past answers the desk marks a figure that jumps. And if a page gains a line that contradicts an old answer while the old line still stands, the test takes the answer for right. We saw this on a made-up page.
 6. **A refused draft comes back in other words.** The gate tells the agent why it refused, and the second model does not see the refused draft. How often a false answer gets through that way, nobody has measured.
 7. **English only.** Another language is noticed, and a person gets the answer or the question.
-8. **Not built yet.** Nothing posts a letter into a helpdesk. All operators share one key, and the name they type is noted and not checked. No greeting or signature can be set for all letters, and the 30 days that decide who is told are fixed. The page for questions is no chat: each question stands alone. For code, the libraries and their releases are typed into [`libraries.py`](../src/putright/libraries.py).
+8. **Not built yet.** Letters go into Zendesk through an example that was never tried on a real account. Other helpdesks get them as a file or through your own code. All operators share one key, and the name they type is noted and not checked. No greeting or signature can be set for all letters, and the 30 days that decide who is told are fixed. The page for questions is no chat: each question stands alone. For code, the libraries and their releases are typed into [`libraries.py`](../src/putright/libraries.py).
 9. **Nobody outside the team has used it on their own support answers yet.** All judgements in the benchmarks come from AI agents.
 
 **What does an outdated answer cost?** We found no figure, and no company that had to pay because an answer had become outdated later. What is documented comes close to it. The US tax office [keeps old versions](https://www.irs.gov/newsroom/irs-updates-process-for-frequently-asked-questions-on-new-tax-legislation-and-addresses-reliance-concerns) of certain public answers, so that people can find the one they relied on. A US health insurer that wrongly tells a member that a doctor is in its network [may charge them only the in-network share](https://www.law.cornell.edu/uscode/text/42/300gg-115). And a UK bank was told to [pay 200 pounds](https://www.financial-ombudsman.org.uk/decision/DRN-5002175.pdf) for the distress after its website and an adviser had given customers a wrong mortgage figure. The adviser had used information from 2021. The ombudsman found no financial loss. We have not interviewed a buyer yet.
@@ -50,7 +50,7 @@ The agent that repairs code has no such list of its own. There the second model 
 
 ## Old answers from a file
 
-It reads a CSV, a JSON file, the full JSON export of Zendesk, GitHub issues, or the folder of a Slack channel. Other column names, separators and forms of dates work. We built the readers for Zendesk, GitHub and Slack from the public descriptions of their formats and tested them on files we wrote ourselves, never on a real export. Zendesk leaves the tickets of its own AI agents out of that export, so the answers of that bot need a CSV or JSON file.
+It reads a CSV, a JSON file, the full JSON export of Zendesk, GitHub issues, or the folder of a Slack channel. Other column names, separators and forms of dates work. We built the readers for Zendesk, GitHub and Slack from the public descriptions of their formats and tested them on files we wrote ourselves, never on a real export. Zendesk leaves the tickets of its own AI agents out of that export, so the answers of that bot need a CSV or JSON file, or [the example that reads the tickets one by one](#letters-into-zendesk).
 
 Real answers mix a fact with advice, so each is read in two steps on the page of its own day.
 
@@ -129,6 +129,25 @@ This assumes that every repair passes, so the real numbers would be lower. We th
 
 **Putright sends nothing by itself.** A bot takes along what was approved (`GET /api/corrections`) and asks once more just before sending (`POST /api/sent`), so a letter that was overtaken in the meantime, or that somebody else has claimed, stays unsent. The desk also gives the letters as a CSV file. Downloading it claims nothing, so whoever sends from that file while a bot is connected has to call the second address too.
 
+### Letters into Zendesk
+
+`examples/zendesk.py` connects Zendesk in both directions. `--take 2026-01-01` hands the first answer on every ticket that changed since that day to Putright. Without an option it shows the letters it would post, and posts nothing. `--send` posts each approved letter as a public reply on its ticket.
+
+Nobody gets a letter twice. Each reply carries a mark that only your own people see, and the ticket is searched for it before anything is posted. A run that was stopped in the middle is picked up by the next one. We tested that by ending the program at the worst moment.
+
+Some letters it leaves for you, and it says why:
+
+- **The ticket is closed.** Zendesk takes no reply on it. As delivered, it closes a ticket four days after it was solved, so this will be the usual case for older answers. `--follow-up` opens a new ticket for the same customer instead.
+- **An AI agent of Zendesk still holds the ticket.** It takes no public reply until a person takes over.
+- **It was a chat.** Zendesk's documents do not say whether a reply that comes through this interface reaches the person there.
+- **The ticket belongs to somebody else** than the letter.
+
+It needs an OAuth client. Zendesk has made no new API tokens since 27 October 2026 and switches the old ones off on 30 April 2027.
+
+We had no Zendesk account. It was tested against a small stand-in that we wrote after Zendesk's public documents. Try it in a sandbox first, with a ledger of its own.
+
+Zendesk's JSON export leaves out the tickets of its own AI agents, the comments of a ticket of more than 1 MB, and is not offered on the Team plan. Its CSV export holds no comments at all. The script reads the tickets one by one instead and asks for those of AI agents too. Of a chat with an AI agent the words may stand elsewhere. Then the ticket is counted as left out.
+
 ## What it learns from the desk
 
 When an operator declines a repair, changes its words, sends it back, calls an answer wrong or writes one themselves, that is kept. For answers from pages, the two closest earlier decisions are shown to the agent the next time a similar answer breaks or a similar question comes. The agent that repairs code does not get them. The operator can see and delete each of them.
@@ -154,7 +173,7 @@ Two things that cost us time. A task takes the filter in the form the dashboard 
 
 ## Private data
 
-Before a question or an answer goes to a model, to Future AGI or into a trace, e-mail addresses, phone numbers, card and account numbers, the numbers of orders, invoices and tickets, and keys are replaced by words such as [email]. The letter to the person holds the real value again.
+Before a question or an answer goes to a model, to Future AGI or into a trace, e-mail addresses, phone numbers, card and account numbers, the numbers of orders, invoices and tickets, and keys are replaced by words such as [email]. The letter to the person holds the real value again. Lines of the public pages are sent as they are, because everybody can read them. The same number in a customer's question is still hidden.
 
 **Names, streets and illnesses are not hidden.** The mask knows the form of a value and not its meaning. So a short number that stands alone, without a word such as "order" before it, stays as well.
 

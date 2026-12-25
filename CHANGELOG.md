@@ -11,6 +11,7 @@ The newest version stands first. Results are in [docs/benchmarks.md](docs/benchm
 - If two pages give two figures for the same thing, no answer leaves, and a person sees both lines.
 - Future AGI's `groundedness` can read every answer from a page before it leaves (optional). It can stop one and never approves one.
 - Text in a question, an old answer or a page that wants to steer the agent is refused.
+- Anybody can try to fool the first check on the page `/try`. It runs the program's own files in the browser, without a server.
 - The reader of pages keeps the names of plans with their figures in more kinds of price tables, and refuses error pages and sign-in pages.
 
 **Old answers**
@@ -34,6 +35,7 @@ The newest version stands first. Results are in [docs/benchmarks.md](docs/benchm
 
 - `uv run putright forget` deletes a person from this computer. `PUTRIGHT_KEEP_DAYS` deletes closed answers after a number of days.
 - E-mail addresses, phone numbers, card and order numbers and keys are hidden before anything goes to a model, a trace or Future AGI.
+- [`examples/zendesk.py`](examples/zendesk.py) takes over the past answers of Zendesk tickets and posts approved letters on them. It was tested against a stand-in, never on a real account.
 - `PUTRIGHT_WEBHOOK` names an address that hears when somebody should look at the desk, and `/health` answers a monitor.
 - The container serves a service of your own from its volume.
 - `uv run putright serve` starts with Docker's pages if no library is named, and `--short` shows the whole loop with three old answers.

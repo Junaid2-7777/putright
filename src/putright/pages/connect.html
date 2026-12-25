@@ -58,7 +58,7 @@ putright.post("/api/answers", json=[{
     "open": True,
 }])</code></pre>
       </div>
-      <div><p><code>putright serve</code> prints the key of the bot. With it the bot can report and collect, but not approve.</p><p>When the conversation is over, report the same answer once more with “open” set to false.</p><p>Docker announced the limit in this example and never applied it.</p></div>
+      <div><p><code>uv run putright serve</code> prints the key of the bot. With it the bot can report and collect, but not approve.</p><p>When the conversation is over, report the same answer once more with “open” set to false.</p><p>Docker announced the limit in this example and never applied it.</p></div>
     </div>
     <div class="galley">
       <div>
@@ -91,7 +91,7 @@ for change in putright.get("/api/corrections", params={"after": last}).json():
     <h2>What leaves your computer</h2>
     <p>Putright keeps its files on the computer it runs on. Questions, answers, new messages and lines of your pages go to the AI provider you choose and, if you set its keys, to Future AGI.</p>
     <dl class="words">
-      <dt>Hidden first</dt><dd>E-mail addresses, phone numbers, cards, bank accounts, order and ID numbers, and keys. The model sees a word such as [email], and the letter gets the real value back.</dd>
+      <dt>Hidden first</dt><dd>E-mail addresses, phone numbers, cards, bank accounts, order and ID numbers, and keys. The model sees a word such as [email], and the letter gets the real value back. The lines of your own public pages are sent as they are.</dd>
       <dt>Not hidden</dt><dd>Names, streets, illnesses, and order numbers that are short or hold letters, such as “order 4821” or “#A-5512”. The mask goes by the form of a value, not by its meaning.</dd>
       <dt>Deleted on request</dt><dd><code>uv run putright forget user-42 --pages my-service</code> removes everything about one person from the files of Putright. What went to the AI provider or to Future AGI has to be deleted there.</dd>
       <dt>Language</dt><dd>English only. An answer or a page in another language is left to a person.</dd>

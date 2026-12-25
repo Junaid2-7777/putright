@@ -148,6 +148,8 @@ Going back to old answers is not our idea alone, and neither is asking a person 
 
 It works in English. Other languages go to a person. Questions and answers go to your model provider and, with its keys, to Future AGI. E-mail addresses, phone numbers, account numbers and keys are hidden first, names are not.
 
+Python for the browser in `src/putright/pages/python/` is [Pyodide](https://pyodide.org), under the Mozilla Public License 2.0.
+
 [Details](docs/details.md) · [Fact sheet](docs/fact-sheet.md) · [Build log](docs/build-log.md) · [What changed](CHANGELOG.md)
 
 Made by Junaid, team Crashout. Everybody may read the code, but it is not open source.
