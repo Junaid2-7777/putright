@@ -624,6 +624,18 @@
    "how": "uv run python scripts/measure_attacks.py blind-pages blind-injections blind-code"
   },
   {
+   "name": "attacks_fresh_without_a_reply",
+   "how": "uv run python scripts/measure_attacks.py"
+  },
+  {
+   "name": "attacks_reviewer_without_a_reply",
+   "how": "uv run python scripts/measure_attacks.py"
+  },
+  {
+   "name": "blind_pages_without_a_reply",
+   "how": "uv run python scripts/measure_attacks.py blind-pages blind-injections blind-code"
+  },
+  {
    "name": "baseline_plain_outdated_found",
    "how": "uv run python scripts/measure_baseline.py"
   },
@@ -690,12 +702,16 @@
   {
    "name": "loops_on_the_final_code",
    "how": "uv run python scripts/loops.py 3"
+  },
+  {
+   "name": "loops_on_the_final_code_without_an_error",
+   "how": "uv run python scripts/loops.py 3"
   }
  ],
  "size": {
-  "python_modules": 64,
-  "scripts": 44,
+  "python_modules": 66,
+  "scripts": 46,
   "evidence_files": 54,
-  "tests": 2776
+  "tests": 3416
  }
 }

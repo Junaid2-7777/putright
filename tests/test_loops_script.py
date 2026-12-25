@@ -1,9 +1,11 @@
 """The script that runs the whole loop on its own: another question each time, an old page on purpose, and no key means one clear sentence instead of a failed result."""
 import json
 import re
+import socket
 import sys
 from pathlib import Path
 
+import httpx
 import pytest
 
 ROOT = Path(__file__).parents[1]
@@ -18,6 +20,7 @@ def started(monkeypatch, tmp_path):
     """main() with a loop that is played, in an empty folder. Returns what each loop was asked."""
     asked = []
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(loops, "is_free", lambda port: True)  # another program on this computer may use it
     monkeypatch.setattr(loops, "loop", lambda n, question, other, *_: asked.append((question, other)) or {"ok": n != 2, "asked": question})
 
     def start(*words):
@@ -53,6 +56,34 @@ def test_a_loop_that_fails_is_a_result_too(started, monkeypatch, tmp_path):
     loops.main()
     kept = json.loads(next((tmp_path / "evidence").glob("loops-*.json")).read_text(encoding="utf-8"))
     assert kept["ran_to_the_end"] == 0 and "600 s" in kept["loops"][0]["stopped"]
+
+
+def test_a_program_that_never_came_up_is_no_result(started, monkeypatch, tmp_path):
+    """A port that was in use became "0 of 1 loops ran to the end", and the first file of its kind counts for good."""
+    def never(*_):
+        raise loops.NeverStarted("the program ended by itself")
+
+    monkeypatch.setattr(loops, "loop", never)
+    monkeypatch.setattr(sys, "argv", ["loops.py", "1"])
+    with pytest.raises(SystemExit, match="no result was written"):
+        loops.main()
+    monkeypatch.undo()
+    monkeypatch.chdir(tmp_path)
+    with socket.socket() as other:
+        other.bind(("127.0.0.1", 0))
+        other.listen()
+        monkeypatch.setattr(sys, "argv", ["loops.py", "1", "--port", str(other.getsockname()[1])])
+        with pytest.raises(SystemExit, match="Another program uses port"):
+            loops.main()
+    assert not (tmp_path / "evidence").exists()
+
+
+def test_the_result_repeats_no_text_of_the_program_and_counts_what_was_not_clean():
+    seen = httpx.HTTPStatusError("Traceback in C:/somewhere/app.py", request=httpx.Request("GET", "http://x"), response=httpx.Response(500))
+    assert loops.in_short(seen) == "HTTPStatusError: the program answered 500" and loops.in_short(OSError("C:/somewhere/ledger.db")) == "OSError"
+    found = loops.summed([{"ok": True, "errors": [], "pages_a_person_had_to_confirm": ["usage.md"]}, {"ok": True, "errors": ["x"], "pages_a_person_had_to_confirm": []}, {"ok": False, "stopped": "OSError"}])
+    assert found == {"ran_to_the_end": 2, "of": 3, "without_an_error": 1, "with_pages_confirmed_by_the_script": 1}
+    assert loops.in_one_sentence(found) == "2 of 3 loops ran to the end, 1 of them without an error. In 1 the script confirmed pages that a person should have looked at."
 
 
 def test_the_questions_fit_the_pages():

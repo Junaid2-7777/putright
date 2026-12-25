@@ -5,10 +5,15 @@
     ... --prices data/prices.json                                          the prices the operator filled in. Without any, there are tokens and no money
     ... --broken 0.3                                                       of 1,000 past answers, the share that needs a repair. Without it, the share in these traces
 
+The share is one of answers and not of work: an answer that is repaired after each of four changes is still one answer. Of the recording it is taken from its ledger, for one change of
+the pages: how many of its answers got a repair, as a mean over the versions. Of other traces it is every answer with at least one repair. The past answers of the recording were written
+so that the pages break many of them, so its share is no forecast for a real desk. Give --broken for that.
+
 No key is needed and nothing is asked. The seconds are what somebody waits: they hold the pauses for the provider's limit, so they fall with a larger plan. The tokens do not.
 """
 import argparse
 import json
+import sqlite3
 import sys
 from collections import Counter, defaultdict
 from collections.abc import Iterable
@@ -16,10 +21,11 @@ from datetime import datetime
 from pathlib import Path
 from statistics import mean, median
 
-from measuring import SLOWEST, fastest, save
+from measuring import SLOWEST, digest, fastest, save
 from result_file import new_file
 
 ROOT = Path(__file__).resolve().parents[1]
+RECORDING, TRACES = ROOT / "data" / "demo.db", ROOT / "data" / "demo-traces.jsonl"
 WORK = {"read a past answer": "reading", "put right one answer": "repair", "answer one question": "question"}  # the step that all requests for one case stand under
 CLOUD = "eval.groundedness"
 
@@ -113,6 +119,21 @@ def one_kind(rows: list[dict], prices: dict) -> dict:
     }  # fmt: skip
 
 
+def repaired_by_version(ledger: Path) -> dict:
+    """{"answers": how many there are, "repaired": {version of the pages: how many of them got a repair}}. Read only, so that counting cannot change the recording."""
+    db = sqlite3.connect(f"{ledger.resolve().as_uri()}?mode=ro", uri=True)
+    try:
+        return {"answers": db.execute("select count(*) from answers").fetchone()[0], "repaired": dict(db.execute("select after_release, count(distinct answer) from repairs where method != 'none' group by after_release order by after_release"))}
+    finally:
+        db.close()
+
+
+def share_repaired(rows: list[dict]) -> float:
+    """Of the answers in these traces, how many got a repair at least once."""
+    read, repaired = ({r["of"] for r in rows if r["kind"] == kind} for kind in ("reading", "repair"))
+    return len(repaired) / len(read | repaired) if read and repaired else 0.0
+
+
 def thousand(read: dict, repaired: dict, broken: float) -> dict:
     """A thousand past answers: all are read once, and this share of them is put right."""
     if not read["cases"]:
@@ -129,7 +150,7 @@ def measure(found: list[dict], prices: dict, broken: float | None = None) -> dic
     rows = cases(found)
     kinds = {kind: one_kind([r for r in rows if r["kind"] == kind], prices) for kind in [*WORK.values(), "other"]}
     if broken is None:
-        broken = kinds["repair"]["cases"] / kinds["reading"]["cases"] if kinds["reading"]["cases"] else 0.0
+        broken = share_repaired(rows)
     return {"each": kinds, "of_1000_past_answers": thousand(kinds["reading"], kinds["repair"], broken)}
 
 
@@ -154,7 +175,7 @@ def show(result: dict, currency: str) -> None:
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     ask = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ask.add_argument("traces", nargs="*", type=Path, default=[ROOT / "data" / "demo-traces.jsonl"])
+    ask.add_argument("traces", nargs="*", type=Path, default=[TRACES])
     ask.add_argument("--prices", type=Path, default=ROOT / "data" / "prices.json")
     ask.add_argument("--broken", type=float)
     ask.add_argument("--out", default="")
@@ -162,14 +183,19 @@ def main() -> None:
     if missing := [str(f) for f in given.traces if not f.exists()]:
         sys.exit(f"There is no file {' or '.join(missing)}. A server writes its traces to .cache/traces.jsonl.")
     out, prices, found = new_file("cost", chosen=given.out), json.loads(given.prices.read_text(encoding="utf-8")), spans(given.traces)
-    result = measure(found, prices, given.broken)
+    ours = [f.resolve() for f in given.traces] == [TRACES]
+    changes = repaired_by_version(RECORDING) if ours else {}
+    of_each = [n / changes["answers"] for n in changes.get("repaired", {}).values()]
+    result = measure(found, prices, mean(of_each) if of_each and given.broken is None else given.broken)
     if not result["each"]["reading"]["cases"] and not result["each"]["repair"]["cases"] and not result["each"]["question"]["cases"]:
         sys.exit("These traces hold no answer that was read, repaired or asked for.")
     show(result, prices["currency"])
     days = sorted(s["start_time"][:10] for s in found)
     note = ("Counted from the traces of one run. seconds: from the start of a case to its end, with the waits for the provider's limit. tokens: per case and model, input without what the provider had cached. "
-            "price: null while a price is missing in the price table. of_1000_past_answers: each is read once, and the share that needs a repair is put right.")  # fmt: skip
-    save(out, {"date": days[-1], "note": note, "traces": [f.name for f in given.traces], "made_by": made_by(found), "prices": prices, **result})
+            "price: null while a price is missing in the price table. of_1000_past_answers: each is read once, and the share that needs a repair after one change of the pages is put right. "
+            "answers_and_repairs: how many past answers the recording has, and how many of them got a repair at each version of the pages.")  # fmt: skip
+    about = {"recording_file": digest(RECORDING), "answers_and_repairs": changes} if ours else {}  # make_table.py takes only the one that was counted from the present recording
+    save(out, {"date": days[-1], "note": note, "traces": [f.name for f in given.traces], **about, "made_by": made_by(found), "prices": prices, **result})
 
 
 if __name__ == "__main__":

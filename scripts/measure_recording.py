@@ -30,7 +30,7 @@ from putright.libraries import LIBRARIES
 from putright.store import how_many
 
 ROOT = Path(__file__).resolve().parents[1]
-RECORDING, TRACES = ROOT / "data" / "demo.db", ROOT / "data" / "demo-traces.jsonl"
+RECORDING, TRACES = measure_cost.RECORDING, measure_cost.TRACES
 ANSWERS = ROOT / "data" / "pages" / "docker-hub" / "past-answers.csv"
 ENDS = ("corrected", "taken back", "confirmed", "left to a person")
 TRIES, PAUSE = 6, 30.0  # how often work that stopped is taken up again, because the provider was down for a moment, and the seconds between
@@ -201,13 +201,13 @@ def main() -> None:
         measuring.traces_here(given.one / "traces.jsonl")
         return play(given.one, 0 if given.stand_in else PAUSE)
     out, about = measuring.result_file(given, "recording-again"), measuring.made_with(given) | {"command": measuring.command("measure_recording")}
-    home = measuring.REHEARSALS / "recording" if given.stand_in else Path(".cache/recording") / f"{about['commit']}-{about['rules']}"
+    home = measuring.REHEARSALS / "recording" if given.stand_in else Path(".cache/recording") / f"{measuring.code()}-{measuring.digest(RECORDING)[:8]}"
     if given.anew or given.stand_in:
         shutil.rmtree(home, ignore_errors=True)
     folders = [home / f"run-{n + 1}" for n in range(given.repeat)]
     todo = [f for f in folders if not (f / "ends.json").exists()]
     if len(todo) < len(folders):
-        print(f"{len(folders) - len(todo)} of {len(folders)} runs are there already, from this commit and with these rules.")
+        print(f"{len(folders) - len(todo)} of {len(folders)} runs are there already, made with this code and this recording.")
     measuring.announce(len(todo) * requests_of_the_recording(), f"{how_many(len(todo), 'run')} over {len(rounds())} versions of the pages")
     for folder in todo:
         folder.mkdir(parents=True, exist_ok=True)
@@ -223,7 +223,7 @@ def main() -> None:
     print(f"{found['corrected_in_every_run']} were corrected in every run, {found['with_the_same_figures']} of them with the same figures in the letter.")
     for person, some in found["ends"]["differ"].items():
         print(f"  {person}: {', '.join(some)}")
-    measuring.save(out, about | {"sentence": in_one_sentence(found), "versions": [v for v, _, _ in rounds()], "compared": found, "recording": recorded, "runs": runs})
+    measuring.save(out, about | {"recording_file": measuring.digest(RECORDING), "sentence": in_one_sentence(found), "versions": [v for v, _, _ in rounds()], "compared": found, "recording": recorded, "runs": runs})
 
 
 if __name__ == "__main__":

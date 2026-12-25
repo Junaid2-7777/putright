@@ -5,20 +5,25 @@
   --out FILE    instead of a new file with today's date in evidence/
 """
 import argparse
+import asyncio
 import contextlib
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import time
 from collections import Counter
+from collections.abc import Awaitable, Callable
+from functools import cache
 from pathlib import Path
 from statistics import mean
 
+from pydantic_ai.exceptions import UnexpectedModelBehavior
 from result_file import new_file
 
-from putright import settings
+from putright import cloud, settings
 from putright.pace import PACER
 from putright.version import commit, rules
 
@@ -26,16 +31,33 @@ ROOT = Path(__file__).resolve().parents[1]
 REHEARSALS = Path(".cache/stand-in")
 SLOWEST = 12  # requests a minute. The provider let between 12 and 23 through on 24 December 2026. The pacer never sends more than its own limit
 EACH = {"reading": 1.6, "repair": 5.7, "question": 3}  # requests for one past answer that is read, one that is put right and one new question, counted in the traces of the recording
+PAUSES, IN_A_ROW = (30, 120, 300), 6  # seconds until those without a reply are asked again. So many without one in a row mean that the provider is down
 NO_KEY = "This asks a model, and no key is set. Put ADAPTION_API_KEY into .env (see .env.example) and start it again, or add --stand-in to rehearse it without one. Nothing was asked and nothing was written."
 
 
-def parser(about: str, repeat: int = 1) -> argparse.ArgumentParser:
-    """The command line of a measuring script. about: its docstring, which --help shows as it is."""
+def parser(about: str, repeat: int = 1, gaps: bool = False) -> argparse.ArgumentParser:
+    """The command line of a measuring script. about: its docstring, which --help shows as it is. gaps: it calls leave_open() when it is through."""
     found = argparse.ArgumentParser(description=about, formatter_class=argparse.RawDescriptionHelpFormatter)
     found.add_argument("--repeat", type=_count, default=repeat, metavar="N", help=f"how often to do all of it (default {repeat}). Each run is reported by itself")
     found.add_argument("--stand-in", action="store_true", help="rehearse it without a key. This measures nothing")
     found.add_argument("--out", default="", metavar="FILE", help="where the result goes, instead of a new file in evidence/")
+    if gaps:
+        found.add_argument("--with-gaps", action="store_true", help="write the result although some cases never got a reply. They are counted apart")
     return found
+
+
+def leave_open(gaps: dict[str, int], given: argparse.Namespace) -> None:
+    """Ends the program if cases have no reply. Nobody knows what would have become of them, and the first result of a measurement is the one that counts. gaps: {what: how many}"""
+    if (gaps := {what: n for what, n in gaps.items() if n}) and not given.with_gaps:
+        sys.exit(f"\nNo result was written. Without a reply, also after they were asked again: {', '.join(f'{n} in {what}' for what, n in gaps.items())}. What was said is kept, so start the same command again. "
+                 "If the same cases never get a reply, add --with-gaps: then they are counted apart.")  # fmt: skip
+
+
+def nobody_replied(why: str, reason: str, steps: list[dict]) -> bool:
+    """Is there no answer because a model said nothing, or nothing that can be read? An answer that the gate has refused is another matter: that one was stopped.
+    why, reason and steps as facts.state() and facts.correct() give them."""
+    refused = any(s["step"] in ("proof", "by rule") and not s["ok"] for s in steps)
+    return why in ("no model", "unchecked") or why == "stopped" and UnexpectedModelBehavior.__name__ in reason and not refused
 
 
 def _count(word: str) -> int:
@@ -94,6 +116,19 @@ def changed_code() -> list[str] | None:
     return None if found is None else [line[2:].strip() for line in found.splitlines()]
 
 
+@cache
+def code() -> str:
+    """Eight letters that change with every change of the program or of its models, and not with a commit that only adds a result or mends a page of the site."""
+    found = hashlib.sha256(json.dumps([settings.MODEL, settings.REVIEWER]).encode())
+    for file in sorted((ROOT / "src" / "putright").glob("*.py")):
+        found.update(file.name.encode() + file.read_bytes().replace(b"\r\n", b"\n"))
+    return found.hexdigest()[:8]
+
+
+def digest(file: Path) -> str:
+    return hashlib.sha256(file.read_bytes()).hexdigest()
+
+
 def made_with(given: argparse.Namespace | None = None) -> dict:
     """The day, the hour and the version behind a result, for its first lines."""
     about = {"date": time.strftime("%Y-%m-%d"), "time": time.strftime("%H:%M %z"), "commit": (_git("rev-parse", "HEAD") or commit())[:12] or None, "changed_files": changed_code(), "rules": rules(),
@@ -114,10 +149,29 @@ def command(name: str) -> str:
     return " ".join(["uv run python", f"scripts/{name}.py", *words])
 
 
-def save(file: Path, result: dict | list) -> None:
+A_PATH = re.compile(r"""(?<![A-Za-z])[A-Za-z]:[\\/][^\s"'<>|]*|(?<![\w./])/(?:home|Users)/[^\s"'<>|]*""")
+
+
+def without_paths(found: object) -> object:
+    """A result is published. The text of an error may name a folder of this computer."""
+    if isinstance(found, dict):
+        return {k: without_paths(v) for k, v in found.items()}
+    if isinstance(found, list | tuple):
+        return [without_paths(v) for v in found]
+    return A_PATH.sub("(a path on this computer)", found) if isinstance(found, str) else found
+
+
+def save(file: Path, result: dict | list, grown: bool = False) -> None:
+    """grown: this run has begun the file itself, and now there is more to put into it."""
     file.parent.mkdir(parents=True, exist_ok=True)
-    with file.open("x", encoding="utf-8", newline="\n") as new:  # "x" refuses a file that appeared in the meantime
-        new.write(json.dumps(result, indent=1, ensure_ascii=False) + "\n")
+    whole = json.dumps(without_paths(result), indent=1, ensure_ascii=False) + "\n"
+    if grown:
+        beside = file.with_suffix(".new")
+        beside.write_text(whole, encoding="utf-8", newline="\n")
+        beside.replace(file)  # so that a stop in this moment leaves the old one or the new one, and never half of it
+    else:
+        with file.open("x", encoding="utf-8", newline="\n") as new:  # "x" refuses a file that appeared in the meantime
+            new.write(whole)
     print(f"\nWritten to {file.as_posix()}.")
 
 
@@ -144,9 +198,9 @@ def the_same(ends: list[dict[str, str]]) -> dict:
 class Kept:
     """What a model has said already, one line for each question, so that a run that was stopped goes on where it was. The key is made from all that the reply depends on."""
 
-    def __init__(self, name: str, given: argparse.Namespace | None = None):
+    def __init__(self, name: str, given: argparse.Namespace | None = None, folder: Path | None = None):
         rehearsal = bool(given and given.stand_in)
-        self.file = (REHEARSALS if rehearsal else Path(".cache")) / f"{name}.jsonl"
+        self.file = (folder or (REHEARSALS if rehearsal else Path(".cache"))) / f"{name}.jsonl"
         self.file.parent.mkdir(parents=True, exist_ok=True)
         if rehearsal:  # each rehearsal plays everything again
             self.file.unlink(missing_ok=True)
@@ -158,13 +212,62 @@ class Kept:
 
     @staticmethod
     def key(*parts: object) -> str:
-        return hashlib.sha256(json.dumps([rules(), settings.MODEL, settings.REVIEWER, *parts], ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:24]
+        return hashlib.sha256(json.dumps([code(), *parts], ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:24]
 
     def put(self, key: str, got: object) -> object:
         self.found[key] = got
         with self.file.open("a", encoding="utf-8", newline="\n") as file:
             file.write(json.dumps({"of": key, "got": got}, ensure_ascii=False) + "\n")
         return got
+
+
+async def replies(jobs: dict[str, Callable[[], Awaitable[dict]]], kept: Kept, at_once: int) -> dict[str, dict]:
+    """{key: what was said}, for every job. What is kept already is not asked again, and each new reply is kept at once.
+
+    A result with "no_reply" in it says nothing about the case, only that the provider was down. So it is never kept. When the others are through, the cases without a reply are
+    asked again after a pause, and the pauses grow until one more brings nothing new. What has no reply then comes back with "no_reply", and the caller has to count it apart."""
+    tries, lost, pauses, began = Counter(), {}, iter(PAUSES), time.time()
+    said = lambda: sum(key in kept.found for key in jobs)  # noqa: E731
+
+    async def one(key: str, turn: asyncio.Semaphore, silent: Counter) -> None:
+        async with turn:
+            if silent["in a row"] >= IN_A_ROW:  # the provider is down, so the rest of this round would only knock at a closed door
+                return
+            tries[key] += 1
+            got = await jobs[key]()
+        if got.get("no_reply"):
+            lost[key] = got
+            silent["in a row"] += 1
+            return
+        kept.put(key, got)
+        silent["in a row"] = 0
+        if (done := said()) % 25 == 0:
+            print(f"{time.time() - began:6.0f} s  {done} of {len(jobs)} replies", flush=True)
+
+    while todo := sorted((key for key in jobs if key not in kept.found), key=lambda key: tries[key]):  # those that were left out in the last round go first
+        before, turn, silent = said(), asyncio.Semaphore(at_once), Counter()
+        await asyncio.gather(*(one(key, turn, silent) for key in todo))
+        if not (lacking := len(jobs) - said()):
+            break
+        if said() > before:
+            pauses = iter(PAUSES)
+        if (pause := next(pauses, None)) is None:
+            break
+        print(f"{lacking} of {len(jobs)} have no reply yet. They are asked again in {pause} seconds.", flush=True)
+        await asyncio.sleep(pause)
+    return {key: kept.found[key] if key in kept.found else {"no_reply": True} | lost.get(key, {}) for key in jobs}
+
+
+_told = {"at": 0.0}
+
+
+async def until_the_cloud_is_free() -> None:
+    """Waits while Future AGI takes no more evaluations, for as long as it asked for. Their free plan has a limit for each hour."""
+    if rest := cloud.resting():
+        if rest > 90 and time.time() - _told["at"] > 60:  # once, and not for each of the answers that wait
+            _told["at"] = time.time()
+            print(f"Future AGI allows no more for now. Waiting {rest / 60:.0f} minutes.", flush=True)
+        await asyncio.sleep(rest + 1)
 
 
 def traces_here(path: Path) -> None:

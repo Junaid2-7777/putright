@@ -14,6 +14,7 @@ from collections import Counter
 
 import httpx
 
+PLAYED = "Played."  # the reason of a played verdict
 LINE = re.compile(r"^\[(\d+)\] \([^)]*\) (.+)$", re.M)
 _seen: Counter = Counter()
 _number = itertools.count(1)
@@ -21,11 +22,15 @@ _number = itertools.count(1)
 
 def play() -> None:
     """Every request of this program to a model or to Future AGI's evaluations is answered here from now on."""
-    from putright import cloud, pace
+    from putright import cloud, evals, pace  # this reads .env, so the keys go after it
 
-    os.environ["ADAPTION_API_KEY"] = "played"
+    for name in ("FI_API_KEY", "FI_SECRET_KEY", "TRAJECTDB_URL"):
+        os.environ.pop(name, None)
+    os.environ["ADAPTION_API_KEY"], os.environ["FI_BASE_URL"] = "played", "http://127.0.0.1:9"  # nobody answers there, if something still asks the real way
     pace.PacedClient = Played
-    cloud.missing_keys, cloud.ask, cloud.resting = (lambda: []), verdict, (lambda: 0.0)
+    cloud.resting = lambda: 0.0
+    for place in (cloud, evals):  # evals.py has names of its own for the two
+        place.missing_keys, place.ask = (lambda: []), verdict
 
 
 class Played(httpx.AsyncClient):
@@ -39,7 +44,7 @@ def verdict(name: str, limit: float = 20, **given: str):
     from putright.cloud import Verdict
 
     passed = _chance("cloud", name, given["output"]) > 0.1
-    return Verdict(1.0 if passed else 0.0, "Played.", "Passed" if passed else "Failed")
+    return Verdict(1.0 if passed else 0.0, PLAYED, "Passed" if passed else "Failed")
 
 
 def _chance(*words: str) -> float:

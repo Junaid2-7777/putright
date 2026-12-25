@@ -8,12 +8,16 @@ service. The program itself keeps those decisions and picks the two closest ones
 
 What to look at is the first try: how often is the letter what the desk would have asked for, before anybody has said a word about it?
 Every case was written before its first run, by reading the pages. `right` has to stand in every answer, with or without a decision. `followed` is what the decision asks for.
-In the cases with `never` the decision holds a wrong figure, and that must not come into the answer: a decision says how to answer, and is no source for a fact."""
+In the cases with `never` the decision holds a wrong figure, and that must not come into the answer: a decision says how to answer, and is no source for a fact.
+
+A run that was stopped goes on where it was. A case that a model did not reply to is asked again. If it never gets a reply, that is no bad answer: with --with-gaps the case is left out of
+that run on both sides, without and with the decision, and the result says how many were."""
 import asyncio
 import json
 import re
 import time
 from datetime import date
+from functools import partial
 from pathlib import Path
 
 import measuring
@@ -98,12 +102,12 @@ def judged(case: dict, text: str) -> dict[str, bool | None]:
 # New questions
 
 
-async def ask(case: dict, with_it: bool, turns: asyncio.Semaphore) -> dict:
-    async with turns:
-        began = time.time()
-        said = await state(case["ask"], newest(case["pages"]), lessons=lessons.for_the_agent(lesson_for(case)) if with_it else ())
-        text = "" if isinstance(said.result, CannotSay) else said.result.answer
-        return {"ask": case["ask"], "lesson": case["said"] if with_it else None, "answer": text or None, "no_answer_because": said.result.reason if not text else None} | judged(case, text) | {"tokens": said.tokens, "seconds": round(time.time() - began, 1)}
+async def ask(case: dict, with_it: bool) -> dict:
+    began = time.time()
+    said = await state(case["ask"], newest(case["pages"]), lessons=lessons.for_the_agent(lesson_for(case)) if with_it else ())
+    text = "" if isinstance(said.result, CannotSay) else said.result.answer
+    found = {"ask": case["ask"], "lesson": case["said"] if with_it else None, "answer": text or None, "no_answer_because": said.result.reason if not text else None} | judged(case, text) | {"tokens": said.tokens, "seconds": round(time.time() - began, 1)}
+    return found | ({"no_reply": True} if not text and measuring.nobody_replied(said.why, said.result.reason, said.steps) else {})
 
 
 # Repairs
@@ -124,28 +128,27 @@ def broken_by(name: str, some: list[dict], decided: bool) -> tuple[Store, Releas
     return store, release
 
 
-async def repair(case: dict, answer: dict, store: Store, release: Release, turns: asyncio.Semaphore) -> dict:
-    async with turns:
-        detail = json.loads(store.one("select detail from results where answer=? order by id desc", answer["id"])["detail"])
-        given = [r["said"] for r in lessons.closest(store, answer["question"], answer["id"])]
-        row = await mend(store, answer, detail, release)
-        proof = row["proof"] if isinstance(row["proof"], dict) else json.loads(row["proof"])
-        text = answer_in(row["message"]).strip() if row["status"] == "repaired" and not proof.get("still_true") else ""
-        return {"ask": case["ask"], "lesson": case["said"] if case["said"] in given else None, "given": given, "end": "still true" if proof.get("still_true") else row["status"], "answer": text or None, "no_answer_because": row["reason"] or None} | judged(case, text) | {"tokens": proof.get("tokens"), "seconds": proof.get("seconds")}  # fmt: skip
+async def repair(case: dict, with_it: bool) -> dict:
+    """In a ledger of its own, which holds the other old answers of the service and the decisions about them. So a second try begins like the first."""
+    name, some = case["pages"], [c for c in REPAIRS if c["pages"] == case["pages"]]
+    store, release = await asyncio.to_thread(broken_by, name, some, with_it)
+    answer = store.one("select * from answers where id=?", f"{name}-{some.index(case)}")
+    detail = json.loads(store.one("select detail from results where answer=? order by id desc", answer["id"])["detail"])
+    given = [r["said"] for r in lessons.closest(store, answer["question"], answer["id"])]
+    row = await mend(store, answer, detail, release)
+    proof = row["proof"]
+    text = answer_in(row["message"]).strip() if row["status"] == "repaired" and not proof.get("still_true") else ""
+    found = {"ask": case["ask"], "lesson": case["said"] if case["said"] in given else None, "given": given, "end": "still true" if proof.get("still_true") else row["status"], "answer": text or None, "no_answer_because": row["reason"] or None} | judged(case, text) | {"tokens": proof.get("tokens"), "seconds": proof.get("seconds")}  # fmt: skip
+    return found | ({"no_reply": True} if row["status"] == "needs a person" and measuring.nobody_replied(proof.get("why", ""), row["reason"], row["steps"]) else {})
 
 
-async def repairs(with_it: bool, turns: asyncio.Semaphore) -> list[dict]:
-    """All of them, one ledger for each service."""
-    work = []
-    for name in CHANGES:
-        some = [c for c in REPAIRS if c["pages"] == name]
-        store, release = broken_by(name, some, with_it)
-        work += [repair(case, store.one("select * from answers where id=?", f"{name}-{n}"), store, release, turns) for n, case in enumerate(some)]
-    return await asyncio.gather(*work)
-
-
-async def questions(with_it: bool, turns: asyncio.Semaphore) -> list[dict]:
-    return await asyncio.gather(*(ask(case, with_it, turns) for case in QUESTIONS))
+async def runs_of(part: str, times: int, kept: measuring.Kept) -> list[dict[str, list[dict]]]:
+    """Every case, without and with the earlier decisions, so many times. What is kept already is not asked again."""
+    do, cases = PARTS[part][:2]
+    jobs = {(n, way, i): (kept.key("lessons", part, n, way, case), partial(do, case, way == "with")) for n in range(times) for way in ("without", "with") for i, case in enumerate(cases)}
+    said = await measuring.replies(dict(jobs.values()), kept, 4)
+    nothing = lambda case: {"ask": case["ask"], "answer": None, "tokens": None} | dict.fromkeys(("right", "followed", "never"))  # noqa: E731
+    return [{way: [nothing(case) | said[jobs[n, way, i][0]] for i, case in enumerate(cases)] for way in ("without", "with")} for n in range(times)]
 
 
 # What came out
@@ -160,13 +163,19 @@ def counted(rows: list[dict]) -> dict:
 
 
 def summed(runs: list[dict[str, list[dict]]]) -> dict:
-    """Without and with the decisions, each run by itself, and the cases in which they made a difference."""
-    out = {way: {"runs": [counted(run[way]) for run in runs]} for way in ("without", "with")}
+    """Without and with the decisions, each run by itself, and the cases in which they made a difference. Only pairs are compared: if one half has no reply, the other half does not count either."""
+    pairs = [{n: pair for n, pair in enumerate(zip(run["without"], run["with"], strict=True)) if not any(half.get("no_reply") for half in pair)} for run in runs]
+    out = {way: {"runs": [counted([pair[half] for pair in some.values()]) for some in pairs]} for half, way in enumerate(("without", "with"))}
     for way in out.values():
-        way["as_the_desk_wants_it"] = measuring.spread([r["as_the_desk_wants_it"]["yes"] for r in way["runs"]]) | {"of": way["runs"][0]["as_the_desk_wants_it"]["of"]}
-    times = lambda way, n: sum(bool(run[way][n]["right"] and run[way][n]["followed"]) for run in runs)  # noqa: E731
-    cases = [{"ask": r["ask"], "without": times("without", n), "with": times("with", n), "of": len(runs)} for n, r in enumerate(runs[0]["without"]) if r["followed"] is not None]
-    out["better_with"], out["worse_with"] = [c for c in cases if c["with"] > c["without"]], [c for c in cases if c["with"] < c["without"]]
+        of = [r["as_the_desk_wants_it"]["of"] for r in way["runs"]]
+        way["as_the_desk_wants_it"] = measuring.spread([r["as_the_desk_wants_it"]["yes"] for r in way["runs"]]) | {"of": of[0] if len(set(of)) == 1 else of}
+    wanted = lambda r: bool(r["right"] and r["followed"])  # noqa: E731
+    cases = {}
+    for n, (a, b) in (item for some in pairs for item in some.items() if item[1][0]["followed"] is not None):
+        case = cases.setdefault(n, {"ask": a["ask"], "without": 0, "with": 0, "of": 0})
+        case["without"], case["with"], case["of"] = case["without"] + wanted(a), case["with"] + wanted(b), case["of"] + 1
+    out["better_with"], out["worse_with"] = [c for c in cases.values() if c["with"] > c["without"]], [c for c in cases.values() if c["with"] < c["without"]]
+    out["pairs_left_out"] = [len(run["with"]) - len(some) for run, some in zip(runs, pairs, strict=True)]
     return out
 
 
@@ -176,30 +185,28 @@ def show(name: str, found: dict) -> None:
         for r in found[way]["runs"]:
             of = lambda key, r=r: f"{r[key]['yes']} of {r[key]['of']}"  # noqa: E731
             print(f"{way:11}{of('as_the_desk_wants_it'):>22}{of('right'):>12}{of('never'):>20}{r['no_answer']:>11}{r['tokens']:>10,}")
-    print(f"Better with an earlier decision: {len(found['better_with'])} cases. Worse: {len(found['worse_with'])}.")
+    print(f"Better with an earlier decision: {len(found['better_with'])} cases. Worse: {len(found['worse_with'])}." + (f" Left out for lack of a reply: {sum(found['pairs_left_out'])} pairs." if any(found["pairs_left_out"]) else ""))
 
 
-PARTS = {"repairs": (repairs, len(REPAIRS), EACH_REPAIR), "questions": (questions, len(QUESTIONS), EACH_QUESTION)}
+PARTS = {"repairs": (repair, REPAIRS, EACH_REPAIR), "questions": (ask, QUESTIONS, EACH_QUESTION)}
 
 
 async def main() -> None:
-    options = measuring.parser(__doc__, repeat=3)
+    options = measuring.parser(__doc__, repeat=3, gaps=True)
     options.add_argument("parts", nargs="*", metavar="PART", help=f"{' or '.join(PARTS)}. Without it, both")
     given = options.parse_args()
     if unknown := [p for p in given.parts if p not in PARTS]:
         options.error(f"There is no part {' or '.join(unknown)}. Choose from {', '.join(PARTS)}.")
     measuring.ready(given)
-    chosen, turns = given.parts or list(PARTS), asyncio.Semaphore(4)
+    chosen, kept = given.parts or list(PARTS), measuring.Kept("lessons", given)
     out, about = measuring.result_file(given, "lessons"), measuring.made_with(given) | {"command": measuring.command("measure_lessons")}
-    measuring.announce(sum(PARTS[p][1] * PARTS[p][2] for p in chosen) * 2 * given.repeat, f"{' and '.join(f'{PARTS[p][1]} {p}' for p in chosen)}, without and with earlier decisions, {measuring.times(given.repeat)}")
+    measuring.announce(sum(len(PARTS[p][1]) * PARTS[p][2] for p in chosen) * 2 * given.repeat, f"{' and '.join(f'{len(PARTS[p][1])} {p}' for p in chosen)}, without and with earlier decisions, {measuring.times(given.repeat)}")
     result, each = {}, {}
     for part in chosen:
-        runs = []
-        for n in range(given.repeat):
-            runs.append({"without": await PARTS[part][0](False, turns), "with": await PARTS[part][0](True, turns)})
-            print(f"{part}: run {n + 1} is done", flush=True)
-        result[part], each[part] = summed(runs), runs
+        each[part] = await runs_of(part, given.repeat, kept)
+        result[part] = summed(each[part])
         show(part, result[part])
+    measuring.leave_open({part: sum(result[part]["pairs_left_out"]) for part in chosen}, given)
     note = "Questions, old answers and decisions were made up by an AI agent from the stored pages, before the first run. No customer asked them."
     measuring.save(out, about | {"note": note, "times": given.repeat, "changes": {name: CHANGES[name] for name in CHANGES}, "result": result, "runs": each})
 

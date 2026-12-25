@@ -10,8 +10,9 @@ import pytest
 ROOT = Path(__file__).parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import measure_lessons as script  # noqa: E402
+import measuring  # noqa: E402
 
-from putright import lessons  # noqa: E402
+from putright import facts, lessons  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -60,6 +61,46 @@ def test_what_counts_as_the_first_try():
     assert found["with"]["as_the_desk_wants_it"]["runs"] == [1, 1] and found["with"]["runs"][1]["no_answer"] == 1
     assert found["without"]["runs"][0]["never"] == {"yes": 1, "of": 1}
     assert [c["with"] for c in found["better_with"]] == [2] and [c["with"] for c in found["worse_with"]] == [0]
+
+
+def test_a_pair_with_no_reply_on_one_side_is_no_lost_case():
+    """Before, an outage in the half with decisions made the decisions look harmful."""
+    row = lambda ask, good=True, **more: {"ask": ask, "right": good, "followed": good, "never": None, "answer": "x", "tokens": 10} | more  # noqa: E731
+    silent = {"right": None, "followed": None, "answer": None, "no_reply": True}
+    found = script.summed([{"without": [row("a"), row("b", False)], "with": [row("a", **silent), row("b")]}, {"without": [row("a"), row("b")], "with": [row("a"), row("b")]}])
+    assert found["pairs_left_out"] == [1, 0] and found["worse_with"] == [] and found["better_with"] == [{"ask": "b", "without": 1, "with": 2, "of": 2}]
+    assert [r["as_the_desk_wants_it"] for r in found["without"]["runs"]] == [{"yes": 0, "of": 1}, {"yes": 2, "of": 2}] and found["with"]["as_the_desk_wants_it"]["of"] == [1, 2]
+
+
+def test_a_model_that_was_away_gave_no_answer_and_no_bad_one(monkeypatch):
+    async def mended(*_, **__):
+        return {"status": "needs a person", "message": "", "reason": "The AI model could not be reached.", "steps": [], "proof": {"why": next(why)}}
+
+    async def said(*_, **__):
+        return facts.Said(facts.CannotSay(off_topic=False, reason="…"), [], None, [], 0.0, 0, why=next(why))
+
+    monkeypatch.setattr(script, "mend", mended)
+    monkeypatch.setattr(script, "state", said)
+    why = iter(("no model", "unchecked", "silent") * 2)
+    for do, case in ((script.repair, script.REPAIRS[0]), (script.ask, script.QUESTIONS[0])):
+        assert [asyncio.run(do(case, True)).get("no_reply", False) for _ in range(3)] == [True, True, False]
+
+
+def test_a_run_that_was_stopped_goes_on_where_it_was(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(measuring, "PAUSES", (0,))
+    asked, down = [], True
+
+    async def do(case, with_it):
+        asked.append((case["ask"], with_it))
+        return {"no_reply": True} if down and case["ask"] == "b" else {"ask": case["ask"], "right": True, "followed": with_it, "never": None, "answer": "x", "tokens": 1}
+
+    monkeypatch.setitem(script.PARTS, "questions", (do, [{"ask": "a"}, {"ask": "b"}], 1))
+    start = lambda: asyncio.run(script.runs_of("questions", 1, measuring.Kept("lessons")))  # noqa: E731
+    assert script.summed(start())["pairs_left_out"] == [1]
+    asked, down = [], False
+    found = script.summed(start())
+    assert sorted(asked) == [("b", False), ("b", True)] and found["pairs_left_out"] == [0] and len(found["better_with"]) == 2
 
 
 def test_the_new_questions_ask_for_what_the_pages_say():
