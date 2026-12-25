@@ -160,7 +160,7 @@ function openDay(id) {
 const numbers = (list, about) => { const dl = el('ul', 'numbers'); if (about) dl.append(el('li', '', about)); for (const [n, text] of list) if (n) { const li = el('li'); li.append(el('b', '', n.toLocaleString('en')), ' ' + text); dl.append(li) } return dl }
 function quoted(lines, links) {
   const box = el('div', links ? 'near' : 'pair')
-  for (const l of lines) { const q = el('blockquote'); const at = el('p', 'where'), url = links && data.addresses[l.page]; at.append(url ? link(l.page, url) : l.page, inTable(l.text) ? ', from a table' : ''); q.append(el('p', '', `“${l.text}”`), at); box.append(q) }
+  for (const l of lines) { const q = el('blockquote'); const at = el('p', 'where'), url = links && data.addresses[l.page]; at.append(url ? link(l.page, url) : l.page); const p = el('p'); if (inTable(l)) p.append(el('span', 'where', 'From a table on the page: ')); p.append(`“${l.text}”`); q.append(p, at); box.append(q) }
   return box
 }
 function toldDay({d, here}) {
@@ -473,13 +473,12 @@ function back() {
 const galley = (text, margin) => { const row = el('div', margin.length ? 'galley' : 'galley alone'), a = el('div'), b = el('div'); a.append(...text); b.append(...margin); row.append(a, b); return row }
 const stage = (r, waits) => waits ? r.blocked ? 'Not approved' : 'Not approved yet' : r.approval === 'approved' ? 'Approved' : 'Declined'
 const label = r => ({'Taken back': 'Take-back', 'Still true': 'Still true'})[did(r)] || 'Correction'
-const CLOSING = /^(?:A program compared every |Only this part of the answer was checked: |A person approved this message\.|A person wrote this answer|Before a person changed the wording of this message, )/
 /* The letter as the person gets it. The answer stands in sight. What this program wrote around it is one click away, unless there is something in it that this program did not write. */
 function letter(r, was, family, waits, sent) {
   const box = slip(r.message, was, family, stage(r, waits), label(r), !sent), text = box.querySelector('.prose'), parts = text ? [...text.children] : [], at = parts.findIndex(p => /^(?:The page, as it stood on |You can look for yourself: )/.test(p.textContent))
   if (at < 1) return box
   const rest = parts.slice(at), own = p => p.tagName === 'BLOCKQUOTE' || p.tagName === 'DETAILS' || /^(?:The page, as it stood on |The page of .* said|Before that, it said|You can look for yourself: )/.test(p.textContent) || CLOSING.test(p.textContent)
-  const fine = rest.every((p, i) => own(p) || i === rest.length - 1 && CLOSING.test(rest[i - 1].textContent)), end = fold('rest', 'The letter goes on: the lines of the page, where to look, who read it')
+  const contact = contactAt(rest.map(p => p.textContent)), fine = rest.every((p, i) => own(p) || contact > 0 && i >= contact), end = fold('rest', 'The letter goes on: the lines of the page, where to look, who read it')
   end.open = !fine; end.append(...rest); text.append(end)
   return box
 }
@@ -669,9 +668,9 @@ function opinion(p) {
 }
 /* What no test can settle, right above the buttons */
 function careful({r, p, pages}) {
-  // The last three sentences of a letter are always this program's own: where to look, who has read it, and how to reach a person. The addresses in them are from service.json.
+  // The end of a letter is always this program's own: where to look, who has read it, how to reach a person, and the signature of the service. The addresses in them are from service.json.
   const parts = (r.message || '').split('\n\n'), end = parts.findLastIndex(x => CLOSING.test(x)), at = parts.findIndex((x, i) => x.startsWith('You can look for yourself: ') && (i === end - 1 || i === parts.length - 1))
-  const own = parts.filter((_, i) => i !== at && !(end > 0 && end === parts.length - 2 && i > end)).join('\n\n'), found = pages && own.match(/https?:\/\/\S+|www\.\S+/), out = []
+  const contact = contactAt(parts), own = parts.filter((_, i) => i !== at && !(contact > 0 && i >= contact)).join('\n\n'), found = pages && own.match(/https?:\/\/\S+|www\.\S+/), out = []
   const warn = (head, ...inside) => { const box = el('div', 'warning'); box.append(el('h3', '', head), ...inside); out.push(box) }
   if (found) warn('Check this link', el('p', '', `The letter holds this address. Open it before you approve: ${found[0]}`))
   if (p.dropped?.length) warn(`The agent dropped ${p.dropped.length === 1 ? 'this test after it' : 'these tests after they'} failed:`, codeBox(p.dropped.join('\n')))
@@ -774,6 +773,7 @@ function stopped({a}) {
 
 /* ---- Deciding ---- */
 /* The line that decides it. The program chose the lines that the letter quotes; of several, the one that shares most figures with the new answer. Of the lines that are gone, the shortest is easiest to read. */
+const FROM_TABLE = /^(?:From a table|[^:]*, from a table): /  // how a letter begins the quote of a row. The desk says it in its own words
 function deciding({r, p, taken, detail, a, byHand}) {
   if (!r || r.method === 'none' || !ready(r) && r.proof?.why === 'disputed') {
     const near = byHand && a.check_data?.against?.[0]
@@ -782,9 +782,12 @@ function deciding({r, p, taken, detail, a, byHand}) {
   const lost = taken || !ready(r), lines = lost ? detail.lines?.length ? detail.lines : p.was || [] : p.lines || [], letter = r.message || '', from = letter.indexOf('The page, as it stood on ')
   if (!lines.length) return null
   const has = new Set(figures(bare(lost ? a.body : letter)).map(f => f.number)), score = l => figures(l.text).filter(f => has.has(f.number)).length
-  const quotes = lost || from < 0 ? [] : letter.slice(from).split('\n').filter(l => l.startsWith('> ')).map(l => l.slice(2)).map(text => ({text, page: (lines.find(l => text.includes(l.text) || text.split('…').some(x => x.trim().length > 20 && l.text.includes(x.trim()))) || lines.find(l => text.startsWith(l.page)) || lines[0]).page}))
+  const quotes = lost || from < 0 ? [] : letter.slice(from).split('\n').filter(l => l.startsWith('> ')).map(l => l.slice(2)).map(quote => {
+    const text = quote.replace(FROM_TABLE, ''), l = lines.find(l => text.includes(l.text) || text.split('…').some(x => x.trim().length > 20 && l.text.includes(x.trim()))) || lines.find(l => quote.startsWith(l.page)) || lines[0]
+    return {text, page: l.page, row: l.row || text !== quote}
+  })
   const best = (quotes.length ? quotes : lines).reduce((x, y) => score(y) > score(x) || lost && score(y) === score(x) && y.text.length < x.text.length ? y : x)
-  return {about: lost ? 'This line is gone:' : 'The line that decides it:', page: best.page, text: withFigure(best.text, has)}
+  return {about: lost ? 'This line is gone:' : 'The line that decides it:', page: best.page, row: best.row, text: withFigure(best.text, has)}
 }
 /* A long line, from the sentence on that holds the figure. What was left out in front is shown as such. */
 function withFigure(text, has, most = 260) {
@@ -803,7 +806,7 @@ function settle(c) {
   if (active || !waits && !pending && !byHand && !objects && !owes) return null
   if (line) {
     const p = el('p', 'line'), url = data.addresses[line.page], code = codeLine(line.text)
-    p.append(`${line.about} `, ...(code ? [] : [inTable(line.text) ? 'from a table on the page, ' : '', el('b', '', line.text)])); if (url) p.append(' ', link('Open the page', url)); bar.append(p); if (code) bar.append(code)
+    p.append(`${line.about} `, ...(code ? [] : [inTable(line) ? 'from a table on the page, ' : '', el('b', '', line.text)])); if (url) p.append(' ', link('Open the page', url)); bar.append(p); if (code) bar.append(code)
   }
   if (data.looking_only) return line ? bar : null
   const row = el('div', 'actions acts'), room = el('div', 'room'), problem = alarm(), put = (...b) => row.append(...b)
@@ -1042,7 +1045,7 @@ function playBack(pressed, boxes, ask, x) {
 /* ---- What stands below the buttons ---- */
 function facts({a, r, p, fixed, taken, again, check, detail, pages, byHand}) {
   const list = el('dl', 'facts'), stood = a.check_data || {}, gone = detail.lines || [], out = [], shows = fixed && !again, always = check?.verdict === 'already broken'
-  const quote = lines => { const box = el('blockquote'); lines.filter((l, i) => lines.findIndex(o => o.text === l.text) === i).forEach(l => box.append(el('p', '', (inTable(l.text) ? 'From a table: ' : l.under && l.under !== l.page ? l.under + ': ' : '') + l.text)))
+  const quote = lines => { const box = el('blockquote'); lines.filter((l, i) => lines.findIndex(o => o.text === l.text) === i).forEach(l => box.append(el('p', '', (inTable(l) ? 'From a table on the page: ' : l.under && l.under !== l.page ? l.under + ': ' : '') + l.text)))
     const at = [...new Set(lines.map(l => data.addresses[l.page]).filter(Boolean))]; if (at.length) { const p = el('p', 'where', 'Look at the page today: '); at.forEach((url, i) => p.append(i ? ', ' : '', link(url.replace(/^https?:\/\//, '').replace(/\/$/, ''), url))); box.append(p) } return box }
   const open = a.repairs.find(x => x.method === 'none' && x.approval === 'waiting' && x.id !== r?.id)  // it comes back into the queue once this one is decided
   if (open) fact(list, 'Also waiting', open.reason)
@@ -1143,7 +1146,7 @@ function drawQuestion(q, of) {
     close.careful = true; close.onclick = work(close, boxes.problem, () => send('/api/close/' + q.id, {by: me()}), () => done('Closed. The customer reads that a person has seen it.'))
     if (jump && !data.recorded) {
       const p = el('p', 'line'), url = data.addresses[jump.line.page], right = button('The page is right')
-      p.append(`The page says now: ${inTable(jump.line.text) ? 'from a table, ' : ''}`, el('b', '', jump.line.text)); if (url) p.append(' ', link('Open the page', url))
+      p.append(`The page says now: ${inTable(jump.line) ? 'from a table, ' : ''}`, el('b', '', jump.line.text)); if (url) p.append(' ', link('Open the page', url))
       right.onclick = work(right, boxes.problem, () => send('/api/page-right/' + q.id, {by: me()}), reply => ({text: reply.asked > 1 ? `You said the page is right. The agent now answers the ${reply.asked} questions that waited for this.` : 'You said the page is right. The agent now answers the question.', gone: true}))
       boxes.row.append(right, close, opener('Answer it myself', boxes, () => [form, note], 'link', 'answer'))
       bar.append(p, boxes.row, el('p', 'note', 'If the page is right, the agent answers this question now, and later ones by the same line.'), boxes.room, boxes.problem); out.push(bar); return out

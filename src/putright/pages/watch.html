@@ -153,7 +153,7 @@ function oneDay(d) {
 function pair(question, lines) {
   const box = el('div', 'pair')
   if (lines.length < 2) return [el('p', 'counted', 'The pages do not agree with each other. Putright does not choose. A person gets the question.')]
-  box.append(...lines.slice(0, 2).map(l => { const one = el('div'); one.append(el('p', '', `The page “${l.page}” says${inTable(l.text) ? ' in a table' : ''}`), el('p', '', l.text)); return one }))
+  box.append(...lines.slice(0, 2).map(l => { const one = el('div'); one.append(el('p', '', `The page “${l.page}” says${inTable(l) ? ' in a table' : ''}`), el('p', '', l.text)); return one }))
   const head = el('p', 'asked', `“${question}”`); head.style.marginTop = '22px'
   const said = el('p'); said.append(el('span', 'query'), 'Putright does not choose between two lines of the same day. It shows both to a person and sends nothing.')
   return [head, box, said]
