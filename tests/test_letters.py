@@ -379,6 +379,17 @@ def test_a_cut_never_takes_a_condition_away():
     assert letters._tighter(line | {"text": many}, said)["text"] == many.replace("and our team in Berlin is proud of how quickly all of them run on the machines there,", "…").replace(" archived ones have none.", " …")
 
 
+@pytest.mark.parametrize(("starts", "gives"), [
+    ("Starting April 1, 2025, Team members get all their pulls for free.", "Pro accounts have 100 pulls per hour, and this has been so since we began."),
+    ("Starting April 1, 2025, Team members get all their pulls for free.", "Pro accounts still have 100 pulls per hour."),
+    ("Starting April 1, 2025, existing customers move to the new prices.", "Pro accounts have 100 pulls per hour."),
+])  # fmt: skip
+def test_a_day_is_not_pulled_in_front_of_a_figure_that_did_not_begin_then(starts, gives):
+    """ "Starting April 1, 2025, … Pro accounts still have 100 pulls per hour." reads as if the page said that they get them from April on."""
+    line = {"page": "", "under": "", "text": f"{starts} {gives}"}
+    assert letters._tighter(line, "From April 1, 2025, Pro accounts have 100 pulls per hour.")["text"] == line["text"]
+
+
 @pytest.mark.parametrize("limits", ["but customers who signed up before March keep the old quota of the plan they had at that time.", "and older accounts must ask our support team first."])
 def test_a_cut_keeps_what_the_page_says_for_other_customers(limits):
     """Whoever gets the letter may be one of them."""

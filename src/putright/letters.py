@@ -149,6 +149,7 @@ WHOSE = r"\b(?:requires?|required|must|subject to|exclud\w*|before|after)\b|\b(?
 LIMITS = re.compile(rf"{HEDGED.pattern}|{WHOSE}|\b(?:but|when|while|per|for|no|never|provided|as long as|up to|at most|at least)\b", re.I)  # a clause with one of these may limit the one beside it
 LEANS = re.compile(rf"{HEDGED.pattern}|{WHOSE}", re.I)  # and so may a sentence that begins with "It" or "This"
 OLD_TERMS = re.compile(r"\b(?:existing|earlier|older|legacy) (?:customers?|accounts?|users?|subscribers?)\b|\b(?:customers?|accounts?|users?|subscribers?) (?:\w+ ){0,4}before\b|\bkeeps? (?:the|their|your) (?:old|earlier|current|existing)\b", re.I)  # the reader may be one of them
+NOT_FROM_THAT_DAY = re.compile(r"\b(?:already|always|since|still|today|currently|unchanged|(?:remain|stay|continue)s?)\b", re.I)  # "Pro still has 100 pulls": right behind the day of another sentence that would read as if it began then
 NO_NAME_OF_ITS_OWN = _words("number total maximum limit rate allowed included")  # "Number of private repositories: Unlimited" is about private repositories
 DAY_FIRST = re.compile(rf"(?:Starting|Beginning|Effective|From|Since|As of|On|Until)(?: on)? (?:{DATE.pattern}),? ", re.I)
 
@@ -181,8 +182,8 @@ def _tighter(line: dict, answer: str) -> dict:
     cells, words, days = re.split(r"(?<=[.;…]) (?=[A-Z…])", line["text"]), _words(answer), set(dates(answer))
     for i, cell in enumerate(cells):
         begins = DAY_FIRST.match(cell)
-        if len(cells) > 1 and begins and set(dates(cell)) & days and not (_given(cell) - _given(begins[0])) & _given(answer) - {"unlimited"} and not HEDGED.search(cell[begins.end() :]):
-            if any(_given(answer) & _given(x) - set(dates(answer)) - {"unlimited"} for j, x in enumerate(cells) if j != i):  # another one gives the figure
+        if len(cells) > 1 and begins and set(dates(cell)) & days and not (_given(cell) - _given(begins[0])) & _given(answer) - {"unlimited"} and not LEANS.search(cell[begins.end() :]):
+            if any(_given(answer) & _given(x) - set(dates(answer)) - {"unlimited"} and not NOT_FROM_THAT_DAY.search(x) for j, x in enumerate(cells) if j != i):  # another one gives the figure
                 cells[i] = f"{begins[0].strip()} …"
         elif len(cell.split()) > MOST_OF_A_LINE:
             clauses = re.split(r"(?<=[;,]) (?=(?:and|but|while|which|so|or) )|(?<=;) ", cell)
