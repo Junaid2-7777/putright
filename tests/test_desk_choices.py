@@ -1,6 +1,7 @@
 """What a person can decide on the desk beside yes and no: who hears about it, who is still owed an answer, whether the page is right, and that the letters of a file are sent. Pressed on the page itself, and what it sends goes to the program. No model and no network."""
 import json
 import shutil
+from datetime import date
 
 import pytest
 from test_desk_page import do, key, line, send
@@ -17,16 +18,19 @@ from test_handover import (  # noqa: F401
     quiet,
     rows,
 )
+from test_owed import taken  # noqa: F401
 from test_page_texts import all_replies, on_the_desk, read
 from test_what_goes_out import real, report  # noqa: F401
 from test_who_hears import OLD, choose, shown, undo
+
+from putright.facts import in_words
 
 pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js")
 
 
 def pressed(before, after, script, replies=None):
     """The desk shows `before`, and once something was sent it shows `after`: what the program really says then."""
-    then = f"const later = {json.dumps(after)}, real = fetch; let sent = false; fetch = async (url, options) => {{ const got = await real(url, options); sent ||= !!options; return sent && !options && url in later ? {{ok: true, json: async () => JSON.parse(JSON.stringify(later[url]))}} : got }}; {script}"
+    then = f"const later = {json.dumps(after)}, real = fetch, late = []; let sent = false; fetch = async (url, options) => {{ const got = await real(url, options); sent ||= !!options; if (sent && !options) late.push(url); return sent && !options && url in later ? {{ok: true, json: async () => JSON.parse(JSON.stringify(later[url]))}} : got }}; {script}"
     return read("desk.html", before | (replies or {}), do(then))
 
 
@@ -95,10 +99,65 @@ def test_of_several_people_the_card_goes_to_one_who_gets_the_letter(desk, real):
         report(client, given(10, first, days[first], open=False))  # this conversation was closed since
         before, repair = all_replies(client), shown(client)["id"]
         assert shown(client)["person"] == other
-        assert "By the rule 1 of 2 people gets a letter. Tell them anywayCorrect it without a letter" in line(on_the_desk(client, key(client, other))["panel"])
+        assert "By the rule 1 of 2 people gets a letter. Tell all 2 anywayCorrect it without a letter" in line(on_the_desk(client, key(client, other))["panel"])
         reply = choose(client, False, repair).json()
         assert shown(client)["person"] == first
         script = f"globalThis.sessionStorage = {{kept: '', getItem() {{ return this.kept }}, setItem(k, v) {{ this.kept = v }}}}; await pick('{key(client, other)}'); await press('Answer it myself'); type('Five a day.'); await press('Correct it without a letter'); return sessionStorage.kept"
         seen = pressed(before, all_replies(client), script, {f"/api/who/{repair}": reply})
         assert f"{first} asked" in seen["panel"] and "Approve quietly" in seen["panel"] and "A person chose to send no letter." in seen["panel"]
         assert json.loads(seen["value"]) == {f"{key(client, first)} answer": "Five a day."}, "what was typed goes along"
+
+
+# ---- Who is still owed an answer
+
+
+def test_whoever_was_told_that_there_is_no_better_answer_stands_on_a_list(taken):  # noqa: F811
+    client = taken()
+    told = client.get("/api/desk").json()["owed"][0]["told"]
+    seen = on_the_desk(client)
+    assert "Still owed 1" in line(seen["piles"]) and seen["headline"] == "Nothing waits for you" and seen["under"] == "1 person is still owed an answer."
+    assert "Still owed an answer. These people were told that we have no better one." in seen["list"] and f"Told on {in_words(date.fromisoformat(told))}" in seen["list"]
+    card = line(seen["panel"])
+    assert f"ann asked, and was answered on 6 January 2026. Sent. The person has not opened the page yet. Still owed an answer Told on {in_words(date.fromisoformat(told))} that we have no better answer. Closest on the pages: “Ask us how many exports your plan has.”" in card or "Still owed an answer Told on" in card
+    assert "Closest on the pages: “Ask us how many exports your plan has.” Prices" in card and card.index("Write the answer") < card.index("Mark as done")
+    assert "Still owed" not in on_the_desk(client, owed=[])["piles"] and "Still owed" not in on_the_desk(client, then="1", owed=None)["piles"], "an older program does not say"
+    guest = on_the_desk(client, looking_only=True)["panel"]
+    assert "Closest on the pages:" in guest and "Write the answer" not in guest and "Mark as done" not in guest
+
+
+def test_the_answer_is_written_on_that_card(taken):  # noqa: F811
+    client = taken(given(10), given(10, "bob"))
+    before, one = all_replies(client), client.get("/api/desk").json()["owed"][0]
+    assert one["people"] == 2 and "2 people wait for it." in on_the_desk(client)["panel"]
+    client_after = before["/api/desk"] | {"owed": []}
+    seen = pressed(before, {"/api/desk": client_after}, "await press('Write the answer'); type('The Free plan allows 7 exports per day.'); await submit()", {f"/api/write/{one['answer']}": {"ok": True, "repair": 9, "answers": 2, "action": "tell"}})
+    assert seen["sent"] == [[f"/api/write/{one['answer']}", {"text": "The Free plan allows 7 exports per day.", "anyway": False, "by": ""}]]
+    assert "Your answer is approved." in seen["said"] and "Undo" in seen["said"] and "Still owed" not in seen["piles"]
+    assert "Send my answer to 2 people" in on_the_desk(client, then=do("await press('Write the answer')"))["panel"]
+    (url, body), = seen["sent"]  # fmt: skip
+    assert client.post(url, json=body | {"anyway": True}).status_code == 200 and client.get("/api/desk").json()["owed"] == []
+
+
+def test_it_is_marked_as_done_and_there_is_a_way_back(taken):  # noqa: F811
+    client = taken()
+    before, one = all_replies(client), client.get("/api/desk").json()["owed"][0]
+    url = f"/api/owed/{one['repair']}/done"
+    client.post(url, json={"by": "Kim"}).raise_for_status()
+    after = all_replies(client)
+    seen = pressed(before, after, "$('by').value = 'Kim'; await press('Mark as done')", {url: {"ok": True, "done": True, "answers": 1}})
+    assert seen["sent"] == [[url, {"by": "Kim"}]] and "Marked as done. It is off the list. Undo" in line(seen["said"]) and "Still owed" not in seen["piles"]
+    assert "nobody waits for a better answer here." in seen["panel"], "the card says so for good"
+    seen = pressed(after, before, "await press('Done'); await press('Put it back on the list')", {url: {"ok": True, "done": False, "answers": 1}})
+    assert seen["sent"] == [[url, {"done": False, "by": ""}]] and "It is on the list again." in seen["said"] and "Mark as done" in seen["panel"]
+    assert send(client, seen)[0].status_code == 200 and len(client.get("/api/desk").json()["owed"]) == 1
+
+
+def test_one_owed_answer_after_the_other(taken):  # noqa: F811
+    client = taken(given(10), given(10, "bob", question="Exports a day, please?"))
+    client.post(f"/api/approve/{next(r['id'] for r in client.get('/api/desk').json()['repairs'] if r['approval'] == 'waiting')}", json={}).raise_for_status()
+    rows(client)
+    before = all_replies(client)
+    first, second = before["/api/desk"]["owed"]
+    client.post(f"/api/owed/{first['repair']}/done", json={}).raise_for_status()
+    seen = pressed(before, all_replies(client), "await press('Mark as done')", {f"/api/owed/{first['repair']}/done": {"ok": True, "done": True, "answers": 1}})
+    assert f"{second['person']} asked" in seen["panel"] and "Mark as done" in seen["panel"], "the next one opens"
