@@ -31,6 +31,9 @@ GLUED = {
     "a price and a number of users in boxes of their own": (plans("<h3>Basic</h3><p><span>$5</span><span>10</span><span>users</span></p>", "<h3>Pro</h3><p><span>$100</span><span>20×</span> more</p>"), set(), ("5.10", "$510", "100.20", "$10020")),
     "a footnote in a link": ("<table><tr><th>Plan</th><th>Price</th><th>Requests</th></tr><tr><td>Pro</td><td>$10<a class='fn' href='#n1'>1</a></td><td>1,000<span class='footnote'>2</span></td></tr></table>", {"Plan: Pro. Price: $10. Requests: 1,000."}, ()),
     "digits that turn like those of a clock": (plans("<h3>Basic</h3><p><span>$</span><span>1</span><span>9</span> a month</p>", "<h3>Pro</h3><p>$29 a month</p>"), {"Basic: $19 a month"}, ()),
+    "a number with spaces, with a currency behind it": ("<h2>Pro</h2><p>Pro costs 1 200 € per year.</p>", {"Pro: Pro costs 1,200 € per year."}, ()),
+    "a number with fixed and with narrow spaces": ("<h2>Pro</h2><p>Pro costs 12&nbsp;500,50&nbsp;€ for 10&#8239;500 requests.</p>", {"Pro: Pro costs 12,500.50 € for 10,500 requests."}, ()),
+    "two numbers beside each other": ("<h2>Pro</h2><p>In 2024 100 seats were free, and support answers on 0800 123 456.</p>", {"Pro: In 2024 100 seats were free, and support answers on 0800 123 456."}, ()),
 }
 
 BOTH = {  # prices for the month and for the year
@@ -76,7 +79,17 @@ HIDDEN = {
     "a plan about consent": ("<h1>Plans</h1><section class='consent'><h2>Consent</h2><p>Pro keeps the consent to cookies for 24 months.</p></section>", {"Plans / Consent: Pro keeps the consent to cookies for 24 months."}, ()),
 }
 
-PAGES = CROSSED | GLUED | BOTH | HIDDEN
+ROWS = {
+    "facts about one plan": ("<h2>Pro plan</h2><table><tr><td>Price</td><td>$10 per month</td></tr><tr><td>Seats</td><td>5</td></tr></table>", {"Pro plan: Price: $10 per month.", "Pro plan: Seats: 5."}, ()),
+    "the steps of a price": ("<h2>Usage</h2><table><tr><td>First 10,000 requests</td><td>Free</td></tr><tr><td>Next 90,000 requests</td><td>$0.50 per 1,000</td></tr></table>", {"Usage: First 10,000 requests: Free.", "Usage: Next 90,000 requests: $0.50 per 1,000."}, ()),
+    "names in a table of their own": ("<h2>Compare</h2><table><tr><td></td><td>Free</td><td>Pro</td></tr></table><table><tr><td>Seats</td><td>1</td><td>5</td></tr><tr><td>Storage</td><td>1 GB</td><td>50 GB</td></tr></table>", {"Compare: Seats. Free: 1. Pro: 5.", "Compare: Storage. Free: 1 GB. Pro: 50 GB."}, ()),
+    "names for the rows alone": ("<h2>Compare</h2><table><tr><td></td><td>Free</td><td>Pro</td></tr><tr><th scope='row'>Seats</th><td>1</td><td>5</td></tr></table>", {"Compare: Seats. Free: 1. Pro: 5."}, ()),
+    "a name in front of every row": ("<h2>Compare</h2><table><tr><th>Plan</th><td>Free</td><td>Pro</td></tr><tr><th>Seats</th><td>1</td><td>5</td></tr></table>", {"Compare: Plan: Seats. Free: 1. Pro: 5."}, ()),
+    "names as in every table": ("<h2>Compare</h2><table><tr><td>Plan</td><td>Price</td></tr><tr><td>Pro</td><td>$10</td></tr></table>", {"Compare: Plan: Pro. Price: $10."}, ()),
+    "numbers of seats as names": ("<h2>Prices</h2><table><tr><td>Plan</td><td>5 seats</td><td>10 seats</td></tr><tr><td>Pro</td><td>$50</td><td>$90</td></tr></table>", {"Prices: Plan: Pro. 5 seats: $50. 10 seats: $90."}, ()),
+}
+
+PAGES = CROSSED | GLUED | BOTH | HIDDEN | ROWS
 
 
 @pytest.mark.parametrize("kind", PAGES)

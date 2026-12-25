@@ -12,7 +12,20 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 
-from .amounts import ASKS, MONEY, NAME, SIGNS, amounts, are_cents, kind_of, lines, old_prices, tidy, worth
+from .amounts import (
+    ASKS,
+    CODES,
+    MONEY,
+    NAME,
+    SIGNS,
+    amounts,
+    are_cents,
+    kind_of,
+    lines,
+    old_prices,
+    tidy,
+    worth,
+)
 
 EMPTY = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
 BLOCKS = {"p", "div", "section", "ul", "ol", "li", "table", "tr", "td", "th", "thead", "tbody", "tfoot", "caption", "blockquote", "figure", "main", "article", "aside", "header", "footer", "details", "summary",
@@ -59,6 +72,9 @@ SIGN_IN = re.compile(r"(?i)(?:sign|log)[ -]?(?:in|up)\b|login\b|welcome back\b|(
 FORGOTTEN = re.compile(r"(?i)\bforgot(?:ten)? (?:your |my )?password|\b(?:sign|log) in (?:to your account )?to continue\b")
 AGREES = re.compile(r"(?i)\s*(?:accept|agree|i agree|allow|ok|okay|got it|reject|refuse|decline|manage|customi[sz]e)\b")
 NEEDS_SCRIPTS = re.compile(r"(?i)\b(?:enable|turn on|activate|need|needs|requires?|allow)\b.{0,30}\bjavascript|javascript.{0,30}\b(?:required|disabled|turned off|not enabled)\b")
+THIN = "\u00a0\u202f\u2009"  # spaces that hold a number together
+SPACED = re.compile(  # 1 200 €, as many pages in Europe write it. With a plain space it is one number only if a currency follows, or 000
+    rf"(?<![\d.,])(?<!\d )(?:([1-9]\d{{0,2}}(?:[{THIN}]\d{{3}})+|[1-9]\d{{0,2}}(?: \d{{3}})+(?=(?:,\d\d)?[ {THIN}]?(?:[{SIGNS[1:]}]|(?:{CODES}|z\u0142|kr)\b)))(?:,(\d\d)(?!\d))?|([1-9]\d{{0,2}}(?: \d{{3}})* 000))(?![\d]|[.,]\d)")  # fmt: skip
 DEEP = 40  # how far up a closing tag looks for its opening one
 
 
@@ -82,6 +98,11 @@ class Box:
         return box
 
 
+def one_number(text: str) -> str:
+    """10 000 is written as 10,000, and 1 200,50 as 1,200.50, before the spaces of a page are put in order. Else the reader would see 10 and 000."""
+    return SPACED.sub(lambda m: re.sub(r"\s", ",", m[1] or m[3]) + (f".{m[2]}" if m[2] else ""), text)
+
+
 class _Tags(HTMLParser):
     """The tags and texts of a page, one after the other."""
 
@@ -98,7 +119,7 @@ class _Tags(HTMLParser):
         self.events.append(("close", tag, None))
 
     def handle_data(self, data: str) -> None:
-        self.events.append(("text", data, None))
+        self.events.append(("text", one_number(data), None))
 
 
 class _Page:

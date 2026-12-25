@@ -21,6 +21,7 @@ from .amounts import (
     LIMIT,
     MONEY,
     NAME,
+    NUMBER,
     QUALIFIES,
     SIGNS,
     amounts,
@@ -414,6 +415,8 @@ class _Cutter:
     def row(self, table: dict) -> None:
         """The column names belong to every row: a new unit in the header changes what the row says."""
         cells = table["row"]
+        if table["names"] is None and len(cells) == 2 and cells[0] and re.fullmatch(rf"{NUMBER}|{MONEY.pattern}.*", cells[1]):  # Markdown knows no table without names, so some write the first value there
+            table["names"], table["under"] = ["", ""], self.under()
         if table["names"] is None:
             table["names"], table["under"] = self.names(cells), self.under()
             plans = {name.lower() for name in table["names"][1:] if name}
@@ -511,7 +514,7 @@ def _plain(text: str) -> str:
         before, after = m.string[max(0, m.start() - 1) : m.start()], m.string[m.end() : m.end() + 1]
         return "" if not before or not after else "; " if before not in ".,;:!?" and (BLOCK in m[0] or after.isdigit() or after in SIGNS and before.isdigit()) else " "
 
-    text = re.sub(rf" ?(?:[{BREAK}{BLOCK}] ?)+", between, re.sub(r"\s+", " ", text))
+    text = re.sub(rf" ?(?:[{BREAK}{BLOCK}] ?)+", between, re.sub(r"\s+", " ", webpage.one_number(text)))
     return re.sub(r" (?=[,.;:)](?: |$))|(?<=\() ", "", text).strip()
 
 
@@ -534,6 +537,7 @@ class _Html(HTMLParser):
         self.rows: list[list[tuple[str, int, int, bool]]] | None = None  # of the table being read: words, columns and rows covered, is it a name
         self.cell: tuple[int, int, bool] | None = None
         self.nested, self.names = 0, False  # tables inside a cell; inside <thead>
+        self.head: tuple[int, list] = (0, [])  # a table of one row, which may hold the names for the next table, and how much had been written then
 
     def flush(self) -> None:
         said, self.text = "".join(self.text), []
@@ -615,6 +619,7 @@ class _Html(HTMLParser):
     def handle_data(self, data: str) -> None:
         if self.depth and not self.skipped:
             if not self.code:
+                data = webpage.one_number(data)
                 special = r"[\\`*\[\]<>|~]|(?<![a-zA-Z0-9])_|_(?![a-zA-Z0-9])|&(?=#?\w+;)" if self.inside else r"[<>]|&(?=#?\w+;)" + (r"|(?<!\\)\|" if self.cell else "")
                 data = re.sub(special, r"\\\g<0>", data)
             self.text.append(data)
@@ -635,8 +640,15 @@ class _Html(HTMLParser):
         if tag == "table" and self.rows is not None:
             self.flush()
             indent = "  " * len(self.lists)
+            written, head = self.head
+            wide = lambda row: sum(cell[1] for cell in row)  # noqa: E731
+            if head and written == len(self.out) and self.rows and wide(head) == wide(self.rows[0]) and not all(cell[3] for cell in self.rows[0]):  # it stays in sight while one scrolls, so it is a table of its own
+                self.out.pop()
+                self.rows = [head, *self.rows]
+            alone = self.rows[0] if len(self.rows) == 1 and not any(_is_value(cell[0]) for cell in self.rows[0]) else []
             if rows := _grid(self.rows):
                 self.out.append("\n".join(f"{indent}| {' | '.join(row)} |" for row in rows))
+                self.head = len(self.out), [(words, wide, 1, True) for words, wide, _, _ in alone]
             self.rows = None
 
     def finish(self) -> None:
@@ -675,12 +687,30 @@ def _grid(rows: list[list[tuple[str, int, int, bool]]]) -> list[list[str]]:
         if named and grid[named][0][0] not in ("", grid[0][0][0]):  # a row that has a name of its own, such as "Price", is no second line of column names
             break
         named += 1
-    if not named and not any(name for line in grid for _, name in line):
-        named = 1  # nothing says which cells are names, so it is the first row
+    if not named and _begins_with_names(grid):
+        named = 1
     across = [line for line in grid[:named] if width > 1 and len(set(line)) == 1]  # one cell over all columns is a heading, not a name
     top = [line for line in grid[:named] if line not in across] or [[("", False)] * width]
     names = [" / ".join(dict.fromkeys(line[place][0] for line in top if line[place][0])) for place in range(width)]
     return [names, ["---"] * width, *([words for words, _ in line] for line in [*across, *grid[named:]])]
+
+
+def _is_value(cell: str) -> bool:
+    return bool(re.match(rf"(?i)(?:(?:up to|from|over|more than|at least|about|max\w*\.?) )?(?:[<>~+\u2264\u2265] ?)?(?:{NUMBER}|{MONEY.pattern})", cell)) and bool(amounts(cell))
+
+
+def _begins_with_names(grid: list[list[tuple[str, bool]]]) -> bool:
+    """Is the first row the names of the columns, although it is not marked as that? Not if values stand in it, as in "Price | $10 per month" or "First 10,000 requests | Free"."""
+    first, *rest = ([words for words, _ in line] for line in grid)
+    below = [cell for line in rest for cell in line[1:] if cell]
+    if any(map(_is_value, first[1:])):  # "5 seats | 10 seats" above a price in every cell are names all the same
+        return bool(below) and all(map(MONEY.search, below)) and not any(map(MONEY.search, first[1:]))
+    if amounts(first[0]) and any(amounts(line[0]) for line in rest):
+        return False
+    if not any(name for line in grid for _, name in line):
+        return True
+    # Only the first cell of each row is marked as a name. Then "Plan | Free | Pro" is known by what stands below it
+    return not first[0] or not grid[0][0][1] or len(first) > 2 and any(_is_value(cell) or webpage.SAYS_YES.fullmatch(cell) or webpage.SAYS_NO.fullmatch(cell) for cell in below)
 
 
 def markdown(html: str, piece: bool = False) -> str:
