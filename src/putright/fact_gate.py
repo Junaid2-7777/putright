@@ -122,7 +122,7 @@ class Names:
             return set()
         speaks = r"(?:plan|account|subscription|tier|user|customer)s?|costs?|ha[sd]|have|is|are|was|were|gets?|includes?|allows?|gives?|comes|offers?|lets|can|cannot|will|may|must|does|do|starts?|needs?|requires?|supports?|pays?|adds?|and|or"
         plans = "|".join(map(re.escape, sorted(self.plans, key=len, reverse=True)))
-        return {m[1] for m in re.finditer(rf"(?:^|(?<=[.!?:;] )|(?<=\n))(?:[-*] |Yes, |No, )?{self.branded}({plans})(?=:|,| (?:{speaks})\b)", text)}
+        return {self.short[m[1]] for m in re.finditer(rf"(?:^|(?<=[.!?:;] )|(?<=\n))(?:[-*] |Yes, |No, )?{self.branded}({plans})(?=:|,| (?:{speaks})\b)", text)}
 
     def spelled(self, m: re.Match) -> str:
         """The plan as its pages spell it: "docker pro" is Docker Pro, and "ai pro" is AI Pro."""
@@ -130,9 +130,14 @@ class Names:
         return m[0][: -len(plan)].title() + plan
 
     @cached_property
+    def short(self) -> dict[str, str]:
+        """The shortest name of each plan: "Workers Free", "Free Plan" and "Workers Free Plan" are all Free."""
+        return {plan: min((x for x in self.plans if x == plan or re.fullmatch(self.branded + re.escape(x) + "(?: [Pp]lan)?", plan)), key=len, default=plan) for plan in (*self.plans, *self.paid)}
+
+    @cached_property
     def who(self) -> list:
         """Whom a text is about, by the names on the pages."""
-        short = {plan: next((x for x in self.plans if x != plan and re.fullmatch(self.branded + re.escape(x) + "(?: [Pp]lan)?", plan)), plan) for plan in (*self.plans, *self.paid)}  # "Workers Free" and "Free Plan" are Free
+        short = self.short
         every, paid = frozenset(short[x] for x in self.plans), frozenset(short[x] for x in self.paid)
         found = [*((rf"(?<!\w){re.escape(plan)}(?!\w)", frozenset({plan})) for plan in sorted(every)), (r"(?i)\bunauthenticated\b", frozenset({"unauthenticated"}))]
         if every:
@@ -1050,13 +1055,31 @@ def bears(said: str, lines: list[str], question: str = "", names: Names | None =
             return False
         if any(_apart(clause, [c for c, spoken in amounts if spoken == clause and c.unit and not _theirs(c, asked)], here, lines) for clause in dict.fromkeys(c for _, c in amounts)):
             return False
-        together = stems(" ".join(re.findall(r"\bacross (?:all|every|your)\b([^.,;]{0,40})", given, re.I)))
-        if any(stems(" ".join(each)) & together for each in shares(text)):
-            return False  # "2 projects per organization", where the page says "across all organizations"
+        if _over_all(text, here):
+            return False
         alike = len(stems(nameless(text)) & stems(given))  # an amount with its unit says more than a word
         return all(dated(" ".join(filter(None, day)), given) for day in dates(said)) and alike > (0 if any(claim.unit for claim, _ in amounts) else 1)
     finally:
         NAMES.reset(token)
+
+
+_ACROSS = re.compile(r"\bacross (?P<how>all|every|your|the)(?: of)?(?: (?:the|your|their|these))? (?P<things>(?:(?!(?:in|of|on|for|from|with|within|under|at|and|or|per|that|which|where|you|we|they|is|are)\b)[\w-]+ ?){1,4})", re.I)
+
+
+def _over_all(said: str, here: list[Cell]) -> bool:
+    """"2 projects per organization" beside "two projects, counted across all organizations": for somebody with three of them it would be six.
+    "Across all projects in an organization" and "across your organization" say what holds for one of them, and so does a sentence with "per organization" about the same thing."""
+    each = stems(" ".join(m[1] for m in re.finditer(r"\b(?:per|each|every)[ -]((?:\w+ ?){1,3})", RATE.sub(" ", said), re.I)))
+    for cell in here if each else ():
+        for m in _ACROSS.finditer(cell.text):
+            words = m["things"].split()
+            thing = next((w for w in reversed(words) if w.lower().endswith("s")), words[-1] if m["how"].lower() in ("all", "every") else "")
+            if not (one := stems(thing) & each):
+                continue
+            about = stems(nameless(said)) - one
+            if about & stems(cell.whole) and not any(about & stems(c.text) and one & stems(" ".join(w for some in shares(c.text) for w in some)) for c in here):
+                return True
+    return False
 
 
 def _asked(question: str) -> list[Claim]:

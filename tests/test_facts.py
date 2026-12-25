@@ -1056,3 +1056,25 @@ def test_a_plan_is_the_same_with_and_without_the_word_plan(said, holds):
 def test_a_limit_across_all_of_them_is_no_limit_for_each(line, holds):
     """Two projects per organization would be six for somebody with three of them."""
     assert facts.bears("The Free plan allows 2 projects per organization.", [line], "", HOST) is holds
+
+
+@pytest.mark.parametrize(("said", "lines", "holds"), [
+    ("The Free plan allows 2 projects per organization.", ["Free Plan: 2 projects per organization.", "Usage is summed up across all organizations."], True),
+    ("You get 2 projects per organization.", ["Limits: You can have 2 projects per organization. Bills are sent across all organizations at once."], True),
+    ("The quota is 500 MB per organization.", ["The quota is 500 MB, summed up across all projects in an organization."], True),
+    ("The quota is 500 MB per organization.", ["The quota of 500 MB is shared across your organization."], True),
+    ("You have 100 GB of traffic per project.", ["Each project has 100 GB of traffic, counted across all regions of the project."], True),
+    ("The Free plan allows 2 projects per organization.", ["Free Plan: You get two free projects across your organizations."], False),
+    ("Every organization on Free gets 2 projects.", ["Free Plan: You get two free projects across all organizations."], False)])  # fmt: skip
+def test_only_what_is_counted_across_all_of_them_speaks_against_a_limit_for_each(said, lines, holds):
+    """The words "across all" stand in many lines that say the very same, or that speak of something else."""
+    assert facts.bears(said, lines, "", HOST) is holds
+
+
+def test_a_plan_with_the_word_plan_is_among_all_plans():
+    """"All plans" named the plan Pro, and the gate then refused a true answer that began with "Pro Plan"."""
+    for said in ("Pro Plan includes 10 GB of storage.", "Free Plan users get 10 GB of storage."):
+        assert not facts.loose(said, ["All plans include 10 GB of storage."], "", HOST), said
+    whole = Names(brand=("Acme",), plans=("Acme Pro Plan", "Pro Plan", "Pro", "Free"), paid=("Acme Pro Plan", "Pro Plan", "Pro"), free="Free")
+    assert facts.bears("Pro has 400s.", ["Limits: Acme Pro Plan: 400s"], "", whole) and facts.bears("Acme Pro Plan has 400s.", ["Limits: Pro: 400s"], "", whole)
+    assert not facts.bears("Free has 400s.", ["Limits: Acme Pro Plan: 400s, Free: 100s"], "", whole)
