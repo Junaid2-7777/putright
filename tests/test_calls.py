@@ -195,7 +195,62 @@ class Strict(BaseModel, extra="forbid"):
 """
     labs[0].source, labs[1].source = source, source
     found = held(labs, "from lib.old import Text, Strict\nText(page_content='a')\nText(page_content='a', other=1)\nText('a')\nText(note='a')\nStrict(sizes=2)")
-    assert found.fit == 2 and found.never == ["`Text()` on line 4 takes its arguments only by name", "`Text()` on line 5 also needs `content`", "`Strict()` on line 6 does not take `sizes`"]
+    assert found.fit == 1 and found.unread == ("Text",) and found.never == ["`Text()` on line 4 takes its arguments only by name", "`Text()` on line 5 also needs `content`", "`Strict()` on line 6 does not take `sizes`"]
+
+
+LOST_OLD = """
+class Chat(BaseModel):
+    name: str = "x"
+    manager: object = None
+    def ask(self, text): return "hi"
+class Agent:
+    def __init__(self, tools, memory=None, steps=10): pass
+class Moved:
+    def __init__(self, memory=None): pass
+class Passed(Moved): pass
+class Open(BaseModel):
+    note: str = ""
+class Part(Agent): pass
+"""
+LOST_NEW = """
+class Chat(BaseModel):
+    name: str = "x"
+    more: dict = {}
+    @model_validator(mode="before")
+    @classmethod
+    def rest(cls, values): return {**{k: v for k, v in values.items() if k == "name"}, "more": {k: v for k, v in values.items() if k != "name"}}
+    def ask(self, text): return "hi"
+class Flow:
+    def __init__(self, timeout=None, **more): pass
+class Agent(Flow):
+    def __init__(self, tools, **kwargs):
+        used = {k: v for k, v in kwargs.items() if k in ("timeout",)}
+        super().__init__(**used)
+class Moved:
+    def __init__(self, **kwargs): self.kept = kwargs.pop("memory", None)
+class Passed:
+    def __init__(self, **kwargs): self.inner = dict(**kwargs)
+class Open(BaseModel, extra="allow"): pass
+class Part(Agent):
+    def __init__(self, tools, steps=3, **kwargs): super().__init__(tools, **kwargs)
+"""
+
+
+def test_an_argument_that_the_new_class_takes_and_does_not_know_is_no_fit(labs):
+    """LangChain 1.0.0 dropped callback_manager and ChatOpenAI still takes any keyword, so "4 calls fit" went out beside code that crashes. ReActAgent of LlamaIndex 0.13.0 lost its memory= in the same way."""
+    labs[0].source, labs[1].source = LOST_OLD, f"from pydantic import model_validator\n{LOST_NEW}"
+    found = held(labs, "from lib.old import Agent, Chat, Part\nllm = Chat(name='a', manager=1)\nllm.ask('hi')\nAgent([], memory=1, steps=5)\nAgent([], steps=5)\nPart([], steps=5)\nPart([], memory=1)")
+    assert found.broke == ["`Chat()` on line 2 does not take `manager`", "`Agent()` on line 4 does not take `memory`", "`Agent()` on line 5 does not take `steps`", "`Part()` on line 7 does not take `memory`"]
+    assert (found.never, found.unread, found.fit) == ([], (), 2)
+
+
+def test_an_argument_that_may_still_be_used_under_its_old_name_is_not_held_against_the_code(labs):
+    labs[0].source, labs[1].source = LOST_OLD, f"from pydantic import model_validator\n{LOST_NEW}"
+    found = held(labs, "from lib.old import Agent, Chat, Moved, Open, Passed\nMoved(memory=1)\nPassed(memory=1)\nOpen(note='a')\nChat(seed=1)\nAgent([], timeout=5)")
+    assert (found.broke, found.never) == ([], [])
+    assert found.fit == 2 and found.unread == ("Passed", "Open", "Chat"), "kwargs.pop('memory') still takes it, and nobody can tell of the others"
+
+
 
 
 def test_each_call_is_looked_up_once_and_a_lab_that_stops_holds_nothing_against_anybody(labs):
