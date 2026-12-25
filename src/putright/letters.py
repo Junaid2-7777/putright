@@ -91,9 +91,10 @@ def deciding(answer: str, lines: list[dict], question: str = "", pages: Pages | 
     if len(lines) < 2:
         return lines
     amounts, words = _figures(answer), _words(answer)
-    size, near = [len(excerpt(x, answer)["text"]) for x in lines], [-len(words & _words(f"{x['under']} {x['text']}")) for x in lines]
-    # Of two lines with the same figures the shorter one is easier to read. Without a figure in the answer, its words have to show which line it goes by.
-    best = sorted(range(len(lines)), key=lambda i: (-len(amounts & _figures(lines[i]["text"])), *((size[i], near[i]) if amounts else (near[i], size[i])), i))
+    short = [excerpt(x, answer) for x in lines]
+    size, near = [len(x["text"]) for x in short], [-len(words & _words(f"{x['under']} {x['text']}")) for x in short]
+    # Two lines may give the same figure for two things: the 429 of the pull limit and the 429 of the abuse limit. The words of the answer show which one it goes by, and then the shorter one is easier to read.
+    best = sorted(range(len(lines)), key=lambda i: (-len(amounts & _figures(lines[i]["text"])), near[i], size[i], i))
     for some in (x for many in range(1, most + 1) for x in combinations(best, many)):
         if _bare(answer, [lines[i] for i in some], question, pages):
             return [lines[i] for i in sorted(some)]

@@ -117,6 +117,14 @@ def test_the_letters_in_the_ledger_quote_their_proof():
     assert len(rows) > 10 and all(letters.quotes(message) and all(x.lower() in lines for x in letters.quotes(message)) for message, lines in rows)
 
 
+def test_the_line_with_the_words_of_the_answer_is_shown():
+    """Two lines give 429 for two limits. The letter quoted the shorter one, and that was about the other limit."""
+    lines = [{"page": "Fair use", "under": "Abuse limit", "text": "The abuse limit returns a simple 429 Too Many Requests response."},
+             {"page": "Pull limits", "under": "Limits", "text": "When you issue a pull and you are over the pull limit, Docker Hub returns a 429 response code with this body when the manifest is requested."}]  # fmt: skip
+    text = letters.told("When you are over the pull limit, Docker Hub returns a 429 response code.", lines, DAYS[1], pages=HERE)
+    assert "over the pull limit, Docker Hub returns a 429 response code with this body" in text and "abuse" not in text
+
+
 def test_a_letter_says_only_what_is_known():
     say = {shape: write() for shape, write in SHAPES.items()}
     assert "That is out of date, and I am sorry." in say["out of date"] and "The page no longer says that, and I am sorry." in say["silent page"] and "Another page may still give the figure." in say["silent page"]
