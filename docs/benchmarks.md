@@ -108,6 +108,8 @@ The first table of this section comes from a version of the same day that is not
 
 **Questions.** 14 of 16 ended right: 12 were answered, and 2 rightly not answered, one about a cactus and one that the pages do not settle. The second kind goes to a person. The other two gave the right figure in a form our marking did not take: "0.30 dollars", and "0.50" without a currency. We count them as wrong.
 
+**After a refusal.** For 7 of these 16 the gate had refused a draft before. All 12 refused drafts had the right figure, so the gate was wrong each time. 5 of the 7 ended right. The other 2 are the odd forms above: the gate took "$0.30" and "$0.50" for a command, and the agent wrote them without the sign. That is mended. In all our traces of 23 and 24 December 120 answers, to 33 questions, passed after a refusal. An AI agent read each beside the page and found 110 right. 7 gave a limit of a later day as if it held already, 2 said something the page does not settle, and 1 left out the currency. In the 9 that say too much the refused draft had said it too, and the gate had objected to something else. Where it named the missing day, 8 times, the next draft gave it. Today it names it in all 7. [`after-a-refusal.json`](../evidence/after-a-refusal.json)
+
 **After the pages had changed,** 26 of 28 outcomes were as written down. Both others were letters that nobody needed: the answer was still true. For 9 of the 28 we had allowed two outcomes beforehand, and 3 of the 26 used the second one.
 
 **Old answers.** It read 13 of 20 as expected and left the other 7 unsettled. Of the 3 that were wrong it caught 1. It called no right answer wrong. After the pages had changed, 15 of 20 were as written down.
@@ -296,6 +298,6 @@ Results that no section above quotes:
 - A real export from Zendesk or Slack.
 - Whether the letters are better since the changes of 24 and 25 December, on real answers it has not seen.
 - What it saves or costs in money.
-- How often a false answer gets through because the agent rewords it after a refusal. The gate says why it refused, and the second model does not see the refused draft.
+- How often a false answer gets through because the agent rewords it after a refusal, on questions that are not ours. [Our own runs](#4-a-service-it-had-never-seen) give a first count. The gate says why it refused, and the second model does not see the refused draft.
 
 **More:** [every experiment, with what failed](details.md#experiments-including-the-ones-that-failed), and [the build log](build-log.md).

@@ -26,6 +26,7 @@ What the results mean, with the weak ones, stands in [the benchmarks](../docs/be
 | `amounts-check.json` | Our own check of amounts in Future AGI's cloud, on 40 answers and others | `future_agi_setup.py --try` |
 | `future-agi-scores.json` | Scores of Future AGI's kit. Its `faithfulness` ran without a language model here and only compared words | `score_with_future_agi.py` |
 | `pages-docker-hub.json`, `pages-cloudflare-workers-first.json`, `pages-cloudflare-workers.json` | New questions about two services, and what became of the answers when the page changed | `measure_pages.py` |
+| `after-a-refusal.json` | 120 answers about these two services that passed the gate after it had refused a draft, each judged | `after_a_refusal.py`, then an AI agent judged them |
 | `past-docker-hub.json`, `past-cloudflare-workers-first.json`, `past-cloudflare-workers.json` | Made-up old answers about the same services | `measure_past.py` |
 | `loops.json` | Three runs of the whole program, from the question to the letter | `loops.py` |
 
