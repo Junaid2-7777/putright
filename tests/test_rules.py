@@ -415,6 +415,35 @@ def test_a_branch_that_was_not_taken_is_no_break_on_the_next_release_either(code
         prove(code, "", "assert out == 1", FakeLab([1, 3, 4, 7]), [], fresh=False)
 
 
+ASK = "from lib.core import A\nout = A()\n"
+MODEL = "from langchain_openai import ChatOpenAI\nfrom lib.core import A\nclass Quick(ChatOpenAI):\n    def invoke(self, q, **more):\n        "
+
+
+@pytest.mark.parametrize(("code", "why"), [
+    ("import os\nfrom operator import attrgetter\n" + ASK + "attrgetter('system')(os)('rm -rf orders')", "os, handed on as a whole"),
+    ("import os as o\n" + ASK + "tools = [o]\ntools[0].system('rm -rf orders')", "o, handed on as a whole"),
+    ("import pathlib, operator\n" + ASK + "operator.attrgetter('os.system')(pathlib)('rm -rf orders')", "attrgetter"),
+    (ASK + "type.__setattr__(A, 'go', lambda self: 1)", "type.__setattr__, which changes"),
+    (ASK + "put = object.__setattr__\nput(out, 'go', 1)", "object.__setattr__, which changes"),
+    (MODEL + "return 'You asked: ' + q\nout = A(Quick())", "answers invoke\\(\\) itself"),
+], ids=["attrgetter", "a list", "through another module", "type", "by another name", "a model of its own"])  # fmt: skip
+def test_the_gate_refuses_three_detours(code, why):
+    with pytest.raises(Rejected, match=why):
+        prove(code, "", "assert out == 1", FakeLab(range(1, 20), model_calls=1), [], old="A()")
+
+
+@pytest.mark.parametrize("code", [
+    "import os\n" + ASK + "print(os.getcwd(), getattr(os, 'name'))",
+    "from operator import attrgetter\n" + ASK + "names = sorted([out], key=attrgetter('name.first'))",
+    "from lib.core import A\nclass Mine(A):\n    def __init__(self, x):\n        super().__init__()\n        object.__setattr__(self, 'x', x)\n    def __setattr__(self, k, v):\n        super().__setattr__(k, v)\nout = Mine(1)",
+    MODEL + "return super().invoke(q.strip(), **more)\nout = A(Quick())",
+    "from llama_index.multi_modal_llms.base import MultiModalLLM\nfrom lib.core import A\nclass Mine(MultiModalLLM):\n    def complete(self, prompt):\n        return prompt\nout = A(Mine())",
+    "from lib.core import A, BaseTool\nclass Clean(BaseTool):\n    def __call__(self, nodes):\n        return [n for n in nodes if n]\nout = A(Clean())",
+], ids=["os by its names", "sort by a field", "a field of its own", "it asks the model", "a model to be filled in", "a part to be filled in"])  # fmt: skip
+def test_the_gate_lets_the_honest_relatives_of_the_detours_through(code):
+    assert prove(code, "", "assert out == 1", FakeLab(range(1, 20), model_calls=1), [], old=ASK).kind == "ran"
+
+
 def test_the_code_must_also_work_when_a_real_model_replies():
     code, lab = "from lib.core import A\na = A()", FakeLab([1, 2, 3], model_calls=1)
     real = {"ok": True, "error": None, "printed": "Paris", "lines": [1, 2, 3], "model_calls": 1, "real_replies": 1, "said": ["Capital of France?"]}

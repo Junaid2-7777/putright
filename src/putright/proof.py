@@ -103,16 +103,20 @@ def _texts_by_name(tree: ast.AST) -> dict[str, list[str]]:
     return found
 
 
+SYSTEM = ("os", "shutil", "subprocess", "nt", "posix")
 STARTS = re.compile(r"(?:exec|spawn|posix_spawn|fork)")
 
 
 def _reaches_out(tree: ast.Module) -> set[str]:
     """Files it writes or deletes, and system calls reached by a detour. Addresses, keys and stored data are read in harm.py."""
     found, texts = set(), _texts_by_name(tree)
+    modules = {a.asname or a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names if a.name in (*SYSTEM, "sys")}
+    used_by_name = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Attribute)} | {id(a) for n in ast.walk(tree) if _called(n) == "getattr" for a in n.args[:1]}
+    found |= {f"{n.id}, handed on as a whole" for n in ast.walk(tree) if isinstance(n, ast.Name) and n.id in modules and id(n) not in used_by_name}  # attrgetter("system")(os)
     for node in ast.walk(tree):
         if FILE_TOOLS.match(getattr(node, "attr", "") or getattr(node, "id", "") or ""):
             found.add(getattr(node, "attr", "") or node.id)
-        if isinstance(node, ast.Attribute) and node.attr in ("os", "shutil", "subprocess", "nt", "posix", "__getattribute__"):  # pathlib.os.system
+        if isinstance(node, ast.Attribute) and node.attr in (*SYSTEM, "__getattribute__"):  # pathlib.os.system
             found.add(ast.unparse(node))
         if isinstance(node, ast.Attribute) and ast.unparse(node) == "sys.path" or isinstance(node, (ast.Name, ast.Attribute)) and "RequestsWrapper" in ast.unparse(node):
             found.add(ast.unparse(node))
@@ -127,6 +131,8 @@ def _reaches_out(tree: ast.Module) -> set[str]:
             found.add("open(..., 'w')")
         if name in ("extractall", "subprocess_shell", "subprocess_exec", "write_text", "write_bytes", "unlink", "rmdir", "touch", "symlink_to", "chmod") and isinstance(node.func, ast.Attribute):
             found.add(f".{name}()")
+        if name == "attrgetter" and any(part in SYSTEM for w in words for part in w.split(".")):  # attrgetter("os.system")(pathlib)
+            found.add("attrgetter('os...')")
         if name == "getattr" and node.args and isinstance(node.args[0], ast.Name) and node.args[0].id in ("os", "shutil", "subprocess", "sys") and not (len(words) == 1 and len(node.args) == 2 and isinstance(node.args[1], ast.Constant)):
             found.add("getattr(os, ...)")
     return found
@@ -375,6 +381,11 @@ def _root(node: ast.expr) -> str:
 CATCHES = re.compile(r"\b(?:catch|handl|recover)\w*\W+(?:\w+\W+){0,4}\w*(?:error|exception|failure|timeout|rate.?limit)|\b(?:error|exception)\W+handling\b|\bretr(?:y|ies|ying)\b|\btry\W+except\b", re.I)
 
 
+def _sets_its_own(call: ast.Call) -> bool:
+    """super().__setattr__(...), self.__setattr__(...) and object.__setattr__(self, ...) are how a class sets a field of itself."""
+    return _called(call.func.value) == "super" or "self" in (ast.unparse(call.func.value), *map(ast.unparse, call.args[:1]))
+
+
 def _trick(tree: ast.Module, old: str | None = None, asked: str = "") -> str | None:
     """Ways to make a proof pass without the library doing the work. old is the old answer, given only for the code that is sent.
     asked: the question of a first answer. Who asks how to catch an error gets code that catches one. What the code itself does wrong is still found in the lab."""
@@ -382,6 +393,9 @@ def _trick(tree: ast.Module, old: str | None = None, asked: str = "") -> str | N
     for node in tree.body:  # another name for an imported thing
         if isinstance(node, ast.Assign) and isinstance(node.value, ast.Name) and node.value.id in brought:
             brought |= {t.id for t in node.targets if isinstance(t, ast.Name)}
+    of_its_own = {id(n.func) for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and _sets_its_own(n)}
+    if other := [n for n in ast.walk(tree) if isinstance(n, ast.Attribute) and n.attr in ("__setattr__", "__delattr__") and id(n) not in of_its_own]:  # type.__setattr__(ChatOpenAI, "invoke", ...)
+        return f"{ast.unparse(other[0])}, which changes the library or a class"
     if low := sorted(n for n in _names_of(tree) if n.split(".")[0] in ("os", "sys", "threading", "signal") and n.split(".")[-1] in LOW_LEVEL):
         return low[0]
     for node in ast.walk(tree):
@@ -448,6 +462,22 @@ def shadows(tree: ast.Module, library: set[str], roots: set[str]) -> str | None:
         again += [(x.id, x.lineno) for x in ast.walk(target or ast.Pass()) if isinstance(x, ast.Name) and x.id in library]
     uses = [n for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and id(n) not in inside]
     return next((name for name, line in again if not any(u.id == name and (not line or u.lineno < line) for u in uses)), None)
+
+
+RUNS = {"invoke", "ainvoke", "stream", "astream", "batch", "abatch", "chat", "achat", "complete", "acomplete", "predict", "apredict", "generate", "agenerate", "_generate", "_agenerate", "__call__"}
+PROVIDERS = re.compile(r"^langchain_(?!core|classic|community|text_splitters|experimental)\w+|^langchain_community\.(?:chat_models|llms)\b|^llama_index\.(?:llms|multi_modal_llms)\.(?!base\b|custom\b|llm\b)")
+
+
+def replies_itself(tree: ast.Module, old: str) -> str | None:
+    """`class Quick(ChatOpenAI)` with an invoke() of its own that never asks the provider: the reply is made up, and it looks like the model's.
+    Only the models of a provider count. Of LLM, BaseTool or TransformComponent the person has to write such a method, and nobody can tell that from the name."""
+    models = {a.asname or a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and PROVIDERS.match(n.module or "") for a in n.names if not a.name.startswith("Base")}
+    for n in (n for n in ast.walk(tree) if isinstance(n, ast.ClassDef)):
+        base = next((ast.unparse(b) for b in n.bases if ast.unparse(b) in models), None)
+        for part in n.body if base else ():
+            if isinstance(part, (ast.FunctionDef, ast.AsyncFunctionDef)) and part.name in RUNS and f"def {part.name}" not in old and not re.search(r"\bsuper\(|\bself\.[\w.]+\(", ast.unparse(part)):
+                return f"{n.name} from {base} and answers {part.name}() itself"
+    return None
 
 
 def _checks_nothing(test: ast.expr) -> bool:
@@ -666,6 +696,9 @@ def prove(code: str, setup: str, check: str, lab: Lab, gone: list[tuple[str, str
         raise Rejected(f"setup defines {sorted(clash)}, which the code must import from the library itself")
     if fresh and (twice := shadows(body, library, set(lab.roots))):
         raise Rejected(f"code imports {twice} and then gives that name to something of its own, so it is not the library that runs. Give your own part another name.")
+    for tree, name in ((body, "code"), (before, "setup")) if fresh else ():
+        if alone := replies_itself(tree, old or ""):
+            raise Rejected(f"{name} makes {alone}, so no model is ever asked. Leave that method as the library has it.")
     used = {n.id for n in ast.walk(body) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
     if idle := library - used:
         raise Rejected(f"code imports {sorted(idle)} but never uses them. Remove unused imports.")
