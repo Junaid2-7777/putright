@@ -19,9 +19,9 @@ from fastapi import Cookie, FastAPI, HTTPException, Request, Response
 from fastapi import Path as InPath
 from pydantic import BeforeValidator
 
-from . import levels
-from .decide import QUIET, TELL
-from .engine import decide_again, in_words
+from . import levels, who
+from .decide import QUIET, TELL, Decision
+from .engine import decide_again, in_words, who_hears
 from .libraries import LIBRARIES
 from .pages import addresses, day_of, time_of
 from .store import HELD_UP, NEVER_SENT, OVERTAKEN, STAYS, Store, overtaken, today
@@ -221,6 +221,7 @@ class Shared:
           or r.approval='waiting' and (r.status in ('repaired','taken back') or r.after_release=(select release from results t where t.answer=r.answer order by t.id desc limit 1))) order by a.source desc, r.id""", release := self.store.get("release"))  # fmt: skip
         return [r | {"blocked": self.too_late(r, release)} for r in found]
 
+          coalesce(json_extract(r.proof, '$.same_for_them'), '') as same_for_them, coalesce(json_extract(r.proof, '$.chosen.action'), '') as chosen, a.stays_on_old,
     def one_of_each(self, repairs: list[dict]) -> tuple[list[dict], dict[str, str]]:
         """Of a repair and its twins, one that somebody will hear about, with the number of answers and people it stands for and of letters that go out,
         what a person should look at first, and whether it can be approved together with others. Also, for every answer that is not shown, the one that speaks for it."""
@@ -231,7 +232,8 @@ class Shared:
             letters = {r["person"] for r in same if r["action"] == TELL} if shown["source"] != "history" else ()
             about = {"flags": list(dict.fromkeys(f for r in same for f in flags.get(r["id"], [])))}
             about["together"] = shown["approval"] == "waiting" and all(levels.level(r["status"], r["action"], bool(r["still_true"]), bool(about["flags"])) != levels.ALONE and not r["blocked"] for r in same)
-            out.append({k: v for k, v in shown.items() if k not in ("same_as", "alike")} | {"answers": len(same), "people": len({r["person"] for r in same}), "letters": len(letters)} | about)
+            about["may"] = [] if self.recorded else sorted(set().union(*(who.possible(r) for r in same)))
+            out.append({k: v for k, v in shown.items() if k not in ("same_as", "alike", "same_for_them", "stays_on_old")} | {"answers": len(same), "people": len({r["person"] for r in same}), "letters": len(letters)} | about)
             spoken_for |= {r["answer"]: shown["answer"] for r in same if r is not shown}
         return out, spoken_for
 
@@ -280,11 +282,35 @@ class Shared:
         """A bot or a file says that a conversation was closed, or is open again."""
         decide_again(self.store, answer_id, self.releases, lambda version: self.calendar("file", version, arriving=False), self.about.days)
 
+    def choose_who_hears(self, same: list[dict], action: str, by: str) -> list[str]:
+        """A person at the desk turns the rules round for a repair and its twins, or goes back to them. A letter to one of these people about another answer may depend on it, so that is asked about as well.
+        Returns the answers for which something is different now. A ValueError says why nobody can be told."""
+        def rules(r: dict, proof: dict) -> Decision:
+            answer, version = self.store.one("select * from answers where id=?", r["answer"]), r["after_release"]
+            return who_hears(self.store, answer, r | {"proof": proof}, version, self.releases[version], self.calendar(r["source"], version, arriving=False), bool(proof.get("lines_gone")), r["round"], self.about.days)
+
+        def turn(action: str) -> tuple[list[str], list[dict]]:
+            changed = who.choose(self.store, now_so := self.store.twins(same[0]["id"]), action, rules)
+            for r in now_so if changed else []:
+                if r["source"] == "file":
+                    self.who_hears_now(r["answer"])
+            return changed, self.store.twins(same[0]["id"])
+
+        changed, now_so = turn(action)
+        if action == TELL and not any(r["action"] == TELL for r in now_so):  # nothing changed for them, or a letter about another answer tells them the same
+            if changed:
+                turn("")
+            raise ValueError(now_so[0]["action_reason"])
+        if changed:
+            one = next((r for r in now_so if r["answer"] in changed and r["action"] == action), now_so[0])
+            self.store.event("chosen", who.logged(one["action_reason"], action, len(changed)), changed[0], by)
+        return changed
+
+        """What the last test of an answer found, on this release or on any."""
+        return json.loads(self.store.one("select detail from results where answer=? and (release=? or ?='') order by id desc", answer_id, release, release)["detail"])
     def who_hears_after_all(self, answer_id: str) -> None:
         """A decision was undone, and the card waits again. Since it was written the conversation may have been closed, or the letter has moved on to another answer to the same person."""
         if self.store.one("select 1 from answers where id=? and source='file'", answer_id):
             self.who_hears_now(answer_id)
 
     def last_detail(self, answer_id: str, release: str = "") -> dict:
-        """What the last test of an answer found, on this release or on any."""
-        return json.loads(self.store.one("select detail from results where answer=? and (release=? or ?='') order by id desc", answer_id, release, release)["detail"])

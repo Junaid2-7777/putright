@@ -16,6 +16,7 @@ from pydantic import BaseModel, BeforeValidator, Field
 
 from . import lessons, levels
 from .by_person import check, doubts, warning
+from .decide import QUIET, TELL
 from .edited import answer as answer_within
 from .edited import signed
 from .engine import Release, doubted_by_hand, in_words, read_by_hand, written_by_hand
@@ -84,6 +85,12 @@ class Written(Signed):
 
 
 class Shorter(BaseModel):
+class Hears(Signed):
+    """Do the people behind a card get a letter about it?"""
+
+    tell: bool
+
+
     accept: list[str] = Field(default_factory=list, max_length=50)  # pages that got much shorter, and a person says that is right
 
 
@@ -304,6 +311,21 @@ def routes(here: Shared) -> APIRouter:
         return {"approval": done["approval"], "answers": len(letters)}
 
     @api.post("/api/approve-quiet")
+    @api.post("/api/who/{repair_id}", dependencies=live)
+    def who(repair_id: Number, body: Hears) -> dict:
+        """Before the approval: tell them anyway, or correct it without a letter. It holds for the repair and its twins, and undo goes back to what the contact rules say."""
+        same = not_sent_back(repair_id)
+        if same[0]["approval"] != "waiting" or same[0]["status"] not in ("repaired", "taken back") or here.too_late(same[0]):
+            raise HTTPException(409, "This card is not waiting for a decision, so nobody can choose any more who hears of it.")
+        if same[0]["source"] == "history":
+            raise HTTPException(409, "These answers were given in public, long ago. Putright writes to nobody about them.")
+        try:
+            here.choose_who_hears(same, TELL if body.tell else QUIET, body.by)
+        except ValueError as why:
+            raise HTTPException(409, f"Nobody can be told about this one. {why}") from why
+        now_so = store.twins(repair_id)
+        return {"action": now_so[0]["action"], "action_reason": now_so[0]["action_reason"], "answers": len(now_so), "letters": len({r["person"] for r in now_so if r["action"] == TELL})}
+
     def approve_quiet(body: Together | None = None) -> dict:
         """Approve in one go the corrections that message nobody and have nothing a person should look at first. Everything else is decided one at a time.
         repairs: the cards that the person has seen. One that has come since waits for the next time."""
@@ -439,6 +461,8 @@ def routes(here: Shared) -> APIRouter:
             here.mind_who_stays(r["answer"])
         return {"approval": "waiting", "answers": n}
 
+        if same and same[0]["approval"] == "waiting" and (n := len(here.choose_who_hears(same, "", body.by if body else "")) if any("chosen" in json.loads(r["proof"]) for r in same) else 0):
+            return {"approval": "waiting", "answers": n}
     @api.post("/api/decline/{repair_id}", response_model=None)
     def decline(repair_id: Number, body: Declined | None = None) -> dict | JSONResponse:
         """reason: why, in a few words. The agent reads it before it answers something alike."""

@@ -3,11 +3,12 @@ import json
 from datetime import date, timedelta
 
 import pytest
-from test_handover import asked, desk, folder, given, quiet  # noqa: F401
+from test_handover import asked, desk, folder, given, load, more_versions, page, quiet, rows  # noqa: F401
 from test_outcome import N, fix
+from test_what_goes_out import cards, real, report, sent  # noqa: F401
 
-from putright import engine
-from putright.decide import LOWER, MONEY, QUIET, TELL, Days, decide
+from putright import engine, facts
+from putright.decide import LOWER, MONEY, QUIET, STILL_RIGHT, TELL, Days, decide
 from putright.fact_gate import weighs
 from putright.libraries import from_pages
 from putright.store import today
@@ -109,3 +110,160 @@ def test_a_wrong_setting_is_said_at_the_start(folder, wrong):  # noqa: F811
     service(folder, **wrong)
     with pytest.raises(ValueError, match="whole numbers of days"):
         from_pages(folder)
+
+
+# A person at the desk turns it round
+
+
+def shown(client):
+    return next(r for r in client.get("/api/desk").json()["repairs"] if r["approval"] == "waiting")
+
+
+def choose(client, tell, repair=1, **more):
+    return client.post(f"/api/who/{repair}", json={"tell": tell} | more)
+
+
+def undo(client, repair=1):
+    return client.post(f"/api/undo/{repair}", json={}).raise_for_status().json()
+
+
+OLD = DAYS_AGO(400)
+
+
+def test_tell_them_anyway(desk, real):  # noqa: F811
+    with desk(on="2026.6.1") as client:
+        report(client, given(10, "ann", OLD, open=False))
+        before = cards(client)[0]
+        assert (before["action"], shown(client)["may"], shown(client)["chosen"]) == (QUIET, ["tell"], "")
+        said = choose(client, True, by="Kim").raise_for_status().json()
+        assert (said["action"], said["letters"], shown(client)["may"], shown(client)["chosen"]) == (TELL, 1, ["quiet"], TELL)
+        assert said["action_reason"] == "A person at this desk chose to tell them. By the rules they would get no letter: Answered 400 days ago and closed. After 180 days nobody is told, also about a lower figure."
+        events = client.get("/api/desk").json()["events"]
+        assert (events[0]["kind"], events[0]["text"]) == ("chosen", said["action_reason"].replace("A person at this desk", "Kim"))
+        choose(client, True).raise_for_status()
+        assert len(client.get("/api/desk").json()["events"]) == len(events), "the same button pressed twice is one choice"
+        client.post("/api/approve/1", json={}).raise_for_status()
+        (letter,) = sent(client)
+        assert letter["message"].startswith("On ") and undo_is_over(client), "it was collected"
+
+
+def undo_is_over(client):
+    return client.post("/api/undo/1", json={}).status_code == 409
+
+
+def test_correct_it_without_a_letter(desk, real):  # noqa: F811
+    with desk(on="2026.6.1") as client:
+        report(client, given(10))
+        assert (shown(client)["action"], shown(client)["may"]) == (TELL, ["quiet"])
+        assert choose(client, False).raise_for_status().json()["letters"] == 0
+        client.post("/api/approve/1", json={}).raise_for_status()
+        (row,) = rows(client)
+        assert not row["send"] and row["new_answer"] == "The Free plan allows 5 exports per day.", "the bot learns it all the same"
+
+
+def test_undo_goes_back_one_step_at_a_time(desk, real):  # noqa: F811
+    """The approval first, then the choice."""
+    with desk(on="2026.6.1") as client:
+        report(client, given(10, "ann", OLD, open=False))
+        before = cards(client)[0]
+        choose(client, True).raise_for_status()
+        client.post("/api/approve/1", json={}).raise_for_status()
+        assert undo(client) == {"approval": "waiting", "answers": 1} and shown(client)["chosen"] == TELL and cards(client)[0]["action"] == TELL
+        assert undo(client) == {"approval": "waiting", "answers": 1}
+        after = cards(client)[0]
+        assert (after["action"], after["action_reason"], after["message"]) == (before["action"], before["action_reason"], before["message"]) and shown(client)["chosen"] == ""
+        assert "went back to what the contact rules say" in client.get("/api/desk").json()["events"][0]["text"]
+        assert undo_is_over(client)
+
+
+def test_a_choice_against_a_choice_leaves_the_rule(desk, real):  # noqa: F811
+    with desk(on="2026.6.1") as client:
+        report(client, given(10))
+        before = cards(client)[0]
+        choose(client, False).raise_for_status()
+        choose(client, True).raise_for_status()
+        assert cards(client)[0]["proof"] == before["proof"] and cards(client)[0]["action_reason"] == before["action_reason"]
+
+
+def test_a_change_that_a_model_calls_small_gets_a_real_letter(desk, real, monkeypatch):  # noqa: F811
+    """Until then its text was only for the bot: no day, no old answer and no word of regret."""
+
+    async def small(*_, **__):
+        return "Both allow some exports."
+
+    monkeypatch.setattr(facts, "nothing_changes", small)
+    with desk(on="2026.6.1") as client:
+        report(client, given(10), given(10, "bob", "2026-03-04"))
+        before = cards(client)
+        assert before[0]["action"] == QUIET and not before[0]["message"].startswith("On ")
+        assert choose(client, True).json()["letters"] == 2
+        for card in cards(client):
+            day = {"ann": "6 January 2026", "bob": "4 March 2026"}[card["person"]]
+            assert card["message"].startswith(f'On {day} I told you: "The Free plan allows 10 exports per day." That is out of date, and I am sorry.')
+        undo(client)
+        assert [c["message"] for c in cards(client)] == [c["message"] for c in before]
+        choose(client, True)
+        client.post("/api/approve/1", json={}).raise_for_status()
+        assert len(sent(client)) == 2
+
+
+@pytest.mark.parametrize("why", ["nothing changed", "they read it before"])
+def test_where_nothing_changed_there_is_nothing_to_tell(desk, real, monkeypatch, why):  # noqa: F811
+    write = engine.correct
+
+    async def correct(*given, **more):
+        row = await write(*given, **more)
+        row["proof"] |= {"same_for_them": STILL_RIGHT} if why == "they read it before" else {"still_true": True, "marks": {"supported": True, "answers_it": True, "problem": "Look."}}  # a remark, so it does not close itself
+        return row
+
+    monkeypatch.setattr(engine, "correct", correct)
+    with desk(on="2026.6.1") as client:
+        report(client, given(10))
+        assert shown(client)["may"] == [] and choose(client, True).status_code == 409 and "Nobody can be told" in choose(client, True).json()["detail"]
+        assert "chosen" not in cards(client)[0]["proof"]
+
+
+def test_a_choice_outlives_what_asks_the_rules_again(desk, folder, real):  # noqa: F811
+    with desk(on="2026.6.1") as client:
+        report(client, given(10, "ann", OLD, open=False))
+        choose(client, True).raise_for_status()
+        report(client, given(10, "ann", OLD, open=True))
+        assert cards(client)[0]["action"] == TELL and "still open" in cards(client)[0]["action_reason"], "the rules say the same now"
+        report(client, given(10, "ann", OLD, open=False))
+        assert cards(client)[0]["action"] == TELL and "chose to tell them" in cards(client)[0]["action_reason"]
+        client.post("/api/again/1", json={"note": "Say it in a kinder way."}).raise_for_status()
+        quiet(client)
+        assert cards(client)[0]["action"] == TELL and "chose to tell them" in cards(client)[0]["action_reason"]
+    with desk() as client:
+        quiet(client)
+        assert shown(client)["chosen"] == TELL
+
+
+def test_whoever_joins_the_card_goes_with_it_until_it_is_decided(desk, real):  # noqa: F811
+    with desk(on="2026.6.1") as client:
+        report(client, given(10, "ann", DAYS_AGO(300), open=False))
+        choose(client, True).raise_for_status()
+        report(client, given(10, "bob", DAYS_AGO(250), open=False))
+        assert [c["action"] for c in cards(client)] == [TELL, TELL]
+        client.post("/api/approve/1", json={}).raise_for_status()
+        report(client, given(10, "cat", DAYS_AGO(200), open=False))
+        assert [(c["person"], c["action"], c["approval"]) for c in cards(client)][-1] == ("cat", QUIET, "waiting"), "nobody has decided anything about cat"
+
+
+def test_nobody_gets_two_letters_because_of_a_choice(desk, real):  # noqa: F811
+    """Ann asked twice, in the same words. The newer answer is recent, and she hears of it in that letter."""
+    with desk(on="2026.6.1") as client:
+        report(client, given(10, "ann", OLD, open=False), given(10, "ann", DAYS_AGO(5)))
+        assert sorted(c["action"] for c in cards(client)) == [QUIET, TELL]
+        choose(client, True, cards(client)[0]["id"]).raise_for_status()
+        assert sorted(c["action"] for c in cards(client)) == [QUIET, TELL]
+        choose(client, False, cards(client)[0]["id"]).raise_for_status()
+        assert [c["action"] for c in cards(client)] == [QUIET, QUIET]
+
+
+def test_after_the_approval_it_is_too_late(desk, real):  # noqa: F811
+    with desk(on="2026.6.1") as client:
+        report(client, given(10))
+        client.post("/api/approve/1", json={}).raise_for_status()
+        assert choose(client, False).status_code == 409 and choose(client, True, 99).status_code == 404
+        assert len(sent(client)) == 1

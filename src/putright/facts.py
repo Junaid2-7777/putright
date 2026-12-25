@@ -766,13 +766,15 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
         row["proof"]["jump"] = leap  # the page may have a slip in it. The person at the desk is shown both figures
     row["proof"]["weighs"] = weighs(received or old, plain(gone), said.result.answer, now, [str(s) for s in every], answer["question"], after.names, [str(s) for s in before.statements()] if before else ())
     figures_stand = bool(gone) and not was_wrong and stands(old, now, said.result.answer, answer["question"], after.names) and not narrower(old, plain(gone), now, answer["question"], after.names)  # "$25 (was $20)" still holds the 20
+    letter = lambda: corrected(said, gone, on, published, was_wrong, bool(check.get("before_the_pages")), earlier, "" if received else part, figures_stand, received or old, after, answer["question"])  # noqa: E731
     if not said.result.still_true and not was_wrong:
         same = STILL_RIGHT if received and stands(received, now, said.result.answer, answer["question"], after.names) else ""  # corrected twice, and back where it was
         if same := same or await nothing_changes(answer["question"], received or old, said.result.answer, said.lines, after):
             row["proof"]["same_for_them"] = same
+            row["proof"]["letter"] = letter()  # nobody gets it, unless the person at the desk wants to tell them all the same
             return row | {"status": "repaired", "code": quoted(said.lines), "message": told(said.result.answer.strip(), said.lines, published, checked=CONFIRMED, pages=after, question=answer["question"])}
     if said.result.still_true:
         message = told(old, said.lines, published, checked=CONFIRMED, pages=after, question=answer["question"])
     else:
-        message = corrected(said, gone, on, published, was_wrong, bool(check.get("before_the_pages")), earlier, "" if received else part, figures_stand, received or old, after, answer["question"])
+        message = letter()
     return row | {"status": "repaired", "code": quoted(said.lines), "message": message}

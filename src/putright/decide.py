@@ -2,6 +2,7 @@
 One thing they are given may come from a model: same_for_them, if the page gives no other number or day for the same thing (facts.nothing_changes)."""
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from datetime import date
 
@@ -27,6 +28,7 @@ USUAL = Days()  # for a service that says nothing about it
 class Decision:
     action: str
     reason: str
+    final: bool = False  # nobody at the desk can turn it round: there is nothing to tell, or the person said so
 
 
 def decide(
@@ -48,15 +50,15 @@ def decide(
     if not repaired and not taken_back:
         return Decision(PERSON, "The answer is broken, and no repair passed the checks." if live else f"Broken, and no repair passed the checks. The answer is old{' and closed' if thread_open is False else ''}, so this can wait.")
     if still_true:
-        return Decision(QUIET, "The pages still say what was checked in the answer on record, so nobody is messaged.")
+        return Decision(QUIET, "The pages still say what was checked in the answer on record, so nobody is messaged.", final=True)
     if same_for_them == STILL_RIGHT:  # code saw that, and no model was asked
-        return Decision(QUIET, STILL_RIGHT)
+        return Decision(QUIET, STILL_RIGHT, final=True)
     if same_for_them:
-        return Decision(QUIET, f"A second model compared the old answer with the new one, and says that the change does not matter to this person: {same_for_them}")
+        return Decision(QUIET, f"A second model compared the old answer with the new one, and says that the change does not matter to this person: {same_for_them}", final=stays_on_old)
     if taken_back and only_a_past_day:
-        return Decision(QUIET, "The answer only said when something started or ended, and that day has passed. It is taken back, and nobody is messaged.")
+        return Decision(QUIET, "The answer only said when something started or ended, and that day has passed. It is taken back, and nobody is messaged.", final=stays_on_old)
     if stays_on_old:
-        return Decision(QUIET, "This person said they stay on the old release.")
+        return Decision(QUIET, "This person said they stay on the old release.", final=True)
     if thread_open:
         return Decision(TELL, f"The conversation is still open, and {broke.format(ago=ago)}.")
     if days.usual < age <= within:
@@ -66,3 +68,9 @@ def decide(
     closed = " and closed" if thread_open is False else ", and nobody said whether the conversation is still open"
     after = f"After {'1 day' if within == 1 else f'{within} days'} nobody is told{', also about money' if weighs == MONEY else ', also about a lower figure' if weighs else ''}."
     return Decision(QUIET, f"Answered {ago}{closed}. {after} The stored answer is {'taken back' if taken_back else 'corrected'}, and nobody is messaged.")
+
+
+def turned(rule: Decision, action: str) -> Decision:
+    """A person at the desk chose otherwise than the rules, and the reason says both."""
+    said = re.sub(r" (?:The stored answer|It) is (?:corrected|taken back), and nobody is messaged\.$", "", rule.reason)
+    return Decision(action, f"A person at this desk chose to tell them. By the rules they would get no letter: {said}" if action == TELL else f"A person at this desk chose to write no letter. By the rules they would get one: {said}")
