@@ -98,6 +98,10 @@ def pause() -> int:
     return PACER.pause()
 
 
+# The most seconds for one request, with all pieces of its reply together. httpx counts the wait for each piece anew, so a provider that sends an empty line now and then would hold it for ever.
+# The longest of 166 replies in the recording of 23 December 2026 took 59 seconds, and a silence of 120 seconds ends a request in any case: see settings.py
+WHOLE = 150.0
+
 FIRST_TRY = 6500  # nine in ten replies fit in this, and the provider counts what is reserved, not what is used
 ROOM = re.compile(rb'("max_(?:completion_)?tokens"\s*:\s*)(\d+)')
 
@@ -121,7 +125,13 @@ class PacedClient(httpx.AsyncClient):
     async def _paced(self, request: httpx.Request, **options) -> httpx.Response:
         for attempt in range(PACER.max_waits + 1):
             await PACER.turn(len(request.content) // 5 + reserved(request.content))
-            response = await super().send(request, **options)
+            try:
+                async with asyncio.timeout(WHOLE) as clock:
+                    response = await super().send(request, **options)
+            except TimeoutError:
+                if not clock.expired():
+                    raise
+                raise httpx.ReadTimeout(f"no whole reply within {WHOLE:g} seconds", request=request) from None
             PACER.read(response.headers)
             if response.status_code != 429 or attempt == PACER.max_waits:
                 return response
