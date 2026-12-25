@@ -865,8 +865,8 @@ def denies_alone(answer: str, statements: list[list[Cell]], question: str = "") 
         kinds, every = plans(clause) or earlier | asked, [c for row in statements for c in row]
         if "money" in what and any(there(c, "money") and _called_free(c, about, kinds) for c in every):
             continue  # what is free costs nothing
-        if "limit" in what and any(there(c, "limit") and _same_people(c.about, kinds) and re.search(r"\bunlimited\b", c.text, re.I) for c in every):
-            continue  # what is unlimited has no cap
+        if "limit" in what and any(there(c, "limit") and re.search(r"\bunlimited\b", c.text, re.I) for c in every):
+            continue  # what is unlimited has no cap. Whose cap it is, unproven() asks: "Personal is not unlimited" is true beside "Pro: unlimited"
         out.append(f'"{clause.strip()}" {ALONE}. That a page says nothing about it does not mean that it is so. If the pages have dropped it, write "the page no longer states ...", or else leave it out')
     return out
 
