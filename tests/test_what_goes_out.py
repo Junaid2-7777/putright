@@ -167,6 +167,28 @@ def test_the_day_is_the_same_after_a_restart(desk, folder, real, monkeypatch):  
         assert card["action"] == TELL and "12 days ago" in card["action_reason"]
 
 
+@pytest.mark.parametrize("decision", ["decline", "approve"])
+def test_a_card_that_waits_again_knows_that_the_conversation_is_over(desk, folder, real, decision):  # noqa: F811
+    with desk() as client:
+        report(client, given(10))
+        load(client, "2026.6.1")
+        client.post(f"/api/{decision}/1", json={}).raise_for_status()
+        report(client, given(10, open=False))
+        client.post("/api/undo/1", json={}).raise_for_status()
+        (card,) = cards(client)
+        assert (card["approval"], card["action"]) == ("waiting", QUIET) and "closed" in card["action_reason"]
+
+
+def test_an_undone_card_does_not_bring_a_second_letter(desk, real):  # noqa: F811
+    with desk(on="2026.6.1") as client:
+        report(client, given(10, "dan"), given(10, "dan", "2026-07-01"))
+        last = next(c["id"] for c in cards(client) if c["answered"] == "2026-07-01")
+        client.post(f"/api/decline/{last}", json={}).raise_for_status()
+        client.post(f"/api/undo/{last}", json={}).raise_for_status()
+        approve_all(client)
+        assert [r["message"][:14] for r in sent(client)] == ["On 1 July 2026"]
+
+
 # A letter that was given back
 
 

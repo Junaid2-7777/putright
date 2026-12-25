@@ -64,6 +64,7 @@ NEVER_SENT = "never sent"  # nor does a repair that speaks of an earlier letter 
 SPOKE_OF_IT = "It speaks of an earlier letter that was collected and never sent."
 HELD_UP = f"(r.approval='waiting' and r.status='needs a person' and coalesce(json_extract(r.proof, '$.why'), '') in {(*DOWN, NEVER_SENT)})"
 INDEXES = """
+create index if not exists answers_person on answers(person);
 create index if not exists results_answer on results(answer, release);
 create index if not exists questions_answer on questions(answer);
 create index if not exists repairs_same_as on repairs(same_as);
@@ -124,6 +125,7 @@ def told(event: dict) -> dict:
 class Store:
     def __init__(self, path: Path | str = ":memory:"):
         self.lock = threading.RLock()
+        self.reopened: Callable[[str], None] = lambda answer: None  # called with each answer whose card waits again because a decision was undone. shared.py asks the contact rules once more
         self.db = sqlite3.connect(path, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.execute("pragma foreign_keys = on")
@@ -268,7 +270,9 @@ class Store:
             done = [answer for repair in repairs if (answer := self._take_back(repair))]
             if done:
                 self.db.execute("insert into events(at,kind,answer,text,by) values(?,?,?,?,?)", (now(), "undone", done[0], "A person took an approval back. No bot and no file had collected it." + (f" It was about {len(done)} answers with the same words." if len(done) > 1 else ""), by))
-            return len(done)
+        for answer in done:
+            self.reopened(answer)
+        return len(done)
 
     def _take_back(self, repair: int) -> str:
         """The answer that stands as it did before, or nothing."""
@@ -308,7 +312,10 @@ class Store:
     def wait_again(self, repair: int) -> bool:
         """After a decline by mistake. Only the last thing that happened to an answer can wait again, and a person may have read the answer and called it right since."""
         with self.lock, self.db:
-            return self.db.execute("update repairs set approval='waiting', decided_by='', proof=json_remove(proof, '$.declined_because') where id=? and approval='declined' and method!='none' and not exists (select 1 from repairs later where later.answer=repairs.answer and later.id>repairs.id) and not exists (select 1 from answers a where a.id=repairs.answer and json_extract(a.check_data, '$.by_hand')=(select value from settings where key='release'))", (repair,)).rowcount == 1
+            again = self.db.execute("update repairs set approval='waiting', decided_by='', proof=json_remove(proof, '$.declined_because') where id=? and approval='declined' and method!='none' and not exists (select 1 from repairs later where later.answer=repairs.answer and later.id>repairs.id) and not exists (select 1 from answers a where a.id=repairs.answer and json_extract(a.check_data, '$.by_hand')=(select value from settings where key='release'))", (repair,)).rowcount == 1
+        if again:
+            self.reopened(self.one("select answer from repairs where id=?", repair)["answer"])
+        return again
 
     def next_version(self, old: str, new: str, later: list[str], still_right: list[int]) -> int:
         """The re-test on a new version is over. later: the versions after it. A person's report may have led to a repair for one of those.

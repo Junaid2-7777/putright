@@ -59,6 +59,8 @@ class Shared:
 
     def __init__(self, app: FastAPI, store: Store, library: str, traces: Path, open_desk: bool, recorded: bool):
         self.app, self.store, self.library, self.traces, self.open_desk, self.recorded = app, store, library, traces, open_desk, recorded
+        if not recorded:  # there nobody closes a conversation any more, and today is long after the last card
+            store.reopened = self.who_hears_after_all
         self.about = LIBRARIES[library]
         self.lab, self.releases = self.about.lab, self.about.releases
         if recorded and (last := store.get("release")) in self.releases:  # nothing came after a run that is over. A later version in its folder is there for the check at the end of the story
@@ -277,6 +279,11 @@ class Shared:
     def who_hears_now(self, answer_id: str) -> None:
         """A bot or a file says that a conversation was closed, or is open again."""
         decide_again(self.store, answer_id, self.releases, lambda version: self.calendar("file", version, arriving=False))
+
+    def who_hears_after_all(self, answer_id: str) -> None:
+        """A decision was undone, and the card waits again. Since it was written the conversation may have been closed, or the letter has moved on to another answer to the same person."""
+        if self.store.one("select 1 from answers where id=? and source='file'", answer_id):
+            self.who_hears_now(answer_id)
 
     def last_detail(self, answer_id: str, release: str = "") -> dict:
         """What the last test of an answer found, on this release or on any."""

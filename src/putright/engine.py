@@ -575,11 +575,12 @@ def decide_again(store: Store, answer: str, releases: dict[str, str], day: Calla
     """The conversation was closed or opened again. The card that waits says who will hear about it, so the rules are asked once more. day: the one they go by, for a version.
     The letter about another time this person asked the same may depend on it, so those are asked about too."""
     person, versions = store.one("select person from answers where id=?", answer)["person"], set()
-    for r in store.rows("select r.* from repairs r join answers a on a.id=r.answer where (a.id=? or a.person=? and r.action_reason=?) and r.approval='waiting' and r.status in ('repaired', 'taken back')", answer, person, ONE_LETTER):
+    for r in store.rows("select r.* from repairs r where r.answer in (select id from answers where person=?) and (r.answer=? or r.action_reason=?) and r.approval='waiting' and r.status in ('repaired', 'taken back')", person, answer, ONE_LETTER):
         if (version := r["after_release"]) in releases:
             proof = json.loads(r["proof"])
             choice = who_hears(store, store.one("select * from answers where id=?", r["answer"]), r | {"proof": proof}, version, releases[version], day(version), bool(proof.get("lines_gone")), r["round"])
-            store.write("update repairs set action=?, action_reason=? where id=? and approval='waiting'", choice.action, choice.reason, r["id"])
+            if (choice.action, choice.reason) != (r["action"], r["action_reason"]):
+                store.write("update repairs set action=?, action_reason=? where id=? and approval='waiting'", choice.action, choice.reason, r["id"])
             versions.add(version)
     for version in versions:
         one_letter(store, person, version)
