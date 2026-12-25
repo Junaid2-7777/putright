@@ -11,6 +11,7 @@ from dataclasses import asdict, dataclass, field
 from types import CodeType
 
 from . import claims, harm
+from .calls import OF_TEXTS_AND_LISTS
 from .lab import Lab, LabError
 from .snippets import code_blocks, imports
 
@@ -553,15 +554,49 @@ def named_in_comments(code: str, roots: tuple[str, ...]) -> list[tuple[str, str]
     return sorted({(m, n) for m, n in re.findall(r"\bfrom ([\w.]+) import (\w+)", notes) if m.split(".")[0] in roots})
 
 
-def _must_fail(program: str, lab: Lab) -> None:
-    """The same program with a line at its end that has to fail. If that is not reported, the program writes its own verdict."""
-    word = f"must-fail-{uuid.uuid4().hex}"
+def _may_be_left_out(tree: ast.Module, excused: set[int]) -> list[ast.expr]:
+    """Parts of a line that may not run although the line does: what stands after `and` or `or`, and the inside of a comprehension, which may have nothing to go through.
+    Only those with a call that may reach the library. A name, a fixed text or text.strip() hides nothing."""
+    own = {n.name for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+    last = lambda c: c.func.id if isinstance(c.func, ast.Name) else getattr(c.func, "attr", "")  # noqa: E731
+    left = {line for n in ast.walk(tree) if isinstance(n, ast.stmt) and n.lineno in excused for line in range(n.lineno, (n.end_lineno or n.lineno) + 1)}
+    parts = []
+    for n in ast.walk(tree):
+        parts += n.values[1:] if isinstance(n, ast.BoolOp) else n.comparators[1:] if isinstance(n, ast.Compare) else []
+        if isinstance(n, (ast.ListComp, ast.SetComp, ast.GeneratorExp, ast.DictComp)):
+            parts += [n.key, n.value] if isinstance(n, ast.DictComp) else [n.elt]
+            parts += [c for g in n.generators for c in g.ifs] + [g.iter for g in n.generators[1:]]
+    reaches = lambda c: isinstance(c, ast.Call) and _called(c) not in own and last(c) not in HARMLESS | OF_TEXTS_AND_LISTS  # noqa: E731
+    return [p for p in parts if p.lineno not in left and any(reaches(x) for x in ast.walk(p))]
+
+
+def _with_marks(code: str, parts: list[ast.expr], name: str) -> str:
+    """The code with a note at each of these parts: `a or f()` becomes `a or (name.add(0) or (f()))`. add() gives back None, so the part has the value it had."""
+    lines = [line.encode() for line in code.split("\n")]  # the parser counts bytes
+    marks = [(p.end_lineno, p.end_col_offset, b"))") for p in parts] + [(p.lineno, p.col_offset, f"({name}.add({i}) or (".encode()) for i, p in enumerate(parts)]
+    for line, column, text in sorted(marks, reverse=True):
+        lines[line - 1] = lines[line - 1][:column] + text + lines[line - 1][column:]
+    return b"\n".join(lines).decode()
+
+
+def _must_fail(setup: str, code: str, lab: Lab, parts: list[ast.expr]) -> None:
+    """The same program with a line at its end that has to fail. If that is not reported, the program writes its own verdict.
+    parts: those of the code that may have been left out. That line also tells which of them ran."""
+    word, name = f"must-fail-{uuid.uuid4().hex}", f"ran_{uuid.uuid4().hex}"
+    marked, told = (f"{name} = set()\n{_with_marks(code, parts, name)}", f" {{sorted({name})}}") if parts else (code, "")
+    if parts and (first := re.search(r"(?m)^from __future__ import .+$", marked)):
+        marked = f"{first[0]}\n{marked.replace(first[0], 'pass', 1)}"
     try:
-        second = lab.run(f"{program}\nraise RuntimeError({word!r})", stub=True)
+        second = lab.run(f"{setup}{marked}\nraise RuntimeError({'f' if parts else ''}{word + told!r})", stub=True)
     except LabError as error:
         raise Rejected(f"the lab could not check this: {error}", unchecked=True) from error
     if second["ok"] or word not in (second["error"] or ""):
         raise Rejected("the result did not come from running the code")
+    if parts:
+        ran = {int(n) for n in re.findall(r"\d+", (re.search(rf"{word} \[([\d, ]*)\]", second["error"]) or ["", ""])[1])}
+        if left := [p for i, p in enumerate(parts) if i not in ran]:
+            raise Rejected(f"`{ast.get_source_segment(code, left[0])[:120]}` on line {left[0].lineno} never ran, because what stands before it decided, or there was nothing to go through. "
+                           "That leaves it unproven. Write it on a line of its own, or bring data that reaches it.", tested=True)  # fmt: skip
 
 
 PROGRAMMING = {"AttributeError", "NameError", "UnboundLocalError", "TypeError", "ImportError", "ModuleNotFoundError"}  # never the data's fault
@@ -721,7 +756,7 @@ def prove(code: str, setup: str, check: str, lab: Lab, gone: list[tuple[str, str
     if fresh and (missed_by_model := never_reached(body, asked)):
         raise Rejected(missed_by_model, tested=True)
     if fresh:
-        _must_fail(f"{setup_text}{program}", lab)
+        _must_fail(setup_text, program, lab, _may_be_left_out(body, stubs | trouble | set(missed)))
     return Proof("ran", lab.version, len(matters), result["model_calls"], [f"{m}:{n}" for m, n in pairs], result["printed"][-1800:], sorted(missing & bound(before)),
                  result["real_replies"] if real else 0, [s[-700:] for s in result["said"][:6]] if real else [], getattr(rehearse, "tape", {}) if real else {},
                  brought_along(result.get("files", []), setup, code), [text[i - 1].strip() for i in missed], model_names(body, old or ""),

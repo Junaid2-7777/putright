@@ -1,9 +1,14 @@
 """Fast tests: no Docker, no network, no model."""
 import ast
 import asyncio
+import contextlib
+import io
 import json
 import re
+import sys
 import time
+import traceback
+import types
 from datetime import date
 from types import SimpleNamespace
 
@@ -131,7 +136,7 @@ class FakeLab:
 
     def run(self, code, stub=False, replies=None, span=None):
         if made := re.search(r"must-fail-\w+", code):
-            return {"ok": False, "error": f"RuntimeError: {made[0]}", "printed": "", "lines": [], "model_calls": 0}
+            return {"ok": False, "error": f"RuntimeError: {made[0]} [{', '.join(re.findall(r'ran_\w+\.add\((\d+)\)', code))}]", "printed": "", "lines": [], "model_calls": 0}
         return {"ok": self.ok, "error": "boom", "printed": "", "lines": list(self.lines), "model_calls": self.model_calls}
 
 
@@ -204,6 +209,48 @@ def test_docstrings_do_not_count_as_code_that_never_ran():
 
 def test_setup_may_import_the_same_library_name():
     assert prove(GOOD, "from lib.core import A", "assert a == 1", FakeLab([1, 2, 3, 4]), []).kind == "ran"
+
+
+class Runs(FakeLab):
+    """The code really runs, with a small library that has a class `A`."""
+
+    class A:
+        def __init__(self, *found):
+            self.found = found
+
+        def look(self, *_):
+            return self.found
+
+    def run(self, code, stub=False, replies=None, span=None):
+        lib = types.ModuleType("lib.core")
+        lib.A = self.A
+        with pytest.MonkeyPatch.context() as here, contextlib.redirect_stdout(io.StringIO()):
+            here.setitem(sys.modules, "lib", types.ModuleType("lib"))
+            here.setitem(sys.modules, "lib.core", lib)
+            try:
+                exec(compile(code, "code", "exec"), {"__name__": "__main__"})  # noqa: S102
+                error = None
+            except Exception:
+                error = traceback.format_exc()
+        return {"ok": error is None, "error": error, "printed": "", "lines": list(range(1, code.count("\n") + 2)), "model_calls": 0}
+
+
+@pytest.mark.parametrize("line", [
+    "b = len(a.look()) > 100 and a.gone('x')", "b = a.look() or a.gone('x')", "b = [a.gone(x) for x in a.look()[2:]]", "b = {x: a.gone(x) for x in ()}", "b = (a.gone(x) for x in 'ab')", "b = [x for x in a.look()[2:] if a.gone(x)]",
+    "b = 1 > 2 > a.gone()", "b = [y for x in () for y in a.gone(x)]", "b = f'{1 and 0 and a.gone()} é'", "b = [é for é in 'é' if é == 'e' and a.gone(é)]"])  # fmt: skip
+def test_a_part_of_a_line_that_never_ran_is_found(line):
+    """`older = len(reply) > 100000 and llm.predict('hi')`: the line ran, and the method that the release removed did not."""
+    with pytest.raises(Rejected, match=r"`.*a\.gone\(.*` on line 3 never ran"):
+        prove(f"from lib.core import A\na = A(1, 2)\n{line}\nprint(b)", "", "assert a.found == (1, 2)", Runs(), [])
+
+
+@pytest.mark.parametrize("line", [
+    "b = len(a.look()) == 2 and a.look('x')", "b = [a.look(x)[0] for x in a.look() if a.look(x)]", "b = {x: a.look(x) for x in a.look()}", "b = 1 < 2 < len(a.look()) + 9", "b = [str(x).strip() for x in a.look()[2:]]", "b = a.look() or 'nothing'",
+    "b = list(a.look(x) for x in 'é' if x and a.look(x))", "b = (0 or\n     a.look('é'))[0] and a.look()"])  # fmt: skip
+@pytest.mark.parametrize("first", ["", "from __future__ import annotations\n"])
+def test_a_part_that_ran_or_calls_nothing_of_the_library_is_no_fault(line, first):
+    for setup in ("", "given = 1"):
+        assert prove(f"{first}from lib.core import A\na = A(1, 2)\n{line}\nprint(b)", setup, "assert a.found == (1, 2)", Runs(), []).kind == "ran"
 
 
 @pytest.mark.parametrize("code", [
