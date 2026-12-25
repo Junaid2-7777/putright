@@ -1,6 +1,6 @@
 """How many of the import-only repairs really leave no failing call behind? No model is asked and no answer is run.
 
-  python scripts/measure_calls_repairs.py
+  uv run python scripts/measure_calls_repairs.py
 
 The lookup finds a new home for every removed name of 235 of the 249 answers that were held back while it was written. That alone was once counted as
 "repaired". Here each of those answers is also held to its calls: if the new release refuses one, the answer is not repaired by lookup, whoever broke it.

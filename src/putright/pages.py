@@ -131,7 +131,7 @@ def service(folder: Path) -> dict:
     try:
         about = json.loads(file.read_text(encoding="utf-8"))
     except FileNotFoundError:
-        raise ValueError(f"There is no file {file}. Look at the name of the folder, or set up a new one with putright new.") from None
+        raise ValueError(f"There is no file {file}. Look at the name of the folder, or set up a new one with uv run putright new.") from None
     except ValueError as why:  # people fill in its words by hand
         raise ValueError(f"{file} is not valid JSON. {why}") from why
     versions = sorted((_version(d.name) for d in folder.iterdir() if d.is_dir() and FOLDER.fullmatch(d.name)), key=lambda v: (day_of(v), v.split(".")[3:]))

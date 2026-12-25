@@ -1,6 +1,6 @@
 """If a release landed today, who would be told? Applies the contact rules to a replay file. Sends nothing.
 
-  python scripts/size_contacts.py evidence/replay-0.10.1.json 2024-02-12
+  uv run python scripts/size_contacts.py evidence/replay-0.10.1.json 2024-02-12
 """
 import collections
 import json

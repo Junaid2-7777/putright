@@ -1,6 +1,6 @@
 """Write what the web app did with one release to evidence/, without any text from the threads.
 
-  python scripts/summarise_ledger.py .cache/dev.db live-run-llama-index-0.13.0
+  uv run python scripts/summarise_ledger.py .cache/dev.db live-run-llama-index-0.13.0
 """
 import collections
 import json

@@ -1,6 +1,6 @@
 """Score lookup repairs on the February 2024 release (0.9.48 to 0.10.1), against the library's own migration table.
 
-  python scripts/measure_lookup.py locked
+  uv run python scripts/measure_lookup.py locked
 
 The table is read here only. The repair code never sees it. No model is used.
 """

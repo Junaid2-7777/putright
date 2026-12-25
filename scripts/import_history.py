@@ -1,6 +1,6 @@
 """Collect one support bot's public answers from GitHub.
 
-  python scripts/import_history.py run-llama/llama_index dosubot llama_index.core 2025-01-01 2026-12-22 answers
+  uv run python scripts/import_history.py run-llama/llama_index dosubot llama_index.core 2025-01-01 2026-12-22 answers
 
 Full text goes to .cache/ (never committed). data/<name>.jsonl keeps links, dates and import names only.
 Needs the `gh` command, signed in. Reads public threads; writes nothing to GitHub.

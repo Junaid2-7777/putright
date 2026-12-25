@@ -1,6 +1,6 @@
 """List which broken answers the lookup repairs, release by release, for the history page. No model is used.
 
-  python scripts/repaired_by_lookup.py
+  uv run python scripts/repaired_by_lookup.py
 
 This repeats the frozen lookup over all broken answers, both halves. The fair score is the held-back half alone:
 see evidence/lookup-locked.json and evidence/langchain-lookup-locked.json.

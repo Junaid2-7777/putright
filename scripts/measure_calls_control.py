@@ -1,6 +1,6 @@
 """Does the check of calls tell wrong from right? One trial for the calls it refuses and for the calls it takes, which are the control group. No model is asked and no answer is run.
 
-  python scripts/measure_calls_control.py
+  uv run python scripts/measure_calls_control.py
 
 evidence/calls-compared.json counts any error at all that a refused call raises when it is made with stand-in values. But a call with stand-in values can fail for many reasons, so that
 count means little without two more things: the same trial on calls that Putright says are fine, and a look at what the error says. Here an error counts only if it is about
