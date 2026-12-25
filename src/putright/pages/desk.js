@@ -1191,10 +1191,12 @@ async function drawLessons() {
 const FOUND = {fine: ['still holds', 'still hold'], broken: ['does not hold any more', 'do not hold any more'], 'still broken': ['still does not hold', 'still do not hold'], 'already broken': ['was wrong from the start', 'were wrong from the start'], unknown: ['is settled by no line', 'are settled by no line']}
 const counted = text => { const all = [...text.matchAll(/(\d+) ([a-z ]+?)(?=,|\.|$)/g)].map(([, n, what]) => FOUND[what] ? `${n} ${FOUND[what][+n === 1 ? 0 : 1]}` : `${n} ${what}`); return all.length ? several(all, 9) : '' }
 const WROTE = {repaired: {tell: 'wrote a corrected answer and a letter.', '': 'wrote a corrected answer.'}, 'taken back': {tell: 'found nothing that replaces the answer, and wrote a letter that takes it back.', '': 'found nothing that replaces the answer, and took it back.'}}
+const LEFT = /^(?:still true by |repaired by \w+; [^:]+: The pages still say what was checked in the )/  // the old answer was left as it is. An older ledger calls that repaired
 function sentence(e) {
   const dates = text => data.pages ? text.replace(/\b(\d{4}\.\d{1,2}\.\d{1,2})\b/g, (_, v) => dated(v)) : text, on = version => data.pages ? `the pages of ${dated(version)}` : version
   let m
-  if (e.kind === 'repair' && (m = e.text.match(/^(repaired|taken back|needs a person) by (\w+); ([^:]+): ([\s\S]*)$/))) {
+  if (e.kind === 'repair' && (m = e.text.match(/^(repaired|still true|taken back|needs a person) by (\w+); ([^:]+): ([\s\S]*)$/))) {
+    if (LEFT.test(e.text)) return `Putright found that the old answer still holds. ${dates(full(m[4]))}`
     const who = {agent: 'The agent', lookup: 'A lookup', person: 'A person'}[m[2]] || 'Putright'
     return `${who} ${WROTE[m[1]]?.[m[3] === 'tell' ? 'tell' : ''] || 'found no answer that passes the checks, and left this one to a person.'} ${dates(full(m[4]))}`
   }
@@ -1212,7 +1214,7 @@ function drawLog() {
   only($('journal').lastElementChild, [data.events[0]?.id ?? '', all.length, oldest, data.pages], () => {
     const lines = all.map(e => {
       if (e.kind === 'confirmed') confirmed.add(e.answer)
-      else if (e.kind === 'repair' && confirmed.delete(e.answer) && /^repaired/.test(e.text)) return null  // newest first: the line about letting it stand says this already
+      else if (e.kind === 'repair' && confirmed.delete(e.answer) && /^(?:repaired|still true)/.test(e.text)) return null  // newest first: the line about letting it stand says this already
       const p = el('p', e.kind === 'error' ? 'problem' : ''), name = title(e.question || ''); p.append(el('span', 'time', new Date(e.at).toLocaleString('en-GB', {day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'})), ` ${sentence(e)}${e.by ? ` (${e.by})` : ''} `)
       const words = [e.person && (e.person.startsWith('visitor-') && e.person.length > 20 ? 'Live visitor' : e.person), e.question && `“${cut(name, 90)}”`].filter(Boolean).join(': '), card = data.cells.some(c => c.id === e.answer)
       if (words) p.append(card ? button(words, 'link', () => { scrollTo({top: 0}); pick(e.answer) }) : words); return p

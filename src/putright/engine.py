@@ -694,7 +694,8 @@ def _keep(store: Store, answer: dict, release: Release, row: dict, lines_gone: b
     kept = store.one("select id, approval from repairs where answer=? and after_release=? and round=?", answer["id"], version, round)
     if kept["approval"] == "waiting":  # else a person decided meanwhile, and nothing was written
         if not same_as and row["proof"].get("why") not in DOWN:  # those are named once, all together
-            store.event("repair", f"{row['status']} by {row['method']}; {choice.action}: {choice.reason}", answer["id"])
+            found = "still true" if row["proof"].get("still_true") else row["status"]  # else the log would tell of a corrected answer that nobody wrote
+            store.event("repair", f"{found} by {row['method']}; {choice.action}: {choice.reason}", answer["id"])
         if choice.action == TELL and answer["source"] == "file":
             one_letter(store, answer["person"], version)
         if row["proof"].get("still_true") and levels.level(row["status"], choice.action, True, bool(levels.flags_of(store, kept["id"])[kept["id"]])) == levels.BY_ITSELF:

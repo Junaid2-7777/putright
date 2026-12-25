@@ -4,7 +4,8 @@ import re
 import shutil
 
 import pytest
-from test_handover import asked, desk, folder, given, quiet, stands_on  # noqa: F401
+from test_handover import asked, desk, folder, given, load, quiet, stands_on  # noqa: F401
+from test_levels import MARKS, confirming  # noqa: F401
 from test_objections import letters, told  # noqa: F401
 from test_page_texts import PAGES, all_replies, demo, on_the_desk, read  # noqa: F401
 from test_questions import ask, nobody_knows  # noqa: F401
@@ -442,6 +443,23 @@ def test_the_log_tells_whole_sentences_with_the_person_and_the_question(card):
     assert "The agent wrote a corrected answer and a letter. The conversation is still open" in said and "ann: “How many exports" in said
     assert "Read 1 past answer against the pages: " not in said and "1 was wrong from the start." in said or "1 does not hold any more." in said
     assert not re.search(r"repaired by|; tell|Traces go to nowhere", said) and "Download the whole log" in said
+
+
+def test_the_log_claims_no_new_answer_where_the_old_one_still_holds(desk, confirming):  # noqa: F811
+    confirming["marks"] = MARKS | {"problem": "The start date is missing."}  # so it waits for a person, and no second line says that it stays
+    with desk() as client:
+        client.post("/api/answers", json=[given(10)]).raise_for_status()
+        quiet(client)
+        load(client, "2026.6.1")
+        (waits,), (event,) = client.store.rows("select id, approval from repairs"), client.store.rows("select id, text from events where kind='repair'")
+        assert waits["approval"] == "waiting" and event["text"].startswith("still true by agent; correct quietly: ")
+        log = lambda: line(on_the_desk(client, then="$('journal').open = true")["journal"])  # noqa: E731
+        says = "Putright found that the old answer still holds. The pages still say what was checked in the answer on record, so nobody is messaged."
+        assert log().count(says) == 1 and "wrote a corrected answer" not in log()
+        client.store.write("update events set text=replace(text, 'still true by', 'repaired by') where id=?", event["id"])  # as an older ledger has it
+        assert log().count(says) == 1 and "wrote a corrected answer" not in log()
+        client.store.event("confirmed", "Putright confirmed an answer by itself.", key(client))
+        assert says not in log(), "the line about letting it stand says it already"
 
 
 def test_what_was_decided_on_an_older_version_is_still_found(card):
