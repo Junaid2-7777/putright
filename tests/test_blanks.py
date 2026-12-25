@@ -27,7 +27,7 @@ def test_blanks_are_no_answer_to_a_visitor(desk, nobody_knows):  # noqa: F811
 
 
 @pytest.mark.parametrize(("path", "body"), [
-    ("/api/ask", {"question": BLANKS}), ("/api/object/1", {"note": BLANKS}), ("/api/objections", {"number": 1, "note": BLANKS}), ("/api/again/1", {"note": BLANKS}), ("/api/write/a", {"text": BLANKS, "anyway": True}),
+    ("/api/ask", {"question": BLANKS}), ("/api/failed/a", {"note": BLANKS}), ("/api/object/1", {"note": BLANKS}), ("/api/objections", {"number": 1, "note": BLANKS}), ("/api/again/1", {"note": BLANKS}), ("/api/write/a", {"text": BLANKS, "anyway": True}),
     *(("/api/answers", [given(10) | {name: BLANKS}]) for name in ("question", "answer", "person")),
 ])  # fmt: skip
 def test_no_address_takes_blanks_for_a_text(desk, path, body):  # noqa: F811
