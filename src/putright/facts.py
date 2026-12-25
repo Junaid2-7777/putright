@@ -29,6 +29,7 @@ from .fact_gate import (
     DATE,
     LEFT_OUT,
     RATE,
+    against,
     another_kind,
     another_matter,
     bears,
@@ -616,12 +617,13 @@ def _bears_it(text: str, question: str, pages: Pages) -> bool:
     return any(not loose(text, lines, question, pages.names) for lines in (near, *([x] for x in near)))
 
 
+ONE_BY_ONE = re.compile(r"(?<=[.;]) |,? (?:and(?! (?:above|up|higher|over|below|lower|later)\b)|while|but|so) ")  # "Pro Plan and above now allow 400s" says one thing
 OLD_NEWS = re.compile(r"\b(?:no longer|gone|not any ?more|removed|dropped|instead|was|were|used to|previously|formerly|replac\w*|rather|before|old|still|also|remains?|not \d)", re.I)  # it names the old side, or says itself that something stayed
 
 
 def no_news(changed: str, before: Pages) -> str:
     """The first part of the sentence on what changed that the page of before bears out as well. "Unlimited per 6 hours" is no news after "unlimited per hour"."""
-    for part in re.split(r"(?<=[.;]) |,? (?:and|while|but|so) ", changed):
+    for part in ONE_BY_ONE.split(changed):
         endless = re.search(r"\bunlimited\b", part, re.I)
         if (endless or re.search(r"\d", part)) and not OLD_NEWS.search(part) and any(_bears_it(x, "", before) for x in ([part, RATE.sub(" ", part)] if endless else [part])):
             return part.strip(" .;")
@@ -634,7 +636,7 @@ CALLED_NEW = re.compile(r"\b(?:now|newly|from now on|as of today)\b", re.I)
 def called_new(text: str, before: Pages) -> str:
     """The first part of a text that says "now" about something the page of before said already. A word is enough to be wrong here: "storage is now subject to fair use" was no news."""
     every = [_stems(f"{s.under} {s.text}") for s in before.statements()]
-    for part in re.split(r"(?<=[.;]) |,? (?:and|while|but|so) ", text):
+    for part in ONE_BY_ONE.split(text):
         if not CALLED_NEW.search(part) or OLD_NEWS.search(part) or LEFT_OUT.search(part) or re.search(r"\bnow (?:only|gone)\b", part, re.I):
             continue
         bare = CALLED_NEW.sub(" ", part)
@@ -679,6 +681,11 @@ def _flat(text: str) -> str:
 def stands(old: str, now: list[str], new: str, question: str, names) -> bool:
     """Do the lines of today still give every amount of an older text, and does the new answer not speak against it?"""
     return has_amount(old, names) and bears(old, now, question, names) and not clash(old, [new], question, names)
+
+
+def in_doubt(old: str, now: list[str], question: str, names) -> bool:
+    """A text without any figure, and no line of today against it. "You can make your own backups with pg_dump" is not out of date because the page speaks of other backups now, so the letter must not say so."""
+    return not numbers(old) and not dates(old) and not re.search(r"\bunlimited\b", old, re.I) and not clash(old, now, question, names) and not against(old, now, question, names)
 
 
 async def _still(question: str, part: str, how_many: int, before: list[dict], after: Pages) -> tuple[list[dict], Marks | None]:
@@ -791,6 +798,7 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
     if gone and not was_wrong and (leap := jump(old, plain(gone), said.result.answer, now, answer["question"], after.names, [str(s) for s in before.statements()] if before else ())):
         row["proof"]["jump"] = leap  # the page may have a slip in it. The person at the desk is shown both figures
     figures_stand = bool(gone) and not was_wrong and stands(old, now, said.result.answer, answer["question"], after.names) and not narrower(old, plain(gone), now, answer["question"], after.names)  # "$25 (was $20)" still holds the 20
+    figures_stand = figures_stand or bool(gone) and not was_wrong and in_doubt(old, now, answer["question"], after.names)
     if not said.result.still_true and not was_wrong:
         same = STILL_RIGHT if received and stands(received, now, said.result.answer, answer["question"], after.names) else ""  # corrected twice, and back where it was
         if same := same or await nothing_changes(answer["question"], received or old, said.result.answer, said.lines, after):

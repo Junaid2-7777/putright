@@ -1078,3 +1078,21 @@ def test_a_plan_with_the_word_plan_is_among_all_plans():
     whole = Names(brand=("Acme",), plans=("Acme Pro Plan", "Pro Plan", "Pro", "Free"), paid=("Acme Pro Plan", "Pro Plan", "Pro"), free="Free")
     assert facts.bears("Pro has 400s.", ["Limits: Acme Pro Plan: 400s"], "", whole) and facts.bears("Acme Pro Plan has 400s.", ["Limits: Pro: 400s"], "", whole)
     assert not facts.bears("Free has 400s.", ["Limits: Acme Pro Plan: 400s, Free: 100s"], "", whole)
+
+
+def test_a_figure_for_a_plan_and_above_is_no_news_if_the_page_had_it(tmp_path):
+    """The sentence was cut at the word "and", and "above now allow 400s" was on no page. So a letter called an old figure new."""
+    (tmp_path / "2025-01-01").mkdir()
+    (tmp_path / "2025-01-01" / "limits.md").write_text("# Limits\n\nMaximum duration of a build on the Free Plan: 150s.\n\nMaximum duration of a build on paid plans: 400s.\n", encoding="utf-8")
+    before = Pages("Host", tmp_path, "2025-01-01", names=HOST)
+    assert facts.called_new("Pro Plan and above now allow a maximum duration of 400s.", before) and facts.no_news("Pro Plan and above allow a maximum duration of 400s.", before)
+    assert not facts.called_new("Pro Plan and above now allow a maximum duration of 600s.", before)
+
+
+@pytest.mark.parametrize(("old", "now", "doubt"), [
+    ("You can do your own back ups with pg_dump", "Backups: Database backups are not available for download for Free Plan projects.", True),
+    ("you can raise it in the dashboard", "Limits: You can configure the limits of your project in the dashboard.", True),
+    ("You get a full refund.", "Billing: Payments are not refundable.", False), ("Pro has unlimited builds.", "Pro: 200 builds per hour.", False),
+    ("The Free plan allows 2 projects.", "Free: 3 projects.", False), ("The new prices apply from March 1.", "The new prices apply from April 1.", False)])  # fmt: skip
+def test_a_text_without_a_figure_is_out_of_date_only_if_a_line_speaks_against_it(old, now, doubt):
+    assert facts.in_doubt(old, [now], "", HOST) is doubt

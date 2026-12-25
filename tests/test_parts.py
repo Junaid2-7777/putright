@@ -395,3 +395,27 @@ def test_parts_that_are_all_gone_go_to_the_agent_together(monkeypatch, rewritten
     reads(monkeypatch, {HOURS: [], CACHE: [{"said": CACHE, "against": [1]}]})
     row, given = correct_both(monkeypatch, before, after)
     assert given == [(f"{HOURS}\n{CACHE}", [f"{HOURS}.", f"{CACHE}."])] and "parts" not in row["proof"]
+
+
+def test_a_part_without_a_figure_is_not_called_out_of_date_because_the_page_fell_silent(monkeypatch, tmp_path):
+    """The letter said "That is out of date" about a way to make backups, because the page of today only speaks of other backups."""
+    for day, line in (("2025-01-01", "You can set up your own backups with tools like pg_dump."), ("2026-01-01", "Backups cannot be downloaded on the Free plan.")):
+        (tmp_path / day).mkdir()
+        (tmp_path / day / "backups.md").write_text(f"# Backups\n\n{line}\n", encoding="utf-8")
+    before, after = (Pages("Host", tmp_path, day) for day in ("2025-01-01", "2026-01-01"))
+    old = [{"page": s.page, "under": s.under, "text": s.text} for s in before.statements()]
+
+    async def state(question, pages, *_, **__):
+        line = pages.statements()[0]
+        return facts.Said(facts.Stated(answer="Backups cannot be downloaded on the Free plan.", because=[0], changed="The sentence on pg_dump is gone."), [{"page": line.page, "under": line.under, "text": line.text}], None, [], 1, 1)
+
+    async def no(*_):
+        return ""
+
+    monkeypatch.setattr(facts, "state", state)
+    monkeypatch.setattr(facts, "nothing_changes", no)
+    reads(monkeypatch, {"You can do your own back ups with pg_dump": []})
+    said = "You can do your own back ups with pg_dump"
+    check = {"lines": old, "standing": tie.FINE, "why": "", "parts": [{"said": said, "standing": tie.FINE, "lines": old}], "rest": "advice"}
+    row = asyncio.run(facts.correct({"question": "How do I restore a table?", "body": f"{said}, and I would do that every single day before I touch anything.", "original_body": None}, check, old, after, "1 May 2025", "1 January 2026", before=before))
+    assert "out of date" not in row["message"] and "This is what the page says about that now." in row["message"]
