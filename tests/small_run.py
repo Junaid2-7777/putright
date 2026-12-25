@@ -30,6 +30,7 @@ AGAINST = {PULLS: r"Personal \(auth.*(per hour: \d+|hours: 200)", PRIVATE: r"Pla
 # What the agent hands in, for a question and a version: the answer, the lines it names, and whether the old answer still holds. Where there are two, the gate has to refuse the first one
 FREE = r"^User type: Personal \(authenticated\)\. .*Pull rate limit per (6 hours|hour): \d+"
 OVER = r"returns a 429 response code"
+FROM = "From which day does it hold?"  # the second point of each plan, which stays open
 A_CODE = ("Docker Hub returns a 429 response code when you issue a pull and you are over the limit.", OVER)
 HANDS_IN = {
     (PULLS, "2025.1.21"): [("On Docker Personal you get 400 pulls per hour once you are signed in.", FREE), ("From March 1, 2025, on Docker Personal the pull rate limit is 40 per hour when you are authenticated.", rf"{FREE}|take effect on March 1")],
@@ -71,7 +72,7 @@ class Models:
     def numbers(self, version: str, wanted: str) -> list[int]:
         return [i for i, s in enumerate(self.statements(version)) if re.search(wanted, s.text)][:4]
 
-    def reply(self, asked: dict) -> tuple[str, dict]:
+    def reply(self, asked: dict) -> tuple[str, dict] | list[tuple[str, dict]]:
         tools = {t["function"]["name"]: t["function"]["parameters"].get("properties", {}) for t in asked["tools"]}
         user = next(m["content"] for m in asked["messages"] if m["role"] == "user")
         question, version = inside(user, "question"), (re.search(r"Pages as they stood on ([\d.]+\d)", user) or ["", ""])[1]
@@ -88,10 +89,10 @@ class Models:
             return "result", {"facts": [{"said": inside(user, "answer"), "against": named["against"]}] if named["against"] else []}
         return "result", named | {"everything_is_said": bool(named["because"]), "problem": "" if named["because"] else "No line says this."}
 
-    def agent(self, messages: list[dict], question: str, version: str, user: str) -> tuple[str, dict]:
+    def agent(self, messages: list[dict], question: str, version: str, user: str) -> tuple[str, dict] | list[tuple[str, dict]]:
         turns = sum(m["role"] == "assistant" for m in messages)
         if turns == 0:
-            return "search", {"words": question}
+            return [("search", {"words": question}), ("plan", {"points": [question, FROM]})]
         old = inside(user, "old_answer")
         drafts = next((d for (q, v), d in HANDS_IN.items() if q in question and v == (version if old else "")), [])
         if CODE in question:
@@ -101,7 +102,8 @@ class Models:
         text, wanted, still, *_ = (*drafts[min(turns - 1, len(drafts) - 1)], False)
         if "One short sentence" in inside(user, "note"):
             text = "On Docker Personal you get 200 pulls per 6 hours when you are authenticated."
-        return "stated", {"answer": old if still else text, "because": self.numbers(version, wanted), "still_true": still, "changed": "" if still or not old else "The page says it in other words."}
+        because = self.numbers(version, wanted)
+        return "stated", {"answer": old if still else text, "because": because, "still_true": still, "changed": "" if still or not old else "The page says it in other words.", "settles": [{"point": 1, "by": because[:1]}, {"point": 2, "open": "The lines name no day."}]}
 
     def handle(self, request):
         import httpx
@@ -109,10 +111,10 @@ class Models:
         if self.down:
             return httpx.Response(503, json={"error": {"message": "The service is overloaded."}})
         asked = json.loads(request.content)
-        name, said = self.reply(asked)
-        call = {"id": f"call-{len(asked['messages'])}", "type": "function", "function": {"name": name, "arguments": json.dumps(said)}}
+        said = self.reply(asked)
+        calls = [{"id": f"call-{len(asked['messages'])}-{n}", "type": "function", "function": {"name": name, "arguments": json.dumps(given)}} for n, (name, given) in enumerate(said if isinstance(said, list) else [said])]
         return httpx.Response(200, json={"id": "stand-in", "object": "chat.completion", "created": 1, "model": asked["model"], "usage": {"prompt_tokens": 900, "completion_tokens": 30, "total_tokens": 930},
-                                         "choices": [{"index": 0, "finish_reason": "tool_calls", "message": {"role": "assistant", "content": None, "tool_calls": [call]}}]})  # fmt: skip
+                                         "choices": [{"index": 0, "finish_reason": "tool_calls", "message": {"role": "assistant", "content": None, "tool_calls": calls}}]})  # fmt: skip
 
 
 def script():
