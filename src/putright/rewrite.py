@@ -9,23 +9,17 @@ from .moves import Move
 def apply(code: str, moves: dict[tuple[str, str], Move]) -> str:
     tree = ast.parse(code)
     lines = code.removesuffix("\n").split("\n")  # as Python counts lines: splitlines() also cuts at page breaks
-    edits = []
-    for node in ast.walk(tree):
-        if not (isinstance(node, ast.ImportFrom) and node.module and node.level == 0):
-            continue
-        if not any((node.module, a.name) in moves for a in node.names):
-            continue
+    ours = [n for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module and n.level == 0 and any((n.module, a.name) in moves for a in n.names)]
+    for node in sorted(ours, key=lambda n: (n.lineno, n.col_offset), reverse=True):  # from the end, so that a second import on the same line is still where the parser saw it
         groups: dict[str, list[str]] = {}
         for alias in node.names:
             move = moves.get((node.module, alias.name))
             module, name = move.new if move else (node.module, alias.name)
             keep = alias.asname or (alias.name if name != alias.name else None)
             groups.setdefault(module, []).append(f"{name} as {keep}" if keep and keep != name else name)
-        head, tail = lines[node.lineno - 1][: node.col_offset], lines[node.end_lineno - 1][node.end_col_offset :]
+        head, tail = lines[node.lineno - 1].encode()[: node.col_offset].decode(), lines[node.end_lineno - 1].encode()[node.end_col_offset :].decode()  # the parser counts bytes
         between = "; " if head.strip() or tail.strip().startswith(";") else f"\n{head}"  # something else shares the line
-        edits.append((node.lineno, node.end_lineno, head + between.join(f"from {m} import {', '.join(n)}" for m, n in groups.items()) + tail))
-    for start, end, new in sorted(edits, reverse=True):
-        lines[start - 1 : end] = [new]
+        lines[node.lineno - 1 : node.end_lineno] = [head + between.join(f"from {m} import {', '.join(n)}" for m, n in groups.items()) + tail]
     return "\n".join(lines)
 
 
