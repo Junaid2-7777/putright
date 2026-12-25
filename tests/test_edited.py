@@ -109,6 +109,7 @@ def test_numbers_stay_beside_what_they_belong_to():
 
 DOCKER = Names(plans=("Personal", "Pro", "Team"), counted=(("pull", "pulls?|images?"), ("repository", "repos?|repositories")))
 TELLS = "Unauthenticated users are limited to 100 pulls per 6 hours. Pro users have no pull rate limit, and their pulls are unlimited."
+TEAM = "Docker Team has unlimited Docker Hub pulls with fair use."
 BACK = withdrawn("The limits start on 1 April 2025.", [{"page": "Limits", "under": "Limits", "text": "They start on 1 April 2025."}], "28 January 2025", "27 March 2025")
 
 
@@ -126,6 +127,13 @@ BACK = withdrawn("The limits start on 1 April 2025.", [{"page": "Limits", "under
     (TELLS, "Pro users", "Team users", "You added Team"),
     (TELLS, "their pulls are unlimited", "their pulls really are unlimited", ""),
     (TELLS, "their pulls are unlimited", "their pulls lack unlimited", "You added “lack”"),
+    (TELLS, "their pulls are unlimited", "their pulls are anything but unlimited", "You added “anything but”"),
+    (TELLS, "their pulls are unlimited", "their pulls are almost unlimited", "You added “almost”"),
+    (TELLS, "their pulls are unlimited", "they have to pay for pulls that are unlimited", "You added “pay”"),
+    (TEAM, "unlimited Docker Hub pulls", "unlimited Docker Hub storage", "You took out pulls"),
+    (TEAM, "unlimited Docker Hub pulls", "an unlimited pull rate on Docker Hub", ""),
+    (TEAM, "Docker Team has", "On Docker Team, everybody has", ""),
+    ("The plan is $9 a month.", "The plan is $9", "The plan costs $9", ""),
     (NEW, "is out of date, and I am sorry", "was wrong. Please excuse us", ""),
     (NEW, "You get 200", "You used to get 200", ""),
     (BACK, "I can no longer stand behind that", "I still stand behind that", "You took out “no”"),
@@ -176,7 +184,7 @@ def test_the_site_without_a_server_says_the_same_about_every_edit(tmp_path_facto
     asides = ["\n\nBest wishes", "\n\nIt is 77 a day.", " Two hundred more.", " A dozen.", " 1M.", " 1,000,000", " Half of it.", " Nothing else has changed, have a good day."]
     for row in store.rows("select id, answer, message from repairs where approval='waiting' and status in ('repaired', 'taken back')"):
         text = row["message"]
-        for new in {"", text.upper(), f"Hello Kim,\n\n{text}", f"Hello this limit is gone for Team. {text}", text.replace("I compared", "We compared"), text.replace("I told you", "we told you"), text.replace(' "', ' "By the way: ', 1), text.replace("I am sorry", "I am very sorry"), text.replace(" per 6 hours", " per hour"), text.replace("unlimited", "limited"), text.replace("2025", "2026"),
+        for new in {"", text.upper(), f"Hello Kim,\n\n{text}", f"Hello this limit is gone for Team. {text}", text.replace("I compared", "We compared"), text.replace("I told you", "we told you"), text.replace(' "', ' "By the way: ', 1), text.replace("I am sorry", "I am very sorry"), text.replace(" per 6 hours", " per hour"), text.replace("unlimited", "limited"), text.replace("unlimited", "anything but unlimited"), text.replace("unlimited", "to pay for unlimited"), text.replace("pull rate", "storage"), text.replace("pulls", "storage"), text.replace("2025", "2026"),
                     text.replace(" GB", " MB"), text.replace("> Docker", "> The Docker"), text.replace("\n>", "\n> Team: no limit.\n>", 1), text.replace("What changed", "What is new"), text.replace("\n", "\r\n"), *(text + more for more in asides)}:  # fmt: skip
             if new.replace("\r\n", "\n") == text:
                 continue

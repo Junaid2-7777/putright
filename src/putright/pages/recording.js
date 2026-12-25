@@ -105,8 +105,10 @@ function moved(before, after) {
   if (added) return `You added ${added}. You may change the words, but no number may be added.`
   return had.some((n, i) => n.key !== has[i].key) ? 'The numbers have to stay in their order, or one may end up beside the wrong thing.' : ''
 }
-/* The few words that turn a sentence around while every number stands: a denial, another user, another bound, another time, another plan. A running copy lets the whole gate read the new words first */
+/* The few words that turn a sentence around while every number stands: a denial, another user, another bound, a price, another time, another plan. A running copy lets the whole gate read the new words first */
 const DENIES = /\b(?:not|no|never|none|neither|nor|without|nothing|nobody|cannot|unless|except|lacks?|loses?|lost)\b|n['’]t\b/gi
+const TURNS = new RegExp(`\\b(?:anything but|far from|almost|nearly|hardly|barely|scarcely|rarely|seldom|den(?:y|ies|ied)|refused?|stop(?:s|ped)?|false|untrue)\\b|${DENIES.source}`, 'gi')
+const COSTS = /\b(?:pay(?:s|ing)?|buy(?:s|ing)?|costs?|charge[sd]?|billed|fees?)\b/i, MONEY = /[$€£₹]|\b(?:USD|EUR|GBP|INR|Rs)\b/i
 const FIGURE = `(?=\\s+(?:[$€£₹]\\s?)?(?:\\d|(?:${IN_WORDS})\\b))`
 const SIDES = Object.entries({
   'signed out': '\\b(?:unauthenticated|(?:not|never) (?:signed|logged) in|(?:signed|logged) out|anonymous(?:ly)?)\\b', 'signed in': '\\b(?:authenticated|(?:signed|logged) in)\\b',
@@ -125,9 +127,10 @@ function turned(before, after, names) {
   if (rely) return `This letter takes an answer back, so “${rely}” has to stay in it.`
   const [had, rest] = sides(ownWords(before)), [has, left] = sides(ownWords(after)), other = (a, b) => [...a].find(([side]) => !b.has(side))?.[1]
   for (const [a, b, did] of [[had, has, 'took out'], [has, had, 'added']]) if (other(a, b)) return `You ${did} “${other(a, b)}”. You may change the words, but not whom or how much they are about.`
-  const a = rest.match(DENIES) || [], b = left.match(DENIES) || []
+  const a = rest.match(TURNS) || [], b = left.match(TURNS) || [], price = left.match(COSTS)
   const [some, others] = (a.length > b.length ? [a, b] : [b, a]).map(words => words.map(w => w.toLowerCase())), times = (words, w) => words.filter(x => x === w).length
   if (a.length !== b.length) return `You ${a.length > b.length ? 'took out' : 'added'} “${some.find(w => times(some, w) > times(others, w))}”, and that can turn a sentence around. You may change the words, but not what they deny.`
+  if (price && !COSTS.test(rest) && !MONEY.test(rest)) return `You added “${price[0]}”. You may change the words, but not what something costs.`
   const [old, new_] = [rest, left].map(text => { const body = text.split('\n\n').filter(p => p.search(TOLD) < 0).join('\n\n'); return Object.fromEntries(Object.entries(TENSES).map(([t, words]) => [t, body.match(words) || []])) })  // the first paragraph only says that we are sorry
   const then = ['then', 'later'].find(t => new_[t].length > old[t].length)
   if (new_.now.length < old.now.length && then) return `You wrote “${new_[then].at(-1)}” where it said “${old.now.at(-1)}”. You may change the words, but not from when to when they hold.`
@@ -135,7 +138,7 @@ function turned(before, after, names) {
   const counted = text => Object.entries(names.counted).flatMap(([thing, words]) => (text.match(new RegExp(`\\b(?:${words})\\b`, 'gi')) || []).map(w => ({key: thing, words: w})))
   const known = counted(rest).map(x => x.key), another = [more(plans(left), plans(rest)), ...new Map(counted(left).filter(x => !known.includes(x.key)).map(x => [x.key, x.words])).values()].filter(Boolean).join(', ')
   if (another) return `You added ${another}. You may change the words, but not which plan or which limit they are about.`
-  const beside = text => [...text.matchAll(/\d[\d,.]*(?=((?:\s+[\w-]+){0,3}))/g)].map(m => counted(m[1])[0]), then_ = beside(left), gone = beside(rest).find((x, n) => x && n < then_.length && x.key !== then_[n]?.key)  // what each number counts, from the three words after it
+  const beside = text => [...text.matchAll(/(?:\d[\d,.]*|\bunlimited\b)(?=((?:\s+[\w-]+){0,3}))/gi)].map(m => counted(m[1])[0]), then_ = beside(left), gone = beside(rest).find((x, n) => x && n < then_.length && x.key !== then_[n]?.key)  // what each number and each "unlimited" counts, from the three words after it
   return gone ? `You took out ${gone.words}. You may change the words, but not what a number counts.` : ''
 }
 function signed(message) {

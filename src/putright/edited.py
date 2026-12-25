@@ -20,6 +20,9 @@ NOTE = re.compile(r"What (?:changed|was wrong|differs|is different): ")
 GREETING = re.compile(r"^(?:Hi|Hello|Hey|Dear|Good (?:morning|afternoon|evening))(?: [A-Z][\w'’-]*){0,3}[.,!]\s*", re.M)  # the name of the person is on no page
 CLAIM = re.compile(r"\b(I|[Ww]e|A program) compared every\b")
 DENIES = r"\b(?:not|no|never|none|neither|nor|without|nothing|nobody|cannot|unless|except|lacks?|loses?|lost)\b|n['’]t\b"
+TURNS = rf"\b(?:anything but|far from|almost|nearly|hardly|barely|scarcely|rarely|seldom|den(?:y|ies|ied)|refused?|stop(?:s|ped)?|false|untrue)\b|{DENIES}"  # a text that a person writes anew is held against DENIES alone, because a page says "refused" of a single request
+COSTS = r"\b(?:pay(?:s|ing)?|buy(?:s|ing)?|costs?|charge[sd]?|billed|fees?)\b"
+MONEY = r"[$€£₹]|\b(?:USD|EUR|GBP|INR|Rs)\b"
 FIGURE = rf"(?=\s+(?:[$€£₹]\s?)?(?:\d|(?:{IN_WORDS})\b))"
 # Whom and how much a sentence is about. What stands first is looked for first, so that "not signed in" is not taken for "signed in"
 SIDES = {
@@ -95,12 +98,12 @@ def _counted(text: str, names: Names) -> list[tuple[str, str]]:
 
 
 def _beside_numbers(text: str, names: Names) -> list[tuple[str, str]]:
-    """(what it counts, the word for it) of every number, from the three words after it."""
-    return [next(iter(_counted(after, names)), ("", "")) for after in re.findall(r"\d[\d,.]*(?=((?:\s+[\w-]+){0,3}))", text, re.A)]
+    """(what it counts, the word for it) of every number and of every "unlimited", from the three words after it."""
+    return [next(iter(_counted(after, names)), ("", "")) for after in re.findall(r"(?:\d[\d,.]*|\bunlimited\b)(?=((?:\s+[\w-]+){0,3}))", text, re.A | re.I)]
 
 
 def turned(before: str, now: str, names: Names) -> str:
-    """Why these words cannot go out although every number stands: a denial, another user, another bound, another time or another plan. Nothing if they can.
+    """Why these words cannot go out although every number stands: a denial, another user, another bound, a price, another time or another plan. Nothing if they can.
     These are the words by which a true sentence becomes a false one with a single stroke. It is a list and not a reader, so it says nothing about the rest."""
     for rely in ("it.", "that part."):
         if NOT_ANY_MORE + rely in before and NOT_ANY_MORE + rely not in now:
@@ -109,10 +112,12 @@ def turned(before: str, now: str, names: Names) -> str:
     for a, b, did in ((had, has, "took out"), (has, had, "added")):
         if other := next((words for side, words in a.items() if side not in b), ""):
             return f"You {did} “{other}”. You may change the words, but not whom or how much they are about."
-    a, b = re.findall(DENIES, rest, re.I), re.findall(DENIES, left, re.I)
+    a, b = re.findall(TURNS, rest, re.I), re.findall(TURNS, left, re.I)
     if len(a) != len(b):
         some, others = ([w.lower() for w in words] for words in sorted((a, b), key=len, reverse=True))
         return f"You {'took out' if len(a) > len(b) else 'added'} “{next(w for w in some if some.count(w) > others.count(w))}”, and that can turn a sentence around. You may change the words, but not what they deny."
+    if (price := re.search(COSTS, left, re.I)) and not re.search(rf"{COSTS}|{MONEY}", rest, re.I):
+        return f"You added “{price[0]}”. You may change the words, but not what something costs."
     times = [{t: re.findall(words, "\n\n".join(p for p in text.split("\n\n") if not TOLD.search(p)), re.I) for t, words in TENSES.items()} for text in (rest, left)]  # the first paragraph only says that we are sorry
     if len(times[1]["now"]) < len(times[0]["now"]) and (other := next((times[1][t][-1] for t in ("then", "later") if len(times[1][t]) > len(times[0][t])), "")):
         return f"You wrote “{other}” where it said “{times[0]['now'][-1]}”. You may change the words, but not from when to when they hold."
