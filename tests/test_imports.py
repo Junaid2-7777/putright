@@ -119,6 +119,12 @@ def test_a_ticket_that_an_agent_opened(given):
     assert [(r["ticket"], r["answer"]) for r in found] == [("1", "Ten a day."), ("3", "Twenty a day.")] and found.skipped == ["Ticket 2: no public reply to the customer"]
 
 
+def test_a_file_that_holds_the_question_as_the_description_only(given):
+    """Zendesk repeats the description as the first comment. Other programs that write such files do not, and then the only comment is the answer."""
+    (row,) = given("tickets.json", json.dumps([ticket(1, [(9, True, "2025-02-03T10:00:00Z", "Ten a day.")], description="How many exports are free?")]))
+    assert (row["question"], row["answer"]) == ("My plan\n\nHow many exports are free?", "Ten a day.")
+
+
 def test_a_ticket_that_putright_opened_is_no_answer(given):
     said = [(9, True, "2025-02-03T09:00:00Z", "On 6 January I told you ten."), (7, True, "2025-02-03T10:00:00Z", "Thanks."), (9, True, "2025-02-03T11:00:00Z", "You are welcome.")]
     found = given("tickets.json", json.dumps([ticket(1, said, external_id="putright-12ab-3"), ticket(2, said, external_id="crm-5")]))
