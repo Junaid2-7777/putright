@@ -194,6 +194,22 @@ def _tighter(line: dict, answer: str) -> dict:
     return line | {"text": re.sub(r"…(?: …)+", "…", " ".join(cells))}
 
 
+def _only_what_decides(text: str, said: str) -> str:
+    """A line of the page cut to the sentence that gives the figure, with a mark where the others were. For a letter that is too long with the whole line, because nobody reads that one.
+    The first cell of a row stays, and so does a sentence that limits the one before it, and one with a condition if the words name one. Without a figure it is the sentence that shares the most with them.
+    What holds for people from before a day stays as well: the reader may be one of them, and then a letter that is a little too long is the smaller fault."""
+    cells = re.split(r"(?<=[.;…]) (?=[A-Z…])", text)
+    needs, words, row = _given(said) & _given(text), _words(said), re.match(r"[^:.]{1,60}: ", cells[0])
+    kept, best = {0} if row and len(cells) > 2 else set(), sorted(range(len(cells)), key=lambda i: (-len(needs & _given(cells[i])), -len(words & _words(cells[i])), i))
+    for i in best:
+        if not kept - {0} and not needs or needs & _given(cells[i]) - set().union(*(_given(cells[j]) for j in kept)):
+            kept.add(i)
+    if IF.search(said) and not any(IF.search(cells[i]) for i in kept):
+        kept |= set([i for i in best if IF.search(cells[i])][:1])
+    kept |= {i for i, cell in enumerate(cells) if i - 1 in kept and (re.match(r"(?:This|That|These|Those|It|They|Both)\b", cell) and LEANS.search(cell) or not row and (OLD_TERMS.search(cell) or re.search(rf"\bbefore (?:{DATE.pattern})", cell, re.I)))}
+    return re.sub(r"…(?: …)+", "…", _joined(cells, sorted(kept))) if kept else text
+
+
 def cut_to(line: dict, sentence: str) -> dict:
     """The line with this one of its sentences, and a mark where the others were."""
     before, found, after = line["text"].partition(sentence.removeprefix(f"{line['under']}: "))
@@ -415,7 +431,9 @@ def corrected(said: Said, old_lines: list[dict], answered: str, on: str, was_wro
         return _signed([begin.replace(", and I am sorry.", ". I am sorry.") if bare else begin, answer, *notes, *_page(shown, on, pages), *still_open(() if part else said.left, pages), *look, checked + elsewhere, *ask(pages)], pages)
 
     one = _one(core, two, set() if numbers(DATE.sub(" ", core)) else rates(core))  # the line that says "unlimited" need not say that there is no limit per hour either
-    return _short_enough([written(two, APPROVED), written(one, APPROVED), written(two, SENT), written([two[i] for i in first], SENT), written([two[i] for i in first], SENT, bare=True)])
+    alone = [two[i] for i in first]
+    cut = lambda shown: [(line, _only_what_decides(text, core)) for line, text in shown]  # noqa: E731
+    return _short_enough([written(two, APPROVED), written(one, APPROVED), written(two, SENT), written(alone, SENT), written(alone, SENT, bare=True), written(cut(two), APPROVED), written(cut(one), APPROVED), written(cut(alone), SENT), written(cut(alone), SENT, bare=True)])
 
 
 def withdrawn(old: str, lines: list[dict], answered: str, on: str, was_wrong: bool = False, earlier: str = "", part: bool = False, then: str = "", pages: Pages | None = None, question: str = "",
@@ -423,12 +441,12 @@ def withdrawn(old: str, lines: list[dict], answered: str, on: str, was_wrong: bo
     """For an answer the page no longer bears out, when I found nothing on it that says what holds now. No model wrote a word of it.
     old: what the person last read from us, or the part of it that is gone. lines: what the page said, or says if the answer was wrong. earlier: see corrected(). then: the day of the page that held the lines.
     lost, still: the figures of the answer that are gone, and the lines of today that still give the others. about: what the page says about the thing that has no figure any more, already cut to that."""
-    begin, rely = _then(answered, old, old if part else "", earlier, lines, pages), f"{NOT_ANY_MORE}{'that part' if part else 'it'}."
+    begin, rely, shorter = _then(answered, old, old if part else "", earlier, lines, pages), f"{NOT_ANY_MORE}{'that part' if part else 'it'}.", None
     if not lines:
         said = [f"{begin} A person has read it since and says that it is not right. I am sorry. {rely}", f"The pages I have of {on} do not settle your question, so I have no better answer."]
     elif was_wrong:
         shown = _on_one_page(_shown(old, lines, question, pages), pages)
-        said = [f"{begin} That does not match the page, and I am sorry. {rely}", *_page(shown, on, pages), "That does not settle your question, so I have no better answer."]
+        said, shorter = ([f"{begin} That does not match the page, and I am sorry. {rely}", *_page(some, on, pages), "That does not settle your question, so I have no better answer."] for some in (shown, [(line, _only_what_decides(text, old)) for line, text in shown]))
     else:
         gone = f"The pages I have of {on} do not say so" if earlier in ("quiet", "both") else f"The page {f'of {then}' if then else 'once'} said so. The pages I have of {on} no longer do"
         found = "no other figure for it on them" if has_amount(old, pages.names if pages else None) else "nothing on them about what holds now"  # what I found, and not what they say
@@ -438,7 +456,7 @@ def withdrawn(old: str, lines: list[dict], answered: str, on: str, was_wrong: bo
     holds = [] if not lines or was_wrong else [(x, _tighter(excerpt(x, old), old)["text"]) for x in (still if lost else ())][:2]
     rules = [] if not lines or was_wrong or len(holds) > 1 else [(x, x["text"]) for x in about][:1]
 
-    def written(shown: list[tuple[dict, str]]) -> str:
+    def written(shown: list[tuple[dict, str]], said: list[str] = said) -> str:
         shown = _on_one_page(shown, pages)
         look = _look([line for line, _ in shown][::-1] or lines, pages)
         named, now = _named(shown) if look else [line | {"text": text} for line, text in shown], []
@@ -446,7 +464,8 @@ def withdrawn(old: str, lines: list[dict], answered: str, on: str, was_wrong: bo
             now += [f"{what}:", quoted(some)] if some else []
         return _signed([*said, *now, *look, SENT, *ask(pages, instead=True)], pages)
 
-    return _short_enough((written([*holds, *rules]), written([*holds, *rules][-1:])))
+    every = [*holds, *rules]
+    return _short_enough((written(every), written(every[-1:]), *(written([(line, _only_what_decides(text, old)) for line, text in some], shorter or said) for some in (every, every[-1:]))))
 
 
 def by_script(letter: str) -> str:
