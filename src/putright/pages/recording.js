@@ -143,7 +143,7 @@ function turned(before, after, names) {
 }
 function signed(message) {
   const said = message.replace(/\b(I|[Ww]e|A program) compared every\b/g, (_, who) => `Before a person changed the wording of this message, ${who === 'A program' ? 'a program' : who} compared every`)
-    .replaceAll(', a second AI model read it for missing conditions, and a person approved this message.', ', and a second AI model read it for missing conditions. The person who changed it approved it as it is now.')
+    .replace(/, a second AI model read it( for missing conditions)?, and a person approved this message\./g, (_, more = '') => `, and a second AI model read it${more}. The person who changed it approved it as it is now.`)
   return said !== message ? said : message.trimEnd() + '\n\nA person changed the wording of this message.'
 }
 /* What stands against a text that a visitor wrote. The questions are those of by_person.py. A running copy has the whole gate behind them, and this only the lines of the day's pages near the question */

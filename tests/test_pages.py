@@ -38,6 +38,15 @@ def test_markdown_is_read_as_people_read_it(page, said, tmp_path):
     assert cut("# Prices\n\n" + page, tmp_path) == said
 
 
+def test_a_statement_remembers_that_it_was_a_row(tmp_path):
+    """ "Plan: Free. Pulls per hour: 10." stands on no page in these words, so a letter that quotes it says where it is from."""
+    page = "# Prices\n\nThe Free plan allows 10 pulls.\n\n| Plan | Pulls | Pro $9/mo |\n|---|---|---|\n| Free | 10 | 20 |\n\n- Free: 10 builds\n"
+    assert [(s.text, s.row) for s in _cut(page, tmp_path)] == [("The Free plan allows 10 pulls.", False), ("Pro: $9/mo", True), ("Plan: Free. Pulls: 10. Pro: 20.", True), ("Free: 10 builds", False)]
+    assert [s.line() for s in _cut(page, tmp_path)][:2] == [{"page": "Prices", "under": "Prices", "text": "The Free plan allows 10 pulls."}, {"page": "Prices", "under": "Prices", "text": "Pro: $9/mo", "row": True}]
+    (row,) = [s for s in _cut(markdown("<main><h1>Prices</h1><table><tr><th>Plan</th><th>Pulls</th></tr><tr><td>Free</td><td>10</td></tr></table></main>"), tmp_path) if s.row]
+    assert row.text == "Plan: Free. Pulls: 10."
+
+
 def test_underlined_headings_are_headings(tmp_path):
     page = "Limits\n======\n\nEvery account has limits.\n\nFree plan\n---------\n\nYou can make 10 pulls.\n"
     assert cut(page, tmp_path) == ["Limits: Every account has limits.", "Free plan: You can make 10 pulls."]

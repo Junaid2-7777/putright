@@ -162,8 +162,10 @@ def test_a_live_desk_does_not_let_a_letter_lose_that_it_takes_an_answer_back(des
 def test_a_changed_message_claims_no_check_for_the_new_words():
     for words in (MESSAGE, MESSAGE.replace("I compared every", "We compared every")):
         assert "Before a person changed the wording of this message, " in signed(words) and "\n\nI compared every" not in signed(words)
-    now = signed(MESSAGE.split("\n\nI compared")[0] + "\n\n" + APPROVED)
-    assert now.endswith("Before a person changed the wording of this message, a program compared every number, unit and name in this answer with these lines, and a second AI model read it for missing conditions. The person who changed it approved it as it is now.")
+    now = lambda end: signed(MESSAGE.split("\n\nI compared")[0] + "\n\n" + end).split("\n\n")[-1]  # noqa: E731
+    assert now(APPROVED) == "Before a person changed the wording of this message, a program compared every figure with the page, and a second AI model read it. The person who changed it approved it as it is now."
+    before = "A program compared every number, unit and name in this answer with these lines, a second AI model read it for missing conditions, and a person approved this message."
+    assert now(before) == "Before a person changed the wording of this message, a program compared every number, unit and name in this answer with these lines, and a second AI model read it for missing conditions. The person who changed it approved it as it is now.", "older letters are in the ledgers people have"
     taken_back = "I have no better answer. Please do not rely on the old one."
     assert signed(taken_back) == f"{taken_back}\n\n{BY_HAND}"
 

@@ -31,7 +31,7 @@ SIDES = {
     "more than": rf"\b(?:more than|over|above|beyond){FIGURE}", "fewer than": rf"\b(?:fewer than|less than|under|below){FIGURE}",
 }  # fmt: skip
 TENSES = {"now": r"\b(?:is|are|has|have)\b", "then": r"\b(?:was|were|had|used to)\b", "later": r"\b(?:will|shall|going to)\b"}
-ALL_THREE = ", a second AI model read it for missing conditions, and a person approved this message."  # how a correction ends
+ALL_THREE = re.compile(r", a second AI model read it( for missing conditions)?, and a person approved this message\.")  # how a correction ends, today and in older letters
 BY_HAND = "A person changed the wording of this message."
 
 
@@ -58,6 +58,7 @@ def numbers(message: str) -> list[tuple[str, str]]:
 def answer(message: str) -> str:
     """What a message says before the lines of the page, without the greeting, "On 5 March 2025 I told you" with the old answer, and the note on what changed."""
     parts = GREETING.sub("", message).split("\n\n")
+    parts = parts[next((i for i, p in enumerate(parts[:2]) if OPENS.match(p)), 0) :]  # the greeting of a service may be any words
     head = parts[: next((i for i, p in enumerate(parts) if p.startswith("The page, as it stood on ")), len(parts))]
     return OPENS.sub("", "\n\n".join(p for p in head if not NOTE.match(p)), count=1)
 
@@ -135,5 +136,5 @@ def turned(before: str, now: str, names: Names) -> str:
 def signed(message: str) -> str:
     """A check that came before the change is not claimed for the new words."""
     said = CLAIM.sub(lambda m: f"Before a person changed the wording of this message, {'a program' if m[1] == 'A program' else m[1]} compared every", message)
-    said = said.replace(ALL_THREE, ", and a second AI model read it for missing conditions. The person who changed it approved it as it is now.")
+    said = ALL_THREE.sub(lambda m: f", and a second AI model read it{m[1] or ''}. The person who changed it approved it as it is now.", said)
     return said if said != message else f"{message.rstrip()}\n\n{BY_HAND}"

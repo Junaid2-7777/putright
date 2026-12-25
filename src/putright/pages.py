@@ -44,9 +44,14 @@ class Statement:
     page: str  # the page's title
     under: str  # the heading it stands under
     text: str
+    row: bool = field(default=False, compare=False)  # put together from the cells of a table and the names of its columns. Nobody finds these words on the page, so whoever quotes them says so
 
     def __str__(self) -> str:
         return f"{self.under}: {self.text}" if self.under and self.under != self.page else self.text
+
+    def line(self) -> dict:
+        """As the ledger, the letters and the desk's data hold it."""
+        return {"page": self.page, "under": self.under, "text": self.text} | ({"row": True} if self.row else {})
 
 
 @dataclass(frozen=True)
@@ -63,6 +68,8 @@ class Pages:
     where: tuple[str, ...] = ()  # the addresses at which a person can read these pages
     contact: str = ""  # how a customer reaches a person at this service, in words that end a letter. service.json says it
     days: Days = USUAL  # how long after an answer somebody still hears about it
+    greeting: str = ""  # what stands above and below every correction. service.json says these as well
+    signature: str = ""
 
     def ready(self) -> Pages:
         if not self.statements():
@@ -147,8 +154,32 @@ def service(folder: Path) -> dict:
     versions = sorted((_version(d.name) for d in folder.iterdir() if d.is_dir() and FOLDER.fullmatch(d.name)), key=lambda v: (day_of(v), v.split(".")[3:]))
     if not versions:
         raise ValueError(f"{folder} holds no folder named after a day, such as 2025-01-21")
-    return {"name": about["name"], "example": about.get("example", ""), "releases": {v: day_of(v) for v in versions}, "names": Names.of(about.get("words", {})), "contact": str(about.get("contact", "")).strip(), "live": bool(about.get("sources")), "days": _days(about, file),
+    return {"name": about["name"], "example": about.get("example", ""), "releases": {v: day_of(v) for v in versions}, "names": Names.of(about.get("words", {})), "contact": str(about.get("contact", "")).strip(), **_voice(about.get("letters", {}), file), "live": bool(about.get("sources")), "days": _days(about, file),
             "where": tuple(re.sub(r"(?:/index)?\.md$", "/", url) for url in about.get("sources", {}).values())}  # fmt: skip
+
+
+NOBODY_FILLS_IT = re.compile(r"[{}<>\[\]_]|%\w|\$\w|\b(?:your|first|last|customer|company|agent) name\b", re.I)
+MOST_OF_A_VOICE = {"greeting": (1, 6), "signature": (2, 12)}  # lines and words. A letter has 120 words, and these are among them
+
+
+def _voice(said: dict, file: Path) -> dict[str, str]:
+    """The greeting and the signature of all letters, from "letters" in service.json. They go out as they stand there, so what cannot go out is said when the folder is read, and not by a customer."""
+    if not isinstance(said, dict) or not all(what in MOST_OF_A_VOICE and isinstance(words, str) for what, words in said.items()):
+        raise ValueError(f'{file}: "letters" may hold a "greeting" and a "signature", each as text, and nothing else.')
+    from .outbox import TO_ANYBODY  # it reads pages as well
+
+    out = {}
+    for what, (most_lines, most_words) in MOST_OF_A_VOICE.items():
+        lines = [line.strip() for line in said.get(what, "").splitlines() if line.strip()]
+        out[what] = "\n".join(lines)
+        why = ("holds a placeholder, and nothing fills it in" if NOBODY_FILLS_IT.search(out[what]) else
+               f"is longer than {most_words} words or {most_lines} line{'s' if most_lines > 1 else ''}" if len(lines) > most_lines or len(out[what].split()) > most_words else
+               'holds an address or a number. How to reach a person belongs in "contact"' if re.search(r"https?:|www\.|@|\d", out[what]) else
+               "holds a quotation mark, and in a letter those stand around the old answer" if '"' in out[what] else
+               'has to fit everybody, like "Hi," or "Dear customer,", because it stands above every letter' if what == "greeting" and out[what] and not TO_ANYBODY.fullmatch(out[what]) else "")  # fmt: skip
+        if why:
+            raise ValueError(f"{file}: the {what} of the letters {why}.")
+    return out
 
 
 def addresses(folder: Path, version: str) -> dict[str, str]:
@@ -520,8 +551,8 @@ class _Cutter:
         said = [f"{name}: {cell}" if name else cell for name, cell in zip(table["names"], (c.rstrip(".") for c in cells), strict=False) if cell]
         if said and not any(table["names"]):  # no column names: the first cell names the row
             said = [": ".join(said[:2]), *said[2:]]
-        if said:
-            self.out.append(Statement(self.title, table["under"], " ".join(x for x in (self.around(), table["group"], ". ".join(said) + ".") if x)))
+        if said:  # a single cell without a column name is on the page as it is
+            self.out.append(Statement(self.title, table["under"], " ".join(x for x in (self.around(), table["group"], ". ".join(said) + ".") if x), row=any(table["names"]) or sum(map(bool, cells)) > 1))
 
     def names(self, cells: list[str]) -> list[str]:
         """A column called "Pro $12/mo" is the plan Pro, and its price is a line of its own. Else a new price would look like news in every row."""
@@ -530,7 +561,7 @@ class _Cutter:
             price = MONEY.search(cell)
             before, behind = (cell[: price.start()].strip(" (:;"), cell[price.end() :].strip()) if price else ("", "")
             if price and re.search(r"[a-zA-Z]", before) and kind_of(cell) != "price" and (not behind or QUALIFIES.match(behind) or cell[price.start() - 1] == "("):
-                self.out.append(Statement(self.title, self.under(), f"{before}: {cell[price.start() :].strip(' ()')}"))
+                self.out.append(Statement(self.title, self.under(), f"{before}: {cell[price.start() :].strip(' ()')}", row=True))
                 cell = before
             names.append(cell)
         return names
