@@ -24,7 +24,18 @@ CROSSED = {  # {what is odd about it: (the page, lines it must give, words that 
     "a cross in a table is no tick": (compare(("Export", CROSS, "10 a day"), ("API", CROSS, "")), {"Export. Pro: 10 a day."}, ("included",)),
 }
 
-PAGES = CROSSED
+GLUED = {
+    "cents in a box that only a style makes small": (
+        plans("<h3>Basic</h3><p><span class='dollars'>$19</span><span class='cents'>99</span><span>/month</span></p>", "<h3>Pro</h3><p><span>$1,029</span><span>50</span><span>/month</span></p>"),
+        {"Basic: $19.99/month", "Pro: $1,029.50/month"}, ()),
+    "a price and a number of users in boxes of their own": (plans("<h3>Basic</h3><p><span>$5</span><span>10</span><span>users</span></p>", "<h3>Pro</h3><p><span>$100</span><span>20×</span> more</p>"), set(), ("5.10", "$510", "100.20", "$10020")),
+    "a footnote in a link": ("<table><tr><th>Plan</th><th>Price</th><th>Requests</th></tr><tr><td>Pro</td><td>$10<a class='fn' href='#n1'>1</a></td><td>1,000<span class='footnote'>2</span></td></tr></table>", {"Plan: Pro. Price: $10. Requests: 1,000."}, ()),
+    "digits that turn like those of a clock": (plans("<h3>Basic</h3><p><span>$</span><span>1</span><span>9</span> a month</p>", "<h3>Pro</h3><p>$29 a month</p>"), {"Basic: $19 a month"}, ()),
+    "the row of a table made of boxes": ("<div class='row'><span>Plan</span><span>Monthly</span><span>Yearly</span></div><div class='row'><span>Pro</span><span>$12</span><span>$10</span></div>", set(), ("Pro $10", "Pro: $10")),
+    "an old price that looks different": (plans("<h3>Basic</h3><p><span class='was'>$12</span><span class='now'>$10</span> a month</p>", "<h3>Pro</h3><p>$20 a month</p>"), {"Basic: $10 a month"}, ("$12",)),
+}
+
+PAGES = CROSSED | GLUED
 
 
 @pytest.mark.parametrize("kind", PAGES)

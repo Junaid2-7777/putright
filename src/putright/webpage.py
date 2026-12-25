@@ -30,6 +30,8 @@ ROLES = {"table": "table", "grid": "table", "treegrid": "table", "row": "tr", "c
 STRUCK = re.compile(r"(?i)(?:^|[\s_-])(?:strike(?:d|out|through|price)?|striked|line-through|crossed(?:-?out)?)(?=$|[\s_-])")  # the names that sites give to words with a line through them
 PRICE_BEFORE = re.compile(  # and to the price before a sale. Shops use "regular-price" for the only price as well, so it is an old one only beside a lower one
     r"(?i)(?:^|[\s_-])(?:(?:old|was|before|original|regular|compare-at)[_-]?price|price[_-]{1,2}(?:old|was|before|original|regular|compare))(?=$|[\s_-])")  # fmt: skip
+A_NOTE = re.compile(r"(?i)(?:^|[\s_-])(?:foot-?notes?|fn|fnref|notes?|noteref|refs?|references?|citations?|sup|super(?:script)?)(?=$|[\s_\d-])")  # the names of a footnote mark
+COUNTED = re.compile(r"(?!(?i:per|an?|each|every|mo|months?|monthly|yr|years?|yearly|annual(?:ly)?|billed|paid|plus|incl\w*|excl\w*|and|or|for|when|if|with)\b|[A-Z]{3}\b)[A-Za-z]{2}")  # behind "$5" and "10" these words say what there are ten of. "per month" says that they were cents
 COOKIES = re.compile(r"(?i)cookie|consent|gdpr|onetrust")
 GREY = re.compile(r"(?i)(?:^|[\s_-])(?:greyed|grayed|disabled|excluded|unavailable|not-included|is-off|crossed)(?=$|[\s_-])")
 YES = {"check", "checkmark", "checked", "tick", "yes", "true", "included", "available", "supported"}  # what the label of an icon says
@@ -254,7 +256,7 @@ class _Shape:
         self.cards_there: set[Box] = set()
         self.old: list[str] = []
         self.ids = {b.has["id"]: b for b in self.boxes if b.has.get("id")}
-        steps = [self.furniture, self.gaps, self.struck, self.badges, self.icons, self.copies, self.buttons]
+        steps = [self.furniture, self.gaps, self.struck, self.two_prices, self.badges, self.icons, self.copies, self.buttons]
         for step in (*steps, self.tables, self.variants, self.switch, self.labelled, self.cards, self.one_line):
             _measure(page, self.gone)
             step()
@@ -311,14 +313,26 @@ class _Shape:
 
     def gaps(self) -> None:
         """Words in boxes of their own do not run together, whatever the text says: <span>Included</span><span>with the plan</span>."""
-        last, closed, opened, still = "", False, False, 0
+        last, closed, opened, still, before = "", False, False, 0, ""  # before: all that the block has said so far
+        own = {b.inside[0]: b for b in self.boxes if len(b.inside) == 1 and isinstance(b.inside[0], int)}  # {place of a text: the box that holds nothing else}
         for i, (kind, value, _) in enumerate(self.events):
             if kind == "text":
-                if last and value and not still and (closed or opened) and not last[-1].isspace() and not value[0].isspace():
+                alone = own.get(i)
+                raised = alone and (alone.tag == "sup" or alone.within("sup"))
+                if alone and opened and not raised and before and not before[-1].isspace() and self.is_note(alone, before, closed):
+                    self.gone.add(alone)
+                    continue
+                cents = (closed or opened) and not raised and not still and are_cents(value, before) and not COUNTED.match(self.after(i))
+                if cents:
+                    self.add(i, ("text", ".", None))
+                in_price = re.search(rf"[{SIGNS}]\s*\d+$", before)
+                before += value
+                if last and value and not cents and not still and (closed or opened) and not last[-1].isspace() and not value[0].isspace():
                     whole, next_one = last.strip(), value.strip()
                     two = closed and opened and re.search(r"[a-z\d+%)]$", whole) and re.match(rf"[A-Z{SIGNS}]", next_one)
                     two = two or closed and opened and (re.search(r"[a-z)]{2}$", whole) and next_one[:1].isdigit() or MONEY.fullmatch(whole) and re.match(r"\d.* ", next_one))  # "Seats" "3" and "$5" "1 site"
                     two = two or closed and opened and len(whole.split()) > 2 and len(next_one.split()) > 1 and re.search(r"\w$", whole) and next_one[0].isalpha()  # "8 GB per project included" "then $0.125 per GB"
+                    two = two or closed and opened and whole[-1].isdigit() and next_one[0].isdigit() and not (in_price and len(next_one) == 1)  # "5" "10" in a row, and not "$1" "9"
                     amount = closed and (MONEY.fullmatch(whole) or kind_of(whole) == "count" and not whole.isdigit())
                     counted = closed and opened and re.search(r"\d$", whole) and re.match(r"(?:[a-z]{3}|[KMGT]i?B\b)", next_one)  # "10" "users", and not "1" "st"
                     if two or counted or opened and BADGE.match(next_one) or amount and re.match(r"[a-z]{2}|an? ", next_one):
@@ -328,7 +342,35 @@ class _Shape:
                 closed, opened = closed or kind == "close", kind == "open" and (closed or not opened) or opened
                 still += (kind == "open") - (kind == "close") if value in ("pre", "code") else 0
                 if value in BLOCKS or value == "br":
-                    last = ""
+                    last = before = ""
+
+    def after(self, place: int) -> str:
+        """The next words in the same block."""
+        for kind, value, _ in self.events[place + 1 :]:
+            if kind == "text" and value.strip():
+                return value.strip()
+            if kind != "text" and (value in BLOCKS or value == "br"):
+                break
+        return ""
+
+    def is_note(self, box: Box, before: str, closed: bool) -> bool:
+        """The mark of a footnote right behind a word or a number, without a <sup>: its name says it, its link leads down the page, or inside the box of the number there would be none with it, as with 1,000 and 2."""
+        mark = " ".join(self.told(box).split())
+        if not re.fullmatch(r"[\[(]?\d{1,2}[\])]?", mark) or box.tag in BLOCKS or are_cents(mark, before):
+            return False
+        named = A_NOTE.search(f"{box.has.get('class', '')} {box.has.get('role', '').removeprefix('doc-')}") or re.search(r"vertical-align: *super", box.has.get("style", ""))
+        return bool(named or box.tag == "a" and "#" in box.has.get("href", "") or not closed and re.search(r"\d,\d{3}$", before))
+
+    def two_prices(self) -> None:
+        """Two prices in boxes that look the same are two prices, one for the month and one for the year perhaps. An old price beside the new one looks different, for it has a line through it."""
+        look = lambda box: [(b.tag, b.has.get("class", ""), b.has.get("style", "")) for b in (box, *_in(box))]  # noqa: E731
+        for box in self.left():
+            if box.prices != 1 or box.tag in BLOCKS or not MONEY.fullmatch(tidy(" ".join(box.text.split()))):
+                continue
+            beside = box.above.inside
+            behind = next((b for b in beside[beside.index(box) + 1 :] if b not in self.gone and (isinstance(b, Box) or self.events[b][1].strip())), None)
+            if isinstance(behind, Box) and look(behind) == look(box) and MONEY.fullmatch(tidy(" ".join((behind.text or "").split()))):
+                self.add(behind.start, ("text", "; ", None))
 
     def struck(self) -> None:
         """Words with a line through them no longer hold. A feature that is struck out in the list of a plan stays, because it says what the plan does not have."""
@@ -534,7 +576,7 @@ class _Shape:
         out, line, skip, apart = [], [], -1, False
         starts = {b.start: b for b in self.boxes}
         for i, (kind, value, _) in enumerate(self.events):
-            line += [e[1] for e in self.put.get(i, ()) if e == ("text", " ", None)]
+            line += [e[1] if e[1] in (" ", ".", "; ") else "; " for e in self.put.get(i, ()) if e[0] == "text" and (e[1] in (" ", ".", "; ") or e[1].startswith((" (billed", ", with")))]  # two prices with words between them are two
             if i <= skip or kind == "mark":
                 continue
             box = starts.get(i)
