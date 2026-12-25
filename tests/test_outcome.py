@@ -6,6 +6,7 @@ from test_facts import YES, script
 
 from putright import facts
 from putright.fact_gate import Names, gone_amounts, nothing_instead, replaced_by
+from putright.letters import answer_in
 from putright.pages import Pages
 
 N = Names(brand=("Docker",), plans=("Personal", "Pro", "Team"), paid=("Pro", "Team"), free="Personal", counted=(("pull", "pulls?|images?"), ("repository", "repository|repositories")))
@@ -24,6 +25,23 @@ def fix(monkeypatch, tmp_path, question, old, before, after, *replies, note=""):
 
 SILENT = [("stated", {"answer": "The pages no longer state how many build minutes Docker Pro includes. It includes a base allocation of build minutes per month.", "because": [0], "changed": ""}),
           ("cannot_say", {"off_topic": False, "reason": "The pages give no number of build minutes any more."})]  # fmt: skip
+
+
+def test_an_answer_with_two_figures_keeps_the_one_that_stands(monkeypatch, tmp_path):
+    """The letter took back three projects, which the page still gives, because the size of a project was gone from it."""
+    old = "Docker Personal includes 3 repositories with up to 500 MB of storage each."
+    now = "Docker Personal includes 3 repositories."
+    row, _ = fix(monkeypatch, tmp_path, "What do I get for free?", old, old, now, ("cannot_say", {"off_topic": False, "reason": "The pages give no size any more."}))
+    first, _, *rest = row["message"].split("\n\n")
+    assert (row["status"], row["proof"]["lines"]) == ("taken back", []) and first == f'On 10 February 2025 I told you: "{old}" I can no longer stand behind 500 MB, and I am sorry. Please do not rely on that part.'
+    assert rest[:2] == ["The pages still say this:", f"> Limits: {now}"] and answer_in(row["message"]) == old
+
+
+def test_what_is_now_sold_apart_is_a_new_rule(monkeypatch, tmp_path):
+    """The page says what became of the storage. The letter said that it does not."""
+    old, now = "Docker Pro includes 5 GB of storage.", "Storage on Docker Pro is now sold as an add-on."
+    row, _ = fix(monkeypatch, tmp_path, "How much storage does Pro have?", old, old, now, ("stated", {"answer": now, "because": [0], "changed": ""}))
+    assert row["status"] == "repaired" and "by_rule" not in row["proof"] and now in row["message"]
 
 
 @pytest.mark.parametrize("reply", SILENT)

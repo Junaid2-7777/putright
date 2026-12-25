@@ -1033,7 +1033,7 @@ ASKS = {"bytes": re.compile(r"\bhow (?:big|large)\b|\bsize\b|\bhow much (?:\w+ )
 
 
 # A sentence that settles a matter without a figure: "refunds are not possible", "it is free now", "extra pulls are blocked".
-SETTLES = re.compile(r"\b(?:no|not|never|none|nobody|nothing|cannot|without|discontinued|retired|cancell?ed|ended|removed|deleted|blocked|refused|rejected|disabled|unavailable|immediately|at once|as (?:many|much)|only (?:for|on|available|with|in|to)|available only|only(?=[.,;]|$)|(?:billed|charged|priced) (?:by|for)|(?:is|are|be) (?:\w+ )?free|free of charge)\b", re.I)
+SETTLES = re.compile(r"\b(?:no|not|never|none|nobody|nothing|cannot|without|discontinued|retired|cancell?ed|ended|removed|deleted|blocked|refused|rejected|disabled|unavailable|immediately|at once|as (?:many|much)|only (?:for|on|available|with|in|to)|available only|only(?=[.,;]|$)|(?:billed|charged|priced) (?:by|for)|(?:is|are|be) (?:\w+ )?(?:free|sold|optional)|free of charge|add-?ons?|separately|on (?:request|demand)|(?:extra|additional) (?:cost|charge|fee))\b", re.I)
 
 
 def _rule_instead(old: str, new: str, before: list[str]) -> bool:
@@ -1163,6 +1163,21 @@ def has_amount(said: str, names: Names | None = None) -> bool:
         return any(claim.unit for clause in CLAUSE.split(wording(said)) for claim in claims(clause) if claim.value != "unlimited")
     finally:
         NAMES.reset(token)
+def what_still_holds(old: str, old_lines: list[str], every: list[str], question: str = "", names: Names | None = None) -> tuple[list[str], list[int]]:
+    """Of an old answer with several figures: those that no page gives any more, and the lines of today that still give another one for the same thing and the same people.
+    Whoever was told "3 projects with up to 500 MB each" need not give up the 3 projects because the 500 MB are gone."""
+    token = NAMES.set(names or Names())
+    try:
+        then, rows = _stands(old, old_lines, question), {c: i for i, line in enumerate(every) if not EXAMPLE.search(line) for c in _pieces([line])}
+        lost, held = [x for x in then if not any(gives(x.claim, x.clause, c) for c in rows)], []
+        for x in then:
+            there = [c for c in rows if gives(x.claim, x.clause, c) and _same_people(x.whose, c.about) and _same_matter(x, replace(x, cell=c))]
+            held += [rows[max(there, key=lambda c, x=x: _alike(x.cell, c))]] if there else []
+        return list(dict.fromkeys(in_words(x.claim) for x in lost)), list(dict.fromkeys(held)) if lost else []
+    finally:
+        NAMES.reset(token)
+
+
 
 
 def _apart(clause: str, spoken: list[Claim], cells_now: list[Cell], lines: list[str]) -> bool:
