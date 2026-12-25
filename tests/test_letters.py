@@ -192,6 +192,9 @@ def test_a_person_who_was_not_told_reads_what_they_really_got(monkeypatch, pages
     script(monkeypatch, ("search", {"words": "free pulls"}), ("stated", NOW), marks=YES)
     again = fix(original_body="The Free plan allows 200 pulls per 6 hours.")
     assert again["proof"]["same_for_them"] == decide.STILL_RIGHT and "sorry" not in again["message"], "the page is back where it was, so what they read is right"
+    script(monkeypatch, ("search", {"words": "free pulls"}), ("stated", NOW), marks=YES)
+    ours = letters.told("The Free plan allows 9 pulls per hour.", GONE, "1 May 2025", pages=pages[0], question=row["question"])
+    assert "No person has read it" in ours and fix(original_body=ours)["message"].startswith(said.split(" That does not")[0]), "of our own first answer only the answer is quoted, not the lines and the note below it"
 
 
 @pytest.mark.parametrize("words", ["I know", "guarantee", "correct", "verified"])
