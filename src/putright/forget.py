@@ -64,7 +64,7 @@ def forget(store: Store, person: str) -> dict[str, int]:
             if left := db.execute("select min(id) as id from repairs where same_as=? and answer not in (select id from leaving)", (repair,)).fetchone()["id"]:
                 db.execute("update repairs set same_as=? where same_as=?", (left, repair))
                 db.execute("update repairs set same_as=null where id=?", (left,))
-            for table in ("before_approval", "deliveries"):
+            for table in ("before_approval", "deliveries", "files"):
                 gone[table] = gone.get(table, 0) + db.execute(f"delete from {table} where repair=?", (repair,)).rowcount
         db.executemany("delete from settings where key=?", [(f"again {r}",) for r in repairs] + [(f"report {i}",) for i in theirs])
         _out_of_others(db)

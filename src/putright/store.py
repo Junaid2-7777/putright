@@ -20,6 +20,7 @@ from .edited import moved, signed
 CLOSED_ITSELF = "Putright confirmed an answer by itself. What was checked in it still stands, so nothing changed and nobody was messaged."
 STAYS = "This person said they stay on the old release."  # the same words as in decide.py
 PROGRAM = "Putright"  # stands where the name of a person would, for what the program decided itself
+FROM_FILE = "the file from the desk"  # in sent_by, for letters that a person sent by hand
 SCRIPT = "the recording script"  # approved the first corrections of a recorded run, so that there was something for the next version to meet
 OVERTAKEN = "overtaken"  # a repair that nobody had decided on when a newer version came. It stays in the history
 CHANGES = ("body", "release", "status", "check_kind", "check_data", "original_body", "original_release")  # what an approval changes in an answer
@@ -28,6 +29,7 @@ CHANGES = ("body", "release", "status", "check_kind", "check_data", "original_bo
 # same_as: the repair this one is a copy of, for another person who had got the same answer. alike: a key of all that it was made from
 # decided_by: who approved or declined it, if they gave a name
 # jump: for a question whose answer stands on a figure that nobody has looked at yet, see jumps.py
+# files: which letters stood in a file that somebody downloaded, so that they can say later that all of them are sent
 # In deliveries, unsent: the bot took it along and has the new answer, but the letter did not go out. Sending failed, or the bot asked just before and heard that it must not go out any more
 REPAIRS = """
   id integer primary key, answer text not null references answers(id), before_release text not null, after_release text not null,
@@ -54,6 +56,7 @@ create table if not exists lessons(
   id integer primary key, at text not null, kind text not null, answer text not null, repair integer, question text not null, given text not null, said text not null, by text not null default '');
 create table if not exists readings(key text primary key, answer text not null, found text not null);
 create table if not exists before_approval(repair integer primary key references repairs(id), kept text not null);
+create table if not exists files(file integer not null, repair integer not null references repairs(id), at text not null, primary key(file, repair));
 """
 # An approval that nobody has acted on yet
 CAN_BE_TAKEN_BACK = """before_approval b join repairs r on r.id=b.repair join answers a on a.id=r.answer left join deliveries d on d.repair=r.id
@@ -299,6 +302,7 @@ class Store:
         self.db.execute("update repairs set approval='waiting', message=?, proof=?, action=?, action_reason=?, decided_by='' where id=?", (kept["repair"]["message"], proof, kept["repair"]["action"], kept["repair"]["action_reason"], repair))
         self.db.execute("delete from deliveries where repair=?", (repair,))
         self.db.execute("delete from before_approval where repair=?", (repair,))
+        self.db.execute("delete from files where repair=?", (repair,))
         settled = kept.get("settled") or {"questions": {}, "reports": []}  # nothing has answered them now
         self.db.executemany("update questions set state='open', replied=null, said=? where id=? and state='corrected'", [(said, q) for q, said in settled["questions"].items()])
         self.db.executemany("update repairs set approval='waiting' where id=? and approval=?", [(r, OVERTAKEN) for r in settled["reports"]])
@@ -381,19 +385,38 @@ class Store:
             self.db.executemany("update deliveries set collected=?, unsent=0 where id=? and (coalesce(collected, '')='' or unsent)", [(now(), row["number"]) for row in rows])
         return [{k: row[k] for k in taken.COLUMNS} for row in rows]
 
-    def claim(self, numbers: list[int], channel: str, sent: bool = True, holds: Callable[[dict], bool] = lambda row: True) -> tuple[list[int], list[dict], list[int]]:
+    def into_file(self, repairs: list[int]) -> None:
+        """Somebody downloads a file with these letters. The last twenty files are kept."""
+        with self.lock, self.db:
+            this = self.db.execute("select coalesce(max(file), 0) + 1 as n from files").fetchone()["n"]
+            self.db.executemany("insert into files values(?,?,?)", [(this, r, now()) for r in repairs])
+            self.db.execute("delete from files where file<=?", (this - 20,))
+
+    def files(self, most: int = 5) -> list[dict]:
+        """The files that were downloaded, newest first. letters: how many in it nobody has sent yet, as far as we were told. sent: how many somebody has sent from a file."""
+        return self.rows("select f.file as id, f.at, sum(d.sent_by='') as letters, sum(d.sent_by=?) as sent from files f join deliveries d on d.repair=f.repair group by f.file order by f.file desc limit ?", FROM_FILE, most)
+
+    def sent_from_file(self, file: int, sent: bool = True) -> tuple[list[int], list[dict]] | None:
+        """All letters of this file are sent, so nobody else gets them. sent=False: that was a mistake. Returns the numbers of those it is about, and those that another channel had sent already. None if there is no such file."""
+        if not self.one("select 1 from files where file=?", file):
+            return None
+        numbers = [r["id"] for r in self.rows("select d.id, d.sent_by from files f join deliveries d on d.repair=f.repair where f.file=? order by d.id", file) if sent or r["sent_by"] == FROM_FILE]
+        yours, others, _ = self.claim(numbers, FROM_FILE, sent, went=True)
+        return yours if sent else numbers, others
+
+    def claim(self, numbers: list[int], channel: str, sent: bool = True, holds: Callable[[dict], bool] = lambda row: True, went: bool = False) -> tuple[list[int], list[dict], list[int]]:
         """A channel takes letters before it sends them, and the first one gets them. Returns those that are its own now, those that another channel has, and those that must not go out any more,
-        because the page changed or a later correction came after the letter was collected. sent=False gives them back, because sending failed. holds: see outbox()."""
+        because the page changed or a later correction came after the letter was collected. sent=False gives them back, because sending failed. holds: see outbox(). went: they are with the people already, so it is too late to call one outdated."""
         yours, others, outdated = [], [], []
         with self.lock, self.db:
-            still = {row["number"]: row["holds"] for row in self.outbox(holds=holds, numbers=numbers)} if sent else {}
+            still = {row["number"]: row["holds"] for row in self.outbox(holds=holds, numbers=numbers)} if sent and not went else {}
             for number in dict.fromkeys(numbers):
                 row = self.db.execute("select d.sent_by from deliveries d join repairs r on r.id=d.repair join answers a on a.id=r.answer where d.id=? and d.send=1 and d.collected is not null and a.source='file'", (number,)).fetchone()
                 if row is None:
                     continue
                 if row["sent_by"] not in ("", channel):
                     others.append({"number": number, "sent_by": row["sent_by"]})
-                elif sent and not still.get(number):
+                elif sent and not went and not still.get(number):
                     outdated.append(number)
                     if not row["sent_by"]:  # it may turn out to hold after all, and then it is handed out anew
                         self._not_sent(number)

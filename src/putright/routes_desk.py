@@ -85,6 +85,12 @@ class Written(Signed):
     anyway: bool = False  # they have read the warning
 
 
+class Went(Signed):
+    """Are the letters of a file sent, or was that a mistake?"""
+
+    sent: bool = True
+
+
 class Hears(Signed):
     """Do the people behind a card get a letter about it?"""
 
@@ -158,7 +164,7 @@ def routes(here: Shared) -> APIRouter:
         return {"package": about.package, "pages": bool(about.pages), "live": about.live and not recorded, "recorded": recorded, "own_copy": getattr(here.app.state, "own_copy", False), "looking_only": guest, "unread": len(here.unreadable), "can_carry_on": not guest and not recorded and (something_is_left(here) or bool(to_ask_again(here))), "no_key": not recorded and not os.getenv("ADAPTION_API_KEY"), "why_empty": here.why_empty(), "release": release, "releases": list(here.releases), "addresses": here.where_to_read(release), "work": doing, "repairs": repairs,
                 "pending": [{k: b[k] for k in ("id", "person", "source", "answered", "verdict", "tested_on", "answers", "people")} | {"question": b["question"][:140]} for b in pending],
                 "to_read": [{"answer": a["id"], "partly": a["status"] == "fine", "against": bool(other_way[a["id"]].get("against")), "harm": bool(other_way[a["id"]].get("harm"))} | {k: a[k] for k in ("person", "source", "answered", "answers", "people")} | {"question": a["question"][:140]} for a in read],
-                "file": len(file), "file_new": sum(row["collected"] is None for row in file), "questions": here.open_questions(guest), "held_back": len(approved) - len(file),  # approved, but the newest pages say something else
+                "file": len(file), "file_new": sum(row["collected"] is None for row in file), "files": [] if recorded else store.files(), "questions": here.open_questions(guest), "held_back": len(approved) - len(file),  # approved, but the newest pages say something else
                 "learns": bool(about.pages), "cells": [c | {"same_as": spoken_for[c["id"]]} if c["id"] in spoken_for else c for c in store.rows("select id,status,source,answered,json_extract(check_data,'$.by_hand') is null and coalesce(json_array_length(check_data,'$.unchecked'),0) as partly,json_extract(check_data,'$.by_hand') is not null as by_hand, (select case when r.status='taken back' then 'taken' when json_extract(r.proof,'$.still_true') then 'kept' else 'done' end from repairs r where r.answer=answers.id and r.approval='approved' order by r.id desc limit 1) as decided from answers order by answered,rowid")], "events": events}  # fmt: skip
 
     @api.get("/api/answer/{answer_id}")
@@ -218,13 +224,28 @@ def routes(here: Shared) -> APIRouter:
     @api.get("/api/outbox.csv")
     def outbox(confirmed: bool = False) -> Response:
         """Approved changes that still hold as a file, for the helpdesk that the past answers came from: the same rows as a bot gets. Every file begins with the first one, and collected says which rows were taken along before.
-        Downloading it claims no letter, because an operator may only want to read it. If a bot is connected as well, whoever sends from the file asks for each letter with POST /api/sent, or a person can get it twice."""
+        Downloading it claims no letter, because an operator may only want to read it. Whoever has sent the letters in it says so with POST /api/file/{id}/sent, and then no bot gets them. /api/desk lists the files."""
         text = io.StringIO(newline="")
         rows = csv.DictWriter(text, COLUMNS)
         rows.writeheader()
-        for row in store.hand_out(confirmed=confirmed, holds=here.newest_says_so):
+        taken = store.hand_out(confirmed=confirmed, holds=here.newest_says_so)
+        if (letters := [row["repair"] for row in taken if row["send"]]) and not recorded:
+            store.into_file(letters)
+        for row in taken:
             rows.writerow({k: for_a_sheet(v) for k, v in row.items()} | {"send": "yes" if row["send"] else "no", "lines": for_a_sheet("\n".join(row["lines"]))})
         return Response("\ufeff" + text.getvalue(), media_type="text/csv", headers={"content-disposition": 'attachment; filename="corrections.csv"'})
+
+    @api.post("/api/file/{file_id}/sent", dependencies=live)
+    def sent_from_file(file_id: Number, body: Went | None = None) -> dict:
+        """The operator has sent the letters in a file they downloaded, so no bot sends them again. sent: false if that was a mistake.
+        others went out through another channel before, so these people may have got the letter twice."""
+        body = body or Went()
+        if (done := store.sent_from_file(file_id, body.sent)) is None:
+            raise HTTPException(404, "There is no file with this number, or it is too old.")
+        numbers, others = done
+        if numbers:
+            store.event("sent", f"A person says that {how_many(len(numbers), 'letter')} from the file {'is' if len(numbers) == 1 else 'are'} {'sent. No bot gets' if body.sent else 'not sent after all. A bot may send'} {'it' if len(numbers) == 1 else 'them'}{' any more' if body.sent else ''}.", None, body.by)
+        return {"letters": len(numbers), "others": others}
 
     # Starting work
 
