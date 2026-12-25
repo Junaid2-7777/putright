@@ -446,7 +446,7 @@ def test_the_release_in_use_is_not_blamed_for_a_break_on_another_one(monkeypatch
 
 def test_a_guest_reads_the_same_number_of_people(desk):  # noqa: F811
     with desk(on="2026.6.1", open_desk=True) as client:
-        client.post("/api/answers", json=[given(77), given(78), given(79, "bob")]).raise_for_status()
+        client.post("/api/answers", json=[given(77), given(78) | {"question": "How many exports in all?"}, given(79, "bob")]).raise_for_status()
         quiet(client)
         operator = on_the_desk(client)
         del client.headers["x-desk-key"]

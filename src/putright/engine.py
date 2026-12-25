@@ -25,7 +25,7 @@ from .lab import Lab, LabDown, LabError
 from .lessons import alike_questions, closest, for_the_agent
 from .message import around, moved, rewritten, withdrawn
 from .moves import Move, find_move, look_ahead
-from .outbox import without_salutation
+from .outbox import now_says, without_salutation
 from .pages import Pages
 from .proof import Rejected, level_says, prove
 from .repair import STOPPED, Case, Outcome, Repaired, fresh_start, repair, worded
@@ -586,21 +586,21 @@ def decide_again(store: Store, answer: str, releases: dict[str, str], day: Calla
         one_letter(store, person, version)
 
 
-ONE_LETTER = "This person asked the same more than once and got the same answer. They get one letter."
+ONE_LETTER = "This person asked the same more than once, and the same correction holds for each answer. They get one letter."
 
 
 def one_letter(store: Store, person: str, version: str) -> None:
-    """Whoever asked the same thing five times, and got the same answer five times, hears of it once, about the last time. Whoever got it once more after the letter had gone out hears of it again.
-    A visitor of our own page reads each correction under its answer, so there every one is shown."""
-    told, asked = {}, store.rows("""select r.id, r.answer, r.approval, a.question, coalesce(a.original_body, a.body) as body, a.answered, a.check_kind, case when d.collected='' then d.sent else d.collected end as gone
+    """Whoever asked the same thing five times, and got the same answer five times, hears of it once, about the last time. So does whoever got it in other words each time, if the correction is the same.
+    Whoever got it once more after the letter had gone out hears of it again. A visitor of our own page reads each correction under its answer, so there every one is shown."""
+    told, asked = [], store.rows("""select r.id, r.answer, r.approval, r.status, r.message, r.code, r.proof, a.question, coalesce(a.original_body, a.body) as body, a.answered, a.check_kind, case when d.unsent then null when d.collected='' then d.sent else d.collected end as gone
       from repairs r join answers a on a.id=r.answer left join deliveries d on d.repair=r.id where a.person=? and a.source='file' and r.after_release=? and r.action=? and r.status in ('repaired', 'taken back') and r.approval in ('waiting', 'approved')
       order by r.approval, a.answered desc, a.rowid desc""", person, version, TELL)  # fmt: skip
     for r in asked:  # what is approved comes first. told: up to which day the letter about each answer covers what they were told. One that nobody has collected yet goes out later than all of them
-        same, covers = twins.said(r), (r["gone"] or "9999")[:10] if r["approval"] == "approved" else "9999"
-        letters = told.setdefault(same, {})
-        if r["approval"] == "waiting" and r["answered"][:10] <= max((until for other, until in letters.items() if other != r["answer"]), default=""):  # a second letter about the same answer brings something new, or nobody would have written it
+        (question, answer), corrected, covers = twins.said(r), twins.words(now_says(r, r["answered"])), (r["gone"] or "9999")[:10] if r["approval"] == "approved" else "9999"
+        same = [until for other, q, a, c, until in told if other != r["answer"] and q == question and (a == answer or c == corrected != "")]  # a second letter about the same answer brings something new, or nobody would have written it
+        if r["approval"] == "waiting" and r["answered"][:10] <= max(same, default=""):
             store.write("update repairs set action=?, action_reason=? where id=? and approval='waiting'", QUIET, ONE_LETTER, r["id"])
-        letters[r["answer"]] = max(covers, letters.get(r["answer"], ""))
+        told.append((r["answer"], question, answer, corrected, covers))
 
 
 def _keep(store: Store, answer: dict, release: Release, row: dict, lines_gone: bool, round: int = 1, alike: str = "", same_as: int | None = None) -> dict:

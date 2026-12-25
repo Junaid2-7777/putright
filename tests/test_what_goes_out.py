@@ -189,6 +189,16 @@ def test_an_undone_card_does_not_bring_a_second_letter(desk, real):  # noqa: F81
         assert [r["message"][:14] for r in sent(client)] == ["On 1 July 2026"]
 
 
+def test_one_person_gets_one_letter_also_if_the_bot_chose_other_words(desk, folder, real):  # noqa: F811
+    others = given(10, "dan", "2026-01-08") | {"question": "How many exports in all?"}
+    with desk() as client:
+        report(client, given(10, "dan"), given(10, "dan", "2026-01-07") | {"answer": "On the Free plan you have 10 exports per day."}, others)
+        load(client, "2026.6.1")
+        approve_all(client)
+        letters = sent(client)
+        assert len(letters) == 2 and {r["question"]: r["message"].split(" I ")[0] for r in letters} == {HOW: "On 7 January 2026", others["question"]: "On 8 January 2026"}
+
+
 # A letter that was given back
 
 
