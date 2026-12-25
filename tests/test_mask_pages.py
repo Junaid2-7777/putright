@@ -1,8 +1,6 @@
 """The lines of a public page reach the agent, the second model, an evaluation and the trace as they stand there. What people wrote beside them does not. The service, its page and the people here are made up."""
 import asyncio
 import json
-import random
-import time
 from pathlib import Path
 
 import pytest
@@ -50,12 +48,15 @@ def test_every_line_of_a_page_stays_and_would_not_without_the_page(kite, monkeyp
         assert value in told and value not in mask.hide(told)
 
 
-def test_no_question_can_keep_it_busy_with_the_pages(monkeypatch):
-    dice = random.Random(1)
-    monkeypatch.setattr(mask, "READ", {n: "".join(f"The limit number {n} of a file named {i} is {dice.randint(10**9, 10**10)} at most.\n" for i in range(1500)) for n in range(7)})
-    text = " ".join(str(dice.randint(10**9, 10**10)) for _ in range(1800))
-    began = time.time()
-    assert mask.hide(text).count("[number") > 1500 and time.time() - began < 3
+def test_a_value_that_no_page_holds_is_not_searched_for_line_by_line(monkeypatch):
+    """A message may hold hundreds of numbers, and a service may have many versions of its pages."""
+
+    class Page(str):
+        def find(self, *_):
+            pytest.fail("the whole page was searched")
+
+    monkeypatch.setattr(mask, "READ", {1: Page("The limit is 482133770 for each file.\n")})
+    assert mask.hide("My order number is 48213377.") == "My order number is [number]."
 
 
 def test_the_same_value_in_the_words_of_a_person_is_masked(kite):
