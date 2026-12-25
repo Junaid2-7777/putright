@@ -220,6 +220,23 @@ def test_earlier_decisions_that_the_agent_was_given_stand_on_the_card(card):
     assert "The agent was given 1 earlier decision of this desk" in said and "Kim declined an answer on 2 June 2026: “Name the plan.”" in said
 
 
+def test_a_line_that_still_stands_is_not_listed_as_gone(card):
+    """A line counts as another one if its heading changed. The card may not say of one sentence that the page dropped it and that it says it now."""
+    same, other = "The Free plan allows 10 exports per day.", "Exports are counted per workspace."
+    proof(card, still_true=True, lines=[{"page": "Prices", "under": "Free", "text": same}])
+    card.store.write("update repairs set action='correct quietly'")
+
+    def shown(*gone):
+        card.store.write("update results set detail=? where verdict='broken'", json.dumps({"gone": [], "lines": [{"page": "Prices", "under": "Plans", "text": text} for text in gone]}))
+        return line(on_the_desk(card, key(card))["panel"])
+
+    both, moved = shown(same, other), shown(same)
+    gone = re.search(r"What the page no longer says (.*?) What the page says now", both)[1]
+    assert gone.startswith(f"Plans: {other}") and same not in gone and both.count("in other lines") == 2 and "on new lines" in both
+    assert "What the page no longer says" not in moved and "The lines themselves are the same." in moved
+    assert moved.count("under another heading") == 3 and "in other lines" not in moved and "on new lines" not in moved
+
+
 def test_an_answer_still_right_says_what_was_checked(card):
     card.store.write("delete from repairs")
     card.store.write("update answers set status='fine'")

@@ -44,7 +44,9 @@ const undecided = r => r?.approval === 'waiting' && ready(r)
 const did = r => r.status === 'taken back' ? 'Taken back' : (r.proof || r).still_true ? 'Still true' : 'Corrected'
 const told = r => r.source !== 'history' && r.action === 'tell' && ready(r) && !r.blocked
 const going = id => !!data.work.running || data.work.again.includes(id) || id in data.work.steps
-const quietly = r => ({'Taken back': 'Nobody is messaged. If you approve, the old answer is taken back, and the bot has none then.', 'Still true': 'Nobody is messaged. The page still says it, in other lines.'})[did(r)]
+/* Where the page says again what the old answer says. The same sentences may only have got another heading, and then the card calls them the same further down as well */
+const place = ({p, detail}) => detail.lines?.length && detail.lines.every(l => p.lines?.some(now => now.text === l.text)) ? 'under another heading' : 'in other lines'
+const quietly = c => ({'Taken back': 'Nobody is messaged. If you approve, the old answer is taken back, and the bot has none then.', 'Still true': `Nobody is messaged. The page still says it, ${place(c)}.`})[did(c.r)]
   || `Nobody is messaged. If you approve, the stored answer is corrected${data.pages ? '' : ', and new questions about the same thing can use it'}.`
 function outcome(r) {
   const by = r.decided_by === 'Putright' ? ' by Putright itself' : r.decided_by ? ` by ${r.decided_by}` : ''  // an older ledger does not say who decided
@@ -629,7 +631,7 @@ function checks(c) {
     add('Our code.', p.level_says || (p.kind === 'ran' ? `Tested on ${p.release} with test data.` : `Checked, not run: the imports exist on ${p.release || r.after_release}.`))
     if (r.method === 'agent') add('A second model', ...opinion(p))
   } else {
-    add('Our code', p.same_for_them ? 'compared every number, unit and name with the page and the question.' : p.still_true ? 'compared every amount in it with the page. The words stay as they were, on new lines.' : 'compared every number, unit and name with the page and the question.')
+    add('Our code', p.same_for_them ? 'compared every number, unit and name with the page and the question.' : p.still_true ? 'compared every amount in it with the page. The words stay as they were, ' + (place(c) === 'in other lines' ? 'on new lines.' : 'on the same lines under another heading.') : 'compared every number, unit and name with the page and the question.')
     if (p.same_for_them) add('A second model', 'says that the change does not matter to this person.')
     else if (m) add('A second model', m.supported && m.answers_it !== false ? 'had no objection.' : `objects: ${plain(m.problem || m.contradiction || 'it did not say why')}`)
     else add('A second model', p.still_true ? 'left no opinion here.' : 'gave no reply, so read this one closely.')
@@ -640,7 +642,7 @@ function checks(c) {
   if (!theirs.length && pages && !p.by_person) add('Future AGI', noVerdict(/no part in this answer|gave no verdict/.test(silent?.about || '') ? silent.about : ''))
   if (p.trace) { const li = add('Trace', ''); li.append(button(p.trace.slice(0, 8) + '…', 'link inline', () => { const box = $('panel').querySelector('.trace'); if (box) { box.open = true; box.scrollIntoView() } })) }
   if (r.approval === 'approved' && r.decided_by && r.decided_by !== 'Putright') add(r.decided_by, 'approved it.')
-  if (waits && !sent && !r.blocked) add(quietly(r).split('. ')[0] + '.', quietly(r).split('. ').slice(1).join('. '))
+  if (waits && !sent && !r.blocked) add(quietly(c).split('. ')[0] + '.', quietly(c).split('. ').slice(1).join('. '))
   if (waits && sent && a.source !== 'live') add('Who sends it.', data.recorded ? 'Your helpdesk or your bot, once you approve.' : 'Your helpdesk or your bot collects it, once you approve.')
   if (waits && sent && a.source === 'live') add('It is final.', 'The visitor reads it on their page at once, so it cannot be undone.')
   return list
@@ -735,10 +737,11 @@ function planned({p, fixed, taken}) {
   return [box]
 }
 /* Every refusal is in sight. What it searched and read is one click away. */
-function howItGotThere({r, p, run, fixed, taken}) {
+function howItGotThere(c) {
+  const {r, p, run, fixed, taken} = c
   if (r.method === 'none' || r.method === 'person' || p.by_person) return []
   const steps = inOrder(run?.steps?.length ? run.steps.filter(s => s.who !== 'person') : stepsOf(r)), no = steps.filter(saysNo), n = no.length, box = el('section', 'how'), seconds = run?.seconds || p.seconds
-  const by = r.method === 'lookup' ? 'A lookup of where the import went. No AI was used' : !steps.some(s => s.who === 'agent') && p.still_true ? 'Without the agent: the page says the same in other lines' : 'How the agent got there'
+  const by = r.method === 'lookup' ? 'A lookup of where the import went. No AI was used' : !steps.some(s => s.who === 'agent') && p.still_true ? `Without the agent: the page says the same ${place(c)}` : 'How the agent got there'
   const end = n ? `: refused ${times(n)}, ${fixed ? taken ? 'then the old answer was taken back' : 'then it passed' : 'and nothing passed'}` : by.startsWith('How') ? fixed ? ': nothing was refused' : '' : ''
   box.append(el('h3', '', by + end))
   const sight = []
