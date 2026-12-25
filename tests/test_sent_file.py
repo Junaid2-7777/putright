@@ -2,6 +2,7 @@
 from test_handover import approved, as_file, asked, desk, folder, given, load, quiet, rows  # noqa: F401
 
 from putright.forget import forget
+from putright.store import Store
 
 
 def files(client):
@@ -62,3 +63,24 @@ def test_an_unknown_file(approved):  # noqa: F811
 def test_whoever_is_forgotten_leaves_the_file_as_well(approved):  # noqa: F811
     as_file(approved)
     assert forget(approved.store, "ann")["files"] == 1 and files(approved) == []
+
+
+def test_the_same_letter_in_two_files(approved):  # noqa: F811
+    """It was counted twice, and "Not sent after all" for the second file let a bot send what had gone out with the first."""
+    as_file(approved)
+    as_file(approved)
+    second, first = (f["id"] for f in files(approved))
+    approved.post(f"/api/file/{first}/sent", json={}).raise_for_status()
+    (row,) = rows(approved)
+    twice = approved.post(f"/api/file/{second}/sent", json={}).json()
+    assert twice == {"letters": 0, "others": [{"number": row["number"], "sent_by": "the file from the desk"}]}, "this person may have got it twice, so it is named"
+    assert approved.post(f"/api/file/{second}/sent", json={"sent": False}).json()["letters"] == 0 and not rows(approved)[0]["send"]
+    assert approved.post(f"/api/file/{first}/sent", json={"sent": False}).json()["letters"] == 1 and rows(approved)[0]["send"]
+
+
+def test_a_ledger_that_did_not_keep_which_file_went_out(approved):  # noqa: F811
+    as_file(approved)
+    approved.post(f"/api/file/{files(approved)[0]['id']}/sent", json={}).raise_for_status()
+    approved.store.db.execute("alter table files drop column went")
+    again = Store(approved.store.db.execute("pragma database_list").fetchone()["file"])
+    assert again.files()[0]["sent"] == 1 and again.sent_from_file(1, False) == ([1], [])
