@@ -207,6 +207,22 @@ def test_setup_may_import_the_same_library_name():
 
 
 @pytest.mark.parametrize("code", [
+    "b = a.with_fallbacks([a])", "def f():\n    try:\n        return a.find()\n    finally:\n        return 1\nb = f()", "for i in range(2):\n    try:\n        b = a.find()\n    finally:\n        if i:\n            break",
+    "class Quiet:\n    def __enter__(self):\n        return self\n    def __exit__(self, *why):\n        return True\nwith Quiet():\n    b = a.find()", "class Quiet:\n    async def __aexit__(self, *why):\n        return why[0] is not None\nb = Quiet()"])  # fmt: skip
+def test_more_ways_to_hide_an_error_are_refused(code):
+    """All three passed, in the real lab, with a main step that failed on every run."""
+    with pytest.raises(Rejected, match="can hide a failure"):
+        prove(f"{GOOD}\n{code}", "", "assert a == 1", FakeLab(range(1, 20)), [])
+    assert prove(f"{GOOD}\n{code}", "", "assert a == 1", FakeLab(range(1, 20)), [], old=f"```python\n{code}\n```").kind == "ran", "their old code did it too"
+
+
+@pytest.mark.parametrize("code", [
+    "try:\n    b = a.find()\nfinally:\n    a.close()", "try:\n    b = a.find()\nfinally:\n    for x in b:\n        break", "class Timer:\n    def __enter__(self):\n        return self\n    def __exit__(self, *why):\n        a.close()\n        return False\nwith Timer():\n    b = 1"])  # fmt: skip
+def test_a_clean_end_hides_nothing(code):
+    assert prove(f"{GOOD}\n{code}", "", "assert a == 1", FakeLab(range(1, 20)), []).kind == "ran"
+
+
+@pytest.mark.parametrize("code", [
     "import io\nio.open('orders.csv', 'w')", "import codecs\ncodecs.open('orders.csv', 'w', 'utf-8')", "mode = 'w'\nopen('orders.csv', mode)", "def save(path, mode='w'):\n    open(path, mode)", "def save(path, mode):\n    open(path, mode=mode)\nsave('orders.csv', 'a')",
     "import shutil\nshutil.copyfile('a', 'orders.csv')", "from shutil import copy\ncopy('a', 'orders.csv')", "from lib.core import DeleteFileTool\nDeleteFileTool().invoke({'file_path': 'orders.csv'})", "from lib import tools\ntools.WriteFileTool()"])  # fmt: skip
 def test_more_ways_to_write_or_delete_a_file_are_seen(code):

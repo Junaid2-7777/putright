@@ -279,7 +279,19 @@ def pretend_model(before: ast.Module, brought: set[str]) -> str | None:
     return next((t.id for n in before.body if isinstance(n, ast.Assign) and _called(n.value) in own for t in n.targets if isinstance(t, ast.Name) and t.id in brought and re.search(r"llm|model|embed", t.id, re.I)), None)
 
 
-def hides_errors(tree: ast.Module, old: str = "") -> str | None:
+def _leaves(block: list[ast.stmt], loop: bool = False) -> bool:
+    """Is there a return, or a break or continue of a loop outside, among these lines? One in a function or a loop of their own does not count."""
+    for n in block:
+        if isinstance(n, ast.Return) or isinstance(n, (ast.Break, ast.Continue)) and not loop:
+            return True
+        if not isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            inner = loop or isinstance(n, (ast.For, ast.AsyncFor, ast.While))
+            if any(_leaves([x for x in ast.iter_child_nodes(part) if isinstance(x, ast.stmt)], inner) for part in (n, *getattr(n, "handlers", []), *getattr(n, "cases", []))):
+                return True
+    return False
+
+
+def hides_errors(tree: ast.Module, old: str = "", asked: str = "") -> str | None:
     """The quiet relatives of try/except."""
     for n in ast.walk(tree):
         if isinstance(n, ast.TryStar) or "suppress" in (getattr(n, "attr", ""), getattr(n, "name", "")):
@@ -288,7 +300,19 @@ def hides_errors(tree: ast.Module, old: str = "") -> str | None:
             return "return_exceptions=True"
         if _called(n) == "getattr" and len(n.args) == 3 and "getattr(" not in old:
             return f"{ast.unparse(n)}, which stays silent when the name does not exist"
+        if getattr(n, "attr", "") == "with_fallbacks" and "with_fallbacks" not in old and not re.search(r"fall(?:s|ing)?[ -]?back|(?:another|second|backup) model", asked, re.I):
+            return ".with_fallbacks(), which goes on with something else when the first one fails"
+        if isinstance(n, ast.Try) and _leaves(n.finalbody) and "finally" not in old:
+            return "return, break or continue in `finally`, which throws the error away"
+        if getattr(n, "name", "") in ("__exit__", "__aexit__") and n.name not in old and any(isinstance(x, ast.Return) and x.value and not _passes_on(x.value) for x in ast.walk(n)):
+            return f"{n.name}() that returns a value, which can throw the error away"
     return None
+
+
+def _passes_on(value: ast.expr) -> bool:
+    """`return False` lets the error out, and so does `return self.inner.__exit__(...)` if that one does."""
+    value = value.value if isinstance(value, ast.Await) else value
+    return isinstance(value, ast.Constant) and not value.value or isinstance(value, ast.Call) and ast.unparse(value.func).endswith("exit__")
 
 
 def _root(node: ast.expr) -> str:
@@ -499,7 +523,7 @@ def prove(code: str, setup: str, check: str, lab: Lab, gone: list[tuple[str, str
     for tree, name in ((body, "code"), (before, "setup"), (after, "check")):
         if trick := _trick(tree, (old or "") if tree is body else None):
             raise Rejected(f"{name} uses {trick}. Do not patch, fake or dynamically load the library.")
-        if fresh and (quiet := hides_errors(tree, old or "")):
+        if fresh and (quiet := hides_errors(tree, old or "", asked if tree is body else "")):
             raise Rejected(f"{name} uses {quiet}. That can hide a failure. Let errors come out.")
 
     if fresh and (leak := only_for_the_test(body, code, old or "")):
