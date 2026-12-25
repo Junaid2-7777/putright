@@ -18,12 +18,15 @@ from markdown_it.token import Token
 
 from . import webpage
 from .amounts import (
+    ASKS,
+    COUNT,
     LIMIT,
     MONEY,
     NAME,
     NUMBER,
     QUALIFIES,
     SIGNS,
+    _whole,
     amounts,
     are_cents,
     kind_of,
@@ -151,6 +154,19 @@ def addresses(folder: Path, version: str) -> dict[str, str]:
 
 # A sentence that ends in a colon and holds a day, a number or a condition belongs to every item of the list below it.
 CONDITION = re.compile(r"\d|^(?:if|when|while|on|with|without|starting|from|until|before|after|only|unless)\b|^for (?!(?:more|further|details|help|example|information)\b)", re.I)
+NOT_THERE = re.compile(r"(?i)\b(?:not|\w+n['\u2019]t) (?:be )?(?:includ|avail|support|cover|offer|possible|allow|refund|part\b|have\b|has\b|get\b|come\b)|\b(?:exclud\w+|unavailable|unsupported|missing|lacks?|no access|without)\b")
+DENIES = re.compile(r"\b(?:not(?! only\b)|no(?! matter\b)|never|none|nothing|without|cannot|\w+n['\u2019]t|except|excluding|excluded|unavailable|unsupported|lacks?|loses?|only)\b", re.I)
+HAS = re.compile(  # "The Business plan also has:" says for whom the list holds. "You can:" does not
+    r"(?:(?:the|our|an?|all|each|every) )?(?!(?:you|we|it|he|she|they|this|that|these|those|there|here|following|what|which|to|in|for|see|use)\b)(\w[^,.;:]{0,60}?) (?:(?:also|only|additionally|then|still) )?"
+    r"(?:has|have|gets?|receives?|includes?|comes? with|offers?|adds?|gives?(?: you)?|provides?|covers?|costs?|pays?|needs?|requires?|allows?|supports?|lets? you|can(?: also)?(?: (?:use|have|do|get|send|make|create|access|see|invite))?|(?:is|are) \w+ (?:to|by|with|in|for|at))"
+    r"(?: [^\s,.;:]+){0,4}:", re.I)  # fmt: skip
+NO_NAME = re.compile(  # "Resulting in the following costs", "Trusted by", "Everything from Free, plus": it does not say what the list is about
+    r"(?:to|you|your|we|it|its|he|she|they|their|this|that|these|those|here|there|see|use|follow|such|note|and|or|also|no|for|in|by|with|as|how|please|everything|every|\w+ing (?:in|with|from|the|a)|\w+ly:?$)\b"
+    r"|.*(?:\b(?:following|below|above|at|by|from|in|for|with|to|of|and|plus)|\+):?$|.*\b(?:following|these)\b", re.I)  # fmt: skip
+FREE = re.compile(r"(?:the )?free(?: (?:plan|tier|account|version|edition|user|customer|member|team)s?)?:?", re.I)
+FILLERS = set(  # say nothing about whom or what a list is about
+    "the a an all our each every of from for on in and or with plan plans account accounts subscription subscriptions key main top core feature features include includes included available "
+    "what s you get benefits highlights pricing price prices detail details overview summary example examples notes important good know tip tips more".split())  # fmt: skip
 PARSER = MarkdownIt("commonmark").enable(["table", "strikethrough"])
 MARK, BREAK, BLOCK = "\ue000", "\ue001", "\ue002"  # signs of our own, from a range that no page uses: a shortcode, a <br>, a block inside a line of text
 SKIP = {"script", "style", "nav", "header", "footer", "aside", "noscript", "svg", "button", "form", "template", "iframe", "select"}
@@ -174,12 +190,40 @@ def _cut(text: str, folder: Path) -> list[Statement]:
     head = HEAD.match(text)
     title = re.search(r"(?m)^title: *(.+)$", head[1]) if head else None
     body = re.sub(r"\{\{[<%] *include \"([\w.-]+)\" *[>%]\}\}", lambda m: "\n\nNotice.\n\n" + _notice(folder, m[1]) + "\n\n", text[head.end() if head else 0 :])
-    tokens = _under_their_names(PARSER.parse(_prepared(body)))
+    tokens = _under_their_names(_bold_names(PARSER.parse(_prepared(body))))
     first = [_words(tokens[n + 1].children) for n, t in enumerate(tokens) if t.type == "heading_open" and t.tag == "h1"]
     cutter = _Cutter(title[1].strip().strip('"') if title else first[0] if len(first) == 1 else "", len(first) == 1)
     cutter.walk(tokens)
     cutter.alone()
     return cutter.out
+
+
+def _bold_names(tokens: list[Token]) -> list[Token]:
+    """Two or more short lines in bold, each with something below it, are headings that somebody did not mark as such: "**Free plan**", "100 requests per hour", "**Pro plan**". In the box of a plan they are not."""
+    found: list[list[int]] = [[]]
+    cards = 0
+    for n, t in enumerate(tokens):
+        if t.type == "heading_open" and not t.level:
+            found.append([])
+        elif t.type == "inline" and t.content.startswith(MARK):
+            cards = max(0, cards + (t.content[1:5] == "card") - (t.content[1:] == "end"))
+            found.append([])
+        elif t.type == "inline" and t.level == 1 and not cards and tokens[n - 1].type == "paragraph_open" and _is_bold(t.children):
+            words = _words(t.children).rstrip(":")
+            below = tokens[n + 2] if n + 2 < len(tokens) else None
+            if _is_name(words, "") and below and below.type != "heading_open" and not (below.type == "paragraph_open" and _is_bold(tokens[n + 3].children)):
+                found[-1].append(n)
+    for n in (n for names in found if len(names) > 1 for n in names):
+        for part in tokens[n].children:
+            part.content = part.content.rstrip(":")
+        for at, kind in ((n - 1, "heading_open"), (n + 1, "heading_close")):
+            tokens[at] = Token(kind, "h7", tokens[at].nesting, level=0)
+    return tokens
+
+
+def _is_bold(tokens: list[Token] | None) -> bool:
+    told = [t for t in tokens or () if t.type != "text" or t.content.strip(" :")]
+    return len(told) > 2 and told[0].type == "strong_open" and told[-1].type == "strong_close" and sum(t.type == "strong_open" for t in told) == 1
 
 
 def _under_their_names(tokens: list[Token]) -> list[Token]:
@@ -282,6 +326,7 @@ class _Cutter:
         self.title, self.one_h1, self.out = title, one_h1, []
         self.tab, self.path, self.above = "", [], []  # path: (level, words) of the headings we are under. above: the path outside the tabs
         self.lead = ""  # the sentence above a list that holds for all of it
+        self.listed = False  # its list has ended, so a table behind that is another matter
         self.items: list[list] = []  # for each bullet we are inside: its own words, the last lead-in sentence within it, and the headings within it
         self.cards: list[tuple] = []  # what held before each price card we are inside
         self.parts: list[str] = []  # short blocks that wait for the ones behind them, because they may be one line
@@ -298,7 +343,9 @@ class _Cutter:
         """tokens is a flat list: each block opens, may hold others, and closes."""
         table: dict = {}
         for i, t in enumerate(tokens):
-            if t.type not in ("inline", "paragraph_open", "paragraph_close", "heading_open", "heading_close"):  # "$5" as a heading, and "per month" below it
+            if t.type in ("bullet_list_open", "ordered_list_open"):
+                self.name_of_list()
+            elif t.type not in ("inline", "paragraph_open", "paragraph_close", "heading_open", "heading_close"):  # "$5" as a heading, and "per month" below it
                 self.together()
             if t.type == "inline" and table:
                 table["row"].append(_words(t.children))
@@ -316,7 +363,10 @@ class _Cutter:
                 self.items.pop()
             elif t.type in ("blockquote_close", "hr"):
                 self.lead = ""
+            elif t.type in ("bullet_list_close", "ordered_list_close"):
+                self.listed = self.listed or not self.items
             elif t.type == "table_open":
+                self.lead = "" if self.listed else self.lead
                 table = {"names": None, "group": "", "first": "", "row": [], "under": ""}
             elif t.type == "tr_open":
                 table["row"] = []
@@ -360,12 +410,15 @@ class _Cutter:
         self.parts, period = [], self.period[1]
         inside = any(words for words, *_ in self.items)
         in_card = bool(self.cards) and self.path[-1][0] == 0
-        for said, _ in (told := lines(parts, period, inside, 2 if in_card else NAME))[0]:
-            self.out.append(Statement(self.title, self.under(), f"{self.around()} {said}".strip() if self.items else said))
-            if self.items:
-                self.items[-1][1] = ""
-        if told[1] != period:  # right below the name of the page it is a switch, and holds for nothing that stands under a name of its own
-            self.period = (9 if self.one_h1 and len(self.path) < 2 else max((level for level, _ in self.path), default=0), told[1])
+        now = period
+        for some in _features_apart(parts):
+            told, now = lines(some, now, inside, 2 if in_card else NAME)
+            for said, _ in told:
+                self.out.append(Statement(self.title, self.under(), f"{self.around()} {said}".strip() if self.items else said))
+                if self.items:
+                    self.items[-1][1] = ""
+        if now != period:  # right below the name of the page it is a switch, and holds for nothing that stands under a name of its own
+            self.period = (9 if self.one_h1 and len(self.path) < 2 else max((level for level, _ in self.path), default=0), now)
         self.lead = "" if not self.items else self.lead
 
     def sign(self, sign: str) -> None:
@@ -393,24 +446,37 @@ class _Cutter:
                     said = f"{said} {_ended(more)}".strip()
         return said
 
+    def name_of_list(self) -> None:
+        """A short line right above a list says what it is a list of: Free plan, or Not included. In the box of a plan the name is known, so there only a denial counts."""
+        names: list[str] = []
+        while self.parts and (NOT_THERE.search(self.parts[-1]) or not self.cards and _is_name(self.parts[-1], self.under())):
+            names.insert(0, self.parts.pop())
+        self.together()
+        if names and self.items:
+            self.items[-1][1] = _ended(": ".join(names))
+        elif names:
+            self.lead, self.listed = _ended(": ".join(names)), False
+
     def say(self, said: str) -> None:
         if not said:
             return
         bullet = bool(self.items) and self.items[-1][0] is None
+        if bullet and re.match(r"[\u2715-\u2718\u274c]\ufe0f? *(?!(?i:do|don.t|never|no|not|avoid)\b)\w", said):
+            said = f"Not included: {said}"
         if not bullet and short(said):
             self.parts.append(said)
             return
         self.together()
         above, inside = self.around(), any(words for words, *_ in self.items)  # under another bullet two words can say a lot: "Free: Unlimited"
-        if len(said.split()) > 2 or inside or re.match(r"\w[^:]*: \w", said) or MONEY.search(said) or LIMIT.search(said) or self.items and re.search(r"\d", said):
+        if len(said.split()) > 2 or inside or bullet and above or re.match(r"\w[^:]*: \w", said) or MONEY.search(said) or LIMIT.search(said) or self.items and re.search(r"\d", said):
             self.out.append(Statement(self.title, self.under(), f"{above} {said}".strip() if self.items else said))
-        lead = said if said.endswith(":") and CONDITION.search(said) else ""
+        lead = _lead(said, self.under(), bool(self.cards))
         if bullet:
             self.items[-1][0] = _short(said)
         elif self.items:
             self.items[-1][1] = lead
         else:
-            self.lead = lead
+            self.lead, self.listed = lead, False
 
     def row(self, table: dict) -> None:
         """The column names belong to every row: a new unit in the header changes what the row says."""
@@ -449,6 +515,43 @@ class _Cutter:
                 cell = before
             names.append(cell)
         return names
+
+
+def _lead(said: str, under: str, in_card: bool) -> str:
+    """What the sentence above a list says about each of its items: a condition, a denial, or for whom they hold. Nothing if it only says that a list comes, or repeats the heading."""
+    if not said.endswith(":"):
+        return ""
+    if CONDITION.search(said):
+        return said
+    last = re.split(r"(?<=[.!?]) (?=[A-Z])", said)[-1]
+    if DENIES.search(re.sub(r"\b(?:while|until|when|because|since|as long as)\b.*", "", re.sub(r".*\bbut\b ", "", last))):
+        return last
+    if has := HAS.fullmatch(last):
+        return last if not NO_NAME.match(has[1]) and _says_more(has[1], under) else ""
+    return last if not in_card and _is_name(last[:-1], under) else ""
+
+
+def _is_name(words: str, under: str) -> bool:
+    """Is this short line the name of what stands below it: a plan, or a kind of customer?"""
+    return bool(FREE.fullmatch(words)) and "free" not in under.lower() or kind_of(words) == "label" and not NO_NAME.match(words) and not ASKS.match(words) and _says_more(words, under)
+
+
+def _says_more(name: str, under: str) -> bool:
+    """More than the heading above it does?"""
+    return bool(set(re.findall(r"\w+", name.lower())) - set(re.findall(r"\w+", under.lower())) - FILLERS)
+
+
+def _features_apart(parts: list[str]) -> list[list[str]]:
+    """The short lines below the price of a plan are its features, and the first of them is no label of that price: "$29", "Phone support", "Daily backups".
+    Words behind a price are its label only in a list of extras, where each price has some: "$5", "Extra seat", "$2", "Extra storage"."""
+    blocks = _whole(parts)
+    told = [(n, kind) for n, block in enumerate(blocks) if (kind := kind_of(block)) in ("price", "label")]
+    prices = [n for n, (_, kind) in enumerate(told) if kind == "price"]
+    if not prices or told[0][1] == "label" or prices[-1] + 1 == len(told) or len(prices) > 1 and all(told[n + 1][1] == "label" for n in prices):
+        return [parts]
+    first = next(at for at, kind in told if kind == "label")
+    first -= first > 1 and bool(COUNT.fullmatch(blocks[first - 1]))  # "$9", "5", "Users"
+    return [blocks[:first], blocks[first:]]
 
 
 def _unescaped(words: str) -> str:
@@ -537,14 +640,17 @@ class _Html(HTMLParser):
         self.rows: list[list[tuple[str, int, int, bool]]] | None = None  # of the table being read: words, columns and rows covered, is it a name
         self.cell: tuple[int, int, bool] | None = None
         self.nested, self.names = 0, False  # tables inside a cell; inside <thead>
+        self.bold, self.plain = 0, False  # inside <strong>; the block has words outside it
         self.head: tuple[int, list] = (0, [])  # a table of one row, which may hold the names for the next table, and how much had been written then
 
     def flush(self) -> None:
         said, self.text = "".join(self.text), []
+        bold, self.plain = not self.plain and not self.start and not self.lists, False
         indent = "  " * len(self.lists)
         if self.code and said.strip():
             self.out.append("\n".join(f"{indent}{line}" for line in ["~~~~~", *said.strip("\n").split("\n"), "~~~~~"]))
         elif re.sub(r"</?\w+>|\s", "", said := re.sub(r"\s+", " ", said).strip()):  # a tag alone on its line would be read as HTML again, for ever
+            said = f"**{said}**" if bold and re.fullmatch(r"\w[^<>]*[\w:)]", said) else said
             said = re.sub(r"^(\d{1,9})([.)])(?= |$)", r"\1\\\2", re.sub(r"^(?=[-+=:#])", r"\\", said))  # it only looks like Markdown
             self.out.append((indent[2:] if self.start.startswith("- ") else indent) + self.start + said)
         else:
@@ -556,6 +662,7 @@ class _Html(HTMLParser):
         self.skipped += tag in self.skip or tag in STRUCK
         if not self.depth or self.skipped:
             return
+        self.bold += tag in ("strong", "b")
         if self.cell and tag in ("td", "th", "tr") and not self.nested:
             self.end_cell()
         if self.cell:
@@ -597,6 +704,8 @@ class _Html(HTMLParser):
             self.skipped = max(0, self.skipped - 1)
         elif not self.depth or self.skipped:
             return
+        elif tag in ("strong", "b"):
+            self.bold = max(0, self.bold - 1)
         elif self.cell and self.nested:
             self.nested -= tag == "table"
             self.text.append("</sup>" if tag == "sup" else "<p>" if tag in BLOCKS else "")
@@ -618,6 +727,7 @@ class _Html(HTMLParser):
 
     def handle_data(self, data: str) -> None:
         if self.depth and not self.skipped:
+            self.plain = self.plain or not self.bold and bool(data.strip())
             if not self.code:
                 data = webpage.one_number(data)
                 special = r"[\\`*\[\]<>|~]|(?<![a-zA-Z0-9])_|_(?![a-zA-Z0-9])|&(?=#?\w+;)" if self.inside else r"[<>]|&(?=#?\w+;)" + (r"|(?<!\\)\|" if self.cell else "")

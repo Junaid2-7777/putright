@@ -1,6 +1,10 @@
 """Pages that were once read as the opposite of what they say, or that gave a number nobody had written. All companies, plans and prices here are made up."""
+from pathlib import Path
+
 import pytest
 from test_price_pages import compare, lines, plans
+
+from putright.pages import _cut
 
 TICK, CROSS = '<svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>', '<svg viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12"/></svg>'
 DASH, PLUS = '<svg><path d="M5 12h14"/></svg>', '<svg><path d="M12 5v14M5 12h14"/></svg>'
@@ -79,6 +83,26 @@ HIDDEN = {
     "a plan about consent": ("<h1>Plans</h1><section class='consent'><h2>Consent</h2><p>Pro keeps the consent to cookies for 24 months.</p></section>", {"Plans / Consent: Pro keeps the consent to cookies for 24 months."}, ()),
 }
 
+LISTS = {
+    "what a plan does not include": ("<h2>Free plan</h2><p>The Free plan does not include:</p><ul><li>Priority support by phone</li></ul>", {"Free plan: The Free plan does not include: Priority support by phone"}, ("Free plan: Priority",)),
+    "what is not refunded": ("<h2>Refunds</h2><p>We do not give refunds for:</p><ul><li>Yearly plans after 30 days</li></ul>", {"Refunds: We do not give refunds for: Yearly plans after 30 days"}, ("Refunds: Yearly",)),
+    "what one plan has": ("<h2>Security</h2><p>All plans have two-factor sign-in. The Business plan also has:</p><ul><li>Audit logs kept for 90 days</li></ul>", {"Security: The Business plan also has: Audit logs kept for 90 days"}, ("Security: Audit",)),
+    "a denial in the box of a plan": (free("<p>Not included</p><ul><li>SSO</li><li>Priority support by phone</li></ul>"), {"Free: Not included: SSO", "Free: Not included: Priority support by phone"}, ("Free: Priority",)),
+    "a label in the box of a plan that denies something else": (free("<p>No credit card required</p><ul><li>Three projects for one person</li></ul>"), {"Free: Three projects for one person"}, ("required: Three",)),
+    "a sentence that says nothing about its list": ("<h2>Pro plan</h2><p>The Pro plan includes:</p><ul><li>Audit logs kept for 90 days</li></ul><p>To cancel your plan:</p><ul><li>Open the settings of your account.</li></ul>", {"Pro plan: Audit logs kept for 90 days", "Pro plan: Open the settings of your account."}, ()),
+    "a table behind the list": ("<h2>Free plan</h2><p>Not included:</p><ul><li>Priority support by phone</li></ul><table><tr><th>What</th><th>How many</th></tr><tr><td>Seats</td><td>5</td></tr></table>", {"Free plan: What: Seats. How many: 5."}, ()),
+    "plans in bold": (
+        "<h2>Limits</h2><p><strong>Free plan</strong></p><ul><li>100 requests per hour</li></ul><p><strong>Pro plan</strong></p><ul><li>5,000 requests per hour</li></ul>",
+        {"Limits / Free plan: 100 requests per hour", "Limits / Pro plan: 5,000 requests per hour"}, ()),
+    "plans in bold over paragraphs": ("<h2>Limits</h2><p><b>Free plan</b></p><p>You can send 100 requests per hour.</p><p><b>Pro plan:</b></p><p>You can send 5,000 requests per hour.</p><h2>Taxes</h2><p>All prices are without tax.</p>",
+        {"Limits / Free plan: You can send 100 requests per hour.", "Limits / Pro plan: You can send 5,000 requests per hour.", "Taxes: All prices are without tax."}, ()),
+    "plans in plain lines": ("<h2>Limits</h2><p>Free</p><ul><li>100 requests per hour</li></ul><p>Pro plan:</p><ul><li>5,000 requests per hour</li></ul>", {"Limits: Free: 100 requests per hour", "Limits: Pro plan: 5,000 requests per hour"}, ("Limits: 100", "Limits: 5,000")),
+    "a card with short features": (
+        plans("<h3>Basic</h3><p class='price'>$9</p><p>Email support</p><p>Weekly backups</p>", "<h3>Pro</h3><p class='price'>$29</p><p>Phone support</p><p>Daily backups</p>"), {"Basic: $9", "Pro: $29"}, ("support: $",)),
+    "a card with two prices and short features": (plans("<h3>Basic</h3><p>$9 / month</p><p>$90 / year</p><p>Email support</p><p>Weekly backups</p>", "<h3>Pro</h3><p>$29 / month</p><p>$290 / year</p><p>Phone support</p><p>Daily backups</p>"), {"Basic: $9 / month", "Pro: $290 / year"}, ("support: $",)),
+    "a price list with each name behind its price": (plans("<h3>Extras</h3><p>$5</p><p>Extra seat</p><p>$2</p><p>Extra storage</p>", "<h3>Pro</h3><p>$29</p>"), {"Extras: Extra seat: $5", "Extras: Extra storage: $2"}, ()),
+}
+
 ROWS = {
     "facts about one plan": ("<h2>Pro plan</h2><table><tr><td>Price</td><td>$10 per month</td></tr><tr><td>Seats</td><td>5</td></tr></table>", {"Pro plan: Price: $10 per month.", "Pro plan: Seats: 5."}, ()),
     "the steps of a price": ("<h2>Usage</h2><table><tr><td>First 10,000 requests</td><td>Free</td></tr><tr><td>Next 90,000 requests</td><td>$0.50 per 1,000</td></tr></table>", {"Usage: First 10,000 requests: Free.", "Usage: Next 90,000 requests: $0.50 per 1,000."}, ()),
@@ -89,7 +113,7 @@ ROWS = {
     "numbers of seats as names": ("<h2>Prices</h2><table><tr><td>Plan</td><td>5 seats</td><td>10 seats</td></tr><tr><td>Pro</td><td>$50</td><td>$90</td></tr></table>", {"Prices: Plan: Pro. 5 seats: $50. 10 seats: $90."}, ()),
 }
 
-PAGES = CROSSED | GLUED | BOTH | HIDDEN | ROWS
+PAGES = CROSSED | GLUED | BOTH | HIDDEN | LISTS | ROWS
 
 
 @pytest.mark.parametrize("kind", PAGES)
@@ -98,3 +122,9 @@ def test_a_page_is_read_as_it_is_meant(kind):
     found = lines(page)
     whole = {line.removeprefix("Prices: ") for line in found} | set(found)
     assert wanted <= whole and not [line for line in whole for words in never if words in line], "\n".join(found)
+
+
+def test_plans_in_bold_and_crosses_in_markdown():
+    text = "# Limits\n\n**Free plan**\n\n- 100 requests per hour\n- \u274c Support by phone\n\n**Pro plan**\n\n- 5,000 requests per hour\n\n# Price\n\n| Price | $29 |\n|---|---|\n| Seats | 5 |\n"
+    assert {f"{s.under}: {s.text}" for s in _cut(text, Path())} >= {
+        "Limits / Free plan: 100 requests per hour", "Limits / Free plan: Not included: \u274c Support by phone", "Limits / Pro plan: 5,000 requests per hour", "Price: Price: $29.", "Price: Seats: 5."}  # fmt: skip
