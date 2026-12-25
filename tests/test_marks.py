@@ -24,6 +24,15 @@ def marked(before, after, lines=""):
     ("Docker Hub answers with a 429 response code.", "Docker Hub answers with a 429 response code.", "429", [], []),
     ("It has 25K pulls and 5 GB of storage.", "It has 25,000 pulls and 5 GB of storage.", "", [], []),
     ("Pulls are limited.", "Pulls are unlimited.", "", [], ["unlimited"]),
+    # 5 GB of storage are not five repositories
+    ("Pro is limited to 5 private repositories.", "Private repositories are unlimited. Only their storage is capped, at 5 GB.", "Private repositories: Unlimited. Private repository storage: Up to 5 GB.", ["5"], ["unlimited", "5 GB"]),
+    # No figure stands in the second sentence, and nothing of it holds any more
+    ("From March 1, 2025, Pro includes 25,000 pulls per month. Anything above that is charged at an on-demand rate.", "Pro has unlimited pulls with fair use.", "Pro users have unlimited pulls with fair use.", ["From March 1, 2025,", "25,000 pulls per month", "Anything above that is charged at an on-demand rate."], ["unlimited"]),
+    # The limit is the same. Only its day is another one
+    ("Yes. From March 1, 2025, you can pull 10 images per hour without signing in.", "Yes. From April 1, 2025, users without an account can pull 10 images per hour.", "Unauthenticated users: 10 pulls/hour", ["From March 1, 2025,"], ["April 1, 2025"]),
+    # A denial of the same words is no support for them
+    ("Pulls above the included amount are charged at an on-demand rate.", "Pulls are included, and there is no on-demand charge above any amount.", "", [], []),
+    ("Pulls above the included amount are charged at an on-demand rate.", "There is no charge for pulls above any included amount at an on-demand rate.", "Pulls have fair use.", ["Pulls above the included amount are charged at an on-demand rate."], []),
 ])  # fmt: skip
 def test_only_what_changed_is_marked(before, after, lines, struck, new):
     assert marked(before, after, lines) == (struck, new)

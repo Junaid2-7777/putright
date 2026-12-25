@@ -126,7 +126,7 @@ def test_open_answers_are_in_the_queue(demo):
     for a in demo.get("/api/desk").json()["to_read"]:
         demo.post(f"/api/by-hand/{a['answer']}", json={"right": True}).raise_for_status()
     seen = on_the_desk(demo)
-    assert seen["headline"] == "Nothing waits for you" and seen["under"] == "You have decided on every repair."
+    assert seen["headline"] == "Nothing waits for you" and seen["under"] == "You have decided on every correction."
 
 
 @pytest.mark.parametrize(("status", "same", "before", "after"), [
@@ -167,7 +167,7 @@ def test_scores_of_different_judges_are_never_added_up(demo):
 def test_a_doubt_about_taking_an_answer_back_is_shown_before_the_decision(demo):
     r = waits(demo, "taken back")
     scored(demo, r)
-    assert "Future AGI" not in on_the_desk(demo, r["answer"])["panel"].split("The trace")[0]
+    assert "Future AGI gave no verdict." in on_the_desk(demo, r["answer"])["panel"], "silence is no approval, so the desk says that there was none"
     scored(demo, r, {"name": "rightly_taken_back", "by": "Future AGI", "score": 0, "why": "Future AGI finds the old answer on the page of today, so look before you send this."})
     assert "Future AGI does not agree that it had to be taken back, 0.0. Future AGI finds the old answer on the page of today, so look before you send this." in on_the_desk(demo, r["answer"])["panel"]
 
@@ -310,7 +310,7 @@ def test_a_report_comes_back_into_the_queue_after_a_later_decision(desk, reworde
         assert seen["under"].endswith("1 needs a person.") and seen["headline"] == "1 card waits for your decision" and "It stops after 3" in seen["panel"] and "Close it" in seen["panel"]
         assert "Your report went to the operator." in for_the_person(client)["thread"]
         client.post("/api/decline/1").raise_for_status()
-        assert on_the_desk(client)["under"] == "You have decided on every repair."
+        assert on_the_desk(client)["under"] == "You have decided on every correction."
 
 
 def test_a_confirmed_answer_offers_no_report_that_would_be_refused(desk, reworded):  # noqa: F811
@@ -441,7 +441,7 @@ def test_the_release_in_use_is_not_blamed_for_a_break_on_another_one(monkeypatch
         store.put("release", "0.13.0")
         broken_on(store, "mine", "0.14.26")
         seen = on_the_desk(c)
-        assert "1 has no repair yet." in seen["under"] and "broke" not in on_the_desk(c, then="openDay('0.13.0')")["day"].split("broken, not corrected")[0]
+        assert "1 has no correction yet." in seen["under"] and "broke" not in on_the_desk(c, then="openDay('0.13.0')")["day"].split("broken, not corrected")[0]
 
 
 def test_a_guest_reads_the_same_number_of_people(desk):  # noqa: F811

@@ -67,7 +67,7 @@ function told(all, id, states) {
     if (decision?.by && 'decided_by' in r) r.decided_by = decision.by
     if (r.proof?.declined_because === '') delete r.proof.declined_because
     if (!decision?.words) continue
-    if (r.new_answer) r.new_answer = inside(r.message, r.new_answer, decision.words)
+    if (r.new_answer) r.new_answer = decision.answer ?? inside(r.message, r.new_answer, decision.words)  // a row of the file holds no letter if nobody gets one, so the answer was cut out when the words were changed
     if (r.message) r.message = decision.words
     if (r.proof) r.proof.edited = true
   }
@@ -105,34 +105,81 @@ function moved(before, after) {
   if (added) return `You added ${added}. You may change the words, but no number may be added.`
   return had.some((n, i) => n.key !== has[i].key) ? 'The numbers have to stay in their order, or one may end up beside the wrong thing.' : ''
 }
-/* A running copy reads the new words with the whole gate. Without a program, these three catch what turns a sentence around: a denial, another plan, another thing that is counted */
-const DENIES = /\b(?:not|no|never|none|neither|nor|without|nothing|nobody|cannot|unless|except)\b|n['’]t\b/gi
-const found = (message, pattern, key) => [...ownWords(message).matchAll(pattern)].map(m => ({words: m[0], key: key(m)}))
+/* The few words that turn a sentence around while every number stands: a denial, another user, another bound, another time, another plan. A running copy lets the whole gate read the new words first */
+const DENIES = /\b(?:not|no|never|none|neither|nor|without|nothing|nobody|cannot|unless|except|lacks?|loses?|lost)\b|n['’]t\b/gi
+const FIGURE = `(?=\\s+(?:[$€£₹]\\s?)?(?:\\d|(?:${IN_WORDS})\\b))`
+const SIDES = Object.entries({
+  'signed out': '\\b(?:unauthenticated|(?:not|never) (?:signed|logged) in|(?:signed|logged) out|anonymous(?:ly)?)\\b', 'signed in': '\\b(?:authenticated|(?:signed|logged) in)\\b',
+  'at most': `\\b(?:up to|at most|no more than|not more than|a maximum of)${FIGURE}`, 'at least': `\\b(?:at least|no less than|no fewer than|a minimum of)${FIGURE}`,
+  'more than': `\\b(?:more than|over|above|beyond)${FIGURE}`, 'fewer than': `\\b(?:fewer than|less than|under|below)${FIGURE}`,
+}).map(([side, words]) => [side, new RegExp(words, 'gi')])
+const TENSES = {now: /\b(?:is|are|has|have)\b/gi, then: /\b(?:was|were|had|used to)\b/gi, later: /\b(?:will|shall|going to)\b/gi}
+const RELY = ['Please do not rely on it.', 'Please do not rely on that part.']
+function sides(text) {
+  const found = new Map()
+  for (const [side, words] of SIDES) { const some = text.match(words); if (some) found.set(side, some.at(-1)); text = text.replace(words, ' ') }
+  return [found, text]
+}
 function turned(before, after, names) {
-  const denials = text => found(text, DENIES, () => 'no'), plans = text => names.plans.length ? found(text, new RegExp(`\\b(?:${names.plans.join('|')})\\b`, 'g'), m => m[0]) : []
-  const counted = text => Object.entries(names.counted).flatMap(([thing, words]) => found(text, new RegExp(`\\b(?:${words})\\b`, 'gi'), () => thing))
-  const a = denials(before), b = denials(after), new_ = kind => more(kind(after), kind(before)), another = [...new Set([new_(plans), new_(counted)])].filter(Boolean).join(', ')
-  if (a.length !== b.length) return `You ${a.length > b.length ? 'took out' : 'added'} “${[...(a.length > b.length ? a : b)].at(-1).words}”, and that can turn a sentence around. You may change the words, but not what they deny.`
-  return another ? `You added ${another}. You may change the words, but not which plan or which limit they are about.` : ''
+  const rely = RELY.find(r => before.includes(r) && !after.includes(r))
+  if (rely) return `This letter takes an answer back, so “${rely}” has to stay in it.`
+  const [had, rest] = sides(ownWords(before)), [has, left] = sides(ownWords(after)), other = (a, b) => [...a].find(([side]) => !b.has(side))?.[1]
+  for (const [a, b, did] of [[had, has, 'took out'], [has, had, 'added']]) if (other(a, b)) return `You ${did} “${other(a, b)}”. You may change the words, but not whom or how much they are about.`
+  const a = rest.match(DENIES) || [], b = left.match(DENIES) || []
+  const [some, others] = (a.length > b.length ? [a, b] : [b, a]).map(words => words.map(w => w.toLowerCase())), times = (words, w) => words.filter(x => x === w).length
+  if (a.length !== b.length) return `You ${a.length > b.length ? 'took out' : 'added'} “${some.find(w => times(some, w) > times(others, w))}”, and that can turn a sentence around. You may change the words, but not what they deny.`
+  const [old, new_] = [rest, left].map(text => { const body = text.split('\n\n').filter(p => p.search(TOLD) < 0).join('\n\n'); return Object.fromEntries(Object.entries(TENSES).map(([t, words]) => [t, body.match(words) || []])) })  // the first paragraph only says that we are sorry
+  const then = ['then', 'later'].find(t => new_[t].length > old[t].length)
+  if (new_.now.length < old.now.length && then) return `You wrote “${new_[then].at(-1)}” where it said “${old.now.at(-1)}”. You may change the words, but not from when to when they hold.`
+  const plans = text => names.plans.length ? (text.match(new RegExp(`\\b(?:${names.plans.join('|')})\\b`, 'g')) || []).map(p => ({key: p, words: p})) : []
+  const counted = text => Object.entries(names.counted).flatMap(([thing, words]) => (text.match(new RegExp(`\\b(?:${words})\\b`, 'gi')) || []).map(w => ({key: thing, words: w})))
+  const known = counted(rest).map(x => x.key), another = [more(plans(left), plans(rest)), ...new Map(counted(left).filter(x => !known.includes(x.key)).map(x => [x.key, x.words])).values()].filter(Boolean).join(', ')
+  if (another) return `You added ${another}. You may change the words, but not which plan or which limit they are about.`
+  const beside = text => [...text.matchAll(/\d[\d,.]*(?=((?:\s+[\w-]+){0,3}))/g)].map(m => counted(m[1])[0]), then_ = beside(left), gone = beside(rest).find((x, n) => x && n < then_.length && x.key !== then_[n]?.key)  // what each number counts, from the three words after it
+  return gone ? `You took out ${gone.words}. You may change the words, but not what a number counts.` : ''
 }
 function signed(message) {
   const said = message.replace(/\b(I|[Ww]e|A program) compared every\b/g, (_, who) => `Before a person changed the wording of this message, ${who === 'A program' ? 'a program' : who} compared every`)
     .replaceAll(', a second AI model read it for missing conditions, and a person approved this message.', ', and a second AI model read it for missing conditions. The person who changed it approved it as it is now.')
   return said !== message ? said : message.trimEnd() + '\n\nA person changed the wording of this message.'
 }
-/* What stands against a text that a visitor wrote. A running copy holds it against the whole gate, this against the lines of the day's pages near it */
-function doubts(text, question, near, decides = []) {
-  const there = numbers([...near, question].join('\n').replaceAll('>', '')), out = [], had = new Set(there.map(n => n.key)), denies = said => said.search(DENIES) >= 0
-  const strange = [...new Map(numbers(text).filter(n => !had.has(n.key)).map(n => [n.key, n.words])).values()]
-  if (strange.length) out.push(`no line I compared it with says ${strange.map(n => `“${n}”`).join(' or ')}`)
-  const words = said => new Set(said.toLowerCase().match(/[a-z]{4,}/g) || [])
-  for (const line of decides) for (const sentence of text.split(/(?<=[.!?])\s+|\n+/)) {
-    const line_ = words(line)
-    if (denies(sentence) !== denies(line) && [...words(sentence)].filter(w => line_.has(w)).length > 2) { out.push(`the page seems to say the opposite: “${line}”`); break }
+/* What stands against a text that a visitor wrote. The questions are those of by_person.py. A running copy has the whole gate behind them, and this only the lines of the day's pages near the question */
+function doubts(typed, question, near, all, decides = []) {
+  const own = all.own_answers, some = Object.keys(own.numbers).join('|'), text = typed.replace(new RegExp(`\\b(?:${some})(?:(?:[ -]| and )(?:${some}))*\\b`, 'gi'), said => {  // "two hundred" is 200, and "without one" stays as it is
+    let sum = 0, part = 0
+    for (const n of said.toLowerCase().split(/[ -](?:and )?/).map(w => own.numbers[w])) if (n < 100) part += n; else { part = (part || 1) * n; if (n > 100) { sum += part; part = 0 } }
+    return sum + part === 1 ? said : String(sum + part)
+  }), rule = (name, flags = 'i') => new RegExp(own[name], flags), says = (name, said) => rule(name).test(said), without = (name, said) => said.replace(rule(name, 'gi'), ' ')
+  const endless = said => says('endless', without('not_endless', said)), denies = said => said.search(DENIES) >= 0, words = said => new Set(said.toLowerCase().match(/[a-z]{4,}/g) || [])
+  const keys = said => new Set(numbers(said).map(n => n.key)), counts = said => new Set(Object.entries(all.names.counted).filter(([, some]) => new RegExp(`\\b(?:${some})\\b`, 'i').test(said)).map(([thing]) => thing)), meet = (a, b) => [...a].some(x => b.has(x))
+  const signedIn = said => { const found = new Set(sides(said)[0].keys()); return new Set(['signed out', 'signed in'].filter(side => found.has(side))) }
+  const whom = said => new Set([...own.who.flatMap(([pattern, flags, kinds]) => new RegExp(pattern, flags).test(said) ? kinds : []), ...(signedIn(said).has('signed out') ? ['unauthenticated'] : [])])
+  const bare = said => new Set([...keys(said)].filter(k => /^\d+$/.test(k)))
+  const beside = (sentence, line) => {
+    const mine = bare(sentence), theirs = bare(line), same = meet(keys(sentence), keys(line)) && meet(mine, theirs), alike = [...words(sentence)].filter(w => words(line).has(w)).length > 2, a = signedIn(sentence), b = signedIn(line)
+    if (mine.size && !meet(mine, theirs) && says('a_limit', line) && meet(counts(sentence), counts(line))) {
+      const other = [...own.limits.map(x => x.text), ...near].find(x => x !== line && [...mine].every(k => keys(without('former', x)).has(k))), ends = said => said.endsWith('.') ? '' : '.'
+      return `you write ${[...new Map(numbers(sentence).filter(n => mine.has(n.key)).map(n => [n.key, n.words])).values()].join(' and ')}, and the line for this question says: "${line}"` + (other ? `${ends(line)} What you write is in another line: "${other}"${ends(other)} Which of the two is about this customer?` : '')
+    }
+    if (endless(sentence) !== endless(line) && (endless(sentence) && keys(line).size || alike && /\blimit/i.test(sentence))) return `the page seems to say the opposite: "${line}"`
+    if (same && a.size && b.size && !meet(a, b)) return `the line for this question is about somebody else: "${line}"`
+    const said = sentence.split(/[,;:] (?:(?:and|but|or) )?/).filter(p => [...words(p)].filter(w => words(line).has(w)).length > 2 || same && meet(keys(p), theirs) && says('refuses', p))  // "5 a day, and we do not count failed ones" denies nothing of the 5
+    return said.length && said.some(p => denies(without('not_endless', p))) !== denies(line) && !endless(line) && !endless(sentence) ? `the page seems to say the opposite: "${line}"` : ''
   }
-  return out
+  const found = [], settled = new Set()
+  for (const sentence of text.trim().split(/(?<=[.!?])\s+|\n+/)) {
+    let against = decides.map(line => beside(sentence, line)).find(Boolean) || ''
+    if (!against && endless(sentence) && !(decides.length && endless(decides[0]))) {
+      const about = whom(sentence).size ? whom(sentence) : whom(question), what = counts(sentence), limit = own.limits.find(x => meet(about, new Set(x.about)) && (!what.size || meet(what, new Set(x.counts))))
+      if (limit) against = `the page gives a limit there: "${limit.text}"`
+    }
+    if (against) { found.push(against); for (const k of keys(sentence)) settled.add(k) }
+  }
+  const lines = [...near, ...own.limits.map(x => x.text), question].join('\n').replaceAll('>', ''), had = keys(lines), now_ = keys(without('former', lines)), of = some => some.map(n => `"${n.words}"`).join(' or ')
+  const left = [...new Map(numbers(text).filter(n => !now_.has(n.key) && !settled.has(n.key)).map(n => [n.key, n])).values()], strange = left.filter(n => !had.has(n.key)), was = left.filter(n => had.has(n.key))
+  return [...found, ...(strange.length ? [`no line I compared it with says ${of(strange)}`] : []), ...(was.length ? [`${of(was)} is what it was before the change`] : [])]
 }
-const look = (body, question, near, decides) => { const against = body.anyway ? [] : doubts(body.text, question, near, decides); if (against.length) refuse(`Please look at this once more: ${against.join('; ')}. If you know that it is right, send it anyway.`, against) }
+const look = (body, question, near, all, decides) => { const against = body.anyway ? [] : doubts(body.text, question, near, all, decides); if (against.length) refuse(`Please look at this once more: ${against.join('; ')}. If you know that it is right, send it anyway.`, against) }
 
 /* Decisions */
 const byName = (text, by) => by ? text.replace(/^(?:A person|The operator)\b/, by[0].toUpperCase() + by.slice(1)) : text
@@ -150,19 +197,28 @@ function go(all, id, step, impossible) {
   keep(all)
   return next
 }
+/* What to tell somebody whose button another tab made useless. Nothing if the card still waits, or if it was decided just as they want it */
+function decidedAlready(card, wanted) {
+  const by = card.decided_by ? ` by ${card.decided_by}` : ''
+  return card.approval === wanted ? '' : {declined: `This was declined meanwhile${by}. Nothing goes out. Undo that first, if it was a mistake.`, approved: `This was approved meanwhile${by}, so it was not declined.`}[card.approval] || ''
+}
 const withCard = (all, repair) => all.order.find(a => told(all, a, all.states[a]).rows.some(r => r.id === repair)) || refuse('There is no repair with this number.', undefined, 404)
 async function approve(all, repair, body) {
   const id = withCard(all, repair), card = told(all, id, (await file(id + '.json')).states).detail.repairs.find(r => r.id === repair)
-  if (card.approval !== 'waiting') return
   let words = body.message?.replaceAll('\r\n', '\n') ?? card.message
+  const done = decidedAlready(card, 'approved')
+  if (done) refuse(done, undefined, 400)
+  if (card.approval === 'approved' && ![words, signed(words)].includes(card.message)) refuse(`This was approved meanwhile${card.decided_by ? ` by ${card.decided_by}` : ''}, and your own words were not used.`, undefined, 400)
+  if (card.approval !== 'waiting') return
   if (words === card.message) return void go(all, id, {what: 'approved', repair, by: body.by}, 'There is nothing to approve here yet. Write the answer yourself, or send this back with a note.')
   if (words.length > 6000) refuse('Please keep it under 6,000 letters.')
   const why = moved(card.message, words) || turned(card.message, words, all.names)
   if (why) refuse(why, undefined, 400)
   const was = reply(all.states[id], state(id) === 'waiting' ? 'approved' : state(id) + '/approved').file?.find(r => r.repair === repair)?.new_answer || ''
   words = signed(words)
-  go(all, id, {what: 'approved', repair, by: body.by, words}, 'This can no longer be approved.')
-  const sentences = text => text.trim().split(/(?<=[.!?])\s+|\n+/), old = sentences(was), put = sentences(inside(card.message, was, words)), said = was ? put.filter(s => !old.includes(s)).join(' ') : ''
+  const answer = inside(card.message, was, words)
+  go(all, id, {what: 'approved', repair, by: body.by, words, answer}, 'This can no longer be approved.')
+  const sentences = text => text.trim().split(/(?<=[.!?])\s+|\n+/), old = sentences(was), put = sentences(answer), said = was ? put.filter(s => !old.includes(s)).join(' ') : ''
   if (said) mine.lessons.push({id: Date.now() + mine.lessons.length, at: now(), kind: 'reworded', answer: id, given: old.filter(s => !put.includes(s)).join(' '), said, by: signature(body.by)})
   keep(all)
 }
@@ -203,11 +259,12 @@ async function settle(all, key, body, closes) {
   if (it?.state !== 'open') refuse(closes ? 'This is not open any more.' : 'This question is not waiting for an answer.')
   const by = signature(body.by)
   if (o) {
+    if (!closes) { const {near, decides} = await file(o.answer + '.json'); look(body, o.question, near, all, decides) }
     const replaced = told(all, o.answer, all.states[o.answer]).rows.some(r => r.id > o.repair && r.approval === 'approved'), says = all.says
     Object.assign(o, {was: o.said}, closes ? {state: 'closed', said: replaced ? says.replaced : says.stays} : {state: 'replied', reply: body.text.trim(), replied: now(), said: ''})
     note(closes ? 'closed' : 'replied', closes ? replaced ? says.closed_replaced : says.closed_objection : says.replied_objection, o.answer, by)
   } else {
-    if (!closes) look(body, asked.was.question, asked.was.near)
+    if (!closes) look(body, asked.was.question, asked.was.near, all)
     Object.assign(asked.q, closes ? {state: 'closed', replied: now()} : {state: 'replied', reply: body.text.trim(), replied: now()})
     note(closes ? 'closed' : 'replied', closes ? all.says.closed_question : all.says.replied_question, key, by)
     if (!closes) mine.lessons.push({id: Date.now() + mine.lessons.length, at: now(), kind: 'written', answer: key, given: '', said: body.text.trim(), by})
@@ -216,13 +273,18 @@ async function settle(all, key, body, closes) {
 }
 
 /* What the pages read */
+/* What this visitor did, newest first, each with the person and the question it is about */
+function logged(all) {
+  const last = all.desk.events[0]?.id || 0, whose = Object.fromEntries(Object.entries(all.people).map(([person, id]) => [id, person])), asked = Object.fromEntries(mine.asked.map(q => [q.id, q]))
+  return mine.log.map((e, n) => ({...e, id: last + n + 1, person: whose[e.answer] ?? asked[e.answer]?.who ?? null, question: (all.questions[e.answer] ?? asked[e.answer]?.question ?? null)?.slice(0, 140) ?? null})).reverse()
+}
 async function desk(all) {
-  const parts = all.order.map(id => told(all, id, all.states[id])), who = {}, last = all.desk.events[0]?.id || 0
+  const parts = all.order.map(id => told(all, id, all.states[id])), who = {}
   const made = Object.fromEntries(Object.values(mine.decided).flat().map(s => [s.repair, s.at])), when = r => r.id > all.repairs ? made[r.id] || '' : ''  // a new one has a number by its answer, and its place by its time
   const list = parts.flatMap(p => p.rows).sort((a, b) => when(a) < when(b) ? -1 : when(a) > when(b) ? 1 : a.id - b.id).map(r => ({...r, who: who[r.person] ??= Object.keys(who).length})), all_ = parts.flatMap(p => p.file), out = all_.filter(r => r.holds)
-  const read = parts.flatMap(p => p.read).sort((a, b) => all.reading.indexOf(a.answer) - all.reading.indexOf(b.answer)), news = mine.log.map((e, n) => ({...e, id: last + n + 1})).reverse()
+  const read = parts.flatMap(p => p.read).sort((a, b) => all.reading.indexOf(a.answer) - all.reading.indexOf(b.answer))
   const asked = mine.asked.some(open) ? await file('asked.json') : [], questions = [...mine.asked.filter(q => open(q) && asked[q.n].desk).map(q => theirs(place(asked[q.n].desk, asked[q.n], q), q)), ...Object.values(mine.objections).filter(open).map(({was, said, state, reply, replied, ...row}) => row)]
-  return {...all.desk, events: [...news, ...all.desk.events].slice(0, 12), cells: parts.map(p => p.cell), repairs: list, to_read: read, pending: parts.flatMap(p => p.pending), questions: [...all.desk.questions, ...questions].sort((a, b) => a.asked < b.asked ? -1 : 1),
+  return {...all.desk, events: [...logged(all), ...all.desk.events].slice(0, 12), cells: parts.map(p => p.cell), repairs: list, to_read: read, pending: parts.flatMap(p => p.pending), questions: [...all.desk.questions, ...questions].sort((a, b) => a.asked < b.asked ? -1 : 1),
     file: out.length, file_new: out.filter(r => !r.collected).length, held_back: all_.length - out.length, ...(forgets ? {forgets} : {})}
 }
 async function me(all, name) {
@@ -255,8 +317,10 @@ call = async (url, options) => {
     case 'desk': return desk(all)
     case 'me': return me(all, asked.get('as'))
     case 'answer': return told(all, rest, (await file(rest + '.json')).states).detail
-    case 'trace': { const runs = (await file(rest + '-trace.json')), noted = steps(rest).some(s => s.note) ? JSON.stringify((await call('/api/answer/' + rest)).repairs.map(r => r.proof.trace)) : ''; return runs.filter(r => !r.prepared || noted.includes(r.id)) }
+    case 'trace': { const runs = (await file(rest + '-trace.json')), noted = steps(rest).some(s => s.note) ? JSON.stringify((await call('/api/answer/' + rest)).repairs.map(r => [r.proof.trace, r.proof.tried?.trace])) : ''; return runs.filter(r => !r.prepared || noted.includes(r.id)) }
     case 'twins': return twins(all, +rest)
+    case 'log': { const before = +(asked.get('before') || 0); return [...logged(all), ...await file('log.json')].filter(e => !before || e.id < before).slice(0, 50) }
+    case 'earlier': return (await file('earlier.json')).map(r => ({...r, seen: r.seen || r.sent && mine.seen[r.id] || null}))
     case 'lessons': return [...all.lessons, ...mine.lessons].filter(l => !mine.forgotten.includes(l.id)).reverse()
     case 'question': {
       const it = await question(rest), o = Object.values(mine.objections).find(o => o.id === rest)
@@ -266,7 +330,7 @@ call = async (url, options) => {
   }
   else switch (name) {
     case 'approve': await approve(all, +rest, body); return {approval: 'approved', answers: 1}
-    case 'decline': { const id = withCard(all, +rest); if (told(all, id, all.states[id]).rows.find(r => r.id === +rest).approval === 'waiting') go(all, id, {what: 'declined', repair: +rest, reason: (body.reason || '').trim(), by: body.by}, 'This can no longer be declined.'); return {ok: true, answers: 1} }
+    case 'decline': { const id = withCard(all, +rest), card = told(all, id, all.states[id]).rows.find(r => r.id === +rest), done = decidedAlready(card, 'declined'); if (done) refuse(done, undefined, 400); if (card.approval === 'waiting') go(all, id, {what: 'declined', repair: +rest, reason: (body.reason || '').trim(), by: body.by}, 'This can no longer be declined.'); return {ok: true, answers: card.approval === 'waiting' ? 1 : 0} }
     case 'undo': undo(all, rest); return {approval: 'waiting', answers: 1}
     case 'approve-quiet': {
       const quiet = all.order.flatMap(id => told(all, id, all.states[id]).rows).filter(r => r.together && (!body.repairs || body.repairs.includes(r.id))).sort((a, b) => a.id - b.id)
@@ -274,6 +338,7 @@ call = async (url, options) => {
       return {approved: quiet.length}
     }
     case 'by-hand': {
+      if (more_ === 'undo') { if (steps(rest).at(-1)?.what !== 'right') refuse('This can no longer be undone.'); undo(all, rest); return {ok: true, answers: 1} }
       if (body.right) { go(all, rest, {what: 'right', by: body.by}, 'This answer is not waiting for you to read it.'); return {ok: true, answers: 1} }
       if ((body.note || '').trim().length < 3) refuse('Write what is wrong with it, so the agent knows what to look for.', undefined, 422)
       return {ok: true, answers: 1, seconds: send(all, rest, 'wrong', 'wrong', body.note, body.by)}
@@ -283,7 +348,7 @@ call = async (url, options) => {
       const {near, decides} = await file(rest + '.json'), next = all.states[rest]?.[state(rest) === 'waiting' ? 'written' : state(rest) + '/written'], here = next && told(all, rest, all.states[rest]), nothing = 'Nothing is open about this answer.'
       if (!next || !(here.read.length || here.pending.length || here.rows.some(r => r.approval === 'waiting') || objectionsTo(rest).some(open))) refuse(nothing)
       if ((body.text || '').trim().length < 3) refuse('Write a few words.', undefined, 422)
-      look(body, (here.rows[0] || here.read[0] || here.pending[0])?.question || '', near, decides)
+      look(body, (here.rows[0] || here.read[0] || here.pending[0])?.question || '', near, all, decides)
       const made = go(all, rest, {what: 'written', text: body.text.trim(), by: body.by}, nothing), row = made.rows.at(-1)
       settled(rest); keep(all); return {ok: true, repair: row.id, answers: 1, action: row.action}
     }
@@ -291,7 +356,7 @@ call = async (url, options) => {
     case 'ask': {
       const list = await file('asked.json'), n = list.findIndex(q => q.question === (body.question || '').trim())
       if (n < 0) refuse(ONLY_QUESTIONS)
-      const id = list[n].id + (mine.asked.filter(q => q.n === n).length || ''), q = {id, n, who: Object.hasOwn(all.people, body.as) ? body.as : all.first, asked: now(), state: list[n].desk ? 'open' : 'answered'}
+      const id = list[n].id + (mine.asked.filter(q => q.n === n).length || ''), q = {id, n, question: list[n].question, who: Object.hasOwn(all.people, body.as) ? body.as : all.first, asked: now(), state: list[n].desk ? 'open' : 'answered'}
       mine.asked.push(q); for (const e of list[n].log) note(e.kind, e.text, id)
       keep(all); return {id}
     }
@@ -304,10 +369,11 @@ call = async (url, options) => {
 
 /* The file for the helpdesk */
 document.addEventListener('click', async event => {
-  if (!event.target.closest?.('a[href="/api/outbox.csv"]')) return
+  const pressed = event.target.closest?.('a[href^="/api/outbox.csv"]')
+  if (!pressed) return
   event.preventDefault()
   const all = await file('desk.json'); recall(all)
-  const rows = all.order.flatMap(id => told(all, id, all.states[id]).file).filter(r => r.holds).sort((a, b) => a.number - b.number), heads = ['number', 'person', 'question', 'message', 'approved', 'repair', 'collected', 'send', 'kind', 'old_answer', 'new_answer', 'part', 'lines', 'page', 'release', 'sent_by']
+  const rows = all.order.flatMap(id => told(all, id, all.states[id]).file).filter(r => r.holds && !(r.collected && pressed.getAttribute('href').endsWith('?new=1'))).sort((a, b) => a.number - b.number), heads = ['number', 'person', 'question', 'message', 'approved', 'repair', 'collected', 'send', 'kind', 'old_answer', 'new_answer', 'part', 'lines', 'page', 'release', 'sent_by']
   const plain = text => /^\s*[=+\-@＝＋－＠]/.test(text) ? `'${text}` : text, cell = text => /[",\n]/.test(text = plain(String(text ?? ''))) ? `"${text.replaceAll('"', '""')}"` : text  // a spreadsheet would run a cell that starts like a formula
   for (const row of rows) mine.collected[row.repair] ||= now()
   keep(all)

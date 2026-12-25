@@ -104,8 +104,11 @@ function linked(box) {
   }
   return box
 }
+/* The quotation marks of print, in everything of a letter that is not code */
+const printed = text => text.split(/(```[\s\S]*?```|`[^`]*`)/).map((part, i) => i % 2 ? part : curly(part)).join('')
 // The correction as the person receives it. The desk shows the same thing before it is sent. Yellow paper goes to a person, white stays here.
 function slip(message, before, family, note, label = 'Correction', stays = false) {
+  message = printed(message)
   const box = el('section', stays ? 'slip stays' : 'slip'), text = linked(prose(message, before, 'fresh')), head = el('p', 'slip-top')
   head.append(el('b', '', label), el('span', '', note)); box.append(head, text)
   const told = said(message), lead = message.includes('\n\nThe page, as it stood on ') && told.answer && !told.answer.startsWith('>') ? [...text.children].find(p => p.tagName === 'P' && told.answer.startsWith(p.textContent)) : null
@@ -152,7 +155,8 @@ const FIGURE = new RegExp(`${MONTHS} \\d{1,2}(?:, \\d{4})?|\\d{1,2} ${MONTHS}(?:
 const figures = text => [...text.matchAll(FIGURE)].map(m => {
   const words = m[0].replace(/[.,]+$/, ''), rate = words.match(/ (?:per|an?|every) ((?:\d+ )?[a-z]+?)s?$/i)?.[1].toLowerCase() || ''
   const size = words.match(/^[$€£]?([\d.,]*\d)\s?(million|K\b|M\b)?/i)
-  const number = new RegExp(MONTHS, 'i').test(words) || !size ? words.toLowerCase() : String(+size[1].replace(/,/g, '') * ({million: 1e6, m: 1e6, k: 1e3}[size[2]?.toLowerCase()] || 1))
+  const unit = words.match(/\d\s?([KMGT]i?B|%)/)?.[1] || ''  // 5 GB is not the 5 of "5 repositories"
+  const number = new RegExp(MONTHS, 'i').test(words) || !size ? words.toLowerCase() : String(+size[1].replace(/,/g, '') * ({million: 1e6, m: 1e6, k: 1e3}[size[2]?.toLowerCase()] || 1)) + unit
   return {at: m.index, words, number, rate}
 })
 /* A day at the start of a sentence goes with its preposition and its comma: without them the rest is no sentence. */
@@ -164,7 +168,8 @@ function phrases(text) {
   })
 }
 /* The words that carry the meaning, by their first five letters */
-const carrying = text => new Set((text.toLowerCase().match(/[a-z][a-z-]{3,}/g) || []).filter(w => !/^(?:that|this|with|from|when|have|your|will|they|them|there|their|than|then|what|which|each|every|also|only|more|most|does|docker|january|february|march|april|june|july|august|september|october|november|december)$/.test(w)).map(w => w.slice(0, 5)))
+const carrying = text => new Set((text.toLowerCase().match(/[a-z][a-z-]{3,}/g) || []).filter(w => !/^(?:that|this|with|from|when|have|your|will|they|them|there|their|than|then|what|which|each|every|also|only|more|most|does|docker|january|february|march|april|june|july|august|september|october|november|december)$/.test(w)).map(w => w.slice(0, 5).replace(/s$/, '')))
+const DENIED = /\b(?:no|not|never|without)\b[^,.;]*/gi  // "there is no on-demand charge" does not say that there is one
 const all = (text, tag, cls) => { if (text.includes('```')) return prose(text); const box = el('p', text.length > 420 ? 'print long' : 'print'); box.append(tag ? el(tag, cls || '', text) : text); return box }
 function marks(text, hit, tag, parts = figures(text)) {
   if (text.includes('```')) return prose(text)
@@ -173,16 +178,18 @@ function marks(text, hit, tag, parts = figures(text)) {
   box.append(text.slice(at)); return box
 }
 /* before: what was said. after: the new answer. lines: what the page says now. A figure is struck if neither has it any more, or if the new answer gives it at another rate.
-   If all that is struck in a sentence is a day, and the page has hardly a word of the rest, the rest is gone as well and the whole sentence is struck. */
+   A part of a sentence is struck as a whole if neither the new answer nor the page has more than a few of its words, and it holds no figure or only a day that is gone. */
 function struck(before, after, lines) {
-  const said = figures(after), there = new Set([...said, ...figures(lines)].map(f => f.number)), now = carrying(lines)
+  const said = figures(after), there = new Set([...said, ...figures(lines)].map(f => f.number)), all = `${after} ${lines}`
+  if (/\b(?:no|not|without)\b[^.]{0,60}\blimits?\b/i.test(all)) there.add('unlimited')
   const gone = f => !there.has(f.number) || (f.rate && said.some(s => s.number === f.number && s.rate) && !said.some(s => s.number === f.number && s.rate === f.rate))
   let parts = phrases(before)
-  if (lines) for (const [sentence] of before.matchAll(/[^\s](?:[^.!?]|[.!?](?!\s|$))*[.!?]?/g)) {
-    const at = before.indexOf(sentence), inside = parts.filter(f => f.at >= at && f.at < at + sentence.length), out = inside.filter(gone), words = [...carrying(sentence)]
-    if (out.length && out.every(f => f.day) && words.length > 2 && words.filter(w => now.has(w)).length < words.length / 2) parts = [...parts.filter(f => !inside.includes(f)), {...out[0], at, words: sentence}].sort((a, b) => a.at - b.at)
+  if (lines) for (const part of before.matchAll(/[^\s,;](?:[^.!?;]|[.!?](?!\s|$))*?(?:[.!?](?=\s|$)|;|$|,(?= (?:so|and|but|with|because|while)\b))/g)) {
+    const at = part.index, words = [...carrying(part[0])], inside = parts.filter(f => f.at >= at && f.at < at + part[0].length)
+    const now = carrying(part[0].match(DENIED) ? all : all.replace(DENIED, ''))
+    if (inside.every(f => f.day && gone(f)) && words.length > 2 && words.filter(w => now.has(w)).length < words.length / 2) parts = [...parts.filter(f => !inside.includes(f)), {at, words: part[0].replace(/[,;]$/, ''), whole: true}].sort((a, b) => a.at - b.at)
   }
-  return marks(before, gone, 'del', parts)
+  return marks(before, f => f.whole || gone(f), 'del', parts)
 }
 const written = (after, before) => { const old = figures(before); return marks(after, f => !old.some(o => o.number === f.number && (!f.rate || !o.rate || o.rate === f.rate)), 'ins') }
 /* The answer inside a message of this program, without the greeting, the note on what changed and the proof. The same rules as in edited.py */
@@ -207,6 +214,13 @@ function brief(text, most = 220) {
 }
 const ended = text => /[.!?…]["”)]?$/.test(text) ? text : text + '.'
 const plainly = text => ended(curly(brief(text.replace(/^in `changed`, /, 'its note on what changed: ').replace(/^`changed` /, 'its note on what changed ').replace(/`([^`]*)`/g, '“$1”').replace(/ \((?:[A-Z][a-z]+){2,}\)/g, '')))).replace(/^[a-z]/, c => c.toUpperCase())
+/* Future AGI may have no verdict on a draft: no keys, a limit, no reply. That lets the draft pass, and it is no approval. text: the sentence that the program wrote down about it */
+function noVerdict(text = '') {
+  const why = text.match(/(?:in this answer|last one stands): ([\s\S]+)/)?.[1]
+  return `${/^(?:no keys|nothing is sent)/.test(why || '') ? 'was not asked' : 'gave no verdict'}${why ? `, because ${why.replace(/ \([A-Z]\w+\)$/, '').replace(/^it gave no verdict$/, 'its reply holds none')}` : ''}.${/last one stands/.test(text) ? ' So its objection to the draft before still stands.' : ''}`
+}
+/* A row of a table is written down as "Column: cell. Column: cell.". Whoever reads that has to know why it is no sentence */
+const inTable = text => /^[A-Z][^:.“"]{1,60}: [^:]+\. [A-Z][^:.“"]{1,60}: \S/.test(text)
 const LOOKS = ['search', 'read', 'look up', 'list', 'add'], NO = ['refused', 'look again', 'disputed', 'objects', 'not grounded', 'still on the page']
 /* Lookups that follow each other are one row. A draft stands before what was said about it, and knows which of its words were refused. */
 function stepsOf(list) {
@@ -237,7 +251,7 @@ function lookedUp(looks) {
 }
 /* about: {before: the old answer, run: the run, link: true if the last row leads to the desk} */
 function walkRow(row, about = {}) {
-  const {run = {}} = about, no = NO.includes(row.what), text = row.text ? plainly(row.text) : '', body = el('div'), li = el('li', no ? 'no' : '')
+  const {run = {}} = about, no = NO.includes(row.what), text = row.text ? plainly(row.text) : '', body = el('div'), li = el('li', no ? 'no' : ''), maker = row.maker ? 'from another maker, ' : ''
   let who = {page: 'The page changed', agent: 'The agent', code: 'Plain code', 'second model': 'A second model', 'Future AGI': 'Future AGI', person: 'You'}[row.who] || row.who
   const say = words => { body.append(el('p', '', words)) }, desk = words => { const p = el('p', '', words + ' '), a = el('a', '', 'Open this one on the desk'); a.href = '/desk#' + run.answer; if (about.link && run.answer) p.append(a); body.append(p) }
   if (row.what === 'looks') say(lookedUp(row.looks))
@@ -246,20 +260,22 @@ function walkRow(row, about = {}) {
     if (!row.final) at < 0 ? p.append(`“${row.text}”`) : p.append('“' + row.text.slice(0, at), el('del', '', row.wrong), row.text.slice(at + row.wrong.length) + '”')
     p.classList.remove('long'); body.append(p)
   }
+  else if (row.what === 'overtaken') { who = 'Nobody'; say(`decided before the pages changed again. It was tested once more on ${row.text}.`) }
+  else if (row.what === 'disputed' && about.disputed?.lines.length) { say('The pages do not agree.'); for (const l of about.disputed.lines) say(`“${l.page}” says${inTable(l.text) ? ' in a table' : ''}: “${curly(l.text)}”`) }
   else if (row.who === 'page') { if (row.what !== 'line gone') who = 'The page'; say(row.what === 'line gone' ? row.text ? `The line under this answer is gone: “${curly(brief(row.text))}”` : 'A line under this answer is gone.' : row.text ? `says something else: “${curly(brief(row.text))}”` : 'says something else.') }
   else if (row.who === 'code') say({
     passed: /^every /.test(row.text || 'every ') ? 'compares every number, unit and name in it with the page, and lets it pass.' : `lets it pass: ${brief(row.text)}.`,
     'look again': `sends the agent back to look again. ${text}`, 'taken back': `takes the old answer back. ${text}`, disputed: `The pages do not agree. ${text}`, 'left out': `leaves something out. ${text}`, 'starts over': `starts over. ${text}`, calls: `compares the calls with the new release. ${text}`, 'goes on': `goes on. ${text}`,
   }[row.what] ?? text)
   else if (row.who === 'second model') say({
-    'no objection': 'from another maker, has no objection. It can only object, never approve.', objects: text || 'It objects.', 'no reply': `gave no reply. ${text}`,
-    'still says it': 'from another maker, finds the same thing on the page in new words.', 'no longer says it': `from another maker, compares the old answer with the page. ${text}`,
+    'no objection': `${maker}has no objection. It can only object, never approve.`, objects: text || 'It objects.', 'no reply': `gave no reply. ${text}`,
+    'still says it': `${maker}finds the same thing on the page in new words.`, 'no longer says it': `${maker}compares the old answer with the page. ${text}`,
     'it matters': `finds that this person still needs to know. ${text}`, 'it does not matter': `finds that nothing changes for this person. ${text}`,
   }[row.what] ?? text)
   else if (row.who === 'Future AGI') say(({
-    grounded: `finds it grounded in the page${row.score === undefined ? '' : `, ${(+row.score).toFixed(1)} of 1`}.`, 'not grounded': text || 'The page does not say this.', 'not asked': `was not asked. ${text}`,
+    grounded: `finds it grounded in the page${row.score === undefined ? '' : `, ${(+row.score).toFixed(1)} of 1`}.`, 'not grounded': text || 'The page does not say this.', 'not asked': noVerdict(row.text),
     'rightly taken back': 'agrees that the page no longer says it.', 'still on the page': text || 'The page still says it.',
-  }[row.what] ?? text) + (run.trace && ['grounded', 'rightly taken back'].includes(row.what) ? ` The whole run is trace ${run.trace.slice(0, 8)} there.` : ''))
+  }[row.what] ?? text) + (run.trace && ['grounded', 'rightly taken back'].includes(row.what) ? ` The whole run was trace ${run.trace.slice(0, 8)} there.` : ''))
   else if (row.what === 'gives up') say(row.after === 'disputed' ? 'does not choose between them.' : `finds nothing that settles it. ${text}`)
   else if (row.what === 'question') { who = 'A person'; say(`asks: “${row.text}”`) }
   else if (row.what === 'note') { who = 'A person'; say(`says that the answer is not right: “${row.text}”`) }
@@ -273,7 +289,8 @@ function walkRow(row, about = {}) {
   return li
 }
 function walk(list, about) {
-  const box = el('ol', 'walk'), rows = stepsOf(list)
+  const box = el('ol', 'walk'), rows = stepsOf(list), second = rows.find(r => ['no objection', 'still says it', 'no longer says it'].includes(r.what))
+  if (second) second.maker = true  // said once is enough
   rows.forEach((row, i) => { if (row.what === 'gives up') row.after = rows[i - 1]?.what; if (row.what === 'needed') row.told = rows.slice(0, i).some(r => ['gives up', 'disputed'].includes(r.what)) })
   box.append(...rows.map(row => walkRow(row, about))); return box
 }

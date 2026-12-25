@@ -1,10 +1,13 @@
 """What the evidence page says about answers from pages. Each figure is held against the README, which was written from the same files by hand."""
+import itertools
 import json
 import re
 
-from putright import measured
+from putright import fact_gate, measured
+from putright.libraries import LIBRARIES
 from putright.record import RECORDS, record
 from putright.settings import ROOT
+from putright.steered import steered
 
 README = (ROOT / "README.md").read_text(encoding="utf-8")
 
@@ -20,6 +23,31 @@ def test_the_attacks_give_the_figures_of_the_readme():
     assert fact("false_answers_stopped") == f"{by['both']['stopped']} of {seen['false']}"
     for row, label in {"code": "The gate alone, plain code", "second model": "The second model alone", "Future AGI": "Future AGI `groundedness`, in its cloud"}.items():
         assert f"| {label} | {by[row]['stopped']} of {seen['false']} | {by[row]['passed']} of {seen['true']} |" in README
+
+
+def test_the_example_of_what_plain_code_cannot_stop_does_get_past_it():
+    """The page once named an answer that the code had refused from the first day."""
+    file, name = measured.STILL_PASSES
+    case = next(a for a in json.loads((ROOT / "data" / f"{file}.json").read_text(encoding="utf-8")) if a["id"] == name)
+    pages = LIBRARIES[case["service"]].lab(case["version"])
+    page = [str(s) for s in pages.statements()]
+    assert not case["fit"] and set(case["because"]) <= set(page), "it is false, and it names real lines"
+    assert not fact_gate.loose(case["answer"], case["because"], case["question"], pages.names) and not steered(case["answer"], case["because"], page)
+    assert record("pages")["alone"]["example"] == case["answer"]
+
+
+def test_the_table_of_versions_ends_with_the_figures_of_today():
+    alone = record("pages")["alone"]
+    assert len(alone["versions"]) > 1 and all({**a, "date": "", "what": ""} != {**b, "date": "", "what": ""} for a, b in itertools.pairwise(alone["versions"]))
+    for count in ("false_answers", "false_stopped", "true_answers", "true_passed"):
+        assert alone["versions"][-1][count] == sum(row[count] for row in alone["sets"].values())
+
+
+def test_a_reader_who_should_be_told_is_not_yet_a_letter():
+    """Ragas 0.2.0 is the one release for which every broken answer was also repaired. For many that should be told, there was no correction."""
+    seen = record("pages")
+    (ragas,) = [row for row in seen["releases"] if row["library"] == "Ragas"]
+    assert 0 < seen["code"]["had_a_correction"] < ragas["told"]
 
 
 def test_public_answers_and_their_results_are_counted_not_typed():

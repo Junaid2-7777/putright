@@ -18,6 +18,11 @@ from .work import Report, start_report
 OBJECTED = "A person at the desk will read your note. The note alone does not change the correction."
 
 
+def by_the_script(message: str) -> str:
+    """A letter that the recording script approved. The program closes every letter with a line that a person approved it, because outside a recording only a person can."""
+    return message.replace("and a person approved this message.", "and the script that made this recording approved it.").replace("A person approved this message.", "The script that made this recording approved this message.")
+
+
 class Objection(BaseModel):
     note: Text = Field(min_length=3, max_length=1000)
 
@@ -50,8 +55,8 @@ def routes(here: Shared) -> APIRouter:
                 a["quiet"] = store.one("select id, status, json_extract(proof, '$.still_true') as still_true, message, action_reason as why from repairs where answer=? and approval='approved' and action=? order by id desc", a["id"], QUIET)
                 for d in a["corrections"]:
                     d["by_script"] = bool(store.one("select 1 from repairs where id=? and (decided_by=? or before_release=after_release)", d["repair"], SCRIPT))
-                    if d["by_script"]:  # the program closes every correction with this line, because outside a recording only a person can approve one
-                        d["message"] = d["message"].replace("and a person approved this message.", "and the script that made this recording approved it.")
+                    if d["by_script"]:
+                        d["message"] = by_the_script(d["message"])
             for d in a["corrections"]:
                 d["objection"] = store.one("select reason as note, asked, state, said, reply, replied from questions where kind='objection' and repair=? order by rowid desc", d["repair"])
                 if not getattr(flags, "shared", False):  # a ledger that many people read must not remember who has read what

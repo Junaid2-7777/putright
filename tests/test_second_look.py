@@ -193,11 +193,21 @@ def test_an_own_answer_before_the_repair_is_for_all_who_got_the_same(desk, monke
         assert quiet(client)["pending"] == [] and {r["person"] for r in rows(client)} == {"ann", "bob", "cat"}
 
 
-def test_declining_what_is_decided_already_counts_nobody(desk):  # noqa: F811
+def test_a_second_decision_says_who_was_faster(desk):  # noqa: F811
+    """Two people sit at one desk. Whoever presses second must not read that their decision counts, and words they typed must not vanish without a word."""
     with desk(on="2026.6.1") as client:
         card = two(client)
-        approve_all(client)
-        assert client.post(f"/api/decline/{card['id']}").json()["answers"] == 0
+        approve, decline = f"/api/approve/{card['id']}", f"/api/decline/{card['id']}"
+        client.post(decline, json={"by": "Kim"}).raise_for_status()
+        late = client.post(approve, json={"by": "Sam"})
+        assert late.status_code == 400 and "declined meanwhile by Kim. Nothing goes out." in late.json()["detail"] and not client.store.rows("select 1 from deliveries")
+        assert client.post(decline, json={"by": "Sam"}).json()["answers"] == 0, "both wanted the same"
+        client.post(f"/api/undo/{card['id']}").raise_for_status()
+        client.post(approve, json={"by": "Kim"}).raise_for_status()
+        assert client.post(decline).json()["detail"] == "This was approved meanwhile by Kim, so it was not declined."
+        assert client.post(approve, json={}).json()["approval"] == "approved"
+        words = client.post(approve, json={"message": client.store.one("select message from repairs where id=?", card["id"])["message"] + " Best, Sam"})
+        assert words.status_code == 400 and "your own words were not used" in words.json()["detail"]
 
 
 # Who may read what, and what an address may hold
@@ -352,3 +362,28 @@ def test_an_own_answer_that_was_cut_short_can_be_given_again(desk, monkeypatch, 
             if left:
                 client.post(f"/api/write/{left[0]['answer']}", json={"text": FIVE}).raise_for_status()
         assert sorted(r["person"] for r in rows(client)) == ["ann", "bob", "cat"] and {r["new_answer"] for r in rows(client)} == {FIVE}
+
+
+def test_a_second_try_that_finds_nothing_costs_nobody_the_first_letter(desk, monkeypatch):  # noqa: F811
+    """A note about the wording ended with "No correction passed", and the letter that had passed was gone."""
+    write = engine.correct
+
+    async def correct(answer, check, gone, after, on, published, watch=None, note="", last_told="", before=None):
+        if note:
+            return {"method": "agent", "status": "needs a person", "code": "", "message": "", "reason": "Nothing shorter passed.", "steps": [{"step": "draft", "about": "5.", "ok": False}], "proof": {"trace": "t2"}}
+        return await write(answer, check, gone, after, on, published, watch, note, last_told, before)
+
+    monkeypatch.setattr(engine, "correct", correct)
+    with desk(on="2026.6.1") as client:
+        card = two(client)
+        before = client.get(f"/api/answer/{card['answer']}").json()["repairs"][-1]
+        client.post(f"/api/again/{card['id']}", json={"note": "One word is enough."}).raise_for_status()
+        for _ in range(500):
+            if not client.get("/api/desk").json()["work"]["again"]:
+                break
+            time.sleep(0.02)
+        after = client.get(f"/api/answer/{card['answer']}").json()["repairs"][-1]
+        same = ("status", "message", "action", "action_reason", "approval", "steps", "reason")
+        assert {k: after[k] for k in same} == {k: before[k] for k in same} and after["proof"].pop("tried") == {"reason": "Nothing shorter passed.", "steps": [{"step": "draft", "about": "5.", "ok": False}], "trace": "t2"}
+        assert after["proof"] == before["proof"] and client.get("/api/desk").json()["events"][0]["text"].startswith("The new try found nothing that passed the checks")
+        assert client.post(f"/api/approve/{card['id']}", json={}).json()["answers"] == 2, "and it can still be approved, for everybody who got the same answer"

@@ -15,7 +15,7 @@
   <div class="state">
     <h1 id="headline">The desk</h1>
     <p id="under">Here a person decides about every correction before a customer reads it.</p>
-    <p id="recorded" hidden>This is a recording, and you are the operator. The customers are made up. Docker’s pages and the agent’s work are real. Nothing you press reaches anybody.</p>
+    <p id="recorded" hidden>This is a recording, and you are the operator. Docker’s pages and the agent’s work are real. The customers, their questions and the bot’s old answers are made up, and Docker has no part in this. Nothing you press reaches anybody.</p>
     <p id="again" hidden><button class="link" type="button">Start over</button></p>
   </div>
   <div id="notices"></div>
@@ -27,11 +27,12 @@
     <nav class="queue" id="queue" aria-label="What waits for a decision">
       <div class="piles" id="piles"></div>
       <div class="bulk" id="bulk" hidden></div>
+      <label class="find" id="finding" hidden>Find a customer or a word <input id="find" type="search" maxlength="80" autocomplete="off"></label>
       <div class="list" id="list"></div>
       <div class="hints" id="hints">
-        <p class="keys">Arrow keys move through this list, Enter opens the card. On the card, <kbd>a</kbd> approves, <kbd>d</kbd> declines and Escape closes a box.</p>
-        <label class="name">Your name, for the log <input id="by" maxlength="80" autocomplete="off"></label>
-        <p>Everybody opens this desk with the same key. So a name is a note, and no proof.</p>
+        <p class="keys">Arrow keys move through this list, Enter opens the card. On the card, <kbd>a</kbd> approves, <kbd>d</kbd> declines and Escape closes a box. If a card needs a look first, <kbd>a</kbd> only goes to the button, and a second <kbd>a</kbd> approves.</p>
+        <label class="name for-a-team">Your name, for the log <input id="by" maxlength="80" autocomplete="off"></label>
+        <p class="for-a-team">Everybody opens this desk with the same key. So a name is a note, and no proof.</p>
       </div>
     </nav>
     <div class="side">

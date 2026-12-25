@@ -5,6 +5,7 @@ import json
 import random
 import re
 import shutil
+import sqlite3
 import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
@@ -15,6 +16,7 @@ from small_run import made
 from test_page_texts import all_replies, for_the_person, read
 
 from putright import edited, site, web
+from putright.libraries import LIBRARIES
 from putright.routes_visitor import OBJECTED
 from putright.store import calendar
 
@@ -23,7 +25,8 @@ NODE = pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js")
 FREE, MINE = "I use a free account and log in on my laptop. How often can I pull?", "I signed up for the free account. What is my pull limit?"
 OWN = "Please read our page about this once more. A person will look at your case today."
 
-RUN = """
+FILES = {"the file": "/api/outbox.csv", "the new file": "/api/outbox.csv?new=1"}
+RUN = f"const FILES = {json.dumps(FILES)}" + """
 const fs = require('node:fs'), vm = require('node:vm'), given = JSON.parse(fs.readFileSync(0, 'utf8')), kept = {}
 const storage = given.blocked ? {getItem() { throw new Error('blocked') }, setItem() { throw new Error('blocked') }} : {getItem: k => kept[k] ?? null, setItem: (k, v) => { kept[k] = v }}
 if (given.kept) kept['putright-recording'] = given.kept
@@ -34,7 +37,7 @@ for (const name of ['common.js', 'recording.js']) vm.runInContext(fs.readFileSyn
 const tabs = [tab(), tab()], out = []
 const put = text => text.replace(/\\{(\\d+)\\.([\\w.]+)\\}/g, (_, n, path) => path.split('.').reduce((at, key) => at[key], out[n]))
 ;(async () => {
-  for (const [url, body, at = 0] of given.calls) if (url === 'the file') { await press({target: {closest: () => true}, preventDefault() {}}); out.push(csv) } else out.push(await vm.runInContext('call', tabs[at])(put(url), body === null ? undefined : {method: 'POST', body: JSON.stringify(body)}).catch(e => ({refused: e.message, status: e.status, ...(e.warnings ? {warnings: e.warnings} : {})})))
+  for (const [url, body, at = 0] of given.calls) if (FILES[url]) { await press({target: {closest: () => ({getAttribute: () => FILES[url]})}, preventDefault() {}}); out.push(csv) } else out.push(await vm.runInContext('call', tabs[at])(put(url), body === null ? undefined : {method: 'POST', body: JSON.stringify(body)}).catch(e => ({refused: e.message, status: e.status, ...(e.warnings ? {warnings: e.warnings} : {})})))
   console.log(JSON.stringify(out))
 })()
 """
@@ -58,8 +61,8 @@ def in_the_program(client, calls):
     out = []
     for url, body in calls:
         url = re.sub(r"\{(\d+)\.([\w.]+)\}", lambda m: str(found(out[int(m[1])], m[2])), url)
-        if url == "the file":
-            out.append(client.get("/api/outbox.csv").content.decode("utf-8"))
+        if url in FILES:
+            out.append(client.get(FILES[url]).content.decode("utf-8"))
             continue
         if url.startswith("/api/object/"):  # a customer of a running copy does this. In a recorded one nobody can, so it is written down as the program would
             letter = client.store.one("select * from deliveries where repair=? and send=1", int(url.rpartition("/")[2]))
@@ -115,7 +118,7 @@ def different(a, b, at=""):
     return [(at, f"{len(a)} long", f"{len(b)} long")] if len(a) != len(b) else [d for n, (x, y) in enumerate(zip(a, b, strict=True)) for d in different(x, y, f"{at}[{n}]")]
 
 
-ADDED = ("day", "still")  # contract: what the desk of the recording has in addition
+ADDED = ("day",)  # contract: what the desk of the recording has in addition
 
 
 def compare(built, program, calls):
@@ -133,7 +136,7 @@ def compare(built, program, calls):
 def ways(chance, card, told, at):
     """What a visitor does with one card, and with the letter that it sent. at: how many calls came before."""
     by, act = chance.choice([{}, {"by": "Sam"}, {"by": "  the recording script "}]), f"/{card['id']}"
-    what = chance.choice(["approve", "approve", "decline", "undo", "words", "a number", "write", "object"])
+    what = chance.choice(["approve", "approve", "decline", "undo", "words", "a number", "twice", "write", "object"])
     if what == "approve":
         return [(f"/api/approve{act}", by)]
     if what == "decline":
@@ -141,6 +144,9 @@ def ways(chance, card, told, at):
     if what == "undo":
         first = chance.choice(["approve", "decline"])
         return [(f"/api/{first}{act}", by), (f"/api/answer/{card['answer']}", None), (f"/api/undo{act}", {}), ("/api/desk", None), (f"/api/approve{act}", {})]
+    if what == "twice":  # a colleague was faster, or the same person in another tab
+        first, then = chance.sample(["approve", "decline"], 2)
+        return [(f"/api/{first}{act}", by), (f"/api/{then}{act}", {}), (f"/api/{first}{act}", {}), (f"/api/approve{act}", {"message": told + "\n\nBest wishes"})]
     if what == "words":
         return [(f"/api/approve{act}", by | {"message": told + "\n\nBest wishes"})]
     if what == "a number":
@@ -162,11 +168,12 @@ def test_it_says_what_the_program_says(built, program, seed):
     for card in chance.sample(waits, len(waits)):
         told = program.get(f"/api/answer/{card['answer']}").json()["repairs"][-1]["message"]
         if card["action"] != "tell":  # nobody was told, so nobody can object
-            steps = [(f"/api/{chance.choice(['approve', 'decline'])}/{card['id']}", {})]
+            steps = [(f"/api/{chance.choice(['approve', 'decline'])}/{card['id']}", {})] if chance.random() < 0.5 else [(f"/api/approve/{card['id']}", {"message": told.replace("\n\n", " Best wishes.\n\n", 1)})]
         else:
             steps = ways(chance, card, told, len(calls))
         calls += [*steps, ("/api/desk", None), (f"/api/answer/{card['answer']}", None), (f"/api/me?as={card['person']}", None), (f"/api/answer/{card['answer']}", None), ("/api/lessons", None)]
-    calls += [(f"/api/by-hand/{reads[0]}", {"right": True, "by": "Kim"}), (f"/api/write/{reads[1]}", {"text": "We have no figure for this.", "by": "Kim"}), ("/api/approve-quiet", {}), ("/api/look", {}), ("the file", None), ("/api/desk", None),
+    calls += [(f"/api/by-hand/{reads[0]}", {"right": True, "by": "Kim"}), (f"/api/by-hand/{reads[0]}/undo", {}), ("/api/desk", None), (f"/api/answer/{reads[0]}", None), (f"/api/by-hand/{reads[0]}/undo", {}), (f"/api/by-hand/{reads[0]}", {"right": True, "by": "Kim"}),
+              (f"/api/write/{reads[1]}", {"text": "We have no figure for this.", "by": "Kim"}), ("/api/approve-quiet", {}), ("/api/look", {}), ("the new file", None), ("the file", None), ("the new file", None), ("/api/desk", None), ("/api/log", None), ("/api/earlier", None),
               (f"/api/answer/{reads[0]}", None), (f"/api/answer/{reads[1]}", None), (f"/api/trace/{reads[0]}", None), ("/api/record?library=llama-index", None)]  # fmt: skip
     compare(built, program, calls)
 
@@ -174,6 +181,50 @@ def test_it_says_what_the_program_says(built, program, seed):
 def card_of(built, question):
     desk = in_the_browser(built, [("/api/desk", None)])[0]
     return next(r for r in desk["repairs"] if r["question"] == question and r["approval"] == "waiting")
+
+
+OWN_ANSWERS = {
+    FREE: ["You get 200 pulls per 6 hours when you are signed in.", "You can pull 200 images every 6 hours if you are logged in, and 100 if you are not.", "Two hundred pulls every six hours.", "A free account does not have unlimited pulls.",
+           "Hi Sam, it is 200 pulls per 6 hours. Best, Kim", "You get 40 pulls per hour.", "You get 100 pulls per 6 hours.", "There is no limit for you.", "All plans are unlimited.", "Docker Personal has unlimited pulls for everybody.", "You get 200 pulls a day.",
+           "Unauthenticated users get 200 pulls per 6 hours.", "Signed in, a free account never gets 200 pulls per 6 hours."],
+    "When do the new pull limits start?": ["They started on 1 April 2025.", "They hold now: 200 pulls per 6 hours for a free account, 100 without one.", "They start on 1 May 2025."],
+    "Our company is on Docker Business. What is the pull allowance?": ["No limit for you.", "Pulls are unlimited on Business, subject to fair use.", "Docker Business has a pull rate limit."],
+}  # fmt: skip
+WRONG = {"You get 40 pulls per hour.", "You get 100 pulls per 6 hours.", "There is no limit for you.", "All plans are unlimited.", "Docker Personal has unlimited pulls for everybody.", "You get 200 pulls a day.", "Unauthenticated users get 200 pulls per 6 hours.",
+         "Signed in, a free account never gets 200 pulls per 6 hours.", "They start on 1 May 2025.", "Docker Business has a pull rate limit."}  # fmt: skip
+
+
+@NODE
+def test_a_persons_own_answer_is_held_against_the_line_that_decides(built, program):
+    """The right 200 was questioned because of the 100 of people without an account, and "All plans are unlimited." went through."""
+    answers = {program.get(f"/api/answer/{r['answer']}").json()["question"]: r["answer"] for r in program.get("/api/desk").json()["repairs"]}
+    tried = [(answers[question], text) for question, texts in OWN_ANSWERS.items() if question in answers for text in texts]
+    assert FREE in answers and len(tried) >= 13
+    before = sqlite3.connect(":memory:")
+    program.store.db.backup(before)
+    theirs = in_the_browser(built, [x for a, text in tried for x in ((f"/api/write/{a}", {"text": text}), ("/api/start-over", {}))])[::2]
+    for (a, text), here in zip(tried, theirs, strict=True):
+        there = in_the_program(program, [(f"/api/write/{a}", {"text": text})])[0]
+        before.backup(program.store.db)
+        assert bool(here.get("warnings")) == bool(there.get("warnings")) == (text in WRONG), (text, here, there)
+        if there.get("warnings") and there["warnings"][0].startswith(("the page", "the line", "you write")):
+            assert here["warnings"][0] == there["warnings"][0]
+
+
+@NODE
+def test_a_reply_to_an_objection_is_looked_over_too(built, program):
+    card = card_of(built, FREE)
+    calls = [(f"/api/approve/{card['id']}", {}), (f"/api/object/{card['id']}", {"note": "I still see 40."}), ("/api/desk", None), ("/api/reply/{2.questions.0.id}", {"text": "You have unlimited pulls."}), ("/api/reply/{2.questions.0.id}", {"text": "You have unlimited pulls.", "anyway": True})]
+    for said in (in_the_browser(built, calls), in_the_program(program, calls)):
+        assert said[3]["status"] == 409 and "200" in said[3]["warnings"][0] and said[4] == {"ok": True}
+
+
+@NODE
+def test_the_whole_log_can_be_read_and_names_the_person(built, program):
+    calls = [("/api/log", None), ("/api/log?before={0.9.id}", None)]
+    (first, older), theirs = in_the_browser(built, calls), in_the_program(program, calls)
+    assert [first, older] == theirs and older[0] == first[10]
+    assert all(e["person"] and e["question"] for e in (*first, *older) if e["answer"]) and any(e["answer"] for e in first)
 
 
 @NODE
@@ -290,17 +341,24 @@ def test_a_question_belongs_to_the_visitor_who_asked_it(built):
 def test_a_letter_that_the_script_approved_does_not_speak_of_a_person(program):
     """The page says above it who approved it, and the letter said something else."""
     sent = [c for p in ("visitor-15", "visitor-05") for a in program.get(f"/api/me?as={p}").json()["answers"] for c in a["corrections"] if c["by_script"]]
-    assert sent and all("approved this message" not in c["message"] and "and the script that made this recording approved it." in c["message"] for c in sent)
+    ids = {c["repair"] for c in sent}
+    on_the_desk = [r for a in program.get("/api/desk").json()["cells"] for r in program.get(f"/api/answer/{a['id']}").json()["repairs"] if r["id"] in ids]
+    scripts = {r["id"] for r in program.store.rows("select id from repairs where decided_by='the recording script'")}
+    rows = [r for r in csv.DictReader(io.StringIO(program.get("/api/outbox.csv").content.decode("utf-8-sig"))) if int(r["repair"]) in scripts and "compared every number" in r["message"]]
+    assert sent and len(on_the_desk) == len(ids) and rows
+    assert all("person approved this message" not in c["message"] and "and the script that made this recording approved it." in c["message"] for c in (*sent, *on_the_desk, *rows))
 
 
 @NODE
-@pytest.mark.parametrize("change", [("is 200 pulls", "is not 200 pulls"), ("Docker Personal", "Docker Team"), ("200 pulls", "200 private repositories"), ("200 pulls", "2,000 pulls"), ("I am sorry", "I am not sorry")])
+@pytest.mark.parametrize("change", [("is 200 pulls", "is not 200 pulls"), ("Docker Personal", "Docker Team"), ("200 pulls", "200 private repositories"), ("200 pulls", "2,000 pulls"), ("I am sorry", "I am not sorry"),
+                                    ("is 200 pulls", "is fewer than 200 pulls"), ("is 200 pulls", "was 200 pulls"), ("200 pulls", "200 pushes")])  # fmt: skip
 def test_words_that_turn_a_sentence_around_are_refused(built, change):
     card = card_of(built, FREE)
     told = in_the_browser(built, [(f"/api/answer/{card['answer']}", None)])[0]["repairs"][-1]["message"]
     assert change[0] in told
     refused, kind = in_the_browser(built, [(f"/api/approve/{card['id']}", {"message": told.replace(*change, 1)}), (f"/api/approve/{card['id']}", {"message": told.replace("I am sorry", "I am very sorry")})])
     assert refused.get("status") == 400 and kind == {"approval": "approved", "answers": 1}
+    assert refused["refused"] == (edited.moved(told, told.replace(*change, 1)) or edited.turned(told, told.replace(*change, 1), LIBRARIES["demo"].names)), "a running copy says the same"
 
 
 @NODE
@@ -319,7 +377,7 @@ def test_a_visitor_reads_the_same_on_both(built, program):
     files = {f"/data/{f.name}": json.loads(f.read_text(encoding="utf-8")) for f in (built / "data").iterdir()}
     theirs = read("desk.html", files, more=["recording.js"])
     replies, recorded = all_replies(program), files["/data/desk.json"]["desk"]
-    replies["/api/desk"] |= {k: recorded[k] for k in ("day", "still")}  # the days at the top of the desk stand in a recording only
+    replies["/api/desk"] |= {"day": recorded["day"]}  # the days at the top of the desk stand in a recording only
     ours = read("desk.html", replies | {"/api/story": files["/data/story.json"]})
     assert theirs["headline"].endswith(" cards wait for your decision") and theirs["days"] and {k: v for k, v in theirs.items() if ours[k] != v} == {}
     for person in ("visitor-15", "visitor-05"):

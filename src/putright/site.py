@@ -16,19 +16,20 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from . import levels, questions
+from .by_person import for_the_browser, line_that_decides
 from .facts import closest
-from .letters import answer_in, deciding
+from .letters import answer_in
 from .libraries import LIBRARIES
-from .pages import Statement
 from .record import RECORDS
-from .routes_visitor import OBJECTED
+from .routes_visitor import OBJECTED, by_the_script
 from .settings import ROOT
-from .store import calendar
+from .store import SCRIPT, calendar
 from .store import told as as_told
 from .story import Run, load, one_question, one_run, tell
 from .tie import around
 from .waterfall import waterfall
 from .web import HEADERS, PAGES, create
+from .work import first_again, nothing_better
 
 LEDGER, TRACES, PREPARED, CODE = (ROOT / "data" / name for name in ("demo.db", "demo-traces.jsonl", "demo-prepared.json", "demo-code.json"))
 NAMES = {"/": "index", "/desk": "desk", "/record": "record", "/connect": "connect", "/read": "read", "/watch": "watch"}
@@ -64,12 +65,16 @@ class Copy:
 
     def merge(self, changes: dict) -> None:
         """What a prepared note or question did to its own copy of the ledger, row by row."""
+        first = {r["id"]: self.store.one("select * from repairs where id=?", r["id"]) for r in changes.get("repairs", [])}
         new = {r["id"]: self.number(r["answer"]) for r in changes.get("repairs", []) if r["id"] > self.first_repair}
         for table, rows in changes.items():
             assert table in TABLES
             for row in rows:
                 row = row | {k: new.get(row[k], row[k]) for k in ({"repairs": ("id",), "lessons": ("repair",)}.get(table, ()))}
                 self.store.write(f"insert or replace into {table}({', '.join(row)}) values({', '.join('?' * len(row))})", *row.values())
+        for number, was in first.items():  # an older recording let a second try that found nothing take the place of the first correction
+            if was and nothing_better(was, tried := self.store.one("select * from repairs where id=?", number)):
+                first_again(self.store, was, tried)
 
     def filled(self, value: object) -> object:
         """The times and the numbers of letters that come from a decision made here, as marks that recording.js fills in."""
@@ -80,7 +85,9 @@ class Copy:
 
     def look(self, answers: Iterable[str]) -> dict[str, dict]:
         """{answer: everything the pages can ask about it now}"""
-        desk, rows, out = self.ask("/api/desk"), self.store.outbox(), {}
+        desk, out = self.ask("/api/desk"), {}
+        scripts = {r["id"] for r in self.store.rows("select id from repairs where decided_by=?", SCRIPT)}
+        rows = [r | {"message": by_the_script(r["message"])} if r["repair"] in scripts else r for r in self.store.outbox()]
         sent = {d["id"]: f"@n{d['sent'][-7]}" for d in self.store.rows("select id, sent from deliveries where id>?", self.first_letter)}  # the seconds name the decision
         for answer in answers:
             detail = self.ask(f"/api/answer/{answer}")
@@ -219,12 +226,19 @@ def questions_of(ledger: Path, traces: Path, runs: dict[str, Run], prepared: lis
     return out
 
 
+def trace_of_the_note(repair: dict) -> str:
+    proof = json.loads(repair["proof"])
+    return proof.get("tried", proof)["trace"]
+
+
 def notes_of(ledger: Path, traces: Path, runs: dict[str, Run], prepared: list[dict]) -> dict[str, list[dict]]:
     """{answer: the notes that can be sent about it, each with what the agent did then}"""
     out: dict[str, list[dict]] = {}
     for sent in prepared:
         with copy_of(ledger, traces, changes=sent["changes"]) as copy:
             made = copy.store.one("select * from repairs where answer=? order by id desc", sent["answer"])
+            if tried := json.loads(made["proof"]).get("tried"):  # what the note led to, and not the first correction, which stands again
+                made |= {"status": "needs a person", "reason": tried["reason"], "steps": json.dumps(tried["steps"]), "proof": json.dumps({"trace": tried["trace"]})}
             out.setdefault(sent["answer"], []).append({"note": sent["note"], "seconds": sent["seconds"], "steps": one_run(copy.store, LIBRARIES["demo"], runs, made)["steps"]})
     return out
 
@@ -240,9 +254,8 @@ def about(copy: Copy, answers: list[str]) -> dict[str, dict]:
     """{answer: what recording.js needs to look over a text that a visitor writes: the lines near it, and the one that decides}"""
     pages, out = LIBRARIES["demo"].lab(copy.store.get("release")), {}
     for a in answers:
-        row, last = (copy.store.one(sql, a) for sql in ("select * from answers where id=?", "select message, proof from repairs where answer=? and status='repaired' order by id desc"))
-        now, lines = answer_in(last["message"]) if last else row["body"], json.loads(last["proof"]).get("lines") if last else json.loads(row["check_data"]).get("lines")
-        decides = [str(Statement(x["page"], x["under"], x["text"])) for x in deciding(now, lines or [], row["question"], pages, most=1)]
+        row, last = copy.store.one("select * from answers where id=?", a), copy.store.one("select message from repairs where answer=? and status='repaired' order by id desc", a)
+        now, decides = answer_in(last["message"]) if last else row["body"], line_that_decides(copy.store, a, row["question"], pages)
         out[a] = {"near": list(dict.fromkeys([*decides, *near(copy, row["question"], now)])), "decides": decides}
     return out
 
@@ -271,16 +284,19 @@ def export(to: Path, ledger: Path = LEDGER, traces: Path = TRACES, address: str 
         raise SystemExit(f"{to} holds something else. Name a new folder.")
     ready = json.loads(prepared.read_text(encoding="utf-8")) if prepared.is_file() else {"notes": [], "wrong": [], "questions": []}
     states: dict[str, dict[str, dict]] = {}
-    sent = {json.loads(r["proof"])["trace"]: s["answer"] for kind in ("notes", "wrong") for s in ready[kind] for r in s["changes"].get("repairs", [])}  # {run: its answer}, for the notes a visitor may send
+    sent = {trace_of_the_note(r): s["answer"] for kind in ("notes", "wrong") for s in ready[kind] for r in s["changes"].get("repairs", [])}  # {run: its answer}, for the notes a visitor may send
     with tempfile.TemporaryDirectory(prefix="putright-site-", ignore_cleanup_errors=True) as folder, copy_of(ledger, without(traces, sent, Path(folder) / "traces.jsonl")) as copy:
         desk, me = copy.ask("/api/desk"), copy.ask("/api/me")
-        order = [c["id"] for c in desk["cells"]]
+        order, log = [c["id"] for c in desk["cells"]], copy.ask("/api/log")
+        while older := copy.ask(f"/api/log?before={log[-1]['id']}") if log else []:
+            log += older
+        earlier = copy.ask("/api/earlier")
         first, texts, known = copy.look(order), about(copy, order), copy.ask("/api/lessons")
         records, waterfalls = {name: copy.ask(f"/api/record?library={name}") for name in RECORDS}, {a: [r | {"prepared": False} for r in copy.ask(f"/api/trace/{a}")] + [r | {"prepared": True} for r in (waterfall(a, traces, 99) if a in sent.values() else []) if r["id"] in sent] for a in order}
         pages = {name: found.text for path, name in NAMES.items() if (found := copy.client.get(path)).is_success}
         if (lost := copy.client.get("/no-such-page", headers={"accept": "text/html"})).headers["content-type"].startswith("text/html"):
             pages["404"] = lost.text
-        letters, last_repair, day, recording = copy.first_letter, copy.first_repair, copy.day, json.loads(copy.store.get("recording") or "{}")
+        letters, last_repair, day = copy.first_letter, copy.first_repair, copy.day
         runs = load(traces)
         asked, played = questions_of(ledger, traces, runs, ready["questions"]), {kind: notes_of(ledger, traces, runs, ready[kind]) for kind in ("notes", "wrong")}
         story = tell(copy.store, runs, LIBRARIES["demo"], played | {"questions": [{k: q[k] for k in ("question", "seconds", "kind", "steps", "answer", "waiting")} for q in asked]}, json.loads(code.read_text(encoding="utf-8")) if code.is_file() else [])
@@ -308,16 +324,19 @@ def export(to: Path, ledger: Path = LEDGER, traces: Path = TRACES, address: str 
         cut = lambda state: {k: v for k, v in every[state].items() if k in parts}  # noqa: E731
         return {"waiting": cut("waiting")} | {state: change(cut(before(state)), cut(state)) for state in every if state != "waiting"}
 
-    own = {k: v for k, v in desk.items() if k not in ("cells", "repairs", "to_read", "pending")} | {"day": day, "still": recording.get("later", {}).get("holds", {})}
+    own = {k: v for k, v in desk.items() if k not in ("cells", "repairs", "to_read", "pending")} | {"day": day}
     seen = json.dumps([first, states, ready], sort_keys=True)
     put("desk.json", {"of": hashlib.sha256(seen.encode()).hexdigest()[:12], "desk": own, "me": {k: v for k, v in me.items() if k not in ("answers", "who")}, "first": me["who"], "order": order, "people": {first[a]["detail"]["person"]: a for a in order},
+                      "questions": {a: first[a]["detail"]["question"] for a in order},
                       "states": {a: kept(a, "cell", "rows", "read", "pending", "file", "log", "learned") for a in order}, "reading": [r["answer"] for r in desk["to_read"]], "letters": letters, "repairs": last_repair, "lessons": known, "says": says(),
-                      "names": {"plans": LIBRARIES["demo"].names.plans, "counted": dict(LIBRARIES["demo"].names.counted)}, "notes": played["notes"], "wrong": played["wrong"]})  # fmt: skip
+                      "names": {"plans": LIBRARIES["demo"].names.plans, "counted": dict(LIBRARIES["demo"].names.counted)}, "own_answers": for_the_browser(LIBRARIES["demo"].lab(desk["release"])), "notes": played["notes"], "wrong": played["wrong"]})  # fmt: skip
     for answer in order:
         put(f"{answer}.json", {"states": kept(answer, "detail", "mine")} | texts[answer])
         put(f"{answer}-trace.json", waterfalls[answer])
     put("asked.json", asked)
-    put("story.json", story | ({"video": True} if (PAGES / "putright.mp4").is_file() else {}))
+    put("log.json", log)
+    put("earlier.json", earlier)
+    put("story.json", story | {name: True for name, file in (("video", "putright.mp4"), ("dashboard", "dashboard.jpg")) if (PAGES / file).is_file()})
     for name, found in records.items():
         put(f"record-{name}.json", found)
     for name, text in pages.items():

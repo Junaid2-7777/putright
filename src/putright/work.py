@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 
 from . import watch
 from .engine import (
+    READY,
     HeldUp,
     Release,
     alike,
@@ -30,7 +31,7 @@ from .pace import URGENT
 from .pages import service
 from .questions import start_question
 from .shared import Shared, Text
-from .store import HELD_UP, how_many, today
+from .store import HELD_UP, Store, how_many, today
 from .twins import grouped
 from .watch import NoPage, look
 
@@ -284,7 +285,9 @@ async def run_again(here: Shared, found: dict, note: str) -> None:
             others = [r["answer"] for r in here.store.twins(found["id"]) if r["id"] != found["id"]]
             await mend(here.store, row, detail, when, watch=here.work["steps"][found["answer"]].append, note=note)
             made = here.one_repair(found["id"])
-            if others and made["approval"] == "waiting":  # they got the same answer, so they get the new repair as well
+            if nothing_better(found, made):
+                first_again(here.store, found, made)
+            elif others and made["approval"] == "waiting":  # they got the same answer, so they get the new repair as well
                 await asyncio.to_thread(pass_on, here.store, made, [here.store.one("select * from answers where id=?", i) for i in others], when)
             here.mind_who_stays(found["answer"])
             here.store.put(f"again {found['id']}", "")
@@ -295,6 +298,19 @@ async def run_again(here: Shared, found: dict, note: str) -> None:
     finally:
         here.work["steps"].pop(found["answer"], None)  # before the next line, because whoever sees that the work is over may write their own answer at once
         here.work["again"].remove(found["answer"])
+
+
+def nothing_better(first: dict, tried: dict) -> bool:
+    """A note asks for another wording. If the second try ends without one, the first, which had passed every check, is still good."""
+    return first["status"] in READY and tried["status"] not in READY and tried["approval"] == "waiting"
+
+
+def first_again(store: Store, first: dict, tried: dict) -> None:
+    """The first correction as it was. What was tried after it stays with it, so the desk can show that."""
+    kept = first | {"proof": json.dumps(json.loads(first["proof"]) | {"tried": {"reason": tried["reason"], "steps": json.loads(tried["steps"]), "trace": json.loads(tried["proof"]).get("trace", "")}})}
+    names = ("method", "status", "code", "message", "reason", "proof", "steps", "action", "action_reason", "at", "alike")
+    store.write(f"update repairs set {', '.join(f'{name}=?' for name in names)} where id=? and approval='waiting'", *(kept[name] for name in names), first["id"])
+    store.event("kept", "The new try found nothing that passed the checks, so the first correction stands again.", first["answer"])
 
 
 async def look_now(here: Shared, accept: tuple[str, ...] = ()) -> dict:

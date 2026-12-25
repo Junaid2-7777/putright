@@ -31,7 +31,7 @@ img{max-width:100%}
 
 .top{display:flex;align-items:center;justify-content:space-between;gap:8px 40px;padding:16px var(--edge) 14px;border-bottom:1px solid var(--ink)}
 .top img{display:block;height:36px;width:auto}
-.top nav{display:flex;gap:4px 28px}
+.top nav{display:flex;gap:4px clamp(14px,2.2vw,28px);white-space:nowrap}
 .top nav a{text-decoration:none;padding:9px 0}
 .top nav a:hover{text-decoration:underline}
 .top nav a[aria-current]{font-weight:700;box-shadow:inset 0 -3px var(--ink)}
@@ -94,7 +94,9 @@ main{padding:0 var(--edge) 88px}
 .dates{list-style:none;padding:0;display:grid;gap:12px}
 .dates b{display:block;font-size:15px}
 .dates .stop b::before{content:"";display:inline-block;width:1.2em;height:1.2em;margin:-.1em .35em -.25em 0;background:url(marks/query.svg) center/contain no-repeat}
-.sheet>:nth-child(even){display:flex;flex-direction:column;justify-content:flex-start;gap:14px}
+.sheet>:nth-child(even){display:flex;flex-direction:column;justify-content:flex-start;gap:12px}
+.sheet h2{font-size:17px;line-height:1.35;letter-spacing:0;color:var(--ink)}
+.sheet .dates+p{margin-top:auto;padding-top:10px}
 @media(prefers-reduced-motion:no-preference){
   .drawn del{animation:strike .32s calc(.4s + var(--n,0)*.75s) ease-out backwards}
   .drawn ins{animation:write .3s calc(.4s + var(--n,0)*.75s) ease-out backwards}
@@ -107,7 +109,6 @@ main{padding:0 var(--edge) 88px}
 #was{padding-bottom:22px;max-width:60em}
 #was .print{font-size:clamp(20px,1.9vw,25px)}
 .home .galley .why{display:block;margin-top:8px}
-.home #fooled{padding:26px 0 0}
 #film{padding-top:clamp(28px,5vh,52px)}
 #film video{display:block;width:100%;height:auto;border:1px solid var(--ink)}
 /* a figure, and what it counts */
@@ -119,6 +120,10 @@ main{padding:0 var(--edge) 88px}
 .sums+p{margin-top:18px}
 .home .cases .print{font-size:clamp(19px,1.9vw,25px)}
 .home .cases .galley>*{padding-block:20px}
+.home .ruled{border-block:1px solid var(--ink)}
+#dashboard{margin-top:26px}
+#dashboard img{display:block;border:1px solid var(--ink)}
+#dashboard figcaption{margin-top:8px}
 .home .cases .galley+.galley{border-top:1px solid var(--line)}
 .home .cases .asked{font-size:15px;color:var(--soft)}
 .home .cases b{display:block;font-size:17px}
@@ -315,28 +320,26 @@ progress::-moz-progress-bar{background:var(--ink)}
 .watch .arrival{display:flex;flex-wrap:wrap;align-items:center;gap:8px 28px;padding:16px 0 14px}
 .watch .arrival>*{padding:0}
 .watch h1{font-size:24px;letter-spacing:0}
-.watch #speed{margin-right:auto;max-width:56ch}
+.watch :is(#speed,#whose){margin-right:auto;max-width:56ch}
 .watch .controls{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
 .watch .controls button{min-height:42px;padding:8px 16px}
 .watch .controls .link{padding-inline:6px}
 #play{min-width:92px;text-align:center}
 .watch .days{border-top:1px solid var(--ink)}
 .watch .days>li>*{padding-block:10px 9px;min-height:84px}
-.watch .days .later{color:var(--faint)}
-.watch .days .later span{color:var(--faint)}
+.watch .days .later :is(b,span){color:var(--soft);font-weight:400}
 .theatre{display:grid;grid-template-columns:minmax(0,370px) minmax(0,1fr);border-bottom:1px solid var(--ink)}
 .asked-all{list-style:none;padding:12px 24px 12px 0;border-right:1px solid var(--ink);font-size:15px;line-height:1.35}
-.asked-all li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;padding:2.5px 0}
+.asked-all li{display:grid;grid-template-columns:minmax(0,1fr) 22px 76px;gap:10px;align-items:center;padding:2.5px 0}
 .asked-all .q{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.asked-all .q span{padding:0 .12em;margin-left:-.12em}
-.asked-all .gone .q span{background:url(marks/strike.svg) 0 56%/100% .22em no-repeat}
 .asked-all b{font-weight:400;color:var(--soft);white-space:nowrap}
 .asked-all .live{font-weight:700}
 .asked-all .live b{color:var(--ink)}
 #strokes{display:none}
 .stage{position:relative;padding:18px 0 18px clamp(20px,2.6vw,40px);height:calc(100vh - 240px);min-height:460px;max-height:720px;overflow:auto;scrollbar-width:thin}
 .all .stage{height:auto;max-height:none}
-.stage .counted .button{margin:14px 18px 0 0}
+.stage .counted .button{margin:4px 18px 0 0}
+.stage .slip{margin:18px 0 14px}
 .stage .asked{font-size:17px;color:var(--soft)}
 .stage h2{font-size:clamp(23px,2.1vw,30px);max-width:27em}
 .stage .day{font-size:17px;margin-bottom:6px;color:var(--soft)}
