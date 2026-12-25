@@ -226,6 +226,7 @@ class _Reading:
         self.after: set[tuple[str, str]] = set()
         self.first: dict[str, int] = {}  # pages without an older copy, and how many statements they make. They say nothing about a change
         self.counts: dict[str, Amounts] = {}
+        self.fell: dict[str, tuple[int, int]] = {}  # how many different amounts the statements of a page held at the last look, and hold now
         self.failed: dict[str, str] = {}
         self.short: list[str] = []
         self.kept: dict[str, str] = {}  # {file: the day of the copy that stands in for it}
@@ -243,6 +244,7 @@ class _Reading:
                 self.short.append(name)
                 raise TooShort(f"{odd} That can be a fault, so a person has to say that it is right.")
             self.counts[name] = count
+            self.fell[name] = len(amounts(s for _, s in old)), len(amounts(s for _, s in lines))
         except Exception as problem:  # a fault of ours in one page is no reason to keep the news of the others back
             self.failed[name] = str(problem) if isinstance(problem, (NoPage, TooShort, Unreadable)) else f"The page could not be read ({type(problem).__name__})."
             (self.draft / name).unlink(missing_ok=True)
@@ -273,7 +275,7 @@ class _Reading:
         gone, new = len(self.before - now), len(self.after - self.before)
         same = bool(unused) and now == {(s.under, s.text) for s in _read(new_folder)}  # as at the last look, which nobody has acted on yet
         waiting = [name for name in self.short if self.kept.get(name, self.today) != self.today]
-        version, notes = "", [self.said(gone, new, same), *self.news(), *_told(self.counts)]
+        version, notes = "", [self.said(gone, new, same), *self.news(), *_told(self.counts), *self.shrunk()]
         if (gone or new or self.first) and waiting:  # that page did change, so its old copy beside the new ones could say the opposite of them
             notes.insert(1, f"No new version is kept until a person has looked at {' and '.join(waiting)}.")
         else:
@@ -294,6 +296,10 @@ class _Reading:
     def news(self) -> list[str]:
         return [f"{name} was read for the first time. Its statements ({n}) do not count as a change." for name, n in self.first.items() if name in self.counts]
 
+    def shrunk(self) -> list[str]:
+        """"12 of 12 read" sounds well, also if there were 24 the last time."""
+        return [f"{name}: The number of different amounts in its statements fell from {before} to {now}." for name, (before, now) in self.fell.items() if now < before]
+
     def problems(self) -> tuple[str, ...]:
         kept = {name: f"Its copy of {date.fromisoformat(day).day} {date.fromisoformat(day):%B %Y} is kept" for name, day in self.kept.items()}
         gone = ", and answers are still held against it. If the page is gone for good, take it out of service.json, and the next version is made without it"
@@ -302,13 +308,13 @@ class _Reading:
 
 def _odd(had: set[str], has: set[str], count: Amounts, last: Amounts | None) -> str:
     """What is strange about a page, compared with its last copy, or nothing."""
-    if len(has) < len(had) * LEAST_SHARE:
+    if len(has) < len(had) * LEAST_SHARE or len(had) >= FEW and len(has) == len(had) * LEAST_SHARE:
         return f"The page had {len(had)} statements, and now it has {len(has)}."
     if len(had) >= 3 and len(has & had) < len(had) * LEAST_KEPT:
         return f"The page came back with {len(has & had)} of the {len(had)} statements it had."
     before, now = len(amounts(had)), len(amounts(has))
-    if before >= FEW and now < before * LEAST_SHARE:
-        return f"The page held {before} different amounts, and now it holds {now}."
+    if before >= FEW and now < before * LEAST_SHARE or before and not now:
+        return f"The page held {before} different amount{'s' * (before > 1)}, and now it holds {now or 'none'}."
     usual = last.kept / last.seen if last and last.seen else 1  # a page that never gave all of its amounts is not new each time
     if count.seen >= FEW and count.kept < count.seen * usual * LEAST_SHARE:
         return f"Only {count.kept} of the {count.seen} different amounts on the page could be read."
@@ -318,4 +324,5 @@ def _odd(had: set[str], has: set[str], count: Amounts, last: Amounts | None) -> 
 def _told(counts: dict[str, Amounts]) -> tuple[str, ...]:
     """Whether each page was read whole. A price that the reader lost would look like a price that is not there."""
     whole = [f"{name} {c.kept} of {c.seen}" for name, c in counts.items() if not c.lost]
-    return (*([f"Different amounts read: {', '.join(whole)}."] if whole else []), *(f"{name}: {warning}" for name, c in counts.items() if (warning := c.warning())))
+    old = [f"{name}: Taken for prices from before a sale, and left out: {', '.join(c.old)}." for name, c in counts.items() if c.old]
+    return (*([f"Different amounts read: {', '.join(whole)}."] if whole else []), *(f"{name}: {warning}" for name, c in counts.items() if (warning := c.warning())), *old)
