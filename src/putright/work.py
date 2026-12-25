@@ -26,6 +26,7 @@ from .engine import (
     undecided,
     unread,
 )
+from .jumps import between, is_right
 from .pace import URGENT
 from .pages import service
 from .questions import start_question
@@ -105,6 +106,8 @@ async def run_release(here: Shared, old: str, new: str, retested: bool = False, 
         release = Release(before, after, here.releases[new], date.fromisoformat(here.releases[new]))
         if not retested:
             store.event("release", f"Release {new} arrived.")
+            for leap in await asyncio.to_thread(between, before, after, [lab(v) for v in here.since_we_began(new)[:-2]]) if here.about.pages else []:
+                store.event("jumped", f"On the new pages a figure changed by a lot: {leap['from']} to {leap['to']}, under {leap['line']['under'] or leap['line']['page']}. Check that the page is right. Until somebody says so, a new question about it goes to a person.")
             await asyncio.to_thread(retest, store, release, lambda a, v: work["checked"].__setitem__(a["id"], v))
             later = list(here.releases)[list(here.releases).index(new) + 1 :]
             if gone := store.next_version(old, new, later, list(undecided(store, release))):
@@ -206,7 +209,15 @@ TRY_AGAIN = ("no model", "unchecked", "lab", "error")  # questions that are open
 def to_ask_again(here: Shared) -> list[dict]:
     """Questions that a restart cut short, and those that were left open because something of ours was down."""
     left = here.store.rows(f"select * from questions where kind='question' and (state='working' or state='open' and why in ({', '.join('?' * len(TRY_AGAIN))}))", *TRY_AGAIN)
-    return [q for q in left if q["id"] not in here.jobs]
+    return [q for q in (*left, *looked_at_since(here)) if q["id"] not in here.jobs]
+
+
+def looked_at_since(here: Shared) -> list[dict]:
+    """Questions that waited because a figure on the page had jumped, once a person has said that the page is right, or once the pages in use say something else there."""
+    if not (held := here.store.rows("select * from questions where kind='question' and state='open' and why='jumped'")):
+        return []
+    now_there = here.lab(here.store.get("release"))
+    return [q for q in held if is_right(here.store, line := json.loads(q["jump"])["line"]) or now_there.missing([line])]
 
 
 def ask_again(here: Shared) -> int:

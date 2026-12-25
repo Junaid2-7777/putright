@@ -21,12 +21,13 @@ from .edited import answer as answer_within
 from .edited import signed
 from .engine import Release, doubted_by_hand, in_words, read_by_hand, written_by_hand
 from .fact_gate import loose
+from .jumps import looked_at
 from .outbox import COLUMNS, TO_ANYBODY, for_somebody_else, without_salutation
 from .pace import pause
 from .pages import Statement
 from .questions import CLOSED, REPLACED, STAYS_AS_IT_IS, WITH_A_PERSON
 from .routes_visitor import Typed
-from .shared import Number, Shared, Text, nameless
+from .shared import Number, Shared, Text, nameless, with_jump
 from .store import OVERTAKEN, PROGRAM, SCRIPT, how_many, now, told
 from .tie import FINE as STANDS
 from .twins import for_day
@@ -203,6 +204,7 @@ def routes(here: Shared) -> APIRouter:
     def question(request: Request, question_id: str) -> dict:
         if not (found := store.one("select * from questions where id=?", question_id)):
             raise HTTPException(404)
+        found = with_jump(found)
         return (found if here.holds_key(request) else here.for_a_guest(found)) | {"steps": json.loads(found["steps"])}
 
     @api.get("/api/trace/{answer_id}")
@@ -431,6 +433,17 @@ def routes(here: Shared) -> APIRouter:
             raise HTTPException(409, "This question is not waiting for an answer.")
         lessons.learn(store, lessons.WRITTEN, question_id, found["question"], "", body.text, by=body.by)
         return {"ok": True}
+
+    @api.post("/api/page-right/{question_id}", dependencies=live)
+    async def page_right(question_id: str, body: Signed | None = None) -> dict:
+        """A figure on the page had changed by a lot, and the operator looked: the page is right. From now on first answers may stand on that line, and whoever waited for this gets an answer."""
+        found = store.one("select * from questions where id=? and state='open' and why='jumped'", question_id)
+        if not found:
+            raise HTTPException(409, "This question does not wait for somebody to look at the page.")
+        leap = json.loads(found["jump"])
+        looked_at(store, leap["line"])
+        store.event("read", f"A person looked at the page and says that it is right: it was {leap['from']}, and it is {leap['to']} now.", question_id, body.by if body else "")
+        return {"ok": True, "asked": ask_again(here)}
 
     @api.post("/api/close/{question_id}")
     def close(question_id: str, body: Signed | None = None) -> dict:

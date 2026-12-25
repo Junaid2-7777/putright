@@ -13,6 +13,7 @@ from pydantic_ai.exceptions import ModelAPIError, ModelConnectionError
 from .engine import FROM_PAGES, TooLong, in_time, in_words, remembered, remembered_lines, silent
 from .evals import material
 from .facts import CannotSay, cut_short, state, told
+from .jumps import unsure
 from .lab import LabDown
 from .lessons import closest, for_the_agent
 from .message import around, careful
@@ -35,6 +36,7 @@ INSTEAD = {  # what the visitor reads when there is no answer. Every sentence is
     "silent": "{pages} leave this open, so I am not giving you an answer.",
     "disputed": "What {pages} say about this can be read in more than one way, so I am not giving you an answer.",
     "unchecked": "I have a possible answer, but it could not be checked, so I am not giving it to you.",
+    "jumped": "A figure on {pages} changed by a lot, so a person checks that the page is right before I give you an answer.",
     "no model": "I could not reach the AI model that answers here. That says nothing about your question.",
     "language": "I can only read questions in English. If you can, please ask again in English.",
     "lab": "The test lab is down, so I cannot check an answer. I would rather not guess.",
@@ -59,9 +61,9 @@ def start_question(here: Shared, key: str, person: str, question: str) -> None:
     here.background(run_question(here, here.jobs[key]))
 
 
-def left_open(here: Shared, job: dict, why: str, reason: str, version: str) -> None:
-    """The question is kept with what was found, and it goes to the desk."""
-    here.store.write("update questions set state=?, why=?, reason=?, said=?, steps=?, version=? where id=?", "closed" if why == "off topic" else "open", why, cut_short(reason, 1000), instead(here, why, version), json.dumps(job["steps"]), version, job["id"])
+def left_open(here: Shared, job: dict, why: str, reason: str, version: str, jump: dict | None = None) -> None:
+    """The question is kept with what was found, and it goes to the desk. jump: the figure that a person has to look at first."""
+    here.store.write("update questions set state=?, why=?, reason=?, said=?, steps=?, version=?, jump=? where id=?", "closed" if why == "off topic" else "open", why, cut_short(reason, 1000), instead(here, why, version), json.dumps(job["steps"]), version, json.dumps(jump) if jump else "", job["id"])
     here.store.event("declined", "A question was about something else." if why == "off topic" else f"A question is left for a person. {cut_short(reason, 300)}", job["id"])
     here.jobs.pop(job["id"], None)
 
@@ -142,6 +144,9 @@ async def run_page_question(here: Shared, job: dict) -> None:
     if isinstance(said.result, CannotSay):
         job["steps"] = said.steps or job["steps"]  # the plan stands first in these
         return left_open(here, job, said.why or ("off topic" if said.result.off_topic else "silent" if said.settled else "stopped"), said.result.reason, version)
+    if leap := await asyncio.to_thread(unsure, store, said.result.answer, said.lines, lab, here.since_we_began(version)):
+        job["steps"].append({"step": "by rule", "about": f"a figure on the page went from {leap['from']} to {leap['to']}, so a person looks at the page first", "ok": False, "at": said.seconds})
+        return left_open(here, job, "jumped", f'A figure on the page changed by a lot: {leap["from"]} to {leap["to"]}. Nobody has said yet that the page is right, so this answer was not sent: "{said.result.answer.strip()}"', version, leap)
     store.add_answer(id=job["id"], source="live", person=job["person"], question=job["question"], body=told(said.result.answer.strip(), said.lines, published, pages=pages, question=job["question"], left=said.left), answered=now()[:10], release=version,
                      check_kind="pages", check={"lines": said.lines, "marks": said.marks and said.marks.model_dump(), "seconds": said.seconds, "started_from": [k["id"] for k in known], "trace": s.trace} | ({"lessons": given} if given else {}) | ({"plan": said.plan} if said.plan else {}), thread_open=True)  # fmt: skip
     store.event("answered", f"Answered a live question from {how_many(len(said.lines), 'line')} of the pages." + (f" The agent was shown where {how_many(len(known), 'corrected answer')} to similar questions stand{'s' if len(known) == 1 else ''}." if known else ""), job["id"])

@@ -27,6 +27,7 @@ CHANGES = ("body", "release", "status", "check_kind", "check_data", "original_bo
 # round: 1, and one more each time a person writes an answer of their own after a decision about the same version
 # same_as: the repair this one is a copy of, for another person who had got the same answer. alike: a key of all that it was made from
 # decided_by: who approved or declined it, if they gave a name
+# jump: for a question whose answer stands on a figure that nobody has looked at yet, see jumps.py
 # In deliveries, unsent: the bot took it along and has the new answer, but the letter did not go out. Sending failed, or the bot asked just before and heard that it must not go out any more
 REPAIRS = """
   id integer primary key, answer text not null references answers(id), before_release text not null, after_release text not null,
@@ -48,7 +49,7 @@ create table if not exists events(id integer primary key, at text not null, kind
 create table if not exists settings(key text primary key, value text not null);
 create table if not exists questions(
   id text primary key, kind text not null default 'question', person text not null, question text not null, asked text not null, version text not null, why text not null default '', reason text not null default '',
-  said text not null default '', steps text not null default '[]', state text not null default 'working', reply text, replied text, answer text, repair integer);
+  said text not null default '', steps text not null default '[]', state text not null default 'working', reply text, replied text, answer text, repair integer, jump text not null default '');
 create table if not exists lessons(
   id integer primary key, at text not null, kind text not null, answer text not null, repair integer, question text not null, given text not null, said text not null, by text not null default '');
 create table if not exists readings(key text primary key, answer text not null, found text not null);
@@ -152,6 +153,8 @@ class Store:
             self.db.execute("alter table deliveries add column sent_by text not null default ''")
         if "unsent" not in {c["name"] for c in self.db.execute("pragma table_info(deliveries)")}:
             self.db.execute("alter table deliveries add column unsent integer not null default 0")
+        if "jump" not in {c["name"] for c in self.db.execute("pragma table_info(questions)")}:
+            self.db.execute("alter table questions add column jump text not null default ''")
         self.db.executescript(INDEXES)  # after the columns of an old ledger are there
         if "send" not in {c["name"] for c in self.db.execute("pragma table_info(deliveries)")}:
             with self.db:

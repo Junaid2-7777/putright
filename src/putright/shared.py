@@ -54,6 +54,11 @@ def place(request: Request) -> str:
         return host[:60]
 
 
+def with_jump(question: dict) -> dict:
+    """A question that waits because a figure on the page changed by a lot says which: {"from", "to", "line"}. No other one speaks of it."""
+    return {k: json.loads(v) if k == "jump" else v for k, v in question.items() if k != "jump" or v}
+
+
 class Shared:
     """One of these for each program. Every address and every background job gets it as `here`."""
 
@@ -149,6 +154,11 @@ class Shared:
 
     def before_this(self, version: str) -> str:
         return list(self.releases)[max(list(self.releases).index(version) - 1, 0)]
+
+    def since_we_began(self, version: str) -> list[str]:
+        """The versions that came while this ledger was in use, up to this one, with the one it began on in front. What the pages did before that was over when the first answer was given."""
+        order, began = list(self.releases), self.store.get("began_with") or self.store.get("release_before")
+        return order[order.index(began) : order.index(version) + 1] if began in order else [version]
 
     def in_name(self, version: str) -> str:
         return f"the pages of {in_words(date.fromisoformat(day_of(version)))}{f', {at} UTC' if (at := time_of(version)) else ''}" if self.about.pages else version
@@ -248,7 +258,8 @@ class Shared:
 
     def open_questions(self, guest: bool) -> list[dict]:
         """What no program could answer, and what customers object to. Oldest first, because the person who asked is waiting."""
-        found = self.store.rows("select id, kind, person, question, asked, version, why, reason, json_array_length(steps) as steps, answer, repair from questions where state='open' order by asked, rowid")
+        found = self.store.rows("select id, kind, person, question, asked, version, why, reason, json_array_length(steps) as steps, answer, repair, jump from questions where state='open' order by asked, rowid")
+        found = [with_jump(q) for q in found]
         return [self.for_a_guest(q) for q in found] if guest else found
 
     @staticmethod
