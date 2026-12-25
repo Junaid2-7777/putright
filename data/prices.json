@@ -1,11 +1,31 @@
 {
- "note": "What the operator pays, for scripts/measure_cost.py. Nobody has filled this in, so the script reports tokens and no money. A price here is what a provider's page said on a day: put the page and the day beside it.",
+ "note": "What the two models and the evaluation in the cloud cost, for scripts/measure_cost.py. These are the prices of the provider that Putright asks unless told otherwise. Its page gives them in credits and does not say what a credit costs. A credit is counted as one dollar here, because the makers' own pages show the same numbers in dollars. Prices change: read the pages again before you quote a sum, and put in the prices of your own provider.",
  "currency": "USD",
- "source": null,
- "date": null,
+ "source": "https://docs.adaptionlabs.ai/inference-stacks/models/",
+ "date": "2026-12-25",
  "per_million_tokens": {
-  "deepseek-v4.1-flash-1017": {"input": null, "cached_input": null, "output": null},
-  "glm-5.3-flash": {"input": null, "cached_input": null, "output": null}
+  "deepseek-v4.1-flash-1017": {"input": 0.30, "cached_input": 0.006, "output": 1.20},
+  "glm-5.3-flash": {"input": 0.15, "cached_input": 0.03, "output": 0.50}
  },
- "per_evaluation_in_the_cloud": null
+ "per_evaluation_in_the_cloud": 0.001,
+ "evaluation": {
+  "source": "https://futureagi.com/pricing/",
+  "date": "2026-12-25",
+  "said": "1.00 dollar for 1,000 runs of a judge of the kind turing_flash, which is the one Putright uses. New accounts begin with free credits, and they are not taken off here."
+ },
+ "makers": {
+  "deepseek-v4.1-flash-1017": {
+   "source": "https://api-docs.deepseek.com/quick_start/pricing/",
+   "date": "2026-12-25",
+   "peak": {"input": 0.30, "cached_input": 0.006, "output": 1.20},
+   "off_peak": {"input": 0.15, "cached_input": 0.003, "output": 0.60},
+   "said": "The maker itself has served a newer version, 1214, since 14 December 2026. Its change log says that the price stayed the same with 1017 and with 1214. Peak is Monday to Friday, 01:00 to 04:00 and 06:00 to 10:00 UTC, except on Chinese public holidays."
+  },
+  "glm-5.3-flash": {
+   "source": "https://docs.z.ai/guides/overview/pricing",
+   "date": "2026-12-25",
+   "list": {"input": 0.15, "cached_input": 0.03, "output": 0.50},
+   "said": "Keeping cached input is free for a limited time."
+  }
+ }
 }
