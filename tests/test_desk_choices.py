@@ -18,11 +18,14 @@ from test_handover import (  # noqa: F401
     quiet,
     rows,
 )
+from test_jumps import HOW, reads_the_page  # noqa: F401
 from test_owed import taken  # noqa: F401
 from test_page_texts import all_replies, on_the_desk, read
+from test_questions import ask
 from test_what_goes_out import real, report  # noqa: F401
 from test_who_hears import OLD, choose, shown, undo
 
+from putright import story
 from putright.facts import in_words
 
 pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js")
@@ -161,3 +164,55 @@ def test_one_owed_answer_after_the_other(taken):  # noqa: F811
     client.post(f"/api/owed/{first['repair']}/done", json={}).raise_for_status()
     seen = pressed(before, all_replies(client), "await press('Mark as done')", {f"/api/owed/{first['repair']}/done": {"ok": True, "done": True, "answers": 1}})
     assert f"{second['person']} asked" in seen["panel"] and "Mark as done" in seen["panel"], "the next one opens"
+
+
+# ---- A figure on the page that changed by a lot
+
+
+@pytest.fixture
+def jumped(desk, folder, reads_the_page):  # noqa: F811
+    more_versions(folder, ("2026-09-01", page(50)))
+    with desk() as client:
+        load(client, "2026.9.1")
+        ask(client, HOW)
+        assert client.get("/api/desk").json()["questions"][0]["why"] == "jumped"
+        yield client
+
+
+def test_a_figure_that_jumped_is_shown_with_its_line(jumped):
+    seen, (q,) = on_the_desk(jumped), jumped.get("/api/desk").json()["questions"]
+    card = line(seen["panel"])
+    assert "A figure on the page changed by a lot" in line(seen["list"])
+    assert f"A figure on the page changed by a lot It was {q['jump']['from']}, and it is {q['jump']['to']} now. Is the page right?" in card
+    assert "The page says now: The Free plan allows 50 exports per day.Open the page" in card and "The answer that was held back The Free plan allows 50 exports per day." in card
+    order = [card.index(x) for x in ("The page is right", "Close it without an answer", "Answer it myself")]
+    assert order == sorted(order) and "Send my answer" not in card, "one press is the main one, and the box for an answer is shut"
+    assert "The page is right" not in on_the_desk(jumped, looking_only=True)["panel"]
+
+
+def test_a_person_says_that_the_page_is_right(jumped):
+    before, (q,) = all_replies(jumped), jumped.get("/api/desk").json()["questions"]
+    url = f"/api/page-right/{q['id']}"
+    seen = pressed(before, {"/api/desk": before["/api/desk"] | {"questions": []}}, "$('by').value = 'Kim'; await press('The page is right'); return late", {url: {"ok": True, "asked": 1}})
+    assert seen["sent"] == [[url, {"by": "Kim"}]] and "You said the page is right. The agent now answers the question." in seen["said"]
+    assert f"/api/question/{q['id']}" not in seen["value"] and "/api/desk" in seen["value"], "the program knows no such question any more once it is answered"
+    assert send(jumped, seen)[0].json() == {"ok": True, "asked": 1}
+
+
+def test_a_question_about_a_jump_can_still_be_answered_or_closed(jumped):
+    q = jumped.get("/api/desk").json()["questions"][0]["id"]
+    seen = on_the_desk(jumped, then=do("await press('Answer it myself'); type('It is 5 a day. The page has a slip.'); await submit()"))
+    assert seen["sent"] == [[f"/api/reply/{q}", {"text": "It is 5 a day. The page has a slip.", "anyway": False, "by": ""}]]
+    assert on_the_desk(jumped, then=do("await press('Close it')"))["sent"] == [[f"/api/close/{q}", {"by": ""}]]
+
+
+def test_the_steps_say_that_the_answer_was_held_back(jumped):
+    """It had the name of two lines that disagree, and only one line is there."""
+    q = jumped.get("/api/desk").json()["questions"][0]["id"]
+    steps = jumped.get(f"/api/question/{q}").json()["steps"]
+    last = story.of_the_agent(steps, 0.0)[-1]
+    assert (last["who"], last["what"], last["ok"]) == ("code", "held back", False) and last["what"] in story.SENT_BACK
+    seen = line(on_the_desk(jumped, then=do("for (const d of $('panel').querySelectorAll('details')) d.open = true"))["panel"])
+    assert "Plain code says no" in seen and "held this answer back. A figure on the page went from" in seen and "disagree" not in seen
+    said = line(read("watch.html", {"/api/story": {"runs": [], "days": []}}, f"walk({json.dumps([last])}).textContent", fails=True)["value"])
+    assert "Plain code says noholds this answer back. A figure on the page went from" in said and "do not agree" not in said

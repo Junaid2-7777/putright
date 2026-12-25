@@ -248,7 +248,7 @@ function progress(id) {
   const steps = data.work.steps[id]
   return !going(id) ? 'Stopped with no correction' : steps?.length ? `Step ${steps.length}: ${(doing[steps.at(-1).step] || 'Working').toLowerCase()}` : steps ? 'Starting' : 'Waiting for the agent'
 }
-const WHY = {silent: 'No line speaks of it', disputed: 'The lines can be read in more than one way', unchecked: 'An answer could not be checked', 'no model': 'The AI model could not be reached', language: 'Not in English', lab: 'The test lab was down', error: 'Something went wrong', '': 'No answer passed the checks'}
+const WHY = {silent: 'No line speaks of it', disputed: 'The lines can be read in more than one way', unchecked: 'An answer could not be checked', 'no model': 'The AI model could not be reached', language: 'Not in English', jumped: 'A figure on the page changed by a lot', lab: 'The test lab was down', error: 'Something went wrong', '': 'No answer passed the checks'}
 const askedFor = q => q.kind === 'objection' ? 'Objects to a correction' : WHY[q.why] || WHY['']
 function sort() {
   const wait = data.repairs.filter(r => r.approval === 'waiting' && !r.again), fixed = wait.filter(ready), of = (r, text, more) => ({id: r.answer, q: r.question, who: whoAsked(r), text, r, ...more})
@@ -663,7 +663,7 @@ function stepsOf(r) {
   return r.steps.map(s => {
     const at = s.at, ok = s.ok, text = s.about || ''
     if (s.step === 'proof') return {at, who: 'code', what: ok ? 'passed' : 'refused', text, ok}
-    if (s.step === 'by rule') return {at, who: 'code', what: ok ? 'taken back' : text.startsWith('the page gives another figure') ? 'look again' : 'disputed', text, ok}
+    if (s.step === 'by rule') return {at, who: 'code', what: ok ? 'taken back' : text.startsWith('the page gives another figure') ? 'look again' : text.startsWith('a figure on the page went from ') ? 'held back' : 'disputed', text, ok}
     if (s.step === 'second model') return {at, who: 'second model', what: 'no reply', text, ok}
     if (s.step === 'cloud check') { const silent = /no part in this answer|gave no verdict/.test(text); return {at, who: 'Future AGI', what: silent ? 'not asked' : ok ? 'grounded' : 'not grounded', text, ok: silent ? null : ok} }
     if (s.step === 'give up') return {at, who: 'agent', what: 'gives up', text, ok}
@@ -682,7 +682,7 @@ const SAYS = {
   'line gone': t => t ? `lost the line under this answer: “${t}”` : 'lost the line under this answer.', 'says something else': t => `says something else: “${t}”`, draft: t => `“${t}”`, 'gives up': () => 'wanted to give up, before anything had passed.',
   plan: t => t.startsWith('changed ') ? `changed its plan ${t.slice(8)}` : `named what the answer has to settle: ${t}`,
   search: t => `searched for “${t}”`, read: t => `read “${t}”`, 'look up': t => `looked up ${t}`, list: t => `read what is in ${t}`, add: t => `added the package ${t}`,
-  passed: t => t && !t.startsWith('every ') ? `let it pass: ${full(t)}` : 'compared every number, unit and name with the page, and let it pass.', 'look again': t => `sent it back to look again. ${plain(t)}`, 'taken back': t => `took the old answer back. ${plain(t)}`, disputed: t => `found two lines that disagree. ${plain(t)}`,
+  passed: t => t && !t.startsWith('every ') ? `let it pass: ${full(t)}` : 'compared every number, unit and name with the page, and let it pass.', 'look again': t => `sent it back to look again. ${plain(t)}`, 'taken back': t => `took the old answer back. ${plain(t)}`, disputed: t => `found two lines that disagree. ${plain(t)}`, 'held back': t => `held this answer back. ${plain(t)}`,
   'left out': t => `left something out. ${plain(t)}`, 'starts over': t => `started over. ${plain(t)}`, calls: t => `compared the calls: ${full(t)}`, 'goes on': t => `went on. ${plain(t)}`,
   'no objection': () => 'had no objection.', objects: t => t ? `objects: ${plain(t)}` : 'objects.', 'no reply': t => t ? full(t.replace(/^it /, '')) : 'gave no reply.', 'still says it': () => 'found the same thing on the page in new words.', 'no longer says it': t => `found that the page no longer says it. ${t ? plain(t) : ''}`, 'it matters': t => `found that this person has to know. ${t ? plain(t) : ''}`, 'it does not matter': t => `found that nothing changes for this person. ${t ? plain(t) : ''}`,
   grounded: () => 'found the answer in the lines of the page.', 'not grounded': t => plain(t || 'did not find the answer in the lines of the page'), 'not asked': noVerdict, 'rightly taken back': () => 'agrees that the old answer had to go.', 'still on the page': t => plain(t || 'found the old answer on the page'),
@@ -846,6 +846,7 @@ async function follow(was) {
   keepDrafts(); pile = ''; await pick(now)
 }
 /* One line about the last decision, with a way back. until: the card that the agent works on, after which the line is no longer true. */
+      if (after.gone) chosen = [...list.slice(at + 1), ...list.slice(0, Math.max(0, at))][0] || ''  // there is no card any more that could be drawn once more
 let working = ''
 function tell({text = '', undo: url, answer, read, own, until = '', takeBack} = {}) {
   const line = $('said'); line.replaceChildren(...(text ? [text + ' '] : [])); working = until
@@ -1090,7 +1091,7 @@ function oneRun(run) {
 
 /* ---- One question ---- */
 function drawQuestion(q, of) {
-  const head = el('div', 'case'), objection = q.kind === 'objection', open = q.state === 'open', who = q.person.startsWith('visitor-') && q.person.length > 20 ? 'A live visitor' : q.person
+  const head = el('div', 'case'), objection = q.kind === 'objection', open = q.state === 'open', jump = q.why === 'jumped' && q.jump?.line ? q.jump : null, who = q.person.startsWith('visitor-') && q.person.length > 20 ? 'A live visitor' : q.person
   head.append(back(), el('h2', '', title(q.question)), el('p', 'note', `${who} ${objection ? 'objected on' : 'asked on'} ${day(q.asked)}.`))
   if (q.question.trim().includes('\n')) head.append(fold('', 'Read the whole question', el('p', 'whole', q.question)))
   const out = [head]
@@ -1104,7 +1105,10 @@ function drawQuestion(q, of) {
     box.append(see); out.push(box)
   } else {
     const box = el('section', 'why'), steps = stepsOf({steps: q.steps || []}); box.append(el('h3', '', WHY[q.why] || WHY['']))
-    if (q.reason) box.append(el('p', '', plain(q.reason)))
+    if (jump) {
+      const held = q.reason.match(/ so this answer was not sent: "([\s\S]+)"$/)
+      box.append(el('p', '', `It was ${jump.from}, and it is ${jump.to} now. Is the page right?`)); if (held) box.append(el('h3', '', 'The answer that was held back'), el('p', 'print', held[1]))
+    } else if (q.reason) box.append(el('p', '', plain(q.reason)))
     box.append(steps.length ? fold('', `What the agent read: ${count(steps.length, 'step')}`, walkOf(steps, true)) : el('p', 'note', 'The agent read nothing for this one.'), el('p', 'note', 'The customer was told that a person looks at it.')); out.push(box)
   }
   if (!open) out.push(el('p', 'verdict', q.reply ? 'A person has answered this.' : 'This is closed.'), ...(q.reply ? [el('p', 'print', q.reply)] : []))
@@ -1137,6 +1141,13 @@ async function drawLessons() {
     }) : [el('p', '', 'Nothing yet. It starts with your first reason, note or answer.')]))
   } catch (e) { learnt = null; body.replaceChildren(el('p', '', `The list could not be read. ${reason(e)}`)) }
 }
+    if (jump && !data.recorded) {
+      const p = el('p', 'line'), url = data.addresses[jump.line.page], right = button('The page is right')
+      p.append(`The page says now: ${inTable(jump.line.text) ? 'from a table, ' : ''}`, el('b', '', jump.line.text)); if (url) p.append(' ', link('Open the page', url))
+      right.onclick = work(right, boxes.problem, () => send('/api/page-right/' + q.id, {by: me()}), reply => ({text: reply.asked > 1 ? `You said the page is right. The agent now answers the ${reply.asked} questions that waited for this.` : 'You said the page is right. The agent now answers the question.', gone: true}))
+      boxes.row.append(right, close, opener('Answer it myself', boxes, () => [form, note], 'link', 'answer'))
+      bar.append(p, boxes.row, el('p', 'note', 'If the page is right, the agent answers this question now, and later ones by the same line.'), boxes.room, boxes.problem); out.push(bar); return out
+    }
 /* The program notes what it did in a few words of its own. Here they are whole sentences. Who asked, and what, stands behind them and opens the card. */
 const FOUND = {fine: ['still holds', 'still hold'], broken: ['does not hold any more', 'do not hold any more'], 'still broken': ['still does not hold', 'still do not hold'], 'already broken': ['was wrong from the start', 'were wrong from the start'], unknown: ['is settled by no line', 'are settled by no line']}
 const counted = text => { const all = [...text.matchAll(/(\d+) ([a-z ]+?)(?=,|\.|$)/g)].map(([, n, what]) => FOUND[what] ? `${n} ${FOUND[what][+n === 1 ? 0 : 1]}` : `${n} ${what}`); return all.length ? several(all, 9) : '' }

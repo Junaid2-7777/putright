@@ -32,12 +32,12 @@ DAYS = {
 WHAT = {
     "page": {"line gone", "says something else"},
     "agent": {"plan", "search", "read", "look up", "list", "add", "draft", "gives up"},
-    "code": {"look up", "refused", "passed", "look again", "taken back", "disputed", "left out", "starts over", "calls", "goes on"},
+    "code": {"look up", "refused", "passed", "look again", "taken back", "disputed", "held back", "left out", "starts over", "calls", "goes on"},
     "second model": {"still says it", "no longer says it", "no objection", "objects", "no reply", "it matters", "it does not matter"},
     "Future AGI": {"grounded", "not grounded", "not asked", "rightly taken back", "still on the page"},
     "person": {"question", "note", "waiting", "approved", "declined", "needed", "overtaken"},
 }
-SENT_BACK = {"refused", "objects", "not grounded", "look again", "disputed"}  # each of these stopped a text that the agent had written
+SENT_BACK = {"refused", "objects", "not grounded", "look again", "disputed", "held back"}  # each of these stopped a text that the agent had written
 RATE = re.compile(r"\b(?:unlimited|\d[\d,.]*(?: [A-Za-z][\w-]*){0,4}? (?:per|an?|every) (?:\d+ )?(?:second|minute|hour|day|week|month|year)s?)\b", re.I)
 
 
@@ -122,7 +122,7 @@ def of_the_agent(steps: list[dict], offset: float) -> list[dict]:
             case "calls":
                 out.append(step(at, "code", "calls", about, ok))
             case "by rule":
-                what = "taken back" if ok else "look again" if about.startswith("the page gives another figure") else "disputed"
+                what = "taken back" if ok else "look again" if about.startswith("the page gives another figure") else "held back" if about.startswith("a figure on the page went from ") else "disputed"
                 out.append(step(at, "code", what, about, ok))
             case "left out":
                 out.append(step(at, "code", "left out", about))

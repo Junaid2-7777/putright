@@ -221,7 +221,7 @@ function noVerdict(text = '') {
 }
 /* A row of a table is written down as "Column: cell. Column: cell.". Whoever reads that has to know why it is no sentence */
 const inTable = text => /^[A-Z][^:.“"]{1,60}: [^:]+\. [A-Z][^:.“"]{1,60}: \S/.test(text)
-const LOOKS = ['search', 'read', 'look up', 'list', 'add'], NO = ['refused', 'look again', 'disputed', 'objects', 'not grounded', 'still on the page']
+const LOOKS = ['search', 'read', 'look up', 'list', 'add'], NO = ['refused', 'look again', 'disputed', 'held back', 'objects', 'not grounded', 'still on the page']
 /* Lookups that follow each other are one row. A draft stands before what was said about it, and knows which of its words were refused. */
 function stepsOf(list) {
   const steps = [...list], rows = []
@@ -266,7 +266,7 @@ function walkRow(row, about = {}) {
   else if (row.who === 'page') { if (row.what !== 'line gone') who = 'The page'; say(row.what === 'line gone' ? row.text ? `The line under this answer is gone: “${curly(brief(row.text))}”` : 'A line under this answer is gone.' : row.text ? `says something else: “${curly(brief(row.text))}”` : 'says something else.') }
   else if (row.who === 'code') say({
     passed: /^every /.test(row.text || 'every ') ? 'compares every number, unit and name in it with the page, and lets it pass.' : `lets it pass: ${brief(row.text)}.`,
-    'look again': `sends the agent back to look again. ${text}`, 'taken back': `takes the old answer back. ${text}`, disputed: `The pages do not agree. ${text}`, 'left out': `leaves something out. ${text}`, 'starts over': `starts over. ${text}`, calls: `compares the calls with the new release. ${text}`, 'goes on': `goes on. ${text}`,
+    'look again': `sends the agent back to look again. ${text}`, 'taken back': `takes the old answer back. ${text}`, disputed: `The pages do not agree. ${text}`, 'held back': `holds this answer back. ${text}`, 'left out': `leaves something out. ${text}`, 'starts over': `starts over. ${text}`, calls: `compares the calls with the new release. ${text}`, 'goes on': `goes on. ${text}`,
   }[row.what] ?? text)
   else if (row.who === 'second model') say({
     'no objection': `${maker}has no objection. It can only object, never approve.`, objects: text || 'It objects.', 'no reply': `gave no reply. ${text}`,
