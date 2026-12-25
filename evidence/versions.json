@@ -389,7 +389,7 @@
    "commit": null,
    "date": "2026-12-25",
    "what": "The files as they are now",
-   "rules": "32087567",
+   "rules": "413e7f8f",
    "sets": {
     "fact-attacks-fresh": {
      "false_answers": 36,
