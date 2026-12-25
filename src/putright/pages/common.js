@@ -178,7 +178,8 @@ function marks(text, hit, tag, parts = figures(text)) {
   box.append(text.slice(at)); return box
 }
 /* before: what was said. after: the new answer. lines: what the page says now. A figure is struck if neither has it any more, or if the new answer gives it at another rate.
-   A part of a sentence is struck as a whole if neither the new answer nor the page has more than a few of its words, and it holds no figure or only a day that is gone. */
+   A part of a sentence is struck as a whole if neither the new answer nor the page has more than a few of its words, and it holds no figure or only a day that is gone.
+   "There is no charge" may stay true although nobody says it again, so a denial without a figure is left alone. */
 function struck(before, after, lines) {
   const said = figures(after), there = new Set([...said, ...figures(lines)].map(f => f.number)), all = `${after} ${lines}`
   if (/\b(?:no|not|without)\b[^.]{0,60}\blimits?\b/i.test(all)) there.add('unlimited')
@@ -186,8 +187,8 @@ function struck(before, after, lines) {
   let parts = phrases(before)
   if (lines) for (const part of before.matchAll(/[^\s,;](?:[^.!?;]|[.!?](?!\s|$))*?(?:[.!?](?=\s|$)|;|$|,(?= (?:so|and|but|with|because|while)\b))/g)) {
     const at = part.index, words = [...carrying(part[0])], inside = parts.filter(f => f.at >= at && f.at < at + part[0].length)
-    const now = carrying(part[0].match(DENIED) ? all : all.replace(DENIED, ''))
-    if (inside.every(f => f.day && gone(f)) && words.length > 2 && words.filter(w => now.has(w)).length < words.length / 2) parts = [...parts.filter(f => !inside.includes(f)), {at, words: part[0].replace(/[,;]$/, ''), whole: true}].sort((a, b) => a.at - b.at)
+    const denies = part[0].match(DENIED), now = carrying(denies ? all : all.replace(DENIED, ''))
+    if ((inside.length || !denies) && inside.every(f => f.day && gone(f)) && words.length > 2 && words.filter(w => now.has(w)).length < words.length / 2) parts = [...parts.filter(f => !inside.includes(f)), {at, words: part[0].replace(/[,;]$/, ''), whole: true}].sort((a, b) => a.at - b.at)
   }
   return marks(before, f => f.whole || gone(f), 'del', parts)
 }
