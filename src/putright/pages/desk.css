@@ -118,6 +118,8 @@ kbd{font:inherit;font-weight:700;color:var(--ink)}
 .settle .line{padding:7px 12px;background:var(--wash);font-size:15.5px;overflow-wrap:anywhere}
 .settle .actions{gap:8px 18px}
 .settle .actions .link{margin-left:0}
+.hears{display:flex;flex-wrap:wrap;gap:0 14px;align-items:baseline}
+.hears .link{min-height:0;padding:4px 0;font-size:inherit}
 .guest .settle,.writing .settle{position:static}
 .guest :is(.acts,.hints){display:none}
 .room:empty{display:none}

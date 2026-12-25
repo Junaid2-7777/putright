@@ -783,7 +783,7 @@ function settle(c) {
     if (!r.blocked && r.method !== 'none') put(sendBack(c, boxes))
     put(plainDecline(c, boxes))
   }
-  bar.append(row, room, problem)
+  bar.append(row, ...(ready(r) && waits ? hears(c, boxes) : []), room, problem)
   if (byHand && !waits) bar.append(el('p', 'note', 'If you say that it is right, it stays as it is until the pages say something new about it. You can undo that until the next version is loaded.'))
   return bar
 }
@@ -806,11 +806,12 @@ function work(pressed, problem, ask, say) {
     const list = queue().map(x => x.id), at = list.indexOf(chosen), was = chosen
     try {
       const reply = await ask(), after = say(reply) || {}
-      drop(was); tell(after); shown = ''; await refresh()  // a desk with thousands of answers takes a few seconds to come back, and the decision is made already
+      if (!after.stay) drop(was)
+      tell(after); shown = ''; await refresh()  // a desk with thousands of answers takes a few seconds to come back, and the decision is made already
       if (!after.stay) {
         const left = queue().map(x => x.id), next = [...list.slice(at + 1), ...list.slice(0, Math.max(0, at))].find(id => id !== was && left.includes(id)) || left.find(id => id !== was)
         if (after.back) { pile = ''; await pick(after.back) } else if (next) { pile = ''; await pick(next) } else await show()
-      }
+      } else await follow(was)
       if (working !== after.until) working = after.until || ''
       toTop(); $('panel').focus({preventScroll: true})
     } catch (e) {
@@ -821,6 +822,12 @@ function work(pressed, problem, ask, say) {
     }
     pressed.disabled = false
   }
+}
+/* One card stands for everybody with the same answer, and it is the one of somebody who gets a letter. After a choice about the letters that may be another person, so the card and what was typed on it go there. */
+async function follow(was) {
+  const now = data.cells.find(c => c.id === was)?.same_as; if (!now || now === was) return
+  for (const k of draftsOf(was)) { drafts[now + k.slice(was.length)] = drafts[k]; delete drafts[k] }
+  keepDrafts(); pile = ''; await pick(now)
 }
 /* One line about the last decision, with a way back. until: the card that the agent works on, after which the line is no longer true. */
 let working = ''
@@ -851,6 +858,22 @@ function approve(c, boxes) {
     text: !sent ? `Approved. ${{'Taken back': 'The old answer is taken back', 'Still true': 'The old answer stays'}[did(r)] || 'The stored answer is corrected'}, and nobody is messaged.` : a.source === 'live' ? 'Approved. The visitor can read it now.' : `Approved. ${c.letters > 1 ? whom(c) : a.person} ${data.recorded ? 'would now get this letter' : c.letters > 1 ? 'get this letter as soon as your helpdesk or your bot sends it' : 'gets this letter as soon as your helpdesk or your bot sends it'}.`,
     undo: sent && a.source === 'live' ? '' : '/api/undo/' + r.id, answer: a.id, read: data.recorded && !data.forgets && sent ? a.person : ''}))
   return b
+}
+/* Who hears about it is for the rules to say, and a person may say otherwise until the approval. Then the letter may be another one, so the words that somebody typed over the old one go. What else they typed stays. */
+function hears(c, boxes) {
+  const {r, card} = c, may = card?.may || [], chose = card?.chosen
+  if (!may.length && !chose) return []
+  const p = el('p', 'note hears'), other = (text, ask, say) => {
+    const b = button(text, 'link'); b.onclick = work(b, boxes.problem, ask, reply => { delete drafts[`${c.a.id} words ${r.id}`]; keepDrafts(); twins.delete(r.id); pile = ''; return {text: say(reply), stay: true} }); p.append(b)
+  }
+  const now = reply => reply.letters ? `Nothing is sent yet. ${count(reply.letters, 'person', 'people')} will get the letter once you approve.` : 'Nobody will be messaged once you approve.'
+  p.append((chose ? chose === 'tell' ? 'A person chose to tell them.' : 'A person chose to send no letter.' : r.action !== 'tell' ? 'By the rule nobody is messaged.' : card.letters < card.people ? `By the rule ${card.letters} of ${card.people} people ${be(card.letters, 'gets', 'get')} a letter.` : 'By the rule they get a letter.') + ' ')
+  if (!chose || (card.answers || 1) > 1) {  // for one person the other way is the rule itself
+    if (may.includes('tell')) other('Tell them anyway', () => send('/api/who/' + r.id, {tell: true, by: me()}), now)
+    if (may.includes('quiet')) other('Correct it without a letter', () => send('/api/who/' + r.id, {tell: false, by: me()}), now)
+  }
+  if (chose) other('Go back to the rule', () => send('/api/undo/' + r.id, {by: me()}), () => 'The rule says again who hears about it.')
+  return [p]
 }
 const nothing = ({a, card}) => { const more = (card?.letters || 1) - 1; return `${a.source === 'live' ? 'The visitor' : a.person}${more ? ` and ${more} more keep` : ' keeps'} the old answer.` }
 const declined = (c, reason) => ({text: `${c.r.method === 'none' ? 'Closed' : 'Declined'}. ${nothing(c)}${reason && data.learns ? data.recorded ? ' In a running copy the agent would read your reason next time.' : ' The agent is given your reason next time.' : ''}`, undo: c.r.method === 'none' ? '' : '/api/undo/' + c.r.id, answer: c.a.id})
