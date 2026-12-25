@@ -10,7 +10,9 @@ import os
 import socket
 import sys
 import webbrowser
+from datetime import datetime
 from pathlib import Path
+from urllib.parse import quote
 
 from .alone import alone
 from .lab import Lab, LabDown, LabError
@@ -22,6 +24,7 @@ TABLES = {  # what the tables of a ledger hold: one of it, and more
     "answers": ("answer", "answers"), "questions": ("question", "questions"), "repairs": ("repair", "repairs"), "readings": ("reading", "readings"), "results": ("test result", "test results"),
     "events": ("line of the log", "lines of the log"), "deliveries": ("letter", "letters"), "before_approval": ("earlier text", "earlier texts"), "lessons": ("lesson", "lessons"),
 }  # fmt: skip
+SHORT_LEDGERS = ROOT / ".cache" / "short"
 IMPORT_ROOTS = {"llama-index": "llama_index", "llama-index-core": "llama_index.core"}
 
 
@@ -32,6 +35,12 @@ def lab(package: str, version: str, also: tuple[str, ...] = ()) -> Lab:
     if package == "langchain":
         extras = ("langchain-community", "langchain-classic") if version.startswith("1.") else ("langchain-community",)
     return Lab(package, IMPORT_ROOTS.get(package, package.replace("-", "_")), version, (*extras, *also)).ready()
+
+
+def a_port(text: str) -> int:
+    if not text.isdecimal() or int(text) > 65535:
+        raise argparse.ArgumentTypeError(f"{text} is no port. Choose a number up to 65535, for example 8017.")
+    return int(text)
 
 
 def free(host: str, port: int) -> None:
@@ -62,16 +71,34 @@ def run(app, host: str, port: int, say: str, show: str = "") -> None:
         raise SystemExit(3)
 
 
+def make_short(args: argparse.Namespace) -> None:
+    """Three answers instead of 24, on a ledger of their own, so that a look at the live loop does not take a quarter of an hour."""
+    args.library, args.begin, args.no_history, args.pages = "docker-hub", "2025.1.21", True, None
+    args.answers = ROOT / "data" / "pages" / "docker-hub" / "three-answers.csv"
+    args.db = SHORT_LEDGERS / f"{datetime.now():%Y-%m-%d-%H%M%S}.db"
+    args.db.parent.mkdir(parents=True, exist_ok=True)
+
+
+SHORT = """
+What to do:
+1. Open the desk. Three answers of January and February 2025 are read against Docker's page of 21 January 2025.
+2. Press 22 February in the line of days, then "Load it and test every answer again". Docker had changed its pull limits by then.
+3. Do the same with 27 March and with 2 April. It changed them each time.
+4. Watch the agent work, then open a card and approve it.
+5. Open the letter from the card, and read what the customer reads."""
+
+
 def serve(args: argparse.Namespace, create) -> None:
     app = create(args.db, history=not args.no_history, library=args.library, answers=args.answers, dates=args.dates, look_every=args.look_every, open_desk=args.open_desk, begin=args.begin)
     if args.begin and (stands := app.state.store.get("release")) != args.begin and LIBRARIES[args.library].releases[stands] != args.begin:
         print(f"This ledger stands on {stands} already, so --from {args.begin} changes nothing. A new one begins there: use another file with --db.")
     if why := app.state.why_empty:
         print(why)
-    run(app, args.host, args.port, f"Questions  http://{args.host}:{args.port}/\nDesk       http://{args.host}:{args.port}/desk?key={app.state.desk_key}\nThe desk link is for the operator only.\nYour bot   POST http://{args.host}:{args.port}/api/answers with the header x-bot-key: {app.state.bot_key}")
+    run(app, args.host, args.port, f"Questions  http://{args.host}:{args.port}/\nDesk       http://{args.host}:{args.port}/desk?key={quote(app.state.desk_key, safe='')}\nThe desk link is for the operator only.\nYour bot   POST http://{args.host}:{args.port}/api/answers with the header x-bot-key: {app.state.bot_key}" + (SHORT if args.short else ""))
 
 
 def main() -> None:
+    sys.stdout.reconfigure(encoding="utf-8")  # in a pipe or a file Windows writes its old letters, and a page may hold signs that they lack
     parser = argparse.ArgumentParser(prog="putright", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     move = commands.add_parser("replay", help="re-test stored answers when the library moves from one release to another")
@@ -83,10 +110,10 @@ def main() -> None:
     move.add_argument("--with", dest="also", nargs="+", default=[], metavar="PACKAGE", help="packages the library needs but does not install, such as nltk for ragas 0.2")
     move.add_argument("--json", type=Path)
     page = commands.add_parser("serve", help="run the question page and the operator desk")
-    page.add_argument("--port", type=int, default=8017)
+    page.add_argument("--port", type=a_port, default=8017)
     page.add_argument("--host", default="127.0.0.1")
     page.add_argument("--db", type=Path, help="the ledger. If you leave it out, it is putright-NAME.db in the project folder, one for each library or service")
-    page.add_argument("--library", choices=list(LIBRARIES), default="llama-index")
+    page.add_argument("--library", choices=list(LIBRARIES), default="docker-hub", help="what the answers are about. Left out, it is Docker Hub, whose pages need no Docker. LlamaIndex, LangChain and Ragas are code, and every test of code needs Docker")
     page.add_argument("--trajectdb", metavar="URL", help="keep every agent run in this TrajectDB, for example http://127.0.0.1:4318")
     page.add_argument("--pages", type=Path, metavar="FOLDER", help="your own service: a folder with service.json and one folder of Markdown pages for each day they changed")
     page.add_argument("--answers", type=Path, metavar="FILE", help="past answers to go over: a CSV or JSON file with question, answer, date, and if you have them person and open, or an export of Zendesk (JSON), GitHub issues (JSON) or a Slack channel (its folder)")
@@ -95,8 +122,9 @@ def main() -> None:
     page.add_argument("--open-desk", action="store_true", help="for a public demonstration: anyone may look at the desk, and only the key can decide")
     page.add_argument("--from", dest="begin", default="", metavar="VERSION", help="the version a new ledger begins with, such as 2025.1.21, to watch the later ones arrive. Left out, it is the newest version of a page and the first release of a library")
     page.add_argument("--no-history", action="store_true", help="start with an empty ledger")
+    page.add_argument("--short", action="store_true", help="the whole loop in a few minutes, with the real models: three past answers about Docker Hub, and the day its page changed. Begins anew each time")
     show = commands.add_parser("demo", help="open a recorded run in your browser. Needs no key and no Docker")
-    show.add_argument("--port", type=int, default=8017)
+    show.add_argument("--port", type=a_port, default=8017)
     show.add_argument("--host", default="127.0.0.1")
     show.add_argument("--to", type=Path, metavar="FOLDER", help="write it as plain files for a web host, and stop")
     show.add_argument("--address", default="", help="with --to: where it will be found, such as https://example.com. Previews of a link need it")
@@ -107,7 +135,7 @@ def main() -> None:
     gone = commands.add_parser("forget", help="delete everything about one person from a ledger, because they asked for it")
     gone.add_argument("person", help="the name as it stands on the desk")
     gone.add_argument("--db", type=Path, help="the ledger. If you leave it out, it is found as in serve")
-    gone.add_argument("--library", choices=list(LIBRARIES), default="llama-index")
+    gone.add_argument("--library", choices=list(LIBRARIES), default="docker-hub", help="as in serve")
     gone.add_argument("--pages", type=Path, metavar="FOLDER", help="your own service, as in serve")
     runs = commands.add_parser("runs", help="what the recorded agent runs in TrajectDB say together (needs TRAJECTDB_URL)")
     runs.add_argument("--load", type=Path, nargs="+", default=[], help="first add the runs from these trace files")
@@ -172,6 +200,8 @@ def main() -> None:
         except RuntimeError as missing:
             print(f"{missing} Without it no question can be answered, no past answer read and nothing repaired by the agent. For a look without a key: uv run putright demo")
 
+        if args.short:
+            make_short(args)
         if args.pages:
             args.library = args.pages.resolve().name
             try:
@@ -184,14 +214,14 @@ def main() -> None:
 
     if args.command == "forget":
         from .forget import ELSEWHERE, answers_of, forget, forget_runs
-        from .store import Store
         from .tracing import TRACES
+        from .web import opened
 
         ledger = args.db or ROOT / f"putright-{args.pages.resolve().name if args.pages else args.library}.db"
         if not ledger.exists():
             raise SystemExit(f"There is no ledger {ledger.name}.")
         with alone(ledger):
-            store = Store(ledger)
+            store = opened(ledger)
             theirs = answers_of(store, args.person)
             steps, rows = forget_runs(TRACES, theirs), forget(store, args.person)
             store.db.close()

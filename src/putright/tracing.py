@@ -23,22 +23,30 @@ from .version import stamp
 
 KIND, INPUT, OUTPUT, SESSION = "gen_ai.span.kind", "input.value", "output.value", "session.id"
 TRACES = ROOT / ".cache" / "traces.jsonl"
+WRITING = threading.Lock()  # for the trace files. forget_runs() writes them anew, and a step that came in between would be lost
 _started = False
+# Characters that JSON leaves alone and that end a line for many programs. They come along when somebody copies a text from a chat
+LINE_ENDS = {code: f"\\u{code:04x}" for code in (0x85, 0x2028, 0x2029)}
+
+
+def rotated(path: Path) -> list[Path]:
+    """The older trace files beside this one, the oldest first."""
+    return sorted(path.parent.glob(f"{path.stem}-[0-9]*{path.suffix}"))
 
 
 class FileExporter(SpanExporter):
     def __init__(self, path: Path):
-        self.path, self.lock = path, threading.Lock()
+        self.path = path
         path.parent.mkdir(parents=True, exist_ok=True)
 
     def export(self, spans: Sequence[ReadableSpan]) -> SpanExportResult:
-        with self.lock, contextlib.suppress(OSError):  # another program may have the file open
+        with WRITING, contextlib.suppress(OSError):  # another program may have the file open
             if self.path.exists() and self.path.stat().st_size > 100_000_000:
                 self.path.rename(self.path.with_stem(f"{self.path.stem}-{time.strftime('%Y%m%d-%H%M%S')}"))
-                for old in sorted(self.path.parent.glob(f"{self.path.stem}-[0-9]*{self.path.suffix}"))[:-20]:
+                for old in rotated(self.path)[:-20]:
                     old.unlink()
-        with self.lock, self.path.open("a", encoding="utf-8") as file:
-            file.writelines(json.dumps(json.loads(s.to_json()), ensure_ascii=False) + "\n" for s in spans)
+        with WRITING, self.path.open("a", encoding="utf-8") as file:
+            file.writelines(json.dumps(json.loads(s.to_json()), ensure_ascii=False).translate(LINE_ENDS) + "\n" for s in spans)
         return SpanExportResult.SUCCESS
 
 

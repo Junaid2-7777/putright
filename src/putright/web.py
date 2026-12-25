@@ -3,21 +3,24 @@ What each side can do is in routes_visitor.py, routes_desk.py and routes_bot.py,
 from __future__ import annotations
 
 import json
+import sqlite3
 from contextlib import asynccontextmanager
 from datetime import date
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import routes_bot, routes_desk, routes_visitor
 from .engine import hand_over, import_threads
+from .keep import days, every_day, tidy, without_old
 from .libraries import LIBRARIES
 from .record import RECORDS, record
 from .replay import load
-from .settings import ROOT
+from .settings import ROOT, check_proxies
 from .shared import Shared
 from .store import Store, how_many
 from .tie import read
@@ -46,6 +49,8 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
     """open_desk: anyone may look at the desk, for a public demonstration. Deciding still needs the key.
     recorded: a run that is over. Its corrections can be approved and read, and nothing that would ask a model can be started.
     begin: the version a new ledger stands on. Without it, that is the newest one of a page and the first one of a library: see first_version()."""
+    check_proxies()
+    keep_for = 0 if recorded else days()
     store, to_tell = open_ledger(db, library), "" if recorded else webhook()
 
     @asynccontextmanager
@@ -56,6 +61,9 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
         store.event("tracing", f"Traces go to {start_tracing()}.")
         name_a_missing_key(here)
         gone_versions(here)
+        if keep_for:
+            tidy(here, keep_for)  # before anything is read or repaired again
+            here.background(every_day(here, keep_for))
         carry_on(here)
         ask_again(here)
         read_new_ones(here)  # nothing happens if a re-test is being carried on. It is followed by this anyway
@@ -79,10 +87,17 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
     return app
 
 
+def opened(db: Path | str) -> Store:
+    try:
+        return Store(db)
+    except sqlite3.DatabaseError as why:
+        raise SystemExit(f"{db} cannot be opened as a ledger: {why}. Look at the name after --db. If the file is not there yet, it is made.") from why
+
+
 def open_ledger(db: Path | str, library: str) -> Store:
-    store, releases = Store(db), LIBRARIES[library].releases
-    if store.get("library", library) != library:
-        raise SystemExit(f"This ledger holds {store.get('library')} answers. Use another file with --db for {library}.")
+    store, releases = opened(db), LIBRARIES[library].releases
+    if (held := store.get("library", library)) != library:
+        raise SystemExit(f"This ledger holds {held} answers. Use another file with --db for {library}{f', or start with --library {held}' if held in LIBRARIES else ''}.")
     store.put("library", library)
     if store.get("release", next(iter(releases))) not in releases:
         raise SystemExit(f"This ledger stands on version {store.get('release')}, which is not among the versions of {LIBRARIES[library].name}. Put it back, or use another file with --db.")
@@ -124,11 +139,13 @@ def load_file(here: Shared, answers: Path, dates: str = "") -> None:
     """On every start, because the file may have grown. Those already here are skipped, and one whose conversation the bot has closed since is not opened again by an old file.
     dates: "day-first" or "month-first", for days such as 03/02/2025."""
     try:
-        took = hand_over(here.store, rows := read(answers, dates), here.releases, here.roots, here.who_hears_now, reopens=False)
+        took = hand_over(here.store, new := without_old(here, rows := read(answers, dates)), here.releases, here.roots, here.who_hears_now, reopens=False)
     except ValueError as problem:
         raise SystemExit(str(problem)) from problem
     for note in rows.told():
         here.store.event("imported", f"{answers.name}: {note}")
+    if left := len(rows) - len(new):
+        here.store.event("imported", f"{answers.name}: {how_many(left, 'answer')} older than {how_many(days(), 'day')} {'was' if left == 1 else 'were'} not taken in, as PUTRIGHT_KEEP_DAYS says.")
     if took["taken"]:
         name = here.about.name
         here.store.event("imported", f"Loaded {how_many(took['taken'], 'past answer')} from {answers.name}." + (f" {took['without_code']} hold{'s' if took['without_code'] == 1 else ''} no code that imports {name}, so no release can break them." if took["without_code"] else ""))
@@ -139,7 +156,9 @@ def guard(here: Shared) -> None:
     async def every_request(request: Request, call_next) -> Response:
         size = request.headers.get("content-length", "0")
         most = LARGEST_HAND_OVER if request.url.path == "/api/answers" and here.is_bot(request) else LARGEST_REQUEST
-        if not size.isdigit() or int(size) > most or request.headers.get("transfer-encoding"):
+        if request.headers.get("transfer-encoding"):  # its size is known only when all of it has been read
+            return Response("Send the request in one piece, with the header Content-Length. This one came in pieces (Transfer-Encoding: chunked), as some HTTP clients send it by themselves.", 411)
+        if not size.isdigit() or int(size) > most:
             return Response("Too large.", 413)
         # Browsers share cookies between the ports of a computer, so another program on it could press buttons here.
         if request.method != "GET" and (origin := request.headers.get("origin")) and urlsplit(origin).netloc not in (request.headers.get("host"), request.headers.get("x-forwarded-host")):
@@ -148,6 +167,11 @@ def guard(here: Shared) -> None:
         for name, value in HEADERS.items():
             response.headers.setdefault(name, value)
         return response
+
+    @here.app.exception_handler(RequestValidationError)
+    def not_understood(_: Request, problem: RequestValidationError) -> JSONResponse:
+        """What is wrong, and where. The input itself is left out: JSON that comes in can hold half of an emoji or NaN, and no reply can."""
+        return JSONResponse({"detail": [{k: error[k] for k in ("type", "loc", "msg")} for error in problem.errors()]}, 422)
 
 
 def show_pages(here: Shared) -> None:

@@ -1,4 +1,4 @@
-"""A web page before it is read as text: its boxes, switches, icons and struck-out prices are put into words, and what nobody can see is taken out.
+"""A web page before it is read as text: its boxes, switches, icons and struck-out prices are put into words, and what no visitor can bring into view is taken out.
 
 A pricing page says who a price is for by its place: in the box of a plan, behind a switch, in the column of a table without a <table>. As text alone all of that is lost.
 This goes over the tags once and writes it down, so that the reader in pages.py needs to know nothing about boxes.
@@ -12,7 +12,20 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 
-from .amounts import ASKS, MONEY, NAME, SIGNS, amounts, are_cents, kind_of, lines, old_prices, tidy, worth
+from .amounts import (
+    ASKS,
+    CODES,
+    MONEY,
+    NAME,
+    SIGNS,
+    amounts,
+    are_cents,
+    kind_of,
+    lines,
+    old_prices,
+    tidy,
+    worth,
+)
 
 EMPTY = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
 BLOCKS = {"p", "div", "section", "ul", "ol", "li", "table", "tr", "td", "th", "thead", "tbody", "tfoot", "caption", "blockquote", "figure", "main", "article", "aside", "header", "footer", "details", "summary",
@@ -30,6 +43,8 @@ ROLES = {"table": "table", "grid": "table", "treegrid": "table", "row": "tr", "c
 STRUCK = re.compile(r"(?i)(?:^|[\s_-])(?:strike(?:d|out|through|price)?|striked|line-through|crossed(?:-?out)?)(?=$|[\s_-])")  # the names that sites give to words with a line through them
 PRICE_BEFORE = re.compile(  # and to the price before a sale. Shops use "regular-price" for the only price as well, so it is an old one only beside a lower one
     r"(?i)(?:^|[\s_-])(?:(?:old|was|before|original|regular|compare-at)[_-]?price|price[_-]{1,2}(?:old|was|before|original|regular|compare))(?=$|[\s_-])")  # fmt: skip
+A_NOTE = re.compile(r"(?i)(?:^|[\s_-])(?:foot-?notes?|fn|fnref|notes?|noteref|refs?|references?|citations?|sup|super(?:script)?)(?=$|[\s_\d-])")  # the names of a footnote mark
+COUNTED = re.compile(r"(?!(?i:per|an?|each|every|mo|months?|monthly|yr|years?|yearly|annual(?:ly)?|billed|paid|plus|incl\w*|excl\w*|and|or|for|when|if|with)\b|[A-Z]{3}\b)[A-Za-z]{2}|[%x\u00d7](?![a-z])")  # behind "$5" and "10" these words say what there are ten of. "per month" says that they were cents
 COOKIES = re.compile(r"(?i)cookie|consent|gdpr|onetrust")
 GREY = re.compile(r"(?i)(?:^|[\s_-])(?:greyed|grayed|disabled|excluded|unavailable|not-included|is-off|crossed)(?=$|[\s_-])")
 YES = {"check", "checkmark", "checked", "tick", "yes", "true", "included", "available", "supported"}  # what the label of an icon says
@@ -38,6 +53,8 @@ NO_WORDS = {"icon", "mark", "sign", "symbol", "circle", "green", "red", "grey", 
 SAYS_YES = re.compile(r"(?i)\W*(?:yes|included|full|unlimited|[\u2713\u2714\u2705])\b.*|\W*[\u2713\u2714\u2705]\W*")  # words for a yes in the cell of a table
 SAYS_NO = re.compile(r"(?i)[-\u2013\u2014\u2715\u2717\u2718\u00d7]|no|none|n/a|not (?:included|available)")
 STROKE = r"\s*[Mm]\s*-?[\d.]+[\s,]*-?[\d.]+\s*[LlHhVv]?\s*-?[\d.]+(?:[\s,]*-?[\d.]+)?\s*[Zz]?"
+A_NUMBER = r"(-?(?:\d+\.?\d*|\.\d+))"
+STROKES = re.compile(rf"([Mm])\s*{A_NUMBER}[\s,]*{A_NUMBER}\s*([LlHhVv]?)\s*{A_NUMBER}(?:[\s,]*{A_NUMBER})?")  # the same, one by one
 STRAIGHT = re.compile(rf"(?:{STROKE})+\s*")  # a dash or a cross is drawn with straight strokes, each on its own. A tick has a corner
 YES_MARK = re.compile(r"(?i)(?:^|[\s_#/.-])(?:check(?:mark|ed)?|tick|yes|included)(?=$|[\s_.-])")  # what its name in the code says
 NO_MARK = re.compile(
@@ -46,7 +63,8 @@ NO_MARK = re.compile(
 PRAISE = re.compile(r"(?i)(?:most popular|popular|recommended|best (?:value|deal|choice))$")  # is never the heading of anything
 BADGE = re.compile(r"(?i)(?:most popular|popular|recommended|best (?:value|deal|choice)|limited[- ]time.*|save .*|.*% off|new|beta|sale|current plan)$")
 YEARLY, MONTHLY = re.compile(r"(?i)(?:^|[^a-z])(?:annual(?:ly)?|year(?:ly)?)(?:$|[^a-z])"), re.compile(r"(?i)(?:^|[^a-z])month(?:ly)?(?:$|[^a-z])")
-DRAWN_AS_NO = "a dash or a cross"
+SHOWN_IF = ("x-show", "x-if", "v-show", "v-if", "ng-show", "ng-if")  # how scripts say when a box is to be seen
+A_CROSS, A_DASH, A_PLUS = "a cross", "a dash", "a plus, or other straight strokes"  # what an icon without a name shows
 SMALL, LINE, CARD = 300, 12, 600  # letters of a box whose text is kept, words of a box that may be one line, and words of a card
 FEW_WORDS, NOTHING = 80, 12  # a page with fewer may be nothing but a form or a notice, and one with less than 12 says nothing
 ELSEWHERE = "Look for the same text in the documentation of the service, or for a version of the page in Markdown."
@@ -54,6 +72,15 @@ SIGN_IN = re.compile(r"(?i)(?:sign|log)[ -]?(?:in|up)\b|login\b|welcome back\b|(
 FORGOTTEN = re.compile(r"(?i)\bforgot(?:ten)? (?:your |my )?password|\b(?:sign|log) in (?:to your account )?to continue\b")
 AGREES = re.compile(r"(?i)\s*(?:accept|agree|i agree|allow|ok|okay|got it|reject|refuse|decline|manage|customi[sz]e)\b")
 NEEDS_SCRIPTS = re.compile(r"(?i)\b(?:enable|turn on|activate|need|needs|requires?|allow)\b.{0,30}\bjavascript|javascript.{0,30}\b(?:required|disabled|turned off|not enabled)\b")
+FAULT_HEAD = re.compile(  # the title or the heading of a page that is not there. A page that explains such an error says more
+    r"(?i)\W*(?:(?:error|http)? ?(?:4(?:0[0134]|10|29)|50[0234])(?: error)?|oops|uh[- ]oh|sorry|just a moment|attention required|access denied|forbidden|bad gateway|(?:service|page) (?:temporarily )?unavailable|(?:under|down for) maintenance"
+    r"|we(?:'|\u2019)ll be (?:right )?back|(?:this |the )?page (?:was |is |could |can )?not (?:be )?found|not found|something went wrong|are you (?:a )?(?:human|robot))\W*(?:(?:this |the )?page (?:was |is )?not found|not found|something went wrong)?\W*")  # fmt: skip
+FAULT = re.compile(
+    r"(?i)\b(?:page (?:was |is |could |can )?not (?:be )?(?:found|loaded)|something went wrong|(?:can ?not|can.t|couldn.t|could not|unable to) (?:find|load|open|display) (?:this|that|the|your) page|(?:trouble|problems?|error) (?:with )?loading"
+    r"|(?:please )?try again (?:later|in (?:a |\d+ )?(?:few )?(?:moments?|seconds?|minutes?))|verif(?:y|ying) (?:that )?you(?:.re| are) (?:a )?human|checking your browser|review the security of your connection)\b")  # fmt: skip
+THIN = "\u00a0\u202f\u2009"  # spaces that hold a number together
+SPACED = re.compile(  # 1 200 €, as many pages in Europe write it. With a plain space it is one number only if a currency follows, or 000
+    rf"(?<![\d.,])(?<!\d )(?:([1-9]\d{{0,2}}(?:[{THIN}]\d{{3}})+|[1-9]\d{{0,2}}(?: \d{{3}})+(?=(?:,\d\d)?[ {THIN}]?(?:[{SIGNS[1:]}]|(?:{CODES}|z\u0142|kr)\b)))(?:,(\d\d)(?!\d))?|([1-9]\d{{0,2}}(?: \d{{3}})* 000))(?![\d]|[.,]\d)")  # fmt: skip
 DEEP = 40  # how far up a closing tag looks for its opening one
 
 
@@ -77,6 +104,11 @@ class Box:
         return box
 
 
+def one_number(text: str) -> str:
+    """10 000 is written as 10,000, and 1 200,50 as 1,200.50, before the spaces of a page are put in order. Else the reader would see 10 and 000."""
+    return SPACED.sub(lambda m: re.sub(r"\s", ",", m[1] or m[3]) + (f".{m[2]}" if m[2] else ""), text)
+
+
 class _Tags(HTMLParser):
     """The tags and texts of a page, one after the other."""
 
@@ -93,7 +125,7 @@ class _Tags(HTMLParser):
         self.events.append(("close", tag, None))
 
     def handle_data(self, data: str) -> None:
-        self.events.append(("text", data, None))
+        self.events.append(("text", one_number(data), None))
 
 
 class _Page:
@@ -203,6 +235,8 @@ class Read:
     password: bool  # it has a field for one
     asks_who: bool  # it has a field for that, for an e-mail address or for a name, or it speaks of a password that was forgotten
     heads: list[str]  # the title and the largest headings
+    trouble: bool  # all it says is that something went wrong, or that it wants to know whether we are human
+    sends_on: str  # the address to which it sends every browser at once
 
     def no_source(self) -> str:
         """Why this is not the page somebody meant, and what to do, or nothing. A page that holds a price is always read, and so is one that has something to say beside its form."""
@@ -213,6 +247,10 @@ class Read:
             return "This is a page to sign in on. Putright reads public pages only, so give the address of a page that everybody can open."
         if self.banner and self.words < NOTHING or self.only_cookies and self.words < 2 * FEW_WORDS:
             return f"Only the question about cookies came back, and not the page. {ELSEWHERE}"
+        if self.sends_on and self.words < 2 * NOTHING:
+            return f"The page only sends the browser on to another address, {self.sends_on[:200]}. Give the address where that ends."
+        if self.trouble:
+            return "The site sent an error message or a check for robots, and not the page. Open the address in a browser. If the page is there, try again later."
         if self.scripts and self.words < NOTHING and not self.seen or self.asks_for_scripts and self.words < 2 * NOTHING:
             return f"The page is put together by scripts in the browser, so there was nothing to read. {ELSEWHERE}"
         return ""
@@ -236,7 +274,12 @@ def read(html: str) -> Read:
     words = sum(len(text.split()) for text in seen)
     about_cookies = sum(len(text.split()) for text in seen if COOKIES.search(text))
     agrees = any(b.tag in ("button", "a", "input") and AGREES.match(shape.told(b) or b.has.get("value", "")) for b in page.boxes)
-    return Read(shape.result(), shape.inside, amounts(seen), list(dict.fromkeys(old)), words, scripts, asks_for_scripts, shape.banner, agrees and about_cookies * 2 > words, password, asks_who, heads)
+    sentences = [s for text in seen for s in re.split(r"(?<=[.!?]) ", text)]
+    fault = any(FAULT_HEAD.fullmatch(head) for head in heads) or any(FAULT.search(s) for s in sentences)
+    trouble = fault and words < FEW_WORDS and not amounts(s for s in sentences if not FAULT.search(s) and not FAULT_HEAD.fullmatch(s))
+    sends = (re.match(r"(?i)\s*\d\s*[;,]\s*url\s*=\s*['\"]?([^'\"\s]+)", b.has.get("content", "")) for b in page.boxes if b.tag == "meta" and b.has.get("http-equiv", "").lower() == "refresh")
+    sends_on = next((m[1] for m in sends if m), "")
+    return Read(shape.result(), shape.inside, amounts(seen), list(dict.fromkeys(old)), words, scripts, asks_for_scripts, shape.banner, agrees and about_cookies * 2 > words, password, asks_who, heads, trouble, sends_on)
 
 
 class _Shape:
@@ -252,7 +295,11 @@ class _Shape:
         self.cards_there: set[Box] = set()
         self.old: list[str] = []
         self.ids = {b.has["id"]: b for b in self.boxes if b.has.get("id")}
-        steps = [self.furniture, self.gaps, self.struck, self.badges, self.icons, self.copies, self.buttons]
+        self.control = self.controls()
+        self.described = {i for b in self.boxes for key in ("aria-controls", "aria-describedby") for i in b.has.get(key, "").split()}
+        self.tabs: set[Box] = set()  # boxes of which one is shown at a time, each with a control of its own
+        self.sides, self.place = self.both_sides()
+        steps = [self.furniture, self.unseen, self.gaps, self.struck, self.two_prices, self.badges, self.icons, self.copies, self.buttons]
         for step in (*steps, self.tables, self.variants, self.switch, self.labelled, self.cards, self.one_line):
             _measure(page, self.gone)
             step()
@@ -281,6 +328,44 @@ class _Shape:
             self.other[box.end] = ("close", tag, None)
         box.tag = tag
 
+    def controls(self) -> dict[str, Box]:
+        """{id of a box: the link or button that names it, as in href="#yearly" or onclick="show('yearly')"}"""
+        found: dict[str, Box] = {}
+        for box in self.boxes:
+            if box.tag in ("a", "button", "label") or box.has.get("role") in ("tab", "button"):
+                for key, said in box.has.items():
+                    names = said.partition("#")[2:] if key == "href" else () if key in ("id", "class", "style", "aria-labelledby") else re.findall(r"[\w:-]+", said)
+                    for name in names:
+                        if name in self.ids and self.ids[name] is not box:
+                            found.setdefault(name, box)
+        return found
+
+    def asked(self, box: Box) -> bool:
+        """Does the question that this answers, or the button that opens it, stand right above it?"""
+        for _ in range(3):
+            if not box.above or box.tag in ("td", "th", "tr") or not re.search(r"\w", self.told(box)):
+                return False
+            beside = box.above.inside
+            before = next((b for b in reversed(beside[: beside.index(box)]) if (b not in self.gone and b.words if isinstance(b, Box) else self.events[b][1].strip())), None)
+            if before is None:  # it is the first one in its box, so look above that
+                box = box.above
+                continue
+            if not isinstance(before, Box) or before.words > 2 * LINE:
+                return False
+            button = next((b for b in (before, *_in(before)) if b.tag in ("button", "summary") or b.has.get("role") == "button" or "aria-expanded" in b.has), None)
+            opens = button and ("aria-expanded" in button.has or not ASKS.match(self.told(button)) or re.match(r"(?i)(?:show|see|view|read|learn)\b", self.told(button)))  # and not "Buy now"
+            return bool(opens) or self.told(before).endswith("?")
+        return False
+
+    def one_more(self, box: Box) -> bool:
+        """Is it one of several of a kind, with a name of its own, of which the page shows the first ones? "Show more" brings the others. With the same name, or with none, it would be another version of the one in sight."""
+        if box.tag != "li" and sum(isinstance(b, Box) for b in _in(box)) < 2:
+            return False
+        name = lambda b: next((" ".join(self.events[i][1].split()) for i in range(b.start, b.end + 1) if self.events[i][0] == "text" and self.events[i][1].strip()), "")  # noqa: E731
+        kind = lambda b: set(b.has.get("class", "").split()) - {"hidden", "d-none"}  # noqa: E731
+        shown = [b for b in box.above.inside if isinstance(b, Box) and b is not box and b.tag == box.tag and kind(b) & kind(box) and not _is_hidden(b)]
+        return bool(shown) and not amounts(name(box)) and name(box) not in map(name, shown)
+
     # What is no part of what the page says
 
     def furniture(self) -> None:
@@ -292,7 +377,7 @@ class _Shape:
             frame = box.tag in ("header", "footer") and not box.within("main", "article", "section", "li")
             if frame or box.tag == "nav" or role in ("navigation", "banner", "contentinfo", "search", "menu", "menubar"):
                 self.gone.add(box)
-            elif asks and box.tag not in ("html", "body", "main", "article") and box.words < CARD and COOKIES.search(self.told(box)):
+            elif asks and box.tag not in ("html", "body", "main", "article") and box.words < CARD and COOKIES.search(self.told(box)) and (role or box.tag == "dialog" or not self.holds_more(box)):
                 self.gone.add(box)
                 self.banner = True
         whole = next((b for b in self.boxes if b.has.get("role") == "main" and b.tag != "main"), None)
@@ -307,16 +392,48 @@ class _Shape:
         else:
             self.inside = "body" if body.tag else "html" if any(b.tag == "html" for b in self.boxes) else ""
 
+    def holds_more(self, box: Box) -> bool:
+        """Sites name the box around the whole page after the question about cookies as well, and a plan or a chapter may be about consent."""
+        agrees = any(b.tag in ("button", "a") and AGREES.match(self.told(b)) for b in _in(box))
+        return bool(box.prices) or any(b.tag in ("main", "article", "h1") for b in _in(box)) or box.tag in ("section", "li") and not agrees
+
+    def unseen(self) -> None:
+        """What is hidden is read only if the page has a way to show it: the answer to a question, the panel of a tab, the prices on the other side of a switch.
+        The rest may be an offer that has ended, or the price in another country. A site may also hide its whole page until its scripts have run."""
+        for box in self.left():
+            opens_alone = box.tag == "dialog" and "open" not in box.has or box.has.get("role") in ("dialog", "alertdialog")
+            if not (opens_alone or _is_hidden(box)) or box.tag in ("html", "body", "main") or any(b.tag in ("main", "article", "h1") for b in _in(box)):
+                continue
+            named = [i for i in box.has.get("aria-labelledby", "").split() if i in self.ids and not box.start <= self.ids[i].start <= box.end]
+            if (own := box.has.get("id", "")) in self.control:
+                beside = [b for b in box.above.inside if isinstance(b, Box) and b.tag == box.tag and b.has.get("id") in self.control]
+                if len({self.control[b.has["id"]] for b in beside}) > 1 and not self.asked(box):
+                    self.tabs.update(beside)
+            elif box.has.get("role") != "tabpanel" and not named and own not in self.described and not self.side(box) and not (box.prices and all(self.sides.values())) and not self.asked(box) and not self.one_more(box):
+                self.gone.add(box)
+
     def gaps(self) -> None:
         """Words in boxes of their own do not run together, whatever the text says: <span>Included</span><span>with the plan</span>."""
-        last, closed, opened, still = "", False, False, 0
+        last, closed, opened, still, before = "", False, False, 0, ""  # before: all that the block has said so far
+        own = {b.inside[0]: b for b in self.boxes if len(b.inside) == 1 and isinstance(b.inside[0], int)}  # {place of a text: the box that holds nothing else}
         for i, (kind, value, _) in enumerate(self.events):
             if kind == "text":
-                if last and value and not still and (closed or opened) and not last[-1].isspace() and not value[0].isspace():
+                alone = own.get(i)
+                raised = alone and (alone.tag == "sup" or alone.within("sup"))
+                if alone and opened and not raised and before and not before[-1].isspace() and self.is_note(alone, before, closed):
+                    self.gone.add(alone)
+                    continue
+                cents = (closed or opened) and not raised and not still and are_cents(value, before) and not COUNTED.match(self.after(i))
+                if cents:
+                    self.add(i, ("text", ".", None))
+                in_price = re.search(rf"[{SIGNS}]\s*\d+$", before)
+                before += value
+                if last and value and not cents and not still and (closed or opened) and not last[-1].isspace() and not value[0].isspace():
                     whole, next_one = last.strip(), value.strip()
                     two = closed and opened and re.search(r"[a-z\d+%)]$", whole) and re.match(rf"[A-Z{SIGNS}]", next_one)
                     two = two or closed and opened and (re.search(r"[a-z)]{2}$", whole) and next_one[:1].isdigit() or MONEY.fullmatch(whole) and re.match(r"\d.* ", next_one))  # "Seats" "3" and "$5" "1 site"
                     two = two or closed and opened and len(whole.split()) > 2 and len(next_one.split()) > 1 and re.search(r"\w$", whole) and next_one[0].isalpha()  # "8 GB per project included" "then $0.125 per GB"
+                    two = two or closed and opened and whole[-1].isdigit() and next_one[0].isdigit() and not (in_price and len(next_one) == 1)  # "5" "10" in a row, and not "$1" "9"
                     amount = closed and (MONEY.fullmatch(whole) or kind_of(whole) == "count" and not whole.isdigit())
                     counted = closed and opened and re.search(r"\d$", whole) and re.match(r"(?:[a-z]{3}|[KMGT]i?B\b)", next_one)  # "10" "users", and not "1" "st"
                     if two or counted or opened and BADGE.match(next_one) or amount and re.match(r"[a-z]{2}|an? ", next_one):
@@ -326,7 +443,35 @@ class _Shape:
                 closed, opened = closed or kind == "close", kind == "open" and (closed or not opened) or opened
                 still += (kind == "open") - (kind == "close") if value in ("pre", "code") else 0
                 if value in BLOCKS or value == "br":
-                    last = ""
+                    last = before = ""
+
+    def after(self, place: int) -> str:
+        """The next words in the same block."""
+        for kind, value, _ in self.events[place + 1 :]:
+            if kind == "text" and value.strip():
+                return value.strip()
+            if kind != "text" and (value in BLOCKS or value == "br"):
+                break
+        return ""
+
+    def is_note(self, box: Box, before: str, closed: bool) -> bool:
+        """The mark of a footnote right behind a word or a number, without a <sup>: its name says it, its link leads down the page, or inside the box of the number there would be none with it, as with 1,000 and 2."""
+        mark = " ".join(self.told(box).split())
+        if not re.fullmatch(r"[\[(]?\d{1,2}[\])]?", mark) or box.tag in BLOCKS or are_cents(mark, before):
+            return False
+        named = A_NOTE.search(f"{box.has.get('class', '')} {box.has.get('role', '').removeprefix('doc-')}") or re.search(r"vertical-align: *super", box.has.get("style", ""))
+        return bool(named or box.tag == "a" and "#" in box.has.get("href", "") or not closed and re.search(r"\d,\d{3}$", before))
+
+    def two_prices(self) -> None:
+        """Two prices in boxes that look the same are two prices, one for the month and one for the year perhaps. An old price beside the new one looks different, for it has a line through it."""
+        look = lambda box: [(b.tag, b.has.get("class", ""), b.has.get("style", "")) for b in (box, *_in(box))]  # noqa: E731
+        for box in self.left():
+            if box.prices != 1 or box.tag in BLOCKS or not box.text or not MONEY.fullmatch(tidy(" ".join(box.text.split()))):
+                continue
+            beside = box.above.inside
+            behind = next((b for b in beside[beside.index(box) + 1 :] if b not in self.gone and (isinstance(b, Box) or self.events[b][1].strip())), None)
+            if isinstance(behind, Box) and look(behind) == look(box) and MONEY.fullmatch(tidy(" ".join((behind.text or "").split()))):
+                self.add(behind.start, ("text", "; ", None))
 
     def struck(self) -> None:
         """Words with a line through them no longer hold. A feature that is struck out in the list of a plan stays, because it says what the plan does not have."""
@@ -370,6 +515,7 @@ class _Shape:
         """A tick in a table is an answer: included. So is a feature that a card shows in grey: not included."""
         unnamed: dict[Box | None, list[tuple[Box, str]]] = {}
         done = -1  # up to where the last feature goes that is left out
+        crossed = self.crossed()
         for box in self.left():
             cell = box.tag in ("td", "th") or ROLES.get(box.has.get("role", "")) in ("td", "th")
             if cell and box.text is not None and not box.text.strip():
@@ -381,7 +527,7 @@ class _Shape:
                     while table and table.tag != "table" and ROLES.get(table.has.get("role", "")) != "table":
                         table = table.above
                     unnamed.setdefault(table, []).append((box, look))
-            elif box.text and not cell and box.start > done and self.is_grey(box):
+            elif box.text and not cell and box.start > done and (box in crossed or self.is_grey(box)):
                 self.left_out(box)
                 done = box.end
         for table, cells in unnamed.items():
@@ -397,7 +543,7 @@ class _Shape:
             if box.tag not in ("td", "th") and ROLES.get(box.has.get("role", "")) not in ("td", "th") or box.text is None:
                 continue
             said, (named, look) = box.text.strip(), self.icon(box)
-            if SAYS_YES.fullmatch(said) or not said and named or look == DRAWN_AS_NO:
+            if SAYS_YES.fullmatch(said) or not said and named or look in (A_CROSS, A_DASH, A_PLUS):
                 return False
             no = no or bool(SAYS_NO.fullmatch(said)) or not said and not look and box.tag == "td" and box.above.tag == "tr" and any(b.text and b.text.strip() for b in box.above.inside if isinstance(b, Box))
         return no
@@ -413,11 +559,45 @@ class _Shape:
                 self.add(inner.start, ("text", " ", None))
         self.add(first, ("text", "Not included: ", None))
 
-    def is_grey(self, box: Box) -> bool:
-        """Is this a feature that is shown as left out? A switch in grey is off, which is another matter."""
+    def may_be_left_out(self, box: Box) -> bool:
+        """A feature in few words. A switch in grey is off, which is another matter."""
         if not re.search(r"\w", box.text) or re.match(r"(?i)\s*(?:not|no) ", box.text) or box.prices or box.words > LINE:
             return False
-        if box.tag in ("a", "button", "label") or box.within("label", "button", "fieldset"):
+        return box.tag not in ("a", "button", "label") and not box.within("label", "button", "fieldset")
+
+    def crossed(self) -> set[Box]:
+        """Features with a cross before them, or with a dash where others in the same list have a tick.
+        Outside a list, and for a cross that only its lines give away, others of the same kind must have another sign. Else it may close a notice, or be the point of a list."""
+        signs: dict[Box, str] = {}
+        for box in reversed(self.left()):  # from the inside out: a box with several features in it is none itself
+            if box.tag in ("li", "p", "div", "dd") and box.text and self.may_be_left_out(box) and not any(b in signs and b.text.strip() != box.text.strip() for b in _in(box)):
+                if sign := self.sign(box):
+                    signs[box] = sign
+        others = [box for box, sign in signs.items() if sign not in ("no", A_CROSS, A_DASH, A_PLUS)]
+        beside = {(box.tag, box.above) for box in others}
+        alike = {(box.tag, name) for box in others for name in _classes(box).split() or [""]}
+        found = set()
+        for box, sign in signs.items():
+            if sign == "no" and box.tag == "li" or sign in ("no", A_CROSS, A_DASH) and (box.tag, box.above) in beside:
+                found.add(box)
+            elif sign in ("no", A_CROSS) and any((box.tag, name) in alike for name in _classes(box).split() or [""]):
+                found.add(box)
+        return found
+
+    def sign(self, box: Box) -> str:
+        """What stands before the words of this box: "yes", "no", how an icon without a name looks, or nothing."""
+        if mark := re.match(r"\s*(?:([\u2713\u2714\u2705])|[\u2715-\u2718\u274c])", box.text):
+            return "yes" if mark[1] else "no"
+        first = next((i for i in range(box.start, box.end + 1) if self.events[i][0] == "text" and self.events[i][1].strip() and not any(b.start < i <= b.end for b in _in(box) if b in self.gone)), -1)
+        icon = min((b for b in _in(box) if b.start < first and (b.tag in ("svg", "img", "i") or b.tag == "span" and not (b.text or "").strip())), key=lambda b: b.start, default=None)
+        if not icon:
+            return ""
+        said, look = self.icon(icon)
+        return {"included": "yes", "not included": "no"}.get(said, "") if said else look
+
+    def is_grey(self, box: Box) -> bool:
+        """Is this a feature that is shown as left out?"""
+        if not self.may_be_left_out(box):
             return False
         if box.tag == "li" and (self.icon(box)[0] == "not included" or any(_struck(b) and b.text == box.text for b in _in(box))):
             return True
@@ -444,7 +624,7 @@ class _Shape:
                 drawn = [e for e in self.events[i + 1 : box.end] if e[0] == "open" and e[1] in ("path", "line", "polyline", "polygon", "use", "circle", "rect")]
                 strokes = [dict(e[2]).get("d") or "" for e in drawn if e[1] == "path"]
                 no = drawn and all(e[1] in ("line", "path", "circle") for e in drawn) and all(STRAIGHT.fullmatch(d) for d in strokes) and any(e[1] != "circle" for e in drawn)
-                look = look or (DRAWN_AS_NO if no else repr(drawn))
+                look = look or (_strokes(drawn) if no else repr(drawn))
             elif tag == "img":
                 look = look or has.get("src", "")
         return "", look
@@ -462,9 +642,8 @@ class _Shape:
                 open_text.append(words)
         rest = " ".join(" ".join(open_text).split())
         there = amounts(rest)
-        controlled = {i for b in self.boxes for i in b.has.get("aria-controls", "").split()}
         for box in hidden:
-            if box.has.get("role") != "tabpanel" and box.has.get("id") not in controlled:
+            if box.has.get("role") != "tabpanel" and box.has.get("id") not in self.described and not self.asked(box):
                 said = " ".join((box.text if box.text is not None else self.told(box)).split())
                 if said in rest or box.words <= LINE and all(a in there for a in amounts(said)):
                     self.gone.add(box)
@@ -497,7 +676,7 @@ class _Shape:
         out, line, skip, apart = [], [], -1, False
         starts = {b.start: b for b in self.boxes}
         for i, (kind, value, _) in enumerate(self.events):
-            line += [e[1] for e in self.put.get(i, ()) if e == ("text", " ", None)]
+            line += [e[1] if e[1] in (" ", ".", "; ") else "; " for e in self.put.get(i, ()) if e[0] == "text" and (e[1] in (" ", ".", "; ") or e[1].startswith((" (billed", ", with")))]  # two prices with words between them are two
             if i <= skip or kind == "mark":
                 continue
             box = starts.get(i)
@@ -544,28 +723,50 @@ class _Shape:
         self.add(inner.start, ("close", "td", None), ("close", "tr", None))
         self.add(inner.end + 1, ("open", "tr", []), ("open", "td", []))
 
-    def switch(self) -> None:
-        """ "Pay yearly" is switched on, and the page shows a price per month. Then the price holds for those who pay yearly, and the line has to say so."""
-        sides: dict[bool, set[str]] = {True: set(), False: set()}  # is it on: its words
+    def both_sides(self) -> tuple[dict[bool, set[str]], int]:
+        """The names on a switch between monthly and yearly, {is it on: its words}, and the place where it ends."""
+        sides: dict[bool, set[str]] = {True: set(), False: set()}
         place = 0
         labels = {b.has["for"]: b for b in self.boxes if b.tag == "label" and b.has.get("for")}
         for n, box in enumerate(self.boxes):
             role, kind = box.has.get("role", ""), box.has.get("type", "").lower()
+            on = "checked" in box.has or "true" in (box.has.get("aria-selected"), box.has.get("aria-checked"), box.has.get("aria-pressed"))
+            if role == "switch" or box.tag == "input" and kind == "checkbox":  # it stands between its two names, or beside the one that it switches on
+                names = [self.events[i][1] if (i := self.next_text(place, step)) else "" for place, step in ((box.start, -1), (box.end, 1))]
+                names = [" ".join(name.split()) for name in names]
+                about = [name for name in names if _period(name)]
+                if len({_period(name) for name in about}) == 2:
+                    sides[on].add(names[1])
+                    sides[not on].add(names[0])
+                elif on and len(about) == 1:
+                    sides[True].add(about[0])
+                    sides[False].add("")
+                elif len(about) == 1 and kind_of(about[0]) == "period":  # "Pay yearly" is off, so it says nothing about the prices below it
+                    self.other[self.next_text(box.start, -1) if about[0] == names[0] else self.next_text(box.end, 1)] = ("text", " ", None)
+                place = max(place, box.end) if about else place
+                continue
             if box.tag == "input" and kind == "radio":
                 label = box.within("label") or labels.get(box.has.get("id", "")) or next((b for b in self.boxes[n + 1 : n + 3] if b.tag == "label"), None)
-                on = "checked" in box.has
             elif role in ("tab", "radio") or box.tag == "button" and "aria-pressed" in box.has:
-                label, on = box, "true" in (box.has.get("aria-selected"), box.has.get("aria-checked"), box.has.get("aria-pressed"))
+                label = box
             else:
                 continue
-            said = self.told(label) if label else ""
-            if 0 < len(said.split()) <= 8 and bool(YEARLY.search(said)) != bool(MONTHLY.search(said)):
+            if _period(said := self.told(label) if label else ""):
                 sides[on].add(said)
                 place = max(place, box.end)
+        return sides, place
+
+    def next_text(self, place: int, step: int) -> int:
+        """Where the text stands right before or behind a place, or 0."""
+        places = range(place + step, max(-1, place - 20) if step < 0 else min(len(self.events), place + 20), step)
+        return next((i for i in places if self.events[i][0] == "text" and self.events[i][1].strip()), 0)
+
+    def switch(self) -> None:
+        """ "Pay yearly" is switched on, and the page shows a price per month. Then the price holds for those who pay yearly, and the line has to say so."""
+        sides, place = self.sides, self.place
         if len(sides[True]) != 1 or not sides[False] or self.varied:
             return
-        plain = lambda said: re.sub(r"(?i)[\s(,.-]*(?:save|\d+ ?%).*$", "", said)  # noqa: E731
-        chosen, other = plain(next(iter(sides[True]))), plain(next(iter(sides[False]))) if len(sides[False]) == 1 else ""
+        chosen, other = _plain_name(next(iter(sides[True]))), _plain_name(next(iter(sides[False]))) if len(sides[False]) == 1 else ""
         done = -1
         for box in reversed(self.left()):  # from the inside out: the smallest box that holds the price and the month
             if box.start <= place or box.start <= done <= box.end or box.end == box.start or box.prices != 1 or box.words > LINE:
@@ -581,11 +782,10 @@ class _Shape:
         end = -1
         for box in self.left():
             if box.start > end and box.prices == 1 and box.words <= LINE and box.end > box.start and box.tag not in ("td", "th", "tr"):
-                marks = " ".join(v for k, v in box.has.items() if k in ("class", "id") or k.startswith("data-") and not re.search(r"\d", v))
-                yearly, monthly = bool(YEARLY.search(marks)), bool(MONTHLY.search(marks))
-                if yearly != monthly:
-                    kinds["yearly" if yearly else "monthly"].append(box)
+                if side := self.side(box):
+                    kinds[side].append(box)
                     end = box.end
+        kinds = kinds if all(kinds.values()) else self.panels()
         self.varied = all(kinds.values())
         if len(kinds["yearly"]) == len(kinds["monthly"]):  # "$10/mo" and "$120 billed yearly" are one price told in two ways, so the first one is not billed by the month
             twice = [month for year, month in zip(kinds["yearly"], kinds["monthly"], strict=True) if abs(worth(year.text) - 12 * worth(month.text)) < 0.5]
@@ -595,6 +795,24 @@ class _Shape:
                 for box in boxes:
                     if not re.search(r"(?i)year|annual|billed|paid|monthly", box.text or ""):
                         self.add(box.end, ("text", f" (billed {kind}) ", None))
+
+    def side(self, box: Box) -> str:
+        """Does a box belong to the yearly or to the monthly prices? Its names in the code say it, or the words on its tab."""
+        control = self.control.get(box.has.get("id", ""))
+        return _side(box) or control and _period(self.told(control)) or ""
+
+    def panels(self) -> dict[str, list[Box]]:
+        """Whole panels of prices, as in id="monthly" beside id="yearly": the smallest block around each price in them."""
+        sides = {b: side for b in self.left() if b.prices and (side := self.side(b))}
+        sides = {b: side for b, side in sides.items() if not any(sides.get(one, side) != side for one in _in(b))}  # the box around both sides is none
+        found: dict[str, list[Box]] = {"yearly": [], "monthly": []}
+        for box, side in sides.items():
+            for one in sorted((b for b in _in(box) if b.prices == 1 and not any(i.prices for i in _in(b))), key=lambda b: b.start):
+                while one.tag not in BLOCKS and one.above is not box and one.above.prices == 1 and one.above.words <= LINE:
+                    one = one.above
+                if one.end > one.start and one.words <= LINE and one not in found[side]:
+                    found[side].append(one)
+        return found
 
     def labelled(self) -> None:
         """The page itself says what a box is called: the panel of a tab, the features of a plan, the answer to a question."""
@@ -611,6 +829,7 @@ class _Shape:
                 self.names.add(name)
                 continue
             by = [self.ids[i] for i in box.has.get("aria-labelledby", "").split() if i in self.ids]
+            by = by or [self.control[box.has["id"]] for _ in "1" if box in self.tabs and not self.side(box)]
             if len(by) != 1 or by[0].tag == "h1" or box.words < 2 or box.start <= by[0].start <= box.end:
                 continue
             if box.tag not in ("main", "body", "table", "a", "input", "tr", "td", "th", "span", "svg"):
@@ -744,15 +963,57 @@ class _Shape:
         return out
 
 
+def _strokes(drawn: list[tuple]) -> str:
+    """A cross is two strokes that both lean, and a dash is one level stroke."""
+    moves = []  # how far each stroke goes to the right and down
+    for _, tag, attrs in drawn:
+        has = {k: v or "" for k, v in attrs}
+        if tag == "line":
+            moves.append((has.get("x1") != has.get("x2"), has.get("y1") != has.get("y2")))
+        for m in STROKES.finditer(has.get("d", "")) if tag == "path" else ():
+            to = m[4] or ("L" if m[1] == "M" else "l")
+            across, down = (m[5], "0") if to in "Hh" else ("0", m[5]) if to in "Vv" else (m[5], m[6] or "0")
+            moves.append((across != m[2], down != m[3]) if to == "L" else (float(across) != 0, float(down) != 0))
+    return A_CROSS if moves == [(True, True)] * 2 else A_DASH if moves == [(True, False)] else A_PLUS
+
+
+def _period(said: str) -> str:
+    """Is this one name on a switch between monthly and yearly, and which? "3,000 credits/month" is none."""
+    yearly, monthly = bool(YEARLY.search(said)), bool(MONTHLY.search(said))
+    return "" if yearly == monthly or len(said.split()) > 8 or re.search(r"\d", _plain_name(said)) else "yearly" if yearly else "monthly"
+
+
+def _plain_name(said: str) -> str:
+    return re.sub(r"(?i)[\s(,.-]*(?:save|\d+ ?%).*$", "", said)
+
+
+def _side(box: Box) -> str:
+    """The same from the names in the code: class="price-yearly", data-w-tab="Monthly", x-show="!isAnnual"."""
+    apart = lambda said: re.sub(r"(?<=[a-z])(?=[A-Z])", " ", said)  # noqa: E731
+    marks = apart(" ".join(v for k, v in box.has.items() if k in ("class", "id") or k.startswith("data-") and not re.search(r"\d", v)))
+    if (yearly := bool(YEARLY.search(marks))) != bool(MONTHLY.search(marks)):
+        return "yearly" if yearly else "monthly"
+    rule = apart(next((box.has[k] for k in SHOWN_IF if box.has.get(k)), ""))
+    if (yearly := bool(YEARLY.search(rule))) != bool(MONTHLY.search(rule)):
+        return "yearly" if yearly != bool(re.search(r"!|\bnot\b|\bfalse\b", rule)) else "monthly"
+    return ""
+
+
 def _classes(box: Box) -> str:
     return " ".join(c for c in box.has.get("class", "").split() if ":" not in c)  # "hover:line-through" is not struck out now
+
+
+def _is_hidden(box: Box) -> bool:
+    classes = box.has.get("class", "").split()
+    if box.has.get("hidden", "until-found") != "until-found" or re.search(r"(?i)display: *none", box.has.get("style", "")):
+        return True
+    return bool({"hidden", "d-none"} & set(classes)) and not any(re.search(r":(?:block|flex|grid|inline|table|contents)|d-\w\w-", c) for c in classes)  # small screens do not show it, and large ones do
 
 
 def _hidden(box: Box | None) -> bool:
     """Is it, or a box around it, out of sight until somebody chooses it?"""
     while box:
-        classes = box.has.get("class", "").split()
-        if "hidden" in box.has or box.has.get("aria-hidden") == "true" or re.search(r"display: *none", box.has.get("style", "")) or {"hidden", "d-none"} & set(classes) and not any(re.search(r":(?:block|flex|grid|inline)|d-\w\w-", c) for c in classes):
+        if _is_hidden(box) or box.has.get("aria-hidden") == "true":
             return True
         box = box.above
     return False

@@ -12,7 +12,7 @@ from .fact_gate import ALONE, ONES, TENS, TIMES, Names, clash, loose, numbers
 from .lab import Lab, LabDown
 from .letters import answer_in, deciding
 from .pages import Pages, Statement
-from .snippets import answer_imports
+from .snippets import answer_imports, blocks_to_use, choices, one_is_enough
 from .store import Store
 from .tie import FINE as STANDS
 from .tie import around
@@ -128,7 +128,7 @@ def doubts(text: str, question: str, there: Lab | Pages, roots: tuple[str, ...],
     decides: the line that decides the question, if one is known. It speaks of the plan and the kind of user that was asked about, and so it goes before every other line."""
     if roots:
         try:
-            found = there.ready().probe(answer_imports(text, roots))
+            found = one_is_enough(choices(blocks_to_use(text), roots), there.ready().probe(answer_imports(text, roots)))
         except LabDown:
             return ["the test lab is down, so the imports could not be looked up"]
         return [f"{name or module} is not in {module} on {there.version}" if name else f"{module} is not there on {there.version}" for (module, name), verdict in found.items() if verdict == "missing"]

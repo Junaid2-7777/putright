@@ -376,10 +376,10 @@ def test_a_colleague_who_was_faster_costs_nobody_their_words(card):
     before = all_replies(card)
     card.post("/api/decline/1", json={"reason": "", "by": "Kim"}).raise_for_status()
     refused = card.post("/api/approve/1", json={"message": "x"})
-    assert refused.status_code == 400
-    later = f"const now = {json.dumps(all_replies(card))}, was = fetch; fetch = async (url, options) => options ? {{ok: false, status: 400, json: async () => ({json.dumps(refused.json())})}} : {{ok: url in now, json: async () => now[url]}}; "
+    assert refused.status_code == 409 and refused.json()["decided"] == "declined"
+    later = f"const now = {json.dumps(all_replies(card))}, was = fetch; fetch = async (url, options) => options ? {{ok: false, status: 409, json: async () => ({json.dumps(refused.json())})}} : {{ok: url in now, json: async () => now[url]}}; "
     seen = read("desk.html", before, do(f"await pick('{key(card)}'); await press('Change the words'); type('Our own words.'); {later} await press('Approve my words')"))
-    assert "This was declined meanwhile by Kim." in seen["said"]
+    assert "Kim declined this a moment ago, so nothing goes out. If that was a mistake, undo it first." in seen["said"]
     said = line(seen["panel"])
     assert "Declined by Kim." in said and "Your words, which were not used" in said and "Our own words." in said
 

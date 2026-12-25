@@ -31,7 +31,7 @@ DAYS = {
 # Who may speak in a run, and what each of them can do. The pages draw these words, so a new one needs a drawing there
 WHAT = {
     "page": {"line gone", "says something else"},
-    "agent": {"search", "read", "look up", "list", "add", "draft", "gives up"},
+    "agent": {"plan", "search", "read", "look up", "list", "add", "draft", "gives up"},
     "code": {"look up", "refused", "passed", "look again", "taken back", "disputed", "left out", "starts over", "calls", "goes on"},
     "second model": {"still says it", "no longer says it", "no objection", "objects", "no reply", "it matters", "it does not matter"},
     "Future AGI": {"grounded", "not grounded", "not asked", "rightly taken back", "still on the page"},
@@ -84,6 +84,8 @@ class Run:
             given, gave, ok = str(s["attributes"].get("input.value", "")), str(s["attributes"].get("output.value", "")), s["status"]["status_code"] != "ERROR"
             if s["name"] == "search":
                 out.append(step(self.start(s), "agent", "search", given, ok))
+            elif s["name"] == "plan" and gave != "nothing new":
+                out.append(step(self.start(s), "agent", "plan", gave, ok))
             elif s["name"] == "read" and given.isdigit() and int(given) < len(every):
                 out.append(step(self.start(s), "agent", "read", every[int(given)].under or every[int(given)].page, ok))
             elif s["name"] == "fact gate":
@@ -113,7 +115,7 @@ def of_the_agent(steps: list[dict], offset: float) -> list[dict]:
     for s in steps:
         at, about, ok = offset + (s.get("at") or 0), s["about"], bool(s["ok"])
         match s["step"]:
-            case "search" | "read" | "look up" | "list" | "add":
+            case "plan" | "search" | "read" | "look up" | "list" | "add":
                 out.append(step(at, "agent", s["step"], about, ok))
             case "proof":
                 out.append(step(at, "code", "passed" if ok else "refused", about.removeprefix("refused: "), ok))
@@ -210,6 +212,11 @@ def _line(was: str, lines: list[dict], never_said: bool, question: str, pages: P
     return next((excerpt(x, was) for x in deciding(was, lines, question, pages, most=1)), None)
 
 
+def _in_turn(s: dict) -> tuple[float, int]:
+    """By the clock. At the same tenth of a second a plan comes before what was looked up for it, a change of it before the draft, and a draft before what was said about it."""
+    return s["at"], 0 if s["what"] == "plan" and not s["text"].startswith("changed ") else 1 if s["what"] in ("plan", "draft") else 2
+
+
 def steps(repair: dict, answer: dict, found: dict, pages: Pages, run: Run, came: str = "") -> list[dict]:
     """Everything that happened to one answer, from the page that changed to the person who decides. came: the day of the next change, if nobody had decided by then."""
     proof = json.loads(repair["proof"])
@@ -221,7 +228,7 @@ def steps(repair: dict, answer: dict, found: dict, pages: Pages, run: Run, came:
             verdict["at"] = round(draft["at"], 1)
     out = [_began(answer, repair, found, pages), *_same_words(run, proof), *noted, *_of_the_models(run)]
     out += _scores(proof, run.seconds, [s["what"] for s in out])
-    out = [out[0], *sorted(out[1:], key=lambda s: (s["at"], s["what"] != "draft"))]
+    out = [out[0], *sorted(out[1:], key=_in_turn)]
     end = max(run.seconds, out[-1]["at"])
     if repair["status"] not in ("repaired", "taken back"):
         out.append(step(end, "person", "needed", repair["reason"]))
@@ -397,7 +404,7 @@ def one_question(store: Store, about: Library, runs: dict[str, Run], key: str) -
     run = next((r for r in runs.values() if any(s["attributes"].get("session.id") == key for s in r.spans)), Run([]))
     asked = store.one("select question, reason, state from questions where id=?", key) or store.one("select question, '' as reason, 'answered' as state from answers where id=?", key)
     pages = about.lab(store.get("release"))
-    out = [step(0, "person", "question", asked["question"]), *sorted([*run.tools(pages), *_of_the_models(run)], key=lambda s: (s["at"], s["what"] != "draft"))]
+    out = [step(0, "person", "question", asked["question"]), *sorted([*run.tools(pages), *_of_the_models(run)], key=_in_turn)]
     return [*out, step(max(run.seconds, out[-1]["at"]), "person", "needed", asked["reason"])] if asked["state"] == "open" else out
 
 

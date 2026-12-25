@@ -395,19 +395,23 @@ def test_what_was_read_by_hand_stays_read_until_the_pages_say_something_new(desk
 
 def test_a_declined_answer_is_called_broken_and_nothing_else(desk, folder, monkeypatch):  # noqa: F811
     """Not "wrong from the start": one is older than the first page, and the other was right in January. And not "the page still says it"."""
-    (folder / "2026-09-01").mkdir()
-    (folder / "2026-09-01" / "prices.md").write_text(page(4), encoding="utf-8")
+    for day in ("2026-09-01", "2026-10-01"):
+        (folder / day).mkdir()
+        (folder / day / "prices.md").write_text(page(4), encoding="utf-8")
 
     with desk() as client:
         client.post("/api/answers", json=[given(77, day="2025-11-01"), given(10, "bob")]).raise_for_status()
         quiet(client)
         client.post("/api/decline/1").raise_for_status()
         assert states(client) == "1 still on the page 1 broken, not corrected"
-        load(client, "2026.6.1")
-        for r in client.store.rows("select id from repairs where approval='waiting'"):
-            client.post(f"/api/decline/{r['id']}").raise_for_status()
-        assert states(client) == "2 broken, not corrected"
-        load(client, "2026.9.1")
+        for version in ("2026.6.1", "2026.9.1"):  # each says something new, so each brings two new cards
+            load(client, version)
+            waiting = client.store.rows("select id from repairs where approval='waiting'")
+            assert len(waiting) == 2
+            for r in waiting:
+                client.post(f"/api/decline/{r['id']}").raise_for_status()
+            assert states(client) == "2 broken, not corrected"
+        load(client, "2026.10.1")
         assert states(client) == "2 broken, not corrected"
 
 
@@ -446,7 +450,7 @@ def test_the_release_in_use_is_not_blamed_for_a_break_on_another_one(monkeypatch
 
 def test_a_guest_reads_the_same_number_of_people(desk):  # noqa: F811
     with desk(on="2026.6.1", open_desk=True) as client:
-        client.post("/api/answers", json=[given(77), given(78), given(79, "bob")]).raise_for_status()
+        client.post("/api/answers", json=[given(77), given(78) | {"question": "How many exports in all?"}, given(79, "bob")]).raise_for_status()
         quiet(client)
         operator = on_the_desk(client)
         del client.headers["x-desk-key"]

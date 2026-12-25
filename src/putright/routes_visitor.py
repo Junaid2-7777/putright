@@ -4,18 +4,23 @@ from __future__ import annotations
 import json
 import time
 import uuid
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, BeforeValidator, Field
 
 from .by_person import signed
 from .decide import QUIET, TELL
+from .pace import pause
 from .questions import start_question
 from .shared import Number, Shared, Text
 from .store import SCRIPT, now
 from .work import Report, start_report
 
 OBJECTED = "A person at the desk will read your note. The note alone does not change the correction."
+
+# What a person typed. Blanks around it do not count, so blanks alone are no text
+Typed = Annotated[Text, BeforeValidator(lambda text: text.strip() if isinstance(text, str) else text)]
 
 
 def by_the_script(message: str) -> str:
@@ -24,11 +29,15 @@ def by_the_script(message: str) -> str:
 
 
 class Objection(BaseModel):
-    note: Text = Field(min_length=3, max_length=1000)
+    note: Typed = Field(min_length=3, max_length=1000)
+
+
+class Failed(Report):
+    note: Typed = Field(min_length=3, max_length=1000)  # not asked of Report itself, which also reads back what an older ledger holds
 
 
 class Ask(BaseModel):
-    question: Text = Field(min_length=8, max_length=2000)
+    question: Typed = Field(min_length=8, max_length=2000)
 
 
 def routes(here: Shared) -> APIRouter:
@@ -63,7 +72,7 @@ def routes(here: Shared) -> APIRouter:
                     store.seen(d["id"], who)
         waiting = [{"id": q["id"], "question": q["question"], "state": "failed", "reason": q["said"], "why": q["why"], "with_a_person": q["state"] == "open", "steps": [s["step"] for s in json.loads(q["steps"])], "seconds": 0}
                    for q in store.rows("select * from questions where person=? and kind='question' and state in ('open', 'closed') order by rowid", who)]  # fmt: skip
-        waiting += [{"id": j["id"], "question": j["question"], "state": "working", "reason": "", "why": "", "with_a_person": False, "steps": [s["step"] for s in j["steps"]], "seconds": round(time.time() - j["began"])} for j in list(here.jobs.values()) if j["person"] == who]
+        waiting += [{"id": j["id"], "question": j["question"], "state": "working", "reason": "", "why": "", "with_a_person": False, "steps": [s["step"] for s in j["steps"]], "seconds": round(time.time() - j["began"]), "provider_pause": pause()} for j in list(here.jobs.values()) if j["person"] == who]
         for a in mine:
             kept, tested = json.loads(a.pop("check_data")), store.one("select release from results where answer=? and verdict='fine' order by id desc", a["id"])
             a["real_replies"], a["still_works_on"] = kept.get("real_replies", 0), tested["release"] if tested and tested["release"] != a["release"] and not a["mended"] else ""  # else the correction was tested, not this
@@ -94,7 +103,7 @@ def routes(here: Shared) -> APIRouter:
         return {"ok": True}
 
     @api.post("/api/failed/{answer_id}", dependencies=[Depends(here.live_run)])
-    async def failed(request: Request, answer_id: str, body: Report, who: str = Depends(here.person)) -> dict:
+    async def failed(request: Request, answer_id: str, body: Failed, who: str = Depends(here.person)) -> dict:
         row, order = store.one("select * from answers where id=? and person=? and source='live'", answer_id, who), list(here.releases)
         if about.pages:
             body.version = store.get("release")

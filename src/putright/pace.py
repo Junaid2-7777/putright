@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import os
 import re
 import sqlite3
@@ -28,6 +29,7 @@ class Pacer:
 
     def __init__(self, per_minute: int = 23, tokens_per_minute: int = 200_000, max_waits: int = 5, shared: Path | None = None, kept_back: float = 0.2):
         self.per_minute, self.budget, self.max_waits, self.kept_back = per_minute, tokens_per_minute, max_waits, kept_back
+        self.held: dict[object, float] = {}  # requests of this program that wait because the provider asked for a pause, and when it ends
         if shared:
             shared.parent.mkdir(parents=True, exist_ok=True)
         self.base = sqlite3.connect(shared or ":memory:", timeout=20, isolation_level=None, check_same_thread=False)
@@ -50,19 +52,29 @@ class Pacer:
 
     async def turn(self, size: int = 0) -> None:
         """Wait for room, then reserve it. The lock keeps two programs from taking the same room."""
-        while True:
-            now = time.time()
-            self.base.execute("begin immediate")
-            try:
-                wait = self.delay(now, size, URGENT.get())
+        me = object()
+        try:
+            while True:
+                now = time.time()
+                self.base.execute("begin immediate")
+                try:
+                    wait, until = self.delay(now, size, URGENT.get()), self.base.execute("select until from blocked").fetchone()[0]
+                    if wait <= 0:
+                        self.base.execute("delete from sent where at < ?", (now - 120,))
+                        self.base.execute("insert into sent values(?, ?)", (now, size))
+                finally:
+                    self.base.execute("commit")
                 if wait <= 0:
-                    self.base.execute("delete from sent where at < ?", (now - 120,))
-                    self.base.execute("insert into sent values(?, ?)", (now, size))
-            finally:
-                self.base.execute("commit")
-            if wait <= 0:
-                return
-            await asyncio.sleep(min(wait + 0.05, 3))
+                    return
+                self.held[me] = until
+                await asyncio.sleep(min(wait + 0.05, 3))
+        finally:
+            self.held.pop(me, None)
+
+    def pause(self) -> int:
+        """In how many seconds the work goes on, if a request of this program waits now because the provider asked for a pause. Else 0.
+        The short waits between requests, which this pacer decides on itself, do not count."""
+        return max(math.ceil(max(tuple(self.held.values()), default=0) - time.time()), 0)
 
     def spent(self) -> tuple[int, int]:
         """Requests and tokens in the last minute."""
@@ -81,6 +93,14 @@ class Pacer:
 
 PACER = Pacer(int(os.getenv("PUTRIGHT_PER_MINUTE", "23")), int(os.getenv("PUTRIGHT_TOKENS_PER_MINUTE", "200000")), shared=Path(os.getenv("PUTRIGHT_PACE") or ROOT / ".cache" / "pace.db"))
 
+
+def pause() -> int:
+    return PACER.pause()
+
+
+# The most seconds for one request, with all pieces of its reply together. httpx counts the wait for each piece anew, so a provider that sends an empty line now and then would hold it for ever.
+# The longest of 166 replies in the recording of 23 December 2026 took 59 seconds, and a silence of 120 seconds ends a request in any case: see settings.py
+WHOLE = 150.0
 
 FIRST_TRY = 6500  # nine in ten replies fit in this, and the provider counts what is reserved, not what is used
 ROOM = re.compile(rb'("max_(?:completion_)?tokens"\s*:\s*)(\d+)')
@@ -105,7 +125,13 @@ class PacedClient(httpx.AsyncClient):
     async def _paced(self, request: httpx.Request, **options) -> httpx.Response:
         for attempt in range(PACER.max_waits + 1):
             await PACER.turn(len(request.content) // 5 + reserved(request.content))
-            response = await super().send(request, **options)
+            try:
+                async with asyncio.timeout(WHOLE) as clock:
+                    response = await super().send(request, **options)
+            except TimeoutError:
+                if not clock.expired():
+                    raise
+                raise httpx.ReadTimeout(f"no whole reply within {WHOLE:g} seconds", request=request) from None
             PACER.read(response.headers)
             if response.status_code != 429 or attempt == PACER.max_waits:
                 return response

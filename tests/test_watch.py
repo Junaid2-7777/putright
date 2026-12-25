@@ -297,6 +297,27 @@ def test_only_we_say_what_was_seen_on_a_page(site):
     assert str(counted(watch.fetch(site + "/sly"))) == "amounts seen: 2, kept: 2"
 
 
+def test_a_page_that_comes_back_with_half_of_its_lines_waits(folder):
+    """A table that loads its second half later. The rest says the same as before, so nothing but the count gives it away."""
+    table = lambda rows: "# Limits\n\n| What | Free | Pro |\n|---|---|---|\n" + "".join(f"| Limit {chr(65 + n)} | {n + 100} | {n + 200} |\n" for n in range(rows))  # noqa: E731
+    (folder / "2026-01-05" / "prices.md").write_text(table(12), encoding="utf-8")
+    seen = look(folder, TODAY, lambda _: table(6))
+    assert seen.version == "" and seen.short == ("prices.md",) and "had 12 statements, and now it has 6" in seen.failed["prices.md"] and days(folder) == ["2026-01-05"]
+    seen = look(folder, TODAY, lambda _: table(8))
+    assert seen.version and any("fell from 24 to 16" in note for note in seen.notes), "a page may shrink, and then the note says so"
+
+
+def test_a_small_page_that_loses_its_only_amount_waits(folder):
+    (folder / "2026-01-05" / "prices.md").write_text("# Limits\n\nThe Free plan allows 10 exports per day.\n\nAsk us for more.\n", encoding="utf-8")
+    seen = look(folder, TODAY, lambda _: "# Limits\n\nThis part could not be shown.\n\nAsk us for more.\n")
+    assert seen.version == "" and seen.short == ("prices.md",) and "held 1 different amount, and now it holds none" in seen.failed["prices.md"]
+
+
+def test_a_look_names_the_prices_that_it_left_out(folder):
+    seen = look(folder, TODAY, lambda _: PRICES.replace("The Pro plan costs $12 per month.", "The Pro plan costs $15 $12 per month."))
+    assert any("Taken for prices from before a sale, and left out: $15." in note for note in seen.notes)
+
+
 @pytest.mark.parametrize(("path", "why"), [("/list.pdf", "This is a PDF"), ("/hidden.pdf", "This is a PDF"), ("/data", "application/json"), ("/photo", "image/png"), ("/zip", "a file"), ("/login", "to sign in"), ("/sso", "to sign in"), ("/cookies", "about cookies"), ("/scripts", "by scripts"), ("/needs", "by scripts"), ("/wall", "to sign in"), ("/partners", "about cookies")])
 def test_what_is_no_source_is_refused_with_a_reason(site, path, why):
     with pytest.raises(NoPage, match=why):

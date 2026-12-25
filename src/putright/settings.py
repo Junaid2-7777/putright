@@ -18,6 +18,13 @@ MODEL = os.getenv("PUTRIGHT_MODEL", "deepseek-v4.1-flash-1017")
 REVIEWER = os.getenv("PUTRIGHT_REVIEWER", "glm-5.3-flash")
 
 
+def check_proxies() -> None:
+    """Asked at the start, because a slip in it would otherwise show only when the first visitor asks something."""
+    said = os.getenv("PUTRIGHT_PROXIES", "").strip()
+    if said and not said.isdecimal():
+        raise SystemExit("PUTRIGHT_PROXIES has to be a number: how many proxies stand between a visitor and this program. Leave it out if there is none.")
+
+
 class NoKey(RuntimeError):
     pass
 

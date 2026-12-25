@@ -105,11 +105,13 @@ def test_anything_else_is_no_verdict(theirs, reply, why):
 
 
 @pytest.mark.parametrize(("reply", "least", "most"), [
-    ((429, {"retry-after": "30"}, {}), 20, 31), ((429, {}, {"reset_at": (datetime.now(UTC) + timedelta(minutes=20)).isoformat().replace("+00:00", "Z")}), 1000, 1201),
+    ((429, {"retry-after": "30"}, {}), 20, 31), ((429, {}, {"reset_at": "in 20 minutes"}), 1190, 1201),
     ((429, {}, {"reset_at": None}), 590, 601), ((402, {}, {}), 590, 601), ((401, {}, {}), 3590, 3601), ((403, {}, {}), 50, 61),
 ])  # fmt: skip
 def test_after_a_limit_or_a_refusal_nothing_is_sent_for_a_while(theirs, reply, least, most):
     """After a 403 only for a minute: a firewall may answer that to the words of one visitor, who must not switch the check off for everybody."""
+    if reply[2].get("reset_at"):  # from now, and not from when the tests were collected
+        reply = (*reply[:2], {"reset_at": (datetime.now(UTC) + timedelta(minutes=20)).isoformat().replace("+00:00", "Z")})
     theirs.replies[:] = [reply]
     for _ in range(3):
         with pytest.raises(cloud.NotAsked, match="limit of the plan|refused the (?:keys|request)"):

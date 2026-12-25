@@ -1,12 +1,13 @@
 """What the operator can see and decide. Every address here needs the key of the desk."""
 from __future__ import annotations
 
+import contextlib
 import csv
 import io
 import json
 import os
 import re
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
@@ -18,14 +19,15 @@ from .by_person import check, doubts, line_that_decides, warning
 from .decide import QUIET, decide
 from .edited import answer as answer_within
 from .edited import moved, signed, turned
-from .engine import Release, doubted_by_hand, read_by_hand, written_by_hand
+from .engine import Release, doubted_by_hand, in_words, read_by_hand, written_by_hand
 from .fact_gate import loose
-from .outbox import COLUMNS, for_somebody_else, without_salutation
+from .outbox import COLUMNS, TO_ANYBODY, for_somebody_else, without_salutation
+from .pace import pause
 from .pages import Statement
 from .questions import CLOSED, REPLACED, STAYS_AS_IT_IS, WITH_A_PERSON
-from .routes_visitor import by_the_script
+from .routes_visitor import Typed, by_the_script
 from .shared import Number, Shared, Text, nameless
-from .store import OVERTAKEN, PROGRAM, SCRIPT, now, told
+from .store import OVERTAKEN, PROGRAM, SCRIPT, how_many, now, told
 from .tie import FINE as STANDS
 from .twins import for_day
 from .watch import NoPage
@@ -63,22 +65,22 @@ class Together(Signed):
 
 
 class SentBack(Signed):
-    note: Text = Field(min_length=3, max_length=600)
+    note: Typed = Field(min_length=3, max_length=600)
 
 
 class Declined(Signed):
-    reason: Text = Field(default="", max_length=600)
+    reason: Typed = Field(default="", max_length=600)
 
 
 class ByHand(Signed):
     right: bool
-    note: Text = Field(default="", max_length=600)
+    note: Typed = Field(default="", max_length=600)
 
 
 class Written(Signed):
     """What a person at the desk writes themselves."""
 
-    text: Text = Field(min_length=3, max_length=8000)
+    text: Typed = Field(min_length=3, max_length=8000)
     anyway: bool = False  # they have read the warning
 
 
@@ -95,11 +97,20 @@ def signed_for_all(by: str) -> str:
     return by if by in (PROGRAM, SCRIPT) else ""
 
 
-def decided_already(repair: dict, wanted: str) -> str:
-    """What to tell somebody whose button a colleague made useless, maybe in another window. Nothing if the repair still waits, or if it was decided just as they want it."""
-    by = f" by {repair['decided_by']}" if repair["decided_by"] else ""
-    said = {"declined": f"This was declined meanwhile{by}. Nothing goes out. Undo that first, if it was a mistake.", "approved": f"This was approved meanwhile{by}, so it was not declined."}
-    return "" if repair["approval"] == wanted else said.get(repair["approval"], "")
+def ago(at: str) -> str:
+    """How long ago something was decided. No hour is named, because the person may live in another time zone than this computer."""
+    minutes = int((datetime.fromisoformat(now()) - (then := datetime.fromisoformat(at))).total_seconds()) // 60
+    return "a moment ago" if minutes < 1 else f"{how_many(minutes, 'minute')} ago" if minutes < 60 else f"{how_many(minutes // 60, 'hour')} ago" if minutes < 1440 else f"on {in_words(then.date())}"
+
+
+def greeting_nobody(found: dict) -> dict:
+    """An answer and its letters, for a guest. "Hi Ann Miller," is a name too, and it stands again wherever a letter quotes the old answer."""
+    texts = (found["body"], found["original_body"] or "", *(r["message"] for r in found["repairs"]))
+    greetings = {text[: len(text) - len(without_salutation(text))].strip() for text in texts} - {""}
+    every = json.dumps(found)
+    for greeting in sorted((g for g in greetings if not TO_ANYBODY.fullmatch(g)), key=len, reverse=True):
+        every = re.sub(re.escape(json.dumps(greeting)[1:-1]) + r"(?: |\\n)*", "", every)
+    return json.loads(every)
 
 
 def for_a_sheet(value: object) -> object:
@@ -137,7 +148,7 @@ def routes(here: Shared) -> APIRouter:
     @api.get("/api/desk")
     def desk(request: Request) -> dict:
         guest, release = not here.holds_key(request), store.get("release")
-        doing = work | {"again": list(work["again"]), "checked": dict(work["checked"]), "steps": {k: list(v) for k, v in dict(work["steps"]).items()}}  # read first, so the desk is never shown as idle beside answers that look untested
+        doing = work | {"again": list(work["again"]), "checked": dict(work["checked"]), "steps": {k: list(v) for k, v in dict(work["steps"]).items()}, "provider_pause": pause()}  # read first, so the desk is never shown as idle beside answers that look untested
         (repairs, spoken_for), approved = here.one_of_each(here.repairs_shown()), store.outbox(holds=here.newest_says_so)
         read, pending = here.read_together(), here.broken_together()  # one of each is shown, and speaks for the others
         for same in (*read, *pending):
@@ -173,6 +184,7 @@ def routes(here: Shared) -> APIRouter:
         if recorded:
             found["repairs"] = [r | {"message": by_the_script(r["message"])} if r["decided_by"] == SCRIPT else r for r in found["repairs"]]
         if not here.holds_key(request):
+            found = greeting_nobody(found)
             found["repairs"] = [r | {"decided_by": signed_for_all(r["decided_by"])} for r in found["repairs"]]
             for holds_lessons in (found["check_data"], *(r["proof"] for r in found["repairs"])):
                 if holds_lessons.get("lessons"):
@@ -236,7 +248,8 @@ def routes(here: Shared) -> APIRouter:
     @api.get("/api/outbox.csv")
     def outbox(confirmed: bool = False, new: bool = False) -> Response:
         """Approved changes that still hold as a file, for the helpdesk that the past answers came from: the same rows as a bot gets. Every file begins with the first one, and collected says which rows were taken along before.
-        new: only the rows that nobody has taken along yet."""
+        new: only the rows that nobody has taken along yet.
+        Downloading it claims no letter, because an operator may only want to read it. If a bot is connected as well, whoever sends from the file asks for each letter with POST /api/sent, or a person can get it twice."""
         text = io.StringIO(newline="")
         rows = csv.DictWriter(text, COLUMNS)
         rows.writeheader()
@@ -292,28 +305,35 @@ def routes(here: Shared) -> APIRouter:
         not_while_testing()
         return same
 
-    @api.post("/api/approve/{repair_id}")
-    def approve(repair_id: Number, body: Approval) -> dict:
+    def decided_already(found: dict, instead: str) -> JSONResponse:
+        """Two windows, or two people. Whoever comes second reads what was decided and when, and that their own click did nothing. instead: the sentence on that."""
+        (when, by), what = store.decided(found["id"]), found["approval"]
+        verb = "closed" if found["method"] == "none" else what
+        said = f"{here.too_late(found)} The answer was tested again." if what == OVERTAKEN else f"{by[:1].upper() + by[1:] or 'Somebody'} {verb} this {ago(when) if when else 'already'}{instead}"
+        return JSONResponse({"detail": said, "decided": what, "at": when, "by": by}, 409)
+
+    @api.post("/api/approve/{repair_id}", response_model=None)
+    def approve(repair_id: Number, body: Approval) -> dict | JSONResponse:
         """One click is about this repair and its twins. A changed wording goes to all of them, each with their own day."""
         same = not_sent_back(repair_id)
+        undo_first, other_words = ", so nothing goes out. If that was a mistake, undo it first.", ", with other words than those on your screen. The approved words stay."
+        if same[0]["approval"] == "approved":  # the same button pressed twice is no second decision
+            mine, edited = (body.message or "").replace("\r\n", "\n"), json.loads(same[0]["proof"]).get("edited")
+            return {"approval": "approved", "answers": len(same)} if (not edited if body.message is None else same[0]["message"] in (mine, signed(mine))) else decided_already(same[0], other_words)
+        if same[0]["approval"] != "waiting":
+            return decided_already(same[0], undo_first)
         if recorded and len(body.message or "") > 6000:
             raise HTTPException(400, "Please keep it under 6,000 letters.")
-        found = same[0] if same else None
-        if found and found["approval"] == OVERTAKEN:
-            raise HTTPException(409, f"{here.too_late(found)} The answer was tested again.")
-        if found and (done := decided_already(found, "approved")):
-            raise HTTPException(400, done)
-        if found and found["approval"] == "approved" and body.message and found["message"] not in (text := body.message.replace("\r\n", "\n"), signed(text)):
-            raise HTTPException(400, f"This was approved meanwhile{f' by {by}' if (by := found['decided_by']) else ''}, and your own words were not used.")
-        if found and (why := here.too_late(found)):
+        found = same[0]
+        if why := here.too_late(found):
             raise HTTPException(400, f"{why} So it can only be declined.")
-        if body.message and found and about.pages and not recorded and (lines := json.loads(found["proof"]).get("lines")):
+        if body.message and about.pages and not recorded and (lines := json.loads(found["proof"]).get("lines")):
             # Words can be wrong without a new figure: another plan, another day. So the gate reads them too, and says only what it did not say before the change.
             asked, names = store.one("select question from answers where id=?", found["answer"])["question"], here.lab(found["after_release"]).names
             wrong = [loose(answer_within(text), [str(Statement(x["page"], x["under"], x["text"])) for x in lines], asked, names) for text in (found["message"], body.message.replace("\r\n", "\n"))]
             if new := [w for w in wrong[1] if w not in wrong[0]]:
                 raise HTTPException(400, f"The check says about your wording: {'. '.join(new)}.")
-        changed = found and body.message is not None and body.message.replace("\r\n", "\n") != found["message"].replace("\r\n", "\n")
+        changed = body.message is not None and body.message.replace("\r\n", "\n") != found["message"].replace("\r\n", "\n")
         if changed and about.pages and (why := moved(found["message"], text := body.message.replace("\r\n", "\n")) or turned(found["message"], text, here.lab(found["after_release"]).names)):
             raise HTTPException(400, why)  # a few words can turn a sentence round without giving the gate anything to object to
         words = {r["id"]: body.message if r["person"] == found["person"] else for_somebody_else(body.message) for r in same} if changed else {}
@@ -321,8 +341,10 @@ def routes(here: Shared) -> APIRouter:
         try:
             done = store.approve_all(letters or [(repair_id, body.message)], body.by)[0]
         except (KeyError, ValueError) as error:
+            if (by_now := here.one_repair(repair_id)) and by_now["approval"] != "waiting":  # in this very moment
+                return decided_already(by_now, other_words if by_now["approval"] == "approved" else undo_first)
             raise HTTPException(400, str(error)) from error
-        if changed and about.pages and found["approval"] == "waiting":
+        if changed and about.pages:
             took_out, put_in = lessons.what_changed(lessons.bare_answer(found["message"]), lessons.bare_answer(body.message, found["answered"]))
             learned(lessons.REWORDED, found, took_out, put_in, body.by)
         return {"approval": done["approval"], "answers": len(letters)}
@@ -336,8 +358,9 @@ def routes(here: Shared) -> APIRouter:
         for card in [c for c in here.one_of_each(here.repairs_shown())[0] if c["together"] and (seen is None or c["id"] in seen)]:
             same = store.twins(card["id"])
             if not any(r["answer"] in work["again"] or here.too_late(r) for r in same):  # asked one by one, because each approval may overtake another
-                store.approve_all([(r["id"], None) for r in same], body.by if body else "")
-                done += len(same)
+                with contextlib.suppress(ValueError):  # somebody declined it in this very moment. The others go on
+                    store.approve_all([(r["id"], None) for r in same], body.by if body else "")
+                    done += len(same)
         return {"approved": done}
 
     @api.post("/api/again/{repair_id}", dependencies=live)
@@ -447,11 +470,11 @@ def routes(here: Shared) -> APIRouter:
         if not body.anyway and (stop := look_again(body.text, found["question"], version, found["answer"])):
             return stop
         if found["kind"] == "objection":  # a few words to one customer about a correction. To change the answer, the operator writes a new one
-            store.write("update questions set state='replied', reply=?, replied=?, said='' where id=? and state='open'", body.text.strip(), now(), question_id)
+            store.write("update questions set state='replied', reply=?, replied=?, said='' where id=? and state='open'", body.text, now(), question_id)
             store.event("replied", "A person replied to an objection.", found["answer"], body.by)
             return {"ok": True}
         not_while_testing()
-        if not store.reply(question_id, body.text.strip(), *check(body.text, version, here.roots), version, body.by):
+        if not store.reply(question_id, body.text, *check(body.text, version, here.roots), version, body.by):
             raise HTTPException(409, "This question is not waiting for an answer.")
         lessons.learn(store, lessons.WRITTEN, question_id, found["question"], "", body.text, by=body.by)
         return {"ok": True}
@@ -485,17 +508,22 @@ def routes(here: Shared) -> APIRouter:
             here.mind_who_stays(r["answer"])
         return {"approval": "waiting", "answers": n}
 
-    @api.post("/api/decline/{repair_id}")
-    def decline(repair_id: Number, body: Declined | None = None) -> dict:
+    @api.post("/api/decline/{repair_id}", response_model=None)
+    def decline(repair_id: Number, body: Declined | None = None) -> dict | JSONResponse:
         """reason: why, in a few words. The agent reads it before it answers something alike."""
         same, reason, by = not_sent_back(repair_id), body.reason if body else "", body.by if body else ""
-        if done := decided_already(same[0], "declined"):
-            raise HTTPException(400, done)
         n = store.decline(*(r["id"] for r in same), by=by)
-        if reason and same and same[0]["approval"] == "waiting":
+        if not n:
+            found = here.one_repair(repair_id)
+            if found["approval"] != "declined":
+                return decided_already(found, ", so it was not declined. If the approval was a mistake, the card shows whether it can still be undone.")
+            if reason and reason not in [json.loads(r["proof"]).get("declined_because") for r in same]:  # it is kept with one of the twins
+                return decided_already(found, ", and your reason was not kept.")
+            return {"ok": True, "answers": 0}  # the same button pressed twice
+        if reason:
             store.write("update repairs set proof=json_set(proof, '$.declined_because', ?) where id=?", reason, repair_id)
             learned(lessons.DECLINED, same[0], lessons.bare_answer(same[0]["message"]), reason, by)
-        if same and same[0]["approval"] == "waiting" and same[0]["method"] != "none":
+        if same[0]["method"] != "none":
             store.event("decided", f"A person declined a repair{f': {reason}' if reason else '.'}", same[0]["answer"], by)
         for r in same if about.pages else []:  # it may have been about other pages than those in use, which still say what the answer says
             store.write("update answers set status='fine' where id=? and status='broken' and (select verdict from results where answer=answers.id and release=? order by id desc limit 1)='fine'", r["answer"], store.get("release"))

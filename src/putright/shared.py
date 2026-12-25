@@ -24,7 +24,7 @@ from .decide import QUIET, TELL
 from .engine import decide_again, in_words
 from .libraries import LIBRARIES
 from .pages import addresses, day_of, time_of
-from .store import HELD_UP, OVERTAKEN, STAYS, Store, overtaken, today
+from .store import HELD_UP, NEVER_SENT, OVERTAKEN, STAYS, Store, overtaken, today
 from .twins import grouped, said, state
 
 QUESTIONS_PER_HOUR, QUESTIONS_PER_HOUR_FROM_ALL = 8, 60
@@ -59,6 +59,8 @@ class Shared:
 
     def __init__(self, app: FastAPI, store: Store, library: str, traces: Path, open_desk: bool, recorded: bool):
         self.app, self.store, self.library, self.traces, self.open_desk, self.recorded = app, store, library, traces, open_desk, recorded
+        if not recorded:  # there nobody closes a conversation any more, and today is long after the last card
+            store.reopened = self.who_hears_after_all
         self.about = LIBRARIES[library]
         self.lab, self.releases = self.about.lab, self.about.releases
         if recorded and (last := store.get("release")) in self.releases:  # nothing came after a run that is over. A later version in its folder is there for the check at the end of the story
@@ -152,11 +154,13 @@ class Shared:
         return f"the pages of {in_words(date.fromisoformat(day_of(version)))}{f', {at} UTC' if (at := time_of(version)) else ''}" if self.about.pages else version
 
     def calendar(self, source: str, version: str, arriving: bool) -> date:
-        """The day the contact rules go by. Public history is replayed, so there it is the day the release came out."""
+        """The day the contact rules go by. Public history is replayed, so there it is the day the release came out.
+        If later versions are known, time has gone on since, up to the next one. Not on a ledger that was taken through old versions one by one: there it stays the day on which this one arrived,
+        so that a card says the same after somebody wrote an answer, closed a conversation or started the program again."""
         later = list(self.releases)[list(self.releases).index(version) + 1 :]
         if source == "live" or (source == "file" and not later):
             return today()
-        return date.fromisoformat(self.releases[version if arriving or not later else later[0]])
+        return date.fromisoformat(self.releases[version if arriving or not later or version == self.store.get("replayed") else later[0]])
 
     # What the ledger says about answers and their repairs
 
@@ -197,9 +201,9 @@ class Shared:
         return bool(self.store.one("select 1 from results where answer=? and release=? and verdict='fine'", row["answer"], coming))
 
     def note_left(self, answer_id: str) -> tuple[int, str]:
-        """What the operator wrote about the last repair of this answer, if a newer version came before the decision. The next repair is made with it. Also the number of that repair."""
-        last = self.store.one("select id, coalesce(same_as, id) as first, approval, json_extract(proof, '$.note') as note from repairs where answer=? and method!='none' order by id desc", answer_id)
-        return (last["id"], self.store.get(f"again {last['id']}") or self.store.get(f"again {last['first']}") or last["note"] or "") if last and last["approval"] == OVERTAKEN else (0, "")
+        """What the operator wrote about the last repair of this answer, if a newer version came before the decision, or if it has to be written again. The next repair is made with it. Also the number of that repair."""
+        last = self.store.one("select id, coalesce(same_as, id) as first, approval, json_extract(proof, '$.note') as note, json_extract(proof, '$.why') as why from repairs where answer=? and method!='none' order by id desc", answer_id)
+        return (last["id"], self.store.get(f"again {last['id']}") or self.store.get(f"again {last['first']}") or last["note"] or "") if last and (last["approval"] == OVERTAKEN or last["why"] == NEVER_SENT) else (0, "")
 
     def decision(self, answer_id: str, but_not: int = 0) -> bool:
         """Does a finished repair of this answer wait for a decision? A second one beside it would stand in its way."""
@@ -212,7 +216,7 @@ class Shared:
     def repairs_shown(self) -> list[dict]:
         """What the desk lists: the repairs for the release in use, those for the release an answer was last tested on, and whatever waits for a decision or came from a person."""
         found = self.store.rows(f"""select (select verdict from results t where t.answer=r.answer and t.release=r.after_release order by t.id desc limit 1) as verdict, json_extract(a.check_data, '$.standing') as standing, json_extract(r.proof, '$.still_true') as still_true, coalesce(json_extract(r.proof, '$.changed'), '') as changed,
-          r.id,coalesce(r.same_as, r.id) as same_as,r.answer,r.method,r.status,r.action,r.action_reason,r.approval,r.decided_by,r.reason,r.after_release,a.person,a.source,a.answered,substr(a.question,1,140) as question,a.release as now_on,a.original_body is not null as mended, d.seen, case when d.send then d.sent end as sent, d.collected
+          r.id,coalesce(r.same_as, r.id) as same_as,r.alike,r.answer,r.method,r.status,r.action,r.action_reason,r.approval,r.decided_by,r.reason,r.after_release,a.person,a.source,a.answered,substr(a.question,1,140) as question,a.release as now_on,a.original_body is not null as mended, d.seen, case when d.send then d.sent end as sent, case when d.unsent then null else d.collected end as collected
           from repairs r join answers a on a.id=r.answer left join deliveries d on d.repair=r.id where not {HELD_UP} and (r.after_release=? or r.method='none'
           or r.approval='waiting' and (r.status in ('repaired','taken back') or r.after_release=(select release from results t where t.answer=r.answer order by t.id desc limit 1))) order by a.source desc, r.id""", release := self.store.get("release"))  # fmt: skip
         return [r | {"blocked": self.too_late(r, release)} for r in found]
@@ -227,7 +231,7 @@ class Shared:
             letters = {r["person"] for r in same if r["action"] == TELL} if shown["source"] != "history" else ()
             about = {"flags": list(dict.fromkeys(f for r in same for f in flags.get(r["id"], [])))}
             about["together"] = shown["approval"] == "waiting" and all(levels.level(r["status"], r["action"], bool(r["still_true"]), bool(about["flags"])) != levels.ALONE and not r["blocked"] for r in same)
-            out.append({k: v for k, v in shown.items() if k != "same_as"} | {"answers": len(same), "people": len({r["person"] for r in same}), "letters": len(letters)} | about)
+            out.append({k: v for k, v in shown.items() if k not in ("same_as", "alike")} | {"answers": len(same), "people": len({r["person"] for r in same}), "letters": len(letters)} | about)
             spoken_for |= {r["answer"]: shown["answer"] for r in same if r is not shown}
         return out, spoken_for
 
@@ -262,7 +266,7 @@ class Shared:
         """Broken answers with no repair yet, also if the model or the lab was down when it was to be made. A person can report a break on a release not loaded here, so a repair for a later release counts as well, and so does one for the release on which it was found broken."""
         order, repairs = {version: n for n, version in enumerate(self.releases)}, self.store.rows(f"select answer, after_release from repairs r where not {HELD_UP}")
         handled = {r["answer"] for r in repairs if order.get(r["after_release"], -1) >= order[self.store.get("release")]} | {(r["answer"], r["after_release"]) for r in repairs}
-        held = f"exists (select 1 from repairs r where r.answer=a.id and {HELD_UP})"
+        held = f"exists (select 1 from repairs r where r.answer=a.id and {HELD_UP} and json_extract(r.proof, '$.why')!='{NEVER_SENT}')"
         return [b for b in self.store.rows(f"select a.*, (select release from results r where r.answer=a.id order by r.id desc limit 1) as tested_on, (select verdict from results r where r.answer=a.id order by r.id desc limit 1) as verdict, {held} as held_up from answers a where status='broken' order by source desc, answered desc") if b["id"] not in handled and (b["id"], b["tested_on"]) not in handled]
 
     def mind_who_stays(self, answer_id: str) -> None:
@@ -275,6 +279,11 @@ class Shared:
     def who_hears_now(self, answer_id: str) -> None:
         """A bot or a file says that a conversation was closed, or is open again."""
         decide_again(self.store, answer_id, self.releases, lambda version: self.calendar("file", version, arriving=False))
+
+    def who_hears_after_all(self, answer_id: str) -> None:
+        """A decision was undone, and the card waits again. Since it was written the conversation may have been closed, or the letter has moved on to another answer to the same person."""
+        if self.store.one("select 1 from answers where id=? and source='file'", answer_id):
+            self.who_hears_now(answer_id)
 
     def last_detail(self, answer_id: str, release: str = "") -> dict:
         """What the last test of an answer found, on this release or on any."""

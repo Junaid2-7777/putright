@@ -117,6 +117,14 @@ def test_the_letters_in_the_ledger_quote_their_proof():
     assert len(rows) > 10 and all(letters.quotes(message) and all(x.lower() in lines for x in letters.quotes(message)) for message, lines in rows)
 
 
+def test_the_line_with_the_words_of_the_answer_is_shown():
+    """Two lines give 429 for two limits. The letter quoted the shorter one, and that was about the other limit."""
+    lines = [{"page": "Fair use", "under": "Abuse limit", "text": "The abuse limit returns a simple 429 Too Many Requests response."},
+             {"page": "Pull limits", "under": "Limits", "text": "When you issue a pull and you are over the pull limit, Docker Hub returns a 429 response code with this body when the manifest is requested."}]  # fmt: skip
+    text = letters.told("When you are over the pull limit, Docker Hub returns a 429 response code.", lines, DAYS[1], pages=HERE)
+    assert "over the pull limit, Docker Hub returns a 429 response code with this body" in text and "abuse" not in text
+
+
 def test_a_letter_says_only_what_is_known():
     say = {shape: write() for shape, write in SHAPES.items()}
     assert "That is out of date, and I am sorry." in say["out of date"] and "The page no longer says that, and I am sorry." in say["silent page"] and "Another page may still give the figure." in say["silent page"]
@@ -192,6 +200,9 @@ def test_a_person_who_was_not_told_reads_what_they_really_got(monkeypatch, pages
     script(monkeypatch, ("search", {"words": "free pulls"}), ("stated", NOW), marks=YES)
     again = fix(original_body="The Free plan allows 200 pulls per 6 hours.")
     assert again["proof"]["same_for_them"] == decide.STILL_RIGHT and "sorry" not in again["message"], "the page is back where it was, so what they read is right"
+    script(monkeypatch, ("search", {"words": "free pulls"}), ("stated", NOW), marks=YES)
+    ours = letters.told("The Free plan allows 9 pulls per hour.", GONE, "1 May 2025", pages=pages[0], question=row["question"])
+    assert "No person has read it" in ours and fix(original_body=ours)["message"].startswith(said.split(" That does not")[0]), "of our own first answer only the answer is quoted, not the lines and the note below it"
 
 
 @pytest.mark.parametrize("words", ["I know", "guarantee", "correct", "verified"])

@@ -21,7 +21,7 @@ function file(name) {
   return files.get(name)
 }
 const now = () => new Date().toISOString()
-const refuse = (why, warnings, status = 409) => { throw Object.assign(new Error(why), {status, warnings}) }
+const refuse = (why, warnings, status = 409, more = {}) => { throw Object.assign(new Error(why), {status, warnings, ...more}) }
 const LIVE = 'This is a recorded run, and no AI model is connected to it. The README says how to start a live one.'
 const ONLY_NOTES = 'This is a recorded run. It can only play back the notes it was recorded with.', ONLY_QUESTIONS = 'This is a recorded run. It can only answer the questions it was recorded with.'
 
@@ -197,19 +197,21 @@ function go(all, id, step, impossible) {
   keep(all)
   return next
 }
-/* What to tell somebody whose button another tab made useless. Nothing if the card still waits, or if it was decided just as they want it */
-function decidedAlready(card, wanted) {
-  const by = card.decided_by ? ` by ${card.decided_by}` : ''
-  return card.approval === wanted ? '' : {declined: `This was declined meanwhile${by}. Nothing goes out. Undo that first, if it was a mistake.`, approved: `This was approved meanwhile${by}, so it was not declined.`}[card.approval] || ''
+/* Two tabs, and the other one was faster. Whoever comes second reads what was decided and when, and that their own click did nothing. instead: the words on that. As in routes_desk.py */
+function ago(at) {
+  const minutes = Math.floor((Date.now() - new Date(at)) / 60_000), of = (n, one) => `${n} ${one}${n === 1 ? '' : 's'} ago`
+  return minutes < 1 ? 'a moment ago' : minutes < 60 ? of(minutes, 'minute') : minutes < 1440 ? of(Math.floor(minutes / 60), 'hour') : `on ${day(at)}`
+}
+function decidedAlready(id, card, instead) {
+  const at = steps(id).findLast(s => s.repair === card.id)?.at || '', by = card.decided_by || ''
+  refuse(`${by.replace(/^./, c => c.toUpperCase()) || 'Somebody'} ${card.method === 'none' ? 'closed' : card.approval} this ${at ? ago(at) : 'already'}${instead}`, undefined, 409, {decided: card.approval, at, by})
 }
 const withCard = (all, repair) => all.order.find(a => told(all, a, all.states[a]).rows.some(r => r.id === repair)) || refuse('There is no repair with this number.', undefined, 404)
 async function approve(all, repair, body) {
   const id = withCard(all, repair), card = told(all, id, (await file(id + '.json')).states).detail.repairs.find(r => r.id === repair)
   let words = body.message?.replaceAll('\r\n', '\n') ?? card.message
-  const done = decidedAlready(card, 'approved')
-  if (done) refuse(done, undefined, 400)
-  if (card.approval === 'approved' && ![words, signed(words)].includes(card.message)) refuse(`This was approved meanwhile${card.decided_by ? ` by ${card.decided_by}` : ''}, and your own words were not used.`, undefined, 400)
-  if (card.approval !== 'waiting') return
+  if (card.approval === 'approved') return (body.message == null ? !card.proof.edited : [words, signed(words)].includes(card.message)) || decidedAlready(id, card, ', with other words than those on your screen. The approved words stay.')
+  if (card.approval !== 'waiting') decidedAlready(id, card, ', so nothing goes out. If that was a mistake, undo it first.')
   if (words === card.message) return void go(all, id, {what: 'approved', repair, by: body.by}, 'There is nothing to approve here yet. Write the answer yourself, or send this back with a note.')
   if (words.length > 6000) refuse('Please keep it under 6,000 letters.')
   const why = moved(card.message, words) || turned(card.message, words, all.names)
@@ -330,7 +332,13 @@ call = async (url, options) => {
   }
   else switch (name) {
     case 'approve': await approve(all, +rest, body); return {approval: 'approved', answers: 1}
-    case 'decline': { const id = withCard(all, +rest), card = told(all, id, all.states[id]).rows.find(r => r.id === +rest), done = decidedAlready(card, 'declined'); if (done) refuse(done, undefined, 400); if (card.approval === 'waiting') go(all, id, {what: 'declined', repair: +rest, reason: (body.reason || '').trim(), by: body.by}, 'This can no longer be declined.'); return {ok: true, answers: card.approval === 'waiting' ? 1 : 0} }
+    case 'decline': {
+      const id = withCard(all, +rest), card = told(all, id, all.states[id]).rows.find(r => r.id === +rest), reason = (body.reason || '').trim(), waits = card.approval === 'waiting'
+      if (waits) go(all, id, {what: 'declined', repair: +rest, reason, by: body.by}, 'This can no longer be declined.')
+      else if (card.approval !== 'declined') decidedAlready(id, card, ', so it was not declined. If the approval was a mistake, the card shows whether it can still be undone.')
+      else if (reason && reason !== steps(id).findLast(s => s.repair === +rest)?.reason) decidedAlready(id, card, ', and your reason was not kept.')
+      return {ok: true, answers: waits ? 1 : 0}
+    }
     case 'undo': undo(all, rest); return {approval: 'waiting', answers: 1}
     case 'approve-quiet': {
       const quiet = all.order.flatMap(id => told(all, id, all.states[id]).rows).filter(r => r.together && (!body.repairs || body.repairs.includes(r.id))).sort((a, b) => a.id - b.id)

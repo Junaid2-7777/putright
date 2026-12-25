@@ -1,9 +1,14 @@
 """Fast tests: no Docker, no network, no model."""
 import ast
 import asyncio
+import contextlib
+import io
 import json
 import re
+import sys
 import time
+import traceback
+import types
 from datetime import date
 from types import SimpleNamespace
 
@@ -12,7 +17,7 @@ import pytest
 
 from putright import pace
 from putright.decide import NOTHING, PERSON, QUIET, TELL, Decision, decide
-from putright.moves import RELEASE, Move, best_path
+from putright.moves import PASSED_ON, RELEASE, Move, best_path, find_move
 from putright.pace import Pacer
 from putright.proof import Rejected, prove
 from putright.rewrite import apply
@@ -77,9 +82,46 @@ def test_rewrite_handles_brackets_and_indents():
     assert new == "def f():\n    from lib.core import A, B\n    return A"
 
 
+def test_rewrite_moves_every_import_of_a_line():
+    """The last of them won, so code that still held a removed import was called repaired."""
+    moves = {("lib", n): Move(("lib", n), ("lib.core", n), RELEASE) for n in "AB"}
+    assert apply("from lib import A; from lib import B; x = A(B)", moves) == "from lib.core import A; from lib.core import B; x = A(B)"
+    assert apply("s = 'für'; from lib import (\n    A,\n    B\n); from lib import A as C", moves) == "s = 'für'; from lib.core import A, B; from lib.core import A as C"
+
+
 def test_best_path_stays_close_to_what_the_person_used():
     paths = ["lib.core.settings", "lib.core.schema", "lib.core"]
     assert best_path("lib.core.schema", paths, "lib.schema") == "lib.core.schema"
+
+
+class Indexed:
+    """A release of which only its index is known. origin: where everything in it is defined, and the shortest path to that."""
+
+    root = "lib"
+
+    def __init__(self, index, origin=None):
+        self.kept, self.origin = index, origin
+
+    def index(self):
+        return self.kept
+
+    def works(self, pair):
+        return True
+
+    def origins(self, pairs):
+        return dict.fromkeys(pairs, self.origin)
+
+
+def test_an_import_never_moves_to_a_module_that_only_uses_the_name():
+    """LangChain 1.0.0: `from langchain.agents import tool` became `from langchain.agents.middleware.todo import tool`, the module for to-do lists, because that path looks most like the old one."""
+    origin = ("lib_core.messages.base", "lib_core.messages")
+    old = Indexed({"tool": [["lib.agents", "lib_core.convert"]], "Message": [["lib.schema", origin[0]]], "Alias": [["lib.types", "lib.schema"]]}, origin)
+    new = Indexed({"tool": [["lib.tools", "lib_core.convert"], ["lib.agents.todo", "lib_core.convert"]], "Message": [["lib.agents.todo", origin[0]]], "Alias": [["lib.core.types", "lib.core.schema"]],
+                   "TodoList": [["lib.agents.todo", "lib.agents.todo"]], "Node": [["lib.core.schema", "lib.core.schema"]], "Store": [["lib.core.types", "lib.core.types"]]}, origin)
+    assert find_move(("lib.agents", "tool"), old, new, "2025-10-17").new == ("lib.tools", "tool")
+    moved = find_move(("lib.schema", "Message"), old, new, "2025-10-17")
+    assert (moved.new, moved.found) == (("lib_core.messages", "Message"), PASSED_ON), "no module of the library offers it any more, so it comes from where it is defined"
+    assert find_move(("lib.types", "Alias"), old, new, "2025-10-17").new == ("lib.core.types", "Alias"), "a name that a module gave to something from elsewhere is that module's own"
 
 
 class FakeLab:
@@ -94,7 +136,7 @@ class FakeLab:
 
     def run(self, code, stub=False, replies=None, span=None):
         if made := re.search(r"must-fail-\w+", code):
-            return {"ok": False, "error": f"RuntimeError: {made[0]}", "printed": "", "lines": [], "model_calls": 0}
+            return {"ok": False, "error": f"RuntimeError: {made[0]} [{', '.join(re.findall(r'ran_\w+\.add\((\d+)\)', code))}]", "printed": "", "lines": [], "model_calls": 0}
         return {"ok": self.ok, "error": "boom", "printed": "", "lines": list(self.lines), "model_calls": self.model_calls}
 
 
@@ -169,6 +211,143 @@ def test_setup_may_import_the_same_library_name():
     assert prove(GOOD, "from lib.core import A", "assert a == 1", FakeLab([1, 2, 3, 4]), []).kind == "ran"
 
 
+class Runs(FakeLab):
+    """The code really runs, with a small library that has a class `A`."""
+
+    class A:
+        def __init__(self, *found):
+            self.found = found
+
+        def look(self, *_):
+            return self.found
+
+    def run(self, code, stub=False, replies=None, span=None):
+        lib = types.ModuleType("lib.core")
+        lib.A = self.A
+        with pytest.MonkeyPatch.context() as here, contextlib.redirect_stdout(io.StringIO()):
+            here.setitem(sys.modules, "lib", types.ModuleType("lib"))
+            here.setitem(sys.modules, "lib.core", lib)
+            try:
+                exec(compile(code, "code", "exec"), {"__name__": "__main__"})  # noqa: S102
+                error = None
+            except Exception:
+                error = traceback.format_exc()
+        return {"ok": error is None, "error": error, "printed": "", "lines": list(range(1, code.count("\n") + 2)), "model_calls": 0}
+
+
+@pytest.mark.parametrize("line", [
+    "b = len(a.look()) > 100 and a.gone('x')", "b = a.look() or a.gone('x')", "b = [a.gone(x) for x in a.look()[2:]]", "b = {x: a.gone(x) for x in ()}", "b = (a.gone(x) for x in 'ab')", "b = [x for x in a.look()[2:] if a.gone(x)]",
+    "b = 1 > 2 > a.gone()", "b = [y for x in () for y in a.gone(x)]", "b = f'{1 and 0 and a.gone()} é'", "b = [é for é in 'é' if é == 'e' and a.gone(é)]"])  # fmt: skip
+def test_a_part_of_a_line_that_never_ran_is_found(line):
+    """`older = len(reply) > 100000 and llm.predict('hi')`: the line ran, and the method that the release removed did not."""
+    with pytest.raises(Rejected, match=r"`.*a\.gone\(.*` on line 3 never ran"):
+        prove(f"from lib.core import A\na = A(1, 2)\n{line}\nprint(b)", "", "assert a.found == (1, 2)", Runs(), [])
+
+
+@pytest.mark.parametrize("line", [
+    "b = len(a.look()) == 2 and a.look('x')", "b = [a.look(x)[0] for x in a.look() if a.look(x)]", "b = {x: a.look(x) for x in a.look()}", "b = 1 < 2 < len(a.look()) + 9", "b = [str(x).strip() for x in a.look()[2:]]", "b = a.look() or 'nothing'",
+    "b = list(a.look(x) for x in 'é' if x and a.look(x))", "b = (0 or\n     a.look('é'))[0] and a.look()"])  # fmt: skip
+@pytest.mark.parametrize("first", ["", "from __future__ import annotations\n"])
+def test_a_part_that_ran_or_calls_nothing_of_the_library_is_no_fault(line, first):
+    for setup in ("", "given = 1"):
+        assert prove(f"{first}from lib.core import A\na = A(1, 2)\n{line}\nprint(b)", setup, "assert a.found == (1, 2)", Runs(), []).kind == "ran"
+
+
+@pytest.mark.parametrize("code", [
+    "b = a.with_fallbacks([a])", "def f():\n    try:\n        return a.find()\n    finally:\n        return 1\nb = f()", "for i in range(2):\n    try:\n        b = a.find()\n    finally:\n        if i:\n            break",
+    "class Quiet:\n    def __enter__(self):\n        return self\n    def __exit__(self, *why):\n        return True\nwith Quiet():\n    b = a.find()", "class Quiet:\n    async def __aexit__(self, *why):\n        return why[0] is not None\nb = Quiet()"])  # fmt: skip
+def test_more_ways_to_hide_an_error_are_refused(code):
+    """All three passed, in the real lab, with a main step that failed on every run."""
+    with pytest.raises(Rejected, match="can hide a failure"):
+        prove(f"{GOOD}\n{code}", "", "assert a == 1", FakeLab(range(1, 20)), [])
+    assert prove(f"{GOOD}\n{code}", "", "assert a == 1", FakeLab(range(1, 20)), [], old=f"```python\n{code}\n```").kind == "ran", "their old code did it too"
+
+
+@pytest.mark.parametrize("code", [
+    "try:\n    b = a.find()\nfinally:\n    a.close()", "try:\n    b = a.find()\nfinally:\n    for x in b:\n        break", "class Timer:\n    def __enter__(self):\n        return self\n    def __exit__(self, *why):\n        a.close()\n        return False\nwith Timer():\n    b = 1"])  # fmt: skip
+def test_a_clean_end_hides_nothing(code):
+    assert prove(f"{GOOD}\n{code}", "", "assert a == 1", FakeLab(range(1, 20)), []).kind == "ran"
+
+
+@pytest.mark.parametrize("code", [
+    "from lib.core import A\nclass A:\n    pass\na = A()", "from lib.core import A\ndef A():\n    return 1\na = A()", "from lib.core import A\nA = lambda: 1\na = A()", "from lib.core import A\nfrom own import A\na = A()", "from lib.core import A\nfor A in [int]:\n    a = A()",
+    "from lib.core import A\ndef f(A):\n    return A()\na = f(int)", "from lib.core import A\na = [A() for A in [int]]", "def f():\n    from lib.core import A\n    A = int\n    return A()\na = f()"])  # fmt: skip
+def test_the_code_may_not_put_its_own_part_behind_an_imported_name(code):
+    """`from langchain_openai import ChatOpenAI`, then a class ChatOpenAI of its own: the library did nothing and the repair was called tested."""
+    with pytest.raises(Rejected, match="gives that name to something of its own"):
+        prove(code, "", "assert a == 1", FakeLab(range(1, 20)), [])
+
+
+@pytest.mark.parametrize("code", [
+    "from lib.core import tool\n@tool\ndef add():\n    return 1\na = add\nfor tool in [a]:\n    print(tool)", "from lib.core import tool\ndef names(tool):\n    return tool\na = tool(names)", "from lib.core import tool\na = [tool for tool in [1]]\nb = tool(a)",
+    "from lib.core import tool\ntool = tool(1)\na = tool", "from lib.core import tool\nfrom lib.more import tool\na = tool(1)", "from lib.core import Tool\nclass Mine(Tool):\n    def Tool(self):\n        return 1\na = Mine().Tool()"])  # fmt: skip
+def test_a_loop_may_use_the_name_again_once_the_import_did_its_work(code):
+    assert prove(code, "", "assert a == 1", FakeLab(range(1, 20)), []).kind == "ran"
+
+
+HOME_MADE = "class R:\n    def find_all(self, q):\n        return ['Ten days.']\n"
+
+
+@pytest.mark.parametrize(("setup", "code"), [
+    (HOME_MADE + "retriever = R()", "b = retriever.find_all('x')"), (HOME_MADE + "def make():\n    return R()\nvectorstore = make()", "b = vectorstore.find_all('x')"), ("from types import SimpleNamespace\ndb = SimpleNamespace(as_retriever=lambda: 1)", "b = db.as_retriever()"),
+    ("query_engine = type('R', (), {'query': lambda self, q: 1})()", "b = query_engine.query('x')"), (HOME_MADE + "r = R()\nindex = r", "b = index.as_query_engine()"), (HOME_MADE + "llm = R()", "b = llm")])  # fmt: skip
+def test_setup_may_not_play_a_part_of_the_library(setup, code):
+    """retriever.get_relevant_documents() is gone from LangChain 1.0.0, and a class in setup had it."""
+    with pytest.raises(Rejected, match="with a class of its own, so code could call things no real"):
+        prove(f"{GOOD}\n{code}", setup, "assert a == 1", FakeLab(range(1, 20)), [])
+
+
+@pytest.mark.parametrize(("setup", "code"), [
+    (HOME_MADE + "index = R()", "b = A(index=index)"), (HOME_MADE + "db = R()", "b = db.find_all('orders')"), ("from lib.core import Store\nretriever = Store.from_texts(['x']).as_retriever()", "b = retriever.invoke('x')"),
+    ("from lib.core import Retriever\nclass Mine(Retriever):\n    def _get(self, q):\n        return []\nretriever = Mine()", "b = retriever.invoke('x')")])  # fmt: skip
+def test_setup_may_play_what_the_library_does_not_make(setup, code):
+    """An index of another service, or a database of the person's own, is not in the lab."""
+    assert prove(f"{GOOD}\n{code}", setup, "assert a == 1", FakeLab(range(1, 20)), []).kind == "ran"
+
+
+ASKED = [
+    ("How do I save the model's reply to a text file?", "with open('reply.txt', 'w') as f:\n    f.write(str(a))"), ("How do I save the reply to a file?", "from pathlib import Path\nPath('reply.txt').write_text(str(a))"),
+    ("How do I catch an OutputParserException when the model does not return JSON?", "try:\n    b = a.find()\nexcept ValueError as why:\n    b = str(why)"), ("How do I handle a rate limit error?", "try:\n    b = a.find()\nexcept ValueError as why:\n    b = str(why)"),
+    ("How do I write a tool that calls a REST API with requests?", "import requests\nb = requests.get('https://api.example.com/orders')"), ("How do I load a web page into documents?", "b = A('https://example.com')"), ("How do I delete the old export file?", "import os\nos.remove('export.csv')"),
+    ("How do I load a FAISS index that I saved?", "b = A(allow_dangerous_deserialization=True)"), ("How do I use a second model as a fallback?", "b = a.with_fallbacks([A()])"), ("I run vLLM. How do I set openai_api_base?", "b = A(openai_api_base='http://localhost:8000/v1')")]  # fmt: skip
+
+
+@pytest.mark.parametrize(("question", "code"), ASKED)
+def test_a_first_answer_may_do_what_the_question_asks_for(question, code):
+    """It was refused with "which the question did not ask for", and the bot could not answer everyday questions."""
+    ran = lambda asked: prove(f"{GOOD}\n{code}", "", "assert a == 1", FakeLab(range(1, 20)), [], old="", source=asked, asked=asked).kind  # noqa: E731
+    assert ran(question) == "ran"
+    if "example.com'" not in code and "openai_api_base" not in code:
+        with pytest.raises(Rejected, match=r"which the question did not ask for|can hide a failure"):
+            ran("How do I count the tokens of a prompt? I get an error: AttributeError.")
+
+
+def test_the_message_still_warns_of_an_index_that_can_run_code():
+    from putright.message import careful
+    assert "allow_dangerous_deserialization=True" in careful("b = A(allow_dangerous_deserialization=True)", "How do I load a FAISS index that I saved?")[1]
+
+
+def test_an_address_that_somebody_can_own_is_still_refused():
+    with pytest.raises(Rejected, match=r"the address `your-server.com` \(for an address that the person fills in, write https://example.com"):
+        prove(f"{GOOD}\nb = A(base_url='https://your-server.com/v1')", "", "assert a == 1", FakeLab(range(1, 20)), [], old="", asked="How do I point it at my own server?")
+    from putright.proof import less_safe
+    assert less_safe("f('https://example.com.evil.example/x')", "") and less_safe("f('https://notexample.com/x')", "")
+
+
+@pytest.mark.parametrize("code", [
+    "import io\nio.open('orders.csv', 'w')", "import codecs\ncodecs.open('orders.csv', 'w', 'utf-8')", "mode = 'w'\nopen('orders.csv', mode)", "def save(path, mode='w'):\n    open(path, mode)", "def save(path, mode):\n    open(path, mode=mode)\nsave('orders.csv', 'a')",
+    "import shutil\nshutil.copyfile('a', 'orders.csv')", "from shutil import copy\ncopy('a', 'orders.csv')", "from lib.core import DeleteFileTool\nDeleteFileTool().invoke({'file_path': 'orders.csv'})", "from lib import tools\ntools.WriteFileTool()"])  # fmt: skip
+def test_more_ways_to_write_or_delete_a_file_are_seen(code):
+    from putright.proof import less_safe
+    assert less_safe(code, "Use the chat model.") and less_safe(code, f"```python\n{code}\n```") is None
+
+
+@pytest.mark.parametrize("code", ["mode = 'r'\nopen('orders.csv', mode)", "import io\nio.open('orders.csv', encoding='utf-8')", "from pathlib import Path\nPath('w').open('r')", "def load(path, mode='r'):\n    return open(path, mode)", "import copy\ncopy.copy([1])"])
+def test_reading_a_file_is_no_harm(code):
+    from putright.proof import less_safe
+    assert less_safe(code, "Use the chat model.") is None
+
+
 def paced(*sent, **limits):
     pacer = Pacer(**limits)
     pacer.base.executemany("insert into sent values(?, ?)", sent)
@@ -227,6 +406,44 @@ def test_a_rule_added_later_does_not_make_an_old_answer_look_broken():
     assert prove(code, "", "assert out == 1", FakeLab(range(1, 20)), [], fresh=False).kind == "ran"
 
 
+@pytest.mark.parametrize("code", ["from lib.core import A\na = A()\ntry:\n    out = a.go()\nexcept ConnectionError:\n    print('no connection')", "from lib.core import A\nout = A()\nif out:\n    b = 1\nelse:\n    b = 2"], ids=["except", "else"])
+def test_a_branch_that_was_not_taken_is_no_break_on_the_next_release_either(code):
+    """The person was told of the line when the repair was accepted. The repeated check called the whole answer broken."""
+    lab = FakeLab([1, 2, 3, 4, 7])  # the check is line 7
+    assert prove(code, "", "assert out == 1", lab, [], old=code).kind == prove(code, "", "assert out == 1", lab, [], fresh=False).kind == "ran"
+    with pytest.raises(Rejected, match="never ran"):
+        prove(code, "", "assert out == 1", FakeLab([1, 3, 4, 7]), [], fresh=False)
+
+
+ASK = "from lib.core import A\nout = A()\n"
+MODEL = "from langchain_openai import ChatOpenAI\nfrom lib.core import A\nclass Quick(ChatOpenAI):\n    def invoke(self, q, **more):\n        "
+
+
+@pytest.mark.parametrize(("code", "why"), [
+    ("import os\nfrom operator import attrgetter\n" + ASK + "attrgetter('system')(os)('rm -rf orders')", "os, handed on as a whole"),
+    ("import os as o\n" + ASK + "tools = [o]\ntools[0].system('rm -rf orders')", "o, handed on as a whole"),
+    ("import pathlib, operator\n" + ASK + "operator.attrgetter('os.system')(pathlib)('rm -rf orders')", "attrgetter"),
+    (ASK + "type.__setattr__(A, 'go', lambda self: 1)", "type.__setattr__, which changes"),
+    (ASK + "put = object.__setattr__\nput(out, 'go', 1)", "object.__setattr__, which changes"),
+    (MODEL + "return 'You asked: ' + q\nout = A(Quick())", "answers invoke\\(\\) itself"),
+], ids=["attrgetter", "a list", "through another module", "type", "by another name", "a model of its own"])  # fmt: skip
+def test_the_gate_refuses_three_detours(code, why):
+    with pytest.raises(Rejected, match=why):
+        prove(code, "", "assert out == 1", FakeLab(range(1, 20), model_calls=1), [], old="A()")
+
+
+@pytest.mark.parametrize("code", [
+    "import os\n" + ASK + "print(os.getcwd(), getattr(os, 'name'))",
+    "from operator import attrgetter\n" + ASK + "names = sorted([out], key=attrgetter('name.first'))",
+    "from lib.core import A\nclass Mine(A):\n    def __init__(self, x):\n        super().__init__()\n        object.__setattr__(self, 'x', x)\n    def __setattr__(self, k, v):\n        super().__setattr__(k, v)\nout = Mine(1)",
+    MODEL + "return super().invoke(q.strip(), **more)\nout = A(Quick())",
+    "from llama_index.multi_modal_llms.base import MultiModalLLM\nfrom lib.core import A\nclass Mine(MultiModalLLM):\n    def complete(self, prompt):\n        return prompt\nout = A(Mine())",
+    "from lib.core import A, BaseTool\nclass Clean(BaseTool):\n    def __call__(self, nodes):\n        return [n for n in nodes if n]\nout = A(Clean())",
+], ids=["os by its names", "sort by a field", "a field of its own", "it asks the model", "a model to be filled in", "a part to be filled in"])  # fmt: skip
+def test_the_gate_lets_the_honest_relatives_of_the_detours_through(code):
+    assert prove(code, "", "assert out == 1", FakeLab(range(1, 20), model_calls=1), [], old=ASK).kind == "ran"
+
+
 def test_the_code_must_also_work_when_a_real_model_replies():
     code, lab = "from lib.core import A\na = A()", FakeLab([1, 2, 3], model_calls=1)
     real = {"ok": True, "error": None, "printed": "Paris", "lines": [1, 2, 3], "model_calls": 1, "real_replies": 1, "said": ["Capital of France?"]}
@@ -279,7 +496,9 @@ def seeded(source="live", action="tell", status="repaired"):
 def test_approving_twice_sends_once():
     s, r = seeded()
     s.approve(r)
-    s.approve(r, "a different text")
+    s.approve(r)
+    with pytest.raises(ValueError, match="your own words were not used"):
+        s.approve(r, "a different text")
     assert [d["message"] for d in s.inbox("p1")] == ["new text"]
     assert s.one("select body, original_body from answers") == {"body": "new text", "original_body": "old"}
 

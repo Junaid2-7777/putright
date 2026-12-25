@@ -5,6 +5,7 @@ All other lines, and what the page said before, stay in the proof for the person
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from datetime import date
 from itertools import combinations
 from typing import TYPE_CHECKING
@@ -29,8 +30,9 @@ LOOK = "You can look for yourself: "
 ASK, ASK_INSTEAD = "Ask a person: ", "Please ask a person instead: "  # before the contact that service.json gives, unless that is a sentence of its own. Without one nobody is promised a person
 NOW = "This is what the page says about that now"
 NOT_ANY_MORE = "Please do not rely on "
+NO_ANSWER = "I found no answer on the pages to "
 NOTES = ("What changed: ", "What was wrong: ", "What differs: ", "What is different: ")
-OURS = ("A program compared every ", "Only this part of the answer was checked: ", "A person approved this message.", "A person wrote this answer", LOOK)  # the sentences below an answer. The contact comes last
+OURS = ("A program compared every ", "Only this part of the answer was checked: ", "A person approved this message.", "A person wrote this answer", LOOK, NO_ANSWER)  # the sentences below an answer. The contact comes last
 # How a correction begins, today and in the letters of older versions. The old answer stands between the two quotation marks, and holds none itself.
 TOLD = re.compile(r'On \d{1,2} \w+ \d{4} (?:I|we) (?:told|answered) you\b[^"\n]*: "([^"\n]*)" ?')
 MOST_WORDS, LONG_LINE = 40, 18  # of an old answer in a letter, and of a line of the page before the rest of its row is left out
@@ -91,9 +93,10 @@ def deciding(answer: str, lines: list[dict], question: str = "", pages: Pages | 
     if len(lines) < 2:
         return lines
     amounts, words = _figures(answer), _words(answer)
-    size, near = [len(excerpt(x, answer)["text"]) for x in lines], [-len(words & _words(f"{x['under']} {x['text']}")) for x in lines]
-    # Of two lines with the same figures the shorter one is easier to read. Without a figure in the answer, its words have to show which line it goes by.
-    best = sorted(range(len(lines)), key=lambda i: (-len(amounts & _figures(lines[i]["text"])), *((size[i], near[i]) if amounts else (near[i], size[i])), i))
+    short = [excerpt(x, answer) for x in lines]
+    size, near = [len(x["text"]) for x in short], [-len(words & _words(f"{x['under']} {x['text']}")) for x in short]
+    # Two lines may give the same figure for two things: the 429 of the pull limit and the 429 of the abuse limit. The words of the answer show which one it goes by, and then the shorter one is easier to read.
+    best = sorted(range(len(lines)), key=lambda i: (-len(amounts & _figures(lines[i]["text"])), near[i], size[i], i))
     for some in (x for many in range(1, most + 1) for x in combinations(best, many)):
         if _bare(answer, [lines[i] for i in some], question, pages):
             return [lines[i] for i in sorted(some)]
@@ -143,6 +146,17 @@ def _look(lines: list[dict], pages: Pages | None) -> list[str]:
     return [f"{LOOK}{' and '.join(where)}"] if where else []
 
 
+def still_open(parts: Sequence[str], pages: Pages | None) -> list[str]:
+    """What the person asked as well and the pages leave open, in the words of their own question. It says what I found, and not what the pages say: a line may well speak of it and settle nothing. Words that nobody should repeat are not quoted."""
+    if not parts:
+        return []
+    page = [str(s) for s in pages.statements()] if pages else []
+    named = [f'"{said}"' for x in parts if (said := brief(x, page=page))]
+    if len(named) < len(parts):
+        return [f"{NO_ANSWER}one part of your question."]
+    return [f"{NO_ANSWER}{'this part' if len(named) == 1 else 'these parts'} of your question: {' and '.join(named)}"]
+
+
 def ask(there: Pages | Lab | None, instead: bool = False) -> list[str]:
     """How a person is reached. Whoever loses an answer needs that most."""
     if not (there and there.contact):
@@ -155,12 +169,12 @@ def _more(checked: str, left_out: int) -> str:
     return checked.replace("with these lines", f"with these lines and {left_out} more", 1) if left_out else checked
 
 
-def told(answer: str, lines: list[dict], on: str, part: str = "", checked: str = CHECKED, pages: Pages | None = None, question: str = "") -> str:
-    """What a visitor reads: the answer, and the lines it stands on, copied by this program. part: the only words of it that were checked."""
+def told(answer: str, lines: list[dict], on: str, part: str = "", checked: str = CHECKED, pages: Pages | None = None, question: str = "", left: Sequence[str] = ()) -> str:
+    """What a visitor reads: the answer, and the lines it stands on, copied by this program. part: the only words of it that were checked. left: what they asked as well, and the pages leave open."""
     shown, more, look = _page(part or answer, lines, on, question, pages)
     if part:
         checked = f'Only this part of the answer was checked: "{brief(part)}" A program compared every amount in it with these lines. That says nothing about the rest.'
-    return "\n\n".join([answer, *shown, *look, _more(checked, more), *ask(pages)])
+    return "\n\n".join([answer, *shown, *still_open(left, pages), *look, _more(checked, more), *ask(pages)])
 
 
 def _then(answered: str, old: str, part: str, earlier: str, lines: list[dict], pages: Pages | None) -> str:
@@ -196,12 +210,14 @@ def corrected(said: Said, old_lines: list[dict], answered: str, on: str, was_wro
         verdict, label = "That is out of date, and I am sorry.", "What changed: "
     shown, more, look = _page(answer, said.lines, on, question, pages)
     end = _more(APPROVED, more) + (" Another page may still give the figure." if silent and old_lines and not was_wrong else "")
-    return "\n\n".join([f"{_then(answered, old, part, earlier, old_lines, pages)} {verdict}", answer, *([f"{label}{note}"] if note else []), *shown, *look, end, *ask(pages)])
+    return "\n\n".join([f"{_then(answered, old, part, earlier, old_lines, pages)} {verdict}", answer, *([f"{label}{note}"] if note else []), *shown, *still_open(() if part else said.left, pages), *look, end, *ask(pages)])
 
 
-def withdrawn(old: str, lines: list[dict], answered: str, on: str, was_wrong: bool = False, earlier: str = "", part: bool = False, then: str = "", pages: Pages | None = None, question: str = "") -> str:
+def withdrawn(old: str, lines: list[dict], answered: str, on: str, was_wrong: bool = False, earlier: str = "", part: bool = False, then: str = "", pages: Pages | None = None, question: str = "",
+              lost: list[str] = (), still: list[dict] = ()) -> str:  # fmt: skip
     """For an answer the page no longer bears out, when I found nothing on it that says what holds now. No model wrote a word of it.
-    old: what the person last read from us, or the part of it that is gone. lines: what the page said, or says if the answer was wrong. earlier: see corrected(). then: the day of the page that held the lines."""
+    old: what the person last read from us, or the part of it that is gone. lines: what the page said, or says if the answer was wrong. earlier: see corrected(). then: the day of the page that held the lines.
+    lost, still: the figures of the answer that are gone, and the lines of today that still give the others."""
     begin, rely = _then(answered, old, old if part else "", earlier, lines, pages), f"{NOT_ANY_MORE}{'that part' if part else 'it'}."
     if not lines:
         said = [f"{begin} A person has read it since and says that it is not right. I am sorry. {rely}", f"The pages I have of {on} do not settle your question, so I have no better answer."]
@@ -211,6 +227,9 @@ def withdrawn(old: str, lines: list[dict], answered: str, on: str, was_wrong: bo
         gone = f"The pages I have of {on} do not say so" if earlier in ("quiet", "both") else f"The page {f'of {then}' if then else 'once'} said so. The pages I have of {on} no longer do"
         found = "no other figure for it on them" if has_amount(old, pages.names if pages else None) else "nothing on them about what holds now"  # what I found, and not what they say
         said = [f"{begin} I can no longer stand behind that, and I am sorry. {rely}", f"{gone}, and I found {found}."]
+        if lost and still:  # nobody has to give up what the page still says
+            said[0] = f"{begin} I can no longer stand behind {' and '.join(lost)}, and I am sorry. {NOT_ANY_MORE}that part."
+            said += ["The pages still say this:", quoted([excerpt(x, old) for x in still[:2]])]
     return "\n\n".join([*said, *_look(lines, pages), SENT, *ask(pages, instead=True)])
 
 

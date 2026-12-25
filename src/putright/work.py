@@ -97,6 +97,8 @@ async def run_release(here: Shared, old: str, new: str, retested: bool = False, 
     try:
         if not retested:
             store.put("retesting", new)  # first of all, so a restart goes on with it
+            if new != list(here.releases)[-1]:
+                store.put("replayed", new)  # see Shared.calendar()
             while work["again"] or here.reporting:  # what a person asked for on the old version is finished first. Nothing new of that kind begins meanwhile
                 await asyncio.sleep(0.1)
         before, after = lab(old), lab(new)
@@ -124,9 +126,13 @@ async def run_release(here: Shared, old: str, new: str, retested: bool = False, 
             fine = store.one("select release from results where answer=? and verdict='fine' order by id desc", row["id"])
             return Release(lab(fine["release"] if fine and fine["release"] in here.releases else old), after, release.published, here.calendar(row["source"], new, arriving=not retested))
 
+        too_long: list[str] = []  # answers for which the models did not come to an end in time
+
         async def one(same: list[dict]) -> None:
-            """An answer that broke, and the others like it."""
+            """An answer that broke, and the others like it. If the provider has gone silent, the rest is not begun: each would only wait as long, and the desk with it."""
             async with here.repairing:
+                if too_long:
+                    return
                 same = [r for r in same if not store.one(f"select 1 from repairs r where answer=? and after_release=? and not {HELD_UP}", r["id"], new)]  # a person may have written the answer themselves while this one waited its turn
                 if not same:
                     return
@@ -140,6 +146,8 @@ async def run_release(here: Shared, old: str, new: str, retested: bool = False, 
                     if not made:
                         await mend(store, row, detail, release, known, watch=steps.append, note=note)
                         made, others = store.one("select * from repairs where answer=? and after_release=? order by round desc", row["id"], new), same[1:]
+                        if made and json.loads(made["proof"]).get("too_long"):
+                            too_long.append(row["id"])
                     if made and others:
                         await asyncio.to_thread(pass_on, store, made, others, release)
                     for r, (last, _) in zip(same, notes, strict=True):
@@ -153,19 +161,20 @@ async def run_release(here: Shared, old: str, new: str, retested: bool = False, 
         for result in await asyncio.gather(*(one(same) for same in groups), return_exceptions=True):
             if isinstance(result, BaseException) and not isinstance(result, HeldUp):
                 store.event("error", f"{type(result).__name__}: {str(result)[:200]}")
-        say_what_was_down(here, new)
+        say_what_was_down(here, new, bool(too_long))
     except Exception as error:
         store.event("error", f"The re-test stopped: {type(error).__name__}: {str(error)[:200]}")
     finally:
         next_job(here)
 
 
-def say_what_was_down(here: Shared, version: str) -> None:
-    """One sentence for all answers that got no repair because the model or the lab could not be reached."""
+def say_what_was_down(here: Shared, version: str, not_begun: bool = False) -> None:
+    """One sentence for all answers that got no repair because the model or the lab could not be reached. not_begun: also count those that nobody has tried since."""
     held = here.store.rows(f"select r.reason from repairs r join answers a on a.id=r.answer where a.status='broken' and r.after_release=? and {HELD_UP}", version)
     if held:
-        one, why = len(held) == 1, " ".join(sorted({r["reason"] for r in held}))
-        here.store.event("error", f"{len(held)} {'answer has' if one else 'answers have'} no repair yet. {why} Press Carry on to take {'it' if one else 'them'} up again.")
+        count = len([b for b in here.unfinished() if b["tested_on"] == version]) if not_begun else len(held)
+        one, why = count == 1, " ".join(sorted({r["reason"] for r in held}))
+        here.store.event("error", f"{count} {'answer has' if one else 'answers have'} no repair yet. {why} Press Carry on to take {'it' if one else 'them'} up again.")
 
 
 def in_turn(broken: list[dict], gone: dict[str, list], known: dict) -> list[dict]:
@@ -281,7 +290,7 @@ async def run_again(here: Shared, found: dict, note: str) -> None:
             detail = here.last_detail(found["answer"], found["after_release"])
             before, after = here.lab(found["before_release"]), here.lab(found["after_release"])
             await asyncio.gather(asyncio.to_thread(before.ready), asyncio.to_thread(after.ready))
-            when = Release(before, after, here.releases[found["after_release"]], here.calendar(found["source"], found["after_release"], arriving=True))
+            when = Release(before, after, here.releases[found["after_release"]], here.calendar(found["source"], found["after_release"], arriving=False))
             others = [r["answer"] for r in here.store.twins(found["id"]) if r["id"] != found["id"]]
             await mend(here.store, row, detail, when, watch=here.work["steps"][found["answer"]].append, note=note)
             made = here.one_repair(found["id"])

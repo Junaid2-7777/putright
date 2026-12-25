@@ -4,6 +4,8 @@ The model that writes a correction sees the word. What it writes back gets the v
 It goes by the form of a value, not by its meaning: a name, a street or an illness is not found. Prices, limits, versions, dates and IP addresses stay, because the checks are about them."""
 from __future__ import annotations
 
+import base64
+import binascii
 import dataclasses
 import json
 import re
@@ -60,16 +62,26 @@ def _is_secret(found: str, *_: str) -> bool:
     return not NOT_FILLED_IN.search(found) and not found.replace(",", "").isdigit()
 
 
-# A name in a program, such as db_password, credentials.token or Optional[str, and a plain word, as in "token: expires after an hour". A name with a digit is one only if it says itself what it holds: api_key2
-A_NAME_OR_WORD = re.compile(r"[A-Za-z_]+(?:\.[A-Za-z_]+)*(?:\[.*)?|(?=.*(?:pass|key|token|secret|cred))[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*(?:\[.*)?", re.I)
+# What stands before a secret: DB_PASSWORD, PGPASSWORD, clientSecret, AWS_SECRET_ACCESS_KEY, "secret key". PASS in capitals is what a test says
+A_KEY = r"(?:secret|access|api|private|account|signing|encryption|master)[ _-]?key"
+SECRET = rf"\b(?:\w*(?:password|passwd|passphrase|secret|token|{A_KEY})|(?:\w+_)?pwd|\w+_pass|(?-i:[Pp]ass))"
+IS = r"[\"']?\]?\s?[:=]\s?"  # also after a name in quotes, as in JSON
+
+# A name in a program, such as db_password, credentials.token or Optional[str, and a plain word, as in "token: expires after an hour". A name with a digit is one only if its last word says what it holds: api_key2
+A_NAME_OR_WORD = re.compile(r"[A-Za-z_]+(?:\.[A-Za-z_]+)*(?:\[.*)?|(?:[A-Za-z_]\w*\.)*(?:[A-Za-z_]\w*_)?[A-Za-z]*(?:pass|password|passwd|pwd|key|token|secret|creds?|credentials?)_?\d{0,2}(?:\[.*)?", re.I)
+PASSED_ON = re.compile(r"(?i:(?=.*(?:pass|key|token|secret)))(?:[A-Z_]+|[a-z]+(?:_[a-z]+)+)|.*\..*")
 A_LENGTH = re.compile(r"(?:[a-z]+-)*\d+-?[a-z]+|[a-z]+(?:-[a-z]+)*\W*", re.I)  # "4-digit", "30-day" and "case-sensitive!" say what a password is like
 
 
 def _is_written_out(found: str, before: str, after: str) -> bool:
-    """After "=" or ":" without quotes. In a file of settings, where the name is in capitals, any word may be the secret."""
-    if re.search(r"[A-Z]=$", before) and not re.search(r"(?i)pass|key|token|secret|\.", found):
+    """After "=" or ":" without quotes. In a file of settings, where the name is in capitals, any word may be the secret, unless it passes on what is set elsewhere: API_KEY=my_key."""
+    if re.search(r"[A-Z]=$", before) and not PASSED_ON.fullmatch(found):
         return _is_secret(found)
-    return _is_secret(found) and not A_NAME_OR_WORD.fullmatch(found) and not (":" in before[-2:] and A_LENGTH.fullmatch(found))
+    if ":" in before[-2:] and A_LENGTH.fullmatch(found):
+        return False
+    if (":" in before[-2:] or re.match(r"[ \t]*(?:[\r\n;]|$)", after)) and re.fullmatch(r"[A-Za-z]+\d+", found):  # "password: password1". In a call, as in login(token=token2), it is a name
+        return _is_secret(found)
+    return _is_secret(found) and not A_NAME_OR_WORD.fullmatch(found)
 
 
 A_KIND = re.compile(r"(?i)(?:secret)?str(?:ing)?|text|bytes|none|null|undefined|boolean|required|optional|missing|invalid|incorrect|expired|hidden|disabled|enabled|unchanged|forgotten")
@@ -78,6 +90,31 @@ A_KIND = re.compile(r"(?i)(?:secret)?str(?:ing)?|text|bytes|none|null|undefined|
 def _stands_alone(found: str, *_: str) -> bool:
     """One word after "password:" and nothing behind it is the password, unless it is the name of a kind or of a variable."""
     return _is_secret(found) and not A_KIND.fullmatch(found) and not re.search(r"(?i)pass|pwd|key|token|secret|cred|[._\[]", found)
+
+
+A_WORD, ABOUT_IT = re.compile(r"[a-z]+", re.I), re.compile(r"(?i)flag|option|argument|parameter|switch|instead|here|too|again|twice")
+A_PORT_OR_PATH = re.compile(r"[\d.:]+(?:/tcp|/udp)?|[~./].*", re.S)
+
+
+def _is_typed(found: str, before: str, after: str) -> bool:
+    """In a command, after an option such as --password. Letters alone may be the next word of a sentence about that option."""
+    if NOT_FILLED_IN.search(found) or ABOUT_IT.fullmatch(found):
+        return False
+    return not A_WORD.fullmatch(found) or bool(re.match(r"[ \t]*(?:$|[\\\r\n|&;]|-|[\w-]+\.)", after))
+
+
+def _is_after_p(found: str, before: str, after: str) -> bool:
+    """-p is the password of a login, and a port, a project or a folder in most other commands."""
+    return _is_typed(found, before, after) and not A_PORT_OR_PATH.fullmatch(found)
+
+
+def _is_a_login(found: str, *_: str) -> bool:
+    """A name and a password in Base64, as Docker keeps them under "auth" and as a browser sends them after "Basic"."""
+    try:
+        said = base64.b64decode(found + "=" * (-len(found) % 4), validate=True).decode("ascii")
+    except (binascii.Error, ValueError):
+        return False
+    return said.isprintable() and ":" in said[1:-1]
 
 
 def _is_told(found: str, *_: str) -> bool:
@@ -96,16 +133,22 @@ def _looks_random(found: str, *_: str) -> bool:
 
 RULES: list[tuple[str, re.Pattern, Callable[..., bool] | None]] = [  # `it` is what is hidden, or else all of it. What an earlier rule has hidden is gone for the later ones
     (KEY, re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)", re.S), None),
-    (KEY, re.compile(r"\b(?:(?:sk|rk|pk)[-_](?=[\w-]*\d)[\w-]{16,}|gh[pousr]_\w{20,}|github_pat_\w{20,}|xox[abeprs]-[\w-]{10,}|(?:AKIA|ASIA)[A-Z0-9]{16}|AIza[\w-]{30,}|(?:hf|npm|whsec|gsk)_(?=\w*\d)\w{20,}|glpat-[\w-]{20,}|dckr_pat_[\w-]{20,}|pypi-[\w-]{40,}|SG\.[\w-]{16,}\.[\w-]{16,}|eyJ[\w-]{8,}\.[\w-]{8,}(?:\.[\w-]*)?)"), _is_secret),
+    (KEY, re.compile(r"\b(?:(?:sk|rk|pk)[-_](?=[\w-]*\d)[\w-]{16,}|gh[pousr]_\w{20,}|github_pat_\w{20,}|xox[abeprs]-[\w-]{10,}|(?:AKIA|ASIA)[A-Z0-9]{16}|AIza[\w-]{30,}|(?:hf|npm|whsec|gsk)_(?=\w*\d)\w{20,}|glpat-[\w-]{20,}|dckr_[po]at_[\w-]{20,}|pypi-[\w-]{40,}|SG\.[\w-]{16,}\.[\w-]{16,}|eyJ[\w-]{8,}\.[\w-]{8,}(?:\.[\w-]*)?)"), _is_secret),
     (KEY, re.compile(r"(?i)\bbearer\s+(?P<it>[\w.~+/-]{16,}=*)"), lambda found, *_: _is_secret(found) and bool(re.search(r"\d", found))),
     (KEY, re.compile(r"\b[a-z][a-z+]*://[^\s/:@\"']+:(?P<it>[^\s/@\"']{4,})@"), _is_secret),
-    (KEY, re.compile(r"(?i)\b(?:\w+_)?(?:password|passwd|pwd|passphrase|secret|api[ _-]?key|(?:access|auth|refresh)[ _-]?token|token)\s?(?:=|:)\s?(?P<quote>[\"'])(?P<it>[^\s\"']{6,})(?P=quote)"), _is_secret),
-    (KEY, re.compile(r"(?i)\b(?:\w+_)?(?:password|passwd|pwd|passphrase|secret|api[ _-]?key|(?:access|auth|refresh)[ _-]?token|token)\s?(?:=|:)\s?(?P<it>[^\s\"'(),;]{6,})(?=[\s\"',;.)]|$)"), _is_written_out),
-    (KEY, re.compile(r"(?i)\b(?:password|passwd|pwd|passphrase)\s?:[ \t]?(?P<it>[^\s\"'(),;]{6,}?)(?=[.,;]?[ \t]*(?:[\r\n]|$))"), _stands_alone),
-    (KEY, re.compile(r"(?i)\bmy (?:\w+ ){0,2}(?:password|passwd|passphrase|secret|token|api[ _-]?key)\s?[:=]\s?(?P<it>[^\s\"'(),;]{6,}?)(?=[.,;!?]?(?:\s|$))"), _stands_alone),
+    (KEY, re.compile(rf"(?i){SECRET}{IS}(?P<quote>[\"'])(?P<it>[^\s\"']{{6,}})(?P=quote)"), _is_secret),
+    (KEY, re.compile(rf"(?i){SECRET}{IS}(?P<it>[^\s\"'(),;]{{6,}})(?=[\s\"',;.)]|$)"), _is_written_out),
+    (KEY, re.compile(r"(?i)(?<![^\W_])(?:password|passwd|pwd|passphrase)\s?:[ \t]?(?P<it>[^\s\"'(),;]{6,}?)(?=[.,;]?[ \t]*(?:[\r\n]|$))"), _stands_alone),
+    (KEY, re.compile(rf"(?i)\bmy (?:\w+ ){{0,2}}(?:password|passwd|passphrase|secret|token|{A_KEY})\s?[:=]\s?(?P<it>[^\s\"'(),;]{{6,}}?)(?=[.,;!?]?(?:\s|$))"), _stands_alone),
+    (KEY, re.compile(rf"(?i)(?<!\S)--(?:[a-z]+-)*(?:password|passwd|pass|token|secret|{A_KEY})[ =]+[\"']?(?P<it>(?!-)[^\s\"'`]{{4,}})"), _is_typed),
+    (KEY, re.compile(r"\b(?:login|sshpass)\b[^\n|;&]{0,200}?\s-p[ =]?[\"']?(?P<it>(?!-)[^\s\"'`]{4,})"), _is_after_p),
+    (KEY, re.compile(r"\bmysql\w*\b[^\n|;&]{0,200}?\s-p[\"']?(?P<it>(?!-)[^\s\"'`]{4,})"), _is_after_p),
+    (KEY, re.compile(r"(?i)\bcurl\b[^\n|;&]{0,300}?\s(?:-u|--user)[ =]?[\"']?[^\s:\"']+:(?P<it>[^\s\"']{4,})"), _is_secret),
+    (KEY, re.compile(r"(?i)\becho\s+(?:-n\s+)?[\"']?(?P<it>[^\s\"'|]{4,})[\"']?\s*\|[^\n]{0,100}?--password-stdin"), _is_secret),
+    (KEY, re.compile(r"(?<![\w+/-])[A-Za-z0-9+/]{8,}={0,2}(?![\w+/=-])"), _is_a_login),
     (KEY, re.compile(r"(?i)\b(?:(?:password|passcode|passphrase|pin(?: code)?)(?:\s?[:=]\s?| (?:is|was):? )|(?:otp|cvv|cvc|security code)(?: (?:is|was))?[:= ]{1,3})(?P<it>\d{3,12})(?!\w|[.,-]\d)"), _is_code),
-    (KEY, re.compile(r"(?i)\b(?:token|secret|api[ _-]?key)(?: is)?[:= ]{1,3}(?P<it>[0-9a-f]{24,})(?!\w)"), _is_secret),
-    (KEY, re.compile(r"(?i)\b(?:password|passphrase|pin|secret|api key|token)(?: here)? (?:is|was)[: ]+[\"'`]?(?P<it>(?=[^\s\"'`]*[\d!@#$%^&*])[^\s\"'`,;]{4,}[^\s\"'`,;.?])"), _is_told),
+    (KEY, re.compile(rf"(?i)\b(?:token|secret|{A_KEY})(?: is)?[:= ]{{1,3}}(?P<it>[0-9a-f]{{24,}})(?!\w)"), _is_secret),
+    (KEY, re.compile(rf"(?i)\b(?:password|passphrase|pin|secret|{A_KEY}|token)(?: here)? (?:is|was)[: ]+[\"'`]?(?P<it>(?=[^\s\"'`]*[\d!@#$%^&*])[^\s\"'`,;]{{4,}}[^\s\"'`,;.?])"), _is_told),
     (EMAIL, re.compile(r"(?<![\w.+-])(?!git@)[^\W_][\w.+-]*@(?:[^\W_](?:[\w-]*[^\W_])?\.)+[^\W\d_]{2,}\b"), None),
     (BANK, re.compile(r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\b"), _is_iban),
     (CARD, re.compile(r"(?<![\w.,-])\d(?:[ -]?\d){12,18}(?![\w-]|[.,]\d)"), _is_card),

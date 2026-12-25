@@ -2,13 +2,14 @@
 	servers {
 		timeouts {
 			read_header 10s
-			read_body 10s
+			read_body 60s
 		}
 	}
 }
 your-domain.example {
+	# A bot may hand over 200 answers at a time. The program itself holds everybody else to 100 KB.
 	request_body {
-		max_size 100KB
+		max_size 6MB
 	}
 	reverse_proxy 127.0.0.1:8017
 }

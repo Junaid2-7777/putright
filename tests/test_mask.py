@@ -35,6 +35,13 @@ PRIVATE = [
     ("my password is 12345678", "12345678", "key"), ("The CVV is 123", "123", "key"), ("OTP 482913", "482913", "key"), ("my token 0123456789abcdef0123456789abcdef", "0123456789abcdef0123456789abcdef", "key"),
     ("password: hunter2", "hunter2", "key"), ("password: correct-horse-9", "correct-horse-9", "key"), ("DB_PASSWORD=sunshine", "sunshine", "key"), ('password="correcthorsebattery"', "correcthorsebattery", "key"), ("password=letmein!", "letmein!", "key"),
     ("my password: Blue-Horse-77", "Blue-Horse-77", "key"), ("API_KEY=abcdefghijklmnopqrstuvwxyzabcd", "abcdefghijklmnopqrstuvwxyzabcd", "key"), ("X-Api-Key: zzyyxx99aabb", "zzyyxx99aabb", "key"),
+    ("docker login -u jane -p tR9x2LmQ7z", "tR9x2LmQ7z", "key"), ("docker login -u jane -psunshine registry.example.com", "sunshine", "key"), ("docker login --username jane --password sunshine", "sunshine", "key"), ("az login --token 'ab12cd34'", "ab12cd34", "key"),
+    ("docker login \\\n  -u jane --password=24681357", "24681357", "key"), ("echo tR9x2LmQ7z | docker login -u jane --password-stdin", "tR9x2LmQ7z", "key"), ("mysql -u root -ptR9x2LmQ7z shop", "tR9x2LmQ7z", "key"), ("curl -s -u jane:tR9x2LmQ7z https://auth.docker.io/token", "tR9x2LmQ7z", "key"),
+    ("AWS_SECRET_ACCESS_KEY=wJ9rXUtn2EMI/K7MDENG/bP4RfiCYzz9zzzLMN1", "wJ9rXUtn2EMI/K7MDENG/bP4RfiCYzz9zzzLMN1", "key"), ("SECRET_KEY=x7Gh29fkLqPz81", "x7Gh29fkLqPz81", "key"), ("access_key=x7Gh29fkLqPz", "x7Gh29fkLqPz", "key"), ("private_key: x7Gh29fkLqPz", "x7Gh29fkLqPz", "key"),
+    ("PGPASSWORD=tR9x2LmQ7z", "tR9x2LmQ7z", "key"), ("DB_PASS=sunshine", "sunshine", "key"), ("pass: tR9x2LmQ7z", "tR9x2LmQ7z", "key"), ("MYSQL_ROOT_PASSWORD: sunshine", "sunshine", "key"), ("DefaultEndpoint=https;AccountKey=x7Gh29fkLqPz81==;", "x7Gh29fkLqPz81==", "key"),
+    ("password: Passw0rd2024", "Passw0rd2024", "key"), ("password=Passw0rd2024", "Passw0rd2024", "key"), ("DB_PASSWORD=MyKey4Home", "MyKey4Home", "key"), ("DB_PASSWORD=MySecretPass", "MySecretPass", "key"), ("password: password1", "password1", "key"), ("password=S3cretPass99", "S3cretPass99", "key"),
+    ('{"username": "jane", "password": "tR9x2LmQ7z"}', "tR9x2LmQ7z", "key"), ('"identitytoken": "x7Gh29fkLqPz81"', "x7Gh29fkLqPz81", "key"), ('os.environ["DB_PASSWORD"] = "sunshine"', "sunshine", "key"), ("dckr_oat_x7Gh29fkLqPz81x7Gh29", "dckr_oat_x7Gh29fkLqPz81x7Gh29", "key"),
+    ('"auths": {"https://index.docker.io/v1/": {"auth": "amFuZTp0Ujl4MkxtUTd6"}}', "amFuZTp0Ujl4MkxtUTd6", "key"), ("Authorization: Basic amFuZTp0Ujl4MkxtUQ==", "amFuZTp0Ujl4MkxtUQ==", "key"), ("//registry.npmjs.org/:_auth=amFuZTp0Ujl4MkxtUTd6", "amFuZTp0Ujl4MkxtUTd6", "key"),
     ("user: ann\npassword: sunshine\nhost: here", "sunshine", "key"), ("Password: sunshine.", "sunshine", "key"), ("my password: sunshine and it fails", "sunshine", "key"), ("Here is my api key: abcdefghij, is it right?", "abcdefghij", "key"),
 ]  # fmt: skip
 STAYS = [
@@ -42,6 +49,9 @@ STAYS = [
     "password=config.db.password", "api_key: Optional[str] = None", "secret: SecretStr", "token=self._token", "HF_TOKEN=HF_TOKEN", "secret = secrets.token_hex(16)", "access_token: string", "token budget: 8000", "The refresh token: 30-day lifetime",
     "API key: create one in the settings.", "Password: minimum 12 characters", "access token: expires after 3600 seconds", "The API key: rotate every 90 days", "The PIN is 4 digits long", "The password is 16 characters", "The pin is 4-digit",
     "The secret is 32-byte.", "The password is case-sensitive!", "The api key is read-only!", "pin 13 of the board is high", "password 2025 policy", "PIN 2026 release", "password: string", "password: Optional[str]", "password: required", "password: dbPassword,\nuser: name", "password: config.db", "Password: letters and digits", "Password:\nLetters", "my token: expires_at is set",
+    "docker run -p 8080:80 -u 1000:1000 nginx", "After docker login, start it with docker run -p 8080:80/tcp", "docker login, then mkdir -p /etc/docker", "docker login -u jane -p $TOKEN", "docker login -u jane -p <password>", "docker login -u jane --password-stdin", "cat ~/token.txt | docker login -u jane --password-stdin",
+    "The --password flag is not safe. Use --password-stdin", "--password and --token are read from the shell", "mysql -u root -p shop", "echo $TOKEN | docker login --password-stdin", "Client(api_key=api_key2, secret_key=credentials2.secret)", "login(password=password1)", "SECRET_KEY=SECRET_KEY", "API_KEY=my_key",
+    "PASS: tests/test_login.py::test_two2", "The access key: create one in the console", '"token": "string"', '{"password": "<your password>"}', "Basic plan: 200 pulls", "The primary key: customer42", "Authorization: Basic <credentials>", "library/configuration of linux/amd64",
     "from 200 300 4000 5000 requests",
     "The Workers Free plan includes 100,000 requests per day.", "You pay $0.30 per additional million requests, and $5 a month.", "From March 1, 2025, you can pull 100 images per 6 hours.", "It changed on 2025-03-01 and again on 27/03/2025.",
     "Use 192.168.1.100 or 10.0.0.0/8, and never 255.255.255.255.", "It is counted per IPv4 address or IPv6 /64 subnet, such as 2001:db8::1.", "Update to langchain 0.3.14 or llama-index==0.14.26, or wrangler@4.2.0.",
@@ -89,7 +99,7 @@ def test_a_word_that_somebody_typed_is_not_used_for_a_value():
     assert m.hide("ann@example.com") == "[email b]" and m.show("[email]") == "[email]"
 
 
-@pytest.mark.parametrize("text", ["1" * 20_000, "a" * 20_000, "a_" * 10_000, "+1" * 8000, "1 " * 8000, "password" * 2000, "order " * 3000 + "1234", "A1-" * 6000, "a.b@" * 5000, "-----BEGIN PRIVATE KEY-----" * 500, "x://" * 5000, "DE89 " * 4000])
+@pytest.mark.parametrize("text", ["1" * 20_000, "a" * 20_000, "a_" * 10_000, "+1" * 8000, "1 " * 8000, "password" * 2000, "order " * 3000 + "1234", "A1-" * 6000, "a.b@" * 5000, "-----BEGIN PRIVATE KEY-----" * 500, "x://" * 5000, "DE89 " * 4000, "login " * 3000 + "-p", "curl -u " * 3000, "echo a | " * 2000, "--" + "a-" * 9000, "a_pass" * 3000])
 def test_no_text_can_keep_it_busy(text):
     began = time.time()
     mask.hide(text)

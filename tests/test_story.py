@@ -115,6 +115,12 @@ def test_every_step_is_one_that_the_pages_know(told):
     assert {("page", "line gone"), ("agent", "search"), ("agent", "draft"), ("code", "refused"), ("code", "passed"), ("second model", "no objection"), ("Future AGI", "grounded"), ("Future AGI", "not grounded"), ("person", "waiting"), ("person", "approved"), ("person", "needed")} <= seen
 
 
+def test_the_agent_begins_with_its_plan(told):
+    """The stand-in sends its search before the plan, both in one turn."""
+    planned = [[s for s in run["steps"] if s["who"] == "agent"] for run in told["runs"]]
+    assert any(planned) and all(mine[0]["what"] == "plan" and "2. From which day does it hold?" in mine[0]["text"] for mine in planned if mine)
+
+
 def test_a_refused_draft_stands_before_the_reason_and_the_next_one_after_it(told):
     run = next(r for r in told["runs"] if "allowance" in r["question"] and r["refused"])
     drafts = [(s["what"], s["text"]) for s in run["steps"] if s["what"] in ("draft", "refused", "passed")]

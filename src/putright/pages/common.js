@@ -9,7 +9,7 @@ function el(tag, cls, text) {
 async function call(url, options) {
   const reply = await fetch(url, options).catch(() => { throw new Error('The connection was lost. Please try again.') })
   const body = await reply.json().catch(() => ({}))
-  if (!reply.ok) throw Object.assign(new Error(typeof body.detail === 'string' ? body.detail : 'That did not work. Please check what you typed and try again.'), {status: reply.status, warnings: body.warnings})
+  if (!reply.ok) throw Object.assign(new Error(typeof body.detail === 'string' ? body.detail : 'That did not work. Please check what you typed and try again.'), {status: reply.status, warnings: body.warnings, decided: body.decided, at: body.at, by: body.by})
   return body
 }
 const get = url => call(url)
@@ -26,7 +26,7 @@ const dated = version => { const [y, m, d, at] = version.split('.'); return day(
 const count = (n, one, many = one + 's') => `${n.toLocaleString('en')} ${n === 1 ? one : many}`
 const seconds = n => n < 100 ? `${n.toFixed(1)} s` : `${Math.floor(n / 60)} min ${Math.round(n % 60)} s`
 const sleep = ms => new Promise(done => setTimeout(done, ms))
-const doing = {search: 'Searching the release', list: 'Reading what a module offers', read: 'Reading the source', add: 'Adding a separate package', proof: 'Checking the answer', 'look up': 'Looking up where the import went',
+const doing = {plan: 'Planning what the answer has to settle', search: 'Searching the release', list: 'Reading what a module offers', read: 'Reading the source', add: 'Adding a separate package', proof: 'Checking the answer', 'look up': 'Looking up where the import went',
   calls: 'Comparing every call with the new release', 'go on': 'Going on from where it stopped', 'by rule': 'Applying a fixed rule', 'cloud check': 'Asking Future AGI whether the page says this'}
 const doingOnPages = {...doing, search: 'Searching the pages', read: 'Reading a page', proof: 'Comparing every number, unit and name with the page'}
 
@@ -255,6 +255,7 @@ function walkRow(row, about = {}) {
   let who = {page: 'The page changed', agent: 'The agent', code: 'Plain code', 'second model': 'A second model', 'Future AGI': 'Future AGI', person: 'You'}[row.who] || row.who
   const say = words => { body.append(el('p', '', words)) }, desk = words => { const p = el('p', '', words + ' '), a = el('a', '', 'Open this one on the desk'); a.href = '/desk#' + run.answer; if (about.link && run.answer) p.append(a); body.append(p) }
   if (row.what === 'looks') say(lookedUp(row.looks))
+  else if (row.what === 'plan') say(curly(row.text.startsWith('changed ') ? `changes its plan ${row.text.slice(8)}` : `first names what the answer has to settle: ${row.text}`))
   else if (row.what === 'draft') {
     const p = row.final ? written(`“${row.text}”`, about.before || '') : el('p', 'print'), at = row.wrong ? row.text.indexOf(row.wrong) : -1
     if (!row.final) at < 0 ? p.append(`“${row.text}”`) : p.append('“' + row.text.slice(0, at), el('del', '', row.wrong), row.text.slice(at + row.wrong.length) + '”')

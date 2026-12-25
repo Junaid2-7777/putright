@@ -37,7 +37,7 @@ for (const name of ['common.js', 'recording.js']) vm.runInContext(fs.readFileSyn
 const tabs = [tab(), tab()], out = []
 const put = text => text.replace(/\\{(\\d+)\\.([\\w.]+)\\}/g, (_, n, path) => path.split('.').reduce((at, key) => at[key], out[n]))
 ;(async () => {
-  for (const [url, body, at = 0] of given.calls) if (FILES[url]) { await press({target: {closest: () => ({getAttribute: () => FILES[url]})}, preventDefault() {}}); out.push(csv) } else out.push(await vm.runInContext('call', tabs[at])(put(url), body === null ? undefined : {method: 'POST', body: JSON.stringify(body)}).catch(e => ({refused: e.message, status: e.status, ...(e.warnings ? {warnings: e.warnings} : {})})))
+  for (const [url, body, at = 0] of given.calls) if (FILES[url]) { await press({target: {closest: () => ({getAttribute: () => FILES[url]})}, preventDefault() {}}); out.push(csv) } else out.push(await vm.runInContext('call', tabs[at])(put(url), body === null ? undefined : {method: 'POST', body: JSON.stringify(body)}).catch(e => ({refused: e.message, status: e.status, ...(e.warnings ? {warnings: e.warnings} : {}), ...(e.decided ? {decided: e.decided, by: e.by} : {})})))
   console.log(JSON.stringify(out))
 })()
 """
@@ -70,7 +70,7 @@ def in_the_program(client, calls):
             continue
         reply = client.get(url) if body is None else client.post(url, json=body)
         said = reply.json()
-        out.append(said if reply.is_success else {"refused": said["detail"], "status": reply.status_code} | ({"warnings": said["warnings"]} if "warnings" in said else {}))
+        out.append(said if reply.is_success else {"refused": said["detail"], "status": reply.status_code} | {k: said[k] for k in ("warnings", "decided", "by") if k in said})
     return out
 
 
