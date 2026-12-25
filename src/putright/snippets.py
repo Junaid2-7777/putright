@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import ast
 import re
+import sys
 import textwrap
 from typing import NamedTuple
 
@@ -68,7 +69,7 @@ def imports(code: str, package: str | tuple[str, ...]) -> list[tuple[str, str]]:
 
 class Way(NamedTuple):
     ours: set[tuple[str, str]]  # what it imports from the library
-    others: bool  # it also imports from a package that is not the library, which nobody looks up
+    others: bool  # it also imports from another package, which nobody looks up. What comes with Python is always there
 
 
 class Choice(NamedTuple):
@@ -99,6 +100,7 @@ def _ways(lines: list[ast.stmt]) -> list[list[ast.Import | ast.ImportFrom]]:
 def choices(codes: list[str], package: str | tuple[str, ...]) -> list[Choice]:
     """The places where the code tries one import and falls back on another. The other way has to import every name that the first one does: after `except ImportError: X = None` the person does not have what the answer promised."""
     found, needed = [], set()
+    elsewhere = lambda n: {(n.module or "" if isinstance(n, ast.ImportFrom) else a.name).split(".")[0] for a in n.names} - sys.stdlib_module_names and not imports(ast.unparse(n), package)  # noqa: E731
     looked_up = lambda nodes: {pair for n in nodes for pair in imports(ast.unparse(n), package)}  # noqa: E731
     names = lambda nodes: {a.asname or (a.name if isinstance(n, ast.ImportFrom) else a.name.split(".")[0]) for n in nodes for a in n.names}  # noqa: E731
     for code in codes:
@@ -113,8 +115,8 @@ def choices(codes: list[str], package: str | tuple[str, ...]) -> list[Choice]:
             if _fallback(node):
                 first, *others = _ways([node])
                 ways = [first, *(way for way in others if names(first) <= names(way))]
-                if len(ways) > 1 and any(looked_up(way) for way in ways):
-                    found.append([Way(looked_up(way), any(not imports(ast.unparse(n), package) for n in way)) for way in ways])
+                if first and len(ways) > 1 and any(looked_up(way) for way in ways):
+                    found.append([Way(looked_up(way), any(map(elsewhere, way))) for way in ways])
                     left += node.finalbody
                     continue
             if isinstance(node, (ast.Import, ast.ImportFrom)):
@@ -134,7 +136,7 @@ def one_is_enough(choices: list[Choice], found: dict[tuple[str, str], str]) -> d
         each = {"missing" if "missing" in (seen := {found.get(pair, "unknown") for pair in way.ours}) else "unknown" if way.others or "unknown" in seen else "ok" for way in ways}
         for pair in only_here:
             says.setdefault(pair, set()).add("ok" if "ok" in each else "unknown" if "unknown" in each else "missing")
-    return found | {pair: "unknown" if "unknown" in all_say else "ok" for pair, all_say in says.items() if "missing" not in all_say}
+    return found | {pair: "unknown" if "unknown" in all_say else "ok" for pair, all_say in says.items() if "missing" not in all_say and found.get(pair) != "ok"}
 
 
 def answer_imports(text: str, package: str | tuple[str, ...]) -> list[tuple[str, str]]:

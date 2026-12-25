@@ -308,8 +308,10 @@ def guarded(store, code, **more):
     (GUARD.replace("from lib.classic import Old", "raise SystemExit('Install lib.')") + "x = Old()", [OLD], "broken"),
     (GUARD.replace("ImportError", "ValueError") + "x = Old()", [OLD], "broken"),
     (GUARD.replace("lib.classic", "another.package") + "x = Old()", [OLD], "unknown"),
+    ("try:\n    go()\nexcept Exception:\n    from lib.core import Old\n    Old()", [OLD], "broken"),
+    (GUARD.replace("    from", "    from typing import List\n    from") + "x = Old()", [CLASSIC], "fine"),
     ("def f():\n    try:\n        from lib.core import Old\n    except (ImportError, OSError):\n        try:\n            from lib.b import Old\n        except ModuleNotFoundError:\n            from lib.classic import Old\n    return Old()", [OLD, ("lib.b", "Old")], "fine"),
-], ids=["the fallback works", "both are gone", "another line needs it", "no fallback", "it gives up", "another error", "nobody looked there", "a fallback of a fallback"])  # fmt: skip
+], ids=["the fallback works", "both are gone", "another line needs it", "no fallback", "it gives up", "another error", "nobody looked there", "the try is about something else", "with a part of Python", "a fallback of a fallback"])  # fmt: skip
 def test_of_an_import_and_its_fallback_one_is_enough(world, code, missing, verdict):
     store, release = world
     release = replace(release, before=FakeLab("1"), after=FakeLab("2", missing))
