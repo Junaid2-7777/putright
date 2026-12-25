@@ -371,10 +371,11 @@ class _Shape:
     def furniture(self) -> None:
         """The frame of the site, and the question about cookies. A header or footer inside a card or an article is no frame."""
         self.banner = False
+        of_boxes = self.ends_of_boxes()
         for box in self.left():
             role, marks = box.has.get("role", ""), " ".join(box.has.get(k, "") for k in ("class", "id", "aria-label"))
             asks = box.tag == "dialog" or role in ("dialog", "alertdialog") or COOKIES.search(marks)
-            frame = box.tag in ("header", "footer") and not box.within("main", "article", "section", "li")
+            frame = box.tag in ("header", "footer") and box not in of_boxes and not box.within("main", "article", "section", "li")
             if frame or box.tag == "nav" or role in ("navigation", "banner", "contentinfo", "search", "menu", "menubar"):
                 self.gone.add(box)
             elif asks and box.tag not in ("html", "body", "main", "article") and box.words < CARD and COOKIES.search(self.told(box)) and (role or box.tag == "dialog" or not self.holds_more(box)):
@@ -391,6 +392,19 @@ class _Shape:
             self.inside = "article"
         else:
             self.inside = "body" if body.tag else "html" if any(b.tag == "html" for b in self.boxes) else ""
+
+    def ends_of_boxes(self) -> set[Box]:
+        """The name and the price of a plan may stand in the <header> of its box, or the price in its <footer>. The site has one of each, or two for small and large screens.
+        So these are several, each with a heading or a price, and each alone in a box that says more."""
+        found = {top for b in self.boxes if re.fullmatch(r"h[2-6]", b.tag) and (top := b.within("header", "nav")) and top.tag == "header"}
+        found |= {b for b in self.boxes if b.tag in ("header", "footer") and b.prices}
+        inside: Counter = Counter()
+        for box in found:
+            tag = box.tag
+            while box := box.above:
+                inside[tag, box] += 1
+        several = Counter(b.tag for b in found)
+        return {b for b in found if several[b.tag] > 1 and inside[b.tag, b.above] == 1 and b.above.words > b.words}
 
     def holds_more(self, box: Box) -> bool:
         """Sites name the box around the whole page after the question about cookies as well, and a plan or a chapter may be about consent."""
@@ -817,6 +831,8 @@ class _Shape:
     def labelled(self) -> None:
         """The page itself says what a box is called: the panel of a tab, the features of a plan, the answer to a question."""
         for box in self.left():
+            if box.within("td", "th"):
+                continue  # no sign can stand in a cell, so a name taken out of it would be lost
             name = next((b for b in box.inside if isinstance(b, Box) and b.tag == {"details": "summary", "table": "caption"}.get(box.tag)), None)
             if name and any(re.fullmatch(r"h[1-6]", b.tag) for b in _in(name)):
                 continue  # that is over its answer already
@@ -851,6 +867,8 @@ class _Shape:
     def cards(self) -> None:
         """Boxes of one kind beside each other, with a price in one of them: each is a plan, and what stands in it holds for that plan alone."""
         for above in (*reversed(self.left()), self.page.all):  # from the inside out, so a section is not called after the first plan in it
+            if above.tag in ("td", "th") or above.within("td", "th"):
+                continue  # as above: a cell keeps its words
             kids = [b for b in above.inside if isinstance(b, Box) and b not in self.gone and b.tag in MAY_BE_CARDS and 1 < b.words <= CARD]
             for alike in _alike(kids):
                 parts = {b: self.pieces(b) for b in alike if b not in self.cards_there}
@@ -876,7 +894,7 @@ class _Shape:
         """The largest plan often looks different from the others beside it. It has a price too, and one heading of the size that their names have."""
         sizes = {b.tag for b in self.names if re.fullmatch(r"h[2-6]", b.tag) and any(p.start < b.start < p.end for p in plans)}
         for box, some in parts.items():
-            heads = [(b, words) for b, words in some if b.tag in sizes and kind_of(tidy(words)) != "price"]
+            heads = [(b, words) for b, words in _over_a_table(some) if b.tag in sizes and kind_of(tidy(words)) != "price"]
             if box.prices and len(heads) == 1 and not any(b in self.cards_there or b.tag == "h1" for b in _in(box)):
                 self.a_card(box, heads[0][0])
 
@@ -895,13 +913,15 @@ class _Shape:
         return " ".join(" ".join(plain or said).split())
 
     def pieces(self, box: Box) -> list[tuple[Box, str]]:
-        """The blocks of text in a box, each with the innermost box around it."""
+        """The blocks of text in a box, each with the innermost box around it. A table is one piece without words: whatever box it stands in, a cell taken out as a name would move its columns."""
         out: list[tuple[Box, str]] = []
         stack = [(box, iter(box.inside))]
         while stack:
             at, rest = stack[-1]
             for one in rest:
-                if isinstance(one, Box) and one not in self.gone and one not in self.cards_there:
+                if isinstance(one, Box) and one.tag == "table" and one not in self.gone:
+                    out += [(one, "")] if one.words else []
+                elif isinstance(one, Box) and one not in self.gone and one not in self.cards_there:
                     whole = one.text is not None and one.text.strip() and not any(isinstance(b, Box) and (b.tag in BLOCKS or b.names) for b in one.inside)
                     if whole and (one.tag in BLOCKS or at is box or not any(isinstance(x, int) for x in at.inside)):
                         out.append((one, " ".join(one.text.split())))
@@ -1045,11 +1065,16 @@ def _alike(boxes: list[Box]) -> list[list[Box]]:
     return [*(g[2] for g in groups if len(g[2]) > 1), *([b for b in single if b.tag == tag] for tag in {b.tag for b in single})]
 
 
+def _over_a_table(some: list[tuple[Box, str]]) -> list[tuple[Box, str]]:
+    """The pieces up to the first table. What stands below one is a note on it, and not the name of the box."""
+    return some[: next((n for n, (b, _) in enumerate(some) if b.tag == "table"), len(some))]
+
+
 def _names(parts: dict[Box, list[tuple[Box, str]]], alike: bool) -> dict[Box, Box]:
     """Which piece of each card is its name: its first heading, if that is no price, or else the first short words that differ from card to card.
     alike: the boxes are of one kind. Only then can a piece that is no heading be a name."""
     often = Counter(words.lower() for some in parts.values() for words in {w for _, w in some})
-    named = {}
+    parts, named = {card: _over_a_table(some) for card, some in parts.items()}, {}
     for card, some in parts.items():
         heads = [(b, words) for b, words in some if re.fullmatch(r"h[1-6]", b.tag)]
         if any(b.tag == "h1" for b, _ in heads):  # that is the name of the page

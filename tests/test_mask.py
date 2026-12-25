@@ -17,6 +17,13 @@ from pydantic_ai.models.function import FunctionModel
 from putright import cloud, evals, mask, rehearse, settings, tracing
 from putright.libraries import from_pages
 
+
+@pytest.fixture(autouse=True)
+def no_page_is_known(monkeypatch):
+    """Here the rules stand alone. A line of a page that was read stays whatever they say: see test_mask_pages.py."""
+    monkeypatch.setattr(mask, "READ", {})
+
+
 PRIVATE = [
     ("Please write to maria.lopez+billing@example.co.uk about it.", "maria.lopez+billing@example.co.uk", "email"),
     ("My mail is j_smith99@mail.example.com.", "j_smith99@mail.example.com", "email"),

@@ -114,7 +114,58 @@ ROWS = {
     "numbers of seats as names": ("<h2>Prices</h2><table><tr><td>Plan</td><td>5 seats</td><td>10 seats</td></tr><tr><td>Pro</td><td>$50</td><td>$90</td></tr></table>", {"Prices: Plan: Pro. 5 seats: $50. 10 seats: $90."}, ()),
 }
 
-PAGES = CROSSED | GLUED | BOTH | HIDDEN | LISTS | ROWS
+
+
+def table(*rows: str, head: str = "th", name: str = "") -> str:
+    """Each row is written as "Free | $0". The cells of the first one are marked as names, unless head says "td"."""
+    cells = [f"<{(tag := head if not n else 'td')}>" + f"</{tag}><{tag}>".join(row.split(" | ")) + f"</{tag}>" for n, row in enumerate(rows)]
+    return f"<table>{name}<tr>{'</tr><tr>'.join(cells)}</tr></table>"
+
+
+PRICES, COPIES = ("Plan | Price", "Free | $0", "Hobby | $5"), ("Plan | Replicas | RAM", "Free | 1 | 0.5 GB", "Hobby | 6 | 48 GB")
+OF_PRICES, OF_COPIES = {"Plan: Free. Price: $0.", "Plan: Hobby. Price: $5."}, {"Plan: Free. Replicas: 1. RAM: 0.5 GB.", "Plan: Hobby. Replicas: 6. RAM: 48 GB."}
+two = lambda box, **kind: box.format("Prices", table(*PRICES, **kind)) + box.format("Copies", table(*COPIES, **kind))  # noqa: E731
+under = lambda name, lines: {f"{name}: {line}" for line in lines}  # noqa: E731
+
+TABLES = {  # whatever box a table stands in, no cell of it is the name of that box
+    "each in a box of the same class": (two("<div class='w'><!--{}-->{}</div>"), OF_PRICES | OF_COPIES, ()),
+    "in boxes, without marked names": (two("<div class='w'><!--{}-->{}</div>", head="td"), OF_PRICES | OF_COPIES, ()),
+    "in sections and in a list": (two("<section><!--{}-->{}</section>") + "<ul>" + two("<li><!--{}-->{}</li>") + "</ul>", OF_PRICES | OF_COPIES, ()),
+    "in a box in a box, with a note below": ("".join(f"<div class='s'><div class='w'>{table(*rows)}</div><p>{note}</p></div>" for rows, note in ((PRICES, "Billed by the month."), (COPIES, "Each copy has its own memory."))),
+        OF_PRICES | OF_COPIES | {"Billed by the month.", "Each copy has its own memory."}, ()),
+    "in boxes with a name above": (two("<div class='w'><p>{}</p>{}</div>"), under("Prices", OF_PRICES) | under("Copies", OF_COPIES), ()),
+    "in boxes with a heading above": (two("<div class='w'><h3>{}</h3>{}</div>"), under("Prices", OF_PRICES) | under("Copies", OF_COPIES), ()),
+    "in boxes, each with a caption": ("".join(f"<div class='w'>{table(*rows, name=f'<caption>{name}</caption>')}</div>" for name, rows in (("Prices", PRICES), ("Copies", COPIES))), under("Prices", OF_PRICES) | under("Copies", OF_COPIES), ()),
+    "in tabs": ("<div role='tablist'><button role='tab' id='t1' aria-controls='p1' aria-selected='true'>Prices</button><button role='tab' id='t2' aria-controls='p2'>Copies</button></div>"
+        f"<div role='tabpanel' id='p1' aria-labelledby='t1'>{table(*PRICES)}</div><div role='tabpanel' id='p2' aria-labelledby='t2' hidden>{table(*COPIES)}</div>", under("Prices", OF_PRICES) | under("Copies", OF_COPIES), ()),
+    "made of boxes with roles": ("".join("<div class='w'><div role='table'>" + "".join("<div role='row'>" + "".join(f"<span role='{'cell' if n else 'columnheader'}'>{cell}</span>" for cell in row.split(" | ")) + "</div>" for n, row in enumerate(rows)) + "</div></div>" for rows in (PRICES, COPIES)),
+        OF_PRICES | OF_COPIES, ()),
+    "with a heading in each name": ("".join(f"<div class='w'>{table(' | <h3>Free</h3> | <h3>Pro</h3>', *rows)}</div>" for rows in (("Price | $0 | $20", "Seats | 1 | 5"), ("Support | Forum | Mail", "Logs | 1 day | 7 days"))),
+        {"Price. Free: $0. Pro: $20.", "Logs. Free: 1 day. Pro: 7 days."}, ("Free: Price", "Free: Logs")),
+    "in the box of a plan": (plans(*(f"<div class='n'>{name}</div><div class='p'>{price} a month</div>{table(f'Memory | {memory}', f'Disk | {disk}', head='td')}" for name, price, memory, disk in (("Hobby", "$5", "8 GB", "5 GB"), ("Pro", "$20", "32 GB", "50 GB")))),
+        {"Hobby: $5 a month", "Hobby: Memory: 8 GB.", "Pro: $20 a month", "Pro: Disk: 50 GB."}, ()),
+    "around the boxes of plans": (table("What | Plans", f"Price | {plans('<p>Hobby</p><p>$5 a month</p>', '<p>Pro</p><p>$20 a month</p>')}", "Taxes | They are extra"), {"What: Price. Plans: Hobby: $5 a month; Pro: $20 a month."}, ()),
+    "around a box that opens": (table("What | Limit", "Storage | <details><summary>Free plan</summary>10 GB per user</details>", "Logs | 7 days"), {"What: Storage. Limit: Free plan; 10 GB per user."}, ()),
+}
+
+empty = "<thead><tr><th></th><th></th><th></th></tr></thead>"
+NO_HEAD = {  # which row holds the names, if the page does not mark it? A fact taken for a name goes wrong in every row below it
+    "facts in words and numbers": (table("Support | Community forum", "Memory | 8 GB", "Region | Any", head="td"), {"Support: Community forum.", "Memory: 8 GB.", "Region: Any."}, ()),
+    "plans in short words": (table("Free | Small apps", "Hobby | One person", head="td"), {"Free: Small apps.", "Hobby: One person."}, ()),
+    "names in bold": (table("<b>Plan</b> | <b>Support</b>", "Free | Forum", "Hobby | Mail", head="td"), {"Plan: Free. Support: Forum.", "Plan: Hobby. Support: Mail."}, ()),
+    "facts with their names in bold": (table("<b>Free</b> | Small apps", "<b>Hobby</b> | One person", head="td"), {"Free: Small apps.", "Hobby: One person."}, ()),
+    "names over values, a price on request and no limit": (table("Plan | Seats", "Free | 1", "Hobby | Unlimited", head="td") + table("Plan | Price", "Free | $0", "Large | Custom", "Huge | Contact us", head="td"), {"Plan: Hobby. Seats: Unlimited.", "Plan: Large. Price: Custom.", "Plan: Huge. Price: Contact us."}, ()),
+    "a no in the first row": (table("Free | Forum | No", "Pro | Mail | Yes", head="td"), {"Free: Forum. No.", "Pro: Mail. Yes."}, ()),
+    "names over yes and no": (table("Plan | Support | Backups", "Free | Forum | No", "Pro | Mail | Yes", head="td"), {"Plan: Free. Support: Forum. Backups: No."}, ()),
+    "sentences in the first row": (table("Free | For small apps that can sleep, with 5 hours of help in each month | Forum", "Pro | For people who build alone and want to show what they made | Mail", head="td"),
+        {"Free: For small apps that can sleep, with 5 hours of help in each month. Forum."}, ()),
+    "an empty head": (table("<b>Free</b> | For small apps, with $5 of usage in each month. See the page about it", "<b>Hobby</b> | For people who build alone", head="td", name=empty.replace("<th></th>", "", 1)),
+        {"Free: For small apps, with $5 of usage in each month. See the page about it.", "Hobby: For people who build alone."}, ()),
+    "an empty head over names": (table(" | Free | Pro", "Seats | 1 | 5", head="td", name=empty), {"Seats. Free: 1. Pro: 5."}, ()),
+    "one row alone": (table("Support | In the forum only", head="td") + "<p>Prices are without tax.</p>" + table("Deleted projects are kept for a week.", head="td"), {"Support: In the forum only.", "Deleted projects are kept for a week."}, ()),
+}
+
+PAGES = CROSSED | GLUED | BOTH | HIDDEN | LISTS | ROWS | TABLES | NO_HEAD
 
 
 @pytest.mark.parametrize("kind", PAGES)

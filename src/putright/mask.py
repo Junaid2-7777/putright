@@ -1,7 +1,8 @@
 """Private values stay on this computer. Before a question or an answer goes to a model, or into a trace, every e-mail address, phone number, card, bank account, order number and key in it becomes a word such as [email].
 
 The model that writes a correction sees the word. What it writes back gets the value again, so the letter to the person who gave it reads as it should.
-It goes by the form of a value, not by its meaning: a name, a street or an illness is not found. Prices, limits, versions, dates and IP addresses stay, because the checks are about them."""
+It goes by the form of a value, not by its meaning: a name, a street or an illness is not found. Prices, limits, versions, dates and IP addresses stay, because the checks are about them.
+The line of a public page holds nothing private, so it stays as it is, and so does what a model wrote from such lines alone. What people wrote beside them is masked all the same."""
 from __future__ import annotations
 
 import base64
@@ -9,11 +10,15 @@ import binascii
 import dataclasses
 import json
 import re
+from collections import deque
 from collections.abc import Callable, Iterator
+from functools import lru_cache
 from typing import Any
 
 from pydantic import BaseModel
 from pydantic_ai.models.wrapper import WrapperModel
+
+from .pages import READ
 
 EMAIL, PHONE, CARD, BANK, NUMBER, KEY, ID = "email", "phone", "card", "bank account", "number", "key", "id number"
 WORD = re.compile(rf"\[(?:{'|'.join((EMAIL, PHONE, CARD, BANK, NUMBER, KEY, ID))})(?: [a-z]+)?\]", re.I)
@@ -168,6 +173,37 @@ RULES: list[tuple[str, re.Pattern, Callable[..., bool] | None]] = [  # `it` is w
 ]  # fmt: skip
 
 
+WRITTEN: deque[str] = deque(maxlen=500)  # what a model wrote, if every value in it that looks private stands on a page and nobody else in that conversation gave it
+
+
+@lru_cache(maxsize=64)
+def _words(page: str) -> frozenset[str]:
+    """So that a message full of numbers, none of them on a page, is not looked for in every page number by number."""
+    return frozenset(re.findall(r"\w+", page))
+
+
+def _page_lines(value: str) -> Iterator[str]:
+    """The lines of all pages read so far that hold a value and say something about it. A number alone could be anybody's."""
+    first = re.search(r"\w+", value)
+    for page in list(READ.values()):
+        at = page.find(value) if first and first[0] in _words(page) else -1
+        while at >= 0:
+            end = page.find("\n", at)
+            if re.search(r"[^\W\d_]{2}", (line := page[page.rfind("\n", 0, at) + 1 : end]).replace(value, "", 1)):
+                yield line
+            at = page.find(value, end)
+
+
+def _is_public(text: str, start: int, end: int) -> bool:
+    """Does the value at this place belong to the line of a page, or to an answer made of such lines, that stands there from its first word to its last? The same value in somebody's own words does not."""
+    value = text[start:end]
+    for line in (*_page_lines(value), *(said for said in list(WRITTEN) if value in said)):
+        for said in (line, line[:2000], json.dumps(line, ensure_ascii=False)[1:-1]):  # the agent gets no more of a line, and a trace holds it as JSON
+            if text.find(said, max(0, end - len(said)), start + len(said)) >= 0:
+                return True
+    return False
+
+
 class Mask:
     """The private values of one conversation, and the word that stands for each. texts: all of it, so that no word is used that somebody typed themselves."""
 
@@ -190,6 +226,8 @@ class Mask:
                 start, end = m.span(it)
                 if is_one and not is_one(m[it], m.string[max(0, start - 12) : start], m.string[end : end + 24]):
                     return m[0]
+                if _is_public(m.string, start, end):
+                    return m[0]
                 return m[0][: start - m.start()] + self._word(what, m[it]) + m[0][end - m.start() :]
 
             text = pattern.sub(hidden, text)
@@ -197,6 +235,7 @@ class Mask:
 
     def hide(self, text: str) -> str:
         text = self._by_rule(text)
+        # Also in the line of a page, if somebody gave the same value: a model that compares the two has to see that they are the same
         for value in sorted((v for v in self.words if len(v) >= LONG_ENOUGH and v in text), key=len, reverse=True):
             text = re.sub(rf"(?<!\w){re.escape(value)}(?!\w)", lambda _, word=self.words[value]: word, text)
         return text
@@ -252,6 +291,23 @@ def for_a_request(asked: dict) -> tuple[dict, Mask]:
     return _deep(asked, mask.hide), mask
 
 
+def _remember(parts: list, mask: Mask) -> None:
+    """What this reply says from the lines of a page, so that the second model, an evaluation and the trace read the answer as they read those lines."""
+    said: list[str] = []
+    for part in parts:
+        for name in ("content", "args"):
+            value = getattr(part, name, None)
+            if name == "args" and isinstance(value, str):
+                try:
+                    value = json.loads(value)
+                except ValueError:  # the model has to write it again
+                    continue
+            _deep(value, lambda text: said.append(text.strip()) or text)
+    for text in said:
+        if (found := Mask([text]).words) and all(value not in mask.words and any(_page_lines(value)) for value in found):
+            WRITTEN.append(text)
+
+
 class MaskedModel(WrapperModel):
     """Any chat model, which never sees a private value. The gate, the ledger and the person at the desk see what was really written."""
 
@@ -262,4 +318,5 @@ class MaskedModel(WrapperModel):
         mask = Mask(texts)
         reply = await self.wrapped.request([_in_parts(m, mask.hide) for m in messages], model_settings, model_request_parameters)
         parts = [dataclasses.replace(part, args=mask.show(part.args, in_json=True)) if isinstance(getattr(part, "args", None), str) else dataclasses.replace(part, **{name: _deep(getattr(part, name), mask.show) for name in ("content", "args") if hasattr(part, name)}) for part in reply.parts]
+        _remember(parts, mask)
         return dataclasses.replace(reply, parts=parts)

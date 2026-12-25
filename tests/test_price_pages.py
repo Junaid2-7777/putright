@@ -204,3 +204,24 @@ def test_no_broken_page_stops_the_reader():
             assert counted(markdown(page))
         except Unreadable:
             pass
+
+
+TOP = lambda name, price, feature: f"<div class='plan'><header><h3>{name}</h3><p>{price}</p></header><ul><li>{feature}</li></ul></div>"  # noqa: E731
+BOTTOM = lambda name, price, feature: f"<div class='plan'><h3>{name}</h3><ul><li>{feature}</li></ul><footer>{price}</footer></div>"  # noqa: E731
+
+
+@pytest.mark.parametrize("box", [TOP, BOTTOM])
+@pytest.mark.parametrize(
+    ("before", "behind"),
+    [
+        ("", ""),
+        ("<header><h2>Kite, from $1</h2><a href='/'>Home</a></header>", "<footer><h3>Kite Ltd</h3><p>From $1 a month</p></footer>"),
+        ("<div class='large'><header><h2>Kite, from $1</h2></header></div><div class='small'><header><h2>Kite, from $1</h2></header></div>", ""),
+        ("<header class='large'><h2>Kite, from $1</h2></header><header class='small'><h2>Kite, from $1</h2></header>", ""),
+    ],
+)
+def test_the_header_and_the_footer_of_a_plan_are_no_frame_of_the_site(box, before, behind):
+    """There is no <main> on this page, so only their place tells them from those of the site. The amounts in a frame are not counted as seen, so nobody would have been told that the prices were lost."""
+    page = f"<html><body>{before}<h1>Prices</h1><div>{box('Hobby', '$5 a month', '8 GB of memory')}{box('Pro', '$20 a month', '32 GB of memory')}</div>{behind}</body></html>"
+    assert {f"{s.under}: {s.text}" for s in _cut(markdown(page), Path())} == {"Hobby: $5 a month", "Hobby: 8 GB of memory", "Pro: $20 a month", "Pro: 32 GB of memory"}
+    assert str(counted(markdown(page))) == "amounts seen: 4, kept: 4"
