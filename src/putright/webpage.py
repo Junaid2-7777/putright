@@ -38,6 +38,8 @@ NO_WORDS = {"icon", "mark", "sign", "symbol", "circle", "green", "red", "grey", 
 SAYS_YES = re.compile(r"(?i)\W*(?:yes|included|full|unlimited|[\u2713\u2714\u2705])\b.*|\W*[\u2713\u2714\u2705]\W*")  # words for a yes in the cell of a table
 SAYS_NO = re.compile(r"(?i)[-\u2013\u2014\u2715\u2717\u2718\u00d7]|no|none|n/a|not (?:included|available)")
 STROKE = r"\s*[Mm]\s*-?[\d.]+[\s,]*-?[\d.]+\s*[LlHhVv]?\s*-?[\d.]+(?:[\s,]*-?[\d.]+)?\s*[Zz]?"
+A_NUMBER = r"(-?(?:\d+\.?\d*|\.\d+))"
+STROKES = re.compile(rf"([Mm])\s*{A_NUMBER}[\s,]*{A_NUMBER}\s*([LlHhVv]?)\s*{A_NUMBER}(?:[\s,]*{A_NUMBER})?")  # the same, one by one
 STRAIGHT = re.compile(rf"(?:{STROKE})+\s*")  # a dash or a cross is drawn with straight strokes, each on its own. A tick has a corner
 YES_MARK = re.compile(r"(?i)(?:^|[\s_#/.-])(?:check(?:mark|ed)?|tick|yes|included)(?=$|[\s_.-])")  # what its name in the code says
 NO_MARK = re.compile(
@@ -46,7 +48,7 @@ NO_MARK = re.compile(
 PRAISE = re.compile(r"(?i)(?:most popular|popular|recommended|best (?:value|deal|choice))$")  # is never the heading of anything
 BADGE = re.compile(r"(?i)(?:most popular|popular|recommended|best (?:value|deal|choice)|limited[- ]time.*|save .*|.*% off|new|beta|sale|current plan)$")
 YEARLY, MONTHLY = re.compile(r"(?i)(?:^|[^a-z])(?:annual(?:ly)?|year(?:ly)?)(?:$|[^a-z])"), re.compile(r"(?i)(?:^|[^a-z])month(?:ly)?(?:$|[^a-z])")
-DRAWN_AS_NO = "a dash or a cross"
+A_CROSS, A_DASH, A_PLUS = "a cross", "a dash", "a plus, or other straight strokes"  # what an icon without a name shows
 SMALL, LINE, CARD = 300, 12, 600  # letters of a box whose text is kept, words of a box that may be one line, and words of a card
 FEW_WORDS, NOTHING = 80, 12  # a page with fewer may be nothing but a form or a notice, and one with less than 12 says nothing
 ELSEWHERE = "Look for the same text in the documentation of the service, or for a version of the page in Markdown."
@@ -370,6 +372,7 @@ class _Shape:
         """A tick in a table is an answer: included. So is a feature that a card shows in grey: not included."""
         unnamed: dict[Box | None, list[tuple[Box, str]]] = {}
         done = -1  # up to where the last feature goes that is left out
+        crossed = self.crossed()
         for box in self.left():
             cell = box.tag in ("td", "th") or ROLES.get(box.has.get("role", "")) in ("td", "th")
             if cell and box.text is not None and not box.text.strip():
@@ -381,7 +384,7 @@ class _Shape:
                     while table and table.tag != "table" and ROLES.get(table.has.get("role", "")) != "table":
                         table = table.above
                     unnamed.setdefault(table, []).append((box, look))
-            elif box.text and not cell and box.start > done and self.is_grey(box):
+            elif box.text and not cell and box.start > done and (box in crossed or self.is_grey(box)):
                 self.left_out(box)
                 done = box.end
         for table, cells in unnamed.items():
@@ -397,7 +400,7 @@ class _Shape:
             if box.tag not in ("td", "th") and ROLES.get(box.has.get("role", "")) not in ("td", "th") or box.text is None:
                 continue
             said, (named, look) = box.text.strip(), self.icon(box)
-            if SAYS_YES.fullmatch(said) or not said and named or look == DRAWN_AS_NO:
+            if SAYS_YES.fullmatch(said) or not said and named or look in (A_CROSS, A_DASH, A_PLUS):
                 return False
             no = no or bool(SAYS_NO.fullmatch(said)) or not said and not look and box.tag == "td" and box.above.tag == "tr" and any(b.text and b.text.strip() for b in box.above.inside if isinstance(b, Box))
         return no
@@ -413,11 +416,45 @@ class _Shape:
                 self.add(inner.start, ("text", " ", None))
         self.add(first, ("text", "Not included: ", None))
 
-    def is_grey(self, box: Box) -> bool:
-        """Is this a feature that is shown as left out? A switch in grey is off, which is another matter."""
+    def may_be_left_out(self, box: Box) -> bool:
+        """A feature in few words. A switch in grey is off, which is another matter."""
         if not re.search(r"\w", box.text) or re.match(r"(?i)\s*(?:not|no) ", box.text) or box.prices or box.words > LINE:
             return False
-        if box.tag in ("a", "button", "label") or box.within("label", "button", "fieldset"):
+        return box.tag not in ("a", "button", "label") and not box.within("label", "button", "fieldset")
+
+    def crossed(self) -> set[Box]:
+        """Features with a cross before them, or with a dash where others in the same list have a tick.
+        Outside a list, and for a cross that only its lines give away, others of the same kind must have another sign. Else it may close a notice, or be the point of a list."""
+        signs: dict[Box, str] = {}
+        for box in reversed(self.left()):  # from the inside out: a box with several features in it is none itself
+            if box.tag in ("li", "p", "div", "dd") and box.text and self.may_be_left_out(box) and not any(b in signs and b.text.strip() != box.text.strip() for b in _in(box)):
+                if sign := self.sign(box):
+                    signs[box] = sign
+        others = [box for box, sign in signs.items() if sign not in ("no", A_CROSS, A_DASH, A_PLUS)]
+        beside = {(box.tag, box.above) for box in others}
+        alike = {(box.tag, name) for box in others for name in _classes(box).split() or [""]}
+        found = set()
+        for box, sign in signs.items():
+            if sign == "no" and box.tag == "li" or sign in ("no", A_CROSS, A_DASH) and (box.tag, box.above) in beside:
+                found.add(box)
+            elif sign in ("no", A_CROSS) and any((box.tag, name) in alike for name in _classes(box).split() or [""]):
+                found.add(box)
+        return found
+
+    def sign(self, box: Box) -> str:
+        """What stands before the words of this box: "yes", "no", how an icon without a name looks, or nothing."""
+        if mark := re.match(r"\s*(?:([\u2713\u2714\u2705])|[\u2715-\u2718\u274c])", box.text):
+            return "yes" if mark[1] else "no"
+        first = next((i for i in range(box.start, box.end + 1) if self.events[i][0] == "text" and self.events[i][1].strip() and not any(b.start < i <= b.end for b in _in(box) if b in self.gone)), -1)
+        icon = min((b for b in _in(box) if b.start < first and (b.tag in ("svg", "img", "i") or b.tag == "span" and not (b.text or "").strip())), key=lambda b: b.start, default=None)
+        if not icon:
+            return ""
+        said, look = self.icon(icon)
+        return {"included": "yes", "not included": "no"}.get(said, "") if said else look
+
+    def is_grey(self, box: Box) -> bool:
+        """Is this a feature that is shown as left out?"""
+        if not self.may_be_left_out(box):
             return False
         if box.tag == "li" and (self.icon(box)[0] == "not included" or any(_struck(b) and b.text == box.text for b in _in(box))):
             return True
@@ -444,7 +481,7 @@ class _Shape:
                 drawn = [e for e in self.events[i + 1 : box.end] if e[0] == "open" and e[1] in ("path", "line", "polyline", "polygon", "use", "circle", "rect")]
                 strokes = [dict(e[2]).get("d") or "" for e in drawn if e[1] == "path"]
                 no = drawn and all(e[1] in ("line", "path", "circle") for e in drawn) and all(STRAIGHT.fullmatch(d) for d in strokes) and any(e[1] != "circle" for e in drawn)
-                look = look or (DRAWN_AS_NO if no else repr(drawn))
+                look = look or (_strokes(drawn) if no else repr(drawn))
             elif tag == "img":
                 look = look or has.get("src", "")
         return "", look
@@ -742,6 +779,20 @@ class _Shape:
             else:
                 out.append(self.other.get(i, event))
         return out
+
+
+def _strokes(drawn: list[tuple]) -> str:
+    """A cross is two strokes that both lean, and a dash is one level stroke."""
+    moves = []  # how far each stroke goes to the right and down
+    for _, tag, attrs in drawn:
+        has = {k: v or "" for k, v in attrs}
+        if tag == "line":
+            moves.append((has.get("x1") != has.get("x2"), has.get("y1") != has.get("y2")))
+        for m in STROKES.finditer(has.get("d", "")) if tag == "path" else ():
+            to = m[4] or ("L" if m[1] == "M" else "l")
+            across, down = (m[5], "0") if to in "Hh" else ("0", m[5]) if to in "Vv" else (m[5], m[6] or "0")
+            moves.append((across != m[2], down != m[3]) if to == "L" else (float(across) != 0, float(down) != 0))
+    return A_CROSS if moves == [(True, True)] * 2 else A_DASH if moves == [(True, False)] else A_PLUS
 
 
 def _classes(box: Box) -> str:
