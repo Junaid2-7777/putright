@@ -722,6 +722,7 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
     received = "" if _flat(received) == _flat(old) else received  # what the person holds, if it is not the text we keep today
     if reason := not_english(answer["question"], old):
         return {"method": "agent", "status": "needs a person", "code": "", "message": "", "reason": reason, "steps": [], "proof": {"seconds": 0, "tokens": 0, "was": check["lines"], "marks": None, "why": "language"}}
+    owed = bool(check.get("owed") and last_told)  # the letter they hold took the answer back and had no better one
     then = day_they_stood(gone, after, answer.get("release"), before and before.version)
     if before and answer.get("release") and before.missing(gone) and not (kept := replace(after, version=answer["release"])).missing(gone):
         before = kept  # it is the last version that this answer was tested on and fine. A correction stood on a later one, for which it was written
@@ -750,6 +751,10 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
         row["steps"].append({"step": "by rule", "about": "no page gives a figure for this any more, and the new answer brings neither a figure nor a rule instead, so the old answer is taken back", "ok": True, "at": said.seconds})
         row["proof"]["by_rule"] = True
     every = after.statements()
+    if owed and isinstance(said.result, Stated):
+        earlier = "taken back"
+        if said.result.still_true:  # the pages say again what they had dropped, and that is news to whoever was told not to rely on it
+            said = replace(said, result=said.result.model_copy(update={"answer": old, "still_true": False, "changed": ""}))
     if by_rule or isinstance(said.result, CannotSay):
         row["reason"], row["proof"]["why"] = (said.result.answer, "silent") if by_rule else (said.result.reason, said.why)
         if by_rule or said.settled and (gone or note):  # with a note, a person at the desk says that it is wrong
@@ -767,7 +772,7 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
     row["proof"]["weighs"] = weighs(received or old, plain(gone), said.result.answer, now, [str(s) for s in every], answer["question"], after.names, [str(s) for s in before.statements()] if before else ())
     figures_stand = bool(gone) and not was_wrong and stands(old, now, said.result.answer, answer["question"], after.names) and not narrower(old, plain(gone), now, answer["question"], after.names)  # "$25 (was $20)" still holds the 20
     letter = lambda: corrected(said, gone, on, published, was_wrong, bool(check.get("before_the_pages")), earlier, "" if received else part, figures_stand, received or old, after, answer["question"])  # noqa: E731
-    if not said.result.still_true and not was_wrong:
+    if not said.result.still_true and not was_wrong and not owed:
         same = STILL_RIGHT if received and stands(received, now, said.result.answer, answer["question"], after.names) else ""  # corrected twice, and back where it was
         if same := same or await nothing_changes(answer["question"], received or old, said.result.answer, said.lines, after):
             row["proof"]["same_for_them"] = same

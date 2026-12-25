@@ -191,12 +191,14 @@ def corrected(said: Said, old_lines: list[dict], answered: str, on: str, was_wro
               old: str = "", pages: Pages | None = None, question: str = "") -> str:  # fmt: skip
     """old: what the person last read from us. old_lines: what the page said then, and says no more. Without them nobody says that the page changed.
     before_the_pages: the lines are from a later page than the answer, so we cannot say that it was wrong then.
-    earlier: "told" if this person already got a correction of the answer, "quiet" if it was corrected without telling them, "both" if first the one and then the other.
+    earlier: "told" if this person already got a correction of the answer, "quiet" if it was corrected without telling them, "both" if first the one and then the other, "taken back" if the last letter had no better answer.
     part: the words of a longer answer that this is about. figures_stand: the page still gives every number of it, so it is not called out of date."""
     answer, note = said.result.answer.strip(), said.result.changed.strip()
     fresh = numbers(DATE.sub(" ", answer)) - numbers(old)  # with a new figure beside it, the old one is out of date
     silent = not fresh and (LEFT_OUT.search(answer) or LEFT_OUT.search(note))
-    if earlier in ("quiet", "both") and old:  # it was corrected since, and nobody told them. What the page said in between is no news to them, and no fault of the page
+    if earlier == "taken back":
+        verdict, label, note = "Later I took that back and had no better answer. The pages give one now.", "", ""
+    elif earlier in ("quiet", "both") and old:  # it was corrected since, and nobody told them. What the page said in between is no news to them, and no fault of the page
         verdict, label, note = "That does not match the page today, and I am sorry.", "", ""
     elif was_wrong:
         verdict, label = ("That does not match the page, and I am sorry.", "What differs: ") if before_the_pages else ("That was wrong, and I am sorry.", "What was wrong: ")

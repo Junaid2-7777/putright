@@ -7,6 +7,7 @@ import re
 from datetime import timedelta
 
 from .forget import forget, forget_runs
+from .owed import still_owed
 from .shared import Shared
 from .store import how_many, today
 from .work import next_job
@@ -35,7 +36,8 @@ def _still_open(here: Shared) -> set[str]:
     letters = {letter["answer"] for letter in store.outbox() if letter["collected"] is None}
     reports = {r["key"].split(" ", 1)[1] for r in store.rows("select key from settings where key like 'report %' and value!=''")}
     talking = {a["id"] for a in store.rows("select id from answers where source!='live' and thread_open and open_known")}  # nothing ever closes an answer on our own page, so there only its age counts
-    return waiting | asked | letters | reports | talking | {a["id"] for a in (*here.to_read(), *here.unfinished())} | here.reporting | {*work["again"], *work["steps"], *here.jobs}
+    owed = {r["answer"] for same in still_owed(store) for r in same}
+    return waiting | asked | letters | reports | talking | owed | {a["id"] for a in (*here.to_read(), *here.unfinished())} | here.reporting | {*work["again"], *work["steps"], *here.jobs}
 
 
 def too_old(here: Shared, limit: int) -> tuple[list[str], list[str], int]:

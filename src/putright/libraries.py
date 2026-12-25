@@ -29,7 +29,7 @@ class Library:
     pages: Path | None = None  # set for a service whose published pages are the source, in place of a library
     names: Names = field(default_factory=Names)  # the words of that service
     where: tuple[str, ...] = ()  # the addresses of those pages, if service.json gives them
-    contact: str = ""  # how a customer reaches a person there. For pages service.json says it, and a library has none unless it is written above
+    contact: str = ""  # how a customer reaches a person there. For pages service.json says it, and for a library PUTRIGHT_CONTACT, see shared.py
     days: Days = USUAL  # how long after an answer somebody still hears about it, see decide.py
 
     @property

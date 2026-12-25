@@ -103,10 +103,10 @@ def how_many(count: int, what: str) -> str:
 
 
 def replaces(later: dict, earlier: dict, had: bool = True) -> bool:
-    """The proofs of two repairs of one answer. After a confirmation the earlier message is still right, and after a correction of another part of a long answer as well.
+    """The proofs of two repairs of one answer. After a confirmation the earlier message is still right, unless it took the answer back, and after a correction of another part of a long answer as well.
     had: whether the later one was written for a person who had got the earlier message. "Nothing changes for them" speaks of what they hold, and not of a message that never reached them."""
     if later.get("still_true") or later.get("same_for_them") and had:
-        return False
+        return bool(earlier.get("taken_back"))  # nobody is told any more not to rely on what is right again
     if not later.get("parts") or not earlier.get("parts"):
         return True
     return not earlier.get("taken_back") and earlier["parts"][-1]["said"] not in [p["said"] for p in later["parts"]]

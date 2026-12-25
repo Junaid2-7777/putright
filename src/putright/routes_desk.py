@@ -23,6 +23,7 @@ from .engine import Release, doubted_by_hand, in_words, read_by_hand, written_by
 from .fact_gate import loose
 from .jumps import looked_at
 from .outbox import COLUMNS, TO_ANYBODY, for_somebody_else, without_salutation
+from .owed import DONE, mark, still_owed
 from .pace import pause
 from .pages import Statement
 from .questions import CLOSED, REPLACED, STAYS_AS_IT_IS, WITH_A_PERSON
@@ -89,6 +90,12 @@ class Went(Signed):
     """Are the letters of a file sent, or was that a mistake?"""
 
     sent: bool = True
+
+
+class Settled(Signed):
+    """Is it done, or open again?"""
+
+    done: bool = True
 
 
 class Hears(Signed):
@@ -164,7 +171,7 @@ def routes(here: Shared) -> APIRouter:
         return {"package": about.package, "pages": bool(about.pages), "live": about.live and not recorded, "recorded": recorded, "own_copy": getattr(here.app.state, "own_copy", False), "looking_only": guest, "unread": len(here.unreadable), "can_carry_on": not guest and not recorded and (something_is_left(here) or bool(to_ask_again(here))), "no_key": not recorded and not os.getenv("ADAPTION_API_KEY"), "why_empty": here.why_empty(), "release": release, "releases": list(here.releases), "addresses": here.where_to_read(release), "work": doing, "repairs": repairs,
                 "pending": [{k: b[k] for k in ("id", "person", "source", "answered", "verdict", "tested_on", "answers", "people")} | {"question": b["question"][:140]} for b in pending],
                 "to_read": [{"answer": a["id"], "partly": a["status"] == "fine", "against": bool(other_way[a["id"]].get("against")), "harm": bool(other_way[a["id"]].get("harm"))} | {k: a[k] for k in ("person", "source", "answered", "answers", "people")} | {"question": a["question"][:140]} for a in read],
-                "file": len(file), "file_new": sum(row["collected"] is None for row in file), "files": [] if recorded else store.files(), "questions": here.open_questions(guest), "held_back": len(approved) - len(file),  # approved, but the newest pages say something else
+                "file": len(file), "file_new": sum(row["collected"] is None for row in file), "files": [] if recorded else store.files(), "questions": here.open_questions(guest), "owed": [] if recorded else here.owed(guest), "held_back": len(approved) - len(file),  # approved, but the newest pages say something else
                 "learns": bool(about.pages), "cells": [c | {"same_as": spoken_for[c["id"]]} if c["id"] in spoken_for else c for c in store.rows("select id,status,source,answered,json_extract(check_data,'$.by_hand') is null and coalesce(json_array_length(check_data,'$.unchecked'),0) as partly,json_extract(check_data,'$.by_hand') is not null as by_hand, (select case when r.status='taken back' then 'taken' when json_extract(r.proof,'$.still_true') then 'kept' else 'done' end from repairs r where r.answer=answers.id and r.approval='approved' order by r.id desc limit 1) as decided from answers order by answered,rowid")], "events": events}  # fmt: skip
 
     @api.get("/api/answer/{answer_id}")
@@ -413,6 +420,7 @@ def routes(here: Shared) -> APIRouter:
             raise HTTPException(404)
         waits = store.one("select id, after_release from repairs where answer=? and approval='waiting' order by id desc", answer_id)
         alike = [r["answer"] for r in store.twins(waits["id"])] if waits else next(([a["id"] for a in same] for same in (*here.read_together(), *here.broken_together()) if any(a["id"] == answer_id for a in same)), [])
+        alike = alike or next(([r["answer"] for r in same] for same in still_owed(store) if any(r["answer"] == answer_id for r in same)), [])  # it was taken back, and nobody has given them a better one
         if not (alike or here.objected_to(answer_id)):
             raise HTTPException(409, "Nothing is open about this answer.")
         same = [row, *(store.one("select * from answers where id=?", i) for i in alike if i != answer_id)]
@@ -436,6 +444,16 @@ def routes(here: Shared) -> APIRouter:
         learned(lessons.WRITTEN, {"id": repairs[0], "answer": answer_id}, "", body.text, body.by)
         store.event("written", "A person wrote the answer themselves.", answer_id, body.by)
         return {"ok": True, "repair": repairs[0], "answers": len(same), "action": store.one("select action from repairs where id=?", repairs[0])["action"]}
+
+    @api.post("/api/owed/{repair_id}/done")
+    def nothing_more_to_do(repair_id: Number, body: Settled | None = None) -> dict:
+        """An answer was taken back, and the customer was told that there is no better one. The operator says that nothing more is to do about it, for example because they called them. done: false opens it again."""
+        body, same = body or Settled(), [r for r in store.twins(repair_id) if r["status"] == "taken back" and r["approval"] == "approved"]
+        if not any(r["action"] == TELL for r in same) or same[0]["source"] == "history":
+            raise HTTPException(409, "Nobody waits for a better answer here.")
+        if any((DONE in json.loads(r["proof"])) != body.done for r in same):
+            mark(store, same, body.done, body.by)
+        return {"ok": True, "done": body.done, "answers": len(same)}
 
     @api.post("/api/reply/{question_id}", response_model=None)
     def reply(question_id: str, body: Written) -> dict | JSONResponse:

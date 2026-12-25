@@ -33,10 +33,10 @@ class Decision:
 
 def decide(
     *, status: str, repaired: bool, answered: date, today: date, thread_open: bool | None, told_before: bool = False,
-    stays_on_old: bool = False, days: Days = USUAL, weighs: str = "", still_true: bool = False, same_for_them: str = "", taken_back: bool = False, only_a_past_day: bool = False,
+    stays_on_old: bool = False, days: Days = USUAL, weighs: str = "", still_true: bool = False, same_for_them: str = "", taken_back: bool = False, only_a_past_day: bool = False, owed: bool = False,
     broke: str = "the answer from {ago} fails on this release",
 ) -> Decision:  # fmt: skip
-    """status is the check result on the new release: fine, broken or unknown. thread_open: None if nobody said whether the conversation is still open, and then only the age counts. weighs: MONEY, LOWER or nothing. broke: what happened to the answer, in words that are true of it."""
+    """status is the check result on the new release: fine, broken or unknown. thread_open: None if nobody said whether the conversation is still open, and then only the age counts. weighs: MONEY, LOWER or nothing. owed: an earlier letter took this answer back and had no better one. broke: what happened to the answer, in words that are true of it."""
     if status == "fine":
         return Decision(NOTHING, "The answer still works on the new release.")
     if status == "unknown":
@@ -59,6 +59,8 @@ def decide(
         return Decision(QUIET, "The answer only said when something started or ended, and that day has passed. It is taken back, and nobody is messaged.", final=stays_on_old)
     if stays_on_old:
         return Decision(QUIET, "This person said they stay on the old release.", final=True)
+    if owed and repaired:  # however long ago they asked
+        return Decision(TELL, "The last letter about this said that we have no better answer. Now there is one, so this person hears it.")
     if thread_open:
         return Decision(TELL, f"The conversation is still open, and {broke.format(ago=ago)}.")
     if days.usual < age <= within:
