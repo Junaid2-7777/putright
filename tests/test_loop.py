@@ -8,6 +8,7 @@ from datetime import date
 import pytest
 
 from putright import engine, work
+from putright.decide import USUAL
 from putright.engine import Release
 from putright.libraries import LIBRARIES
 from putright.message import rewritten, withdrawn
@@ -20,7 +21,7 @@ from putright.store import Store
 
 
 class FakeLab:
-    package, root, roots, family, contact = "lib", "lib.core", ("lib",), (), ""
+    package, root, roots, family, contact, days = "lib", "lib.core", ("lib",), (), "", USUAL
 
     def kept_answers(self, _, questions):  # no call is held against this library
         return dict.fromkeys(questions)

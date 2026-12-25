@@ -15,6 +15,8 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from .decide import USUAL, Days
+
 ROOT = Path(__file__).resolve().parents[2]
 DOCKER, CACHE = ROOT / "docker", ROOT / ".cache"
 # Fixed when the program starts, so editing the lab files cannot pull the image from under a running repair.
@@ -85,6 +87,7 @@ class Lab:
     embedder: str = "OpenAIEmbedding() from llama_index.embeddings.openai"
     added: tuple[str, ...] = ()  # packages one repair asked for, installed on top of the usual image
     contact: str = ""  # how a person is reached. It ends a letter, as it does for a service that has pages
+    days: Days = USUAL  # how long after an answer somebody still hears about it
 
     @property
     def roots(self) -> tuple[str, ...]:

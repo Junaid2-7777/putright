@@ -14,10 +14,10 @@ from datetime import date
 
 from pydantic_ai.exceptions import ModelConnectionError
 
-from . import by_person, evals, levels, twins
+from . import by_person, evals, levels, twins, who
 from .by_person import plain
 from .calls import Compared, calls, compare, verdicts
-from .decide import QUIET, TELL, Decision, decide
+from .decide import NOTHING, QUIET, TELL, USUAL, Days, Decision, decide, turned
 from .fact_gate import too_early
 from .facts import correct, failure, in_words
 from .forget import was_forgotten
@@ -26,6 +26,7 @@ from .lessons import alike_questions, closest, for_the_agent
 from .message import around, moved, rewritten, withdrawn
 from .moves import Move, find_move, look_ahead
 from .outbox import now_says, without_salutation
+from .owed import DONE, is_owed, still_owed
 from .pages import Pages
 from .proof import Rejected, level_says, prove
 from .repair import STOPPED, Case, Outcome, Repaired, fresh_start, repair, worded
@@ -218,6 +219,7 @@ def retest(store: Store, release: Release, watch: Callable[[dict, str], None] | 
     declined = _declined(store) - again
     by_imports = _compare_imports([a for a in answers if a["check_kind"] == "imports"], release.before, release.after)
     held = hold_calls([a for a in answers if a["id"] in by_imports and by_imports[a["id"]][0] == FINE], release.before, release.after)
+    owed = {r["answer"] for same in still_owed(store) for r in same} - declined - settled
     counts, not_read = {}, 0  # not_read: fine by their imports, with calls that nobody could compare
     for answer in answers:
         waits = answer["status"] == BROKEN and answer["id"] not in declined or answer["id"] in again
@@ -246,6 +248,8 @@ def retest(store: Store, release: Release, watch: Callable[[dict, str], None] | 
                 store.event("error", f"One answer could not be tested on {release.after.version}: {type(error).__name__}", answer["id"])
         if verdict == ALREADY and (waits or answer["id"] in settled) or verdict in (UNKNOWN, FINE) and check.get("doubted") and answer["id"] not in declined:  # a person said that it is wrong, and the pages do not say otherwise
             verdict = STILL
+        if verdict == FINE and answer["id"] in owed and answer["check_kind"] == "pages" and something_new(answer, release):  # we had no better answer for them, and the new pages may hold one
+            verdict, detail = STILL, detail | {"owed": True}
         _record(store, answer, release.after.version, verdict, detail)
         if verdict != FINE or answer["status"] in (BROKEN, ALREADY, UNKNOWN):
             store.write("update answers set status=? where id=?", BROKEN if verdict == STILL else verdict, answer["id"])
@@ -255,6 +259,14 @@ def retest(store: Store, release: Release, watch: Callable[[dict, str], None] | 
             watch(answer, verdict)
     store.event("retested", f"Re-tested {how_many(sum(counts.values()), 'answer')} on {release.after.version}: " + ", ".join(f"{n} {v}" for v, n in counts.items()) + _not_all_read(not_read))
     return counts
+
+
+def still_no_answer(store: Store, same: list[dict], version: str) -> None:
+    """The agent looked for a better answer on the new pages for people who are owed one, and found none. No card says so: it stays open on the desk as it was."""
+    for answer in same:
+        store.write("update answers set status='corrected' where id=? and status=?", answer["id"], BROKEN)
+        store.write("update results set verdict=? where answer=? and release=? and verdict=?", FINE, answer["id"], version, STILL)
+    store.event("owed", f"The agent looked on the pages of {version} for a better answer than the one that was taken back, and found none.", same[0]["id"])
 
 
 def _not_all_read(unread: int) -> str:
@@ -444,6 +456,7 @@ async def _mend(store: Store, answer: dict, detail: dict, release: Release, know
         on, published, check = in_words(date.fromisoformat(answer["answered"][:10])), in_words(date.fromisoformat(release.published)), json.loads(answer["check_data"])
         last = store.one("select proof from repairs where answer=? and after_release=? order by id desc", answer["id"], release.after.version) if note else None
         check["plan"] = json.loads(last["proof"]).get("plan") if last else None  # a person sent it back, so the agent goes on with the plan it had. What it had planned for a visitor's first answer is another task
+        check["owed"] = bool(detail.get("owed"))
         lines = detail.get("lines") or []
         detail = detail | {"lines": lines if check.get("standing") == WRONG else release.after.missing(lines)}  # an answer that no line settles comes with all of its lines, and most may still be there
         given = closest(store, answer["question"], answer["id"], note)
@@ -455,6 +468,8 @@ async def _mend(store: Store, answer: dict, detail: dict, release: Release, know
         row = await _mend_code(store, answer, detail, release, known, watch, use_agent, note)
     if row["proof"].get("why") in DOWN and store.one(f"select 1 from repairs r where answer=? and after_release=? and not {HELD_UP}", answer["id"], release.after.version):
         raise HeldUp(row["reason"])
+    if detail.get("owed") and row["status"] != "repaired" and row["proof"].get("why") not in DOWN:
+        return row | {"action": NOTHING, "action_reason": "The new pages hold no better answer either."}  # see still_no_answer()
     if scores := await asyncio.to_thread(evals.score, answer, row, release.after if answer["check_kind"] == "pages" else None):
         row["proof"]["evals"] = scores
     if note:
@@ -479,12 +494,15 @@ def pass_on(store: Store, made: dict, same: list[dict], release: Release) -> Non
     theirs = store.one("select answered from answers where id=?", made["answer"])["answered"]
     # What a person has decided already takes nobody else along: whoever is new gets a decision of their own
     first = made["same_as"] or made["id"] if made["approval"] == "waiting" or made["decided_by"] == PROGRAM else None
-    proof = {k: v for k, v in json.loads(made["proof"]).items() if k not in ("lines_gone", "edited")}
+    proof = {k: v for k, v in json.loads(made["proof"]).items() if k not in ("lines_gone", "edited", DONE)}
     written = made["message"]
     if made["approval"] == "approved" and (kept := store.one("select kept from before_approval where repair=?", made["id"])):
         written = json.loads(kept["kept"])["repair"]["message"]  # as the program wrote it, without what a person changed for the others
+    if not first:
+        proof, written = who.without(proof, written)  # nor does what they chose about who hears
+    for_them = lambda text, answer: twins.for_day(text, text, theirs, answer["answered"])  # noqa: E731
     for answer in same:
-        row = {k: made[k] for k in ("method", "status", "code", "reason")} | {"message": twins.for_day(written, written, theirs, answer["answered"]), "proof": dict(proof), "steps": json.loads(made["steps"])}
+        row = {k: made[k] for k in ("method", "status", "code", "reason")} | {"message": for_them(written, answer), "proof": proof | ({"letter": for_them(proof["letter"], answer)} if proof.get("letter") else {}), "steps": json.loads(made["steps"])}
         kept_as = _keep(store, answer, release, row, bool(json.loads(made["proof"]).get("lines_gone")), alike=made["alike"], same_as=first)
         first = first or kept_as["id"]
 
@@ -586,9 +604,10 @@ async def _mend_code(store: Store, answer: dict, detail: dict, release: Release,
     return row
 
 
-def who_hears(store: Store, answer: dict, row: dict, version: str, published: str, today: date, lines_gone: bool, round: int = 1) -> Decision:
-    """The contact rules, asked about one finished repair. round: more than 1 if there was a decision about this answer and this version before, and a person writes again."""
-    broke = {}
+def who_hears(store: Store, answer: dict, row: dict, version: str, published: str, today: date, lines_gone: bool, round: int = 1, days: Days = USUAL) -> Decision:
+    """The contact rules, asked about one finished repair. round: more than 1 if there was a decision about this answer and this version before, and a person writes again.
+    days: how long the service tells people. What a person at the desk chose for this repair comes before the rules, see who.py."""
+    broke, chosen = {}, row["proof"].get("chosen") or {}
     if row["method"] == "person":
         broke = {"broke": "a person at this desk says that the answer from {ago} is wrong"}
     elif answer["check_kind"] == "pages":  # a page that falls silent does not say that the answer was wrong
@@ -598,21 +617,23 @@ def who_hears(store: Store, answer: dict, row: dict, version: str, published: st
     told = store.one("select 1 from deliveries d join repairs r on r.id=d.repair where d.send=1 and d.person=? and r.answer=? and r.after_release=?", answer["person"], answer["id"], version)
     facts = {"repaired": row["status"] == "repaired", "answered": str(day), "today": str(today), "thread_open": open_now, "taken_back": row["status"] == "taken back"}
     with span("decide who to tell", "CHAIN", facts) as s:
-        choice = decide(status="broken", repaired=row["status"] == "repaired", answered=day, today=today, thread_open=open_now, told_before=bool(told) and round == 1, stays_on_old=bool(answer["stays_on_old"]), still_true=bool(row["proof"].get("still_true")), same_for_them=row["proof"].get("same_for_them", ""), taken_back=row["status"] == "taken back", only_a_past_day=bool(row["proof"].get("only_a_past_day")), **broke)
+        choice = decide(status="broken", repaired=row["status"] == "repaired", answered=day, today=today, thread_open=open_now, told_before=bool(told) and round == 1, stays_on_old=bool(answer["stays_on_old"]), still_true=bool(row["proof"].get("still_true")), same_for_them=row["proof"].get("same_for_them") or chosen.get("same_for_them", ""), taken_back=row["status"] == "taken back", only_a_past_day=bool(row["proof"].get("only_a_past_day")), days=days, weighs=row["proof"].get("weighs", ""), owed=is_owed(store, answer["id"]), **broke)
         if choice.action == TELL and answer["source"] == "history" and _later_in_thread(store, answer):
-            choice = Decision(QUIET, "This person got a later answer in the same conversation that broke as well. They get one message, about that one.")
+            choice = Decision(QUIET, "This person got a later answer in the same conversation that broke as well. They get one message, about that one.", final=True)
+        if chosen and not choice.final and choice.action in (TELL, QUIET) and choice.action != chosen["action"]:
+            choice = turned(choice, chosen["action"])
         s.output({"action": choice.action, "reason": choice.reason})
     return choice
 
 
-def decide_again(store: Store, answer: str, releases: dict[str, str], day: Callable[[str], date]) -> None:
+def decide_again(store: Store, answer: str, releases: dict[str, str], day: Callable[[str], date], days: Days = USUAL) -> None:
     """The conversation was closed or opened again. The card that waits says who will hear about it, so the rules are asked once more. day: the one they go by, for a version.
     The letter about another time this person asked the same may depend on it, so those are asked about too."""
     person, versions = store.one("select person from answers where id=?", answer)["person"], set()
     for r in store.rows("select r.* from repairs r where r.answer in (select id from answers where person=?) and (r.answer=? or r.action_reason=?) and r.approval='waiting' and r.status in ('repaired', 'taken back')", person, answer, ONE_LETTER):
         if (version := r["after_release"]) in releases:
             proof = json.loads(r["proof"])
-            choice = who_hears(store, store.one("select * from answers where id=?", r["answer"]), r | {"proof": proof}, version, releases[version], day(version), bool(proof.get("lines_gone")), r["round"])
+            choice = who_hears(store, store.one("select * from answers where id=?", r["answer"]), r | {"proof": proof}, version, releases[version], day(version), bool(proof.get("lines_gone")), r["round"], days)
             if (choice.action, choice.reason) != (r["action"], r["action_reason"]):
                 store.write("update repairs set action=?, action_reason=? where id=? and approval='waiting'", choice.action, choice.reason, r["id"])
             versions.add(version)
@@ -640,7 +661,10 @@ def one_letter(store: Store, person: str, version: str) -> None:
 def _keep(store: Store, answer: dict, release: Release, row: dict, lines_gone: bool, round: int = 1, alike: str = "", same_as: int | None = None) -> dict:
     """Write the result down for the operator, with who will hear about it. alike and same_as: see store.py."""
     version = release.after.version
-    choice = who_hears(store, answer, row, version, release.published, release.today, lines_gone, round)
+    before = store.one("select proof from repairs where answer=? and after_release=? and round=? and approval='waiting'", answer["id"], version, round)
+    if before and (chosen := json.loads(before["proof"]).get("chosen")) and row["status"] in ("repaired", "taken back") and "chosen" not in row["proof"]:
+        row["proof"], row["message"] = who.with_choice(row["proof"], row["message"], chosen["action"], answer["answered"])  # the agent wrote it anew, and who hears of it was decided
+    choice = who_hears(store, answer, row, version, release.published, release.today, lines_gone, round, release.after.days)
     if lines_gone:
         row["proof"]["lines_gone"] = True  # the rules may be asked again, and they name what happened
     row["proof"]["after_letter"] = letter["id"] if (letter := _last_letter(store, answer, version)) else 0  # the one that this repair takes as read
@@ -694,11 +718,12 @@ def doubted_by_hand(store: Store, same: list[dict], version: str, note: str, by:
 def written_by_hand(store: Store, answer: dict, text: str, release: Release, roots: tuple[str, ...], doubts: list[str], same_as: int | None = None) -> int:
     """A person at the desk gives the answer themselves. The contact rules decide who gets it as a letter. What the agent had proposed is kept beside it. Returns the number of the repair, which still has to be approved."""
     version, text = release.after.version, without_salutation(text)  # the letter has an opening of its own, and the same words go to others and into the bot
-    last = store.one("select round, approval, method, status, message, reason from repairs where answer=? and after_release=? order by round desc", answer["id"], version)
+    last = store.one("select round, approval, method, status, message, reason, proof from repairs where answer=? and after_release=? order by round desc", answer["id"], version)
     kind, check = by_person.check(text, version, roots)
     proof = check | {"kind": kind, "release": version, "text": text.strip(), "doubts": doubts}
     if last and last["approval"] == "waiting":
         proof["instead_of"] = {k: last[k] for k in ("method", "status", "message", "reason")}
+    proof["weighs"] = json.loads(last["proof"]).get("weighs", "") if last else ""  # the page changed in the same way, whoever writes about it
     row = {"method": "person", "status": "repaired", "code": "", "message": by_person.letter(text, in_words(date.fromisoformat(answer["answered"][:10]))), "reason": "", "proof": proof, "steps": []}
     round = 1 if not last else last["round"] if last["approval"] == "waiting" else last["round"] + 1
     _keep(store, answer, release, row, False, round, same_as=same_as)

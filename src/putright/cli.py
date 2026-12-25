@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[2]
 TABLES = {  # what the tables of a ledger hold: one of it, and more
     "answers": ("answer", "answers"), "questions": ("question", "questions"), "repairs": ("repair", "repairs"), "readings": ("reading", "readings"), "results": ("test result", "test results"),
     "events": ("line of the log", "lines of the log"), "deliveries": ("letter", "letters"), "before_approval": ("earlier text", "earlier texts"), "lessons": ("lesson", "lessons"),
+    "files": ("line about a downloaded file", "lines about downloaded files"),
 }  # fmt: skip
 SHORT_LEDGERS = ROOT / ".cache" / "short"
 IMPORT_ROOTS = {"llama-index": "llama_index", "llama-index-core": "llama_index.core"}

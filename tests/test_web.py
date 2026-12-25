@@ -14,6 +14,7 @@ from putright.lab import Lab
 from putright.libraries import Library
 from putright.proof import Proof
 from putright.repair import Answered, CannotAnswer, Outcome
+from putright.review import Review
 from putright.waterfall import waterfall
 
 
@@ -53,6 +54,27 @@ def test_a_question_gets_a_proven_answer_and_only_its_owner_sees_it(app):
 def test_an_unproven_answer_is_never_shown(app):
     me = ask(app, "What is the weather today?")
     assert me["answers"] == [] and me["waiting"][0]["reason"] == "I only answer questions about using LangChain."
+
+
+@pytest.mark.parametrize("verdict", ["", "improve", "send"])
+def test_the_visitor_reads_what_the_second_model_left_open(app, monkeypatch, verdict):
+    pretend = questions.answer
+
+    async def answer(*given, **more):
+        out = await pretend(*given, **more)
+        if verdict:
+            out.opinion = Review(points=[], found={}, unproven=[], verdict=verdict)
+            return out
+        return Outcome("not answered", CannotAnswer(off_topic=False, reason="The second model gave no reply, twice."), None, [], 1.0, 5, unchecked=True)
+
+    monkeypatch.setattr(questions, "answer", answer)
+    me, desk = ask(app), app.get("/api/desk").json()
+    if verdict:
+        assert (questions.NOT_ALL_OF_IT in me["answers"][0]["body"]) is (verdict == "improve") and desk["questions"] == []
+        assert ("something is still missing" in desk["events"][0]["text"]) is (verdict == "improve")
+    else:
+        assert me["answers"] == [] and "it could not be checked" in me["waiting"][0]["reason"] and me["waiting"][0]["with_a_person"]
+        assert [q["why"] for q in desk["questions"]] == ["unchecked"] and "unchecked" in work.TRY_AGAIN, "it is asked again when the second model is back"
 
 
 def test_one_address_and_everyone_together_have_a_limit(app, monkeypatch):

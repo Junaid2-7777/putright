@@ -47,6 +47,7 @@ from .fact_gate import (
     rival,
     same_amounts,
     too_early,
+    weighs,
     what_changed,
     what_still_holds,
     written_day,
@@ -738,6 +739,7 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
         same, marks, again = await _still_by_part(answer["question"], lost, after)
         lost = [p for p in lost if p["said"] not in [x["said"] for x in again]]
         gone = [x for x in gone if same or any(x in p["lines"] for p in lost)]
+    owed = bool(check.get("owed") and last_told)  # the letter they hold took the answer back and had no better one
     then = day_they_stood(gone, after, answer.get("release"), before and before.version)
     if before and answer.get("release") and before.missing(gone) and not (kept := replace(after, version=answer["release"])).missing(gone):
         before = kept  # it is the last version that this answer was tested on and fine. A correction stood on a later one, for which it was written
@@ -765,6 +767,10 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
         row["steps"].append({"step": "by rule", "about": "no page gives a figure for this any more, and the new answer brings neither a figure nor a rule instead, so the old answer is taken back", "ok": True, "at": said.seconds})
         row["proof"]["by_rule"] = True
     every = after.statements()
+    if owed and isinstance(said.result, Stated):
+        earlier = "taken back"
+        if said.result.still_true:  # the pages say again what they had dropped, and that is news to whoever was told not to rely on it
+            said = replace(said, result=said.result.model_copy(update={"answer": old, "still_true": False, "changed": ""}))
     if by_rule or isinstance(said.result, CannotSay):
         row["reason"], row["proof"]["why"] = (said.result.answer, "silent") if by_rule else (said.result.reason, said.why)
         if by_rule or said.settled and (gone or note):  # with a note, a person at the desk says that it is wrong
@@ -773,19 +779,23 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
             row |= {"status": "taken back", "message": withdrawn(received or old, gone, on, published if was_wrong and gone else with_copies(after, published), was_wrong, earlier, bool(part) and not received, then, after, answer["question"],
                                                                  lost, [{"page": every[i].page, "under": every[i].under, "text": every[i].text} for i in still])}  # fmt: skip
             row["proof"]["only_a_past_day"] = names_only_past_days(old, after.day)
+            row["proof"]["weighs"] = weighs(received or old, plain(gone), "", [], [str(s) for s in every], answer["question"], after.names)
         return row
     row["proof"] |= {"kind": "pages", "release": after.version, "lines": said.lines, "still_true": said.result.still_true, "changed": said.result.changed, "changed_by": said.changed_by} | (keep(said.result.answer.strip(), said.lines) if part else {}) | ({"part": part} if part else {})
     now = plain(said.lines)
     if gone and not was_wrong and (leap := jump(old, plain(gone), said.result.answer, now, answer["question"], after.names, [str(s) for s in before.statements()] if before else ())):
         row["proof"]["jump"] = leap  # the page may have a slip in it. The person at the desk is shown both figures
+    row["proof"]["weighs"] = weighs(received or old, plain(gone), said.result.answer, now, [str(s) for s in every], answer["question"], after.names, [str(s) for s in before.statements()] if before else ())
     figures_stand = bool(gone) and not was_wrong and stands(old, now, said.result.answer, answer["question"], after.names) and not narrower(old, plain(gone), now, answer["question"], after.names)  # "$25 (was $20)" still holds the 20
-    if not said.result.still_true and not was_wrong:
+    letter = lambda: corrected(said, gone, on, published, was_wrong, bool(check.get("before_the_pages")), earlier, "" if received else part, figures_stand, received or old, after, answer["question"])  # noqa: E731
+    if not said.result.still_true and not was_wrong and not owed:
         same = STILL_RIGHT if received and stands(received, now, said.result.answer, answer["question"], after.names) else ""  # corrected twice, and back where it was
         if same := same or await nothing_changes(answer["question"], received or old, said.result.answer, said.lines, after):
             row["proof"]["same_for_them"] = same
+            row["proof"]["letter"] = letter()  # nobody gets it, unless the person at the desk wants to tell them all the same
             return row | {"status": "repaired", "code": quoted(said.lines), "message": told(said.result.answer.strip(), said.lines, published, checked=CONFIRMED, pages=after, question=answer["question"])}
     if said.result.still_true:
         message = told(old, said.lines, published, checked=CONFIRMED, pages=after, question=answer["question"])
     else:
-        message = corrected(said, gone, on, published, was_wrong, bool(check.get("before_the_pages")), earlier, "" if received else part, figures_stand, received or old, after, answer["question"])
+        message = letter()
     return row | {"status": "repaired", "code": quoted(said.lines), "message": message}

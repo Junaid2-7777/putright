@@ -16,17 +16,19 @@ from pydantic import BaseModel, BeforeValidator, Field
 
 from . import lessons, levels
 from .by_person import check, doubts, line_that_decides, warning
-from .decide import QUIET, decide
+from .decide import QUIET, TELL, decide
 from .edited import answer as answer_within
 from .edited import moved, signed, turned
 from .engine import Release, doubted_by_hand, in_words, read_by_hand, written_by_hand
 from .fact_gate import loose
+from .jumps import looked_at
 from .outbox import COLUMNS, TO_ANYBODY, for_somebody_else, without_salutation
+from .owed import DONE, is_owed, mark, still_owed
 from .pace import pause
 from .pages import Statement
 from .questions import CLOSED, REPLACED, STAYS_AS_IT_IS, WITH_A_PERSON
 from .routes_visitor import Typed, by_the_script
-from .shared import Number, Shared, Text, nameless
+from .shared import Number, Shared, Text, nameless, with_jump
 from .store import OVERTAKEN, PROGRAM, SCRIPT, how_many, now, told
 from .tie import FINE as STANDS
 from .twins import for_day
@@ -82,6 +84,24 @@ class Written(Signed):
 
     text: Typed = Field(min_length=3, max_length=8000)
     anyway: bool = False  # they have read the warning
+
+
+class Went(Signed):
+    """Are the letters of a file sent, or was that a mistake?"""
+
+    sent: bool = True
+
+
+class Settled(Signed):
+    """Is it done, or open again?"""
+
+    done: bool = True
+
+
+class Hears(Signed):
+    """Do the people behind a card get a letter about it?"""
+
+    tell: bool
 
 
 class Shorter(BaseModel):
@@ -140,7 +160,9 @@ def routes(here: Shared) -> APIRouter:
         if row["source"] == "history":
             return {"action": QUIET, "reason": "This person is from public history, and nothing is posted to GitHub."}
         is_open = True if here.objected_to(row["id"]) else bool(row["thread_open"]) if row["open_known"] else None  # somebody who has just complained is there
-        found = decide(status="broken", repaired=True, answered=date.fromisoformat(row["answered"][:10]), today=here.calendar(row["source"], store.get("release"), arriving=False), thread_open=is_open, stays_on_old=bool(row["stays_on_old"]))
+        last = store.one("select proof from repairs where answer=? and after_release=? order by round desc", row["id"], store.get("release"))
+        found = decide(status="broken", repaired=True, answered=date.fromisoformat(row["answered"][:10]), today=here.calendar(row["source"], store.get("release"), arriving=False), thread_open=is_open, stays_on_old=bool(row["stays_on_old"]),
+                       days=about.days, weighs=json.loads(last["proof"]).get("weighs", "") if last else "", owed=is_owed(store, row["id"]))  # fmt: skip
         return {"action": found.action, "reason": found.reason.removesuffix(" The stored answer is corrected, and nobody is messaged.")}
 
     # Reading
@@ -165,7 +187,7 @@ def routes(here: Shared) -> APIRouter:
         return {"package": about.package, "pages": bool(about.pages), "live": about.live and not recorded, "recorded": recorded, "own_copy": getattr(here.app.state, "own_copy", False), "looking_only": guest, "unread": len(here.unreadable), "can_carry_on": not guest and not recorded and (something_is_left(here) or bool(to_ask_again(here))), "no_key": not recorded and not os.getenv("ADAPTION_API_KEY"), "why_empty": here.why_empty(), "release": release, "releases": list(here.releases), "tested": [r["release"] for r in store.rows("select distinct release from results")], "addresses": here.where_to_read(release), "work": doing, "repairs": repairs,
                 "pending": [{k: b[k] for k in ("id", "person", "source", "answered", "verdict", "tested_on", "answers", "people")} | {"question": b["question"][:140]} for b in pending],
                 "to_read": [{"answer": a["id"], "partly": a["status"] == "fine", "against": bool(other_way[a["id"]].get("against")), "harm": bool(other_way[a["id"]].get("harm"))} | {k: a[k] for k in ("person", "source", "answered", "answers", "people")} | {"question": a["question"][:140]} for a in read],
-                "file": len(file), "file_new": sum(row["collected"] is None for row in file), "questions": here.open_questions(guest), "held_back": len(approved) - len(file),  # approved, but the newest pages say something else
+                "file": len(file), "file_new": sum(row["collected"] is None for row in file), "files": [] if recorded else store.files(), "questions": here.open_questions(guest), "owed": [] if recorded else here.owed(guest), "held_back": len(approved) - len(file),  # approved, but the newest pages say something else
                 "learns": bool(about.pages), "cells": [c | {"same_as": spoken_for[c["id"]]} if c["id"] in spoken_for else c for c in store.rows("select id,status,source,answered,json_extract(check_data,'$.by_hand') is null and coalesce(json_array_length(check_data,'$.unchecked'),0) as partly,json_extract(check_data,'$.by_hand') is not null as by_hand, (select case when r.status='taken back' then 'taken' when json_extract(r.proof,'$.still_true') then 'kept' else 'done' end from repairs r where r.answer=answers.id and r.approval='approved' order by r.id desc limit 1) as decided from answers order by answered,rowid")], "events": events}  # fmt: skip
 
     @api.get("/api/answer/{answer_id}")
@@ -235,6 +257,7 @@ def routes(here: Shared) -> APIRouter:
     def question(request: Request, question_id: str) -> dict:
         if not (found := store.one("select * from questions where id=?", question_id)):
             raise HTTPException(404)
+        found = with_jump(found)
         return (found if here.holds_key(request) else here.for_a_guest(found)) | {"steps": json.loads(found["steps"])}
 
     @api.get("/api/trace/{answer_id}")
@@ -249,17 +272,30 @@ def routes(here: Shared) -> APIRouter:
     def outbox(confirmed: bool = False, new: bool = False) -> Response:
         """Approved changes that still hold as a file, for the helpdesk that the past answers came from: the same rows as a bot gets. Every file begins with the first one, and collected says which rows were taken along before.
         new: only the rows that nobody has taken along yet.
-        Downloading it claims no letter, because an operator may only want to read it. If a bot is connected as well, whoever sends from the file asks for each letter with POST /api/sent, or a person can get it twice."""
+        Downloading it claims no letter, because an operator may only want to read it. Whoever has sent the letters in it says so with POST /api/file/{id}/sent, and then no bot gets them. /api/desk lists the files."""
         text = io.StringIO(newline="")
         rows = csv.DictWriter(text, COLUMNS)
         rows.writeheader()
         scripts = {r["id"] for r in store.rows("select id from repairs where decided_by=?", SCRIPT)} if recorded else ()
-        for row in store.hand_out(confirmed=confirmed, holds=here.newest_says_so):
-            if new and row["collected"] is not None:
-                continue
+        taken = [row for row in store.hand_out(confirmed=confirmed, holds=here.newest_says_so) if not (new and row["collected"] is not None)]
+        if (letters := [row["repair"] for row in taken if row["send"]]) and not recorded:
+            store.into_file(letters)
+        for row in taken:
             row["message"] = by_the_script(row["message"]) if row["repair"] in scripts else row["message"]
             rows.writerow({k: for_a_sheet(v) for k, v in row.items()} | {"send": "yes" if row["send"] else "no", "lines": for_a_sheet("\n".join(row["lines"]))})
         return Response("\ufeff" + text.getvalue(), media_type="text/csv", headers={"content-disposition": 'attachment; filename="corrections.csv"'})
+
+    @api.post("/api/file/{file_id}/sent", dependencies=live)
+    def sent_from_file(file_id: Number, body: Went | None = None) -> dict:
+        """The operator has sent the letters in a file they downloaded, so no bot sends them again. sent: false if that was a mistake.
+        others went out through another channel before, so these people may have got the letter twice."""
+        body = body or Went()
+        if (done := store.sent_from_file(file_id, body.sent)) is None:
+            raise HTTPException(404, "There is no file with this number, or it is too old.")
+        numbers, others = done
+        if numbers:
+            store.event("sent", f"A person says that {how_many(len(numbers), 'letter')} from the file {'is' if len(numbers) == 1 else 'are'} {'sent. No bot gets' if body.sent else 'not sent after all. A bot may send'} {'it' if len(numbers) == 1 else 'them'}{' any more' if body.sent else ''}.", None, body.by)
+        return {"letters": len(numbers), "others": others}
 
     # Starting work
 
@@ -349,6 +385,21 @@ def routes(here: Shared) -> APIRouter:
             learned(lessons.REWORDED, found, took_out, put_in, body.by)
         return {"approval": done["approval"], "answers": len(letters)}
 
+    @api.post("/api/who/{repair_id}", dependencies=live)
+    def who(repair_id: Number, body: Hears) -> dict:
+        """Before the approval: tell them anyway, or correct it without a letter. It holds for the repair and its twins, and undo goes back to what the contact rules say."""
+        same = not_sent_back(repair_id)
+        if same[0]["approval"] != "waiting" or same[0]["status"] not in ("repaired", "taken back") or here.too_late(same[0]):
+            raise HTTPException(409, "This card is not waiting for a decision, so nobody can choose any more who hears of it.")
+        if same[0]["source"] == "history":
+            raise HTTPException(409, "These answers were given in public, long ago. Putright writes to nobody about them.")
+        try:
+            here.choose_who_hears(same, TELL if body.tell else QUIET, body.by)
+        except ValueError as why:
+            raise HTTPException(409, f"Nobody can be told about this one. {why}") from why
+        now_so = store.twins(repair_id)
+        return {"action": now_so[0]["action"], "action_reason": now_so[0]["action_reason"], "answers": len(now_so), "letters": len({r["person"] for r in now_so if r["action"] == TELL})}
+
     @api.post("/api/approve-quiet")
     def approve_quiet(body: Together | None = None) -> dict:
         """Approve in one go the corrections that message nobody and have nothing a person should look at first. Everything else is decided one at a time.
@@ -437,6 +488,7 @@ def routes(here: Shared) -> APIRouter:
             raise HTTPException(404)
         waits = store.one("select id, after_release from repairs where answer=? and approval='waiting' order by id desc", answer_id)
         alike = [r["answer"] for r in store.twins(waits["id"])] if waits else next(([a["id"] for a in same] for same in (*here.read_together(), *here.broken_together()) if any(a["id"] == answer_id for a in same)), [])
+        alike = alike or next(([r["answer"] for r in same] for same in still_owed(store) if any(r["answer"] == answer_id for r in same)), [])  # it was taken back, and nobody has given them a better one
         if not (alike or here.objected_to(answer_id)):
             raise HTTPException(409, "Nothing is open about this answer.")
         same = [row, *(store.one("select * from answers where id=?", i) for i in alike if i != answer_id)]
@@ -461,6 +513,16 @@ def routes(here: Shared) -> APIRouter:
         store.event("written", "A person wrote the answer themselves.", answer_id, body.by)
         return {"ok": True, "repair": repairs[0], "answers": len(same), "action": store.one("select action from repairs where id=?", repairs[0])["action"]}
 
+    @api.post("/api/owed/{repair_id}/done")
+    def nothing_more_to_do(repair_id: Number, body: Settled | None = None) -> dict:
+        """An answer was taken back, and the customer was told that there is no better one. The operator says that nothing more is to do about it, for example because they called them. done: false opens it again."""
+        body, same = body or Settled(), [r for r in store.twins(repair_id) if r["status"] == "taken back" and r["approval"] == "approved"]
+        if not any(r["action"] == TELL for r in same) or same[0]["source"] == "history":
+            raise HTTPException(409, "Nobody waits for a better answer here.")
+        if any((DONE in json.loads(r["proof"])) != body.done for r in same):
+            mark(store, same, body.done, body.by)
+        return {"ok": True, "done": body.done, "answers": len(same)}
+
     @api.post("/api/reply/{question_id}", response_model=None)
     def reply(question_id: str, body: Written) -> dict | JSONResponse:
         """The operator answers a question that the program left open. The visitor reads it on their page, and that a person wrote it."""
@@ -479,6 +541,17 @@ def routes(here: Shared) -> APIRouter:
         lessons.learn(store, lessons.WRITTEN, question_id, found["question"], "", body.text, by=body.by)
         return {"ok": True}
 
+    @api.post("/api/page-right/{question_id}", dependencies=live)
+    async def page_right(question_id: str, body: Signed | None = None) -> dict:
+        """A figure on the page had changed by a lot, and the operator looked: the page is right. From now on first answers may stand on that line, and whoever waited for this gets an answer."""
+        found = store.one("select * from questions where id=? and state='open' and why='jumped'", question_id)
+        if not found:
+            raise HTTPException(409, "This question does not wait for somebody to look at the page.")
+        leap = json.loads(found["jump"])
+        looked_at(store, leap["line"])
+        store.event("read", f"A person looked at the page and says that it is right: it was {leap['from']}, and it is {leap['to']} now.", question_id, body.by if body else "")
+        return {"ok": True, "asked": ask_again(here)}
+
     @api.post("/api/close/{question_id}")
     def close(question_id: str, body: Signed | None = None) -> dict:
         """The operator has read it and leaves it without an answer. The visitor is told so."""
@@ -496,6 +569,8 @@ def routes(here: Shared) -> APIRouter:
         same = store.twins(repair_id)
         if same and (work["running"].startswith("Re-testing") or any(r["answer"] in work["again"] or r["answer"] in here.reporting for r in same)):
             raise HTTPException(409, "This answer is being tested right now. Try again when that is done.")
+        if same and same[0]["approval"] == "waiting" and (n := len(here.choose_who_hears(same, "", body.by if body else "")) if any("chosen" in json.loads(r["proof"]) for r in same) else 0):
+            return {"approval": "waiting", "answers": n}
         free = [r for r in same if not here.decision(r["answer"])]
         if free and free[0]["approval"] == "approved" and (n := store.take_back(*(r["id"] for r in free), by=body.by if body else "")):
             lessons.forget(store, [r["id"] for r in free])

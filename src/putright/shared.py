@@ -9,6 +9,7 @@ import re
 import secrets
 import time
 from collections import deque
+from dataclasses import replace
 from datetime import date
 from functools import lru_cache
 from ipaddress import ip_network
@@ -19,10 +20,12 @@ from fastapi import Cookie, FastAPI, HTTPException, Request, Response
 from fastapi import Path as InPath
 from pydantic import BeforeValidator
 
-from . import levels
-from .decide import QUIET, TELL
-from .engine import decide_again, in_words
+from . import levels, who
+from .decide import QUIET, TELL, Decision
+from .engine import decide_again, in_words, who_hears
+from .facts import closest
 from .libraries import LIBRARIES
+from .owed import still_owed
 from .pages import addresses, day_of, time_of
 from .store import HELD_UP, NEVER_SENT, OVERTAKEN, STAYS, Store, overtaken, today
 from .twins import grouped, said, state
@@ -54,6 +57,11 @@ def place(request: Request) -> str:
         return host[:60]
 
 
+def with_jump(question: dict) -> dict:
+    """A question that waits because a figure on the page changed by a lot says which: {"from", "to", "line"}. No other one speaks of it."""
+    return {k: json.loads(v) if k == "jump" else v for k, v in question.items() if k != "jump" or v}
+
+
 class Shared:
     """One of these for each program. Every address and every background job gets it as `here`."""
 
@@ -62,6 +70,8 @@ class Shared:
         if not recorded:  # there nobody closes a conversation any more, and today is long after the last card
             store.reopened = self.who_hears_after_all
         self.about = LIBRARIES[library]
+        if not self.about.pages and (contact := os.getenv("PUTRIGHT_CONTACT", "").strip()):  # a service with pages says it in its service.json
+            self.about = replace(self.about, contact=contact)
         self.lab, self.releases = self.about.lab, self.about.releases
         if recorded and (last := store.get("release")) in self.releases:  # nothing came after a run that is over. A later version in its folder is there for the check at the end of the story
             self.releases = dict(list(self.releases.items())[: list(self.releases).index(last) + 1])
@@ -73,6 +83,7 @@ class Shared:
         self.spent: deque[tuple[float, str]] = deque()  # every question and report of the last hour: when, and from where
         self.work = {"running": "", "checked": {}, "steps": {}, "again": [], "looking": False}  # again: answers whose repair a person sent back
         self.tasks: set[asyncio.Task] = set()
+        self.nearby: dict[tuple[str, str], list[dict]] = {}  # see near()
         self.reporting: set[str] = set()  # answers a person reported and we are testing now
         self.unreadable: set[str] = set()  # past answers for which the model gave no reply. They wait for "Carry on" or a restart
         self.unreadable_pages = 0  # how many live pages the last look could not read
@@ -150,6 +161,11 @@ class Shared:
     def before_this(self, version: str) -> str:
         return list(self.releases)[max(list(self.releases).index(version) - 1, 0)]
 
+    def since_we_began(self, version: str) -> list[str]:
+        """The versions that came while this ledger was in use, up to this one, with the one it began on in front. What the pages did before that was over when the first answer was given."""
+        order, began = list(self.releases), self.store.get("began_with") or self.store.get("release_before")
+        return order[order.index(began) : order.index(version) + 1] if began in order else [version]
+
     def in_name(self, version: str) -> str:
         return f"the pages of {in_words(date.fromisoformat(day_of(version)))}{f', {at} UTC' if (at := time_of(version)) else ''}" if self.about.pages else version
 
@@ -216,6 +232,7 @@ class Shared:
     def repairs_shown(self) -> list[dict]:
         """What the desk lists: the repairs for the release in use, those for the release an answer was last tested on, and whatever waits for a decision or came from a person."""
         found = self.store.rows(f"""select (select verdict from results t where t.answer=r.answer and t.release=r.after_release order by t.id desc limit 1) as verdict, json_extract(a.check_data, '$.standing') as standing, json_extract(r.proof, '$.still_true') as still_true, coalesce(json_extract(r.proof, '$.changed'), '') as changed,
+          coalesce(json_extract(r.proof, '$.same_for_them'), '') as same_for_them, coalesce(json_extract(r.proof, '$.chosen.action'), '') as chosen, a.stays_on_old,
           r.id,coalesce(r.same_as, r.id) as same_as,r.alike,r.answer,r.method,r.status,r.action,r.action_reason,r.approval,r.decided_by,r.reason,r.after_release,a.person,a.source,a.answered,substr(a.question,1,140) as question,a.release as now_on,a.original_body is not null as mended, d.seen, case when d.send then d.sent end as sent, case when d.unsent then null else d.collected end as collected
           from repairs r join answers a on a.id=r.answer left join deliveries d on d.repair=r.id where not {HELD_UP} and (r.after_release=? or r.method='none'
           or r.approval='waiting' and (r.status in ('repaired','taken back') or r.after_release=(select release from results t where t.answer=r.answer order by t.id desc limit 1))) order by a.source desc, r.id""", release := self.store.get("release"))  # fmt: skip
@@ -231,7 +248,8 @@ class Shared:
             letters = {r["person"] for r in same if r["action"] == TELL} if shown["source"] != "history" else ()
             about = {"flags": list(dict.fromkeys(f for r in same for f in flags.get(r["id"], [])))}
             about["together"] = shown["approval"] == "waiting" and all(levels.level(r["status"], r["action"], bool(r["still_true"]), bool(about["flags"])) != levels.ALONE and not r["blocked"] for r in same)
-            out.append({k: v for k, v in shown.items() if k not in ("same_as", "alike")} | {"answers": len(same), "people": len({r["person"] for r in same}), "letters": len(letters)} | about)
+            about["may"] = [] if self.recorded else sorted(set().union(*(who.possible(r) for r in same)))
+            out.append({k: v for k, v in shown.items() if k not in ("same_as", "alike", "same_for_them", "stays_on_old")} | {"answers": len(same), "people": len({r["person"] for r in same}), "letters": len(letters)} | about)
             spoken_for |= {r["answer"]: shown["answer"] for r in same if r is not shown}
         return out, spoken_for
 
@@ -246,8 +264,29 @@ class Shared:
 
     def open_questions(self, guest: bool) -> list[dict]:
         """What no program could answer, and what customers object to. Oldest first, because the person who asked is waiting."""
-        found = self.store.rows("select id, kind, person, question, asked, version, why, reason, json_array_length(steps) as steps, answer, repair from questions where state='open' order by asked, rowid")
+        found = self.store.rows("select id, kind, person, question, asked, version, why, reason, json_array_length(steps) as steps, answer, repair, jump from questions where state='open' order by asked, rowid")
+        found = [with_jump(q) for q in found]
         return [self.for_a_guest(q) for q in found] if guest else found
+
+    def owed(self, guest: bool) -> list[dict]:
+        """Customers whose answer was taken back, and who were told that we have no better one. One of each group of twins, unless a better answer waits for a decision already. nearby: what the pages in use say closest to the question."""
+        out, version = [], self.store.get("release")
+        for same in still_owed(self.store):
+            if any(r["waits"] for r in same):
+                continue
+            told = [r for r in same if r["action"] == TELL]
+            out.append({"repair": told[0]["id"], "person": "Somebody" if guest and told[0]["source"] == "file" else told[0]["person"], "question": told[0]["question"][:140], "nearby": self.near(told[0]["question"], version)}
+                       | {k: told[0][k] for k in ("answer", "source", "answered", "told", "after_release")} | {"answers": len(same), "people": len({r["person"] for r in told})})  # fmt: skip
+        return out
+
+    def near(self, question: str, version: str) -> list[dict]:
+        """The three lines of the pages that are closest to a question. The desk asks every few seconds, so they are looked up once for each version."""
+        if not self.about.pages:
+            return []
+        if (key := (question, version)) not in self.nearby:
+            every = (pages := self.lab(version)).statements()
+            self.nearby[key] = [{"page": every[i].page, "under": every[i].under, "text": every[i].text} for i in closest(pages, question, 3)]
+        return self.nearby[key]
 
     @staticmethod
     def for_a_guest(question: dict) -> dict:
@@ -278,7 +317,31 @@ class Shared:
 
     def who_hears_now(self, answer_id: str) -> None:
         """A bot or a file says that a conversation was closed, or is open again."""
-        decide_again(self.store, answer_id, self.releases, lambda version: self.calendar("file", version, arriving=False))
+        decide_again(self.store, answer_id, self.releases, lambda version: self.calendar("file", version, arriving=False), self.about.days)
+
+    def choose_who_hears(self, same: list[dict], action: str, by: str) -> list[str]:
+        """A person at the desk turns the rules round for a repair and its twins, or goes back to them. A letter to one of these people about another answer may depend on it, so that is asked about as well.
+        Returns the answers for which something is different now. A ValueError says why nobody can be told."""
+        def rules(r: dict, proof: dict) -> Decision:
+            answer, version = self.store.one("select * from answers where id=?", r["answer"]), r["after_release"]
+            return who_hears(self.store, answer, r | {"proof": proof}, version, self.releases[version], self.calendar(r["source"], version, arriving=False), bool(proof.get("lines_gone")), r["round"], self.about.days)
+
+        def turn(action: str) -> tuple[list[str], list[dict]]:
+            changed = who.choose(self.store, now_so := self.store.twins(same[0]["id"]), action, rules)
+            for r in now_so if changed else []:
+                if r["source"] == "file":
+                    self.who_hears_now(r["answer"])
+            return changed, self.store.twins(same[0]["id"])
+
+        changed, now_so = turn(action)
+        if action == TELL and not any(r["action"] == TELL for r in now_so):  # nothing changed for them, or a letter about another answer tells them the same
+            if changed:
+                turn("")
+            raise ValueError(now_so[0]["action_reason"])
+        if changed:
+            one = next((r for r in now_so if r["answer"] in changed and r["action"] == action), now_so[0])
+            self.store.event("chosen", who.logged(one["action_reason"], action, len(changed)), changed[0], by)
+        return changed
 
     def who_hears_after_all(self, answer_id: str) -> None:
         """A decision was undone, and the card waits again. Since it was written the conversation may have been closed, or the letter has moved on to another answer to the same person."""

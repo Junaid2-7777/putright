@@ -132,6 +132,7 @@ def load_history(here: Shared, history: bool, begin: str = "") -> None:
     elif history and here.about.history:
         store.put("without_history", "yes")
         store.event("imported", here.why_empty())
+    store.put("began_with", start)
     store.put("release", start)  # last, so a first start that was cut short begins again
 
 
