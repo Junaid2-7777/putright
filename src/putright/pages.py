@@ -821,8 +821,8 @@ def _is_value(cell: str) -> bool:
 
 
 def _settles(cell: str) -> bool:
-    """Does the cell only make sense with the name of its column: a value, a price, a yes or a no?"""
-    return bool(_is_value(cell) or webpage.SAYS_YES.fullmatch(cell) or webpage.SAYS_NO.fullmatch(cell)) or kind_of(cell) == "price"
+    """Does the cell only make sense with the name of its column: a value, a yes, a no, or a price on request?"""
+    return bool(_is_value(cell) or LIMIT.match(cell) or webpage.SAYS_YES.fullmatch(cell) or webpage.SAYS_NO.fullmatch(cell) or re.match(r"(?i)(?:contact|talk to|ask) ", cell))
 
 
 def _begins_with_names(grid: list[list[tuple[str, bool]]], empty_head: bool = False) -> bool:

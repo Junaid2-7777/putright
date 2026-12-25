@@ -154,7 +154,7 @@ NO_HEAD = {  # which row holds the names, if the page does not mark it? A fact t
     "plans in short words": (table("Free | Small apps", "Hobby | One person", head="td"), {"Free: Small apps.", "Hobby: One person."}, ()),
     "names in bold": (table("<b>Plan</b> | <b>Support</b>", "Free | Forum", "Hobby | Mail", head="td"), {"Plan: Free. Support: Forum.", "Plan: Hobby. Support: Mail."}, ()),
     "facts with their names in bold": (table("<b>Free</b> | Small apps", "<b>Hobby</b> | One person", head="td"), {"Free: Small apps.", "Hobby: One person."}, ()),
-    "names over values, a price on request and no limit": (table("Plan | Seats", "Free | 1", "Hobby | Unlimited", head="td") + table("Plan | Price", "Free | $0", "Large | Custom", head="td"), {"Plan: Hobby. Seats: Unlimited.", "Plan: Large. Price: Custom."}, ()),
+    "names over values, a price on request and no limit": (table("Plan | Seats", "Free | 1", "Hobby | Unlimited", head="td") + table("Plan | Price", "Free | $0", "Large | Custom", "Huge | Contact us", head="td"), {"Plan: Hobby. Seats: Unlimited.", "Plan: Large. Price: Custom.", "Plan: Huge. Price: Contact us."}, ()),
     "a no in the first row": (table("Free | Forum | No", "Pro | Mail | Yes", head="td"), {"Free: Forum. No.", "Pro: Mail. Yes."}, ()),
     "names over yes and no": (table("Plan | Support | Backups", "Free | Forum | No", "Pro | Mail | Yes", head="td"), {"Plan: Free. Support: Forum. Backups: No."}, ()),
     "sentences in the first row": (table("Free | For small apps that can sleep, with 5 hours of help in each month | Forum", "Pro | For people who build alone and want to show what they made | Mail", head="td"),
