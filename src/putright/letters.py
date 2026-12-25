@@ -5,6 +5,7 @@ All other lines, and what the page said before, stay in the proof for the person
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from datetime import date
 from itertools import combinations
 from typing import TYPE_CHECKING
@@ -29,8 +30,9 @@ LOOK = "You can look for yourself: "
 ASK, ASK_INSTEAD = "Ask a person: ", "Please ask a person instead: "  # before the contact that service.json gives, unless that is a sentence of its own. Without one nobody is promised a person
 NOW = "This is what the page says about that now"
 NOT_ANY_MORE = "Please do not rely on "
+NOTHING_ON = "I found nothing on the pages about "
 NOTES = ("What changed: ", "What was wrong: ", "What differs: ", "What is different: ")
-OURS = ("A program compared every ", "Only this part of the answer was checked: ", "A person approved this message.", "A person wrote this answer", LOOK)  # the sentences below an answer. The contact comes last
+OURS = ("A program compared every ", "Only this part of the answer was checked: ", "A person approved this message.", "A person wrote this answer", LOOK, NOTHING_ON)  # the sentences below an answer. The contact comes last
 # How a correction begins, today and in the letters of older versions. The old answer stands between the two quotation marks, and holds none itself.
 TOLD = re.compile(r'On \d{1,2} \w+ \d{4} (?:I|we) (?:told|answered) you\b[^"\n]*: "([^"\n]*)" ?')
 MOST_WORDS, LONG_LINE = 40, 18  # of an old answer in a letter, and of a line of the page before the rest of its row is left out
@@ -143,6 +145,17 @@ def _look(lines: list[dict], pages: Pages | None) -> list[str]:
     return [f"{LOOK}{' and '.join(where)}"] if where else []
 
 
+def still_open(parts: Sequence[str], pages: Pages | None) -> list[str]:
+    """What the person asked as well and the pages leave open, in the words of their own question. It says what I found, and not what the pages say. Words that nobody should repeat are not quoted."""
+    if not parts:
+        return []
+    page = [str(s) for s in pages.statements()] if pages else []
+    named = [f'"{said}"' for x in parts if (said := brief(x, page=page))]
+    if len(named) < len(parts):
+        return [f"{NOTHING_ON}one part of your question."]
+    return [f"{NOTHING_ON}{'this part' if len(named) == 1 else 'these parts'} of your question: {' and '.join(named)}"]
+
+
 def ask(there: Pages | Lab | None, instead: bool = False) -> list[str]:
     """How a person is reached. Whoever loses an answer needs that most."""
     if not (there and there.contact):
@@ -155,12 +168,12 @@ def _more(checked: str, left_out: int) -> str:
     return checked.replace("with these lines", f"with these lines and {left_out} more", 1) if left_out else checked
 
 
-def told(answer: str, lines: list[dict], on: str, part: str = "", checked: str = CHECKED, pages: Pages | None = None, question: str = "") -> str:
-    """What a visitor reads: the answer, and the lines it stands on, copied by this program. part: the only words of it that were checked."""
+def told(answer: str, lines: list[dict], on: str, part: str = "", checked: str = CHECKED, pages: Pages | None = None, question: str = "", left: Sequence[str] = ()) -> str:
+    """What a visitor reads: the answer, and the lines it stands on, copied by this program. part: the only words of it that were checked. left: what they asked as well, and the pages leave open."""
     shown, more, look = _page(part or answer, lines, on, question, pages)
     if part:
         checked = f'Only this part of the answer was checked: "{brief(part)}" A program compared every amount in it with these lines. That says nothing about the rest.'
-    return "\n\n".join([answer, *shown, *look, _more(checked, more), *ask(pages)])
+    return "\n\n".join([answer, *shown, *still_open(left, pages), *look, _more(checked, more), *ask(pages)])
 
 
 def _then(answered: str, old: str, part: str, earlier: str, lines: list[dict], pages: Pages | None) -> str:
@@ -196,7 +209,7 @@ def corrected(said: Said, old_lines: list[dict], answered: str, on: str, was_wro
         verdict, label = "That is out of date, and I am sorry.", "What changed: "
     shown, more, look = _page(answer, said.lines, on, question, pages)
     end = _more(APPROVED, more) + (" Another page may still give the figure." if silent and old_lines and not was_wrong else "")
-    return "\n\n".join([f"{_then(answered, old, part, earlier, old_lines, pages)} {verdict}", answer, *([f"{label}{note}"] if note else []), *shown, *look, end, *ask(pages)])
+    return "\n\n".join([f"{_then(answered, old, part, earlier, old_lines, pages)} {verdict}", answer, *([f"{label}{note}"] if note else []), *shown, *still_open(() if part else said.left, pages), *look, end, *ask(pages)])
 
 
 def withdrawn(old: str, lines: list[dict], answered: str, on: str, was_wrong: bool = False, earlier: str = "", part: bool = False, then: str = "", pages: Pages | None = None, question: str = "") -> str:

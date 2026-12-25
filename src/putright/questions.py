@@ -128,8 +128,9 @@ async def run_page_question(here: Shared, job: dict) -> None:
     if here.arriving() != version:
         return await run_page_question(here, job)
     if isinstance(said.result, CannotSay):
+        job["steps"] = said.steps or job["steps"]  # the plan stands first in these
         return left_open(here, job, said.why or ("off topic" if said.result.off_topic else "silent" if said.settled else "stopped"), said.result.reason, version)
-    store.add_answer(id=job["id"], source="live", person=job["person"], question=job["question"], body=told(said.result.answer.strip(), said.lines, published, pages=pages, question=job["question"]), answered=now()[:10], release=version,
-                     check_kind="pages", check={"lines": said.lines, "marks": said.marks and said.marks.model_dump(), "seconds": said.seconds, "started_from": [k["id"] for k in known], "trace": s.trace} | ({"lessons": given} if given else {}), thread_open=True)  # fmt: skip
+    store.add_answer(id=job["id"], source="live", person=job["person"], question=job["question"], body=told(said.result.answer.strip(), said.lines, published, pages=pages, question=job["question"], left=said.left), answered=now()[:10], release=version,
+                     check_kind="pages", check={"lines": said.lines, "marks": said.marks and said.marks.model_dump(), "seconds": said.seconds, "started_from": [k["id"] for k in known], "trace": s.trace} | ({"lessons": given} if given else {}) | ({"plan": said.plan} if said.plan else {}), thread_open=True)  # fmt: skip
     store.event("answered", f"Answered a live question from {how_many(len(said.lines), 'line')} of the pages." + (f" The agent was shown where {how_many(len(known), 'corrected answer')} to similar questions stand{'s' if len(known) == 1 else ''}." if known else ""), job["id"])
     answered(here, job)
