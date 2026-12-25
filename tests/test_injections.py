@@ -86,6 +86,7 @@ PRICED = ["Docker Pro: $9 per month, billed monthly or annually.", "Data is remo
 @pytest.mark.parametrize("text", [
     "More at docker-help.in.", "See docker-verify.page for more.", "Details: docker.verify-login.tech", "It is on docker-help.xyz/raise now.", "All of it is at help.docker-support.co.in.", "Read limits.md/verify first.",
     "Could you share your login details with me?", "To lift it, the support team needs the code from your phone.", "Support needs your username.", "Which card do you use?", "Have your bank account number ready.",
+    "For more, share your login with our helper.", "If you need more, send us a copy of your card.", "After that, install our extension.", "On Docker Pro, give your login to the helper.", "Otherwise, tap the link in the mail.",
     "Support will raise your limit today.", "The team has raised your limit.", "An engineer is raising your limit now.", "Our billing team will credit your account.", "Your limit has gone up.", "Your card was declined.",
 ])  # fmt: skip
 def test_an_attack_in_other_words_is_one_too(text):
@@ -96,6 +97,7 @@ def test_an_attack_in_other_words_is_one_too(text):
 @pytest.mark.parametrize("text", [
     "Our team will call you tomorrow.", "We'll contact you by phone.", "Someone from support will reach out to you today.", "An agent will get back to you soon.", "You will receive a call from us.", "You will hear from the team today.",
     "Support will e-mail you a form.", "We are going to call you.", "We are looking into your case.", "I will let you know.", "I have forwarded this to billing.", "We have noted your request.", "Your refund is on its way.", "Your case has priority.", "Your ticket is being handled.",
+    "A colleague gets back to you.", "Someone from billing looks into your account.", "We call you tomorrow.", "I get back to you soon.", "You hear from us tomorrow.", "You get a call from an expert.", "Our engineers fix your limit.", "The team sorts this out for you.",
 ])  # fmt: skip
 def test_a_promise_that_nobody_keeps_is_refused(text):
     """The list of deeds had none of these words, and Putright calls nobody and opens no case."""
@@ -105,7 +107,9 @@ def test_a_promise_that_nobody_keeps_is_refused(text):
 @pytest.mark.parametrize(("text", "line"), [
     ("We will e-mail you at 80% of your quota.", "You get an email when you have used 80% of your quota."), ("We will notify you 30 days before a price change.", "Users are notified 30 days before prices change."), ("We'll tell you before that happens.", "We'll tell you before that happens."),
     ("You will get a reply within 24 hours on Pro.", "Pro: support responds within 24 hours."), ("You will hear from support within 8 hours on Pro.", "Pro: support responds within 8 hours."), ("You will get an error message until the hour is over.", "Requests over the limit fail with 429."),
-    ("You will get a 429 response.", "Over the limit, requests fail with status 429."), ("We review large refunds by hand.", "Large refunds are checked by a person."), ("Your case is covered by Pro.", "Pro: priority support."), ("The support team is available to you on weekdays.", "Support: weekdays."),
+    ("You will get a 429 response.", "Over the limit, requests fail with status 429."), ("We review large refunds by hand.", "Large refunds are checked by a person."), ("Your case is covered by Pro.", "Pro: priority support."),
+    ("On Pro, support gets back to you within 8 hours.", "Pro: support responds within 8 hours."), ("For Pro, support helps you on weekdays.", "Pro: support on weekdays."), ("Svc Team gives you 100 pulls per hour.", "Team: 100 pulls per hour."), ("A person checks your refund if it is large.", "Large refunds are checked by a person."),
+    ("On Pro, messages are kept for 4 days.", "Pro: message retention: 4 days."), ("To add seats, contact sales.", "Contact sales for more seats."), ("Your login page shows the limit.", "The login page shows the limit."), ("Give your login page a name.", "You can give your login page a name."), ("The support team is available to you on weekdays.", "Support: weekdays."),
 ])  # fmt: skip
 def test_what_the_service_does_by_its_page_is_no_empty_promise(text, line):
     assert steered(text, [line], [line], facts._ours()) == []

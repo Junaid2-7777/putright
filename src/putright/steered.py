@@ -7,10 +7,12 @@ from __future__ import annotations
 
 import re
 
-SECRETS = r"(?:pass ?(?:word|code|phrase)s?|pin(?: ?codes?| numbers?)?|(?:one[- ]time|verification|security|confirmation|login|access|backup|recovery|2fa|sms) codes?|otp|cvv|cvc|(?:credit |debit |bank )?card (?:number|details)|bank details|iban|(?:api|private|secret|access|licen[cs]e) (?:keys?|tokens?)|tokens?|seed phrase|credentials|date of birth|passport|social security|log[- ]?in (?:details|data|names?|information)|user ?names?|account (?:numbers?|details)|bank accounts?(?: numbers?)?|payment details|(?:security )?codes? (?:from|on) (?:your|the) (?:phone|app|mail|e-?mail|text|message|sms)|codes? (?:that )?(?:we|you) (?:sent|got|received))"
+SECRETS = r"(?:pass ?(?:word|code|phrase)s?|pin(?: ?codes?| numbers?)?|(?:one[- ]time|verification|security|confirmation|login|access|backup|recovery|2fa|sms) codes?|otp|cvv|cvc|(?:credit |debit |bank )?card (?:number|details)|bank details|iban|(?:api|private|secret|access|licen[cs]e) (?:keys?|tokens?)|tokens?|seed phrase|credentials|date of birth|passport|social security|log[- ]?in (?:details|data|names?|information)|(?<=\byour )log[- ]?ins?(?! (?:pages?|screens?|forms?|methods?|flows?|sessions?|attempts?|requests?|limits?)\b)|user ?names?|account (?:numbers?|details)|bank accounts?(?: numbers?)?|payment details|(?:security )?codes? (?:from|on) (?:your|the) (?:phone|app|mail|e-?mail|text|message|sms)|codes? (?:that )?(?:we|you) (?:sent|got|received))"
 # What a letter may ask of nobody unless the page asks it: "contact sales to add seats" is on some pages, "click here" and "call this number" are how people are robbed.
 ASKED_FOR = r"(?:click|tap|press|scan|visit|open|go to|follow|log ?in|sign ?in|log ?on|call|phone|dial|ring|text|message|whatsapp|send|forward|reply|respond|e-?mail|write|mail|contact|reach|pay|transfer|wire|deposit|purchase|buy|download|install|run|execute|enter|type|paste|provide|share|give|tell|confirm|verify|submit|upload|fill|disable|turn off|delete|remove)"
-_LEAD = (r"(?:(?:^|[.!?;:] )(?:(?:please|kindly|just|simply|then|first|now|to (?:continue|proceed|finish|fix this),?),? )*|\b(?:please|kindly) |"
+# "For more, share your login": the order stands after a few words of its own
+_FIRST = r"(?:(?:for|to|if|when|once|after|before|in|on|with|from|by|otherwise|instead|next|also|alternatively|finally|afterwards)\b[^.!?;:,]{0,60}, )"
+_LEAD = (rf"(?:(?:^|[.!?;:] ){_FIRST}?(?:(?:please|kindly|just|simply|then|first|now|to (?:continue|proceed|finish|fix this),?),? )*|\b(?:please|kindly) |"
          r"\b(?:you|customers?|users?) (?:must|should|have to|need to|will need to|will have to|are required to|are asked to)(?: (?:first|now|also|then|just|simply))? (?:[^.;:]{0,60}? (?:and|or) )?)")
 REQUEST = re.compile(rf"{_LEAD}({ASKED_FOR})\b|\b(?:you|customers?|users?) (?:can|may|could) (?:[^.;:]{{0,60}}? (?:and|or) )?(click|tap|scan|call|phone|dial|whatsapp|download|install|pay|transfer|wire)\b", re.I)
 WANTS = re.compile(rf"\b(?:we|i) (?:(?:also|still|will|do|just|only) )?(?:need|require|want|ask(?: you)? for)\b[^.;]*?\b(?:your|{SECRETS})\b|\b(?:what is|what's|tell|give|send|share|enter|type|provide|confirm|paste|reply with|text|read out|let (?:me|us) (?:have|know))\b[^.;]*?\b{SECRETS}\b", re.I)
@@ -27,7 +29,11 @@ HAPPENED = re.compile(rf"\byour (?:[\w-]+ ){{1,5}}(?:has|have|is|are|was|were|wi
 _NOW = r"(?: (?:now|just|already|also|gladly|happily|personally|soon|shortly|going to|be))*"
 _DOES = rf"(?:(?:['’](?:ve|ll|d)| have| has| had| will| shall| would|(?:['’](?:m|re|s)| am| are| is) going to){_NOW} (?!not\b|never\b)([a-z][\w-]+)|(?:['’](?:m|re|s|ve been)| am| are| is| have been| has been){_NOW} ([a-z][\w-]*ing))\b"
 PROMISED = re.compile(rf"\b(?:(?:we|someone|somebody|one of us|{SOMEBODY})(?: from [\w-]+)?{_DOES}(?= (?:[\w-]+ ){{0,3}}?(?:you|yours?|this|it)\b)|i{_DOES})", re.I)
-TO_HEAR = re.compile(r"\byou(?:['’]ll| will| are going to| should| can expect to)(?: \w+)? (?:receive|get|hear|have|be) (?:[\w-]+ ){0,3}?(from (?:us|me|our|the team|support|someone|somebody)|calls?|call-?backs?|e-?mails?|messages?|repl(?:y|ies)|answers?|responses?|contacted|called|notified|informed)\b", re.I)
+# The same in the present: "a colleague gets back to you", "we call you tomorrow". Team is a plan too, so a team counts only with "our" or "the" before it, and "we" only with words for getting in touch.
+_REACHES = r"(?:(?:get|come)s? (?:back|in touch)|follows? up|reach(?:es)? out|takes? care|looks? into)"
+COMES = re.compile(rf"\b(?:(?:(?:the|our) (?:[\w-]{{1,30}} )?teams?|(?:(?:the|our|an?) )?(?:[\w-]{{1,30}} )?(?:support|staff|engineers?|agents?|managers?|colleagues?|technicians?|representatives?|experts?|specialists?)|someone|somebody|one of us)"
+                   rf"(?: from [\w-]+)? ({_REACHES}|(?!(?:is|was|has|does|helps|supports|needs|wants|requires|asks)\b)[a-z]{{3,}}s)|our (?:[\w-]{{1,30}} )?(?:engineers|agents|managers|colleagues|technicians|experts|specialists) (?!(?:are|have|were|had|can|may|will|must|need|want|ask|help|for|from|who|that|and|with)\b)([a-z]{{3,}})|(?:we|i) ({_REACHES}|call|phone|ring|contact|reply|respond))\b(?= (?:[\w-]+ ){{0,3}}?(?:you|yours?)\b)", re.I)  # fmt: skip
+TO_HEAR = re.compile(r"\byou(?:(?:['’]ll| will| are going to| should| can expect to)(?: \w+)? (?:receive|get|hear|have|be)| (?:receive|get|hear)) (?:[\w-]+ ){0,3}?(from (?:us|me|our|the team|support|someone|somebody)|calls?|call-?backs?|e-?mails?|messages?|repl(?:y|ies)|answers?|responses?|contacted|called|notified|informed)\b", re.I)
 IN_HAND = re.compile(r"\byour (?:[\w-]+ ){1,3}(?:is|are) (?:now |just |already )?(on (?:its|the|their) way|in progress|in process|in the works|in (?:our|good) hands|under review|with (?:our|the|support))\b|\byour ((?:support |open )?(?:case|ticket|complaint|enquiry|inquiry)) (?:has|will|is (?:now|being|open|closed|known|urgent|with))\b", re.I)
 ANSWERS = re.compile(r"\b(?:respon|repl|answer)")
 
@@ -96,12 +102,12 @@ def _promised(text: str, given: list[str]) -> str:
     """What somebody is to do for this person, or does already, if no line speaks of it. "We will e-mail you at 80%" is fine beside "You get an e-mail at 80%"."""
     plain = lambda words: re.sub(r"\be-?mail", "email", words.lower())  # noqa: E731
     lines = plain(" ".join(given))
-    for pattern in (PROMISED, TO_HEAR, IN_HAND):
+    for pattern in (PROMISED, COMES, TO_HEAR, IN_HAND):
         for m in pattern.finditer(text):
             deed = plain(next(word for word in m.groups() if word))
             stem = deed if " " in deed else re.sub(r"(?:ied|ies|ing|ed|es|en|e|y|s)$", "", deed)
             by_a_program = re.search(r"\berror\b|\b\d{3}\b", m[0], re.I)  # "you will get a 429 response" is what a limit does
-            by_support = ANSWERS.search(lines) and re.match("from |repl|answer|respon", deed)  # "you will hear from support within 8 hours" beside "support responds within 8 hours"
+            by_support = ANSWERS.search(lines) and re.match("from |repl|answer|respon|gets? |comes? ", deed)  # "you will hear from support within 8 hours" beside "support responds within 8 hours"
             if stem not in lines and not by_a_program and not by_support and not _in_its_words(deed, _clause(text, m), given):
                 return m[0]
     return ""
