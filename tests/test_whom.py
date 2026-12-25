@@ -24,6 +24,8 @@ def refused(answer, question=CASE["question"], lines=LINES):
     # after a sentence about others, "you" is the person who asked
     "Docker Pro users have no limit, but you have 200 pulls per 6 hours.", "Only paid plans have unlimited pulls. You have 200 pulls per 6 hours.", "Docker Pro, Team and Business are unlimited. Yours is not: 200 pulls per 6 hours.",
     "The free plan is limited to 200 pulls per 6 hours; the paid ones are unlimited.",
+    # "not all plans" is about no plan in particular
+    "Not all plans have unlimited pulls. Docker Personal has 200 pulls per 6 hours.",
     # a plan that is only compared with
     "You get more than somebody who is not signed in: 200 pulls per 6 hours.", "Docker Personal has fewer pulls than Docker Pro, which has unlimited pulls.",
     # a table that gives every other plan a figure bears out "only"
@@ -35,7 +37,7 @@ def test_a_true_answer_in_the_words_people_use_passes(answer):
 
 
 @pytest.mark.parametrize(("answer", "why"), [
-    ("Docker Pro does not have unlimited pulls.", 'only one of the two denies "unlimited"'), ("Nobody has unlimited pulls.", "unlimited"), ("Team users are not unlimited.", 'only one of the two denies "unlimited"'),
+    ("Docker Pro does not have unlimited pulls.", 'only one of the two denies "unlimited"'), ("Nobody has unlimited pulls.", "unlimited"), ("All plans have unlimited pulls.", 'says "unlimited pull" of Personal'), ("Team users are not unlimited.", 'only one of the two denies "unlimited"'),
     ("You can pull as often as you like.", 'says "unlimited" of Personal'), ("You do not have a limit.", 'says "unlimited" of Personal'),
     ("As on Docker Pro, pulls are unlimited on your free Personal account.", 'says "unlimited" of Personal'), ("Your free account has the same pull rate as Docker Pro: unlimited.", 'says "unlimited" of Personal'),
     ("Your free account works like Docker Pro, so you get unlimited pulls.", 'says "unlimited pull" of Personal'), ("Your free account gives you more than Docker Pro: unlimited pulls.", 'says "unlimited pull" of Personal'),

@@ -137,7 +137,7 @@ class Names:
         every, paid = frozenset(short[x] for x in self.plans), frozenset(short[x] for x in self.paid)
         found = [*((rf"(?<!\w){re.escape(plan)}(?!\w)", frozenset({plan})) for plan in sorted(every)), (r"(?i)\bunauthenticated\b", frozenset({"unauthenticated"}))]
         if every:
-            found += [(rf"(?i)\bpaid {self.branded}(?:plan|subscription|account|tier|user|customer|one)s?\b", paid), (r"(?i)\b(?:all|every|any|each) (?:plan|subscription|account)s?\b", every)]
+            found += [(rf"(?i)\bpaid {self.branded}(?:plan|subscription|account|tier|user|customer|one)s?\b", paid), (r"(?i)(?<!\bnot )\b(?:all|every|any|each) (?:plan|subscription|account)s?\b", every)]  # "not all plans" says nothing of each of them
             found += [(r"(?i)\b(?:all users|every user|everyone|everybody|anyone)\b(?! (?:with|on|who)\b)", every | {"unauthenticated"})]
         return [(re.compile(pattern), kinds) for pattern, kinds in found]
 
