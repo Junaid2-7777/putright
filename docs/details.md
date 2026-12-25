@@ -156,8 +156,6 @@ When an operator declines a repair, changes its words, sends it back, calls an a
 
 They say how to answer. They are no source for a fact: the gate checks the next answer as strictly as before, so a wrong figure in a decision does not reach a customer unless the page has it too.
 
-⟦lessons result⟧
-
 ## Future AGI
 
 With both keys set, every run goes to the project `putright` in the dashboard. Without them the same spans stand in a file on your computer.
