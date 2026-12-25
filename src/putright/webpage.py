@@ -371,10 +371,11 @@ class _Shape:
     def furniture(self) -> None:
         """The frame of the site, and the question about cookies. A header or footer inside a card or an article is no frame."""
         self.banner = False
+        of_boxes = self.ends_of_boxes()
         for box in self.left():
             role, marks = box.has.get("role", ""), " ".join(box.has.get(k, "") for k in ("class", "id", "aria-label"))
             asks = box.tag == "dialog" or role in ("dialog", "alertdialog") or COOKIES.search(marks)
-            frame = box.tag in ("header", "footer") and not box.within("main", "article", "section", "li")
+            frame = box.tag in ("header", "footer") and box not in of_boxes and not box.within("main", "article", "section", "li")
             if frame or box.tag == "nav" or role in ("navigation", "banner", "contentinfo", "search", "menu", "menubar"):
                 self.gone.add(box)
             elif asks and box.tag not in ("html", "body", "main", "article") and box.words < CARD and COOKIES.search(self.told(box)) and (role or box.tag == "dialog" or not self.holds_more(box)):
@@ -391,6 +392,19 @@ class _Shape:
             self.inside = "article"
         else:
             self.inside = "body" if body.tag else "html" if any(b.tag == "html" for b in self.boxes) else ""
+
+    def ends_of_boxes(self) -> set[Box]:
+        """The name and the price of a plan may stand in the <header> of its box, or the price in its <footer>. The site has one of each, or two for small and large screens.
+        So these are several, each with a heading or a price, and each alone in a box that says more."""
+        found = {top for b in self.boxes if re.fullmatch(r"h[2-6]", b.tag) and (top := b.within("header", "nav")) and top.tag == "header"}
+        found |= {b for b in self.boxes if b.tag in ("header", "footer") and b.prices}
+        inside: Counter = Counter()
+        for box in found:
+            tag = box.tag
+            while box := box.above:
+                inside[tag, box] += 1
+        several = Counter(b.tag for b in found)
+        return {b for b in found if several[b.tag] > 1 and inside[b.tag, b.above] == 1 and b.above.words > b.words}
 
     def holds_more(self, box: Box) -> bool:
         """Sites name the box around the whole page after the question about cookies as well, and a plan or a chapter may be about consent."""
