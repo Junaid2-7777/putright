@@ -79,7 +79,9 @@ def measure(folder: Path, data: Path = ROOT / "data") -> dict:
 
 
 def unpacked(commit: str, folder: Path) -> Path:
-    with tarfile.open(fileobj=io.BytesIO(git("archive", commit))) as packed:
+    """Only what the program reads while it loads, not the thousand other files of a version."""
+    needed = [place for place in ("src", "docker", "data/pages", "data/demo") if git("ls-tree", "--name-only", commit, place)]
+    with tarfile.open(fileobj=io.BytesIO(git("archive", commit, *needed))) as packed:
         packed.extractall(folder, filter="data")
     return folder
 

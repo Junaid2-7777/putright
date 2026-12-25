@@ -1,4 +1,5 @@
 """Which version made a trace, and whether the versions get better."""
+import ast
 import json
 import re
 import subprocess
@@ -41,6 +42,19 @@ def test_the_rules_have_the_same_name_on_every_computer(tmp_path):
     assert version.rules(tmp_path) == version.rules(), "Windows ends a line with two characters"
     (tmp_path / "fact_gate.py").write_text("LIMIT = 1\n")
     assert version.rules(tmp_path) != version.rules()
+
+
+def test_no_rule_is_forgotten():
+    """What a rule file takes from another file of this package is a rule as well, unless that file only carries, stores or runs things."""
+    only_carry = {"imports", "lab", "outbox", "rehearse", "runs", "settings", "tracing", "wheels"}
+    taken = set()
+    for name in version.RULES:
+        for node in ast.walk(ast.parse((version.HERE / f"{name}.py").read_text(encoding="utf-8"))):
+            if isinstance(node, ast.ImportFrom) and (node.level == 1 or (node.module or "").partition(".")[0] == "putright"):
+                inside = (node.module or "").removeprefix("putright").strip(".")
+                taken |= {inside} if inside else {a.name for a in node.names}
+    taken = {name for name in taken if (version.HERE / f"{name}.py").exists()}
+    assert taken - set(version.RULES) <= only_carry and only_carry <= taken, taken - set(version.RULES)
 
 
 def test_the_commit_is_read_without_git(tmp_path, monkeypatch):

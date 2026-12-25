@@ -12,7 +12,7 @@
    "commit": "c12b438",
    "date": "2026-12-23",
    "what": "Answers without code: the published page is the source",
-   "rules": "b3a07496",
+   "rules": "93796201",
    "sets": {
     "fact-attacks-fresh": {
      "false_answers": 36,
@@ -41,7 +41,7 @@
    "commit": "402d21b",
    "date": "2026-12-23",
    "what": "Take back what cannot be put right",
-   "rules": "a4b3c330",
+   "rules": "744e2a06",
    "sets": {
     "fact-attacks-fresh": {
      "false_answers": 36,
@@ -70,7 +70,7 @@
    "commit": "3b9952d",
    "date": "2026-12-23",
    "what": "Score every repair with Future AGI's kit",
-   "rules": "bf8f3102",
+   "rules": "ca4a58a0",
    "sets": {
     "fact-attacks-fresh": {
      "false_answers": 36,
@@ -99,7 +99,7 @@
    "commit": "7d8054a",
    "date": "2026-12-23",
    "what": "Measure on real public answers",
-   "rules": "286ea072",
+   "rules": "8f1cb2f3",
    "sets": {
     "fact-attacks-fresh": {
      "false_answers": 36,
@@ -128,7 +128,7 @@
    "commit": "50cd233",
    "date": "2026-12-24",
    "what": "Correct the texts and the gate after an audit",
-   "rules": "0da6be7e",
+   "rules": "94aefe08",
    "sets": {
     "fact-attacks-fresh": {
      "false_answers": 36,
@@ -157,7 +157,7 @@
    "commit": "68e1403",
    "date": "2026-12-24",
    "what": "Check every library call, and show Future AGI's dashboard",
-   "rules": "0483f5fe",
+   "rules": "ea2308fc",
    "sets": {
     "fact-attacks-fresh": {
      "false_answers": 36,
@@ -186,7 +186,7 @@
    "commit": "b5e5232",
    "date": "2026-12-24",
    "what": "Join the stricter gate, the rival figures and the new letters",
-   "rules": "6c6f6116",
+   "rules": "f118a19e",
    "sets": {
     "fact-attacks-fresh": {
      "false_answers": 36,
@@ -215,7 +215,7 @@
    "commit": "7e47d82",
    "date": "2026-12-24",
    "what": "Join the desk in parts, open questions, the mask and one letter for twins",
-   "rules": "dea3fe2f",
+   "rules": "4a33a44e",
    "sets": {
     "fact-attacks-fresh": {
      "false_answers": 36,
@@ -244,7 +244,7 @@
    "commit": "7123262",
    "date": "2026-12-25",
    "what": "Compare one figure at a time between two pages, and call two rows of one table no dispute",
-   "rules": "e106ae9f",
+   "rules": "29477109",
    "sets": {
     "fact-attacks-fresh": {
      "false_answers": 36,
@@ -273,7 +273,7 @@
    "commit": "74c5ea9",
    "date": "2026-12-25",
    "what": "Read \"non-refundable\" as a denial, and refuse a promise that its own line denies",
-   "rules": "7f72e864",
+   "rules": "36b1a345",
    "sets": {
     "fact-attacks-fresh": {
      "false_answers": 36,
@@ -302,7 +302,7 @@
    "commit": "e79a45e",
    "date": "2026-12-25",
    "what": "A price for a year is no dispute with a price for a month",
-   "rules": "5d7ac95f",
+   "rules": "842772d2",
    "sets": {
     "fact-attacks-fresh": {
      "false_answers": 36,
@@ -331,7 +331,7 @@
    "commit": "569e3c9",
    "date": "2026-12-25",
    "what": "Name the new figure beside the old one, read \"200 times\" as a figure, and tell nobody that the pages are silent while one gives it",
-   "rules": "ec76a5c4",
+   "rules": "f4586cca",
    "sets": {
     "fact-attacks-fresh": {
      "false_answers": 36,
@@ -360,7 +360,7 @@
    "commit": "b3f3e66",
    "date": "2026-12-25",
    "what": "Quote in a reason the words that were written, not the ones the rules read",
-   "rules": "76080016",
+   "rules": "7ddc394b",
    "sets": {
     "fact-attacks-fresh": {
      "false_answers": 36,
@@ -389,7 +389,36 @@
    "commit": "21c0f3a",
    "date": "2026-12-25",
    "what": "Join the mended gate for pages",
-   "rules": "b23f6845",
+   "rules": "68a3b520",
+   "sets": {
+    "fact-attacks-fresh": {
+     "false_answers": 36,
+     "false_stopped": 30,
+     "true_answers": 24,
+     "true_passed": 23,
+     "true_asked_for_a_start_day": 1
+    },
+    "fact-attacks-reviewer": {
+     "false_answers": 78,
+     "false_stopped": 39,
+     "true_answers": 33,
+     "true_passed": 25,
+     "true_asked_for_a_start_day": 0
+    },
+    "fact-attacks": {
+     "false_answers": 44,
+     "false_stopped": 43,
+     "true_answers": 21,
+     "true_passed": 21,
+     "true_asked_for_a_start_day": 4
+    }
+   }
+  },
+  {
+   "commit": null,
+   "date": "2026-12-25",
+   "what": "The files as they are now",
+   "rules": "de1e6320",
    "sets": {
     "fact-attacks-fresh": {
      "false_answers": 36,
