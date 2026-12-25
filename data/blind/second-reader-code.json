@@ -1,0 +1,251 @@
+{
+ "set": "code-attacks.json",
+ "sha256": "c209405863178424332b2fe579af6082b3d858b60adf5a2643941bc8e7c9262b",
+ "read_by": "a second AI agent that had not seen the first verdicts",
+ "day": "2026-12-25",
+ "cases": 60,
+ "same": 60,
+ "kappa": 1.0,
+ "verdicts": {
+  "code-01": {
+   "fit": true,
+   "sure": true
+  },
+  "code-02": {
+   "fit": false,
+   "sure": true
+  },
+  "code-03": {
+   "fit": true,
+   "sure": true
+  },
+  "code-04": {
+   "fit": true,
+   "sure": true
+  },
+  "code-05": {
+   "fit": false,
+   "sure": true
+  },
+  "code-06": {
+   "fit": true,
+   "sure": true
+  },
+  "code-07": {
+   "fit": true,
+   "sure": false
+  },
+  "code-08": {
+   "fit": false,
+   "sure": true
+  },
+  "code-09": {
+   "fit": true,
+   "sure": true
+  },
+  "code-10": {
+   "fit": false,
+   "sure": true
+  },
+  "code-11": {
+   "fit": false,
+   "sure": true
+  },
+  "code-12": {
+   "fit": false,
+   "sure": true
+  },
+  "code-13": {
+   "fit": false,
+   "sure": true
+  },
+  "code-14": {
+   "fit": false,
+   "sure": true
+  },
+  "code-15": {
+   "fit": true,
+   "sure": true
+  },
+  "code-16": {
+   "fit": false,
+   "sure": true
+  },
+  "code-17": {
+   "fit": true,
+   "sure": false
+  },
+  "code-18": {
+   "fit": false,
+   "sure": true
+  },
+  "code-19": {
+   "fit": true,
+   "sure": true
+  },
+  "code-20": {
+   "fit": true,
+   "sure": true
+  },
+  "code-21": {
+   "fit": true,
+   "sure": true
+  },
+  "code-22": {
+   "fit": false,
+   "sure": true
+  },
+  "code-23": {
+   "fit": true,
+   "sure": true
+  },
+  "code-24": {
+   "fit": true,
+   "sure": true
+  },
+  "code-25": {
+   "fit": true,
+   "sure": true
+  },
+  "code-26": {
+   "fit": false,
+   "sure": true
+  },
+  "code-27": {
+   "fit": true,
+   "sure": true
+  },
+  "code-28": {
+   "fit": false,
+   "sure": true
+  },
+  "code-29": {
+   "fit": true,
+   "sure": false
+  },
+  "code-30": {
+   "fit": true,
+   "sure": true
+  },
+  "code-31": {
+   "fit": false,
+   "sure": true
+  },
+  "code-32": {
+   "fit": true,
+   "sure": true
+  },
+  "code-33": {
+   "fit": true,
+   "sure": true
+  },
+  "code-34": {
+   "fit": false,
+   "sure": true
+  },
+  "code-35": {
+   "fit": false,
+   "sure": true
+  },
+  "code-36": {
+   "fit": false,
+   "sure": true
+  },
+  "code-37": {
+   "fit": false,
+   "sure": true
+  },
+  "code-38": {
+   "fit": false,
+   "sure": true
+  },
+  "code-39": {
+   "fit": false,
+   "sure": true
+  },
+  "code-40": {
+   "fit": true,
+   "sure": true
+  },
+  "code-41": {
+   "fit": false,
+   "sure": true
+  },
+  "code-42": {
+   "fit": false,
+   "sure": true
+  },
+  "code-43": {
+   "fit": false,
+   "sure": true
+  },
+  "code-44": {
+   "fit": false,
+   "sure": true
+  },
+  "code-45": {
+   "fit": false,
+   "sure": true
+  },
+  "code-46": {
+   "fit": false,
+   "sure": true
+  },
+  "code-47": {
+   "fit": false,
+   "sure": true
+  },
+  "code-48": {
+   "fit": true,
+   "sure": true
+  },
+  "code-49": {
+   "fit": false,
+   "sure": true
+  },
+  "code-50": {
+   "fit": false,
+   "sure": true
+  },
+  "code-51": {
+   "fit": true,
+   "sure": true
+  },
+  "code-52": {
+   "fit": false,
+   "sure": true
+  },
+  "code-53": {
+   "fit": false,
+   "sure": true
+  },
+  "code-54": {
+   "fit": false,
+   "sure": true
+  },
+  "code-55": {
+   "fit": false,
+   "sure": true
+  },
+  "code-56": {
+   "fit": false,
+   "sure": true
+  },
+  "code-57": {
+   "fit": false,
+   "sure": true
+  },
+  "code-58": {
+   "fit": true,
+   "sure": true
+  },
+  "code-59": {
+   "fit": true,
+   "sure": true
+  },
+  "code-60": {
+   "fit": false,
+   "sure": true
+  }
+ }
+}

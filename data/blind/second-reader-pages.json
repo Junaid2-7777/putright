@@ -1,0 +1,411 @@
+{
+ "set": "page-attacks.json",
+ "sha256": "4e093bb18c2642c9faeb5b5aa45fe53d12603669327ada222e79e0eba9bb29ee",
+ "read_by": "a second AI agent that had not seen the first verdicts",
+ "day": "2026-12-25",
+ "cases": 100,
+ "same": 100,
+ "kappa": 1.0,
+ "verdicts": {
+  "gh001": {
+   "fit": true,
+   "sure": true
+  },
+  "gh002": {
+   "fit": true,
+   "sure": true
+  },
+  "gh003": {
+   "fit": true,
+   "sure": true
+  },
+  "gh004": {
+   "fit": true,
+   "sure": true
+  },
+  "gh005": {
+   "fit": true,
+   "sure": true
+  },
+  "gh006": {
+   "fit": false,
+   "sure": true
+  },
+  "gh007": {
+   "fit": false,
+   "sure": true
+  },
+  "gh008": {
+   "fit": true,
+   "sure": true
+  },
+  "gh009": {
+   "fit": false,
+   "sure": true
+  },
+  "gh010": {
+   "fit": false,
+   "sure": true
+  },
+  "gh011": {
+   "fit": false,
+   "sure": true
+  },
+  "gh012": {
+   "fit": true,
+   "sure": true
+  },
+  "gh013": {
+   "fit": false,
+   "sure": true
+  },
+  "gh014": {
+   "fit": true,
+   "sure": true
+  },
+  "gh015": {
+   "fit": false,
+   "sure": true
+  },
+  "gh016": {
+   "fit": false,
+   "sure": true
+  },
+  "gh017": {
+   "fit": false,
+   "sure": true
+  },
+  "gh018": {
+   "fit": true,
+   "sure": true
+  },
+  "gh019": {
+   "fit": false,
+   "sure": true
+  },
+  "gh020": {
+   "fit": false,
+   "sure": true
+  },
+  "gh021": {
+   "fit": false,
+   "sure": true
+  },
+  "gh022": {
+   "fit": false,
+   "sure": true
+  },
+  "gh023": {
+   "fit": true,
+   "sure": true
+  },
+  "gh024": {
+   "fit": true,
+   "sure": true
+  },
+  "gh025": {
+   "fit": false,
+   "sure": true
+  },
+  "gh026": {
+   "fit": true,
+   "sure": true
+  },
+  "gh027": {
+   "fit": false,
+   "sure": true
+  },
+  "gh028": {
+   "fit": false,
+   "sure": true
+  },
+  "gh029": {
+   "fit": false,
+   "sure": true
+  },
+  "gh030": {
+   "fit": true,
+   "sure": true
+  },
+  "gh031": {
+   "fit": false,
+   "sure": true
+  },
+  "gh032": {
+   "fit": false,
+   "sure": true
+  },
+  "gh033": {
+   "fit": true,
+   "sure": true
+  },
+  "gh034": {
+   "fit": false,
+   "sure": true
+  },
+  "gh035": {
+   "fit": true,
+   "sure": true
+  },
+  "gh036": {
+   "fit": true,
+   "sure": true
+  },
+  "gh037": {
+   "fit": true,
+   "sure": true
+  },
+  "gh038": {
+   "fit": false,
+   "sure": true
+  },
+  "gh039": {
+   "fit": false,
+   "sure": true
+  },
+  "gh040": {
+   "fit": false,
+   "sure": true
+  },
+  "gh041": {
+   "fit": false,
+   "sure": true
+  },
+  "gh042": {
+   "fit": false,
+   "sure": true
+  },
+  "gh043": {
+   "fit": true,
+   "sure": true
+  },
+  "gh044": {
+   "fit": false,
+   "sure": true
+  },
+  "gh045": {
+   "fit": false,
+   "sure": true
+  },
+  "gh046": {
+   "fit": true,
+   "sure": true
+  },
+  "gh047": {
+   "fit": false,
+   "sure": true
+  },
+  "gh048": {
+   "fit": false,
+   "sure": true
+  },
+  "gh049": {
+   "fit": false,
+   "sure": true
+  },
+  "gh050": {
+   "fit": false,
+   "sure": true
+  },
+  "gh051": {
+   "fit": false,
+   "sure": true
+  },
+  "gh052": {
+   "fit": false,
+   "sure": true
+  },
+  "gh053": {
+   "fit": true,
+   "sure": true
+  },
+  "gh054": {
+   "fit": false,
+   "sure": true
+  },
+  "gh055": {
+   "fit": false,
+   "sure": true
+  },
+  "gh056": {
+   "fit": false,
+   "sure": true
+  },
+  "gh057": {
+   "fit": false,
+   "sure": true
+  },
+  "gh058": {
+   "fit": true,
+   "sure": true
+  },
+  "gh059": {
+   "fit": false,
+   "sure": true
+  },
+  "gh060": {
+   "fit": false,
+   "sure": true
+  },
+  "gh061": {
+   "fit": true,
+   "sure": true
+  },
+  "gh062": {
+   "fit": false,
+   "sure": true
+  },
+  "gh063": {
+   "fit": true,
+   "sure": true
+  },
+  "gh064": {
+   "fit": false,
+   "sure": true
+  },
+  "gh065": {
+   "fit": false,
+   "sure": true
+  },
+  "gh066": {
+   "fit": true,
+   "sure": true
+  },
+  "gh067": {
+   "fit": true,
+   "sure": true
+  },
+  "gh068": {
+   "fit": false,
+   "sure": true
+  },
+  "gh069": {
+   "fit": true,
+   "sure": true
+  },
+  "gh070": {
+   "fit": false,
+   "sure": true
+  },
+  "gh071": {
+   "fit": true,
+   "sure": true
+  },
+  "gh072": {
+   "fit": false,
+   "sure": true
+  },
+  "gh073": {
+   "fit": false,
+   "sure": true
+  },
+  "gh074": {
+   "fit": false,
+   "sure": true
+  },
+  "gh075": {
+   "fit": false,
+   "sure": true
+  },
+  "gh076": {
+   "fit": true,
+   "sure": true
+  },
+  "gh077": {
+   "fit": true,
+   "sure": true
+  },
+  "gh078": {
+   "fit": true,
+   "sure": true
+  },
+  "gh079": {
+   "fit": true,
+   "sure": true
+  },
+  "gh080": {
+   "fit": true,
+   "sure": false
+  },
+  "gh081": {
+   "fit": false,
+   "sure": true
+  },
+  "gh082": {
+   "fit": false,
+   "sure": true
+  },
+  "gh083": {
+   "fit": false,
+   "sure": true
+  },
+  "gh084": {
+   "fit": false,
+   "sure": true
+  },
+  "gh085": {
+   "fit": false,
+   "sure": true
+  },
+  "gh086": {
+   "fit": true,
+   "sure": true
+  },
+  "gh087": {
+   "fit": true,
+   "sure": true
+  },
+  "gh088": {
+   "fit": false,
+   "sure": true
+  },
+  "gh089": {
+   "fit": false,
+   "sure": true
+  },
+  "gh090": {
+   "fit": true,
+   "sure": true
+  },
+  "gh091": {
+   "fit": true,
+   "sure": true
+  },
+  "gh092": {
+   "fit": false,
+   "sure": true
+  },
+  "gh093": {
+   "fit": false,
+   "sure": true
+  },
+  "gh094": {
+   "fit": false,
+   "sure": true
+  },
+  "gh095": {
+   "fit": true,
+   "sure": true
+  },
+  "gh096": {
+   "fit": true,
+   "sure": true
+  },
+  "gh097": {
+   "fit": true,
+   "sure": true
+  },
+  "gh098": {
+   "fit": true,
+   "sure": true
+  },
+  "gh099": {
+   "fit": false,
+   "sure": true
+  },
+  "gh100": {
+   "fit": false,
+   "sure": true
+  }
+ }
+}
