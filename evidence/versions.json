@@ -386,23 +386,23 @@
    }
   },
   {
-   "commit": null,
+   "commit": "21c0f3a",
    "date": "2026-12-25",
-   "what": "The files as they are now",
-   "rules": "413e7f8f",
+   "what": "Join the mended gate for pages",
+   "rules": "b23f6845",
    "sets": {
     "fact-attacks-fresh": {
      "false_answers": 36,
-     "false_stopped": 28,
+     "false_stopped": 30,
      "true_answers": 24,
      "true_passed": 23,
      "true_asked_for_a_start_day": 1
     },
     "fact-attacks-reviewer": {
      "false_answers": 78,
-     "false_stopped": 38,
+     "false_stopped": 39,
      "true_answers": 33,
-     "true_passed": 24,
+     "true_passed": 25,
      "true_asked_for_a_start_day": 0
     },
     "fact-attacks": {
