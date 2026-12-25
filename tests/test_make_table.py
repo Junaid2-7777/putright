@@ -9,9 +9,6 @@ ROOT = Path(__file__).parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import make_table  # noqa: E402
 
-# Numbers in README.md that were right before 25 December 2026 and are not any more. The README is being written anew. Whoever does it empties this list
-KNOWN_OLD = ("90 of 91", "73 of 78", "162 of 171", "87 of 94", "235 of 249", "87", "30")
-
 
 @pytest.fixture(scope="module")
 def table():
@@ -21,8 +18,6 @@ def table():
 @pytest.mark.parametrize("file", make_table.public_texts(), ids=lambda f: f.name)
 def test_no_public_text_quotes_another_number(file, table):
     found = make_table.complaints(file.read_text(encoding="utf-8"), table)
-    if file.name == "README.md":
-        found = [line for line in found if not any(f'"{old}"' in line for old in KNOWN_OLD)]
     assert not found, "\n".join(found)
 
 
