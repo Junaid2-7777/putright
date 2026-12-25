@@ -24,7 +24,7 @@ Three words come up everywhere. The *desk* is the page where a person decides ab
 2. **A page or a release changes, and every check runs again.** Where the lines are still there word for word, or the imports and calls still fit, no model is asked.
 3. **Repair.** If every missing name has one certain new home, the imports are replaced by lookup. The calls below are then compared with the new release. If it refuses one, the answer goes to the agent, also if that call never worked. The agent reads the new pages, or the source of the new release, and drafts an answer. For a page it first makes a plan, see [below](#the-plan).
 4. **A gate without a model decides.** It names its reasons, and the agent may try again.
-5. **A model from another maker reads what the gate let through.** For an answer from a page it can stop it. It is asked twice, and if it does not reply, a person gets the answer. For code it writes down what a good answer must do before any repair exists, and marks the repair afterwards. Its open points go back to the agent, twice at most. After that a "no" leaves the case to a person, and a smaller objection or a missing reply stands as a warning beside the repair. A new question about code is answered even if this model does not reply, once the code has run.
+5. **A model from another maker reads what the gate let through.** For an answer from a page it can stop it. It is asked twice, and if it does not reply, a person gets the answer. For code it writes down what a good answer must do before any repair exists, and marks the repair afterwards. Its open points go back to the agent, twice at most. After that a "no" leaves the case to a person, and a smaller objection or a missing reply stands as a warning beside the repair. A new question about code gets an answer once the code has run and this model has read it. If it says nothing twice, the question goes to a person. If it thinks that something is missing, the answer says so.
 6. **Future AGI's `groundedness` reads answers from pages as well,** if its keys are set. An objection goes back to the agent. If the agent cannot meet it, a person decides. No model in this chain can approve what the gate refused.
 7. **Rules decide who hears about it,** with a reason in one sentence. See [Who is told](#who-is-told).
 8. **A person decides.** They approve, decline with a reason, change the words, send it back with a note, or write the answer themselves. In the agent's letter they cannot change a number, a quoted line, the quoted old answer or tested code. In an answer of their own they can write anything. If the gate finds something in it that the page does not bear out, they are warned and can send it anyway.
@@ -152,9 +152,9 @@ Two things that cost us time. A task takes the filter in the form the dashboard 
 
 ## Private data
 
-Before a question or an answer goes to a model, to Future AGI or into a trace, e-mail addresses, phone numbers, card and account numbers, order numbers of five digits or more, and keys are replaced by words such as [email]. The letter to the person holds the real value again.
+Before a question or an answer goes to a model, to Future AGI or into a trace, e-mail addresses, phone numbers, card and account numbers, the numbers of orders, invoices and tickets, and keys are replaced by words such as [email]. The letter to the person holds the real value again.
 
-**Names, streets and illnesses are not hidden.** The mask knows the form of a value and not its meaning.
+**Names, streets and illnesses are not hidden.** The mask knows the form of a value and not its meaning. So a short number that stands alone, without a word such as "order" before it, stays as well.
 
 Set `PUTRIGHT_KEEP_DAYS=90` and Putright deletes answers that are closed and older than 90 days, with their corrections, letters, questions and agent runs on this computer. Without it, answers are kept for ever.
 
