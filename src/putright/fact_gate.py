@@ -13,6 +13,7 @@ from dataclasses import dataclass, replace
 from datetime import date
 from functools import cache, cached_property, lru_cache
 from itertools import combinations
+from typing import NamedTuple
 
 ONES = {w: n for n, w in enumerate("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(), 1)}
 TENS = {w: n * 10 for n, w in enumerate("twenty thirty forty fifty sixty seventy eighty ninety".split(), 2)}
@@ -1075,7 +1076,7 @@ def _loose(answer: str, lines: list[str], question: str) -> list[str]:
     rows = [cells(line) for line in lines]
     if other := answers_the_other_way(said, wording(question)):
         out.append(f'"{other}" is the wrong word before this sentence: it says the opposite of what follows')
-    return out + unsaid(said, given, rows, wording(question)) + misjudged(said, rows, question) + denies_alone(said, rows, wording(question)) + promises_alone(said, rows)
+    return out + unsaid(said, given, rows, wording(question)) + misjudged(said, rows, question) + denies_alone(said, rows, wording(question)) + promises_alone(said, rows, wording(question))
 
 
 def loosely(text: str) -> str:
@@ -1137,7 +1138,7 @@ def bears(said: str, lines: list[str], question: str = "", names: Names | None =
         if not all(there or theirs for there, theirs in held) or held and not any(there for there, _ in held):  # a number of the question needs no line, but one has to stand on the page
             return False
         rows = [cells(line) for line in lines]
-        if misjudged(text, rows, question) or any(_denied_outright(c, rows) for c in _clauses(said)):
+        if misjudged(text, rows, question) or any(_denied_outright(c, rows, wording(f"{question} {said}")) for c in _clauses(said)):
             return False
         if any(_apart(clause, [c for c, spoken in amounts if spoken == clause and c.unit and not _theirs(c, asked)], here, lines) for clause in dict.fromkeys(c for _, c in amounts)):
             return False
@@ -1811,8 +1812,64 @@ _CAN_CHANGE = re.compile(r"\b(?:can|may|could) (?:\w+ )??(?:be )?(?:chang|config
 _FIXED = re.compile(r"\b(?:not|never|cannot(?: be)?) (?:be )?(?:configur|chang|adjust|extend)\w*", re.I)
 
 
-def _denied_outright(clause: str, statements: list[list[Cell]]) -> str:
+# "You can pause or delay a plan", "a plan can't be paused": who may, whether it is denied, what may be done, and to what
+_NOT_A_VERB = r"(?:you|your|we|it|its|they|them|he|she|the|an?|this|that|these|those|any|all|each|every|one|to|in|on|at|of|for|from|with|by|be|if|when|then|only|not|no)"
+_ONE_VERB = rf"(?!{_NOT_A_VERB}\b)[a-z][a-z-]+"
+_MAY = re.compile(rf"(?:\b(?:(?P<can>can|could|may|might|must(?= not\b))|ca(?= not\b)|(?:is|are|be|am|was|were) (?P<un>not |never |un|im)?(?:able|allowed|permitted|possible|free) to|(?:lets?|allows?) you(?: to)?)|(?P<cannot>\bcannot))"
+                  rf"(?P<between>(?: (?:not|never|no longer|also|still|always|even|simply|just|only|then|now|easily|currently|usually|yet|both|either))*) (?P<be>be |get )?(?P<verbs>{_ONE_VERB}(?:(?:,? (?:and|or|nor)|,|/) ?{_ONE_VERB})*)", re.I)  # fmt: skip
+_THING_ENDS = re.compile(r"\b(?:to|for|from|in|into|on|onto|at|of|with|within|by|before|after|until|if|when|while|during|and|or|but|than|as|that|which|who|once|unless|without|again|yourself|yourselves|through|via|between|per|because|so|is|are|instead|rather|then)\b", re.I)
+_ON_A_CONDITION = re.compile(r"\b(?:if|when|while|once|unless|until|before|after|during|within|without|except|only|yet|more|less|than|longer than|directly|automatically|same|both|again)\b", re.I)
+_PIECE = re.compile(r"[.;:!?] |[.;:!?]$|,? but |, (?:and|so|or) (?=(?:you|we|they|it|the|an?|your)\b)", re.I)
+
+
+class Permission(NamedTuple):
+    verb: str
+    thing: str  # the last word of what it may be done to, "" if it says "it" or names nothing
+    more: set[str]  # what else the sentence says of it: "to another region"
+    denied: bool
+    text: str
+
+
+def _thing_of(text: str) -> str:
+    words = re.findall(r"[a-z][a-z-]*", _THING_ENDS.split(text)[0].split(",")[0], re.I)
+    return "" if not words or words[0].lower() in ("it", "them", "this", "these", "those", "one", "that") else next(iter({re.sub("subscription|membership", "plan", x) for x in stems(words[-1])}), "")
+
+
+def _permissions(text: str) -> list[Permission]:
+    """What a text says that somebody can do or can't do. "You can cancel, but you can't pause or delay a plan" holds three."""
+    for pattern, _ in NAMES.get().who:
+        text = pattern.sub("plan", text)
+    out = []
+    for piece in _PIECE.split(text):
+        for m in _MAY.finditer(piece):
+            subject, behind = re.split(r", | (?:and|or) ", piece[: m.start()])[-1], piece[m.end() :]
+            thing = _thing_of(subject if m["be"] else behind)
+            more = _denied(f"{subject} {behind}") - {thing} - stems("anybody anyone everybody everyone nobody customer user")
+            denied = bool(m["cannot"] or m["un"] or NEGATES.search(m["between"]))
+            out += [Permission(verb, thing, more - {verb}, denied, piece) for word in re.findall(r"[a-z-]+", m["verbs"], re.I) if word not in ("and", "or", "nor") for verb in (re.sub(r"(?<=[a-z]{4})([lrt])\1$", r"\1", x) for x in _denied(word))]  # cancelled, transferred
+    return out
+
+
+def _forbidden(clause: str, statements: list[list[Cell]], around: str) -> str:
+    """The sentence that says you can't do what the clause says you can: "you can pause a plan" beside "you can cancel, but you can't pause a plan". The rest of that sentence says "you can", so the "not" went unseen.
+    A line that forbids it on a condition, or for more than the clause names, forbids something else. around: the question and the whole answer, for a clause that only says "it"."""
+    kinds = frozenset().union(*(k for *_, k in who(clause)))
+    there = [c for row in statements for c in row if _same_people(c.about, kinds)]
+    allowed = [x for x in _permissions(clause) if not x.denied and not NEGATES.search(clause[: clause.lower().find(x.verb)])]
+    for mine in allowed:
+        for theirs in (x for c in there for x in _permissions(c.text) if x.denied and x.verb == mine.verb and x.thing):
+            same = theirs.thing == mine.thing or not mine.thing and theirs.thing in {re.sub("subscription|membership", "plan", x) for x in stems(around)}
+            if not same or _ON_A_CONDITION.search(theirs.text) or VALUE.search(theirs.text) or not theirs.more <= mine.more | (set() if mine.more else _denied(around)):
+                continue
+            if not any(word.startswith(mine.verb) and not NEGATES.search(piece) for c in there for piece in _PIECE.split(c.text) for word in _denied(piece)):
+                return theirs.text.strip()
+    return ""
+
+
+def _denied_outright(clause: str, statements: list[list[Cell]], around: str = "") -> str:
     """The sentence that denies, without any condition, all that the clause says: "Renewals are not refunded" beside "renewals are refunded within 14 days". The number of days made the clause look proven."""
+    if forbidden := _forbidden(clause, statements, around):
+        return forbidden
     if NEGATES.search(clause):
         return ""
     words, kinds = _denied(clause), frozenset().union(*(k for *_, k in who(clause)))
@@ -1828,12 +1885,12 @@ def _denied_outright(clause: str, statements: list[list[Cell]]) -> str:
     return ""
 
 
-def promises_alone(answer: str, statements: list[list[Cell]]) -> list[str]:
+def promises_alone(answer: str, statements: list[list[Cell]], question: str = "") -> list[str]:
     """What the answer promises about money or data although its own statements only deny it: "you can get a refund" beside "payments are not refundable".
     A clause with a number or a condition may speak of the time or the case that the denial leaves open, and is compared elsewhere."""
     out, there = [], [ALREADY_GONE.sub(" ", c.text) for row in statements for c in row]
     for clause in _clauses(answer):
-        if denial := _denied_outright(clause, statements):
+        if denial := _denied_outright(clause, statements, f"{question} {answer}"):
             out.append(f'"{clause.strip()}" says what a statement denies: "{denial}"')
             continue
         if VALUE.search(clause) or HOLDS_BACK.search(clause):

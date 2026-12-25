@@ -4,7 +4,7 @@ import asyncio
 import pytest
 from test_facts import pages, script, words_of_the_model  # noqa: F401  (the page of a service and its stand-in models)
 
-from putright.fact_gate import Names, against, endless_rate, loose
+from putright.fact_gate import Names, against, bears, endless_rate, loose
 from putright.facts import CannotSay, state
 from putright.libraries import LIBRARIES
 from putright.pages import Pages
@@ -173,3 +173,25 @@ def test_what_the_old_page_said_is_no_news(monkeypatch, tmp_path, words_of_the_m
         assert said.result.changed == "", "the message does without a sentence that was refused twice"
     elif why:
         assert isinstance(said.result, CannotSay)
+
+
+CANCEL = "Stop a plan: You can cancel at any time before the next payment, but you can't pause or delay a plan. You keep the paid features until the end of the month."
+REGION = "You can't change the region of an existing project."
+
+
+@pytest.mark.parametrize(("answer", "line", "question", "fine"), [
+    ("You can pause your plan at any time.", CANCEL, "Can I pause my plan?", False), ("You can delay a plan.", CANCEL, "Can I delay it?", False), ("Yes, you can pause it at any time.", CANCEL, "Can I pause my plan?", False),
+    ("Yes, a plan can be paused.", CANCEL, "Can I pause my plan?", False), ("You are able to pause your subscription.", CANCEL, "Can I pause my plan?", False), ("You can cancel or pause a plan at any time.", CANCEL, "Can I pause my plan?", False),
+    ("No, you can't pause a plan. You can cancel at any time before the next payment.", CANCEL, "Can I pause my plan?", True), ("You can cancel at any time before the next payment.", CANCEL, "Can I stop my plan?", True),
+    ("Yes, you can change it at any time.", REGION, "Can I change the region of an existing project?", False), ("No, you cannot change it.", REGION, "Can I change the region of an existing project?", True),
+    # the line forbids less, or something else, or another line allows it
+    ("You can delete a project in its settings.", "You can't delete a project with members. Open the settings to delete a project.", "Can I delete a project?", True),
+    ("You can cancel a plan in the billing page.", "You can't cancel a plan by email.", "Can I cancel?", True), ("You can export a board.", "Guests can't export a board.", "Can I export a board?", True),
+    ("Guests can export a board.", "Guests can't export a board.", "Can guests export a board?", False), ("You can pause billing.", "You can't pause a plan.", "Can I pause billing?", True),
+    ("On Pro you can add seats.", "Free: You can't add seats. Pro: You can add seats at any time.", "Can I add seats?", True), ("A file can be up to 5 GB, and you can store it for 30 days.", "Files can be up to 5 GB. Files can't be stored for more than 30 days.", "How long is a file stored?", True),
+    ("You can see the logs, but you can't download them.", "Logs cannot be downloaded. You can see the logs.", "Can I download the logs?", True), ("You can see and download the logs.", "Logs cannot be downloaded. You can see the logs.", "Can I download the logs?", False),
+])  # fmt: skip
+def test_you_can_not_do_what_the_line_says_you_can_not(answer, line, question, fine):
+    """ "You can pause a plan" passed beside "you can cancel, but you can't pause a plan": the line says "you can" too, and has every word of the answer."""
+    assert any("a statement denies" in why or "turns a statement round" in why for why in loose(answer, [line], question, N)) is not fine
+    assert fine or not bears(answer, [line], question, N), "and it bears nothing out"
