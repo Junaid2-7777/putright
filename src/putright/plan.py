@@ -109,7 +109,9 @@ def lacking(point: str, lines: list[str]) -> str:
 
 
 def shares(line: str, point: str) -> bool:
-    return bool(_stems(line) & _stems(point))
+    """Does this line hold half of the words of the point, or more? One word of many, such as "pull", stands in most lines of a page about pulls."""
+    words = _stems(point)
+    return bool(words) and 2 * len(words & _stems(line)) >= len(words)
 
 
 def speaks_of(line: str, point: str) -> bool:
