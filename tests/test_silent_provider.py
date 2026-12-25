@@ -1,11 +1,14 @@
 """A provider that takes a request and then says nothing. The desk comes back in time, and the work can be taken up again. No model and no network."""
 import asyncio
 import json
+import time
 
+import httpx
 import pytest
 from test_handover import asked, desk, folder, given, load, more_versions, page, quiet, statuses  # noqa: F401
+from test_questions import ask, nobody_knows, settled  # noqa: F401
 
-from putright import engine
+from putright import engine, pace, questions
 
 
 async def for_ever(*_, **__):
@@ -66,3 +69,56 @@ def test_a_time_limit_of_something_else_is_not_mistaken_for_ours():
 
     with pytest.raises(TimeoutError, match="the disk"):
         asyncio.run(engine.in_time(fails(), 5))
+
+
+def test_a_provider_that_sends_a_byte_now_and_then_holds_no_request_for_ever(monkeypatch):
+    """Some send an empty line while a request waits in line. httpx counts its limit anew with each of them."""
+    monkeypatch.setattr(pace, "PACER", pace.Pacer(per_minute=99))
+    monkeypatch.setattr(pace, "WHOLE", 0.5)
+
+    async def drip(reader, writer):
+        await reader.readuntil(b"\r\n\r\n")
+        writer.write(b"HTTP/1.1 200 OK\r\ntransfer-encoding: chunked\r\n\r\n")
+        try:
+            while True:
+                writer.write(b"1\r\n\n\r\n")
+                await writer.drain()
+                await asyncio.sleep(0.05)
+        except ConnectionError:
+            writer.close()
+
+    async def wait():
+        server = await asyncio.start_server(drip, "127.0.0.1", 0)
+        async with pace.PacedClient(timeout=5) as web:
+            with pytest.raises(httpx.ReadTimeout, match="no whole reply"):
+                await asyncio.wait_for(web.get(f"http://127.0.0.1:{server.sockets[0].getsockname()[1]}/"), 10)
+        server.close()
+
+    asyncio.run(wait())
+
+
+def test_a_question_that_takes_too_long_goes_to_a_person(desk, nobody_knows, monkeypatch):  # noqa: F811
+    answer = questions.state
+    monkeypatch.setattr(questions, "state", for_ever)
+    monkeypatch.setattr(questions, "FROM_PAGES", 0.3)
+    with desk(on="2026.6.1") as client:
+        began = time.time()
+        (left,) = ask(client)["waiting"]
+        assert time.time() - began < 8 and left["with_a_person"] and "could not reach the AI model" in left["reason"]
+        (q,) = client.get("/api/desk").json()["questions"]
+        assert q["why"] == "no model" and "took longer than" in q["reason"]
+        monkeypatch.setattr(questions, "state", answer)
+        nobody_knows.answers = True
+        client.post("/api/carry-on").raise_for_status()
+        assert len(settled(client)["answers"]) == 1, "it is asked again once the model is back"
+
+
+def test_a_question_about_code_that_takes_too_long_goes_to_a_person(monkeypatch):
+    monkeypatch.setattr(questions, "answer", for_ever)
+    monkeypatch.setattr(questions, "WITH_CODE", 0.05)
+    monkeypatch.setattr(questions, "remembered", lambda *_: [])
+    left, lab = [], type("Library", (), {"ready": lambda self: self})()
+    monkeypatch.setattr(questions, "left_open", lambda here, job, *why: left.append(why))
+    here = type("Here", (), {"about": type("About", (), {"pages": None}), "store": type("Ledger", (), {"event": lambda *_: None})(), "lab": lambda self, v: lab, "arriving": lambda self: "2", "releases": {"2": "2026-01-01"}, "visiting": asyncio.Semaphore(1)})()
+    asyncio.run(questions.run_question(here, {"id": "q", "person": "ann", "question": "How?", "steps": []}))
+    assert left[0][0] == "no model" and "took longer than" in left[0][1]

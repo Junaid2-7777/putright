@@ -5,7 +5,7 @@ import pytest
 from test_handover import HOW, asked, desk, folder, given, load, more_versions, page, quiet, rows  # noqa: F401
 from test_second_look import approve_all
 
-from putright import engine, facts, shared
+from putright import engine, facts, levels
 from putright.decide import QUIET, STILL_RIGHT, TELL
 
 WHOLE = facts.correct
@@ -225,11 +225,13 @@ def test_the_second_of_two_windows_hears_that_it_came_too_late(desk, folder, rea
         text = cards(client)[0]["message"]
         client.post("/api/decline/2", json={}).raise_for_status()
         late = client.post("/api/approve/2", json={})
-        assert late.status_code == 400 and "declined meanwhile" in late.json()["detail"]
+        assert late.status_code == 409 and late.json()["detail"] == "Somebody declined this a moment ago, so nothing goes out. If that was a mistake, undo it first."
         mine = text.replace("The Free plan allows 5", "Good news: the Free plan allows 5", 1)
         assert [client.post("/api/approve/1", json={"message": m}).status_code for m in (mine, mine)] == [200, 200], "the same button pressed twice"
-        late = client.post("/api/approve/1", json={"message": text.replace("The Free plan allows 5", "Sorry, the Free plan allows 5", 1)})
-        assert late.status_code == 400 and "your own words were not used" in late.json()["detail"] and "Good news" in sent(client)[0]["message"]
+        for other in (text.replace("The Free plan allows 5", "Sorry, the Free plan allows 5", 1), None):
+            late = client.post("/api/approve/1", json={"message": other})
+            assert late.status_code == 409 and late.json()["detail"] == "Somebody approved this a moment ago, with other words than those on your screen. The approved words stay."
+        assert "Good news" in sent(client)[0]["message"]
 
 
 def test_a_correction_that_somebody_disputes_is_marked_for_the_next_one_too(desk, folder, real):  # noqa: F811
@@ -240,7 +242,8 @@ def test_a_correction_that_somebody_disputes_is_marked_for_the_next_one_too(desk
         rows(client)
         client.post("/api/objections", json={"number": 1, "note": "That is wrong, I still get 10."}).raise_for_status()
         (card,) = [c for c in report(client, given(10, "cat", open=False))["repairs"] if c["person"] == "cat"]
-        assert card["flags"] == [shared.SAME_DISPUTED] and not card["together"] and "alike" not in card
+        assert card["flags"] == [levels.SAME_DISPUTED] and not card["together"] and "alike" not in card
+        assert client.get(f"/api/answer/{card['answer']}").json()["repairs"][0]["flags"] == card["flags"], "the opened card says so as well"
         assert client.post("/api/approve-quiet").json() == {"approved": 0}
         client.post(f"/api/close/{client.get('/api/desk').json()['questions'][0]['id']}").raise_for_status()
         assert client.post("/api/approve-quiet").json() == {"approved": 1}, "a person has read the objection"

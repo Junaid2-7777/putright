@@ -6,7 +6,7 @@ from __future__ import annotations
 from .fact_gate import ALONE, loose
 from .lab import Lab, LabDown
 from .pages import Pages
-from .snippets import answer_imports
+from .snippets import answer_imports, blocks_to_use, choices, one_is_enough
 from .tie import FINE as STANDS
 from .tie import around
 
@@ -43,7 +43,7 @@ def doubts(text: str, question: str, there: Lab | Pages, roots: tuple[str, ...])
     That something does not exist is on no page, and it is what most open questions are about, so a person may say it without a warning."""
     if roots:
         try:
-            found = there.ready().probe(answer_imports(text, roots))
+            found = one_is_enough(choices(blocks_to_use(text), roots), there.ready().probe(answer_imports(text, roots)))
         except LabDown:
             return ["the test lab is down, so the imports could not be looked up"]
         return [f"{name or module} is not in {module} on {there.version}" if name else f"{module} is not there on {there.version}" for (module, name), verdict in found.items() if verdict == "missing"]

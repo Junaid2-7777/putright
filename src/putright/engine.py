@@ -33,7 +33,7 @@ from .review import review, set_exam
 from .rewrite import apply
 from .runs import before_the_repair
 from .settings import NoKey
-from .snippets import answer_imports, code_blocks, imports
+from .snippets import answer_imports, blocks_to_use, choices, imports, one_is_enough, to_look_up
 from .store import DOWN, HELD_UP, PROGRAM, Store, how_many, now
 from .tie import FINE as STANDS
 from .tie import WRONG, NoReply, reading
@@ -94,8 +94,8 @@ def check_answer(answer: dict, lab: Lab | Pages, known: dict | None = None) -> t
         gone = lab.missing(check["lines"])
         return (BROKEN if gone else FINE), {"gone": [], "lines": gone}
     if answer["check_kind"] == "imports":
-        pairs = [tuple(p) for p in check["imports"]]
-        found = known if known is not None else lab.probe(pairs)
+        pairs, either = [tuple(p) for p in check["imports"]], choices(blocks_to_use(answer["body"]), lab.roots)
+        found = one_is_enough(either, known if known is not None else lab.probe(sorted({*pairs, *to_look_up(either)})))
         gone = [p for p in pairs if found[p] == "missing"]
         if gone:
             return BROKEN, {"gone": gone}
@@ -112,7 +112,7 @@ def check_answer(answer: dict, lab: Lab | Pages, known: dict | None = None) -> t
         if why.unchecked:
             return UNKNOWN, {"error": str(why)[-600:], "gone": []}
         pairs = imports(check["code"], lab.roots)
-        gone = [p for p, v in lab.probe(pairs).items() if v == "missing"]
+        gone = [p for p, v in one_is_enough(choices([check["code"]], lab.roots), lab.probe(pairs)).items() if v == "missing"]
         return BROKEN, {"gone": gone, "error": str(why)[-900:]}
 
 
@@ -124,6 +124,16 @@ def _compared(pairs: list[tuple[str, str]], old: dict, new: dict) -> tuple[str, 
     if any(old[p] == "ok" and new[p] == "missing" for p in pairs):
         return BROKEN, detail
     return (UNKNOWN if any(v == "unknown" for p in pairs for v in (old[p], new[p])) else FINE), detail
+
+
+def _compare_imports(answers: list[dict], before: Lab, after: Lab) -> dict[str, tuple[str, dict]]:
+    """What the imports of many answers say about two releases, looked up in one container for each. An import with a fallback that works is not missed."""
+    pairs = {a["id"]: [tuple(p) for p in json.loads(a["check_data"])["imports"]] for a in answers}
+    either = {a["id"]: choices(blocks_to_use(a["body"]), after.roots) for a in answers}
+    every = sorted({p for mine in pairs.values() for p in mine} | {p for mine in either.values() for p in to_look_up(mine)})
+    old = before.probe(every)
+    new = old if before.version == after.version else after.probe(every)  # on one and the same release, a name that is missing was missing before
+    return {i: _compared(mine, one_is_enough(either[i], old), one_is_enough(either[i], new)) for i, mine in pairs.items()}
 
 
 def hold_calls(answers: list[dict], before: Lab, after: Lab) -> dict[str, Compared]:
@@ -206,9 +216,7 @@ def retest(store: Store, release: Release, watch: Callable[[dict, str], None] | 
     answers = store.rows("select * from answers where status!='unchecked' order by answered, id")  # the others are read after this
     again, settled = _open_again(store, release), set(undecided(store, release).values())
     declined = _declined(store) - again
-    pairs = sorted({tuple(p) for a in answers if a["check_kind"] == "imports" for p in json.loads(a["check_data"])["imports"]})
-    old, new = release.before.probe(pairs), release.after.probe(pairs)
-    by_imports = {a["id"]: _compared([tuple(p) for p in json.loads(a["check_data"])["imports"]], old, new) for a in answers if a["check_kind"] == "imports"}
+    by_imports = _compare_imports([a for a in answers if a["check_kind"] == "imports"], release.before, release.after)
     held = hold_calls([a for a in answers if a["id"] in by_imports and by_imports[a["id"]][0] == FINE], release.before, release.after)
     counts, not_read = {}, 0  # not_read: fine by their imports, with calls that nobody could compare
     for answer in answers:
@@ -259,10 +267,7 @@ def first_check(store: Store, lab: Callable[[str], Lab], releases: dict[str, str
     counts, not_read = {}, 0
     for version in {a["release"] for a in answers}:
         mine = [a for a in answers if a["release"] == version]
-        pairs = sorted({tuple(p) for a in mine for p in json.loads(a["check_data"])["imports"]})
-        then = lab(version).ready().probe(pairs)
-        today = then if version == current else lab(current).ready().probe(pairs)
-        found = {a["id"]: _compared([tuple(p) for p in json.loads(a["check_data"])["imports"]], then, today) for a in mine}  # on one and the same release, a name that is missing was missing before
+        found = _compare_imports(mine, lab(version).ready(), lab(current).ready())
         held = hold_calls([a for a in mine if found[a["id"]][0] == FINE], lab(version), lab(current))
         for answer in mine:
             verdict, detail = found[answer["id"]]
@@ -398,8 +403,16 @@ def look_up_moves(gone: list[tuple[str, str]], release: Release, known: dict | N
 
 def _whole_code(answer: dict, check: dict) -> tuple[str, int]:
     """(the code of an answer that is complete Python, how many pieces are not)"""
-    blocks = [check["code"]] if answer["check_kind"] == "proof" else code_blocks(answer["body"])
+    blocks = [check["code"]] if answer["check_kind"] == "proof" else blocks_to_use(answer["body"])
     return "\n\n".join(b for b in blocks if _parses(b)), sum(not _parses(b) for b in blocks)
+
+
+def _still_missing(code: str, after: Lab, moves: list[Move], worked: set[tuple[str, str]]) -> list[tuple[str, str]]:
+    """The imports of rewritten code that the release does not have. Each new home was tried when it was found, and worked holds what was looked up for this answer, so mostly nothing is left to ask."""
+    every = imports(code, after.family or after.root)  # what the letter says exists
+    left = [p for p in every if p not in worked | {m.new for m in moves}]
+    found = dict.fromkeys(every, "ok") | (after.probe(left) if left else {})
+    return [p for p, verdict in one_is_enough(choices([code], after.roots), found).items() if verdict == "missing"]
 
 
 def compare_ahead(answers: list[dict], gone: dict[str, list], known: dict, release: Release) -> None:
@@ -509,6 +522,10 @@ async def _mend_code(store: Store, answer: dict, detail: dict, release: Release,
         try:
             compared = None
             if answer["check_kind"] != "proof":
+                if missing := await asyncio.to_thread(_still_missing, code, after, found, {tuple(p) for p in check["imports"]} - set(gone)):
+                    names = ", ".join(f"{name} in {module}" if name else module for module, name in missing[:3])
+                    detail = detail | {"error": f"With the other imports moved, {version} still has no {names}"}
+                    raise Rejected(f"{version} has no {names}")
                 compared = await asyncio.to_thread(compare, source, code, release.before, after)
                 proven |= {"calls": compared.fit, "calls_not_checked": list(compared.unread)[:12]}
                 if compared.fails:  # also a call that the release before refused: nobody is sent code that is known to fail
@@ -760,7 +777,7 @@ def remembered(store: Store, question: str, version: str, most: int = 2) -> list
     found = []
     for score, row in alike_questions(question, rows):
         ran = row["check_kind"] == "proof"
-        if code := json.loads(row["check_data"])["code"] if ran else "\n\n".join(code_blocks(row["body"])):  # one that ran counts for more than one whose imports were checked
+        if code := json.loads(row["check_data"])["code"] if ran else "\n\n".join(blocks_to_use(row["body"])):  # one that ran counts for more than one whose imports were checked
             found.append((score * (1.5 if ran else 1), row["id"], f"{'Asked before' if row['source'] == 'history' else 'A corrected answer'} ({'this ran' if ran else 'its imports were checked, it was not run'})", bare(code)))
     once: dict[str, dict] = {}
     for _, i, about, code in sorted(found, reverse=True):  # the same answer to somebody else teaches nothing more

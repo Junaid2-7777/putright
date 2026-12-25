@@ -1,5 +1,7 @@
 """Whoever asks to be forgotten leaves every trace file on this computer, whatever a line of it looks like."""
 import json
+import threading
+from pathlib import Path
 
 import pytest
 from opentelemetry.sdk.trace import TracerProvider
@@ -42,3 +44,21 @@ def test_every_line_of_the_file_is_one_step_whatever_a_customer_wrote(tmp_path):
         span.set_attributes({"session.id": "b", "input.value": asked})
     text = file.read_text(encoding="utf-8")
     assert len(text.splitlines()) == 1 and json.loads(text)["attributes"]["input.value"] == asked and len(story.load(file)) == 1
+
+
+def test_a_step_that_is_written_meanwhile_is_not_lost(tmp_path, monkeypatch):
+    """The agent works for b while a is forgotten in the same program. Its step comes after the file was read, and before it is written anew."""
+    file, provider, write = tmp_path / "traces.jsonl", TracerProvider(), Path.write_text
+    file.write_text(step("1", "a") + step("2", "b"), encoding="utf-8", newline="\n")
+    provider.add_span_processor(SimpleSpanProcessor(tracing.FileExporter(file)))
+    writer = threading.Thread(target=lambda: provider.get_tracer("test").start_span("made for b meanwhile").end())
+
+    def later(*args, **more):
+        writer.start()
+        writer.join(0.5)
+        return write(*args, **more)
+
+    monkeypatch.setattr(Path, "write_text", later)
+    assert forget.forget_runs(file, ["a"]) == 1
+    writer.join(5)
+    assert "made for b meanwhile" in file.read_text(encoding="utf-8")

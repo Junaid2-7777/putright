@@ -4,12 +4,13 @@ from __future__ import annotations
 import asyncio
 import json
 import time
+from collections.abc import Awaitable
 from datetime import date
 
 import httpx
 from pydantic_ai.exceptions import ModelAPIError, ModelConnectionError
 
-from .engine import in_words, remembered, remembered_lines
+from .engine import FROM_PAGES, TooLong, in_time, in_words, remembered, remembered_lines, silent
 from .evals import material
 from .facts import CannotSay, cut_short, state, told
 from .lab import LabDown
@@ -23,6 +24,7 @@ from .store import how_many, now
 from .tracing import span
 
 UNREACHABLE = (ModelAPIError, NoKey, httpx.HTTPError, OSError)  # the provider failed, which says nothing about the question
+WITH_CODE = 1800.0  # the most seconds for an answer with code. Somebody is waiting, so it is less than a repair may take. FROM_PAGES is the same for both
 START_HERE = "A person approved a corrected answer to a question like this one. It stands on {}. Read there first, and use it only if it settles this question too."
 WITH_A_PERSON = "Your question is now with a person at the desk. If they answer it, you will read that on this page."
 CLOSED = "A person at the desk has read your question and left it without an answer."
@@ -69,8 +71,17 @@ def answered(here: Shared, job: dict) -> None:
     here.jobs.pop(job["id"], None)
 
 
+async def before_long(work: Awaitable, seconds: float):
+    """What the work gives. If the models do not come to an end in time, the question goes to a person, and the next visitor gets this place."""
+    if (found := await in_time(work, seconds)) is None:
+        raise TooLong(silent(seconds)["reason"])
+    return found
+
+
 def broke_down(error: Exception) -> tuple[str, str]:
     """Why, and what the operator reads about it."""
+    if isinstance(error, TooLong):
+        return "no model", str(error)
     if isinstance(error, UNREACHABLE):  # its own text is left out, because a provider may repeat a part of the key
         code = getattr(error, "status_code", None)
         return "no model", f"The AI model could not be reached: {type(error).__name__}{f', status {code}' if code else ''}"
@@ -86,7 +97,7 @@ async def run_question(here: Shared, job: dict) -> None:
         try:
             known = remembered(store, job["question"], version)
             with span("answer one question", "AGENT", job["question"], session=job["id"]) as s:
-                out = await answer(job["question"], await asyncio.to_thread(lab(version).ready), watch=job["steps"].append, known=known, released=here.releases[version])
+                out = await before_long(answer(job["question"], await asyncio.to_thread(lab(version).ready), watch=job["steps"].append, known=known, released=here.releases[version]), WITH_CODE)
                 s.output("proven" if out.proof else out.result.reason)
         except Exception as error:
             why, reason = broke_down(error)
@@ -116,7 +127,7 @@ async def run_page_question(here: Shared, job: dict) -> None:
             pages = lab(version).ready()
             known, given = remembered_lines(store, job["question"], pages), closest(store, job["question"])
             with span("answer one question", "AGENT", job["question"], session=job["id"]) as s:
-                said = await state(job["question"], pages, job["steps"].append, lessons=(*for_the_agent(given), *(START_HERE.format(" and ".join(f"[{i}]" for i in k["because"])) for k in known)))
+                said = await before_long(state(job["question"], pages, job["steps"].append, lessons=(*for_the_agent(given), *(START_HERE.format(" and ".join(f"[{i}]" for i in k["because"])) for k in known))), FROM_PAGES)
                 s.output(said.result.model_dump())
                 if not isinstance(said.result, CannotSay):
                     s.fields(question=job["question"], answer=said.result.answer, proof="\n".join(line["text"] for line in said.lines),

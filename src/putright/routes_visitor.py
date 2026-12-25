@@ -27,6 +27,10 @@ class Objection(BaseModel):
     note: Typed = Field(min_length=3, max_length=1000)
 
 
+class Failed(Report):
+    note: Typed = Field(min_length=3, max_length=1000)  # not asked of Report itself, which also reads back what an older ledger holds
+
+
 class Ask(BaseModel):
     question: Typed = Field(min_length=8, max_length=2000)
 
@@ -94,7 +98,7 @@ def routes(here: Shared) -> APIRouter:
         return {"ok": True}
 
     @api.post("/api/failed/{answer_id}", dependencies=[Depends(here.live_run)])
-    async def failed(request: Request, answer_id: str, body: Report, who: str = Depends(here.person)) -> dict:
+    async def failed(request: Request, answer_id: str, body: Failed, who: str = Depends(here.person)) -> dict:
         row, order = store.one("select * from answers where id=? and person=? and source='live'", answer_id, who), list(here.releases)
         if about.pages:
             body.version = store.get("release")

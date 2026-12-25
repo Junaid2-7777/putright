@@ -11,7 +11,7 @@ from test_lessons import advised  # noqa: F401
 from test_objections import letters, told  # noqa: F401
 from test_questions import ask, nobody_knows  # noqa: F401
 
-from putright import engine, facts
+from putright import engine, facts, routes_desk
 from putright.decide import QUIET, TELL, decide
 from putright.forget import forget
 from putright.libraries import LIBRARIES, from_pages
@@ -193,11 +193,27 @@ def test_an_own_answer_before_the_repair_is_for_all_who_got_the_same(desk, monke
         assert quiet(client)["pending"] == [] and {r["person"] for r in rows(client)} == {"ann", "bob", "cat"}
 
 
-def test_declining_what_is_decided_already_counts_nobody(desk):  # noqa: F811
+def test_declining_what_is_decided_already_says_who_decided_it_and_when(desk):  # noqa: F811
     with desk(on="2026.6.1") as client:
         card = two(client)
-        approve_all(client)
-        assert client.post(f"/api/decline/{card['id']}").json()["answers"] == 0
+        client.post(f"/api/approve/{card['id']}", json={"by": "Kim"}).raise_for_status()
+        late = client.post(f"/api/decline/{card['id']}", json={"reason": "Too long.", "by": "Sam"})
+        assert late.status_code == 409 and late.json()["detail"].startswith("Kim approved this a moment ago, so it was not declined.")
+        assert (late.json()["decided"], late.json()["by"]) == ("approved", "Kim") and late.json()["at"]
+        assert {r["approval"] for r in client.store.rows("select approval from repairs")} == {"approved"} and client.get("/api/lessons").json() == []
+        client.post(f"/api/undo/{card['id']}").raise_for_status()
+        assert client.post(f"/api/decline/{card['id']}").json()["answers"] == 2
+        assert client.post(f"/api/decline/{card['id']}").json() == {"ok": True, "answers": 0}, "the same button pressed twice"
+        late = client.post(f"/api/decline/{card['id']}", json={"reason": "Too long."})
+        assert late.status_code == 409 and late.json()["detail"] == "Somebody declined this a moment ago, and your reason was not kept."
+
+
+def test_how_long_ago_somebody_decided():
+    from datetime import UTC, datetime, timedelta
+
+    then = lambda **ago: routes_desk.ago((datetime.now(UTC) - timedelta(**ago)).isoformat(timespec="seconds"))  # noqa: E731
+    assert [then(seconds=5), then(minutes=1), then(minutes=59), then(hours=1), then(hours=23)] == ["a moment ago", "1 minute ago", "59 minutes ago", "1 hour ago", "23 hours ago"]
+    assert routes_desk.ago("2026-01-06T10:00:00+00:00") == "on 6 January 2026"
 
 
 # Who may read what, and what an address may hold

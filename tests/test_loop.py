@@ -1,5 +1,6 @@
 """The loop with a fake lab: no Docker, no network, no model."""
 import asyncio
+import json
 import re
 from dataclasses import replace
 from datetime import date
@@ -14,6 +15,7 @@ from putright.moves import RELEASE, Move
 from putright.proof import Proof
 from putright.repair import STOPPED, CannotRepair, Outcome, Repaired
 from putright.review import Point, Review
+from putright.snippets import answer_imports, imports
 from putright.store import Store
 
 
@@ -280,3 +282,144 @@ def test_repairs_that_need_no_ai_come_before_the_others():
     broken = [{"id": i, "source": s} for i, s in (("a call", "file"), ("lost", "file"), ("moved", "file"), ("visitor", "live"))]
     gone = {"a call": [], "lost": [("x", "Gone")], "moved": [("x", "Moved")], "visitor": [("x", "Gone")]}
     assert [b["id"] for b in work.in_turn(broken, gone, {("x", "Moved"): ["y"], ("x", "Gone"): []})] == ["visitor", "moved", "a call", "lost"]
+
+
+# An import with a fallback: one of the two is enough
+
+
+GUARD = "try:\n    from lib.core import Old\nexcept ImportError:\n    from lib.classic import Old\n"
+CLASSIC = ("lib.classic", "Old")
+
+
+def guarded(store, code, **more):
+    """An answer with this code, and nothing else on the ledger."""
+    for table in ("repairs", "results", "answers"):
+        store.write(f"delete from {table}")
+    about = {"source": "live", "person": "ann", "question": "q", "body": f"```python\n{code}\n```", "answered": "2025-07-20", "release": "1", "check_kind": "imports", "check": {"imports": imports(code, "lib")}, "thread_open": True} | more
+    store.add_answer(id="ann", **about)
+    return store.one("select * from answers")
+
+
+@pytest.mark.parametrize(("code", "missing", "verdict"), [
+    (GUARD + "x = Old()", [OLD], "fine"),
+    (GUARD + "x = Old()", [OLD, CLASSIC], "broken"),
+    (GUARD + "from lib.core import Old as Same\nx = Old()", [OLD], "broken"),
+    (GUARD.replace("from lib.classic import Old", "Old = None") + "x = Old", [OLD], "broken"),
+    (GUARD.replace("from lib.classic import Old", "raise SystemExit('Install lib.')") + "x = Old()", [OLD], "broken"),
+    (GUARD.replace("ImportError", "ValueError") + "x = Old()", [OLD], "broken"),
+    (GUARD.replace("lib.classic", "another.package") + "x = Old()", [OLD], "unknown"),
+    ("try:\n    go()\nexcept Exception:\n    from lib.core import Old\n    Old()", [OLD], "broken"),
+    (GUARD.replace("    from", "    from typing import List\n    from") + "x = Old()", [CLASSIC], "fine"),
+    ("def f():\n    try:\n        from lib.core import Old\n    except (ImportError, OSError):\n        try:\n            from lib.b import Old\n        except ModuleNotFoundError:\n            from lib.classic import Old\n    return Old()", [OLD, ("lib.b", "Old")], "fine"),
+], ids=["the fallback works", "both are gone", "another line needs it", "no fallback", "it gives up", "another error", "nobody looked there", "the try is about something else", "with a part of Python", "a fallback of a fallback"])  # fmt: skip
+def test_of_an_import_and_its_fallback_one_is_enough(world, code, missing, verdict):
+    store, release = world
+    release = replace(release, before=FakeLab("1"), after=FakeLab("2", missing))
+    answer = guarded(store, code)
+    assert engine.check_answer(answer, release.after)[0] == verdict
+    assert engine.retest(store, release) == {verdict: 1}
+
+
+def test_a_fallback_that_the_old_release_did_not_have_yet_is_no_break(world):
+    """The ledger of the public answers names only the imports from the main package."""
+    store, release = world
+    guarded(store, GUARD + "x = Old()", check={"imports": [OLD]})
+    release = replace(release, before=FakeLab("1", [CLASSIC]), after=FakeLab("2", [OLD]))
+    assert engine.retest(store, release) == {"fine": 1}
+
+
+def test_a_fallback_that_works_is_not_rewritten_with_the_other_imports(world, monkeypatch):
+    store, release = world
+    other = ("lib.core", "Other")
+    monkeypatch.setattr(engine, "find_move", lambda old, *_: Move(old, ("lib.new", old[1]), RELEASE))
+    guarded(store, GUARD + "from lib.core import Other\nx = Other(Old())")
+    release = replace(release, after=FakeLab("2", [OLD, other]))
+    assert engine.retest(store, release) == {"broken": 1}
+    detail = json.loads(store.one("select detail from results")["detail"])
+    row = asyncio.run(engine.mend(store, store.one("select * from answers"), detail, release, use_agent=False))
+    assert row["status"] == "repaired" and row["code"] == GUARD + "from lib.new import Other\nx = Other(Old())"
+
+
+def test_a_proven_answer_with_a_fallback_is_no_break_either(world):
+    store, _ = world
+    answer = guarded(store, "", check_kind="proof", check={"code": GUARD + "x = Old()", "setup": "", "check": "assert x"})
+    assert engine.check_answer(answer, FakeLab("2", [OLD]))[0] == "fine"
+    verdict, detail = engine.check_answer(answer, FakeLab("2", [OLD], works=False))
+    assert verdict == "broken" and detail["gone"] == [], "what fails is something else"
+
+
+def test_the_desk_does_not_warn_of_an_import_with_a_fallback():
+    from putright.by_person import doubts
+
+    lab = FakeLab("2", [OLD])
+    lab.ready = lambda: lab
+    assert doubts(f"```python\n{GUARD}```", "q", lab, ("lib",)) == []
+    assert doubts("```python\nfrom lib.core import Old\n```", "q", lab, ("lib",)) == ["Old is not in lib.core on 2"]
+
+
+# The rewritten code is held against the release once more
+
+
+def test_code_that_still_imports_what_is_gone_is_no_repair(world, monkeypatch):
+    """Two imports on one line, and only one of them was moved. The letter said that the imports exist."""
+    store, release = world
+    release = replace(release, after=FakeLab("2", [OLD, ("lib.core", "Other")]))
+    monkeypatch.setattr(engine, "look_ahead", lambda *_: None)
+    half = lambda code, moves: code.replace("from lib.core import Old", "from lib.new import Old")  # noqa: E731
+    monkeypatch.setattr(engine, "find_move", lambda old, *_: Move(old, ("lib.new", old[1]), RELEASE))
+    for apply, status in ((half, "needs a person"), (engine.apply, "repaired")):
+        monkeypatch.setattr(engine, "apply", apply)
+        answer = guarded(store, "from lib.core import Old; from lib.core import Other\nx = Other(Old())")
+        row = asyncio.run(engine.mend(store, answer, {"gone": [OLD, ("lib.core", "Other")]}, release, use_agent=False))
+        assert row["status"] == status and ("2 has no Other in lib.core" in row["steps"][0]["about"]) == (status != "repaired")
+
+
+def test_an_import_that_nobody_had_looked_up_is_looked_up_before_the_letter(world):
+    """The ledger of the public answers names only the imports from the main package, and the code may hold others of the family."""
+    store, release = world
+    code, asked = "from lib.core import Old\nfrom lib.kin import Gone\nx = Gone(Old())", []
+
+    class Asked(FakeLab):
+        family = ("lib",)
+
+        def probe(self, pairs):
+            asked.append(list(pairs))
+            return super().probe(pairs)
+
+    for missing, status in (([OLD, ("lib.kin", "Gone")], "needs a person"), ([OLD], "repaired")):
+        answer = guarded(store, code, check={"imports": [OLD]})
+        row = asyncio.run(engine.mend(store, answer, {"gone": [OLD]}, replace(release, after=Asked("2", missing)), use_agent=False))
+        assert row["status"] == status
+    assert asked == [[("lib.kin", "Gone")]] * 2, "what is known already costs no container"
+
+
+# An answer that shows the old way beside the new one
+
+BEFORE, AFTER = "from lib.core import Old\nmade = Old('x')", "from lib.core import New\nmade = New('x')\nprint(made)"
+
+
+def shown(first, old, then, new, rest=""):
+    return f"This changed.\n\n{first}\n```python\n{old}\n```\n\nIt is shorter now.\n\n{then}\n```python\n{new}\n```\n{rest}"
+
+
+@pytest.mark.parametrize(("first", "then"), [("Before:", "After:"), ("**Old way**", "**New way**"), ("### Before", "### After"), ("Replace this:", "With this:"), ("Instead of", "Use:")])
+def test_code_that_is_shown_as_the_old_way_is_not_what_the_answer_stands_on(world, first, then):
+    store, release = world
+    text = shown(first, BEFORE, then, AFTER)
+    assert answer_imports(text, "lib") == [("lib.core", "New")]
+    answer = guarded(store, "", body=text, check={"imports": answer_imports(text, "lib")})
+    assert engine.retest(store, release) == {"fine": 1} and engine._whole_code(answer, {}) == (f"{AFTER}\n", 0)
+
+
+@pytest.mark.parametrize("text", [
+    shown("Before you start, load it:", BEFORE, "After that:", AFTER),
+    shown("Before:", BEFORE, "Then:", AFTER),
+    shown("Before:", BEFORE, "After:", "print(made)"),
+    shown("Before:", BEFORE, "After:", "from lib.core import New\nmade = New(made)"),
+    shown("Before:", "from lib.core import Old, Model\nmodel = Model()\nmade = Old(model)", "After:", "from lib.core import New\nmade = New(model)"),
+    shown("Before:", BEFORE, "After:", AFTER, "\nAnd then:\n```python\nother = Old('y')\n```"),
+    shown("Before:", "from lib.core import Old\n@Old\ndef first(): ...", "After:", "from lib.core import New\n@New\ndef last(): ..."),
+    shown("Before:", BEFORE, "After:", "from lib.core import New\nmade = New(...") ,
+], ids=["a sentence", "no second mark", "it brings nothing", "it goes on with the first", "it needs a part of the first", "a third needs the first", "two hooks", "broken off"])  # fmt: skip
+def test_in_doubt_every_block_of_an_answer_counts(text):
+    assert ("lib.core", "Old") in answer_imports(text, "lib")
