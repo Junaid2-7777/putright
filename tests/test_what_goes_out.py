@@ -72,6 +72,24 @@ def test_a_letter_that_was_read_still_holds_when_the_page_comes_back_to_it():
     assert not replaces(about_b, {"parts": [part("A, as corrected.")]}, had=False), "it was about another part of the answer, and that still holds"
 
 
+def test_whoever_was_told_something_else_gets_a_letter_of_their_own(desk, folder, real):  # noqa: F811
+    """Ann was told 10 and Bob 5, each right on its day. The operator wrote the same answer for both, and told nobody. Then the page changes again."""
+    more_versions(folder, *((f"2026-{month}-01", page(n) + SEATS.replace("size 30 pays for 30", f"size 30 pays for {seats}")) for month, n, seats in (("09", 4, 30), ("10", 4, 25), ("11", 3, 25))),
+                  ("2026-01-05", page(10) + SEATS), ("2026-06-01", page(5) + SEATS))  # fmt: skip
+    with desk() as client:
+        load(client, "2026.6.1")
+        two = [given(10, "ann", open=False), given(5, "bob", "2026-07-01", open=False)]
+        report(client, *two)
+        load(client, "2026.9.1")
+        for a in client.store.rows("select id from answers"):
+            client.post(f"/api/write/{a['id']}", json={"text": "The Free plan allows 4 exports per day.", "anyway": True}).raise_for_status()
+        load(client, "2026.10.1")
+        report(client, *(t | {"open": True} for t in two))
+        assert [c["people"] for c in load(client, "2026.11.1")["repairs"] if c["approval"] == "waiting"] == [1, 1]
+        approve_all(client)
+        assert {r["person"]: r["message"].split('"')[1] for r in sent(client)} == {"ann": "The Free plan allows 10 exports per day.", "bob": "The Free plan allows 5 exports per day."}
+
+
 def test_a_letter_never_speaks_of_a_correction_that_was_not_sent(desk, folder, real):  # noqa: F811
     """The bot collects the 5, and asks before it sends. By then the page says 4, and the next letter is written already."""
     more_versions(folder, ("2026-09-01", page(4)))
