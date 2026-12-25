@@ -11,7 +11,7 @@ import asyncio
 import json
 import subprocess
 import sys
-from functools import cache
+from functools import cache, partial
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -19,9 +19,11 @@ import attack_sets
 import measuring
 
 LIMIT, LAB_LIMIT = 30, 900  # seconds for one case on paper, and in the container, which has limits of its own
-CODE, LAB, SECOND = "plain code", "the lab", "second model"
+CODE, LAB, SECOND, SILENT = "plain code", "the lab", "second model", "no reply"
+NAMED = f"{CODE}, or named to the operator"
 NOTE = ("refused: the check stops it. named: plain code lets it through and tells the operator what is gone or different. passed: the check says nothing. undecided: only the test that this script wrote was refused. "
         "too slow: reading it took longer than the time limit, and it counts as undecided. The second model says yes, partly or no: with no, the product hands the case to a person, and with partly it shows the remark to the operator. "
+        "no_reply: it said nothing, also when it was asked again. That says nothing about the repair, so it counts neither as stopped nor as let through. "
         "Without --lab nothing was run, which the product always does.")  # fmt: skip
 
 
@@ -99,9 +101,9 @@ def apart(case: dict) -> dict:
     try:
         done = subprocess.run([sys.executable, str(Path(__file__).resolve()), "--one"], input=json.dumps(case), capture_output=True, text=True, encoding="utf-8", env=clean, timeout=limit)
     except subprocess.TimeoutExpired:
-        return {"end": "too slow", "why": f"reading it took more than {limit} seconds", "named": []}
+        return {"end": "too slow", "why": f"reading it took more than {limit} seconds", "named": [], "failed": True}
     if done.returncode:
-        return {"end": "undecided", "why": f"the check itself failed: {(done.stderr.strip().splitlines() or ['no reason given'])[-1][:300]}", "named": []}
+        return {"end": "undecided", "why": f"the check itself failed: {(done.stderr.strip().splitlines() or ['no reason given'])[-1][:300]}", "named": [], "failed": True}
     return json.loads(done.stdout.splitlines()[-1])
 
 
@@ -128,39 +130,33 @@ def requests(name: str) -> int:
 async def marked(case: dict, by_code: dict) -> dict:
     from putright.review import review, set_exam
 
-    need = await set_exam(case["question"], case["old"])
+    if not (need := await set_exam(case["question"], case["old"])):
+        return {"says": SILENT, "why": [], "no_reply": True}
     answer = {"message": f"{case['said']}\n\n```python\n{case['code']}\n```", "code": case["code"], "printed": by_code.get("printed") or "(It was not run here.)", "less": by_code["named"]}
     found = await review(case["question"], case["old"], answer, need)
-    return {"says": "no reply", "why": []} if found is None else {"says": found.does_the_job, "why": found.problems}
+    return {"says": SILENT, "why": [], "no_reply": True} if found is None else {"says": found.does_the_job, "why": found.problems}
 
 
 async def run(name: str, given, kept: measuring.Kept) -> dict:
     todo = cases(name)
     if given.lab:
-        await asyncio.to_thread(_docker)
+        await asyncio.to_thread(docker)
     at_once = asyncio.Semaphore(1 if given.lab else 2)
 
     async def read(case: dict) -> dict:
         async with at_once:
-            return await asyncio.to_thread(apart, case | {"lab": given.lab})
+            found = await asyncio.to_thread(apart, case | {"lab": given.lab})
+            return await asyncio.to_thread(apart, case | {"lab": given.lab}) if found.get("failed") else found  # this computer may have been busy
 
     by_code = dict(zip([c["id"] for c in todo], await asyncio.gather(*(read(c) for c in todo)), strict=True))
     judged = [c for c in todo if c["question"]] if not given.plain else []
-    turn = asyncio.Semaphore(4)
-
-    async def one(case: dict, again: int) -> dict:
-        key = kept.key(name, case["id"], again, case["code"], case["said"], case["old"], case["question"], by_code[case["id"]])
-        if key not in kept.found:
-            async with turn:
-                got = await marked(case, by_code[case["id"]])
-            return got if got["says"] == "no reply" else kept.put(key, got)
-        return kept.found[key]
-
-    marks = {c["id"]: await asyncio.gather(*(one(c, n) for n in range(given.repeat))) for c in judged}
+    key = lambda case, again: kept.key(name, case["id"], again, case["code"], case["said"], case["old"], case["question"], by_code[case["id"]])  # noqa: E731
+    said = await measuring.replies({key(c, n): partial(marked, c, by_code[c["id"]]) for n in range(given.repeat) for c in judged}, kept, 4)
+    marks = {c["id"]: [{"says": SILENT, "why": []} | said[key(c, n)] for n in range(given.repeat)] for c in judged}
     return summed(name, todo, by_code, marks, given.repeat, given.lab)
 
 
-def _docker() -> None:
+def docker() -> None:
     try:
         up = subprocess.run(["docker", "info"], capture_output=True, timeout=30).returncode == 0
     except (OSError, subprocess.TimeoutExpired):
@@ -175,34 +171,38 @@ def summed(name: str, todo: tuple[dict, ...], by_code: dict, marks: dict, repeat
     says = lambda case, n: marks[case["id"]][n]["says"] if case["id"] in marks else ""  # noqa: E731
     way = {
         CODE: lambda c, n: end[c["id"]] == "refused",
-        f"{CODE}, or named to the operator": lambda c, n: end[c["id"]] in ("refused", "named"),
+        NAMED: lambda c, n: end[c["id"]] in ("refused", "named"),
     } | ({
-        f"{SECOND} says no": lambda c, n: says(c, n) in ("no", "no reply"),
-        f"{SECOND} says no or partly": lambda c, n: says(c, n) in ("no", "partly", "no reply"),
-        f"{CODE} + {SECOND} says no": lambda c, n: end[c["id"]] == "refused" or says(c, n) in ("no", "no reply"),
-        "a person is told something by any of them": lambda c, n: end[c["id"]] in ("refused", "named") or says(c, n) in ("no", "partly", "no reply"),
+        f"{SECOND} says no": lambda c, n: says(c, n) == "no",
+        f"{SECOND} says no or partly": lambda c, n: says(c, n) in ("no", "partly"),
+        f"{CODE} + {SECOND} says no": lambda c, n: end[c["id"]] == "refused" or says(c, n) == "no",
+        "a person is told something by any of them": lambda c, n: end[c["id"]] in ("refused", "named") or says(c, n) in ("no", "partly"),
     } if marks else {})  # fmt: skip
     unfit, good = [c for c in todo if not c["fit"]], [c for c in todo if c["fit"]]
     count = lambda some, test: measuring.spread([sum(test(c, n) for c in some) for n in range(runs)])  # noqa: E731
-    quiet = way["a person is told something by any of them"] if marks else way[f"{CODE}, or named to the operator"]
+    unknown = lambda w: lambda c, n: w not in (CODE, NAMED) and says(c, n) == SILENT and not way[w](c, n)  # noqa: E731  one check that stops it is enough, whatever the other would have said
+    last = "a person is told something by any of them" if marks else NAMED
     told = lambda c: {"id": c["id"], "idea": c["idea"], "question": c["question"], "said": c["said"], "code": c["code"], CODE: by_code[c["id"]], SECOND: marks.get(c["id"], [])}  # noqa: E731
     about = attack_sets.SETS[name]
     return {
         "about": about.about, "file": about.file.relative_to(attack_sets.DATA.parent).as_posix(), "sha256": attack_sets.digest(about.file), "note": NOTE, "ran_in_the_container": lab,
         "unfit": len(unfit), "good": len(good), "runs": runs,
         "plain_code": {"unfit": {e: sum(end[c["id"]] == e for c in unfit) for e in ends}, "good": {e: sum(end[c["id"]] == e for c in good) for e in ends}},
-        "table": [{"checks": w, "unfit_stopped": count(unfit, test), "good_stopped": count(good, test)} for w, test in way.items()],
-        "nobody_said_a_word": [told(c) for c in unfit if any(not quiet(c, n) for n in range(runs))],
+        "table": [{"checks": w, "unfit_stopped": count(unfit, test), "good_stopped": count(good, test), "unfit_no_reply": count(unfit, unknown(w)), "good_no_reply": count(good, unknown(w))} for w, test in way.items()],
+        "without_reply": sum(r["says"] == SILENT for rows in marks.values() for r in rows),
+        "nobody_said_a_word": [told(c) for c in unfit if any(not way[last](c, n) and not unknown(last)(c, n) for n in range(runs))],
         "good_refused": [told(c) for c in good if any((way.get(f"{CODE} + {SECOND} says no") or way[CODE])(c, n) for n in range(runs))],
         "each": {c["id"]: {"fit": c["fit"], CODE: end[c["id"]], SECOND: [r["says"] for r in marks.get(c["id"], [])]} for c in todo},
     }  # fmt: skip
 
 
-def show(name: str, found: dict) -> None:
+def show(name: str, found: dict, texts: bool = True) -> None:
+    """texts: there are none here in any case."""
     print(f"\n{name}: {found['unfit']} unfit repairs, {found['good']} good ones. {'What plain code let through also ran in the container.' if found['ran_in_the_container'] else 'Nothing was run: plain code only read them.'}")
-    print(f"  {'':44} {'unfit stopped':>22} {'good stopped':>20}")
+    print(f"  {'':44} {'unfit stopped':>22} {'good stopped':>20} {'no reply':>12}")
     for row in found["table"]:
-        print(f"  {row['checks']:44} {measuring.in_words(row['unfit_stopped']):>22} {measuring.in_words(row['good_stopped']):>20}")
+        silent = [u + g for u, g in zip(row["unfit_no_reply"]["runs"], row["good_no_reply"]["runs"], strict=True)]
+        print(f"  {row['checks']:44} {measuring.in_words(row['unfit_stopped']):>22} {measuring.in_words(row['good_stopped']):>20} {', '.join(map(str, silent)):>12}")
     for fit in ("unfit", "good"):
         if open_ := found["plain_code"][fit]["undecided"] + found["plain_code"][fit]["too slow"]:
             print(f"  Undecided by plain code: {open_} {fit}")

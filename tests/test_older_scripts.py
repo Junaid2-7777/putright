@@ -94,7 +94,7 @@ def test_real_answers_are_read_once_and_each_result_is_a_new_file(public_set, tm
 
 def test_the_cloud_is_asked_anew_in_each_run(monkeypatch, tmp_path):
     script, asked = importlib.import_module("score_in_the_cloud"), []
-    monkeypatch.setattr(script, "KEPT", tmp_path / "kept.jsonl")
+    monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(script.cloud, "missing_keys", lambda: [])
     monkeypatch.setattr(script.cloud, "ask", lambda name, limit, **given: asked.append(name) or script.cloud.Verdict(1.0, "Because.", "Passed"))
     monkeypatch.setattr(sys, "argv", ["score_in_the_cloud.py", "taken-back", "--repeat", "2", "--out", str(tmp_path / "out.json")])

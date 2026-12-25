@@ -1,4 +1,5 @@
 """What the measuring scripts share: no key, no start. No result is written over an older one. A rehearsal is never taken for a measurement."""
+import asyncio
 import json
 import os
 import sys
@@ -64,6 +65,48 @@ def test_how_far_several_runs_agree():
     assert found["differ"] == {"b": ["taken back", "corrected", "corrected"]}
 
 
+@pytest.fixture
+def no_pauses(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(measuring, "PAUSES", (0, 0, 0))
+
+
+def test_a_case_without_a_reply_is_asked_again_and_never_kept(no_pauses):
+    asked = []
+
+    def job(name, silent):
+        async def ask():
+            asked.append(name)
+            return {"no_reply": True, "why": "down"} if asked.count(name) <= silent else {"said": name}
+
+        return ask
+
+    kept = measuring.Kept("t")
+    found = asyncio.run(measuring.replies({"a": job("a", 0), "b": job("b", 2), "c": job("c", 99)}, kept, 2))
+    assert found == {"a": {"said": "a"}, "b": {"said": "b"}, "c": {"no_reply": True, "why": "down"}}
+    assert asked.count("a") == 1 and asked.count("b") == 3 and set(measuring.Kept("t").found) == {"a", "b"}
+
+
+def test_a_provider_that_is_down_is_not_asked_for_every_case(no_pauses):
+    """Each of them takes eight requests, so a set of 300 cases would knock for two hours."""
+    asked = []
+
+    async def ask(n):
+        asked.append(n)
+        return {"no_reply": True}
+
+    found = asyncio.run(measuring.replies({str(n): lambda n=n: ask(n) for n in range(100)}, measuring.Kept("t"), 1))
+    assert len(found) == 100 and all(r["no_reply"] for r in found.values())
+    assert len(asked) == 4 * measuring.IN_A_ROW == len(set(asked))  # and each round begins with those that were not asked yet
+
+
+def test_a_result_that_grows_is_replaced_as_a_whole(tmp_path):
+    file = tmp_path / "evidence" / "x.json"
+    measuring.save(file, {"sets": 1})
+    measuring.save(file, {"sets": 2}, grown=True)
+    assert json.loads(file.read_text(encoding="utf-8")) == {"sets": 2} and [f.name for f in file.parent.iterdir()] == ["x.json"]
+
+
 def test_traces_of_a_measurement_reach_no_dashboard_and_the_keys_stay_set(monkeypatch, tmp_path):
     from putright import tracing
 
@@ -97,3 +140,40 @@ print(type(said.result).__name__, said.tokens > 0, said.why)
     done = subprocess.run([sys.executable, "-c", program], capture_output=True, text=True, cwd=ROOT, timeout=120, env=os.environ | {"PUTRIGHT_BASE_URL": "http://127.0.0.1:9/v1"})
     assert done.returncode == 0, done.stderr[-800:]
     assert done.stdout.split()[1] == "True"
+
+
+def test_a_rehearsal_cannot_reach_the_cloud_although_the_keys_are_set(tmp_path):
+    """evals.py takes ask() by name, so it kept the real one. The address here counts who comes."""
+    import subprocess
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    came = []
+
+    class Door(BaseHTTPRequestHandler):
+        def do_POST(self):
+            came.append(self.path)
+            self.send_response(503)
+            self.end_headers()
+
+        def log_message(self, *_):
+            pass
+
+    door = HTTPServer(("127.0.0.1", 0), Door)
+    threading.Thread(target=door.serve_forever, daemon=True).start()
+    program = """
+import os, sys
+sys.path.insert(0, "scripts")
+import stand_in
+stand_in.play()
+from putright import evals
+found = evals.objection("How many?", "Ten.", "The page says ten.", lambda *said: print(said[1]))
+print(sorted(k for k in os.environ if k.startswith("FI_") and k.endswith("KEY")), evals.grounded("How many?", "Eleven.", "x").why)
+"""
+    try:
+        keys = {"FI_API_KEY": "one", "FI_SECRET_KEY": "two", "FI_BASE_URL": f"http://127.0.0.1:{door.server_port}", "PYTHONIOENCODING": "utf-8"}
+        done = subprocess.run([sys.executable, "-c", program], capture_output=True, text=True, cwd=ROOT, timeout=120, env=os.environ | keys)
+    finally:
+        door.shutdown()
+    assert done.returncode == 0, done.stderr[-800:]
+    assert not came and done.stdout.splitlines()[-1] == "[] Played." and "Future AGI" in done.stdout

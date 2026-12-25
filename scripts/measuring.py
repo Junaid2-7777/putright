@@ -5,6 +5,7 @@
   --out FILE    instead of a new file with today's date in evidence/
 """
 import argparse
+import asyncio
 import contextlib
 import hashlib
 import json
@@ -13,12 +14,13 @@ import subprocess
 import sys
 import time
 from collections import Counter
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from statistics import mean
 
 from result_file import new_file
 
-from putright import settings
+from putright import cloud, settings
 from putright.pace import PACER
 from putright.version import commit, rules
 
@@ -26,6 +28,7 @@ ROOT = Path(__file__).resolve().parents[1]
 REHEARSALS = Path(".cache/stand-in")
 SLOWEST = 12  # requests a minute. The provider let between 12 and 23 through on 24 December 2026. The pacer never sends more than its own limit
 EACH = {"reading": 1.6, "repair": 5.7, "question": 3}  # requests for one past answer that is read, one that is put right and one new question, counted in the traces of the recording
+PAUSES, IN_A_ROW = (30, 120, 300), 6  # seconds until those without a reply are asked again. So many without one in a row mean that the provider is down
 NO_KEY = "This asks a model, and no key is set. Put ADAPTION_API_KEY into .env (see .env.example) and start it again, or add --stand-in to rehearse it without one. Nothing was asked and nothing was written."
 
 
@@ -114,10 +117,17 @@ def command(name: str) -> str:
     return " ".join(["uv run python", f"scripts/{name}.py", *words])
 
 
-def save(file: Path, result: dict | list) -> None:
+def save(file: Path, result: dict | list, grown: bool = False) -> None:
+    """grown: this run has begun the file itself, and now there is more to put into it."""
     file.parent.mkdir(parents=True, exist_ok=True)
-    with file.open("x", encoding="utf-8", newline="\n") as new:  # "x" refuses a file that appeared in the meantime
-        new.write(json.dumps(result, indent=1, ensure_ascii=False) + "\n")
+    whole = json.dumps(result, indent=1, ensure_ascii=False) + "\n"
+    if grown:
+        beside = file.with_suffix(".new")
+        beside.write_text(whole, encoding="utf-8", newline="\n")
+        beside.replace(file)  # so that a stop in this moment leaves the old one or the new one, and never half of it
+    else:
+        with file.open("x", encoding="utf-8", newline="\n") as new:  # "x" refuses a file that appeared in the meantime
+            new.write(whole)
     print(f"\nWritten to {file.as_posix()}.")
 
 
@@ -165,6 +175,55 @@ class Kept:
         with self.file.open("a", encoding="utf-8", newline="\n") as file:
             file.write(json.dumps({"of": key, "got": got}, ensure_ascii=False) + "\n")
         return got
+
+
+async def replies(jobs: dict[str, Callable[[], Awaitable[dict]]], kept: Kept, at_once: int) -> dict[str, dict]:
+    """{key: what was said}, for every job. What is kept already is not asked again, and each new reply is kept at once.
+
+    A result with "no_reply" in it says nothing about the case, only that the provider was down. So it is never kept. When the others are through, the cases without a reply are
+    asked again after a pause, and the pauses grow until one more brings nothing new. What has no reply then comes back with "no_reply", and the caller has to count it apart."""
+    tries, lost, pauses, began = Counter(), {}, iter(PAUSES), time.time()
+    said = lambda: sum(key in kept.found for key in jobs)  # noqa: E731
+
+    async def one(key: str, turn: asyncio.Semaphore, silent: Counter) -> None:
+        async with turn:
+            if silent["in a row"] >= IN_A_ROW:  # the provider is down, so the rest of this round would only knock at a closed door
+                return
+            tries[key] += 1
+            got = await jobs[key]()
+        if got.get("no_reply"):
+            lost[key] = got
+            silent["in a row"] += 1
+            return
+        kept.put(key, got)
+        silent["in a row"] = 0
+        if (done := said()) % 25 == 0:
+            print(f"{time.time() - began:6.0f} s  {done} of {len(jobs)} replies", flush=True)
+
+    while todo := sorted((key for key in jobs if key not in kept.found), key=lambda key: tries[key]):  # those that were left out in the last round go first
+        before, turn, silent = said(), asyncio.Semaphore(at_once), Counter()
+        await asyncio.gather(*(one(key, turn, silent) for key in todo))
+        if not (lacking := len(jobs) - said()):
+            break
+        if said() > before:
+            pauses = iter(PAUSES)
+        if (pause := next(pauses, None)) is None:
+            break
+        print(f"{lacking} of {len(jobs)} have no reply yet. They are asked again in {pause} seconds.", flush=True)
+        await asyncio.sleep(pause)
+    return {key: kept.found[key] if key in kept.found else {"no_reply": True} | lost.get(key, {}) for key in jobs}
+
+
+_told = {"at": 0.0}
+
+
+async def until_the_cloud_is_free() -> None:
+    """Waits while Future AGI takes no more evaluations, for as long as it asked for. Their free plan has a limit for each hour."""
+    if rest := cloud.resting():
+        if rest > 90 and time.time() - _told["at"] > 60:  # once, and not for each of the answers that wait
+            _told["at"] = time.time()
+            print(f"Future AGI allows no more for now. Waiting {rest / 60:.0f} minutes.", flush=True)
+        await asyncio.sleep(rest + 1)
 
 
 def traces_here(path: Path) -> None:
