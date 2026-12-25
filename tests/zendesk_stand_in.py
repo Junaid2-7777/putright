@@ -2,6 +2,7 @@
 
 https://developer.zendesk.com/api-reference/ticketing/tickets/tickets/ and .../ticket_audits/, .../ticket_comments/, .../incremental_exports/
 https://developer.zendesk.com/documentation/ticketing/managing-tickets/creating-and-updating-tickets/ (follow-ups, metadata, 409)
+https://developer.zendesk.com/api-reference/ticketing/introduction/ (the key that opens a ticket only once)
 https://developer.zendesk.com/documentation/authentication/oauth-migration/ (the token)
 """
 from __future__ import annotations
@@ -30,6 +31,7 @@ class Zendesk:
         self.trouble: list = []
         self.trouble_reading: list[str] = []
         self.asked: list[tuple[str, str]] = []
+        self.keys: dict[str, tuple[dict, tuple[int, dict]]] = {}  # what was asked with a key, and the reply. After two hours a key is forgotten
         self.clock, self.page, self.lock = 0, 100, Lock()
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), type("Handler", (Handler,), {"zendesk": self}))
         self.server.daemon_threads = True
@@ -55,7 +57,7 @@ class Zendesk:
         return self.tickets[number]
 
     def _add(self, number: int, who: int, text: str, public: bool, custom: dict, at: str) -> None:
-        self.audits[number].append({"id": 1000 * number + len(self.audits[number]), "ticket_id": number, "created_at": at, "author_id": who, "metadata": {"custom": custom, "system": {}}, "events": [{"type": "Comment", "author_id": who, "public": public, "html_body": text}]})
+        self.audits[number].append({"id": 1000 * number + len(self.audits[number]), "ticket_id": number, "created_at": at, "author_id": who, "metadata": {"custom": custom, "system": {}}, "events": [{"type": "Comment", "author_id": who, "public": public, "html_body": text.encode()[:65_536].decode(errors="ignore")}]})  # "Any characters exceeding this limit are truncated. No error is reported."
 
     def comments(self, number: int) -> list[dict]:
         return [{"id": a["id"], "author_id": e["author_id"], "public": e["public"], "created_at": a["created_at"], "html_body": e["html_body"], "plain_body": plain(e["html_body"])} for a in self.audits[number] for e in a["events"]]
@@ -79,6 +81,17 @@ class Zendesk:
         ticket["updated_at"] = self.now()
         self._add(number, AGENT, given["comment"]["html_body"], given["comment"]["public"], given.get("metadata", {}), ticket["updated_at"])
         return 200, {"ticket": ticket, "audit": self.audits[number][-1]}
+
+    def create_once(self, given: dict, key: str) -> tuple[int, dict]:
+        """The same request with the same key gets the first reply again, and no new ticket."""
+        if key in self.keys and self.keys[key][0] != given:
+            return 400, {"error": "IdempotentRequestError", "description": "Request parameters don't match the given idempotency key"}
+        if key not in self.keys:
+            reply = self.create(given)
+            if not key:
+                return reply
+            self.keys[key] = given, reply
+        return self.keys[key][1]
 
     def create(self, given: dict) -> tuple[int, dict]:
         source, number = self.tickets.get(given.get("via_followup_source_id")), max(self.tickets) + 1
@@ -164,7 +177,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.answer(500, {"error": "InternalError"})
             if trouble == "break before":
                 return self.hang_up()
-            status, body = here.update(number, given["ticket"]) if self.command == "PUT" else here.create(given["ticket"])
+            status, body = here.update(number, given["ticket"]) if self.command == "PUT" else here.create_once(given["ticket"], self.headers.get("idempotency-key", ""))
             self.hang_up() if trouble == "break after" else self.answer(status, body)
 
     do_PUT = do_POST = write
