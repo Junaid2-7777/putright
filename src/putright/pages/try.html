@@ -171,7 +171,7 @@ function drawPage(box, of, title) {
 function point(box, lines) { for (const node of box.querySelectorAll('[data-line]')) node.classList.toggle('decides', lines.includes(+node.dataset.line)) }
 
 /* The answer with the words struck that are at fault. The places are counted in letters, as Python counts them */
-function printed(text, wrong) {
+function struck(text, wrong) {
   const letters = [...text], box = el('p', 'print'); let at = 0
   for (const [from, to] of wrong) { box.append(letters.slice(at, from).join(''), el('del', '', letters.slice(from, to).join(''))); at = to }
   box.append(letters.slice(at).join('')); return box
@@ -180,7 +180,7 @@ const time = ms => ms < 1 ? 'less than a millisecond' : ms < 1000 ? `${Math.roun
 function show(said) {
   const box = $('result'), known = about.answers.find(a => a.text === said.answer), lines = said.lines.map(i => about.cases.typed.lines[i].says), head = el('h2', '', said.passes ? 'It passes this check.' : 'Stopped.')
   head.id = 'verdict'
-  box.replaceChildren(head, printed(said.answer, said.wrong))
+  box.replaceChildren(head, struck(said.answer, said.wrong))
   if (said.why.length) { const list = el('ul'); said.why.forEach(why => list.append(el('li', '', curly(why)))); box.append(list) }
   if (lines.length) { const p = el('p', '', said.passes ? 'It stands on this line: ' : 'The line that decides: '); p.append(el('b', '', lines.join(' '))); box.append(p) }
   else if (!said.passes) box.append(el('p', '', 'None of these lines says that, and a bot may not add it.'))
