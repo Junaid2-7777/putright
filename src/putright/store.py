@@ -222,9 +222,13 @@ class Store:
             raise ValueError("A newer version came before anybody decided on this one, and the answer was tested again on it")
         if row["approval"] == "waiting" and (why := overtaken(row)):
             raise ValueError(why)
-        if row["approval"] != "waiting":
-            return dict(row), ""
         proof, text = json.loads(row["proof"]), (message if message is not None else row["message"]).replace("\r\n", "\n")
+        if row["approval"] == "declined":
+            raise ValueError("This was declined meanwhile, maybe in another window. Nothing goes out. Undo that first, if it was a mistake.")
+        if row["approval"] != "waiting":
+            if row["message"] not in (text, signed(text)):
+                raise ValueError("This was approved meanwhile, maybe in another window, and your own words were not used.")
+            return dict(row), ""
         edited = text != row["message"].replace("\r\n", "\n")
         if "lines" not in proof and row["code"] not in text:  # a letter shows only the lines that decide it, and moved() holds on to those
             raise ValueError("The wording may be changed, but the code must stay exactly as it was tested.")

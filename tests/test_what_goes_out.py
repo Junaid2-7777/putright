@@ -218,6 +218,20 @@ def test_a_declined_answer_comes_back_when_the_page_says_something_new(desk, fol
         assert "allows 4 exports" in cards(client)[-1]["message"]
 
 
+def test_the_second_of_two_windows_hears_that_it_came_too_late(desk, folder, real):  # noqa: F811
+    with desk() as client:
+        report(client, given(10), given(10, "bob") | {"question": "How many exports do I get?"})
+        load(client, "2026.6.1")
+        text = cards(client)[0]["message"]
+        client.post("/api/decline/2", json={}).raise_for_status()
+        late = client.post("/api/approve/2", json={})
+        assert late.status_code == 400 and "declined meanwhile" in late.json()["detail"]
+        mine = text.replace("The Free plan allows 5", "Good news: the Free plan allows 5", 1)
+        assert [client.post("/api/approve/1", json={"message": m}).status_code for m in (mine, mine)] == [200, 200], "the same button pressed twice"
+        late = client.post("/api/approve/1", json={"message": text.replace("The Free plan allows 5", "Sorry, the Free plan allows 5", 1)})
+        assert late.status_code == 400 and "your own words were not used" in late.json()["detail"] and "Good news" in sent(client)[0]["message"]
+
+
 # A letter that was given back
 
 
