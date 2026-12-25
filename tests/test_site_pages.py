@@ -17,6 +17,7 @@ from test_handover import asked, desk, folder, given, quiet  # noqa: F401  (a se
 from test_page_texts import PAGES, read, words
 
 from putright import cli, mask
+from putright.decide import USUAL
 from putright.libraries import from_pages
 from putright.record import record
 
@@ -509,6 +510,13 @@ def test_what_the_connect_page_says_is_hidden_is_hidden():
     assert "Ann Smith" in mask.hide("Ann Smith, 4 Mill Lane, has asthma."), "names, streets and illnesses are not found, and the page says so"
     not_hidden = re.search(r"<dt>Not hidden</dt><dd>(.*?)</dd>", (PAGES / "connect.html").read_text(encoding="utf-8"))[1]
     assert {said: mask.hide(f"{said} is late") != f"{said} is late" for said in re.findall("“([^”]*\\d)”", not_hidden)} == {"order 4821": True, "#A-5512": False, "order 404": False, "order 4800": False}
+
+
+def test_the_texts_name_the_days_of_the_rule():
+    """Who gets a letter stands in four places, and the numbers in one."""
+    details = (ROOT / "docs" / "details.md").read_text(encoding="utf-8").split("## Who is told")[1].split("\n\n")[1]
+    for text in (*(file.read_text(encoding="utf-8") for file in (PAGES / "home.html", PAGES / "connect.html", ROOT / "examples" / "your_bot.py")), details):
+        assert re.search(rf"\b{USUAL.usual} days\b.{{0,120}}\b{USUAL.costly}\b", text, re.S)
 
 
 def test_a_mistyped_address_is_struck_and_the_right_one_written_behind_it():
