@@ -298,7 +298,7 @@ def on_a_copy(work: Path, last: Path, what: str, question: str, given: str) -> d
 
 def cut(name: str, value: object) -> str:
     """The pages play back the whole draft of the agent and the whole verdict about it. Of a prompt they show the beginning."""
-    return str(value)[: 4000 if name in ("fact gate", "check the answer against the page", "find the lines an old answer stands on", "does the change matter to this person", "take out what the page settles", "page agent") else 400]
+    return str(value)[: 4000 if name in ("plan", "fact gate", "check the answer against the page", "find the lines an old answer stands on", "does the change matter to this person", "take out what the page settles", "page agent") else 400]
 
 
 def keep(last: Path, work: Path, found: dict) -> None:

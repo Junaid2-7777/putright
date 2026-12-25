@@ -55,8 +55,8 @@ def reply(request: httpx.Request) -> httpx.Response:
     tools = {t["function"]["name"]: t["function"]["parameters"] for t in asked.get("tools", [])}
     message: dict = {"role": "assistant", "content": None}
     if tools:
-        name, given = _agent(asked, told) if "stated" in tools else _first(tools, told)
-        message["tool_calls"] = [{"id": f"call-{next(_number)}", "type": "function", "function": {"name": name, "arguments": json.dumps(given)}}]
+        calls = _agent(asked, told) if "stated" in tools else [_first(tools, told)]
+        message["tool_calls"] = [{"id": f"call-{next(_number)}", "type": "function", "function": {"name": name, "arguments": json.dumps(given)}} for name, given in calls]
     else:
         message["content"] = "Played."
     used = {"prompt_tokens": len(request.content) // 4, "completion_tokens": len(json.dumps(message)) // 4}
@@ -69,18 +69,18 @@ def _text(content: object) -> str:
     return content if isinstance(content, str) else "\n".join(p.get("text", "") for p in content or [] if isinstance(p, dict))
 
 
-def _agent(asked: dict, told: str) -> tuple[str, dict]:
-    """The page agent: search once, then repeat the line that fits best. After a refusal it gives up."""
+def _agent(asked: dict, told: str) -> list[tuple[str, dict]]:
+    """The page agent: name one point and search once, then repeat the line that fits best. After a refusal it gives up."""
     question = re.search(r"<question>\n(.*?)\n</question>", told, re.S)
     about = question[1] if question else told
-    results = [_text(m.get("content")) for m in asked["messages"] if m["role"] == "tool"]
-    if not results:
-        return "search", {"words": about[:200]}
-    lines = LINE.findall(results[0])
-    if len(results) > 1 or not lines or _chance("agent", told[:4000]) < 0.2:
-        return "cannot_say", {"off_topic": False, "reason": "Played: the pages leave this open."}
+    turns = sum(m["role"] == "assistant" for m in asked["messages"])
+    if not turns:
+        return [("plan", {"points": [about[:100]]}), ("search", {"words": about[:200]})]
+    lines = LINE.findall(told)  # those of the prompt too, because a search does not repeat them
+    if turns > 1 or not lines or _chance("agent", told[:4000]) < 0.2:
+        return [("cannot_say", {"off_topic": False, "reason": "Played: the pages leave this open."})]
     number, text = _best(lines, about)
-    return "stated", {"answer": text, "because": [int(number)], "changed": "The page says something else now." if "<old_answer>" in told else ""}
+    return [("stated", {"answer": text, "because": [int(number)], "changed": "The page says something else now." if "<old_answer>" in told else "", "settles": [{"point": 1, "by": [int(number)]}]})]
 
 
 def _best(lines: list[tuple[str, str]], about: str) -> tuple[str, str] | None:

@@ -396,7 +396,7 @@ function draw(a, live) {
   out.push(...(c.pages ? oldText(c) : oldCode(c)))
   if (fixed && !again) out.push(newText(c), ...(waits && !r.blocked ? careful(c) : []))
   if (r && !fixed && !pending) out.push(stuck(c))
-  if (r && !pending) out.push(...howItGotThere(c), ...given(p))
+  if (r && !pending) out.push(...planned(c), ...howItGotThere(c), ...given(p))
   if (pending) out.push(stopped(c))
   const bar = settle(c); if (bar) out.push(bar)
   out.push(...facts(c), traceOf(a.id))
@@ -565,7 +565,7 @@ function stepsOf(r) {
     if (s.step === 'second model') return {at, who: 'second model', what: 'no reply', text, ok}
     if (s.step === 'cloud check') return {at, who: 'Future AGI', what: ok ? 'grounded' : 'not grounded', text, ok}
     if (s.step === 'give up') return {at, who: 'agent', what: 'gives up', text, ok}
-    return {at, who: LOOKS.includes(s.step) ? 'agent' : 'code', what: {'go on': 'goes on', again: 'starts over'}[s.step] || s.step, text, ok}
+    return {at, who: s.step === 'plan' || LOOKS.includes(s.step) ? 'agent' : 'code', what: {'go on': 'goes on', again: 'starts over'}[s.step] || s.step, text, ok}
   })
 }
 /* What plain code said, for a reader who does not know its words. The ledger keeps the first 300 letters of it. */
@@ -578,6 +578,7 @@ const reasons = text => text.split(/; (?=[a-z"“])/)
 const WHO = {page: 'The page', agent: 'The agent', code: 'Plain code', 'second model': 'A second model', 'Future AGI': 'Future AGI', person: 'A person'}
 const SAYS = {
   'line gone': t => t ? `lost the line under this answer: “${t}”` : 'lost the line under this answer.', 'says something else': t => `says something else: “${t}”`, draft: t => `“${t}”`, 'gives up': () => 'wanted to give up, before anything had passed.',
+  plan: t => t.startsWith('changed ') ? `changed its plan ${t.slice(8)}` : `named what the answer has to settle: ${t}`,
   search: t => `searched for “${t}”`, read: t => `read “${t}”`, 'look up': t => `looked up ${t}`, list: t => `read what is in ${t}`, add: t => `added the package ${t}`,
   passed: t => t && !t.startsWith('every ') ? `let it pass: ${full(t)}` : 'compared every number, unit and name with the page, and let it pass.', 'look again': t => `sent it back to look again. ${plain(t)}`, 'taken back': t => `took the old answer back. ${plain(t)}`, disputed: t => `found two lines that disagree. ${plain(t)}`,
   'left out': t => `left something out. ${plain(t)}`, 'starts over': t => `started over. ${plain(t)}`, calls: t => `compared the calls: ${full(t)}`, 'goes on': t => `went on. ${plain(t)}`,
@@ -594,6 +595,20 @@ function walkRow(s, long) {
 const walkOf = (steps, long) => { const ol = el('ol', 'steps-of'); ol.append(...steps.map(s => walkRow(s, long))); return ol }
 /* A draft was written before it was checked, though both may have the same time. A check that is older belongs to the draft before it */
 const inOrder = steps => { const out = [...steps]; out.forEach((s, i) => { if (s.what === 'draft' && i && out[i - 1].who === 'code' && ['passed', 'refused'].includes(out[i - 1].what) && !(s.at - out[i - 1].at >= .2)) [out[i - 1], out[i]] = [s, out[i - 1]] }); return out }
+/* What the agent set out to settle before it wrote, and what became of each point. "but" is what plain code has against that. */
+function planned({p, fixed, taken}) {
+  const points = p.plan?.points || [], box = el('section', 'how'), list = el('ul', 'marks'), judged = fixed && !taken, open = x => !x.by.length || !!x.but, left = judged ? points.filter(open).length : 0
+  if (!points.length) return []
+  for (const x of points) {
+    const li = el('li', !judged || !open(x) ? 'met' : 'open'), lines = x.by.map(t => `“${cut(t, 160)}”`).join(' and ')
+    if (judged) li.append(el('b', '', !open(x) ? 'Settled. ' : x.open || x.but ? 'Open. ' : 'The agent did not say what settles this. '))
+    li.append(curly(full(x.point)), ' ', el('span', '', judged ? [lines, x.open && `The agent says: ${plain(x.open)}`, x.but].filter(Boolean).join(' ') : '')); list.append(li)
+  }
+  box.append(el('h3', '', `What the answer had to settle${left ? `: ${count(left, 'point')} of ${points.length} ${left === 1 ? 'is' : 'are'} open` : ''}`), list)
+  if (left < points.length && judged) box.append(el('p', 'note', 'Where a point is settled, the agent named the line. Plain code only checked that the answer cites it, and that it holds a number or a day if the point asks for one.'))
+  for (const x of p.plan.changes || []) box.append(el('p', '', `The agent changed this plan${x.why ? `: ${plain(x.why)}` : ' and gave no reason.'} Before that it asked: ${curly(x.points.join(' '))}`))
+  return [box]
+}
 /* Every refusal is in sight. What it searched and read is one click away. */
 function howItGotThere({r, p, run, fixed, taken}) {
   if (r.method === 'none' || r.method === 'person' || p.by_person) return []
