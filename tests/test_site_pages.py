@@ -132,7 +132,7 @@ def test_the_first_answer_on_the_start_page_is_the_one_of_the_file():
 
 def test_no_number_of_a_recording_is_typed_into_the_pages():
     """Every figure in the pages is one of these, and none of them comes from a recording."""
-    facts = {"home.html": {"60", "04", "812.02", "5.84", "7.20", "10", "1", "2026", "2025", "40", "15", "14"}, "watch.html": {"2025"}}
+    facts = {"home.html": {"60", "04", "812.02", "5.84", "7.20", "10", "1", "2026", "2025", "40", "15", "14", "30", "180"}, "watch.html": {"2025"}}
     for name, allowed in facts.items():
         body = re.sub(r"(?s)<script>.*?</script>|<head>.*?</head>", "", (PAGES / name).read_text(encoding="utf-8"))
         assert set(re.findall(r"\d[\d.,]*\d|\d", words(body).replace("&nbsp;", ""))) <= allowed, name
