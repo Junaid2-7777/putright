@@ -65,7 +65,7 @@ These are the rules behind [`public-answers.json`](public-answers.json) and the 
 - **Searches:** no terms. Every issue and every discussion with a comment in the public repositories of Supabase was fetched, because the search of GitHub knew only 192 of 14,152 discussions. Comments of public bots were searched with 11 terms.
 - **Draw:** three lists, for bots, staff and other users, each put in an order by a fixed seed and read from the top: at most 5 bots, then half staff and half others. 290 of 867 staff comments and 840 of 3,121 by others were read.
 - **14:26, before any answer by staff or other users was read:** none of 129 bot comments qualified, so a second search with 13 other terms and more bots was added. 14:34: it brought five.
-- **14:36, before any verdict:** the reading had looked mainly for figures. Three more searches by machine found three answers that had been missed. They took their places in the order, and the last ones went out.
+- **14:36, before any verdict:** the reading had looked mainly for figures. Three more searches by machine and a second reading found three answers that had been missed. They took their places in the order, and the last ones went out.
 - **About 14:40, while the verdicts were made:** a bot answer counts if it states the fact itself, also if the question had named it. The list did not change.
 - **What the bots are:** coding assistants in repositories of other people, and no support bot of Supabase.
 
