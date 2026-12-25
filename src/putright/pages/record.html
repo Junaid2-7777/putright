@@ -237,7 +237,7 @@ function onCode(found) {
   const t = data.total, c = data.calls
   for (const s of data.steps) line([s.release, month(s.day, true), s.broke, s.people, s.told, s.threads, s.bot, s.person], 'rows')
   if (data.steps.filter(s => s.broke).length > 1) line(['Total', '', t.broken_answers, t.people, data.steps.reduce((n, s) => n + s.told, 0), t.threads, t.bot_corrected_threads, t.person_corrected_threads], 'rows')
-  if (c?.broke + c?.failed_before) $('still').textContent = `That is all it says. Nobody ran these answers again. For ${data.name} ${c.release} plain code also compared each call with the new release: of ${c.answers} answers with every import in place, it broke ${c.broke} in that way, and ${c.failed_before} had failed before.`
+  if (c?.broke + c?.failed_before) $('still').textContent = `That is all it says. Nobody ran these answers again. For ${data.name} ${c.release} plain code also compared each call with the new release: of ${c.answers} answers with every import in place, it broke ${c.broke} in that way, and ${c.failed_before} had failed before. In ${c.unchecked} of them, some or all calls could not be compared.`
   $('code').hidden = false
   // Open on the release in the address, or on the one that broke the most.
   const asked = data.steps.findIndex(s => '#' + s.release === location.hash)
