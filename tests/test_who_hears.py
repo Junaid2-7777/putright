@@ -270,13 +270,13 @@ def test_after_the_approval_it_is_too_late(desk, real):  # noqa: F811
 
 
 def test_a_card_says_that_somebody_chose_for_some_of_its_people(desk, real):  # noqa: F811
-    """Bob asked long ago, so by the rules he gets no letter anyway. The choice is about Ann, and the card showed only Bob's reason."""
+    """Bob asked long ago, so by the rules he gets no letter anyway. The choice is about Ann, and the card that was shown was Bob's, without a word about it."""
     with desk(on="2026.6.1") as client:
         report(client, given(10, "ann"), given(10, "bob", "2026-03-04", open=False))
         assert (shown(client)["may"], shown(client)["letters"]) == (["quiet", "tell"], 1)
         said = choose(client, False).raise_for_status().json()
         assert said["letters"] == 0 and said["action_reason"].startswith("A person at this desk chose to write no letter.")
-        assert shown(client)["chosen"] == QUIET and shown(client)["action_reason"] == said["action_reason"]
+        assert shown(client)["chosen"] == QUIET and "tell" in shown(client)["may"]
         assert undo(client)["answers"] == 1 and (shown(client)["chosen"], shown(client)["letters"]) == ("", 1)
 
 

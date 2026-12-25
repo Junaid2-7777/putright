@@ -244,12 +244,12 @@ class Shared:
         out, spoken_for = [], {}
         flags = levels.flags_of(self.store)
         for same in grouped(repairs, lambda r: (r["same_as"], r["approval"], r["after_release"])):
-            shown = next((r for r in same if r["action"] == TELL), next((r for r in same if r["chosen"]), same[0]))  # a choice may be about some of them only, and the card has to say so
+            shown = next((r for r in same if r["action"] == TELL), same[0])
             letters = {r["person"] for r in same if r["action"] == TELL} if shown["source"] != "history" else ()
             about = {"flags": list(dict.fromkeys(f for r in same for f in flags.get(r["id"], [])))}
             about["together"] = shown["approval"] == "waiting" and all(levels.level(r["status"], r["action"], bool(r["still_true"]), bool(about["flags"])) != levels.ALONE and not r["blocked"] for r in same)
+            about["chosen"] = next((r["chosen"] for r in same if r["chosen"]), "")  # whoever the rules treat like that anyway carries no choice, and the one that is shown may be such a person
             about["may"] = [] if self.recorded else sorted(set().union(*(who.possible(r) for r in same)))
-            about["chosen"] = next((r["chosen"] for r in same if r["chosen"]), "")
             out.append({k: v for k, v in shown.items() if k not in ("same_as", "alike", "same_for_them", "stays_on_old")} | {"answers": len(same), "people": len({r["person"] for r in same}), "letters": len(letters)} | about)
             spoken_for |= {r["answer"]: shown["answer"] for r in same if r is not shown}
         return out, spoken_for
