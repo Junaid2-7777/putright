@@ -37,8 +37,11 @@ from putright.store import how_many
 
 BEGIN = {"railway": "2026-08-22", "dify": "2026-08-04"}  # the last version before the first change that made one of these answers outdated
 KEPT, CHANGED = ("left alone", "confirmed", "same for them"), ("corrected", "taken back")
-RIGHT, MISSED, ALARM, OPEN, NOT_COUNTED = "right", "missed", "false alarm", "left open for a person", "not counted"
-WORD = re.compile(r"\$?\d+(?:[.,]\d+)*%?|[a-z]+")
+RIGHT, MISSED, ALARM, OTHER, OPEN, SILENT, NOT_COUNTED = "right", "missed", "false alarm", "changed, but not to the new value", "left open for a person", "without a reply", "not counted"
+COUNTED = (RIGHT, MISSED, ALARM, OTHER, OPEN, SILENT)
+NO_REPLY, ROUNDS = "no reply", 3  # what became of an answer to which a model said nothing, and how often such a one is taken up again on each version
+SAME = ("commit", "rules", "model", "second_model", "sha256")  # two runs in which all of this is the same are one run
+WORD, FIGURE = re.compile(r"\$?\d+(?:[.,]\d+)*%?|[a-z]+"), measure_recording.FIGURE
 
 # For a rehearsal. Made up, and about other things than the real answers
 MADE_UP = {
@@ -59,7 +62,7 @@ MADE_UP = {
 
 def rehearsal(service: str) -> tuple[list[dict], list[dict]]:
     """The rows and the texts of the made-up answers, in the form of the real ones."""
-    rows = [{"number": f"made-up-{n}", "date": date, "today": today, "new": new, "picked": "made up", "sure": True} for n, (date, _, _, _, today, new) in enumerate(MADE_UP[service], 1)]
+    rows = [{"number": f"made-up-{n}", "date": date, "today": today, "old": answer, "new": new, "picked": "made up", "sure": True} for n, (date, _, _, answer, today, new) in enumerate(MADE_UP[service], 1)]
     return rows, [{"number": r["number"], "date": date, "open": is_open, "question": question, "answer": answer} for r, (date, is_open, question, answer, *_) in zip(rows, MADE_UP[service], strict=True)]
 
 
@@ -67,20 +70,24 @@ def rehearsal(service: str) -> tuple[list[dict], list[dict]]:
 
 
 def loose(text: str) -> str:
-    """Only the words and the numbers, so that the marks of a table do not matter."""
-    return f" {' '.join(WORD.findall(text.lower()))} "
+    """Only the words and the numbers, so that the marks of a table do not matter. 3,600 is 3600."""
+    return f" {' '.join(WORD.findall(re.sub(r'(?<=[0-9]),(?=[0-9]{3}(?![0-9]))', '', text.lower())))} "
 
 
 def not_on_its_page(service: str, rows: list[dict]) -> list[str]:
-    """Rows with a quoted line that does not stand where it should: on the page of the answer's day, or on the newest one."""
+    """Rows with a quoted line that does not stand where it should: on the page of the answer's day, or on the newest one.
+    A line that is said to be gone has to stand on the first and not on the second."""
     folder, about = real_bot.pages(service), from_pages(real_bot.pages(service))
     page = {v: loose("\n".join(f.read_text(encoding="utf-8") for f in sorted((folder / day).glob("*.md")))) for v, day in about.releases.items()}
     last = list(about.releases)[-1]
     wrong = []
     for row in rows:
-        for line, version in ((row.get("line_then"), in_force(about.releases, row["date"])), (row.get("line_today"), last)):
+        then, proof = in_force(about.releases, row["date"]), row.get("changed", {})
+        for line, version in ((row.get("line_then"), then), (row.get("line_today"), last), (proof.get("line_today"), last), (proof.get("line_gone"), then)):
             if line and loose(line) not in page[version]:
                 wrong.append(f"{row['number']}: {line!r} is not on the pages of {about.releases[version]}")
+        if proof.get("line_gone") and loose(proof["line_gone"]) in page[last]:
+            wrong.append(f"{row['number']}: {proof['line_gone']!r} is still on the pages of {about.releases[last]}")
     return wrong
 
 
@@ -178,12 +185,12 @@ def became(answer: dict, repairs: list[dict], last: str) -> str:
     elif held and (answer["status"] == "corrected" or held[-1]["after_release"] == last):
         end = one_end(held[-1])
     else:
-        return "no reply"
+        return NO_REPLY
     return "partly checked" if end in KEPT and json.loads(answer["check_data"]).get("unchecked") else end
 
 
 def ends(ledger: Path, last: str) -> dict[str, dict]:
-    """{number: how it ended, the way there, and for a new answer its words and whether the person would be told}"""
+    """{number: how it ended, the way there, whether the person would have got a letter, and what a new answer says}"""
     repairs: dict[str, list[dict]] = {}
     for r in measure_recording.rows(ledger, "select * from repairs order by id"):
         repairs.setdefault(r["answer"], []).append(r)
@@ -195,25 +202,42 @@ def ends(ledger: Path, last: str) -> dict[str, dict]:
         mine, check = repairs.get(a["id"], []), json.loads(a["check_data"])
         end = became(a, mine, last)
         found[a["person"]] = {"end": end, "own_day": check.get("own_day", ""), "tests": [f"{t['release']}: {t['verdict']}" for t in tests.get(a["id"], [])], "repairs": [f"{r['after_release']}: {one_end(r)}, {r['action']}" for r in mine]}
-        if end in CHANGED or end == "for a person":
-            fix = [r for r in mine if r["approval"] in ("waiting", "approved")][-1]
-            told = any(r["action"] == TELL and one_end(r) in CHANGED for r in mine)  # nobody approves here, so a later version decides anew. In life the first letter would have gone out
-            found[a["person"]] |= {"told": told, "new_answer": answer_in(fix["message"]).strip() if end == "corrected" else "", "reason": fix["reason"], "message": fix["message"]}
+        letters = [r for r in mine if r["action"] == TELL and one_end(r) in CHANGED]  # nobody approves here, so a later version decides anew. In life the first letter would have gone out
+        if end in CHANGED or end == "for a person" or letters:
+            last_one = [r for r in mine if r["approval"] in ("waiting", "approved")][-1] if end in (*CHANGED, "for a person") else letters[-1]
+            letter = last_one if end in CHANGED or not letters else letters[-1]
+            found[a["person"]] |= {"told": bool(letters), "new_answer": answer_in(letter["message"]).strip() if end == "corrected" else "", "reason": last_one["reason"], "message": letter["message"]}
+        if end == "partly checked":
+            found[a["person"]]["unchecked"] = check["unchecked"]
     return found
 
 
-def result(end: str, today: str) -> str:
-    """The rule stands in expected.json, and was written before the first run."""
-    if today in ("unclear", "not on the page"):
+def result(row: dict, got: dict) -> str:
+    """The rule stands in expected.json, and was written before the first run. An answer counts as put right only with the new value,
+    one that goes to a person counts by itself, and a letter for nothing counts against the program wherever it was on the way."""
+    end, told = got["end"], got.get("told")
+    if row["today"] in ("unclear", "not on the page"):
         return NOT_COUNTED
-    if end not in (*KEPT, *CHANGED):
-        return OPEN
-    return RIGHT if (end in KEPT) == (today == "still true") else ALARM if today == "still true" else MISSED
+    if row["today"] == "still true":
+        return ALARM if end in CHANGED or told else RIGHT if end in KEPT else SILENT if end == NO_REPLY else OPEN
+    if end == "corrected":
+        return RIGHT if names_the_new_value(got["new_answer"], row["new"]) else OTHER
+    # The desk names what it could not check. If the outdated value is not among it, a person looks at another point, and nobody at this one
+    unseen = end == "partly checked" and not set(FIGURE.findall(" ".join(got["unchecked"]))) & set(FIGURE.findall(row["old"]))
+    return RIGHT if end == "taken back" else MISSED if end in KEPT or unseen else SILENT if end == NO_REPLY else OPEN
 
 
 def names_the_new_value(answer: str, new: list[str]) -> bool:
-    """Only a first look. Whether the new answer is true and fit to send, a reader has to say."""
-    return any(loose(value) in loose(answer) for value in new)
+    """Every new value, each in one of the ways to write it that " | " parts. Only a first look: whether the new answer is true and fit to send, a reader has to say."""
+    return all(any(loose(way) in loose(answer) for way in value.split(" | ")) for value in new)
+
+
+def names_the_old_value(answer: str, row: dict) -> bool:
+    """Beside the new one, or instead of it. It may be told as what held before, so this only says where a reader has to look."""
+    text = loose(answer)
+    for way in sorted((way for value in row["new"] for way in value.split(" | ")), key=len, reverse=True):
+        text = text.replace(loose(way), " ")  # "5 to 10 minutes" is new, and holds the old 10
+    return any(f" {word} " in text for word in loose(row["old"]).split() if word[-1].isdigit())
 
 
 def judged(rows: list[dict], run: dict[str, dict]) -> list[dict]:
@@ -221,21 +245,22 @@ def judged(rows: list[dict], run: dict[str, dict]) -> list[dict]:
     out = []
     for row in rows:
         got = run[row["number"]]
-        out.append({k: row[k] for k in ("number", "date", "picked", "today", "sure")} | {"result": result(got["end"], row["today"])} | {k: v for k, v in got.items() if k != "message"})
+        out.append({k: row[k] for k in ("number", "date", "picked", "today", "sure")} | {"result": result(row, got)} | {k: v for k, v in got.items() if k not in ("message", "unchecked")})
         if row["today"] == "outdated" and got["end"] == "corrected":
-            out[-1]["names_the_new_value"] = names_the_new_value(got["new_answer"], row["new"])
+            out[-1]["still_names_the_old_value"] = names_the_old_value(got["new_answer"], row)
     return out
 
 
 def counted(some: list[dict]) -> dict:
-    """The four ends, for the outdated answers and for the right ones, and what the letters are like."""
-    count = lambda rows: {end: sum(r["result"] == end for r in rows) for end in (RIGHT, MISSED, ALARM, OPEN)}  # noqa: E731
+    """How they ended, for the outdated answers and for the right ones, and what the letters are like."""
+    count = lambda rows: {end: sum(r["result"] == end for r in rows) for end in COUNTED}  # noqa: E731
     kinds = {today: [r for r in some if r["today"] == today] for today in ("outdated", "still true")}
     corrected = [r for r in kinds["outdated"] if r["end"] == "corrected"]
     return {
         "answers": len(some), **{today: {"answers": len(rows)} | count(rows) for today, rows in kinds.items()}, NOT_COUNTED: sum(r["result"] == NOT_COUNTED for r in some),
-        "outdated_and_corrected": len(corrected), "of_them_with_the_new_value": sum(r["names_the_new_value"] for r in corrected),
-        "would_be_told": sum(r.get("told") is True and r["end"] in CHANGED for r in some), "ends": dict(Counter(r["end"] for r in some)),
+        "outdated_and_corrected": len(corrected), "of_them_with_the_new_value": sum(r["result"] == RIGHT for r in corrected), "of_them_that_still_name_the_old_one": sum(r["still_names_the_old_value"] for r in corrected),
+        "outdated_and_taken_back": sum(r["end"] == "taken back" for r in kinds["outdated"]),
+        "would_be_told": sum(r.get("told") is True for r in some), "told_for_nothing": sum(r.get("told") is True for r in kinds["still true"]), "ends": dict(Counter(r["end"] for r in some)),
     }  # fmt: skip
 
 
@@ -247,21 +272,23 @@ def summed(rows: list[dict], run: dict) -> dict:
 
 
 def show(found: dict) -> None:
-    print(f"\n{'':46}{RIGHT:>7}{MISSED:>8}{ALARM:>13}{OPEN:>25}")
+    heads = {RIGHT: "right", MISSED: "missed", ALARM: "false alarm", OTHER: "other value", OPEN: "for a person", SILENT: "no reply"}
+    print(f"\n{'':60}{''.join(f'{head:>14}' for head in heads.values())}")
     for group, count in found["counts"].items():
         for today in ("outdated", "still true"):
             if count[today]["answers"]:
-                print(f"{group + ', ' + today + ' (' + str(count[today]['answers']) + ')':46}{count[today][RIGHT]:>7}{count[today][MISSED]:>8}{count[today][ALARM]:>13}{count[today][OPEN]:>25}")
+                print(f"{group + ', ' + today + ' (' + str(count[today]['answers']) + ')':60}{''.join(f'{count[today][end]:>14}' for end in heads)}")
     every = found["counts"]["all"]
-    print(f"\nOf {every['outdated_and_corrected']} outdated answers that were corrected, {every['of_them_with_the_new_value']} new ones name the new value. {every['would_be_told']} people would get a letter.")
+    print(f"\nOf {every['outdated']['answers']} outdated answers {every['outdated_and_corrected']} were corrected, {every['of_them_with_the_new_value']} of them to the new value, and {every['outdated_and_taken_back']} were taken back.")
+    print(f"{every['would_be_told']} people would get a letter, {every['told_for_nothing']} of them for nothing.")
     for r in found["answers"]:
-        if r["result"] in (MISSED, ALARM):
+        if r["result"] in (MISSED, ALARM, OTHER):
             print(f"  {r['number']}: {r['result']}, {r['end']}. {r.get('new_answer', '')[:200]}")
 
 
 def letters(run: dict[str, dict]) -> str:
     """Every letter that a person would get, whole, for the one who judges them. It repeats the bot and the pages, which have no open licence, so it stays in .cache."""
-    return "\n\n".join(f"===== {number}, {got['end']}. Why: {got['reason']}\n\n{got['message'].strip()}" for number, got in run.items() if got.get("told") and got["end"] in CHANGED) + "\n"
+    return "\n\n".join(f"===== {number}, {got['end']}. Why: {got['reason']}\n\n{got['message'].strip()}" for number, got in run.items() if got.get("told")) + "\n"
 
 
 def begun_before(service: str, home: Path) -> dict:

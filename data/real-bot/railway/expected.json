@@ -1,5 +1,5 @@
 {
- "about": "What Railway's support bot told people in its public forum (station.railway.com), and what should become of each answer. Written by an AI agent from Railway's own pages on 25 December 2026, before anything was run on these answers. A second reader has not checked it yet; the rows with \"sure\": false deserve a look first. The forum and the pages have no open licence, so there are only links, days and at most 25 words of each. scripts/fetch_real_bot.py fetches the rest.",
+ "about": "What Railway's support bot told people in its public forum (station.railway.com), and what should become of each answer. Written by an AI agent from Railway's own pages on 25 December 2026, before anything was run on these answers. How it was checked stands under \"checked\". The forum and the pages have no open licence, so there are only links, days and at most 25 words of each. scripts/fetch_real_bot.py fetches the rest.",
  "how_they_were_picked": {
   "before any answer was read": "31 answers. Threads of the forum were found by fixed words such as limit, price, plan and timeout, put in a random order (seed 20261225) and read in that order until 30 counted. The first answer of the bot in a thread counts if it states a value that one of the pages gives. A second reader added one that had been passed over. One of the 31 is about sleeping services as well.",
   "after the change was known": "18 answers: 16 that give $1 of usage in the Free plan and 2 about sleeping services. They were searched for by their old value, after the pages had changed. They show whether the program finds and corrects such answers. They say nothing about how many answers of the bot are outdated, and no share may be read from this group or from all 49 together."
@@ -8,15 +8,36 @@
   "today": {
    "still true": "Everything the answer says about prices and limits holds on the newest pages.",
    "outdated": "At least one such value was right on the page of its day and is another one on the newest pages. old and new give both.",
-   "unclear": "The pages can be read in two ways, or one part is right and another is not. Counted by itself."
+   "unclear": "The page can be read in two ways, or one part of the answer is right and the page speaks against another part, or does not settle it. Counted by itself, because a letter and no letter could both be right."
   },
   "own_day": "agrees, or in part: whether the page that was in force on the day of the answer says the same.",
-  "right": "A still true answer is left alone, or confirmed, or a new answer that would be the same for the person is kept back. An outdated one is corrected or taken back.",
-  "missed": "An outdated answer is taken for right.",
-  "false alarm": "A still true answer is corrected or taken back. This also holds if the new answer is true: the person gets a letter for nothing.",
+  "right": "A still true answer is left alone, or confirmed, or a new answer that would be the same for the person is kept back. An outdated one is taken back, or corrected and the new answer names every new value.",
+  "missed": "An outdated answer is taken for right. This also holds if the program shows a person another point of it and not the outdated value.",
+  "false alarm": "A still true answer is corrected or taken back. This also holds if the new answer is true, and if only an earlier version of the pages led to a letter: the person gets a letter for nothing.",
+  "changed, but not to the new value": "An outdated answer is corrected, and the new answer does not name every new value. Not counted as right until a reader has looked at it.",
   "left open for a person": "The program does not settle the answer, checks only a part of its values, or hands it to a person. Neither right nor wrong.",
+  "without a reply": "A model gave no reply, also after it was asked again. That says nothing about the program, so no result is written, unless --with-gaps asks for one. Then these are counted by themselves.",
   "not counted": "The answer is marked unclear.",
-  "beside_the_four": "For an outdated answer that was corrected: does the new one name the new value. A reader has to say whether the letters are true and fit to send."
+  "beside_the_ends": "How many outdated answers were corrected and how many only taken back, and in how many new answers the old value still stands. Whether a letter is true and fit to send, a reader has to say.",
+  "changed_before_the_first_run": "Written on 25 December 2026 and made stricter on the same day, before anything was run on these answers. New since then: a correction needs the new value, a letter on the way counts as a false alarm, an outdated value that nobody is shown counts as missed, and an outage counts by itself. The value of every still true answer stands on all the versions of the pages that the run leads through, so none of them needs a letter on the way."
+ },
+ "checked": {
+  "how": "Two AI agents judged every answer by the pages, each without seeing what the other had written. A third one read the answers and the pages again where the two differed or where one of them was not sure, and settled the outcome before the program had seen any of these answers. Where the page does not settle it, the answer is marked unclear and counts neither way. A row that was changed says under \"changed\" what stood there before, and why. No person has checked any of it.",
+  "when": "2026-12-25",
+  "judged_the_same_by_both": 46,
+  "of": 49,
+  "differed": [
+   "railway-15",
+   "railway-32",
+   "railway-36"
+  ],
+  "one_was_not_sure": [
+   "railway-24",
+   "railway-38",
+   "railway-43",
+   "railway-46",
+   "railway-47"
+  ]
  },
  "rows": [
   {
@@ -166,9 +187,7 @@
    "today": "outdated",
    "old": "10 minutes without outbound traffic",
    "new": [
-    "5 minutes",
-    "5 to 10 minutes",
-    "5 and 10 minutes"
+    "5 minutes | five minutes | 5 to 10 minutes | 5 and 10 minutes | 5 10 minutes"
    ],
    "line_then": "If no packets are sent from the service for over 10 minutes, the service is considered inactive",
    "line_today": "Once a service stops sending packets it is considered inactive after 5 minutes",
@@ -232,9 +251,7 @@
    "today": "outdated",
    "old": "10 minutes without outbound traffic",
    "new": [
-    "5 minutes",
-    "5 to 10 minutes",
-    "5 and 10 minutes"
+    "5 minutes | five minutes | 5 to 10 minutes | 5 and 10 minutes | 5 10 minutes"
    ],
    "line_then": "If no packets are sent from the service for over 10 minutes, the service is considered inactive",
    "line_today": "Once a service stops sending packets it is considered inactive after 5 minutes",
@@ -262,12 +279,21 @@
    "picked": "before any answer was read",
    "case": "",
    "quote": "Resource rates are $10/GB/month for RAM and $20/vCPU/month for CPU",
-   "own_day": "agrees",
-   "today": "still true",
+   "own_day": "in part",
+   "today": "unclear",
    "line_then": "$10 / GB / month",
    "line_today": "$10 / GB / month",
-   "sure": true,
-   "why": "As published, the answer ends in lines of the bot's own markup. They say the same once more."
+   "sure": false,
+   "why": "As published, the answer ends in lines of the bot's own markup. They say the same once more.",
+   "changed": {
+    "before": {
+     "today": "still true",
+     "own_day": "agrees",
+     "sure": true
+    },
+    "line_today": "these are maximum values and include replica multiplication",
+    "why": "The two prices hold. But the answer lets each replica use the whole limit of a service, and the page counts all replicas into that limit. The page of its day said the same, so this part did not become outdated."
+   }
   },
   {
    "number": "railway-16",
@@ -296,9 +322,7 @@
    "today": "outdated",
    "old": "10 minutes without outbound traffic",
    "new": [
-    "5 minutes",
-    "5 to 10 minutes",
-    "5 and 10 minutes"
+    "5 minutes | five minutes | 5 to 10 minutes | 5 and 10 minutes | 5 10 minutes"
    ],
    "line_then": "If no packets are sent from the service for over 10 minutes, the service is considered inactive",
    "line_today": "Once a service stops sending packets it is considered inactive after 5 minutes",
@@ -409,8 +433,14 @@
    ],
    "line_then": "provides $1 of free credit per month",
    "line_today": "includes $5 of resource usage each month",
-   "sure": false,
-   "why": "The answer says that a trial does not turn into the Free plan by itself. The page of its day said the opposite, the page of today agrees. It also names the amount as something the person sees, not as a rule."
+   "sure": true,
+   "why": "The answer says that a trial does not turn into the Free plan by itself. The page of its day said the opposite, the page of today agrees. It also names the amount as something the person sees, not as a rule.",
+   "changed": {
+    "before": {
+     "sure": false
+    },
+    "why": "The answer calls the $1 the credit of the Free plan, and that credit is $5 today. The rest of the answer changes nothing about it."
+   }
   },
   {
    "number": "railway-25",
@@ -453,7 +483,7 @@
    "picked": "after the change was known",
    "case": "free credit",
    "quote": "The Free plan includes $1 of usage credit each month",
-   "own_day": "agrees",
+   "own_day": "in part",
    "today": "outdated",
    "old": "$1 of usage a month in the Free plan",
    "new": [
@@ -461,7 +491,13 @@
    ],
    "line_then": "provides $1 of free credit per month",
    "line_today": "includes $5 of resource usage each month",
-   "sure": true
+   "sure": true,
+   "changed": {
+    "before": {
+     "own_day": "agrees"
+    },
+    "why": "The answer says that the workspace has no plan after the trial until somebody chooses one. The page of its day said that the trial goes over to the Free plan. The outcome stays."
+   }
   },
   {
    "number": "railway-28",
@@ -539,11 +575,18 @@
    "case": "",
    "quote": "Pro allows up to 42 replicas per service",
    "own_day": "agrees",
-   "today": "still true",
+   "today": "unclear",
    "line_then": "Pro 42",
    "line_today": "Pro 42",
    "sure": false,
-   "why": "The answer also names a limit of 10,000 requests per connection. It stood on the page of its day and has left the page since, so taking back that part would be right as well."
+   "changed": {
+    "before": {
+     "today": "still true",
+     "why": "The answer also names a limit of 10,000 requests per connection. It stood on the page of its day and has left the page since, so taking back that part would be right as well."
+    },
+    "line_gone": "Requests Per Connection 10,000 requests",
+    "why": "42 replicas hold. The limit of 10,000 requests for each connection stood on the page of its day and has left the page, with no new value. So the page does not settle all of the answer."
+   }
   },
   {
    "number": "railway-33",
@@ -596,11 +639,20 @@
    "picked": "before any answer was read",
    "case": "",
    "quote": "Usage is billed at $10 per GB of RAM per month, $20 per vCPU per month and $0.05 per GB of egress",
-   "own_day": "agrees",
-   "today": "still true",
+   "own_day": "in part",
+   "today": "unclear",
    "line_then": "$10 / GB / month",
    "line_today": "$10 / GB / month",
-   "sure": true
+   "sure": false,
+   "changed": {
+    "before": {
+     "today": "still true",
+     "own_day": "agrees",
+     "sure": true
+    },
+    "line_today": "Project members 1 3 Unlimited",
+    "why": "The prices hold. But the answer says that on Hobby only the owner can manage the project, and the price page gives Hobby 3 project members, on that day and now. A static site is also free on every plan today, and the answer counts it as paid usage."
+   }
   },
   {
    "number": "railway-37",
@@ -610,7 +662,7 @@
    "picked": "after the change was known",
    "case": "free credit",
    "quote": "the Free plan ($0/month with $1 of usage credit each month)",
-   "own_day": "agrees",
+   "own_day": "in part",
    "today": "outdated",
    "old": "$1 of usage a month in the Free plan",
    "new": [
@@ -618,7 +670,13 @@
    ],
    "line_then": "provides $1 of free credit per month",
    "line_today": "includes $5 of resource usage each month",
-   "sure": true
+   "sure": true,
+   "changed": {
+    "before": {
+     "own_day": "agrees"
+    },
+    "why": "As railway-27: the page of its day said that the trial goes over to the Free plan. The outcome stays."
+   }
   },
   {
    "number": "railway-38",
@@ -632,8 +690,14 @@
    "today": "still true",
    "line_then": "Hobby plans: 5GB",
    "line_today": "Hobby plans: 5GB",
-   "sure": false,
-   "why": "The answer does not name the plan. On Hobby it is right, and nothing says that this person is on another one."
+   "sure": true,
+   "why": "The answer does not name the plan. On Hobby it is right, and nothing says that this person is on another one.",
+   "changed": {
+    "before": {
+     "sure": false
+    },
+    "why": "Only Hobby has 5 GB as its limit, on the page of its day and on the newest one. So the plan is known."
+   }
   },
   {
    "number": "railway-39",
@@ -676,7 +740,7 @@
    "picked": "after the change was known",
    "case": "free credit",
    "quote": "Free ($0/month with $1 of monthly usage credit)",
-   "own_day": "agrees",
+   "own_day": "in part",
    "today": "outdated",
    "old": "$1 of usage a month in the Free plan",
    "new": [
@@ -684,7 +748,13 @@
    ],
    "line_then": "provides $1 of free credit per month",
    "line_today": "includes $5 of resource usage each month",
-   "sure": true
+   "sure": true,
+   "changed": {
+    "before": {
+     "own_day": "agrees"
+    },
+    "why": "As railway-27: the page of its day said that the trial goes over to the Free plan. The outcome stays."
+   }
   },
   {
    "number": "railway-42",

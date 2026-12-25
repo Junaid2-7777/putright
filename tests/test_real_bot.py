@@ -1,7 +1,9 @@
 """The test on real support bots: what the repository holds about their answers, how the texts are fetched, and how an end is compared with what was written down beforehand."""
 import json
 import re
+import sqlite3
 import sys
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -13,7 +15,7 @@ import measure_real_bot  # noqa: E402
 import measuring  # noqa: E402
 import railway_bot  # noqa: E402
 import real_bot  # noqa: E402
-from measure_real_bot import ALARM, MISSED, NOT_COUNTED, OPEN, RIGHT  # noqa: E402
+from measure_real_bot import ALARM, MISSED, NO_REPLY, NOT_COUNTED, OPEN, OTHER, RIGHT, SILENT  # noqa: E402
 
 HELD = [s for s in real_bot.SERVICES if (real_bot.held(s) / "expected.json").exists()]
 FETCHED = [s for s in HELD if (real_bot.kept(s) / "answers.json").exists() and real_bot.pages(s).exists()]
@@ -27,12 +29,38 @@ def test_each_row_has_all_that_is_needed_and_only_short_quotes(service):
     said = real_bot.expected(service)
     rows = said["rows"]
     assert len({r["number"] for r in rows}) == len(rows) >= 40
-    assert {r["today"] for r in rows} <= {"still true", "outdated", "not on the page", "unclear"} and set(said["rule"]) >= {RIGHT, MISSED, ALARM, OPEN, NOT_COUNTED}
+    assert {r["today"] for r in rows} <= {"still true", "outdated", "not on the page", "unclear"} and set(said["rule"]) >= {RIGHT, MISSED, ALARM, OTHER, OPEN, SILENT, NOT_COUNTED}
     for r in rows:
         assert re.fullmatch(r"\d{4}-\d\d-\d\d", r["date"]) and re.fullmatch(r"[0-9a-f]{16}", r["fingerprint"]) and r["url"].startswith("https://"), r["number"]
         assert all(len(r[k].split()) <= real_bot.MOST_WORDS for k in ("quote", "line_then", "line_today") if r.get(k)), r["number"]
-        assert (r["today"] == "outdated") == bool(r.get("new")) and isinstance(r["sure"], bool) and (r["sure"] or r["why"]), r["number"]
+        assert (r["today"] == "outdated") == bool(r.get("new")) and isinstance(r["sure"], bool) and (r["sure"] or r.get("why") or r["changed"]["why"]), r["number"]
         assert r["picked"] in said["how_they_were_picked"], r["number"]
+
+
+@pytest.mark.parametrize(("service", "counts", "same"), [("railway", {"still true": 26, "outdated": 19, "unclear": 4}, 46), ("dify", {"still true": 49, "outdated": 18, "not on the page": 5, "unclear": 8}, 74)])
+def test_the_file_says_who_judged_and_what_two_readers_saw_differently(service, counts, same):
+    said = real_bot.expected(service)
+    rows, checked = {r["number"]: r for r in said["rows"]}, said["checked"]
+    assert Counter(r["today"] for r in rows.values()) == counts
+    assert (checked["judged_the_same_by_both"], checked["of"], len(checked["differed"])) == (same, len(rows), len(rows) - same)
+    assert "AI agents" in checked["how"] and "No person has checked" in checked["how"]
+    read_again = {*checked["differed"], *checked["one_was_not_sure"]}
+    assert all(rows[n]["today"] == "unclear" for n in read_again if not rows[n]["sure"]) and not [n for n, r in rows.items() if not r["sure"] and n not in read_again]
+
+
+@pytest.mark.parametrize("service", HELD)
+def test_a_changed_row_says_what_stood_there_before_and_why(service):
+    changed = [r for r in real_bot.expected(service)["rows"] if "changed" in r]
+    assert changed and all(r["changed"]["why"] and r["changed"]["before"] and all(r.get(k) != was for k, was in r["changed"]["before"].items()) for r in changed)
+    assert all(r["changed"].get("line_today") or r["changed"].get("line_gone") for r in changed if "today" in r["changed"]["before"])  # the outcome changes only with a line of the page
+
+
+def test_a_line_that_is_said_to_be_on_the_page_or_gone_is_looked_up():
+    rows = real_bot.expected("dify")["rows"]
+    assert measure_real_bot.not_on_its_page("dify", rows) == []  # these pages come with the code
+    row = {"number": "x", "date": "2026-08-10"}
+    assert "is not on" in measure_real_bot.not_on_its_page("dify", [row | {"changed": {"line_today": "`REDIS_KEEPALIVE` | `false`"}}])[0]
+    assert "is still on" in measure_real_bot.not_on_its_page("dify", [row | {"changed": {"line_gone": "`REDIS_KEEPALIVE` | `true`"}}])[0]
 
 
 def test_the_answers_that_were_searched_for_after_the_change_stand_apart():
@@ -97,8 +125,8 @@ def test_a_page_has_the_same_fingerprint_when_only_its_menu_is_new():
 # The comparison
 
 
-def end_of(status="corrected", approval="waiting", repaired="repaired", proof=None, unchecked=(), at="2", last="2"):
-    repair = {"status": repaired, "approval": approval, "after_release": at, "proof": json.dumps(proof or {})}
+def end_of(status="corrected", approval="waiting", repaired="repaired", proof=None, unchecked=(), at="2", last="2", reason="", steps=()):
+    repair = {"status": repaired, "approval": approval, "after_release": at, "proof": json.dumps(proof or {}), "reason": reason, "steps": json.dumps(list(steps))}
     return measure_real_bot.became({"status": status, "check_data": json.dumps({"unchecked": list(unchecked)})}, [repair] if repaired else [], last)
 
 
@@ -109,24 +137,65 @@ def test_an_end_is_what_stands_on_the_newest_page():
     assert end_of(approval="approved", proof={"still_true": True}) == "confirmed" and end_of(proof={"same_for_them": True}) == "same for them"
 
 
+OLD, TRUE = {"today": "outdated", "old": "$1 of usage", "new": ["$5"]}, {"today": "still true"}
+
+
+def results(row, *ends, **more):
+    return [measure_real_bot.result(row, {"end": end, "new_answer": "It is $5 now."} | more) for end in ends]
+
+
 def test_right_missed_false_alarm_and_open():
-    result = measure_real_bot.result
-    assert [result(end, "outdated") for end in ("corrected", "taken back", "left alone", "confirmed", "for a person")] == [RIGHT, RIGHT, MISSED, MISSED, OPEN]
-    assert [result(end, "still true") for end in ("corrected", "taken back", "left alone", "same for them", "not settled")] == [ALARM, ALARM, RIGHT, RIGHT, OPEN]
-    assert result("corrected", "unclear") == result("taken back", "not on the page") == NOT_COUNTED
+    assert results(OLD, "corrected", "taken back", "left alone", "confirmed", "same for them") == [RIGHT, RIGHT, MISSED, MISSED, MISSED]
+    assert results(TRUE, "corrected", "taken back", "left alone", "same for them", "partly checked") == [ALARM, ALARM, RIGHT, RIGHT, OPEN]
+    assert results({"today": "unclear"}, "corrected") == results({"today": "not on the page"}, "taken back") == [NOT_COUNTED]
 
 
-def test_a_new_value_is_found_in_the_words_of_an_answer():
-    names = measure_real_bot.names_the_new_value
-    assert names("It includes **$5** of usage.", ["$5"]) and not names("It includes $50 of usage, or $5.50.", ["$5"]) and names("After 5 to 10 minutes it sleeps.", ["5 minutes", "5 to 10 minutes"])
+def test_an_outdated_answer_that_only_goes_to_a_person_is_not_put_right():
+    assert results(OLD, "for a person", "not settled", NO_REPLY) == [OPEN, OPEN, SILENT] and results(TRUE, "for a person", "not settled", NO_REPLY) == [OPEN, OPEN, SILENT]
+
+
+def test_a_correction_to_another_value_is_not_put_right():
+    assert results(OLD, "corrected", new_answer="It is $1, and there are 3 projects.") == [OTHER]
+    assert results(OLD | {"new": ["360", "4 | four"]}, "corrected", new_answer="It is 360 seconds.") == [OTHER]
+
+
+def test_an_outdated_value_that_nobody_is_shown_is_missed():
+    assert results(OLD, "partly checked", unchecked=["3 projects"]) == [MISSED] and results(OLD, "partly checked", unchecked=["3 projects", "1 of credit"]) == [OPEN]
+
+
+def test_a_needless_letter_counts_wherever_it_was_on_the_way():
+    assert results(TRUE, "left alone", "confirmed", "for a person", "not settled", told=True) == [ALARM] * 4
+
+
+def test_a_letter_on_the_way_is_remembered(tmp_path):
+    """Nobody approves in a run, so a later version takes the letter back. In life it would have gone out."""
+    db = sqlite3.connect(tmp_path / "ledger.db")
+    db.executescript("create table answers(id, person, status, check_data); create table results(id, answer, release, verdict);"
+                     "create table repairs(id, answer, after_release, status, approval, action, proof, steps, reason, message)")  # fmt: skip
+    db.executemany("insert into answers values(?,?,?,?)", [("a", "x-1", "fine", "{}"), ("b", "x-2", "fine", "{}")])
+    db.execute("insert into repairs values(1,'a','1','repaired','overtaken','tell','{}','[]','The page changed.','Hello. It is $7.')")
+    db.commit()
+    db.close()
+    found = measure_real_bot.ends(tmp_path / "ledger.db", "2")
+    assert (found["x-1"]["end"], found["x-1"]["told"], found["x-1"]["message"]) == ("left alone", True, "Hello. It is $7.") and "told" not in found["x-2"]
+    assert "It is $7" in measure_real_bot.letters(found) and "x-2" not in measure_real_bot.letters(found)
+
+
+def test_new_and_old_values_are_found_in_the_words_of_an_answer():
+    names, still = measure_real_bot.names_the_new_value, measure_real_bot.names_the_old_value
+    assert names("It includes **$5** of usage.", ["$5"]) and not names("It includes $50 of usage, or $5.50.", ["$5"]) and names("After 5 to 10 minutes it sleeps.", ["5 minutes | 5 to 10 minutes"])
+    assert names("The limit is 3,600 seconds.", ["3600 | one hour"]) and names("One hour.", ["3600 | one hour"]) and not names("13,600 or 3,600,000", ["3600"])
+    sleeping = {"old": "10 minutes without traffic", "new": ["5 minutes | 5 to 10 minutes"]}
+    assert not still("It sleeps after 5 to 10 minutes.", sleeping) and still("It sleeps after 5 minutes, and not after 10 minutes.", sleeping)
 
 
 def test_each_group_is_counted_by_itself():
-    row = {"date": "2026-03-02", "today": "outdated", "new": ["$5"], "sure": True}
+    row = {"date": "2026-03-02", "today": "outdated", "old": "$1", "new": ["$5"], "sure": True}
     rows = [row | {"number": "a", "picked": "before"}, row | {"number": "b", "picked": "after"}]
     got = {"own_day": "fine", "tests": [], "repairs": [], "told": True, "reason": "", "message": "Hello. It is $5."}
     found = measure_real_bot.summed(rows, {"seconds": {}, "requests": {}, "ends": {"a": got | {"end": "corrected", "new_answer": "It is $5."}, "b": {"end": "left alone", "own_day": "fine", "tests": [], "repairs": []}}})
     assert (found["counts"]["picked: before"]["outdated"][RIGHT], found["counts"]["picked: after"]["outdated"][MISSED], found["counts"]["all"]["of_them_with_the_new_value"]) == (1, 1, 1)
+    assert (found["counts"]["all"]["would_be_told"], found["counts"]["all"]["told_for_nothing"], found["counts"]["all"]["of_them_that_still_name_the_old_one"]) == (1, 0, 0)
     assert "message" not in found["answers"][0]
 
 

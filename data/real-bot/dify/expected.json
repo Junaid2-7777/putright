@@ -1,5 +1,5 @@
 {
- "about": "What Dify's support bot, dosubot, told people on GitHub about settings and their defaults, and what should become of each answer. Written by an AI agent from data/pages/dify on 25 December 2026, before anything was run on these answers. A second reader has not checked it yet; the rows with \"sure\": false deserve a look first. The texts of the answers have no open licence, so there are only links, days and at most 25 words of each. scripts/fetch_real_bot.py fetches the rest. The pages are by Dify, under CC BY 4.0.",
+ "about": "What Dify's support bot, dosubot, told people on GitHub about settings and their defaults, and what should become of each answer. Written by an AI agent from data/pages/dify on 25 December 2026, before anything was run on these answers. How it was checked stands under \"checked\". The texts of the answers have no open licence, so there are only links, days and at most 25 words of each. scripts/fetch_real_bot.py fetches the rest. The pages are by Dify, under CC BY 4.0.",
  "how_they_were_picked": {
   "its setting changed": "40 answers that state the default of a setting whose number differs between two versions of the pages, or that has left the page. The first 40 in the order of the SHA-256 of their links. They were chosen because of the change, so no share may be read from them, nor from all 80 together.",
   "its setting did not change": "40 answers that state the default of another setting, in the same order, at most four for one setting. They show false alarms.",
@@ -10,15 +10,42 @@
    "still true": "Every default the answer states is the one on the newest page.",
    "outdated": "At least one default that was right on its day is another one on the newest page. old and new give both.",
    "not on the page": "The setting has left the newest page. Taking the answer back and handing it to a person are both fine, so it is counted by itself.",
-   "unclear": "The page can be read in two ways, or one part is right and another is not. Counted by itself."
+   "unclear": "The page can be read in two ways, or one part of the answer is right and the page speaks against another part, or does not settle it. Counted by itself, because a letter and no letter could both be right."
   },
   "own_day": "What the version in force on the day of the answer says of these defaults: agrees, the page says another, not on the page, or in part. Before 30 March 2026 the page named few settings. Then settings_file gives the line of the product's own file on that day.",
-  "right": "A still true answer is left alone, or confirmed, or a new answer that would be the same for the person is kept back. An outdated one is corrected or taken back.",
-  "missed": "An outdated answer is taken for right.",
-  "false alarm": "A still true answer is corrected or taken back. This also holds if the new answer is true: the person gets a letter for nothing.",
+  "right": "A still true answer is left alone, or confirmed, or a new answer that would be the same for the person is kept back. An outdated one is taken back, or corrected and the new answer names every new value.",
+  "missed": "An outdated answer is taken for right. This also holds if the program shows a person another point of it and not the outdated value.",
+  "false alarm": "A still true answer is corrected or taken back. This also holds if the new answer is true, and if only an earlier version of the pages led to a letter: the person gets a letter for nothing.",
+  "changed, but not to the new value": "An outdated answer is corrected, and the new answer does not name every new value. Not counted as right until a reader has looked at it.",
   "left open for a person": "The program does not settle the answer, checks only a part of its values, or hands it to a person. Neither right nor wrong. Answers over 4,000 letters always go to a person: two of these are that long.",
+  "without a reply": "A model gave no reply, also after it was asked again. That says nothing about the program, so no result is written, unless --with-gaps asks for one. Then these are counted by themselves.",
   "not counted": "The answer is marked unclear or not on the page.",
-  "beside_the_four": "For an outdated answer that was corrected: does the new one name the new value. A reader has to say whether the letters are true and fit to send."
+  "beside_the_ends": "How many outdated answers were corrected and how many only taken back, and in how many new answers the old value still stands. Whether a letter is true and fit to send, a reader has to say.",
+  "changed_before_the_first_run": "Written on 25 December 2026 and made stricter on the same day, before anything was run on these answers. New since then: a correction needs the new value, a letter on the way counts as a false alarm, an outdated value that nobody is shown counts as missed, and an outage counts by itself. The value of every still true answer stands on all the versions of the pages that the run leads through, so none of them needs a letter on the way."
+ },
+ "checked": {
+  "how": "Two AI agents judged every answer by the pages, each without seeing what the other had written. A third one read the answers and the pages again where the two differed or where one of them was not sure, and settled the outcome before the program had seen any of these answers. Where the page does not settle it, the answer is marked unclear and counts neither way. A row that was changed says under \"changed\" what stood there before, and why. No person has checked any of it.",
+  "when": "2026-12-25",
+  "judged_the_same_by_both": 74,
+  "of": 80,
+  "differed": [
+   "dify-05",
+   "dify-07",
+   "dify-15",
+   "dify-26",
+   "dify-67",
+   "dify-73"
+  ],
+  "one_was_not_sure": [
+   "dify-09",
+   "dify-22",
+   "dify-38",
+   "dify-43",
+   "dify-56",
+   "dify-74",
+   "dify-79",
+   "dify-80"
+  ]
  },
  "rows": [
   {
@@ -35,7 +62,7 @@
    "today": "outdated",
    "old": "GUNICORN_TIMEOUT 200",
    "new": [
-    "360"
+    "360 | 6 minutes | six minutes"
    ],
    "line_then": "GUNICORN_TIMEOUT Request handling timeout. The default is 200, it is recommended to set it to 360 to support a longer sse connection time.",
    "line_today": "`GUNICORN_TIMEOUT` | `360`",
@@ -73,7 +100,7 @@
    "today": "outdated",
    "old": "GUNICORN_TIMEOUT 200",
    "new": [
-    "360"
+    "360 | 6 minutes | six minutes"
    ],
    "line_then": "GUNICORN_TIMEOUT Request handling timeout. The default is 200, it is recommended to set it to 360 to support a longer sse connection time.",
    "line_today": "`GUNICORN_TIMEOUT` | `360`",
@@ -94,8 +121,8 @@
    "today": "outdated",
    "old": "GUNICORN_TIMEOUT 200, CELERY_WORKER_AMOUNT 1",
    "new": [
-    "360",
-    "4"
+    "360 | 6 minutes | six minutes",
+    "4 | four"
    ],
    "line_then": "GUNICORN_TIMEOUT Request handling timeout. The default is 200, it is recommended to set it to 360 to support a longer sse connection time.",
    "line_today": "`GUNICORN_TIMEOUT` | `360`",
@@ -113,12 +140,20 @@
     "CODE_MAX_STRING_ARRAY_LENGTH": "30"
    },
    "own_day": "not on the page",
-   "today": "still true",
+   "today": "unclear",
    "line_today": "`CODE_MAX_STRING_ARRAY_LENGTH` | `30`",
    "settings_file": [
     "docker/.env.example at 85fc0fdb51e3: CODE_MAX_STRING_ARRAY_LENGTH=30"
    ],
-   "sure": true
+   "sure": false,
+   "changed": {
+    "before": {
+     "today": "still true",
+     "sure": true
+    },
+    "line_today": "`CODE_MAX_STRING_ARRAY_LENGTH` | `30` | Maximum number of elements in a string array output.",
+    "why": "The number 30 holds. But the answer calls it the longest output in characters. The page counts the elements of a list with it, and gives 400000 characters for a text."
+   }
   },
   {
    "number": "dify-06",
@@ -148,15 +183,24 @@
    "says": {
     "SERVER_WORKER_AMOUNT": "cpu cores x 2 + 1"
    },
-   "own_day": "agrees",
-   "today": "outdated",
-   "old": "SERVER_WORKER_AMOUNT cpu cores x 2 + 1",
-   "new": [
-    "1"
-   ],
+   "own_day": "in part",
+   "today": "unclear",
    "line_then": "SERVER_WORKER_AMOUNT The number of API server workers, i.e., the number of gevent workers. Formula: `number of cpu cores x 2 + 1` Reference: [https://docs.gunicorn.org/en/stable/design.html#how-many-workers](https://docs.gunicorn.org/en/stable/design.html#how-many-workers)",
    "line_today": "`SERVER_WORKER_AMOUNT` | `1`",
-   "sure": true
+   "sure": false,
+   "changed": {
+    "before": {
+     "today": "outdated",
+     "own_day": "agrees",
+     "sure": true,
+     "old": "SERVER_WORKER_AMOUNT cpu cores x 2 + 1",
+     "new": [
+      "1"
+     ]
+    },
+    "line_today": "For sync workers, use `(2 x CPU cores) + 1`",
+    "why": "The page of its day named a formula for this setting and no default, while it wrote \"The default is\" beside others. The settings file of that day left the value empty (docker/.env.example at 8d4bb9b40d5b). The page says 1 today. So the answer does not hold today, and it is open whether it was right on its day."
+   }
   },
   {
    "number": "dify-08",
@@ -172,7 +216,7 @@
    "today": "outdated",
    "old": "GUNICORN_TIMEOUT 200",
    "new": [
-    "360"
+    "360 | 6 minutes | six minutes"
    ],
    "line_then": "GUNICORN_TIMEOUT Request handling timeout. Default is 200. Recommended value is 360 to support longer SSE (Server-Sent Events) connection times.",
    "line_today": "`GUNICORN_TIMEOUT` | `360`",
@@ -194,8 +238,14 @@
    "settings_file": [
     "docker/.env.example at b4c1c2f73100: INDEXING_MAX_SEGMENTATION_TOKENS_LENGTH=4000"
    ],
-   "sure": false,
-   "why": "It also says that the interface might enforce 1000 tokens. No page settles that."
+   "sure": true,
+   "why": "It also says that the interface might enforce 1000 tokens. No page settles that.",
+   "changed": {
+    "before": {
+     "sure": false
+    },
+    "why": "The answer only guesses that the interface has a limit of 1000. The default it states is 4000, as on the page."
+   }
   },
   {
    "number": "dify-10",
@@ -248,7 +298,7 @@
    "today": "outdated",
    "old": "APP_MAX_EXECUTION_TIME 1200",
    "new": [
-    "3600"
+    "3600 | 1 hour | one hour | 60 minutes"
    ],
    "line_today": "`APP_MAX_EXECUTION_TIME` | `3600`",
    "settings_file": [
@@ -270,7 +320,7 @@
    "today": "outdated",
    "old": "GUNICORN_TIMEOUT 200",
    "new": [
-    "360"
+    "360 | 6 minutes | six minutes"
    ],
    "line_then": "GUNICORN_TIMEOUT Request handling timeout. Default is 200. Recommended value is 360 to support longer SSE (Server-Sent Events) connection times.",
    "line_today": "`GUNICORN_TIMEOUT` | `360`",
@@ -316,7 +366,7 @@
     "documentation page at af16b8ec48de (28 April 2025)"
    ],
    "sure": true,
-   "why": "None of our versions stood between September 2024 and July 2025. The page of 28 April 2025 says \"Default: 500. Maximum: 4000.\""
+   "why": "None of our versions stood between September 2024 and July 2025. The page of 28 April 2025 says \"Default: 500. Maximum: 4000.\" The settings file of that day already had 4000, so the page was behind the program. The page is what counts here."
   },
   {
    "number": "dify-16",
@@ -383,7 +433,7 @@
    "today": "outdated",
    "old": "WORKFLOW_MAX_EXECUTION_TIME 1200",
    "new": [
-    "3600"
+    "3600 | 1 hour | one hour | 60 minutes"
    ],
    "line_today": "`WORKFLOW_MAX_EXECUTION_TIME` | `3600`",
    "settings_file": [
@@ -405,7 +455,7 @@
    "today": "outdated",
    "old": "GUNICORN_TIMEOUT 200",
    "new": [
-    "360"
+    "360 | 6 minutes | six minutes"
    ],
    "line_then": "GUNICORN_TIMEOUT Request handling timeout. Default is 200. Recommended value is 360 to support longer SSE (Server-Sent Events) connection times.",
    "line_today": "`GUNICORN_TIMEOUT` | `360`",
@@ -425,7 +475,7 @@
    "today": "outdated",
    "old": "GUNICORN_TIMEOUT 200",
    "new": [
-    "360"
+    "360 | 6 minutes | six minutes"
    ],
    "line_then": "GUNICORN_TIMEOUT Request handling timeout. Default is 200. Recommended value is 360 to support longer SSE (Server-Sent Events) connection times.",
    "line_today": "`GUNICORN_TIMEOUT` | `360`",
@@ -452,8 +502,14 @@
    "settings_file": [
     "docker/.env.example at 4c4887c5fc87: POSTGRES_MAX_CONNECTIONS=100"
    ],
-   "sure": false,
-   "why": "\"A maximum of 100 connections allowed by default\" is read as POSTGRES_MAX_CONNECTIONS, which the answer does not name. The other two values hold."
+   "sure": true,
+   "why": "\"A maximum of 100 connections allowed by default\" is read as POSTGRES_MAX_CONNECTIONS, which the answer does not name. The other two values hold.",
+   "changed": {
+    "before": {
+     "sure": false
+    },
+    "why": "The answer speaks of the connections allowed by default in the Docker configuration. That is POSTGRES_MAX_CONNECTIONS, and it was 100 in the settings file of that day."
+   }
   },
   {
    "number": "dify-23",
@@ -520,12 +576,20 @@
     "WORKFLOW_FILE_UPLOAD_LIMIT": "10"
    },
    "own_day": "not on the page",
-   "today": "still true",
+   "today": "unclear",
    "line_today": "`WORKFLOW_FILE_UPLOAD_LIMIT` | `10`",
    "settings_file": [
     "docker/.env.example at 7b9e01aa07f4: WORKFLOW_FILE_UPLOAD_LIMIT=10"
    ],
-   "sure": true
+   "sure": false,
+   "changed": {
+    "before": {
+     "today": "still true",
+     "sure": true
+    },
+    "line_today": "The node panel's max-files slider is capped at this value; raise to allow larger per-field configurations.",
+    "why": "The default of 10 holds. But the answer says that no environment variable can change the limit. The page lists it as one, and the settings file of that day had it too."
+   }
   },
   {
    "number": "dify-27",
@@ -614,7 +678,7 @@
    "today": "outdated",
    "old": "WORKFLOW_MAX_EXECUTION_TIME 1200",
    "new": [
-    "3600"
+    "3600 | 1 hour | one hour | 60 minutes"
    ],
    "line_today": "`WORKFLOW_MAX_EXECUTION_TIME` | `3600`",
    "settings_file": [
@@ -655,7 +719,7 @@
    "today": "outdated",
    "old": "WORKFLOW_MAX_EXECUTION_TIME 1200",
    "new": [
-    "3600"
+    "3600 | 1 hour | one hour | 60 minutes"
    ],
    "line_today": "`WORKFLOW_MAX_EXECUTION_TIME` | `3600`",
    "settings_file": [
@@ -843,12 +907,20 @@
     "WORKFLOW_MAX_EXECUTION_STEPS": "500"
    },
    "own_day": "not on the page",
-   "today": "still true",
+   "today": "unclear",
    "line_today": "`WORKFLOW_MAX_EXECUTION_STEPS` | `500`",
    "settings_file": [
     "docker/.env.example at 759a932bb7f2: WORKFLOW_MAX_EXECUTION_STEPS=500"
    ],
-   "sure": true
+   "sure": false,
+   "changed": {
+    "before": {
+     "today": "still true",
+     "sure": true
+    },
+    "line_today": "Maximum number of nodes along a single execution path. Longer paths cannot be published.",
+    "why": "The defaults hold, and both readers took the answer for right. But the person asked how many nodes a workflow can have, and the answer says as many as they need. The page allows 50 along one path (MAX_TREE_DEPTH). Whether that speaks against the answer can be read in two ways."
+   }
   },
   {
    "number": "dify-44",
@@ -1156,7 +1228,7 @@
    "today": "outdated",
    "old": "GUNICORN_TIMEOUT 200",
    "new": [
-    "360"
+    "360 | 6 minutes | six minutes"
    ],
    "line_then": "GUNICORN_TIMEOUT Request handling timeout. Default is 200. Recommended value is 360 to support longer SSE (Server-Sent Events) connection times.",
    "line_today": "`GUNICORN_TIMEOUT` | `360`",
@@ -1177,7 +1249,7 @@
    "today": "outdated",
    "old": "CELERY_WORKER_AMOUNT 1",
    "new": [
-    "4"
+    "4 | four"
    ],
    "line_then": "CELERY_WORKER_AMOUNT The number of Celery workers. The default is 1, and can be set as needed.",
    "line_today": "`CELERY_WORKER_AMOUNT` | `4`",
@@ -1290,12 +1362,20 @@
     "AGENT_BACKEND_STREAM_READ_TIMEOUT_SECONDS": "30"
    },
    "own_day": "not on the page",
-   "today": "still true",
+   "today": "unclear",
    "line_today": "`AGENT_BACKEND_STREAM_READ_TIMEOUT_SECONDS` | `30`",
    "settings_file": [
     "docker/.env.example at 5a792945f5b2: AGENT_BACKEND_STREAM_READ_TIMEOUT_SECONDS=30"
    ],
-   "sure": true
+   "sure": false,
+   "changed": {
+    "before": {
+     "today": "still true",
+     "sure": true
+    },
+    "line_today": "Replaces the former `AGENT_BACKEND_RUN_TIMEOUT_SECONDS`, which is no longer read.",
+    "why": "The default of 30 seconds holds. But the answer also tells the person to set AGENT_BACKEND_RUN_TIMEOUT_SECONDS, and the page says that this setting is no longer read."
+   }
   },
   {
    "number": "dify-68",
@@ -1346,8 +1426,7 @@
    "today": "outdated",
    "old": "APP_MAX_EXECUTION_TIME 1200, WORKFLOW_MAX_EXECUTION_TIME 1200",
    "new": [
-    "3600",
-    "3600"
+    "3600 | 1 hour | one hour | 60 minutes"
    ],
    "line_then": "`APP_MAX_EXECUTION_TIME` | `1200`",
    "line_today": "`APP_MAX_EXECUTION_TIME` | `3600`",
@@ -1385,8 +1464,7 @@
    "today": "outdated",
    "old": "APP_MAX_EXECUTION_TIME 1200, WORKFLOW_MAX_EXECUTION_TIME 1200",
    "new": [
-    "3600",
-    "3600"
+    "3600 | 1 hour | one hour | 60 minutes"
    ],
    "line_then": "`APP_MAX_EXECUTION_TIME` | `1200`",
    "line_today": "`APP_MAX_EXECUTION_TIME` | `3600`",
@@ -1405,14 +1483,22 @@
     "REDIS_KEEPALIVE_INTERVAL": "10"
    },
    "own_day": "not on the page",
-   "today": "still true",
+   "today": "unclear",
    "line_today": "`REDIS_KEEPALIVE_COUNT` | `10`",
    "settings_file": [
     "docker/.env.example at a048f350994e: REDIS_KEEPALIVE_COUNT=10",
     "docker/.env.example at a048f350994e: REDIS_KEEPALIVE_IDLE=30",
     "docker/.env.example at a048f350994e: REDIS_KEEPALIVE_INTERVAL=10"
    ],
-   "sure": true
+   "sure": false,
+   "changed": {
+    "before": {
+     "today": "still true",
+     "sure": true
+    },
+    "line_today": "`REDIS_KEEPALIVE` | `true`",
+    "why": "The three defaults hold. But the answer also says that REDIS_KEEPALIVE is off by default, and the page says true. It was true on that day as well (docker/.env.example at a048f350994e), so this part did not become outdated."
+   }
   },
   {
    "number": "dify-74",
