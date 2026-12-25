@@ -258,8 +258,23 @@ def test_each_round_says_who_made_it_and_so_does_the_recording(ledger):
     known = json.loads(ledger.get("recording"))
     by = json.loads((made() / "work" / "2025.1.21" / "made-by.json").read_text(encoding="utf-8"))
     assert by == json.loads((made() / "work" / "2025.4.2" / "made-by.json").read_text(encoding="utf-8")) == known["made_by"] and by["program"] and by["rules"]
-    marks = {(s["attributes"]["putright.commit"], s["attributes"]["putright.rules"]) for s in steps() if not s["parent_id"]}
+    marks = {(s["attributes"].get("putright.commit", ""), s["attributes"]["putright.rules"]) for s in steps() if not s["parent_id"]}
     assert marks == {(by["commit"], by["rules"])}
+
+
+def test_to_begin_anew_keeps_the_whole_texts_of_a_finished_recording(demo, tmp_path, monkeypatch, capsys):
+    """Future AGI deletes a trace after 14 days, and scripts/send_again.py needs these to send it once more."""
+    work = tmp_path / "make-demo"
+    monkeypatch.setattr(demo, "WORK", work)
+    for version, _ in demo.ROUNDS[:-1]:
+        (work / version).mkdir(parents=True)
+    demo.begin_anew(work)
+    assert list(tmp_path.glob("make-demo*")) == [], "an unfinished one is of no use"
+    for version, _ in demo.ROUNDS:
+        (work / version).mkdir(parents=True)
+    demo.begin_anew(work)
+    (aside,) = tmp_path.glob("make-demo*")
+    assert aside.name.startswith("make-demo-until-") and (aside / "2025.4.2").is_dir() and aside.name in capsys.readouterr().out
 
 
 def test_other_days_or_decisions_make_another_program(demo, monkeypatch):
@@ -418,6 +433,7 @@ def test_the_recording_says_what_future_agi_did(demo, ledger, monkeypatch):
     assert said["traces"] is False and said["drafts"] > 5 and said["objected"] == 2 and said["no_verdict"] == 0
     monkeypatch.setenv("FI_API_KEY", "a")
     monkeypatch.setenv("FI_SECRET_KEY", "b")
+    monkeypatch.setattr(cloud, "missing_keys", lambda: pytest.fail("a rehearsal says that nothing is missing, and sends no run"))
     assert demo.future_agi([step("eval.groundedness", **{"output.value": "not asked: the limit of the plan is reached"})]) == {"traces": True, "drafts": 0, "objected": 0, "no_verdict": 1}
 
 
@@ -427,5 +443,5 @@ def test_the_protocol_says_what_somebody_should_look_at(demo, capsys):
     demo.protocol()
     said = capsys.readouterr().out
     assert re.search(r"Made by commit \w+, rules \w{8}\n", said) and re.search(r"Plain code read \d+ drafts and sent \d+ back, \d+ of them only over the plan", said)
-    assert "The runs are NOT in its dashboard" in said and "1x not asked: the limit of the plan is reached" in said and "Requests to a model that failed: 1 openai.APITimeoutError" in said
+    assert "The runs were NOT sent to its dashboard" in said and "1x not asked: the limit of the plan is reached" in said and "Requests to a model that failed: 1 openai.APITimeoutError" in said
     assert "plan: " in said and "From which day does it hold? open" in said

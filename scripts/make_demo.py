@@ -1,7 +1,7 @@
 """Record the run that `putright demo` opens: 24 made-up past answers meet four versions of Docker's own pages, with real models and Future AGI's verdict.
 
   uv run python scripts/make_demo.py          about half an hour. If it stops, the same command goes on after the last finished round
-  uv run python scripts/make_demo.py --anew   forgets an unfinished recording and begins again
+  uv run python scripts/make_demo.py --anew   forgets an unfinished recording and begins again. A finished one moves aside in .cache/
   uv run python scripts/make_demo.py --check  asks no model: looks over what is in data/ and prints its protocol
   uv run python scripts/make_demo.py --stand-in   rehearses all of it with a played provider, in .cache/make-demo-rehearsal. No key, no cost, and data/ stays as it is
   With --without-future-agi it begins although Future AGI has no part in it. Else it stops at once if the two keys are missing or give no verdict.
@@ -349,11 +349,11 @@ def keep(last: Path, found: dict, steps: list[Path]) -> None:
     copy_ledger(last / "ledger.db", LEDGER)
     spans = [json.loads(line) for file in (last / "traces.jsonl", *steps) for line in file.read_text(encoding="utf-8").splitlines()]
     store = Store(LEDGER)
-    recording(store, future_agi=future_agi(spans))
     recording(store, models=models(spans), later={"version": LATER} if LATER in LIBRARIES["demo"].releases else None)
     store.write("delete from settings where key in ('desk_key', 'bot_key') or key like 'again %'")
     store.write("delete from events where kind='tracing'")  # each start says where its traces go
     store.write("delete from readings")  # what the models said about each answer, so that nobody asks twice. It stands in the traces
+    recording(store, future_agi=future_agi(spans))
     store.db.commit()
     store.db.execute("vacuum")
     store.db.close()
@@ -386,11 +386,11 @@ def event(kept: dict) -> dict:
 
 
 def future_agi(spans: list[dict]) -> dict[str, object]:
-    """What Future AGI did in this recording. traces: is each run in its dashboard as well. drafts: how many it read before they left, objected: to how many of them it said no,
+    """What Future AGI did in this recording. traces: was each run sent to its dashboard as well, as tracing.py does it once both keys are set. drafts: how many it read before they left, objected: to how many of them it said no,
     no_verdict: how many it said nothing about, because its limit was reached or it did not reply."""
     read = [s for s in spans if s["name"].startswith("eval.")]
     said = [e["attributes"].get("gen_ai.evaluation.score.label") for s in read for e in s.get("events") or [] if e["name"] == "gen_ai.evaluation.result"]
-    return {"traces": not cloud.missing_keys(), "drafts": len(said), "objected": sum(x != "pass" for x in said), "no_verdict": len(read) - len(said)}
+    return {"traces": bool(os.getenv("FI_API_KEY") and os.getenv("FI_SECRET_KEY")), "drafts": len(said), "objected": sum(x != "pass" for x in said), "no_verdict": len(read) - len(said)}
 
 
 def models(spans: list[dict]) -> dict[str, str]:
@@ -502,7 +502,7 @@ def how_it_went(store: Store, known: dict, spans: list[dict]) -> list[str]:
     back = [s for s in drafts if s["status"]["status_code"] == "ERROR"]
     out.append(f"Plain code read {len(drafts)} drafts and sent {len(back)} back, {sum(map(only_the_plan, back))} of them only over the plan")
     if said := known.get("future_agi"):
-        out.append(f"Future AGI read {said['drafts']} drafts and objected to {said['objected']}. It said nothing about {said['no_verdict']}. The runs are {'also' if said['traces'] else 'NOT'} in its dashboard")
+        out.append(f"Future AGI read {said['drafts']} drafts and objected to {said['objected']}. It said nothing about {said['no_verdict']}. The runs were {'also' if said['traces'] else 'NOT'} sent to its dashboard")
         out += [f"  {n}x {why}" for why, n in Counter(str(s["attributes"].get("output.value")) for s in spans if s["name"].startswith("eval.") and not s.get("events")).most_common()]
     failed = Counter(e["attributes"].get("exception.type", "") for s in spans if s["name"] == "ChatCompletion" for e in s.get("events") or [] if e["name"] == "exception")
     out.append(f"Requests to a model that failed: {', '.join(f'{n} {kind}' for kind, n in failed.items()) or 'none'}")
@@ -564,6 +564,15 @@ def rehearse() -> Path:
     return folder
 
 
+def begin_anew(work: Path) -> None:
+    """A finished recording may be the one that is published, and only here its steps have their whole texts. send_again.py sends those once more when Future AGI has deleted them, so it moves aside."""
+    if work == WORK and len(finished(work)) == len(ROUNDS):
+        aside = work.with_name(f"{work.name}-until-{time.strftime('%Y%m%d-%H%M%S')}")
+        work.rename(aside)
+        return say(f"The finished recording lies in .cache/{aside.name} from now on. Keep it as long as it is the published one.")
+    shutil.rmtree(work, ignore_errors=True)
+
+
 def main() -> None:
     asked = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     asked.add_argument("--anew", action="store_true", help="forget an unfinished recording")
@@ -582,7 +591,7 @@ def main() -> None:
     if not asked.without_future_agi and (why := no_verdict()):
         raise SystemExit(f"Future AGI would have no part in this recording: {why}. Nothing was started. To record without it all the same: --without-future-agi")
     if asked.anew:
-        shutil.rmtree(work, ignore_errors=True)
+        begin_anew(work)
     record(work)
 
 
