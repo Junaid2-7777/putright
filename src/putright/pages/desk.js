@@ -908,7 +908,7 @@ function isBack() {
 }
 const whom = ({letters, a}) => letters > 1 ? `${letters} people` : a.source === 'live' ? 'the visitor' : '1 person'
 function approve(c, boxes) {
-  const {a, r, sent} = c, words = sent ? `Approve and tell ${whom(c)}` : 'Approve quietly', b = button(words, 'yes'); b.dataset.words = words
+  const {a, r, sent} = c, words = sent ? `Approve this letter to ${whom(c)}` : 'Approve quietly', b = button(words, 'yes'); b.dataset.words = words
   b.careful = sent && a.source === 'live' || !!r.flags?.length || careful(c).length > 0
   b.onclick = work(b, boxes.problem, () => { const own = $('message'); return send('/api/approve/' + r.id, {message: own ? own.value : null, letters: c.card?.letters, by: me()}) }, () => ({
     text: !sent ? `Approved. ${{'Taken back': 'The old answer is taken back', 'Still true': 'The old answer stays'}[did(r)] || 'The stored answer is corrected'}, and nobody is messaged.` : a.source === 'live' ? 'Approved. The visitor can read it now.' : `Approved. ${c.letters > 1 ? whom(c) : a.person} ${data.recorded ? 'would now get this letter' : c.letters > 1 ? 'get this letter as soon as your helpdesk or your bot sends it' : 'gets this letter as soon as your helpdesk or your bot sends it'}.`,
@@ -952,7 +952,7 @@ function reword(c, boxes) {
   const b = opener('Change the words', boxes, () => {
     const area = el('textarea'), slip = $('letter'), box = el('div', 'own'), yes = boxes.row.querySelector('.yes')
     area.id = 'message'; remembers(area, 'words ' + c.r.id, c.r.message); area.rows = c.pages ? 14 : 20; area.setAttribute('aria-label', 'The letter'); slip.hidden = true; slip.before(area)
-    if (yes) yes.textContent = c.sent ? `Approve my words and tell ${whom(c)}` : 'Approve my words quietly'
+    if (yes) yes.textContent = c.sent ? `Approve my letter to ${whom(c)}` : 'Approve my words quietly'
     $('panel').classList.add('writing')  // the buttons stand below the letter then, not over it
     box.append(el('p', '', c.pages ? 'Change any words in the letter above. The numbers and the quoted lines have to stay as they are.' : 'Change any words in the letter above. The code has to stay exactly as it was tested.'),
       el('p', 'note', 'Numbers, units and names are compared, and words like “not”. Whether a sentence still means the same is for you to read.'))

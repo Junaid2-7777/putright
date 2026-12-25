@@ -124,7 +124,7 @@ def test_a_list_of_ten_thousand_shows_the_first_two_hundred(card):
 
 def test_a_card_has_its_parts_in_the_order_of_deciding(card):
     said = line(on_the_desk(card, key(card))["panel"])
-    parts = ["How many exports?", "ann asked, and was answered on 6 January 2026", "What the bot said on 6 January 2026", "The Free plan allows 10 exports per day.", "The letter to ann", "The Free plan allows 5 exports per day.", "Our code compared", "The line that decides it: The Free plan allows 5 exports per day.", "Open the page", "Approve and tell 1 person", "Decline"]
+    parts = ["How many exports?", "ann asked, and was answered on 6 January 2026", "What the bot said on 6 January 2026", "The Free plan allows 10 exports per day.", "The letter to ann", "The Free plan allows 5 exports per day.", "Our code compared", "The line that decides it: The Free plan allows 5 exports per day.", "Open the page", "Approve this letter to 1 person", "Decline"]
     at = [said.find(p) for p in parts]
     assert -1 not in at and at == sorted(at), dict(zip(parts, at, strict=True))
 
@@ -161,7 +161,7 @@ def test_everybody_with_the_same_answer_is_listed_on_a_click(desk):  # noqa: F81
         quiet(c)
         card = c.get("/api/desk").json()["repairs"][0]["answer"]
         shut, opened = (line(on_the_desk(c, then=do(f"await pick('{card}'); {more}"))["panel"]) for more in ("", "const box = every('details').find(d => d.className === 'twins'); box.open = true; await box.ontoggle()"))
-        assert "The letter goes to 4 people" in shut and "bob, 6 January 2026" not in shut and "Approve and tell 4 people" in shut
+        assert "The letter goes to 4 people" in shut and "bob, 6 January 2026" not in shut and "Approve this letter to 4 people" in shut
         assert all(f"{name}, 6 January 2026" in opened for name in ("ann", "bob", "cy", "dan"))
 
 
@@ -257,7 +257,7 @@ def test_after_a_decision_the_next_card_opens_and_undo_is_at_hand(desk):  # noqa
         mine = next(r for r in before["/api/desk"]["repairs"] if r["person"] == "ann")
         c.post(f"/api/approve/{mine['id']}", json={}).raise_for_status()
         after = all_replies(c)
-        script = f"await pick('{mine['answer']}'); const real = fetch, after = {json.dumps(after)}; fetch = async (url, o) => {{ if (o) {{ await real(url, o); fetch = async url => ({{ok: true, json: async () => after[url]}}); return {{ok: true, json: async () => ({{}})}} }} return real(url) }}; await press('Approve and tell')"
+        script = f"await pick('{mine['answer']}'); const real = fetch, after = {json.dumps(after)}; fetch = async (url, o) => {{ if (o) {{ await real(url, o); fetch = async url => ({{ok: true, json: async () => after[url]}}); return {{ok: true, json: async () => ({{}})}} }} return real(url) }}; await press('Approve this letter')"
         seen = read("desk.html", before, do(script))
         assert seen["sent"] == [[f"/api/approve/{mine['id']}", {"message": None, "letters": 1, "by": ""}]]
         assert "Approved. ann gets this letter as soon as your helpdesk or your bot sends it." in line(seen["said"]) and "Undo" in seen["said"]
@@ -272,8 +272,8 @@ def test_the_words_can_be_changed_and_the_page_says_what_may_not(card):
     assert "The numbers and the quoted lines" not in seen["panel"], "the same button closes it"
     write = f"await pick('{key(card)}'); await press('Change the words'); $('message').value = {json.dumps(text)}; "
     seen = on_the_desk(card, then=do(write))
-    assert "The numbers and the quoted lines have to stay as they are." in seen["panel"] and "Approve my words and tell 1 person" in seen["panel"]
-    seen = on_the_desk(card, then=do(write + "await press('Approve my words')"))
+    assert "The numbers and the quoted lines have to stay as they are." in seen["panel"] and "Approve my letter to 1 person" in seen["panel"]
+    seen = on_the_desk(card, then=do(write + "await press('Approve my letter')"))
     send(card, seen)[0].raise_for_status()
     assert "we are very sorry" in card.store.one("select message from repairs where approval='approved'")["message"]
 
@@ -304,7 +304,7 @@ def test_a_guest_can_read_every_card_and_decide_nothing(desk):  # noqa: F811
         del c.headers["x-desk-key"]
         seen = on_the_desk(c, key(c))
         assert "need the key of the operator" in seen["notices"] and "The line that decides it" in seen["panel"]
-        assert not any(word in seen["panel"] for word in ("Approve and tell", "Decline", "Change the words", "Send back", "Answer it myself"))
+        assert not any(word in seen["panel"] for word in ("Approve this letter", "Decline", "Change the words", "Send back", "Answer it myself"))
 
 
 def test_the_key_and_the_name_are_explained_honestly():
@@ -379,7 +379,7 @@ def test_a_colleague_who_was_faster_costs_nobody_their_words(card):
     refused = card.post("/api/approve/1", json={"message": "x"})
     assert refused.status_code == 409 and refused.json()["decided"] == "declined"
     later = f"const now = {json.dumps(all_replies(card))}, was = fetch; fetch = async (url, options) => options ? {{ok: false, status: 409, json: async () => ({json.dumps(refused.json())})}} : {{ok: url in now, json: async () => now[url]}}; "
-    seen = read("desk.html", before, do(f"await pick('{key(card)}'); await press('Change the words'); type('Our own words.'); {later} await press('Approve my words')"))
+    seen = read("desk.html", before, do(f"await pick('{key(card)}'); await press('Change the words'); type('Our own words.'); {later} await press('Approve my letter')"))
     assert "Kim declined this a moment ago, so nothing goes out. If that was a mistake, undo it first." in seen["said"]
     said = line(seen["panel"])
     assert "Declined by Kim." in said and "Your words, which were not used" in said and "Our own words." in said
@@ -414,7 +414,7 @@ def test_a_version_without_a_test_is_called_skipped(card):
 def test_an_empty_pile_shows_no_card_of_another(card):
     seen = on_the_desk(card, then=do("await press('Questions')"))
     assert seen["panel"] == "" and "No question is open." in seen["list"]
-    assert "Approve and tell 1 person" in on_the_desk(card, then=do("await press('Questions'); await press('To send')"))["panel"]
+    assert "Approve this letter to 1 person" in on_the_desk(card, then=do("await press('Questions'); await press('To send')"))["panel"]
 
 
 def test_a_quiet_desk_shows_what_it_watches(desk):  # noqa: F811
@@ -472,7 +472,7 @@ def test_what_was_decided_on_an_older_version_is_still_found(card):
 def test_a_letter_that_stands_again_shows_what_was_tried(card):
     proof(card, tried={"reason": "Nothing shorter passed.", "steps": [{"step": "draft", "about": "5.", "ok": False}], "trace": "t2"})
     said = line(on_the_desk(card, then=do(f"await pick('{key(card)}'); for (const d of $('panel').querySelectorAll('details')) d.open = true"))["panel"])
-    assert "A second try with your note found nothing that passed, so this one stands again Nothing shorter passed." in said and "Approve and tell 1 person" in said
+    assert "A second try with your note found nothing that passed, so this one stands again Nothing shorter passed." in said and "Approve this letter to 1 person" in said
 
 
 # ---- Right, wrong, and back again
@@ -619,7 +619,7 @@ def clock(tmp_path):
 def test_a_card_that_could_not_be_read_comes_back_with_the_connection(card, clock):
     """It stayed an error for ever, because the page took it for drawn."""
     seen = clock(card, f"const real = fetch; fetch = async url => {{ if (url.startsWith('/api/answer/')) throw new TypeError('gone'); return real(url) }}; await pick('{key(card)}'); const then = $('panel').textContent; fetch = real; await later(); return then")
-    assert "This card could not be opened." in seen["value"] and "what you typed" not in seen["value"] and "Approve and tell 1 person" in seen["panel"]
+    assert "This card could not be opened." in seen["value"] and "what you typed" not in seen["value"] and "Approve this letter to 1 person" in seen["panel"]
 
 
 def test_the_line_about_a_second_try_does_not_outlive_it(card, clock):

@@ -83,7 +83,7 @@ def waits(client, status="repaired", action="tell"):
 
 
 def test_a_letter_that_waits_says_who_sends_it(demo):
-    """The button reads "Approve and tell 1 person", and Putright itself writes to nobody."""
+    """The button reads "Approve this letter to 1 person", and Putright itself writes to nobody."""
     r = waits(demo)
     assert "Who sends it. Your helpdesk or your bot" in on_the_desk(demo, r["answer"])["panel"]
     approve(demo, r)
@@ -282,7 +282,7 @@ def test_a_stuck_ledger_can_be_freed_on_the_desk(desk):  # noqa: F811
         key = client.store.one("select id from answers")["id"]
         client.store.write("insert into repairs(answer,before_release,after_release,method,status,reason,action,action_reason,at) values(?,'2026.1.5','2026.1.5','none','needs a person','They wrote: no.','needs a person','','2026')", key)
         seen = on_the_desk(client, key)
-        assert "Approve and tell 1 person" in seen["panel"] and "1 person will get a message." in seen["under"]
+        assert "Approve this letter to 1 person" in seen["panel"] and "1 person will get a message." in seen["under"]
         first = client.store.one("select id from repairs where status='repaired'")["id"]
         client.post(f"/api/approve/{first}", json={}).raise_for_status()
         seen = on_the_desk(client, key)

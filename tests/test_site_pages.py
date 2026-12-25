@@ -528,6 +528,12 @@ def test_every_page_says_what_it_is():
     assert len(set(titles)) == len(set(told)) == len(heads) and all("Putright" in t for t in titles) and all(40 < len(d) < 220 for d in told)
 
 
+def test_a_person_approves_and_somebody_else_sends():
+    """Putright writes to nobody. The helpdesk or the bot takes along what was approved, so no page may say that the desk or a person at it sends a letter."""
+    for page in (*PAGES.glob("*.html"), PAGES / "desk.js", PAGES / "llms.txt"):
+        assert not re.search(r"a person can send|Approve[\w ]* and tell\b", page.read_text(encoding="utf-8")), page.name
+
+
 def test_the_file_for_machines_names_every_page_and_day():
     """llms.txt is what an AI agent reads instead of the pages."""
     said = (PAGES / "llms.txt").read_text(encoding="utf-8")
