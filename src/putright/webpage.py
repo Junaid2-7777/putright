@@ -833,16 +833,11 @@ class _Shape:
 
     def labelled(self) -> None:
         """The page itself says what a box is called: the panel of a tab, the features of a plan, the answer to a question."""
-        below = self.names_below()
         for box in self.left():
-            if box.within("td", "th") or box in self.cards_there:
+            if box.within("td", "th"):
                 continue  # no sign can stand in a cell, so a name taken out of it would be lost
-            if box in below:
-                self.a_card(box, below[box])
-                continue
-            name = next((b for b in box.inside if isinstance(b, Box) and b.tag == {"details": "summary", "table": "caption", "figure": "figcaption"}.get(box.tag)), None)
-            if box.tag == "figure" and not any(b.tag == "table" for b in _in(box)):
-                continue
+            its_name = {"details": "summary", "table": "caption"} | ({"figure": "figcaption"} if box.tag == "figure" and any(b.tag == "table" for b in _in(box)) else {})
+            name = next((b for b in box.inside if isinstance(b, Box) and b.tag == its_name.get(box.tag)), None)
             if name and any(re.fullmatch(r"h[1-6]", b.tag) for b in _in(name)):
                 continue  # that is over its answer already
             if name and name.end < box.end and self.told(box) != self.told(name) and 0 < len((said := self.name(name)).split()) <= LINE:  # the question over its answer, and the name of a table
@@ -860,6 +855,8 @@ class _Shape:
             if box.tag not in ("main", "body", "table", "a", "input", "tr", "td", "th", "span", "svg"):
                 if 0 < len((said := self.name(by[0])).split()) <= LINE:
                     self.mark(box, said)
+        for box, name in self.names_below().items():
+            self.a_card(box, name)
 
     def names_below(self) -> dict[Box, Box]:
         """Boxes beside each other that hold a table and its name below it. Read in order, the name of the first would stand over the table of the second.
@@ -874,7 +871,7 @@ class _Shape:
                 groups[box] = None
         for above in groups:
             for alike in _alike([b for b in above.inside if isinstance(b, Box) and b not in self.gone and b.tag in MAY_BE_CARDS and b.words]):
-                some = {b: told for b in alike if (told := self.pieces(b)) and told[0][0].tag == "table"}
+                some = {b: told for b in alike if b not in self.cards_there and (told := self.pieces(b)) and told[0][0].tag == "table"}
                 last = {b: told[-1] for b, told in some.items() if len(told) > 1 and all(one.tag == "table" for one, _ in told[:-1])}
                 if 1 < len(last) == len(some) == len({words.lower() for _, words in last.values()}) and all(one.tag in HEADINGS or _is_label(words) for one, words in last.values()):
                     found |= {b: one for b, (one, _) in last.items()}

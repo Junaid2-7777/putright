@@ -150,6 +150,10 @@ TABLES = {  # whatever box a table stands in, no cell of it is the name of that 
     "in figures": (two("<figure>{1}<figcaption>{0}</figcaption></figure>") + two("<figure><figcaption>{0} of old</figcaption>{1}</figure>"), under("Prices", OF_PRICES) | under("Copies of old", OF_COPIES), ()),
     "with a chapter below, which says nothing about the next table": (two("<div class='w'>{1}<h3>How {0} are paid</h3><p>You pay at the end of each month.</p></div>"),
         OF_PRICES | OF_COPIES | {"How Prices are paid: You pay at the end of each month."}, ("paid: Plan",)),
+    "with a list of one plan below": ("".join(f"<div class='w'>{table(*PRICES)}<h3>More</h3><p>{name}</p><ul><li>{n} files a day</li></ul></div>" for name, n in (("Free plan", 10), ("Hobby plan", 90))),
+        OF_PRICES | {"More: Free plan: 10 files a day", "More: Hobby plan: 90 files a day"}, ()),
+    "in tabs, with a chapter below": ("<div role='tablist'><button role='tab' id='t1' aria-controls='p1' aria-selected='true'>Prices</button><button role='tab' id='t2' aria-controls='p2'>Copies</button></div>"
+        + "".join(f"<div role='tabpanel' id='p{n}' aria-labelledby='t{n}'>{table(*rows)}<h3>More</h3><p>You pay at the end.</p></div>" for n, rows in ((1, PRICES), (2, COPIES))), under("Prices", OF_PRICES) | under("Copies", OF_COPIES), ("More: Plan",)),
     "with the name of the next table below": (f"<div class='w'>{table(*PRICES)}<h3>Copies</h3></div><div class='w'>{table(*COPIES)}</div>", OF_PRICES | under("Copies", OF_COPIES), ("Copies: Plan: Free. Price",)),
     "around a box that opens": (table("What | Limit", "Storage | <details><summary>Free plan</summary>10 GB per user</details>", "Logs | 7 days"), {"What: Storage. Limit: Free plan; 10 GB per user."}, ()),
 }
@@ -165,7 +169,7 @@ NO_HEAD = {  # which row holds the names, if the page does not mark it? A fact t
     "names of two columns": (table("Resource | Limit", "Memory | 8 GB", head="td") + table("File type | Max file size", "Pictures | 5 MB", head="td") + table("Region | Price per month", "US | $1", head="td") + table("Status | Meaning", "Active | It runs", head="td"),
         {"Resource: Memory. Limit: 8 GB.", "File type: Pictures. Max file size: 5 MB.", "Region: US. Price per month: $1.", "Status: Active. Meaning: It runs."}, ()),
     "all in bold": (table("<b>Support</b> | <b>Forum</b>", "<b>Memory</b> | <b>8 GB</b>", head="td"), {"Support: Forum.", "Memory: 8 GB."}, ()),
-    "plans beside each other in one row": (table("<h3>Hobby</h3><p>$5 a month</p><p>8 GB of memory</p> | <h3>Pro</h3><p>$20 a month</p><p>32 GB of memory</p>", head="td"), {"Hobby; $5 a month; 8 GB of memory.", "Pro; $20 a month; 32 GB of memory."}, ("memory: Pro",)),
+    "plans beside each other in one row": (table("<h3>Hobby</h3><p>$5 a month</p><p>8 GB of memory</p> | <h3>Pro</h3><p>$20 a month</p><p>32 GB of memory</p> | <h3>Large</h3><p>Contact us</p>", head="td"), {"Hobby; $5 a month; 8 GB of memory.", "Pro; $20 a month; 32 GB of memory.", "Large; Contact us."}, ("memory: Pro",)),
     "plans beside each other, and below each what it has": (table("<h3>Hobby</h3><p>$5 a month</p> | <h3>Pro</h3><p>$20 a month</p>", "8 GB of memory | 32 GB of memory", head="td"), {"Hobby: $5 a month", "Pro: $20 a month", "Hobby: 8 GB of memory. Pro: 32 GB of memory."}, ()),
     "plans in short words": (table("Free | Small apps", "Hobby | One person", head="td"), {"Free: Small apps.", "Hobby: One person."}, ()),
     "names in bold": (table("<b>Plan</b> | <b>Support</b>", "Free | Forum", "Hobby | Mail", head="td"), {"Plan: Free. Support: Forum.", "Plan: Hobby. Support: Mail."}, ()),
@@ -178,6 +182,7 @@ NO_HEAD = {  # which row holds the names, if the page does not mark it? A fact t
     "an empty head": (table("<b>Free</b> | For small apps, with $5 of usage in each month. See the page about it", "<b>Hobby</b> | For people who build alone", head="td", name=empty.replace("<th></th>", "", 1)),
         {"Free: For small apps, with $5 of usage in each month. See the page about it.", "Hobby: For people who build alone."}, ()),
     "an empty head over names": (table(" | Free | Pro", "Seats | 1 | 5", head="td", name=empty), {"Seats. Free: 1. Pro: 5."}, ()),
+    "an empty cell over the name of a plan": (table(" | Free", "Seats | 1", "Disk | 5 GB", head="td"), {"Seats. Free: 1.", "Disk. Free: 5 GB."}, ()),
     "one row alone": (table("Support | In the forum only", head="td") + "<p>Prices are without tax.</p>" + table("Deleted projects are kept for a week.", head="td"), {"Support: In the forum only.", "Deleted projects are kept for a week."}, ()),
 }
 
