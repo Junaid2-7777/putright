@@ -545,10 +545,10 @@ def test_the_numbers_of_a_day_add_up(card):
     """Eight that did not hold are three new ones and five from before. Answers that were taken back are counted apart."""
     replies = recorded(card)
     day, check = replies["/api/story"]["days"][1:4:2]
-    day |= {"answers": {"stood": 12, "broke": 8, "open": 4}, "carried": 5, "ends": {"corrected": 3}, "decided": {"by_script": 0, "waiting": 8, "tested_again": 3}}
+    day |= {"answers": {"stood": 12, "broke": 8, "open": 4}, "carried": 5, "ends": {"corrected": 2, "confirmed": 1}, "decided": {"by_script": 0, "waiting": 8, "tested_again": 3}}
     check |= {"still": 13, "of": 18, "back": {"still": 2, "of": 2}, "answers": {}}
     said = line(read("desk.html", replies, "openDay('2026-03-01')")["day"])
-    assert "Of the 8 that did not hold, 3 are new. The other 5 have a correction from an earlier day that still holds, and it still waited for you." in said and "What the agent proposed for the 3: 3 to correct" in said
+    assert "Of the 8 that did not hold, 3 are new. The other 5 have a correction from an earlier day that still holds, and it still waited for you." in said and "What the agent proposed for the 3: 2 to correct 1 still true, on other lines" in said
     assert "8 cards still waited for a decision when the pages changed again. 5 still held. The other 3 were tested once more." in said
     said = line(read("desk.html", replies, "openDay('2026-12-23')")["day"])
     assert "13 answers still stand, in the same words or in new ones 5 have no line there any more 2 were taken back, and are still not on the page" in said

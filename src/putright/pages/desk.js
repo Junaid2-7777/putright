@@ -114,7 +114,7 @@ async function carryOn(pressed) {
 }
 
 /* ---- The line of days ---- */
-const STATES = {wait: 'waiting for your decision', person: 'left to a person', unsure: 'for you to read', done: 'corrected', kept: 'still true', taken: 'taken back', '': 'still on the page', read: 'read by you, and right', broken: 'broken, not corrected', waiting: 'not tested yet'}
+const STATES = {wait: 'waiting for your decision', person: 'left to a person', unsure: 'for you to read', done: 'corrected', kept: 'still true, on other lines', taken: 'taken back', '': 'still true, nothing changed', read: 'read by you, and right', broken: 'broken, not corrected', waiting: 'not tested yet'}
 function state(cell) {
   const r = byAnswer.get(cell.same_as || cell.id)
   if (r && r.approval !== 'declined') return r.approval === 'approved' ? cell.decided || 'done' : ready(r) ? 'wait' : 'person'
@@ -186,7 +186,7 @@ function toldDay({d, here}) {
   out.push(numbers([[d.answers.stood, `${be(d.answers.stood, 'answer', 'answers')} stood`], [d.answers.broke, 'did not hold'], [d.answers.open, `${be(d.answers.open, 'stays', 'stay')} open, because no line settles ${be(d.answers.open, 'it', 'them')}`]], 'Tested again:'))
   const carried = d.carried || 0, fresh = d.answers.broke - carried
   if (carried) out.push(el('p', '', `Of the ${d.answers.broke} that did not hold, ${fresh} ${be(fresh, 'is', 'are')} new. The other ${carried} ${be(carried, 'has', 'have')} a correction from an earlier day that still holds, and it still waited for you.`))
-  if (fresh > 0) out.push(numbers([[e.corrected, 'to correct'], [e.confirmed, 'still true on other lines'], [e['taken back'], 'to take back'], [e['left to a person'], 'to leave to a person']], `What the agent proposed for ${fresh === 1 ? 'the new one' : `the ${fresh}`}:`))
+  if (fresh > 0) out.push(numbers([[e.corrected, 'to correct'], [e.confirmed, STATES.kept], [e['taken back'], 'to take back'], [e['left to a person'], 'to leave to a person']], `What the agent proposed for ${fresh === 1 ? 'the new one' : `the ${fresh}`}:`))
   if (d.seconds) out.push(el('p', 'note', `The work took ${d.seconds < 100 ? count(Math.round(d.seconds), 'second') : count(Math.round(d.seconds / 60), 'minute')}.${!here && d.decided?.by_script ? ' The recording script approved the letters of that day. No person read them first.' : ''}`))
   const waited = d.decided?.waiting || 0, twice = d.decided?.tested_again || 0
   if (!here && waited) out.push(el('p', '', `${count(waited, 'card')} still waited for a decision when the pages changed again. ${[waited - twice && `${waited - twice === waited ? 'All' : waited - twice} still held.`, twice && `${waited === twice ? be(twice, 'It', 'All of them') : `The other ${twice}`} ${be(twice, 'was', 'were')} tested once more.`].filter(Boolean).join(' ')}`))

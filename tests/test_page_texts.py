@@ -360,7 +360,7 @@ def test_a_repair_about_other_pages_offers_no_approval(desk):  # noqa: F811
         c.store.put("release", "2026.1.5")
         can_only_be_declined(c, key, 1, "This is about the pages of 1 June 2026, and the desk works with the pages of 5 January 2026.")
         seen = on_the_desk(c, key)
-        assert "Declined. Nothing was sent or changed." in seen["panel"] and "still on the page" in states(c)
+        assert "Declined. Nothing was sent or changed." in seen["panel"] and "still true, nothing changed" in states(c)
 
 
 def test_a_repair_for_an_older_release_than_the_approved_one_offers_no_approval(monkeypatch, tmp_path):
@@ -411,7 +411,7 @@ def test_a_declined_answer_is_called_broken_and_nothing_else(desk, folder, monke
         client.post("/api/answers", json=[given(77, day="2025-11-01"), given(10, "bob")]).raise_for_status()
         quiet(client)
         client.post("/api/decline/1").raise_for_status()
-        assert states(client) == "1 still on the page 1 broken, not corrected"
+        assert states(client) == "1 still true, nothing changed 1 broken, not corrected"
         for version in ("2026.6.1", "2026.9.1"):  # each says something new, so each brings two new cards
             load(client, version)
             waiting = client.store.rows("select id from repairs where approval='waiting'")
