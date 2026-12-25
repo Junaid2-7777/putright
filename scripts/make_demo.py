@@ -306,7 +306,7 @@ def keep(last: Path, work: Path, found: dict) -> None:
     copy_ledger(last / "ledger.db", LEDGER)
     spans = [json.loads(line) for file in (last / "traces.jsonl", *sorted((work / "prepared").glob("*.jsonl"))) for line in file.read_text(encoding="utf-8").splitlines()]
     store = Store(LEDGER)
-    recording(store, models=models(spans), later={"version": LATER, "holds": story.still_there(store, LIBRARIES["demo"].lab(LATER))} if LATER in LIBRARIES["demo"].releases else None)
+    recording(store, models=models(spans), later={"version": LATER} if LATER in LIBRARIES["demo"].releases else None)
     store.write("delete from settings where key in ('desk_key', 'bot_key') or key like 'again %'")
     store.write("delete from events where kind='tracing'")  # each start says where its traces go
     store.write("delete from readings")  # what the models said about each answer, so that nobody asks twice. It stands in the traces
@@ -374,7 +374,7 @@ def protocol() -> None:
     say(f"\nRecorded on {told['recorded']} with {told['models']}")
     for day in told["days"]:
         if day.get("check"):
-            say(f"\n{day['day']}, no model: {day['still']} of {day['of']} final answers stand on the same lines of the live pages")
+            say(f"\n{day['day']}, no model: the live pages still say {day['still']} of {day['of']} corrections, and {day['back']['of'] - day['back']['still']} of {day['back']['of']} answers taken back are on them again")
             continue
         say(f"\n{day['day']}  {day['seconds']} seconds. {day['answers']} {day['ends']} decided {day['decided']}")
         for d in day["disputed"]:
