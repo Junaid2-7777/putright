@@ -247,7 +247,8 @@ ROWS = [
     Row("matching_repairs_refused", "second-model-check", "matches_refused", lambda d: d["matches_refused"]),
     Row("rewritten_answers_fit_to_send", "repairs-ragas-0.2.0", "totals.agent.repaired.FIT, of all repaired", lambda d: of((x := d["totals"]["agent"]["repaired"])["FIT"], sum(x.values())), ("# repairs were fit to send",)),
     Row("ragas_messages_with_an_untrue_sentence", "repairs-ragas-0.2.0", "totals.repaired_messages_with_an_untrue_sentence, of totals.agent.repaired", lambda d: of(d["totals"]["repaired_messages_with_an_untrue_sentence"], sum(d["totals"]["agent"]["repaired"].values()))),
-    Row("runs_in_which_the_second_model_gave_no_opinion", "traces-no-opinion", "traces", lambda d: of(len(d["traces"]), len(d["traces"]))),
+    Row("code_repairs_without_an_opinion_before_the_change", "traces-no-opinion", "traces, of traces and the_repair_before", lambda d: of(len(d["traces"]), len(d["traces"]) + 1)),
+    Row("opinions_on_code_repairs_after_the_change", "traces-no-opinion", "after_the_change.every_time.with_an_opinion, of steps", lambda d: of((x := d["after_the_change"]["every_time"])["with_an_opinion"], x["steps"])),
     Row("messages_that_did_not_name_their_limits", "future-agi-scores", "repairs in the recording before the fix.scores[].message_names_its_limits.score below 1",
         without_limits),
     # Who would be told

@@ -515,10 +515,16 @@
    "field": "totals.repaired_messages_with_an_untrue_sentence, of totals.agent.repaired"
   },
   {
-   "name": "runs_in_which_the_second_model_gave_no_opinion",
-   "value": "3 of 3",
+   "name": "code_repairs_without_an_opinion_before_the_change",
+   "value": "3 of 4",
    "file": "evidence/traces-no-opinion.json",
-   "field": "traces"
+   "field": "traces, of traces and the_repair_before"
+  },
+  {
+   "name": "opinions_on_code_repairs_after_the_change",
+   "value": "78 of 78",
+   "file": "evidence/traces-no-opinion.json",
+   "field": "after_the_change.every_time.with_an_opinion, of steps"
   },
   {
    "name": "messages_that_did_not_name_their_limits",
@@ -752,8 +758,8 @@
  ],
  "size": {
   "python_modules": 71,
-  "scripts": 54,
+  "scripts": 55,
   "evidence_files": 56,
-  "tests": 4390
+  "tests": 4394
  }
 }

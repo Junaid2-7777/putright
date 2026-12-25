@@ -63,4 +63,4 @@ In the `real-answers` files `own_day` and `today` are what Putright said, with i
 | `live-run-*.json` | Five runs of the web app over a whole release | `summarise_ledger.py` |
 | `branching.json` | Going on from a recorded step against starting over | an experiment. Its script is not in this repository |
 | `second-model-check.json` | 16 repairs shown to the second model beside their own question and beside somebody else's | the summary of a run |
-| `traces-no-opinion.json` | Three traces that showed why the second model gave no opinion | Future AGI's tracer, without the texts |
+| `traces-no-opinion.json` | Three traces that showed why the second model gave no opinion, one from before them and three from after the change | Future AGI's tracer, without the texts (`share_traces.py`) |
