@@ -68,7 +68,7 @@ def decide(
     if age <= within:
         return Decision(TELL, f"Answered {ago}, so the person may still be using it.")
     closed = " and closed" if thread_open is False else ", and nobody said whether the conversation is still open"
-    after = f"After {'1 day' if within == 1 else f'{within} days'} nobody is told{', also about money' if weighs == MONEY else ', also about a lower figure' if weighs else ''}."
+    after = f"After {'1 day' if within == 1 else f'{within} days'} nobody is told{', not even about money' if weighs == MONEY else ', not even about a lower figure' if weighs else ''}."
     return Decision(QUIET, f"Answered {ago}{closed}. {after} The stored answer is {'taken back' if taken_back else 'corrected'}, and nobody is messaged.")
 
 

@@ -1,8 +1,24 @@
 """Whoever was told "I have no better answer" is owed one, and that stays on the desk until they have it. No model and no network."""
+import asyncio
 import json
 
 import pytest
-from test_handover import asked, desk, folder, given, load, mine, more_versions, page, quiet, rows  # noqa: F401
+from pydantic_ai.messages import ModelResponse, ToolCallPart
+from pydantic_ai.models.function import FunctionModel
+from test_facts import pages  # noqa: F401
+from test_handover import (  # noqa: F401
+    asked,
+    desk,
+    example_bot,
+    folder,
+    given,
+    load,
+    mine,
+    more_versions,
+    page,
+    quiet,
+    rows,
+)
 from test_keep import on, people  # noqa: F401
 
 from putright import engine, facts, web
@@ -18,8 +34,8 @@ def taken(folder, desk, monkeypatch):  # noqa: F811
     """The number of exports leaves the page on 2 June, and the agent finds no other. begin(...) hands answers over and stops before the approval."""
     more_versions(folder, ("2026-06-02", SILENT))
 
-    async def state(question, pages, watch=None, old="", *_, **__):
-        line = next((s for s in pages.statements() if "allows" in s.text), None)
+    async def state(question, there, watch=None, old="", *_, **__):
+        line = next((s for s in there.statements() if "allows" in s.text), None)
         if not line:
             return facts.Said(facts.CannotSay(off_topic=False, reason="The pages do not say how many exports a plan has."), [], None, [], 1, 1, settled=True, why="silent")
         return facts.Said(facts.Stated(answer=line.text, because=[1], still_true=line.text == old, changed="The number is on the page again."), [{"page": line.page, "under": line.under, "text": line.text}], None, [], 1, 1)
@@ -159,6 +175,159 @@ def test_an_answer_that_is_owed_is_not_deleted_for_its_age(taken, desk, on):  # 
         again.post(f"/api/owed/{number}/done", json={}).raise_for_status()
     with desk() as again:
         assert people(again) == set()
+
+
+def nothing(why, reason="The pages do not say how many exports a plan has."):
+    async def state(*_, **__):
+        return facts.Said(facts.CannotSay(off_topic=False, reason=reason), [], None, [], 1, 1, settled=why == "silent", why=why)
+    return state
+
+
+def test_the_model_is_back_and_there_is_no_better_answer(taken, monkeypatch):
+    """The card that said "The AI model could not be reached" stayed for good, and each Carry on asked the model again."""
+    client, state = taken(then=[("2026-09-01", SILENT.replace("$12", "$15"))]), facts.state
+    monkeypatch.setattr(facts, "state", nothing("no model", "The AI model could not be reached."))
+    load(client, "2026.9.1")
+    assert last(client)["status"] == "needs a person" and client.get("/api/desk").json()["can_carry_on"]
+    monkeypatch.setattr(facts, "state", state)
+    client.post("/api/carry-on").raise_for_status()
+    seen = quiet(client)
+    assert (last(client)["status"], last(client)["now"], len(owed(client))) == ("taken back", "corrected", 1) and not seen["can_carry_on"]
+    assert seen["events"][0]["text"].endswith("for a better answer than the one that was taken back, and found none.")
+
+
+def test_a_better_answer_is_sent_back_and_nothing_takes_its_place(taken, monkeypatch):
+    """The proposal that a person had called wrong stayed on the desk as if nothing had happened."""
+    client = taken(then=[("2026-09-01", page(6))])
+    load(client, "2026.9.1")
+    monkeypatch.setattr(facts, "state", nothing("silent"))
+    client.post(f"/api/again/{last(client)['id']}", json={"note": "That is about another plan."}).raise_for_status()
+    seen = quiet(client)
+    assert (last(client)["approval"], last(client)["now"], len(owed(client))) == ("declined", "corrected", 1) and not seen["can_carry_on"]
+    assert seen["events"][0]["text"].endswith("and found none. The proposal that you sent back is closed.") and rows(client)
+
+
+@pytest.mark.parametrize("collected", [False, True])
+def test_a_better_answer_is_declined_and_the_letter_before_it_still_goes_out(taken, collected):
+    client = taken(then=[("2026-09-01", page(6))], collected=collected)
+    load(client, "2026.9.1")
+    client.post(f"/api/decline/{last(client)['id']}", json={}).raise_for_status()
+    assert last(client)["now"] == "corrected" and [(r["kind"], r["send"]) for r in rows(client)] == [("taken back", True)] and len(owed(client)) == 1
+
+
+def test_nobody_is_owed_for_a_letter_that_never_reached_them(taken):
+    """"The last letter about this said that we have no better answer" was not so, and it went to people however long ago they had asked."""
+    client = taken(then=[("2026-09-01", page(6))], collected=False)
+    assert owed(client)[0]["told"] == "", "no bot has taken it along yet"
+    client.post("/api/answers", json=[given(10, open=False)]).raise_for_status()
+    load(client, "2026.9.1")
+    assert last(client)["action"] == "correct quietly" and "last letter" not in last(client)["action_reason"]
+
+
+def test_the_bot_says_again_what_was_taken_back_and_is_right_again(taken):
+    """cat got no letter, so the page confirms the answer by itself. The bot had dropped it, and was never told."""
+    client = taken(given(10, "ann"), given(10, "cat", day="2026-01-07", open=False), then=[("2026-09-01", page(10))])
+    seen = max(r["number"] for r in rows(client))
+    load(client, "2026.9.1")
+    assert [(r["person"], r["kind"], r["send"], r["new_answer"]) for r in rows(client, seen)] == [("cat", "corrected", False, TEN)]
+
+
+def test_a_correction_that_was_taken_back_is_quoted_as_a_correction(taken):
+    """The letter said "On 6 January 2026 I told you: 6 exports". It was the correction of June that said so."""
+    client = taken(then=[("2026-09-01", page(6)), ("2026-10-01", SILENT), ("2026-11-01", page(8))])
+    for version in ("2026.9.1", "2026.10.1", "2026.11.1"):
+        load(client, version)
+        client.post(f"/api/approve/{last(client)['id']}", json={}).raise_for_status()
+        rows(client)
+    assert last(client)["message"].startswith('On 6 January 2026 I answered you. My correction said: "The Free plan allows 6 exports per day." Later I took that back and had no better answer. The pages give one now.\n\nThe Free plan allows 8')
+
+
+def test_the_agent_knows_that_the_answer_was_taken_back(monkeypatch, pages):  # noqa: F811
+    """It was told that a person calls the answer wrong, and nobody had."""
+    told = []
+
+    def respond(messages, info):
+        told.append(info.instructions)
+        return ModelResponse(parts=[ToolCallPart("cannot_say", {"off_topic": False, "reason": "The pages do not say it."})])
+
+    monkeypatch.setattr(facts, "PAUSE", 0)
+    monkeypatch.setattr(facts, "model", lambda _="": FunctionModel(respond))
+    asyncio.run(facts.state("How many images may I keep?", pages[0], old="You may keep 10 images.", owed=True))
+    assert facts.OWED in told[0] and facts.DOUBTED not in told[0]
+
+
+PRO, PRO_NOW = "The Pro plan costs $12 per month.", "The Pro plan costs $15 per month."
+
+
+@pytest.fixture
+def long_answer(taken, folder, desk, monkeypatch):  # noqa: F811
+    """ann got an answer of two parts. The number of exports leaves the page, later the price changes, and then the number of exports is back."""
+    more_versions(folder, ("2026-09-01", SILENT.replace("$12", "$15")), ("2026-10-01", page(6).replace("$12", "$15")))
+    line = lambda text: {"page": "Prices", "under": "Prices", "text": text}  # noqa: E731
+    state = facts.state
+
+    async def of_this_part(question, there, watch=None, old="", *more, **others):
+        if PRO not in old:
+            return await state(question, there, watch, old, *more, **others)
+        return facts.Said(facts.Stated(answer=PRO_NOW, because=[1], changed="It costs more."), [line(PRO_NOW)], None, [], 1, 1)
+
+    monkeypatch.setattr(facts, "state", of_this_part)
+    with desk() as client:
+        parts = [{"said": x, "standing": "fine", "lines": [line(x)]} for x in (TEN, PRO)]
+        client.store.add_answer(id="ann", source="file", person="ann", question="How many exports, and what does Pro cost?", body=f"{TEN} {PRO}", answered="2026-01-06", release="2026.1.5", check_kind="pages",
+                                check={"lines": [line(TEN), line(PRO)], "parts": parts}, thread_open=True, status="fine")  # fmt: skip
+        yield client
+
+
+def approve_last(client):
+    client.post(f"/api/approve/{last(client)['id']}", json={}).raise_for_status()
+
+
+def bot_after(client, said):
+    """What the example bot says to the next person who asks the same."""
+    bot = example_bot()
+    bot.answers = {"How many exports, and what does Pro cost?": said}
+    for r in rows(client):
+        bot.replace(r["question"], r["old_answer"], r["new_answer"], r["part"])
+    return next(iter(bot.answers.values()))
+
+
+@pytest.mark.parametrize("collected", [False, True])
+def test_a_part_that_was_taken_back_stays_open_when_another_part_is_corrected(long_answer, collected):
+    """The letter about the exports was dropped if no bot had taken it along, and the line on the desk went away although nobody had given them a number."""
+    client = long_answer
+    load(client, "2026.6.2")
+    approve_last(client)
+    assert json.loads(last(client)["proof"])["part"] == TEN and bot_after(client, f"{TEN} {PRO}") == PRO, "the bot keeps the part that is right"
+    client.store.write("update deliveries set collected=null") if not collected else None
+    client.store.write("update answers set thread_open=0")
+    load(client, "2026.9.1")
+    assert last(client)["action"] == "correct quietly" and "last letter" not in last(client)["action_reason"], "this is about the price, and nobody waits for that"
+    approve_last(client)
+    assert [(r["kind"], r["part"], r["send"]) for r in rows(client)] == [("taken back", TEN, True), ("corrected", PRO, False)] and len(owed(client)) == 1
+
+
+def test_the_better_answer_for_a_part_leaves_the_other_parts_alone(long_answer, folder):  # noqa: F811
+    more_versions(folder, ("2026-09-01", page(6)), ("2026-10-01", page(6).replace("$12", "$15")))
+    client = long_answer
+    load(client, "2026.6.2")
+    approve_last(client)
+    rows(client)
+    load(client, "2026.9.1")
+    card = last(client)
+    assert card["action"] == "tell" and card["message"].startswith(f'On 6 January 2026 I told you, in part: "{TEN}" Later I took that back and had no better answer. The pages give one now.')
+    approve_last(client)
+    assert owed(client) == [] and [(r["kind"], r["part"]) for r in rows(client)] == [("corrected", TEN)]
+    load(client, "2026.10.1")
+    assert last(client)["id"] != card["id"] and PRO_NOW in last(client)["message"], "the price is still watched"
+
+
+def test_the_example_bot_puts_the_new_words_where_a_part_was_taken_back():
+    bot = example_bot()
+    bot.answers = {"?": f"{TEN} {PRO}", "Another one": "Something newer."}
+    bot.replace("?", f"{TEN} {PRO}", "", TEN)
+    bot.replace("?", f"{TEN} {PRO}", "The Free plan allows 6 exports per day.", TEN)
+    assert bot.answers == {"?": f"The Free plan allows 6 exports per day. {PRO}", "Another one": "Something newer."}
 
 
 @pytest.mark.parametrize(("later", "gone"), [({"still_true": True}, True), ({"same_for_them": "It does not matter."}, True), ({"parts": []}, True)])

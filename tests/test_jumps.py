@@ -77,6 +77,7 @@ def test_a_first_answer_on_such_a_figure_waits_for_a_person(desk, folder, reads_
         client.cookies.clear()
         (left,) = ask(client, HOW)["waiting"]
         assert left["reason"].startswith("A figure on the pages of 1 September 2026 changed by a lot") and left["with_a_person"] and "50" not in left["reason"]
+        assert "a person checks" not in left["reason"] and "not giving you an answer from it yet" in left["reason"], "nobody is promised what a person may never do"
         (q,) = client.get("/api/desk").json()["questions"]
         assert (q["why"], q["jump"]["from"], q["jump"]["to"]) == ("jumped", "5 exports per day", "50 exports per day") and 'not sent: "The Free plan allows 50 exports per day."' in q["reason"]
         assert client.get(f"/api/question/{q['id']}").json()["jump"] == q["jump"] and not client.get("/api/desk").json()["can_carry_on"]

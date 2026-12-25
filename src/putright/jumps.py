@@ -8,6 +8,7 @@ import hashlib
 import json
 import re
 from collections.abc import Callable, Iterable, Sequence
+from functools import lru_cache
 from itertools import pairwise
 
 from .fact_gate import DATE, JUMP, jump, numbers, stems
@@ -22,11 +23,12 @@ def _said(line: dict) -> str:
     return str(Statement(line["page"], line["under"], line["text"]))
 
 
-def _words(text: str) -> set[str]:
-    return {w for w in stems(text) if not w[0].isdigit()}
+@lru_cache(maxsize=4096)  # every fresh line is held against every line of the pages
+def _words(text: str) -> frozenset[str]:
+    return frozenset(w for w in stems(text) if not w[0].isdigit())
 
 
-def _alike(one: set[str], other: set[str]) -> float:
+def _alike(one: frozenset[str], other: frozenset[str]) -> float:
     return len(one & other) / len(one | other) if one | other else 0.0
 
 
