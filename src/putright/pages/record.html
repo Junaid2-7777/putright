@@ -152,7 +152,7 @@ function onPages(m) {
     strict ? `Context_adherence stopped ${strict.stopped === fooled.false ? 'all of them' : of(strict.stopped, fooled.false)}, and ${count(fooled.true - strict.passed, 'true answer')} with them. Putright asks groundedness, and one setting changes it to the stricter one.` : '')
   for (const r of fooled.by) line([CHECKS[r.who], of(r.stopped, fooled.false), of(r.passed, fooled.true)], 'fooled')
   for (const [name, r] of Object.entries(m.alone.sets)) line([capital(WRITERS[name] || name), of(r.false_stopped, r.false_answers), of(r.true_passed, r.true_answers)], 'alone')
-  $('still-passes').textContent = `“${m.alone.example}”`
+  $('still-passes').textContent = `“${m.alone.example.replace(/\.$/, '')}”`  // the sentence goes on with a full stop of its own
   for (const v of m.alone.versions) line([day(v.date), v.what, of(v.false_stopped, v.false_answers), of(v.true_passed, v.true_answers)], 'versions')
 
   about('real-about', `${real.answers} answers by staff, users and bots about the prices and limits of ${several(real.services)}, collected by rules that were written down first. New to every rule of ours, run once.`)

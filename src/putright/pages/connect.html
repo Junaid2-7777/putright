@@ -92,7 +92,7 @@ for change in putright.get("/api/corrections", params={"after": last}).json():
     <p>Putright keeps its files on the computer it runs on. Questions, answers, new messages and lines of your pages go to the AI provider you choose and, if you set its keys, to Future AGI.</p>
     <dl class="words">
       <dt>Hidden first</dt><dd>E-mail addresses, phone numbers, cards, bank accounts, order and ID numbers, and keys. The model sees a word such as [email], and the letter gets the real value back.</dd>
-      <dt>Not hidden</dt><dd>Names, streets, illnesses, and and order numbers that are short or hold letters, such as “order 4821” or “#A-5512”. The mask goes by the form of a value, not by its meaning.</dd>
+      <dt>Not hidden</dt><dd>Names, streets, illnesses, and order numbers that are short or hold letters, such as “order 4821” or “#A-5512”. The mask goes by the form of a value, not by its meaning.</dd>
       <dt>Deleted on request</dt><dd><code>uv run putright forget user-42 --pages my-service</code> removes everything about one person from the files of Putright. What went to the AI provider or to Future AGI has to be deleted there.</dd>
       <dt>Language</dt><dd>English only. An answer or a page in another language is left to a person.</dd>
       <dt>Licence</dt><dd>The judges of Future AGI Hacks may run it as it is, and everybody may read the code. For your own service you need our permission: <a href="https://github.com/Junaid2-7777/putright/blob/main/LICENSE">read the licence</a>.</dd>

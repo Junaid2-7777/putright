@@ -157,7 +157,7 @@ def test_the_figures_about_real_bots_come_from_the_evidence():
     first, public = m["releases"][0], m["public"]
     assert f"{first['library']} {first['release']} broke {first['broke']} code answers" in seen["real"] and f"{first['told']} of them had been given in the last 30 days, or in a thread that was still open, to {first['told_people']} people." in seen["real"]
     assert f"of {public['answers']} public answers about prices and limits, by staff, by other users and by bots, {public['contradicted']} contradict" in seen["real"] and f"{public['borderline']} of them narrowly" in seen["real"]
-    assert seen["bot"] == "In Railway’s public forum the support bot told people in at least 16 threads, such as this one, that the free plan includes $1 of usage a month. The price page said so then. Since 2 December 2026 it says $5, and on 25 December none of those threads had been corrected. The bot was right on its day. Nobody goes back."
+    assert seen["bot"] == "In Railway’s public forum the support bot told people in at least 16 threads, such as this one, that the free plan includes $1 of usage a month. The price page said so then. Since 2 December 2026 it says $5, and on 25 December none of those threads had been corrected. The bot was right on its day, and nobody went back."
     links = home(a_story(), "[...$('bot').querySelectorAll('a')].map(a => a.href)")["value"]
     assert links == [m["bot"][k] for k in ("thread", "page_then", "page_since")] and "station.railway.com" in links[0] and all("web.archive.org/web/202612" in link for link in links[1:])
     assert "LangChain" not in seen["real"], "that bot had stopped long before the release, and the start page has no room to say so"
@@ -322,6 +322,12 @@ def test_the_customer_page_leads_to_what_waits_on_the_desk():
     assert "Nothing had to be written to visitor-15 so far." in reader()["thread"]
 
 
+def test_no_page_says_a_word_twice():
+    for page in PAGES.glob("*.html"):
+        text = " ".join(re.sub("<[^>]+>", " ", re.sub(r"(?s)<(script|style)\b.*?</\1>", " ", page.read_text(encoding="utf-8"))).split())
+        assert not re.findall(r"(?i)\b(and|the|a|of|to|is|in|it|or) \1\b", text), page.name
+
+
 def test_what_a_customer_never_sees_is_named_as_that():
     """Only a recording shows what became of an answer without a letter. The desk did not decide on one that Putright confirmed by itself."""
     quiet = {"id": 9, "status": "repaired", "still_true": 1, "message": "It is $9.", "why": "The answer is still true."}
@@ -336,6 +342,7 @@ def test_every_page_with_the_customers_says_what_is_made_up():
     for name in ("home.html", "watch.html", "desk.html", "ask.html"):
         text = " ".join(re.sub("<[^>]+>", " ", (PAGES / name).read_text(encoding="utf-8")).split())
         assert "The customers, their questions and the bot’s old answers are made up" in text and "Docker has no part in this" in text, name
+        assert "Docker has no part" not in "".join(re.findall(r'<span class="wide">([^<]*)', (PAGES / name).read_text(encoding="utf-8"))), f"{name} hides it on a phone"
     said = (PAGES / "llms.txt").read_text(encoding="utf-8")
     assert "their questions and the bot's old answers are made up" in said and "Docker has no part in this" in said and "never applied" in said
 
@@ -387,7 +394,7 @@ def test_the_evidence_page_says_first_what_got_through_and_where_it_is_weak():
     assert "AI readers called 8 of its 24 messages fit, 9 weak and 7 unfit. 17 of them held an untrue sentence, and in 28 of the 29 cases where it gave up there was an answer." in seen["held-back"]
     assert "The newest answer of the LangChain bot that we have is from 24 January 2025" in seen["code-note"] and f"there was one for {m['code']['had_a_correction']} of the 46." in seen["code-note"], "a reader who should hear of it is not yet a letter"
     assert "Groundedness let 1 false answer through. Our second model let it through as well. Plain code stopped it" in seen["past-future-agi"] and "stopped all of them, and 1 true answer with them" in seen["past-future-agi"]
-    assert seen["still-passes"] == f"“{m['alone']['example']}”" and seen["versions"].startswith("23 December 2026\nAnswers without code: the published page is the source\n97 of 158\n58 of 78")
+    assert seen["still-passes"] == f"“{m['alone']['example'].rstrip('.')}”" and seen["versions"].startswith("23 December 2026\nAnswers without code: the published page is the source\n97 of 158\n58 of 78")
     assert "19 times\nin 2 years Docker edited an amount" in seen["often"] and "68 of 112\nwere right when they were given. Half of them are more than 3 years old, and 3 of them less than a year." in seen["often"]
     assert "None of the 68 came from a bot." in seen["often"] and "14 of 16\nquestions handled right. 12 were answered, and 2 rightly not." in seen["elsewhere"]
     assert not seen["newest"] and not seen["without"] and "undefined" not in json.dumps(seen) and "NaN" not in json.dumps(seen)

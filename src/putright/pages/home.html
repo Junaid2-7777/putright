@@ -201,7 +201,7 @@ async function measured() {
     + `${wrongly ? ` They also stopped ${wrongly} of ${m.fooled.true} true ones, which then go to a person.` : ''} Here are three of the false ones, each beside the check that stopped it.`
   const b = m.bot, link = (text, to) => Object.assign(el('a', '', text), {href: to})
   $('bot').append(`In ${b.service}’s public forum the support bot told people in at least ${b.threads} threads, `, link('such as this one', b.thread), `, that the free plan includes ${b.then} of usage a month. `, link('The price page said so then', b.page_then), `. Since ${day(b.since)} `, link(`it says ${b.now}`, b.page_since),
-    `, and on ${shortDay(b.read_on, b.since)} none of those threads had been corrected. The bot was right on its day. Nobody goes back.`)
+    `, and on ${shortDay(b.read_on, b.since)} none of those threads had been corrected. The bot was right on its day, and nobody went back.`)
   $('bot').hidden = false
   const r = m.releases.find(r => r.told)
   $('real').textContent = `${r.library} ${r.release} broke ${r.broke} code answers that a support bot had given in public. ${r.told} of them had been given in the last 30 days, or in a thread that was still open, to ${count(r.told_people, 'person', 'people')}. `
