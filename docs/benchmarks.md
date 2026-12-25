@@ -248,9 +248,9 @@ What these numbers do not say: we do not know who still used an old answer, and 
 | of these, wrong already | 3 | 8 | 2 | 1 | 5 | **19** |
 | of these, the page of their day does not settle it | 2 | 1 | 4 | 17 | 1 | **25** |
 
-48 of the 112 are borderline, by the agent's own judgement. The 68 are old: half of them were given more than 42 months ago, and only 3 within the last year. The answers were collected by search, and for three services the searches were changed while reading, so this is no estimate for all public answers. Of the 68 that were right on their day and are contradicted today, 41 came from staff, 27 from other users and none from a bot. People's answers go out of date as well, and Putright treats them the same way.
+48 of the 112 are borderline, by the agent's own judgement. The 68 are old: half of them were given more than 42 months ago, and only 3 within the last year. The answers were collected by search, and for three services the searches were changed while reading, so this is no estimate for all public answers. They are not independent either: 27 of the 43 at Cloudflare are about the largest size of a Worker, which changed in September 2026. Of the 68 that were right on their day and are contradicted today, 41 came from staff, 27 from other users and none from a bot. People's answers go out of date as well, and Putright treats them the same way.
 
-[`public-answers.json`](../evidence/public-answers.json) and the five `real-answers` files of section 3
+[`public-answers.json`](../evidence/public-answers.json), [the rules by which they were collected](../evidence/public-answers-rules.md), with every later change, and the five `real-answers` files of section 3
 
 **How often a page changes.** Between 24 December 2024 and 24 December 2026 Cloudflare's two pages on Workers limits and prices changed a statement with an amount 38 times, and in 13 of them a number was replaced. For Docker's pages on usage and subscriptions it was 29 times, with 4 replaced. In the other cases a sentence came, went or was reworded. [`how-often.json`](../evidence/how-often.json)
 
