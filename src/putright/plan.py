@@ -149,14 +149,21 @@ class Plan:
         return tuple(parts[i] for i in sorted(left)) if len(left) < len(parts) else ()
 
 
-ASKS = r"(?:how|what|when|where|which|who|why|is|are|do|does|did|can|could|will|would|should|may|must|has|have)\b"
+HELPS = r"(?:if so,? )?(?:is|are|do|does|did|can|could|will|would|should|may|must|has|have)\b"  # "are getting 429s" begins with one of these too, and asks nothing
+ASKS = rf"(?:(?:(?:at|by|for|from|in|on|since|to|until|under|with|if so,?) )?(?:how|what|when|where|which|who|whom|whose|why|whether)\b|{HELPS})"
 EVERYDAY = frozenset("what when where which does have your that this they them there with from about will would could should many much long more less some into than then page pages answer".split())
 
 
 def asked_for(question: str) -> list[str]:
-    """The questions in a text, one by one: "How many pulls do I get, and when does it reset?" asks two."""
-    pieces = [p for x in re.split(r"(?<=[.?!])\s+|\n+", question) for p in re.split(rf"[,;]?\s+(?:(?:and|or|but)\s+)(?:also\s+)?(?={ASKS})", x.strip(), flags=re.I)]
-    return [p.strip() for p in pieces if _stems(p) and (p.rstrip().endswith("?") or re.match(ASKS, p.strip(), re.I))]
+    """The questions in a text, one by one: "How many pulls do I get, and at what time does it reset?" asks two."""
+    out = []
+    for x in re.split(r"(?<=[.?!])\s+|\n+", question):
+        whole = re.sub(r"^(?:(?:and|or|but|also)\s+)+", "", x.strip(), flags=re.I)
+        asks = whole.endswith("?") or re.match(ASKS, whole, re.I)
+        for piece in map(str.strip, re.split(rf"[,;]?\s+(?:and|or|but)\s+(?:also\s+)?(?={ASKS})", whole, flags=re.I)):
+            if _stems(piece) and (piece.endswith("?") or re.match(ASKS, piece, re.I) and (asks or not re.match(HELPS, piece, re.I))):
+                out.append(piece)
+    return out
 
 
 def _stems(text: str) -> set[str]:

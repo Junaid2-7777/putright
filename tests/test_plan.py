@@ -293,6 +293,11 @@ def test_two_open_parts_are_one_sentence():
     (BOTH, ["How many pulls are free", "when does the hourly count start again?"]),
     ("I have a free account. How many pulls do I get? Does it reset?", ["How many pulls do I get?", "Does it reset?"]),
     ("Can I pull and push images?", ["Can I pull and push images?"]),
+    ("How many pulls does a free account get when signed in, and at what time of day does the count start again?", ["How many pulls does a free account get when signed in", "at what time of day does the count start again?"]),
+    ("Do I need a paid plan, and if so, how much is it per month?", ["Do I need a paid plan", "if so, how much is it per month?"]),
+    ("Whats the limit? and does it reset daily", ["Whats the limit?", "does it reset daily"]),
+    ("Hi, I am on Pro. We pull a lot and are getting 429s. Is there a limit?", ["Is there a limit?"]),  # what they told us is no question
+    ("We pull a lot and would like to pay less", []),
     ("pull limit", []),
 ])  # fmt: skip
 def test_a_question_is_cut_where_it_asks_something_else(text, parts):
