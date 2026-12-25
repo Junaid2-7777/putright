@@ -114,6 +114,11 @@ def test_nothing_of_a_letter_is_lost_in_html():
                     '<pre><code>if a &lt; b:\n\n    print("{{x}}")</code></pre><p>Bye</p>')  # fmt: skip
 
 
+def test_what_we_say_below_a_quotation_is_not_part_of_it():
+    assert example().as_html("> 10 exports\nThat is out of date:\n> 5 exports") == "<blockquote>10 exports</blockquote><p>That is out of date:</p><blockquote>5 exports</blockquote>"
+    assert example().as_html("```c++\na < b;\n```\n\nUse {% raw %}.") == "<pre><code>a &lt; b;</code></pre><p>Use <code>{% raw %}</code>.</p>"
+
+
 def stopped(program):
     """The program is stopped the moment after Zendesk took the reply."""
     whole = program.post
@@ -139,12 +144,14 @@ def stopped_before(program):
 @pytest.mark.parametrize("lost", [False, True])
 @pytest.mark.parametrize(("change", "there"), [(stopped, 1), (stopped_before, 0)])
 def test_a_run_that_was_stopped_sends_nothing_twice_and_loses_nothing(approved, zendesk, change, there, lost):
-    """Also if the small file is gone, because the letters that were claimed are looked up on Zendesk."""
+    """Also if the small file is gone, because the letters that were claimed are looked up on Zendesk. One that is not there may be in the hands of another computer just now, so then it waits for one more run."""
     with pytest.raises(KeyboardInterrupt):
         approved("--send", change=change)
     assert len(zendesk.replies(41)) == there and letter(approved.client, 41)["sent_by"] == "zendesk"
     if lost:
         Path("zendesk-posted.db").unlink()
+        approved("--send")
+        assert len(zendesk.replies(41)) == there
     approved("--send")
     assert len(zendesk.replies(41)) == len(zendesk.replies(42)) == 1
 
@@ -198,6 +205,35 @@ def test_it_waits_as_long_as_zendesk_says(approved, zendesk):
     zendesk.trouble, zendesk.trouble_reading = ["429", "429"], ["503"]
     assert approved("--send").paused == [7, 93, 93]
     assert len(zendesk.replies(41)) == len(zendesk.replies(42)) == 1
+
+
+def test_a_page_that_changes_while_we_wait_stops_the_letter(approved, zendesk, capsys):
+    """Zendesk may ask for a pause of minutes after the letter was claimed. Then it is claimed once more."""
+    zendesk.trouble = ["429"]
+    news = lambda _: approved.client.store.write("update answers set status='broken' where ticket='41'")  # noqa: E731
+    approved("--send", change=lambda program: setattr(program.time, "sleep", news))
+    assert "Not on ticket 41: another channel has it, or the page has changed since." in capsys.readouterr().out
+    assert zendesk.replies(41) == [] and not letter(approved.client, 41)["sent_by"] and len(zendesk.replies(42)) == 1
+
+
+def test_a_zendesk_that_stays_busy_gives_the_letter_back(approved, zendesk, capsys):
+    zendesk.trouble = ["429"] * 10
+    approved("--send")
+    assert "Not on ticket 41: Zendesk is too busy. The next run tries again." in capsys.readouterr().out and not letter(approved.client, 41)["sent_by"]
+
+
+def test_notes_of_another_ledger_give_no_letter_back(approved, zendesk):
+    """Somebody tried it in a sandbox first, and that run was stopped. The numbers of the letters begin with 1 in every ledger."""
+    number = letter(approved.client, 41)["id"]
+    approved.client.post("/api/sent", json={"numbers": [number], "channel": "zendesk"}).raise_for_status()
+    program = example()
+    notes = program.open_notes(program.NOTES)
+    notes.execute("insert into letters values ('1-2026-01-01T00:00:00+00:00', ?, '42', 0)", (number,))
+    program.putright = approved.client
+    program.sign_in("tickets:read")
+    program.settle(notes)
+    assert notes.execute("select number, ticket, posted from letters").fetchall() == [(number, "41", 0)] and letter(approved.client, 41)["sent_by"] == "zendesk"
+    notes.close()
 
 
 def test_a_reply_that_came_in_between_is_seen_before_ours(approved, zendesk):
@@ -293,6 +329,12 @@ def test_a_letter_about_a_chat_needs_another_way(approved, zendesk, capsys):
     assert "Not on ticket 41: it was a chat" in capsys.readouterr().out and sorted(zendesk.tickets) == [41, 42]
 
 
+def test_a_letter_that_zendesk_would_cut_needs_another_way(approved, zendesk, capsys):
+    approved.client.store.write("update deliveries set message=message || ? where id=?", "\n\n" + "\u0939" * 25_000, letter(approved.client, 41)["id"])
+    approved("--send")
+    assert "Not on ticket 41: it is longer than Zendesk takes" in capsys.readouterr().out and not zendesk.replies(41) and len(zendesk.replies(42)) == 1
+
+
 def test_a_letter_never_goes_to_somebody_elses_ticket(approved, zendesk, capsys):
     """A ledger may hold numbers of another helpdesk, and a ticket may have been given to somebody else."""
     zendesk.tickets[41]["requester_id"] = 8
@@ -344,9 +386,12 @@ def test_the_tickets_of_an_ai_agent_come_through_the_api_and_take_no_reply(start
     assert "Not on ticket 41: the ticket is in the hands of your AI agent" in capsys.readouterr().out and not zendesk.replies(41) and len(zendesk.replies(43)) == 1
 
 
-def test_a_wrong_day_and_a_missing_file_are_named(start):
+def test_a_wrong_day_and_a_wrong_file_are_named(start):
     with pytest.raises(SystemExit, match="soon is neither a file nor a day such as 2026-01-01"):
         start("--take", "soon")
+    Path("past.csv").write_text("a,b\n1,2\n", encoding="utf-8")
+    with pytest.raises(SystemExit, match="past.csv needs the columns question, answer, date"):
+        start("--take", "past.csv")
 
 
 def test_the_stand_in_reads_html_as_a_customer_would():

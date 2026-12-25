@@ -6,7 +6,7 @@ from datetime import timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, BeforeValidator, Field
 
 from .engine import hand_over
 from .keep import without_old
@@ -14,6 +14,8 @@ from .routes_visitor import OBJECTED, Typed
 from .shared import Shared, Text
 from .store import today
 from .work import read_new_ones
+
+Number = Annotated[Text, BeforeValidator(lambda said: "" if said is None else str(said) if type(said) is int else said)]  # most helpdesks give the number of a ticket as a number
 
 
 class Given(BaseModel):
@@ -23,7 +25,7 @@ class Given(BaseModel):
     answer: Text = Field(min_length=3, max_length=20_000, pattern=r"\S")
     person: Text = Field(min_length=1, max_length=200, pattern=r"\S")  # what the bot knows this person by
     date: day_type | None = None  # today, if left out
-    ticket: Text = Field("", max_length=200)  # the number of the conversation in a helpdesk. It comes back with the letter, so that the letter finds its way there
+    ticket: Number = Field("", max_length=200)  # the number of the conversation in a helpdesk. It comes back with the letter, so that the letter finds its way there
     open: bool | None = None  # is the conversation still going on? Left out, nobody knows, and only the age of the answer decides who is told
 
 
@@ -65,7 +67,8 @@ def routes(here: Shared) -> APIRouter:
     @api.get("/api/corrections", dependencies=[Depends(here.bot)])
     def corrections(after: int = Query(0, le=2**53), confirmed: bool = False, look: bool = False) -> list[dict]:
         """Approved changes that still hold, oldest first. Ask again with the last number seen. Those with send go to the person. All of them say what the bot should answer from now on.
-        confirmed: also those answers that were tested and stay as they are. look: only to see them. Nothing counts as collected, so every decision can still be undone."""
+        confirmed: also those answers that were tested and stay as they are. look: only to see them. Nothing counts as collected, so every decision can still be undone.
+        Then the number may go to another letter. So whoever claims one after a look compares repair and approved once more before sending it."""
         return store.hand_out(after, confirmed, here.newest_says_so, look)
 
     @api.post("/api/sent", dependencies=[Depends(here.bot_or_desk), Depends(here.live_run)])
