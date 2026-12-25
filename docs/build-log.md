@@ -30,7 +30,7 @@ We also gave a strong model whole chat logs and asked it to find the outdated an
 - **06:06.** First traces in Future AGI's cloud.
 - **07:24.** Future AGI's `groundedness` stopped 35 of 36 false answers and passed 24 of 24 true ones, as good as our second model. The one it missed, a date turned round, our plain code had refused. So we use both.
 - **08:30.** Code public. The recorded run went online about half an hour later.
-- **17:39.** We had AI agents [judge our entry](judge-review.md) as harshly as they could. On that day they gave it 68 of 110, with 89 faults and a fix for each. Most of what follows comes from that list.
+- **17:39.** We had AI agents [judge our entry](judge-review.md) as harshly as they could. On that day they gave it 68 of 110, with 89 faults, and a fix for nearly all of them. Most of what follows comes from that list.
 
 ## 24 and 25 December · The faults, one by one
 
@@ -41,7 +41,7 @@ We also gave a strong model whole chat logs and asked it to find the outdated an
 - **Questions it cannot answer reach the desk,** with what was read. Customers can object to a correction.
 - **Shorter letters:** the old answer, one apology, the new answer, the lines that decide it, and how to reach a person.
 - **One decision for everybody who got the same answer.** Before, 200 people meant 200 approvals.
-- **It learns from the desk.** What an operator declined or reworded is shown to the agent in the next similar case. Whether that helps is being measured: [section 11](benchmarks.md#11-does-it-learn).
+- **It learns from the desk.** What an operator declined or reworded is shown to the agent in the next similar case about a page. Whether that helps is being measured: [section 11](benchmarks.md#11-does-it-learn).
 - **Private data.** E-mail addresses, phone numbers, card and order numbers and keys are hidden from every model and every trace.
 - **Two pages that give two figures** stop an answer until a person has seen both lines.
 - **The main example corrected a limit that never applied.** Docker announced 40 pulls an hour for free accounts and dropped the limit before it applied. The example now follows Docker's pages through all four versions and says so.
