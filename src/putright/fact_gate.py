@@ -132,7 +132,7 @@ class Names:
     @cached_property
     def who(self) -> list:
         """Whom a text is about, by the names on the pages."""
-        short = {plan: next((x for x in self.plans if x != plan and re.fullmatch(self.branded + re.escape(x), plan)), plan) for plan in (*self.plans, *self.paid)}  # "Workers Free" is Free
+        short = {plan: next((x for x in self.plans if x != plan and re.fullmatch(self.branded + re.escape(x) + "(?: [Pp]lan)?", plan)), plan) for plan in (*self.plans, *self.paid)}  # "Workers Free" and "Free Plan" are Free
         every, paid = frozenset(short[x] for x in self.plans), frozenset(short[x] for x in self.paid)
         found = [*((rf"(?<!\w){re.escape(plan)}(?!\w)", frozenset({plan})) for plan in sorted(every)), (r"(?i)\bunauthenticated\b", frozenset({"unauthenticated"}))]
         if every:
@@ -1847,7 +1847,7 @@ def clash(answer: str, lines: list[str], question: str = "", names: Names | None
                         if any(gives(claim, clause, c) and any(meets(way[i], c.about) for way in ways) for other in row for c in other.by_plan()):
                             continue  # another column of the same row says it
                         near = words - {claim.value}
-                        if any(gives(claim, clause, c) and any(not way[i] or not c.about or way[i] & c.about for way in ways) and len(near & stems(c.whole)) >= len(near & stems(cell.text)) for c in others):
+                        if any(gives(claim, clause, c) and any(not way[i] or not c.about or way[i] & c.about for way in ways) and len(near & stems(c.whole)) >= len(near & stems(cell.whole)) for c in others):
                             continue  # another line says it, in as many of the answer's own words
                         return True
             before = named

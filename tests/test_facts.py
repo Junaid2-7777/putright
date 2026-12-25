@@ -1037,3 +1037,25 @@ def test_a_rule_tells_the_second_model_which_figure_is_on_no_page(monkeypatch, p
     asyncio.run(state("What do I get for free?", now, old="The Free plan includes 7 GB.", old_lines=gone))
     asyncio.run(state("What do I get for free?", now))
     assert "none of them gives 7 GB any more" in asked[0] and "A rule without AI" not in asked[-1]
+
+
+HOST = Names(brand=("Acme",), plans=("Free Plan", "Pro Plan", "Free", "Pro"), paid=("Pro Plan", "Pro"), free="Free Plan", counted=(("project", "projects?"),))
+
+
+@pytest.mark.parametrize(("said", "holds"), [
+    ("A build is limited to a maximum duration of 400s on Pro.", True), ("A build is limited to a maximum duration of 150s on Free.", True),
+    ("A build is limited to a maximum duration of 400s on Free.", False), ("A build is limited to a maximum duration of 150s on Pro.", False)])  # fmt: skip
+def test_a_plan_is_the_same_with_and_without_the_word_plan(said, holds):
+    """The pages of some services name both "Pro Plan" and "Pro". They were taken for two plans, so no line of the one bore out a sentence about the other."""
+    assert facts.bears(said, ["Limits: Limit: Maximum duration of a build. Value: Free Plan: 150s, Pro Plan and above: 400s."], "", HOST) is holds
+
+
+SIZES = ["Compute Size: Nano. Price: $0. CPU: Shared. Memory: Up to 0.5 GB.", "Compute Size: Micro. Price: $10. CPU: 2 cores. Memory: 1 GB.", "Compute Size: Small. Price: $15. CPU: 2 cores. Memory: 2 GB."]
+
+
+@pytest.mark.parametrize(("said", "row", "wrong"), [
+    ("The Nano compute size comes with 1 GB of memory.", 0, True), ("The Small compute size comes with 1 GB of memory.", 2, True),
+    ("The Nano compute size comes with 0.5 GB of memory.", 0, False), ("The Micro compute size comes with 1 GB of memory.", 0, False)])  # fmt: skip
+def test_a_row_about_another_size_does_not_speak_for_the_answer(said, row, wrong):
+    """The first word of a row says what it is about. It was counted for the row that gives the answer's number, and not for the one that speaks against it."""
+    assert clash(said, [SIZES[row]], "", HOST, SIZES) is wrong
