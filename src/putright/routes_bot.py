@@ -9,23 +9,25 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from .engine import hand_over
-from .routes_visitor import OBJECTED
+from .routes_visitor import OBJECTED, Typed
 from .shared import Shared, Text
 from .store import today
 from .work import read_new_ones
 
 
 class Given(BaseModel):
-    question: Text = Field(min_length=3, max_length=4000)
-    answer: Text = Field(min_length=3, max_length=20_000)
-    person: Text = Field(min_length=1, max_length=200)  # what the bot knows this person by
+    """Kept to the letter, blanks as well, because the bot looks for the old answer among its own. Blanks alone are refused."""
+
+    question: Text = Field(min_length=3, max_length=4000, pattern=r"\S")
+    answer: Text = Field(min_length=3, max_length=20_000, pattern=r"\S")
+    person: Text = Field(min_length=1, max_length=200, pattern=r"\S")  # what the bot knows this person by
     date: day_type | None = None  # today, if left out
     open: bool | None = None  # is the conversation still going on? Left out, nobody knows, and only the age of the answer decides who is told
 
 
 class Complaint(BaseModel):
     number: int = Field(ge=1, le=2**53)
-    note: Text = Field(min_length=3, max_length=1000)
+    note: Typed = Field(min_length=3, max_length=1000)
 
 
 class Sent(BaseModel):

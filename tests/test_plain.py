@@ -88,3 +88,16 @@ def test_nothing_can_be_sent_to_it(browser):
     for path in ("/api/approve/1", "/api/ask", "/"):
         refused = browser.post(path, json={})
         assert refused.status_code == 405 and "stays in your browser" in refused.json()["detail"]
+
+
+def test_no_address_makes_windows_ask_another_computer_for_a_file(browser, monkeypatch):
+    """//host/share/x and \\\\host\\share\\x are files of another computer to Windows. It asks that one as soon as somebody looks whether they exist, and may send it the name and the password hash of the user."""
+    from pathlib import Path
+
+    looked_at = []
+    for name in ("resolve", "is_file", "exists", "stat"):
+        whole = getattr(Path, name)
+        monkeypatch.setattr(Path, name, lambda self, *more, whole=whole, **named: looked_at.append(str(self)) or whole(self, *more, **named))
+    for path in ("/%5C%5Cnobody%5Cshare%5Cx", "/%2F%2Fnobody/share/x", "/%2Fnobody/share/x", "/a%00b", "/C:%5CWindows%5Cwin.ini", "/" + "a" * 4000):
+        assert browser.get(f"http://testserver{path}").status_code == 404, path
+    assert not [p for p in looked_at if "nobody" in p or "win.ini" in p]

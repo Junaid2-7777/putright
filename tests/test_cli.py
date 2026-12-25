@@ -1,6 +1,8 @@
 """The commands of the README, one after the other, on a computer that lacks something. No model, no network, no Docker."""
+import os
 import re
 import socket
+import subprocess
 import sys
 from pathlib import Path
 
@@ -63,7 +65,7 @@ def test_every_library_gets_a_ledger_of_its_own(putright, monkeypatch, tmp_path)
     for name in ("docker-hub", "llama-index"):
         putright("serve", "--library", name, "--port", a_port())
     putright("serve", "--db", "mine.db", "--port", a_port())
-    assert opened == [(cli.ROOT / "putright-docker-hub.db", "docker-hub"), (cli.ROOT / "putright-llama-index.db", "llama-index"), (Path("mine.db"), "llama-index")]
+    assert opened == [(cli.ROOT / "putright-docker-hub.db", "docker-hub"), (cli.ROOT / "putright-llama-index.db", "llama-index"), (Path("mine.db"), "docker-hub")]
 
 
 def test_the_demo_serves_the_files_it_has_written(putright, monkeypatch, tmp_path):
@@ -124,3 +126,67 @@ def test_what_the_example_settings_point_to_exists():
     for name in re.findall(r"(?m)^#? ?([A-Z][A-Z_]+)=", text):
         assert name in code or name.startswith("FI_"), name
 
+
+def test_serve_without_options_watches_pages_and_takes_what_the_example_bot_says(putright, monkeypatch, tmp_path):
+    """Whoever types the shortest command has no Docker and no history of a library. The desk has to work, and the example has to find its place on it."""
+    from test_handover import example_bot
+
+    served, bot = [], example_bot()
+    monkeypatch.setattr(cli, "ROOT", tmp_path)
+    monkeypatch.setattr(cli, "run", lambda app, *_: served.append(app))
+    monkeypatch.setattr(web, "read_new_ones", lambda _: None)
+    putright("serve", "--port", a_port())
+    client = TestClient(served[0], headers={"x-bot-key": served[0].state.bot_key, "x-desk-key": served[0].state.desk_key})
+    monkeypatch.setattr(bot, "putright", client)
+    seen = client.get("/api/desk").json()
+    assert seen["pages"] and "Docker Hub" in seen["package"] and not seen["why_empty"]
+    (question, answer), = bot.answers.items()
+    assert bot.remember("user-42", question, answer)["taken"] == 1
+
+
+@pytest.mark.parametrize("key", ["q3+8ZkPl/ab9Vw0x+T1mNg==", "a&b=c#d%25 e?f", 'semi;colon"quote'])
+def test_the_printed_link_opens_the_desk_whatever_the_key_holds(putright, monkeypatch, tmp_path, key):
+    """`openssl rand -base64 32` makes keys with a + in them."""
+    said = []
+    monkeypatch.setenv("PUTRIGHT_DESK_KEY", key)
+    monkeypatch.setattr(cli, "run", lambda app, host, port, say: said.append((app, say)))
+    putright("serve", "--db", tmp_path / "a.db", "--port", a_port())
+    (app, say), = said
+    client = TestClient(app)
+    assert client.get("/desk").status_code == 403
+    assert client.get(re.search(r"(?m)^Desk +http://[^/]+(/desk\S+)$", say)[1]).status_code == 200
+    assert client.get("/desk").status_code == 200, "the key has moved into a cookie"
+
+
+def test_a_slip_in_an_option_gets_a_sentence(putright, monkeypatch, tmp_path, capsys):
+    (tmp_path / "notes.txt").write_text("Dear diary, " * 100, encoding="utf-8")
+    (tmp_path / "a folder").mkdir()
+    for wrong in ("notes.txt", "a folder"):
+        with pytest.raises(SystemExit, match=f"{wrong} cannot be opened as a ledger"):
+            putright("serve", "--db", tmp_path / wrong, "--port", a_port())
+        with pytest.raises(SystemExit, match=f"{wrong} cannot be opened as a ledger"):
+            putright("forget", "ann", "--db", tmp_path / wrong)
+    for command in ("demo", "serve"):
+        for port in ("99999", "-1", "http"):
+            with pytest.raises(SystemExit):
+                putright(command, f"--port={port}")
+            assert f"{port} is no port" in capsys.readouterr().err
+    monkeypatch.setenv("PUTRIGHT_PROXIES", "yes")
+    with pytest.raises(SystemExit, match="PUTRIGHT_PROXIES has to be a number"):
+        putright("serve", "--db", tmp_path / "a.db", "--port", a_port())
+
+
+def test_what_a_page_holds_can_be_written_into_a_file(no_key, tmp_path):
+    """On Windows a pipe has the old letters of the system, and they lack arrows. The first try made the folder and then broke off, and the second said that it was there."""
+    page = "# Prices\\n\\nThe Free plan allows 10 exports per day → the Pro plan ≥ 100 for ₹900.\\n"
+    code = f"""import sys
+from putright import cli, onboard
+whole = onboard.new_service
+onboard.new_service = lambda folder, name, urls, today: whole(folder, name, urls, today, lambda _: "{page}")
+sys.argv = ["putright", "new", "my-service", "--name", "Exporter", "https://example.com/prices"]
+cli.main()
+"""
+    (tmp_path / "typed.py").write_text(code, encoding="utf-8")
+    done = subprocess.run([sys.executable, "typed.py"], cwd=tmp_path, capture_output=True, env={**os.environ, "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}, timeout=300)
+    assert done.returncode == 0, done.stderr.decode("utf-8", "replace")[-600:]
+    assert "→ the Pro plan ≥ 100 for ₹900" in done.stdout.decode("utf-8")

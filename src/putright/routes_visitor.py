@@ -4,9 +4,10 @@ from __future__ import annotations
 import json
 import time
 import uuid
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, BeforeValidator, Field
 
 from .by_person import signed
 from .decide import QUIET, TELL
@@ -17,13 +18,16 @@ from .work import Report, start_report
 
 OBJECTED = "A person at the desk will read your note. The note alone does not change the correction."
 
+# What a person typed. Blanks around it do not count, so blanks alone are no text
+Typed = Annotated[Text, BeforeValidator(lambda text: text.strip() if isinstance(text, str) else text)]
+
 
 class Objection(BaseModel):
-    note: Text = Field(min_length=3, max_length=1000)
+    note: Typed = Field(min_length=3, max_length=1000)
 
 
 class Ask(BaseModel):
-    question: Text = Field(min_length=8, max_length=2000)
+    question: Typed = Field(min_length=8, max_length=2000)
 
 
 def routes(here: Shared) -> APIRouter:
