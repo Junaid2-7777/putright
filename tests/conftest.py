@@ -25,3 +25,11 @@ def settings_stay_as_they_were():
     for name in [n for n in os.environ if n.startswith(("PUTRIGHT_", "FI_", "ADAPTION_")) and n not in before]:
         del os.environ[name]
     os.environ.update(before)
+
+
+@pytest.fixture(autouse=True)
+def nobody_leaves_the_recorder_on():
+    """It is one for the whole program, so every test after it would write traces. A test that starts the server sets web.start_tracing to a stand-in."""
+    before = tracing._started
+    yield
+    assert tracing._started == before, "This test turned the recorder on, and it stays on for the tests that come after it."

@@ -165,7 +165,8 @@ def test_the_files_of_python_are_the_ones_that_were_published():
     assert f'Pyodide</a> {version}, unchanged, under the <a href="https://github.com/pyodide/pyodide/blob/{version}/LICENSE">Mozilla Public License 2.0</a>' in page and f"pyodide/tree/{version}" in page
 
 
-def test_the_program_serves_the_page_and_what_it_needs(tmp_path):
+def test_the_program_serves_the_page_and_what_it_needs(tmp_path, monkeypatch):
+    monkeypatch.setattr(web, "start_tracing", lambda: "nowhere")
     app = web.create(tmp_path / "desk.db")
     with TestClient(app) as browser:
         page = browser.get("/try")
