@@ -81,6 +81,8 @@ Whoever runs customer support for a bot that states prices, limits, deadlines or
 
 Answers with code go out of date too: later releases broke 733 of 1,777 answers with code that one support bot had given on GitHub about LlamaIndex and LangChain. Of these, 75 were recent or open enough for a letter. The rest are corrected quietly, so the bot stops repeating them. So do answers by people: an AI agent found that today's pages [contradict 112 of 280](docs/benchmarks.md#13-how-often-answers-go-out-of-date) public ones about prices and limits, nearly all by staff and other users. Of the 112, 68 were right on their day.
 
+How often does this come up? On 20 pages of prices and limits a number changes 4 to 55 times a year, by [our estimate](docs/benchmarks.md#13-how-often-answers-go-out-of-date) from the pages of Docker and Cloudflare. We found no figure for what an outdated answer costs, only [cases that come close](docs/details.md#cost).
+
 ## What we measured
 
 | | |
