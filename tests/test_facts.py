@@ -513,7 +513,7 @@ def test_from_question_to_correction(monkeypatch, tmp_path, pages):
 
         client.post("/api/ask", json={"question": "How many pulls does the Free plan allow?"}).raise_for_status()
         first = until(lambda: client.get("/api/me").json()["answers"])[0]
-        assert "40 pulls per hour" in first["body"] and "> Pulls: Plan: Free." in first["body"]
+        assert "40 pulls per hour" in first["body"] and "> Pulls, from a table: Plan: Free." in first["body"]
         client.post("/api/release", json={"version": "2025.6.1"}).raise_for_status()
         fixed = until(lambda: client.get("/api/desk").json()["repairs"])[0]
         repair = client.get(f"/api/answer/{fixed['answer']}").json()["repairs"][0]

@@ -43,9 +43,14 @@ class Statement:
     page: str  # the page's title
     under: str  # the heading it stands under
     text: str
+    row: bool = field(default=False, compare=False)  # put together from the cells of a table and the names of its columns. Nobody finds these words on the page, so whoever quotes them says so
 
     def __str__(self) -> str:
         return f"{self.under}: {self.text}" if self.under and self.under != self.page else self.text
+
+    def line(self) -> dict:
+        """As the ledger, the letters and the desk's data hold it."""
+        return {"page": self.page, "under": self.under, "text": self.text} | ({"row": True} if self.row else {})
 
 
 @dataclass(frozen=True)
@@ -501,8 +506,8 @@ class _Cutter:
         said = [f"{name}: {cell}" if name else cell for name, cell in zip(table["names"], (c.rstrip(".") for c in cells), strict=False) if cell]
         if said and not any(table["names"]):  # no column names: the first cell names the row
             said = [": ".join(said[:2]), *said[2:]]
-        if said:
-            self.out.append(Statement(self.title, table["under"], " ".join(x for x in (self.around(), table["group"], ". ".join(said) + ".") if x)))
+        if said:  # a single cell without a column name is on the page as it is
+            self.out.append(Statement(self.title, table["under"], " ".join(x for x in (self.around(), table["group"], ". ".join(said) + ".") if x), row=any(table["names"]) or sum(map(bool, cells)) > 1))
 
     def names(self, cells: list[str]) -> list[str]:
         """A column called "Pro $12/mo" is the plan Pro, and its price is a line of its own. Else a new price would look like news in every row."""
@@ -511,7 +516,7 @@ class _Cutter:
             price = MONEY.search(cell)
             before, behind = (cell[: price.start()].strip(" (:;"), cell[price.end() :].strip()) if price else ("", "")
             if price and re.search(r"[a-zA-Z]", before) and kind_of(cell) != "price" and (not behind or QUALIFIES.match(behind) or cell[price.start() - 1] == "("):
-                self.out.append(Statement(self.title, self.under(), f"{before}: {cell[price.start() :].strip(' ()')}"))
+                self.out.append(Statement(self.title, self.under(), f"{before}: {cell[price.start() :].strip(' ()')}", row=True))
                 cell = before
             names.append(cell)
         return names

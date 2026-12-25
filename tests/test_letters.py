@@ -108,6 +108,17 @@ def test_what_an_older_letter_says_the_page_said_is_no_quote_of_today(before):
     assert letters.quotes(letter) == ["Limits: 5 per hour.", "Limits: It counts per user."]
 
 
+def test_a_row_of_a_table_is_called_that(monkeypatch, pages):  # noqa: F811
+    """Whoever looks for "Pull rate limit per 6 hours: 200" on the page finds nothing: the words are from the head of the table and from a cell."""
+    row, whole = {"page": "Pull limits", "under": "Limits", "text": "Plan: Free. Pulls per 6 hours: 200.", "row": True}, {"page": "Pull limits", "under": "Limits", "text": "Every pull counts."}
+    assert letters.quoted([row, whole]) == "> Pull limits, Limits, from a table: Plan: Free. Pulls per 6 hours: 200.\n>\n> Pull limits, Limits: Every pull counts."
+    assert letters.quoted([row | {"page": "", "under": ""}]) == "> From a table: Plan: Free. Pulls per 6 hours: 200."
+    for shown in (row, row | {"page": "", "under": ""}):
+        assert letters.quotes(letters.quoted([shown]))[0].endswith("Plan: Free. Pulls per 6 hours: 200.") and "table" not in letters.quotes(letters.quoted([shown]))[0], "that is our remark and no word of the page"
+    fixed = mend(monkeypatch, pages[1])
+    assert "> Pulls, from a table: Plan: Free. Pulls per 6 hours: 200." in fixed["message"] and fixed["proof"]["lines"][0]["row"] and "from a table" in fixed["code"]
+
+
 def test_the_letters_in_the_ledger_quote_their_proof():
     """A judge sees their scores, and the evals look for these lines among the proof."""
     ledger = sqlite3.connect(f"{(Path(__file__).parents[1] / 'data' / 'demo.db').as_uri()}?mode=ro", uri=True)

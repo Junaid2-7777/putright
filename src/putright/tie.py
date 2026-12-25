@@ -291,4 +291,4 @@ def _short(text: str, most: int = 200) -> str:
 
 def _kept(pages: Pages, picked: list[int]) -> list[dict]:
     every = pages.statements()
-    return [{"page": every[i].page, "under": every[i].under, "text": every[i].text} for i in picked]
+    return [every[i].line() for i in picked]

@@ -580,7 +580,7 @@ async def state(question: str, pages: Pages, watch: Callable[[dict], None] | Non
     result = result.model_copy(update={"reason": in_the_open(result.reason, pages)}) if isinstance(result, CannotSay) else result
     marks = marks and marks.model_copy(update={k: in_the_open(getattr(marks, k), pages) for k in ("problem", "contradiction")})
     every = pages.statements()
-    lines = [{"page": every[i].page, "under": every[i].under, "text": every[i].text} for i in result.because] if isinstance(result, Stated) else []
+    lines = [every[i].line() for i in result.because] if isinstance(result, Stated) else []
     if not isinstance(result, Stated):
         case.plan.became, told_open = {}, ()  # no draft came through, so none of them settles a point
     return Said(result, lines, marks, case.log, round(time.time() - case.began, 1), tokens, settled=why == "silent", why=why, changed_by=case.changed_by if isinstance(result, Stated) and result.changed else "",
@@ -602,7 +602,7 @@ def in_the_open(text: str, pages: Pages) -> str:
         known = [every[int(n)] for n in re.findall(r"\d+", m[0]) if int(n) < len(every)]
         if not (m[1] or m[2]) and len(known) < len(re.findall(r"\d+", m[0])):
             return m[0]  # no line has this number
-        day = in_words(pages.read_on([{"under": s.under, "text": s.text} for s in known]))
+        day = in_words(pages.read_on([s.line() for s in known]))
         words = f"{(m[1] or 'lines').lower()} on the page of {day}" if m[1] or m[0].count("[") > 1 else f"a {(m[2] or 'line').lower()} on the page of {day}"
         return words[0].upper() + words[1:] if m[0][0].isupper() or m[0][0] == "[" and re.search(r"(?:^|[.!?:] )$", text[: m.start()]) else words
 
@@ -756,7 +756,7 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
             row["proof"] |= {"kind": "pages", "release": after.version, "lines": [], "taken_back": True} | (keep("", []) if part else {})
             lost, still = what_still_holds(received or old, plain(gone), [str(s) for s in every], answer["question"], after.names) if gone and not was_wrong and not note else ([], [])
             about = on_the_matter(received or old, [str(s) for s in every], after.names)[:1] if gone and not was_wrong and not note else []
-            still, about = ([{"page": every[i].page, "under": every[i].under, "text": every[i].text} for i in some] for some in (still, [i for i in about if i not in still]))
+            still, about = ([every[i].line() for i in some] for some in (still, [i for i in about if i not in still]))
             row |= {"status": "taken back", "message": withdrawn(received or old, gone, on, published if was_wrong and gone else with_copies(after, published), was_wrong, earlier, bool(part) and not received, then, after, answer["question"], lost, still, about)}
             row["proof"]["only_a_past_day"] = names_only_past_days(old, after.day)
         return row

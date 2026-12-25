@@ -30,6 +30,7 @@ LOOK = "You can look for yourself: "
 ASK, ASK_INSTEAD = "Ask a person: ", "Please ask a person instead: "  # before the contact that service.json gives, unless that is a sentence of its own. Without one nobody is promised a person
 NOW = "This is what the page says about that now"
 NOT_ANY_MORE = "Please do not rely on "
+A_ROW = "from a table"
 STILL_SAY, SAY_ABOUT_IT = "The pages still say this", "What they say about it now"
 NO_ANSWER = "I found no answer on the pages to "
 NOTES = ("What changed: ", "What was wrong: ", "What differs: ", "What is different: ")
@@ -41,7 +42,13 @@ MOST_WORDS, LONG_LINE = 40, 18  # of an old answer in a letter, and of a line of
 
 def quoted(lines: list[dict]) -> str:
     lines = list({x["text"]: x for x in reversed(lines)}.values())[::-1]  # several pages may repeat one sentence
-    return "\n>\n".join(f"> {', '.join(dict.fromkeys(w for w in (x['page'], x['under']) if w))}: {x['text']}".replace("> : ", "> ") for x in lines)
+    return "\n>\n".join(f"> {f'{where}: ' if (where := _where(x)) else ''}{x['text']}" for x in lines)
+
+
+def _where(line: dict) -> str:
+    """The page and the heading. A row of a table does not stand there in these words, so it says what it is."""
+    named = ", ".join(dict.fromkeys(w for w in (line["page"], line["under"]) if w))
+    return (f"{named}, {A_ROW}" if named else A_ROW.capitalize()) if line.get("row") else named
 
 
 def brief(text: str, most: int = MOST_WORDS, page: list[str] | None = None) -> str:
@@ -256,12 +263,12 @@ def answer_in(body: str) -> str:
 
 
 def quotes(message: str) -> list[str]:
-    """What a message quotes from the page of its day, in pieces: a mark in a line says that cells of a row were left out.
+    """What a message quotes from the page of its day, in pieces: a mark in a line says that cells of a row were left out. That a line is a row is our own remark.
     Older letters also show what the page or the answer said before, under a line that ends in "said:"."""
     found, before = [], False
     for line in message.split("\n"):
         if line.startswith("> ") and not before:
-            found += [x.strip() for x in line[2:].split("…") if x.strip()]
+            found += [x.strip() for x in re.sub(rf"^{A_ROW.capitalize()}: |, {A_ROW}(?=: )", "", line[2:], count=1).split("…") if x.strip()]
         elif line.strip() and not line.startswith(">"):
             before = line.rstrip().endswith("said:")
     return found
