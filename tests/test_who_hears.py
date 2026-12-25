@@ -60,7 +60,7 @@ def test_a_correction_keeps_what_it_weighs(monkeypatch, tmp_path, before, now, w
     (31, "", QUIET, "Answered 31 days ago and closed. After 30 days nobody is told. The stored answer is corrected, and nobody is messaged."),
     (31, MONEY, TELL, "Answered 31 days ago, and the correction is about money. People hear about that for 180 days."),
     (180, LOWER, TELL, "Answered 180 days ago, and a figure in it is lower now. People hear about that for 180 days."),
-    (181, LOWER, QUIET, "Answered 181 days ago and closed. After 180 days nobody is told, also about a lower figure. The stored answer is corrected, and nobody is messaged."),
+    (181, LOWER, QUIET, "Answered 181 days ago and closed. After 180 days nobody is told, not even about a lower figure. The stored answer is corrected, and nobody is messaged."),
 ])  # fmt: skip
 def test_the_reason_names_the_rule_that_decided(age, about, action, says):
     day = date(2026, 12, 1)
@@ -137,7 +137,7 @@ def test_tell_them_anyway(desk, real):  # noqa: F811
         assert (before["action"], shown(client)["may"], shown(client)["chosen"]) == (QUIET, ["tell"], "")
         said = choose(client, True, by="Kim").raise_for_status().json()
         assert (said["action"], said["letters"], shown(client)["may"], shown(client)["chosen"]) == (TELL, 1, ["quiet"], TELL)
-        assert said["action_reason"] == "A person at this desk chose to tell them. By the rules they would get no letter: Answered 400 days ago and closed. After 180 days nobody is told, also about a lower figure."
+        assert said["action_reason"] == "A person at this desk chose to tell them. By the rules they would get no letter: Answered 400 days ago and closed. After 180 days nobody is told, not even about a lower figure."
         events = client.get("/api/desk").json()["events"]
         assert (events[0]["kind"], events[0]["text"]) == ("chosen", said["action_reason"].replace("A person at this desk", "Kim"))
         choose(client, True).raise_for_status()
