@@ -116,7 +116,7 @@ const SIDES = Object.entries({
   'at most': `\\b(?:up to|at most|no more than|not more than|a maximum of)${FIGURE}`, 'at least': `\\b(?:at least|no less than|no fewer than|a minimum of)${FIGURE}`,
   'more than': `\\b(?:more than|over|above|beyond)${FIGURE}`, 'fewer than': `\\b(?:fewer than|less than|under|below)${FIGURE}`,
 }).map(([side, words]) => [side, new RegExp(words, 'gi')])
-const USED_TO = /\bused\s+to\b/gi, PAST = /\b(?:was|were|had|said)\b/gi, IS_USED_TO = /\b((?:is|are|be|been|was|were)(?: (?:only|also|now|not|never|still|\w+ly))?)\s+used\s+to\b/gi  // "a token is used to sign in" says nothing of an earlier time
+const USED_TO = /\bused\s+to\b/gi, PAST = /\b(?:was|were|had|said)\b/gi, IS_USED_TO = /\b((?:is|are|be|been|being|was|were|gets?|got)(?: (?:only|also|now|not|never|still|always|often|then|being|\w+ly))?)\s+used\s+to\b/gi  // "a token is used to sign in" says nothing of an earlier time
 const TENSES = {now: /\b(?:is|are|has|have)\b/gi, then: /\b(?:was|were|had)\b|\bused\s+to\b/gi, later: /\b(?:will|shall|going to)\b/gi}
 const RELY = ['Please do not rely on it.', 'Please do not rely on that part.']
 function sides(text) {

@@ -139,6 +139,7 @@ BACK = withdrawn("The limits start on 1 April 2025.", [{"page": "Limits", "under
     (NEW, "The page said 40 pulls per hour. It now says", "The page used to say 40 pulls per hour. It now says", ""),
     (NEW, "That is out of date, and I am sorry", "That used to be right, and I am sorry", ""),
     (NEW, "You get 200 pulls per 6 hours on Free.", "You get 200 pulls per 6 hours on Free. A token can be used to sign in, and your name is only used to count them.", ""),
+    (NEW, "You get 200 pulls per 6 hours on Free.", "You get 200 pulls per 6 hours on Free. A token is often used to sign in, and gets used to count them while it is being used to pull.", ""),
     (TELLS, "are unlimited", "used to be unlimited", "You wrote “used to” where it said “are”"),
     (TELLS, "Pro users have no", "Only some Pro users have no", "You added “only some”"),
     (TELLS, "no pull rate limit", "only some pull rate limit", "You took out “no”"),
@@ -195,7 +196,7 @@ def test_the_site_without_a_server_says_the_same_about_every_edit(tmp_path_facto
         store.write("update repairs set message=? where id=?", now, row["id"])
     store.db.execute("pragma wal_checkpoint(truncate)")
     export(here / "site", here / "demo.db", DEMO.with_name("demo-traces.jsonl"), "https://putright.example")
-    asides = ["\n\nBest wishes", "\n\nIt is 77 a day.", " Two hundred more.", " A dozen.", " 1M.", " 1,000,000", " Half of it.", " A token is used to sign in.", " We used to say more.", " Nothing else has changed, have a good day."]
+    asides = ["\n\nBest wishes", "\n\nIt is 77 a day.", " Two hundred more.", " A dozen.", " 1M.", " 1,000,000", " Half of it.", " A token is being used to sign in, and is often used to pull.", " We used to say more.", " Nothing else has changed, have a good day."]
     for row in store.rows("select id, answer, message from repairs where approval='waiting' and status in ('repaired', 'taken back')"):
         text = row["message"]
         for new in {"", text.upper(), f"Hello Kim,\n\n{text}", f"Hello this limit is gone for Team. {text}", text.replace("I compared", "We compared"), text.replace("I told you", "we told you"), text.replace(' "', ' "By the way: ', 1), text.replace("I am sorry", "I am very sorry"), text.replace(" per 6 hours", " per hour"), text.replace("unlimited", "limited"), text.replace("unlimited", "anything but unlimited"), text.replace("unlimited", "to pay for unlimited"), text.replace("pull rate", "storage"), text.replace("pulls", "storage"), text.replace("2025", "2026"),
