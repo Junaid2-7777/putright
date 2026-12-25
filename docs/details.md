@@ -15,7 +15,7 @@ Three words come up everywhere. The *desk* is the page where a person decides ab
 5. **The page counts as true.** If somebody mistypes a figure on it, a new question gets that figure, unless it is suddenly five times as large or as small. Then a person looks at the page first. For past answers the desk marks such a jump. And if a page gains a line that contradicts an old answer while the old line still stands, the test takes the answer for right. We saw this on a made-up page.
 6. **A refused draft comes back in other words.** The gate tells the agent why it refused, and the second model does not see the refused draft. How often a false answer gets through that way, nobody has measured.
 7. **English only.** Another language is noticed, and a person gets the answer or the question.
-8. **Not built yet.** Letters go into Zendesk through an example that was never tried on a real account. Other helpdesks get them as a file or through your own code. All operators share one key, and the name they type is noted and not checked. No greeting or signature can be set for all letters. The page for questions is no chat: each question stands alone. For code, the libraries and their releases are typed into [`libraries.py`](../src/putright/libraries.py).
+8. **Not built yet.** Letters go into Zendesk through an example that was never tried on a real account. Other helpdesks get them as a file or through your own code. All operators share one key, and the name they type is noted and not checked. The page for questions is no chat: each question stands alone. For code, the libraries and their releases are typed into [`libraries.py`](../src/putright/libraries.py).
 9. **Nobody outside the team has used it on their own support answers yet.** All judgements in the benchmarks come from AI agents.
 
 **What does an outdated answer cost?** We found no figure, and no company that had to pay because an answer had become outdated later. What is documented comes close to it. The US tax office [keeps old versions](https://www.irs.gov/newsroom/irs-updates-process-for-frequently-asked-questions-on-new-tax-legislation-and-addresses-reliance-concerns) of certain public answers, so that people can find the one they relied on. A US health insurer that wrongly tells a member that a doctor is in its network [may charge them only the in-network share](https://www.law.cornell.edu/uscode/text/42/300gg-115). And a UK bank was told to [pay 200 pounds](https://www.financial-ombudsman.org.uk/decision/DRN-5002175.pdf) for the distress after its website and an adviser had given customers a wrong mortgage figure. The adviser had used information from 2021. The ombudsman found no financial loss. We have not interviewed a buyer yet.
@@ -77,7 +77,7 @@ A page is cut into statements: a group of sentences, a bullet with its heading, 
 
 **If two pages disagree,** the gate notices that another line gives a different amount for the same plan and the same thing. The agent gets one more look, in case that figure is about something else. If the two still disagree, nobody gets an answer until a person has seen both lines. The rule misses the same thing in other words, such as "allows 25 seats" beside "a workspace holds up to 40 seats". Now and then it holds back a true answer. And it can only see pages that it was given: on 24 December 2026 Docker's documentation gave a free account 200 pulls per 6 hours and its [pricing page](https://www.docker.com/pricing/) 100 an hour, and our recorded run reads the documentation alone.
 
-**A new service** is set up with `uv run putright new`. It reads the live pages, and a model proposes the names of the plans and what the limits count. Names that are not on the pages are thrown away. Other words that the model proposes for the same thing are kept, so a person has to read them once in `service.json`. Nothing in the code belongs to one company.
+**A new service** is set up with `uv run putright new`. It reads the live pages, and a model proposes the names of the plans and what the limits count. Names that are not on the pages are thrown away. Other words that the model proposes for the same thing are kept, so a person has to read them once in `service.json`. The field `letters` in that file holds a greeting and a signature for every correction about a page. Both may stay empty, and a letter that a person at the desk writes gets neither. Nothing in the code belongs to one company.
 
 ## The gate for pages
 
@@ -91,7 +91,7 @@ It takes an answer apart, clause by clause.
 
 [The rules of the two gates, with examples of what they stop and what they let through](gate.md)
 
-The sentence "What changed: the page said 100 pulls per hour. It now says 200 pulls per 6 hours." is written by code from the two versions of the page wherever the two figures belong together. Elsewhere the agent writes it, and it passes the same gate.
+The sentence "What changed: the page said 100 pulls per hour. It now says 200 pulls per 6 hours." is written by code from the two versions of the page wherever the two figures belong together. Elsewhere the agent writes it, and it passes the same gate. A letter leaves it out if the old answer and the new one say it already.
 
 ## The gate for code
 
