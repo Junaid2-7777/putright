@@ -1,6 +1,8 @@
 """Connect a bot you already have. It makes three calls: one after each answer it gives, one to collect what a person approved, and one just before it sends a letter.
 
     PUTRIGHT_BOT_KEY=... uv run python examples/your_bot.py        `uv run putright serve` prints the key when it starts
+
+The recorded run takes no calls, neither on the website nor from `uv run putright demo`. `uv run putright serve` starts a copy that does. Without the key of an AI provider it keeps the answers, but reads and corrects none about a page.
 """
 import json
 import os
