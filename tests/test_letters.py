@@ -205,6 +205,15 @@ def test_a_person_who_was_not_told_reads_what_they_really_got(monkeypatch, pages
     assert "No person has read it" in ours and fix(original_body=ours)["message"].startswith(said.split(" That does not")[0]), "of our own first answer only the answer is quoted, not the lines and the note below it"
 
 
+def test_an_answer_that_was_only_confirmed_is_still_the_one_they_hold(monkeypatch, pages):  # noqa: F811
+    """A trial on Cloudflare's pages: after a quiet confirmation the letter no longer said what had changed, only that all of it "does not match"."""
+    held = "The Free plan allows 9 pulls per hour."
+    row = {"question": "How many pulls are free?", "body": letters.told(held, GONE, "1 May 2025", pages=pages[0], question="How many pulls are free?"), "original_body": held}
+    script(monkeypatch, ("search", {"words": "free pulls"}), ("stated", NOW), marks=YES)
+    said = asyncio.run(facts.correct(row, {"lines": GONE}, GONE, pages[1], "1 May 2025", "1 June 2025"))["message"]
+    assert "That is out of date" in said and "does not match the page today" not in said, said
+
+
 @pytest.mark.parametrize("words", ["I know", "guarantee", "correct", "verified"])
 def test_the_closing_sentence_is_no_promise(words):
     assert not any(words in x for x in (letters.CHECKED, letters.CONFIRMED, letters.APPROVED, letters.AMOUNTS))

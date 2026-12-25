@@ -717,7 +717,7 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
     in_letter = lambda text: clean(text, "", True, answer.get("answered") or "")  # noqa: E731  a person may have written above it, or changed how it begins
     old = (in_letter if answer.get("original_body") else answer_in)(answer["body"]) or answer.get("original_body") or ""
     received, was_wrong = in_letter(last_told) if last_told else answer_in(first := answer.get("original_body") or "") or first, check.get("standing") == "already broken"
-    earlier = ("told" if last_told == answer["body"] or _flat(received) == _flat(old) else "both") if last_told else "quiet" if received else ""
+    earlier = ("told" if last_told == answer["body"] or _flat(received) == _flat(old) else "both") if last_told else "quiet" if received and _flat(received) != _flat(old) else ""  # one that was only confirmed is still the answer they hold
     received = "" if _flat(received) == _flat(old) else received  # what the person holds, if it is not the text we keep today
     if reason := not_english(answer["question"], old):
         return {"method": "agent", "status": "needs a person", "code": "", "message": "", "reason": reason, "steps": [], "proof": {"seconds": 0, "tokens": 0, "was": check["lines"], "marks": None, "why": "language"}}
