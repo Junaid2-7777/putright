@@ -12,6 +12,7 @@ import json
 import re
 from collections import deque
 from collections.abc import Callable, Iterator
+from functools import lru_cache
 from typing import Any
 
 from pydantic import BaseModel
@@ -175,10 +176,17 @@ RULES: list[tuple[str, re.Pattern, Callable[..., bool] | None]] = [  # `it` is w
 WRITTEN: deque[str] = deque(maxlen=500)  # what a model wrote, if every value in it that looks private stands on a page and nobody else in that conversation gave it
 
 
+@lru_cache(maxsize=64)
+def _words(page: str) -> frozenset[str]:
+    """So that a message full of numbers, none of them on a page, is not looked for in every page number by number."""
+    return frozenset(re.findall(r"\w+", page))
+
+
 def _page_lines(value: str) -> Iterator[str]:
     """The lines of all pages read so far that hold a value and say something about it. A number alone could be anybody's."""
+    first = re.search(r"\w+", value)
     for page in list(READ.values()):
-        at = page.find(value)
+        at = page.find(value) if first and first[0] in _words(page) else -1
         while at >= 0:
             end = page.find("\n", at)
             if re.search(r"[^\W\d_]{2}", (line := page[page.rfind("\n", 0, at) + 1 : end]).replace(value, "", 1)):
