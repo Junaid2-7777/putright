@@ -214,6 +214,26 @@ def test_a_code_repair_claims_what_the_program_claims(monkeypatch, tmp_path):
         assert f"Our code. {says}" in said and "Tested on" not in said
 
 
+def test_a_dropped_setting_that_the_letter_does_not_name_stands_on_the_card(monkeypatch, tmp_path):
+    """max_iterations=LIMIT: the program sees that it is gone, but not what it was worth, so only the stored proof has it."""
+    monkeypatch.setattr(web, "start_tracing", lambda: "nowhere")
+    monkeypatch.setattr(Library, "lab", lambda self, version: Ready(version))
+    with client(tmp_path / "x.db") as c:
+        store = c.app.state.store
+        stored(store, status="broken")
+        store.put("release", "0.13.0")
+        broken_on(store, "mine", "0.13.0")
+        a_repair(store, "mine")
+
+        def shown(*dropped, letter=""):
+            store.write("update repairs set message=message || ?, proof=?", letter, json.dumps({"kind": "ran", "level_says": "It ran.", "release": "0.13.0", "left_out": dropped}))
+            return line(on_the_desk(c, "mine")["panel"])
+
+        assert "ot carried over" not in shown()
+        assert "Not carried over The old code gave this, the new code does not, and the letter does not name it: max_iterations" in shown("max_iterations")
+        assert "Also not carried over The old code gave these, the new code does not, and the letter does not name them: max_iterationsprompt" in shown("timeout", "max_iterations", "prompt", letter="\n\nNot carried over: `timeout`.").replace("max_iterations prompt", "max_iterationsprompt")
+
+
 def test_earlier_decisions_that_the_agent_was_given_stand_on_the_card(card):
     proof(card, lessons=[{"id": 1, "kind": "declined", "said": "Name the plan.", "by": "Kim", "at": "2026-06-02T08:00:00+00:00"}])
     said = line(on_the_desk(card, key(card))["panel"])
