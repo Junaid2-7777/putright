@@ -179,7 +179,7 @@ Two things that cost us time. A task takes the filter in the form the dashboard 
 
 Before a question or an answer goes to a model, to Future AGI or into a trace, e-mail addresses, phone numbers, card and account numbers, the numbers of orders, invoices and tickets, and keys are replaced by words such as [email]. The letter to the person holds the real value again. Lines of the public pages are sent as they are, because everybody can read them. The same number in a customer's question is still hidden.
 
-**Names, streets and illnesses are not hidden.** The mask knows the form of a value and not its meaning. So a short number that stands alone, without a word such as "order" before it, stays as well.
+**Names, streets and illnesses are not hidden.** The mask knows the form of a value and not its meaning. So a short number that stands alone, without a word such as "order" before it, stays as well. Small and round numbers stay even behind such a word, as in "order 404" or "order 4800", because they are more often a limit.
 
 Set `PUTRIGHT_KEEP_DAYS=90` and Putright deletes answers that are closed and older than 90 days, with their corrections, letters, questions and agent runs on this computer. Without it, answers are kept for ever.
 

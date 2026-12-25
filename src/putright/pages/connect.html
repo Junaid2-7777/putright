@@ -43,7 +43,7 @@
         </table></div>
         <pre tabindex="0" aria-label="Command"><code>uv run putright serve --pages my-service --answers past-answers.csv --look-every 6</code></pre>
       </div>
-      <div><p><b>“person” and “open” may be missing.</b> They decide who is told: somebody whose conversation is still open, or who asked in the last 30 days. If the change is about money or a lower limit, it is 180 days. “service.json” can set both. If nobody says whether a conversation is open, only the days count.</p><p>With “--look-every 6” it reads your pages every six hours.</p><p>We tested the exports of Zendesk, GitHub and Slack with files built from their public descriptions, not with real ones. Zendesk leaves the tickets of its own AI agents out of its export, so such a bot needs the calls below.</p></div>
+      <div><p><b>“person” and “open” may be missing.</b> They decide who is told: somebody whose conversation is still open, or who asked in the last 30 days. If the change is about money or a lower limit, it is 180 days. “service.json” can set both. If nobody says whether a conversation is open, only the days count.</p><p>With “--look-every 6” it reads your pages every six hours.</p><p>We tested the exports of Zendesk, GitHub and Slack with files built from their public descriptions, not with real ones. Zendesk leaves the tickets of its own AI agents out of its export. For such a bot, make the calls below, or start from <a href="https://github.com/Junaid2-7777/putright/blob/main/examples/zendesk.py">the example for Zendesk</a>. It reads the tickets one by one and posts approved letters on them. It was tested against a stand-in, not a real account.</p></div>
     </div>
     <div class="galley">
       <div>
@@ -69,12 +69,12 @@ putright.post("/api/answers", json=[{
     return number in reply.json()["yours"]
 
 for change in putright.get("/api/corrections", params={"after": last}).json():
-    replace(change["question"], change["old_answer"], change["new_answer"])
+    replace(change["question"], change["old_answer"], change["new_answer"], change["part"])
     if change["send"] and mine(change["number"]):
         send(change["person"], change["message"])
     last = change["number"]</code></pre>
       </div>
-      <div><p><b>“send” is false for most changes.</b> They correct what your bot says from now on, and nobody is written to. On the desk, those that need no look of their own can be approved together.</p><p><b>“new_answer” is empty</b> if the old answer was taken back. Then the bot has no answer to this question, and a person should give one. The desk keeps a list of those who still wait for it.</p><p><b>Why ask before sending?</b> A letter must not go out if the page has changed again. And your bot and your helpdesk never both send the same one, if both ask. Whoever sends from the CSV file of the desk says so there, and then your bot does not get these letters. If several copies of your bot run, give each its own “channel”.</p><p><a href="https://github.com/Junaid2-7777/putright/blob/main/examples/your_bot.py">The whole example</a> also gives a letter back if sending fails.</p></div>
+      <div><p><b>“send” is false for most changes.</b> They correct what your bot says from now on, and nobody is written to. On the desk, those that need no look of their own can be approved together.</p><p><b>“new_answer” is empty</b> if the old answer was taken back. Then the bot has no answer to this question, and a person should give one. The desk keeps a list of those who still wait for it.</p><p><b>“part” is filled</b> if only some words of a longer answer were wrong. It holds these words, each place on a line of its own. “new_answer” then stands for them alone, and the rest of the old answer stays.</p><p><b>Why ask before sending?</b> A letter must not go out if the page has changed again. And your bot and your helpdesk never both send the same one, if both ask. Whoever sends from the CSV file of the desk says so there, and then your bot does not get these letters. If several copies of your bot run, give each its own “channel”.</p><p><a href="https://github.com/Junaid2-7777/putright/blob/main/examples/your_bot.py">The whole example</a> also gives a letter back if sending fails.</p></div>
     </div>
     <div class="galley">
       <div>
@@ -92,7 +92,7 @@ for change in putright.get("/api/corrections", params={"after": last}).json():
     <p>Putright keeps its files on the computer it runs on. Questions, answers, new messages and lines of your pages go to the AI provider you choose and, if you set its keys, to Future AGI.</p>
     <dl class="words">
       <dt>Hidden first</dt><dd>E-mail addresses, phone numbers, cards, bank accounts, order and ID numbers, and keys. The model sees a word such as [email], and the letter gets the real value back. The lines of your own public pages are sent as they are.</dd>
-      <dt>Not hidden</dt><dd>Names, streets, illnesses, and order numbers that are short or hold letters, such as “order 4821” or “#A-5512”. The mask goes by the form of a value, not by its meaning.</dd>
+      <dt>Not hidden</dt><dd>Names, streets and illnesses, because the mask goes by the form of a value and not by its meaning. A short number is hidden only behind a word such as “order”: “order 4821” is hidden, and “#A-5512” alone is not. “order 404” and “order 4800” stay too, because small and round numbers are more often a limit.</dd>
       <dt>Deleted on request</dt><dd><code>uv run putright forget user-42 --pages my-service</code> removes everything about one person from the files of Putright. What went to the AI provider or to Future AGI has to be deleted there.</dd>
       <dt>Language</dt><dd>English only. An answer or a page in another language is left to a person.</dd>
       <dt>Licence</dt><dd>The judges of Future AGI Hacks may run it as it is, and everybody may read the code. For your own service you need our permission: <a href="https://github.com/Junaid2-7777/putright/blob/main/LICENSE">read the licence</a>.</dd>

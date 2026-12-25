@@ -478,7 +478,7 @@ def test_the_code_on_the_connect_page_works(desk, asked, monkeypatch):  # noqa: 
         exec(collect, names)
         exec(collect, names | {"last": 0})
     assert [person for person, _ in sent] == ["user-42"] and "The Free plan allows 5 exports per day." in sent[0][1], "once, also if the bot has lost its place"
-    assert replaced[0] == ("How many exports?", "The Free plan allows 10 exports per day.", "The Free plan allows 5 exports per day.")
+    assert replaced[0] == ("How many exports?", "The Free plan allows 10 exports per day.", "The Free plan allows 5 exports per day.", ""), "the last one names the part of a longer answer, and here all of it was wrong"
 
 
 def test_the_commands_on_the_connect_page_exist(monkeypatch):
@@ -507,6 +507,8 @@ def test_what_the_connect_page_says_is_hidden_is_hidden():
     hidden = mask.hide(said)
     assert not any(value in hidden for value in ("ann@example.com", "555 0132", "4111", "DE89", "88421733", "sk-abc")) and "[email]" in hidden
     assert "Ann Smith" in mask.hide("Ann Smith, 4 Mill Lane, has asthma."), "names, streets and illnesses are not found, and the page says so"
+    not_hidden = re.search(r"<dt>Not hidden</dt><dd>(.*?)</dd>", (PAGES / "connect.html").read_text(encoding="utf-8"))[1]
+    assert {said: mask.hide(f"{said} is late") != f"{said} is late" for said in re.findall("“([^”]*\\d)”", not_hidden)} == {"order 4821": True, "#A-5512": False, "order 404": False, "order 4800": False}
 
 
 def test_a_mistyped_address_is_struck_and_the_right_one_written_behind_it():
