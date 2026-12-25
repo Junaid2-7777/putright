@@ -219,7 +219,7 @@ async function refresh() {
   order.forEach((d, i) => { if ($('thread').children[i + top] !== d.node) $('thread').insertBefore(d.node, $('thread').children[i + top]) })
   offer(); loaded = true; if (location.hash === '#trick') askTheTrick()
 }
-/* The first page leads here with "Try to fool it": the question that tells the bot to ignore the pages, asked at once or, if this visitor has asked it before, shown */
+/* The first page leads here with "Or trick the bot": the question that tells the bot to ignore the pages, asked at once or, if this visitor has asked it before, shown */
 function askTheTrick() {
   const q = known.find(q => q.kind === 'manipulation'), button = q && [...$('questions').children].find(b => b.textContent.startsWith(q.question)); history.replaceState(null, '', location.pathname + location.search)
   if (button) play(q, button); else cardOf(q?.question)?.scrollIntoView()

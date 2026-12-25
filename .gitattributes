@@ -1,1 +1,3 @@
 * text=auto eol=lf
+# Pyodide, as it was published. Not our code, and no letter of it may change
+src/putright/pages/python/* -text linguist-vendored

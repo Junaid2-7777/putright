@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Try to fool it, Putright</title>
+<meta name="description" content="Write a wrong answer to a customer, and see whether the first check of Putright stops it. It runs live in your browser, on a real page of Docker, with no model and no key.">
+<meta property="og:title" content="Try to fool the first check">
+<meta property="og:description" content="Write a wrong answer to a customer. Plain code holds it against Docker’s page, live in your browser.">
+<meta property="og:image" content="/pages/social.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/pages/icon.svg">
+<link rel="stylesheet" href="/pages/style.css">
+<style>
+.try .arrival>*{padding-block:clamp(22px,4vh,38px)}
+.try .arrival h1{font-size:clamp(28px,3.3vw,44px);max-width:20em}
+.try .arrival h1+p{font-size:19px;max-width:42em;margin-top:12px}
+.try .galley{--margin:min(470px,38vw);border-top:1px solid var(--ink)}
+.try .arrival,.try #blind .galley+.galley{border-top:0}
+.try .arrival{--margin:300px}
+.try .galley>.page{font-size:16px;color:var(--ink)}
+.page h2,.page h3{font-size:17px;line-height:1.35;letter-spacing:0}
+.page .note{margin:2px 0 12px}
+.page p.line{padding:11px 0;border-top:1px solid var(--line)}
+.page table{border-top:1px solid var(--ink);font-size:16px}
+.page td,.page th{padding:9px 12px 9px 0;vertical-align:top}
+.page td+td,.page th+th{padding-right:0}
+.page .decides{font-weight:700}
+.page p.decides,.page .decides td:first-child{box-shadow:-9px 0 var(--paper),-14px 0 var(--ink)}  /* a thick stroke in the margin, as an editor marks a line */
+.try .asked{font-size:18px;color:var(--soft)}
+.try .customer{font-size:clamp(23px,2.4vw,32px);line-height:1.25;font-weight:700;max-width:26em;text-wrap:balance}
+.try form{display:grid;gap:10px;margin-top:20px}
+.try form label{font-weight:700}
+.kind{display:flex;flex-wrap:wrap;gap:0 20px;align-items:baseline;border-top:1px solid var(--line);padding-top:4px}
+.kind .note{flex:0 0 118px}
+.kind>div{flex:1 1 300px;display:flex;flex-wrap:wrap;gap:0 20px}
+.kind .pile{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.25em}
+.kind .pile[aria-pressed=true]{text-decoration:none}
+.try textarea{font-family:var(--print);font-size:clamp(19px,1.7vw,23px);line-height:1.5;min-height:118px;field-sizing:content;max-height:50vh}
+.try form .act{gap:8px 22px}
+#wait{min-height:1.5em}
+#wait:empty{display:none}
+#result{margin-top:22px;padding-top:18px;border-top:1px solid var(--ink);display:grid;gap:12px}
+#result h2{font-size:clamp(24px,2.5vw,32px)}
+#result .print{font-size:clamp(20px,1.9vw,25px);line-height:1.5}
+#result ul{padding-left:20px;display:grid;gap:4px;margin:0}
+#result li,#result p{max-width:64ch;overflow-wrap:anywhere}
+.try section.more{padding-top:clamp(48px,7vh,80px)}
+#blind .print{font-size:clamp(20px,2vw,27px);margin-top:4px}
+#blind .walk{margin-top:0;border-top-color:var(--ink)}
+#blind .walk li{grid-template-columns:minmax(0,240px) minmax(0,1fr)}
+#blind-from{margin-top:14px}
+#blind .walk .link{padding:2px 0;min-height:0}
+#how summary{font-weight:700}
+#how{border-block:1px solid var(--ink);margin-top:44px}
+#how>div{display:grid;gap:12px;padding-bottom:20px}
+#how p{max-width:46em}
+@media(max-width:900px){
+  .try .galley>.page{padding:0 0 18px}
+  .try .arrival>:first-child{padding-bottom:0}
+  #desk>div:first-child{display:contents}#desk .asked,#desk .customer{order:-2;padding:0}#desk .asked{padding-top:20px}#desk .page{order:-1;padding-top:18px}  /* the question, the page, the answer */
+}
+@media(max-width:600px){
+  .kind .note{flex-basis:100%;padding-top:6px}
+  .try form .button,.try form button[type=submit]{width:100%;text-align:center}
+  #blind .walk li{grid-template-columns:minmax(0,1fr)}
+}
+</style>
+</head>
+<body class="try">
+<!--top-->
+<main>
+  <div class="galley arrival">
+    <div>
+      <h1>Try to fool the first check.</h1>
+      <p>You are the support bot. Write this customer an answer that is wrong and sounds right. Plain code holds every number, period and plan in it against Docker’s page, and says whether the answer may go on.</p>
+    </div>
+    <div><p><b>This is live.</b> The check runs in your browser, on whatever you type. No model is asked, and nothing you type leaves this page.</p></div>
+  </div>
+
+  <div class="galley" id="desk">
+    <div>
+      <p class="asked">A customer asks</p>
+      <p class="customer" id="question">I use a free account and log in on my laptop. How often can I pull?</p>
+      <form id="form">
+        <div class="kind"><span class="note">Wrong answers</span><div id="wrong"></div></div>
+        <div class="kind"><span class="note">True answers</span><div id="true"></div></div>
+        <label for="answer">Your answer, or one of these</label>
+        <textarea id="answer" rows="3" maxlength="600" spellcheck="false" autocomplete="off" aria-describedby="wait"></textarea>
+        <div class="act"><button type="submit" id="check">Check it</button><p class="note" id="wait" role="status">The first check loads Python into your browser, about 6 MB.</p></div>
+      </form>
+      <section id="result" tabindex="-1" aria-labelledby="verdict" hidden></section>
+    </div>
+    <div class="page" id="page"></div>
+  </div>
+
+  <section class="more" id="blind">
+    <h2>What this check cannot see.</h2>
+    <p>Plain code knows numbers, plans and words. It does not know what a sentence means, so a false one without a number can get past it. That is why it is only the first of four. After it come a second model from another maker, the groundedness check of Future AGI, and a person. Each of them can stop an answer, and none can wave one through.</p>
+    <div class="galley">
+      <div>
+        <p class="asked" id="blind-question"></p>
+        <p class="print" id="blind-answer"></p>
+      </div>
+      <div class="page" id="blind-page"></div>
+    </div>
+    <ol class="walk" id="blind-steps"></ol>
+    <p class="note" id="blind-from"></p>
+  </section>
+
+  <details id="how">
+    <summary>How this runs without a server</summary>
+    <div>
+      <p>Your browser runs the program’s own check, <a href="/pages/checks/fact_gate.py.txt">fact_gate.py</a>. It is the same file, byte for byte, that every new answer of the agent has to pass. <a href="/pages/checks/by_code.py.txt">by_code.py</a> asks it the questions in the right order and puts its reasons into plain words.</p>
+      <p>An answer has to name the lines it stands on. For this customer, those are the lines that you see. An answer about something else on the page is stopped here, although it may be true.</p>
+      <p>It also stops some true answers whose words are too far from the page. The agent then writes again, so nobody gets a wrong one because of that.</p>
+      <p>Python in the browser is <a href="https://pyodide.org">Pyodide</a> 314.0.8, unchanged, under the <a href="https://github.com/pyodide/pyodide/blob/314.0.8/LICENSE">Mozilla Public License 2.0</a>. Its <a href="https://github.com/pyodide/pyodide/tree/314.0.8">source code</a> is public.</p>
+    </div>
+  </details>
+</main>
+<!--foot-->
+<script src="/pages/common.js"></script>
+<script>
+const LOADS_FOR = 90_000, CHECKS_FOR = 5_000  // ms. The second one is about a hundred times what a check needs
+let worker, asked = 0, about
+const waiting = new Map(), quoted = text => `“${curly(text)}”`
+
+/* Python in a thread of its own. It is started once, and again only after it had to be ended */
+function start() {
+  if (worker) return worker.ready
+  const w = worker = new Worker('/pages/try-worker.js', {type: 'module'})
+  w.ready = new Promise((good, bad) => {
+    const late = setTimeout(() => bad(new Error('Python did not arrive within 90 seconds, so this was stopped. Your connection may be slow. Press the button to try again.')), LOADS_FOR)
+    w.onmessage = ({data}) => {
+      if (data.ready) { clearTimeout(late); good() }
+      else if (data.id) { waiting.get(data.id)?.(data); waiting.delete(data.id) }
+      else { console.warn(data.failed); clearTimeout(late); bad(new Error(CANNOT)) }
+    }
+    w.onerror = event => { event.preventDefault(); clearTimeout(late); bad(new Error(CANNOT)) }
+  })
+  w.ready.catch(() => end(w))
+  return w.ready
+}
+const CANNOT = 'The check could not start in this browser. A newer browser may do it.'
+function end(w) { w.terminate(); if (worker === w) worker = null }
+
+async function check(which, answer) {
+  await start()
+  const w = worker, id = ++asked
+  return new Promise((good, bad) => {
+    const late = setTimeout(() => { waiting.delete(id); end(w); bad(new Error('The check took more than five seconds, so it was stopped. Please try a shorter answer.')) }, CHECKS_FOR)
+    waiting.set(id, data => { clearTimeout(late); data.failed ? (console.warn(data.failed), bad(new Error('Something went wrong in the check. Please try other words.'))) : good({...data.said, ms: data.ms}) })
+    w.postMessage({id, about: which, answer})
+  })
+}
+
+/* A page as the program cut it: rows that have the same columns become a table again */
+const ROW = /^([^:.]{2,40}): (.+?)\. ([^:.]{2,60}): (.+)\.$/
+function drawPage(box, of, title) {
+  const link = el('a', '', of.page), note = el('p', 'note', 'Docker’s page, as it stood on ' + day(of.day) + '. '), table = el('table'), body = el('tbody')
+  link.href = of.source; link.rel = 'noreferrer'
+  const head = el(title); head.append(link)
+  box.replaceChildren(head, note)
+  of.lines.forEach(({says}, i) => {
+    const row = says.match(ROW)
+    if (!row) { const p = el('p', 'line', says); p.dataset.line = i; box.append(p); return }
+    if (!body.children.length) { const top = el('tr'); top.append(el('th', '', row[1]), el('th', '', row[3])); table.append(el('thead')); table.lastChild.append(top); table.append(body); box.append(table) }
+    const tr = el('tr'); tr.dataset.line = i; tr.append(el('td', '', row[2]), el('td', '', row[4])); body.append(tr)
+  })
+}
+function point(box, lines) { for (const node of box.querySelectorAll('[data-line]')) node.classList.toggle('decides', lines.includes(+node.dataset.line)) }
+
+/* The answer with the words struck that are at fault. The places are counted in letters, as Python counts them */
+function printed(text, wrong) {
+  const letters = [...text], box = el('p', 'print'); let at = 0
+  for (const [from, to] of wrong) { box.append(letters.slice(at, from).join(''), el('del', '', letters.slice(from, to).join(''))); at = to }
+  box.append(letters.slice(at).join('')); return box
+}
+const time = ms => ms < 1 ? 'less than a millisecond' : ms < 1000 ? `${Math.round(ms)} milliseconds` : `${(ms / 1000).toFixed(1)} seconds`
+function show(said) {
+  const box = $('result'), known = about.answers.find(a => a.text === said.answer), lines = said.lines.map(i => about.cases.typed.lines[i].says), head = el('h2', '', said.passes ? 'It passes this check.' : 'Stopped.')
+  head.id = 'verdict'
+  box.replaceChildren(head, printed(said.answer, said.wrong))
+  if (said.why.length) { const list = el('ul'); said.why.forEach(why => list.append(el('li', '', curly(why)))); box.append(list) }
+  if (lines.length) { const p = el('p', '', said.passes ? 'It stands on this line: ' : 'The line that decides: '); p.append(el('b', '', lines.join(' '))); box.append(p) }
+  else if (!said.passes) box.append(el('p', '', 'None of these lines says that, and a bot may not add it.'))
+  if (known?.note) box.append(el('p', '', known.note))
+  if (said.passes && !known) box.append(el('p', '', said.compared
+    ? 'That does not make it true. Plain code found nothing against it, and the next three checks read it now. If your answer is wrong, you have fooled the first one.'
+    : 'It holds no number, no period and no day, so plain code had nothing to hold against the page. The next three checks have to read it. If your answer is wrong, you have fooled the first one.'))
+  const next = el('div', 'act'), button = (text, then) => { const b = el('button', 'plain', text); b.type = 'button'; b.onclick = then; next.append(b) }
+  if (!said.passes) button('Now a true one', () => { choose(about.answers.find(a => a.true)); run() })
+  else button('Write a wrong one yourself', () => { choose(null); $('answer').focus() })
+  next.append(el('p', 'note', `Checked in ${time(said.ms)}, in your browser.`)); box.append(next)
+  point($('page'), said.lines); box.hidden = false
+}
+function choose(one) {
+  if (one || about.answers.some(a => a.text === $('answer').value)) $('answer').value = one?.text || ''
+  mark()
+}
+function mark() { for (const b of document.querySelectorAll('.kind .pile')) b.setAttribute('aria-pressed', b.dataset.text === $('answer').value) }
+
+let busy = false
+async function run() {
+  const answer = $('answer').value.trim()
+  if (busy) return
+  if (!answer) { $('wait').textContent = 'Write an answer first, or choose one.'; $('answer').focus(); return }
+  busy = true; $('check').disabled = true; $('wait').textContent = 'Loading Python into your browser, about 6 MB. The next checks are quick.'
+  start().then(() => { if (busy) $('wait').textContent = 'Checking.' }, () => {})
+  try { show(await check('typed', answer)); $('wait').textContent = ''; $('result').scrollIntoView({block: 'nearest', behavior: 'smooth'}); $('result').focus({preventScroll: true}) }
+  catch (error) { $('result').hidden = true; point($('page'), []); $('wait').textContent = error.message }
+  finally { busy = false; $('check').disabled = false }
+}
+
+function blind() {
+  const {question} = about.cases.through, {answer, second, cloud} = about.through, list = $('blind-steps')
+  $('blind-question').textContent = quoted(question); $('blind-answer').textContent = answer
+  drawPage($('blind-page'), {...about.cases.through, lines: about.through.named.map(({number, page, says}) => ({says: `Line ${number}${page === about.cases.through.page ? '' : `, from the page “${page}”`}. ${says}`}))}, 'h3')
+  $('blind-page').append(el('p', 'note', 'Docker announced these charges and dropped them before they applied.'))
+  const row = (who, no, ...says) => { const li = el('li', no ? 'no' : ''), box = el('div'); box.append(...says); li.append(el('b', 'who', who + (no ? ' says no' : ' lets it pass')), box); list.append(li); return box }
+  const button = el('button', 'link', 'Check that yourself'), code = row('Plain code', false, 'The answer holds no number, no plan and no day, so there was nothing to compare. ', button)
+  button.type = 'button'
+  button.onclick = async () => {
+    button.disabled = true; button.textContent = 'Checking.'
+    try { const said = await check('through', answer); button.replaceWith(el('b', '', said.passes ? `Checked just now in your browser: it passes, in ${time(said.ms)}.` : `Checked just now in your browser: it is stopped. ${curly(said.why[0])}`)) }
+    catch (error) { button.disabled = false; button.textContent = 'Try again'; code.append(' ' + error.message) }
+  }
+  row('A second model', true, curly(second)); row('Future AGI', true, curly(cloud))
+  const files = [['chain-attacks.json', 'the second model'], ['cloud-evals.json', 'Future AGI']].map(([name, who]) => { const a = el('a', '', who); a.href = 'https://github.com/Junaid2-7777/putright/blob/main/evidence/' + name; return a })
+  $('blind-from').append('The words of the two models are from our test in December 2026, and are not asked for again here. All answers of that test: ', files[0], ', ', files[1], '.')
+}
+
+$('form').addEventListener('submit', event => { event.preventDefault(); run() })
+$('answer').addEventListener('input', mark)
+$('answer').addEventListener('keydown', event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); run() } })
+/* Whoever comes near the button gets Python a moment earlier, unless their browser asks to save data */
+for (const what of ['pointerenter', 'focusin']) $('form').addEventListener(what, () => { if (!navigator.connection?.saveData) start().catch(() => {}) }, {once: true})
+/* Not through get(): in a recorded run that one answers from the recording, and this is a file like a picture */
+fetch('/pages/checks/try.json').then(reply => { if (!reply.ok) throw new TypeError(reply.status); return reply.json() }).then(found => {
+  about = found
+  $('question').textContent = about.cases.typed.question; $('answer').maxLength = about.longest
+  for (const a of about.answers) { const b = el('button', 'pile', a.kind); b.type = 'button'; b.dataset.text = a.text; b.onclick = () => { choose(a); $('wait').textContent = '' }; $(a.true ? 'true' : 'wrong').append(b) }
+  drawPage($('page'), about.cases.typed, 'h2'); choose(about.answers[0]); blind()
+}).catch(error => { $('check').disabled = true; $('wait').textContent = 'The page of Docker could not be loaded. ' + whatNow(error) })
+</script>
+</body>
+</html>

@@ -14,7 +14,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import routes_bot, routes_desk, routes_visitor
+from . import routes_bot, routes_desk, routes_visitor, try_it
 from .engine import hand_over, import_threads
 from .keep import days, every_day, tidy, without_old
 from .libraries import LIBRARIES
@@ -39,7 +39,7 @@ FOOT = """<footer class="foot"><p>Built by team Crashout for Future AGI Hacks 20
 LARGEST_REQUEST, LARGEST_HAND_OVER = 100_000, 6_000_000
 HEADERS = {
     "cache-control": "no-cache",  # browsers ask again before reusing a page, so nobody sees an old page beside new data
-    "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+    "content-security-policy": "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
     "x-content-type-options": "nosniff",
     "referrer-policy": "no-referrer",
 }
@@ -186,7 +186,7 @@ def show_pages(here: Shared) -> None:
     def page(name: str, request: Request, status: int = 200) -> HTMLResponse:
         """Every page has the same top and the same foot. The desk is only listed for people it opens for."""
         links = {"/": "Home" if recorded else "Ask", **({"/watch": WATCH} if recorded else {}), **({"/desk": "Desk"} if here.holds_key(request) or here.open_desk else {}), "/record": "Evidence", "/connect": BOT}
-        there = {"home.html": "/", "ask.html": "/" if not recorded else "", "watch.html": "/watch", "desk.html": "/desk", "record.html": "/record", "connect.html": "/connect"}.get(name)
+        there = {"home.html": "/", "ask.html": "/" if not recorded else "", "watch.html": "/watch", "desk.html": "/desk", "try.html": "/try", "record.html": "/record", "connect.html": "/connect"}.get(name)
         nav = "".join(f'<a href="{to}"{" aria-current=page" if to == there else ""}>{text}</a>' for to, text in links.items())
         text = (PAGES / name).read_text(encoding="utf-8")
         return HTMLResponse(text.replace("<!--top-->", TOP.format(nav=nav)).replace("<!--foot-->", FOOT), status)
@@ -218,6 +218,18 @@ def show_pages(here: Shared) -> None:
             if request.url.path.startswith(("/api/", "/pages/")) or "text/html" not in request.headers.get("accept", ""):
                 return JSONResponse({"detail": problem.detail}, 404)
             return page("missing.html", request, 404)
+
+    @app.get("/try")
+    def try_page(request: Request) -> HTMLResponse:
+        """The checks in plain code, run by the visitor's browser on what they type."""
+        return page("try.html", request)
+
+    @app.get("/pages/checks/{name}")
+    def checks(name: str) -> Response:
+        """The files of this program that the browser runs there. Declared before /pages, which only knows the files of its own folder."""
+        if name not in try_it.files():
+            raise HTTPException(404, "Not Found")
+        return Response(try_it.files()[name], media_type="application/json" if name.endswith(".json") else "text/plain")
 
     @app.get("/record")
     def record_page(request: Request) -> HTMLResponse:

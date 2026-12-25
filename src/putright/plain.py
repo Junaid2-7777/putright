@@ -15,7 +15,7 @@ from .web import HEADERS
 
 FOLDER = ROOT / ".cache" / "demo"
 MADE_FROM = (Path(__file__).parent, ROOT / "data", ROOT / "evidence")
-KINDS = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".txt": "text/plain", ".mp4": "video/mp4", ".vtt": "text/vtt"}  # Windows may call a script plain text, and a browser then refuses it
+KINDS = {".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".wasm": "application/wasm", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".txt": "text/plain", ".mp4": "video/mp4", ".vtt": "text/vtt"}  # Windows may call a script plain text, and a browser then refuses it
 
 
 def fingerprint() -> str:
