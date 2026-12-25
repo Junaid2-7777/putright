@@ -100,6 +100,25 @@ def test_a_reader_gets_no_word_that_was_meant_for_the_agent():
     assert seen > 200
 
 
+@pytest.mark.parametrize(("answer", "why"), [
+    ("You can pull 100 images per 6 hours.", 'No line says "100 images per 6 hours" for Docker Personal.'), ("There is no limit for you.", 'No line says "no limit" for Docker Personal.'),
+    ("You can pull as often as you like.", 'No line says "no limit" for Docker Personal.'), ("You can pull at least 200 images per 6 hours.", 'No line says "at least 200 images per 6 hours" for Docker Personal.'),
+    ("Signed in, a free account gets 200 pulls per 6 hours, which is double the 100 that people get without signing in.", 'No line says "100" for Docker Personal.'), ("You can pull 200 images per 6 hours. Docker Pro has the same limit.", '"the same" does not follow from the lines.'),
+    ("Docker Pro does not have unlimited pulls.", 'The page says "unlimited", and the answer denies it.'),
+])  # fmt: skip
+def test_a_reason_quotes_what_the_visitor_wrote(answer, why):
+    """The rules read "200 images" as "200 pull" and "as often as you like" as "unlimited". Somebody who reads that they wrote something they did not write believes nothing else."""
+    assert why in said(answer)["why"]
+
+
+def test_the_page_does_not_say_that_a_line_is_missing_when_it_is_there():
+    """Beside a reason without a line stands "None of these lines says that". It stood there too when the answer left out half of a line, or denied it."""
+    half, denied, too_much = said("Without logging in it would be 100 per 6 hours."), said("Docker Pro does not have unlimited pulls."), said("You get 200 pulls per 6 hours, and private images count twice.")
+    line = lambda out: [ABOUT["cases"]["typed"]["lines"][i]["says"][:30] for i in out["lines"]]  # noqa: E731
+    assert not half["passes"] and not half["absent"] and line(half) == ["User type: Unauthenticated Use"] and not denied["absent"] and line(denied) == ["Unauthenticated and Docker Per"]
+    assert too_much["absent"] and not too_much["lines"] and not said("yes")["absent"] and not said("Your account will be blocked after 200 pulls.")["absent"]
+
+
 def test_places_are_counted_in_letters_and_not_in_bytes():
     assert struck("\U0001f433 You can make 40 pulls per hour with a free account.")[0] == "40"
 
