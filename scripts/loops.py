@@ -7,11 +7,15 @@
 Each loop starts the real program with an empty ledger. It begins on the pages of 21 January 2025 on purpose, not on today's: the loop is there to show what happens when the pages
 change, so the first answer has to be right on the old page and wrong on the new one. The script does what people do in a browser, and nothing else: one person asks, another asks
 something the pages do not settle, an operator reads the live pages, loads them, approves, and the first person reads. Every loop asks another pair of questions.
+
+A live page that says something very different waits for a person, and the script then confirms it without reading it. The result counts the loops in which it did, and those with an error
+in the log of the desk. If the program does not come up at all, no result is written: that says nothing about the loop.
 """
 import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import time
@@ -34,6 +38,38 @@ QUESTIONS = [
     ("How much private repository storage comes with Docker Team?", "In which city are the servers of Docker Hub?"),
     ("Our company has Docker Business. How many pulls per month are included?", "Can I pull images with Podman?"),
 ]
+
+
+class NeverStarted(Exception):
+    """The program did not come up, for a reason that lies in this computer and not in the loop."""
+
+
+def is_free(port: int) -> bool:
+    with socket.socket() as place:
+        try:
+            place.bind(("127.0.0.1", port))
+        except OSError:
+            return False
+    return True
+
+
+def in_short(problem: Exception) -> str:
+    """What stopped a loop, for the result, which is published. Only what this script says itself is repeated: the text of another error may hold a path or a part of the log."""
+    if type(problem) in (TimeoutError, AssertionError):
+        return f"{type(problem).__name__}: {problem}"
+    status = getattr(getattr(problem, "response", None), "status_code", None)
+    return type(problem).__name__ + (f": the program answered {status}" if status else "")
+
+
+def summed(found: list[dict]) -> dict:
+    """ran_to_the_end: the person read a correction, and the other question was left open. The other two counts say what that alone does not."""
+    ran = [x for x in found if x["ok"]]
+    return {"ran_to_the_end": len(ran), "of": len(found), "without_an_error": sum(not x.get("errors") for x in ran), "with_pages_confirmed_by_the_script": sum(bool(x.get("pages_a_person_had_to_confirm")) for x in ran)}
+
+
+def in_one_sentence(all_of_them: dict) -> str:
+    confirmed = all_of_them["with_pages_confirmed_by_the_script"]
+    return f"{all_of_them['ran_to_the_end']} of {all_of_them['of']} loops ran to the end, {all_of_them['without_an_error']} of them without an error." + (f" In {confirmed} the script confirmed pages that a person should have looked at." if confirmed else "")
 
 
 def wait(what: str, ready, seconds: float):
@@ -70,14 +106,23 @@ def loop(n: int, asked: str, not_there: str, stored: str, port: int, played: boo
                               cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, env=os.environ | {"PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8"})  # fmt: skip
     done = lambda name: steps.__setitem__(name, round(time.time() - began, 1))  # noqa: E731
 
+    address = f"http://127.0.0.1:{port}"
+
     def key() -> str | None:
         said = (home / "server.log").read_text(encoding="utf-8")
         if server.poll() is not None:
-            raise RuntimeError(f"The server ended by itself: {said.strip()[-300:]}")
-        return (m := re.search(r"/desk\?key=(\S+)", said)) and m[1]
+            raise NeverStarted(f"the program ended by itself. The last it said: {said.strip()[-300:]}")
+        try:
+            there = httpx.get(address, timeout=30).is_success
+        except httpx.HTTPError:
+            there = False
+        return (m := re.search(r"/desk\?key=(\S+)", said)) and m[1] if there else None
 
     try:
-        address, key_of_the_desk = f"http://127.0.0.1:{port}", wait("Starting", key, 60)
+        try:
+            key_of_the_desk = wait("Starting", key, 60)
+        except TimeoutError as late:
+            raise NeverStarted(str(late)) from late
         with httpx.Client(base_url=address, timeout=120) as person, httpx.Client(base_url=address, timeout=300, headers={"x-desk-key": key_of_the_desk}) as operator:
 
             def call(client: httpx.Client, path: str, body: dict | None = None) -> dict:
@@ -126,7 +171,7 @@ def loop(n: int, asked: str, not_there: str, stored: str, port: int, played: boo
                 confirmed = list(seen["short"])
                 if confirmed:  # a page that says very different things waits for a person
                     seen = call(operator, "/api/look", {"accept": confirmed})
-                assert seen["version"], f"The live pages brought no new version: {seen}"
+                assert seen["version"], "The live pages brought no new version."
                 later = seen["version"]
             done("later pages read")
             call(operator, "/api/release", {"version": later})
@@ -166,6 +211,8 @@ def main() -> None:
     stored = given.stored or ("2025.3.27" if given.stand_in else "")
     if stored and not (PAGES / stored).is_dir():
         ask.error(f"There is no stored version {stored}. There are {', '.join(sorted(p.name for p in PAGES.iterdir() if p.is_dir()))}.")
+    if not is_free(given.port):
+        sys.exit(f"Another program uses port {given.port}. Stop it, or choose another one with --port. Nothing was asked and nothing was written.")
     out, about, found = measuring.result_file(given, "loops"), measuring.made_with(given), []
     todo = [QUESTIONS[(given.first - 1 + n) % len(QUESTIONS)] for n in range(given.loops)] * given.repeat
     measuring.announce(REQUESTS * len(todo), f"{len(todo)} loop{'s' if len(todo) > 1 else ''}")
@@ -175,13 +222,15 @@ def main() -> None:
         began = datetime.now().astimezone().isoformat(timespec="seconds")
         try:
             result = loop(n, asked, not_there, stored, given.port, given.stand_in)
+        except NeverStarted as why:
+            sys.exit(f"Loop {n} never began: {why}\nThat says nothing about the loop, so no result was written.")
         except Exception as problem:  # a loop that fails is a result too
-            result = {"ok": False, "asked": asked, "asked_what_the_pages_do_not_settle": not_there, "stopped": f"{type(problem).__name__}: {str(problem)[:400]}"}
+            print(f"{type(problem).__name__}: {str(problem)[:400]}")
+            result = {"ok": False, "asked": asked, "asked_what_the_pages_do_not_settle": not_there, "stopped": in_short(problem)}
         found.append({"loop": n, "began": began} | result)
         print(json.dumps(found[-1], ensure_ascii=False, indent=1), flush=True)
-    whole = sum(x["ok"] for x in found)
-    print(f"{whole} of {len(found)} loops ran to the end without help.")
-    measuring.save(out, about | {"command": measuring.command("loops"), "starts_on": BEGIN, "why_that_page": WHY_OLD, "ran_to_the_end": whole, "of": len(found), "loops": found})
+    print(in_one_sentence(all_of_them := summed(found)))
+    measuring.save(out, about | {"command": measuring.command("loops"), "starts_on": BEGIN, "why_that_page": WHY_OLD, **all_of_them, "loops": found})
 
 
 if __name__ == "__main__":
