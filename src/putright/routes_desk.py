@@ -198,7 +198,8 @@ def routes(here: Shared) -> APIRouter:
 
     @api.get("/api/outbox.csv")
     def outbox(confirmed: bool = False) -> Response:
-        """Approved changes that still hold as a file, for the helpdesk that the past answers came from: the same rows as a bot gets. Every file begins with the first one, and collected says which rows were taken along before."""
+        """Approved changes that still hold as a file, for the helpdesk that the past answers came from: the same rows as a bot gets. Every file begins with the first one, and collected says which rows were taken along before.
+        Downloading it claims no letter, because an operator may only want to read it. If a bot is connected as well, whoever sends from the file asks for each letter with POST /api/sent, or a person can get it twice."""
         text = io.StringIO(newline="")
         rows = csv.DictWriter(text, COLUMNS)
         rows.writeheader()
