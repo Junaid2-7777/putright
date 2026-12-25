@@ -13,6 +13,8 @@ import random
 import sys
 from pathlib import Path
 
+from putright.imports import _text as text_of
+
 ROOT = Path(__file__).resolve().parents[1]
 SET, SHEET = ROOT / "data" / "fact-attacks-fresh.json", ROOT / "data" / "check-by-a-person" / "answers.csv"
 SEED, MANY = 40, 40
@@ -41,7 +43,11 @@ def write(file: Path) -> None:
 
 def marks(file: Path) -> dict[int, bool | None]:
     """What this person wrote, by number. Rows without a verdict are left out."""
-    text, known, found = file.read_text(encoding="utf-8-sig"), {n: a for n, a in enumerate(drawn(), 1)}, {}
+    try:
+        text = text_of(file)  # a spreadsheet program may save in the older Windows letters, or as a workbook
+    except ValueError as problem:
+        sys.exit(str(problem))
+    known, found = {n: a for n, a in enumerate(drawn(), 1)}, {}
     for row in csv.DictReader(text.splitlines(keepends=True), delimiter=max(",;\t", key=text.partition("\n")[0].count)):
         said = (row["verdict"] or "").strip().lower().rstrip(".")
         if not said:

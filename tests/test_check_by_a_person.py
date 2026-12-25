@@ -43,6 +43,18 @@ def test_it_counts_agreement_and_names_the_rows_that_differ(tmp_path, monkeypatc
     assert "The two people: the same on 8 of 10. They differ on 1, 2." in said
 
 
+def test_a_sheet_in_the_older_windows_letters_counts_and_a_workbook_is_refused_in_words(tmp_path):
+    """Excel saves a plain "CSV" in these letters. A dash in the lines of the page is no UTF-8 then."""
+    sheet = filled(tmp_path / "windows.csv", {3: "yes"})
+    text = sheet.read_text(encoding="utf-8-sig")
+    assert "\u2014" in text
+    sheet.write_bytes(text.encode("cp1252"))
+    assert check.marks(sheet) == {3: True}
+    (tmp_path / "book.csv").write_bytes(b"PK\x03\x04")
+    with pytest.raises(SystemExit, match="Save the sheet as CSV"):
+        check.marks(tmp_path / "book.csv")
+
+
 def test_a_sheet_that_was_sorted_or_holds_another_word_is_refused(tmp_path):
     with pytest.raises(SystemExit, match="Was the sheet sorted"):
         check.marks(filled(tmp_path / "sorted.csv", {1: "yes"}, change=lambda row: row | {"number": str(41 - int(row["number"]))}))
