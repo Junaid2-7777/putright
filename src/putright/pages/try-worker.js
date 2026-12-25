@@ -9,6 +9,7 @@ async function file(name) {
   return reply
 }
 async function start() {
+  new WebAssembly.Module(Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0))  // an empty program. Where a browser forbids it this fails at once, and Pyodide would wait for ever
   const [python, about] = await Promise.all([loadPyodide({indexURL: here('python/').href}), file('try.json').then(r => r.text())])
   python.FS.mkdirTree('/checks/putright')
   await Promise.all(JSON.parse(about).modules.map(async name => python.FS.writeFile(`/checks/putright/${name}.py`, new Uint8Array(await (await file(name + '.py.txt')).arrayBuffer()))))

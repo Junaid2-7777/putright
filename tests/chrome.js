@@ -1,9 +1,9 @@
 // A real browser on the plain files of the site: node tests/chrome.js < {chrome, site, path, width, height, then, shots}
-// The folder is served as a web host would, with the headers of its vercel.json. `then` is the inside of an async function that runs in the page. `shots`: {name in then: file}, each taken by `await shot(name)`.
+// The folder is served as a web host would, with the headers of its vercel.json, and with those of `headers` in their place. `then` is the inside of an async function that runs in the page. `shots`: {name in then: file}, each taken by `await shot(name)`.
 // Prints {value, errors: what the page or its worker complained about, outside: addresses that are not of this site}. It needs no package: Chrome is asked over the socket that Node has built in.
 const fs = require('node:fs'), http = require('node:http'), os = require('node:os'), path = require('node:path'), {spawn} = require('node:child_process')
 const given = JSON.parse(fs.readFileSync(0, 'utf8')), KINDS = {html: 'text/html', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', json: 'application/json', svg: 'image/svg+xml', wasm: 'application/wasm', woff2: 'font/woff2', txt: 'text/plain', png: 'image/png', zip: 'application/zip'}
-const headers = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(given.site, 'vercel.json'), 'utf8')).headers[0].headers.map(h => [h.key, h.value]))
+const headers = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(given.site, 'vercel.json'), 'utf8')).headers[0].headers.map(h => [h.key, h.value]).concat(Object.entries(given.headers || {})))
 const server = http.createServer((request, reply) => {
   const name = decodeURIComponent(request.url.split('?')[0]).slice(1) || 'index', file = [name, name + '.html'].map(n => path.join(given.site, n)).find(f => fs.existsSync(f) && fs.statSync(f).isFile())
   if (!file) return reply.writeHead(404, headers).end('Not Found')

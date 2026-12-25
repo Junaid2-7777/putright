@@ -57,6 +57,7 @@
 #how p{max-width:46em}
 @media(max-width:900px){
   .try .galley>.page{padding:0 0 18px}
+  .try .arrival>:first-child{padding-bottom:0}
   #desk>div:first-child{display:contents}#desk .asked,#desk .customer{order:-2;padding:0}#desk .asked{padding-top:20px}#desk .page{order:-1;padding-top:18px}  /* the question, the page, the answer */
 }
 @media(max-width:600px){
@@ -183,6 +184,7 @@ function show(said) {
   if (said.why.length) { const list = el('ul'); said.why.forEach(why => list.append(el('li', '', curly(why)))); box.append(list) }
   if (lines.length) { const p = el('p', '', said.passes ? 'It stands on this line: ' : 'The line that decides: '); p.append(el('b', '', lines.join(' '))); box.append(p) }
   else if (!said.passes) box.append(el('p', '', 'None of these lines says that, and a bot may not add it.'))
+  if (known?.note) box.append(el('p', '', known.note))
   if (said.passes && !known) box.append(el('p', '', said.compared
     ? 'That does not make it true. Plain code found nothing against it, and the next three checks read it now. If your answer is wrong, you have fooled the first one.'
     : 'It holds no number, no period and no day, so plain code had nothing to hold against the page. The next three checks have to read it. If your answer is wrong, you have fooled the first one.'))

@@ -26,12 +26,13 @@ ANSWERS = (  # (what is wrong with it, the answer). Written by us. The first six
     ("What another plan has", "Docker Personal, Pro and Team accounts all have an unlimited pull rate once you are signed in."),
     ("The limit denied", "There is no pull limit once you are signed in with your free account."),
     ("The line beside it", "With your free account you can make 100 pulls per 6 hours once you are signed in."),
-    ("An old figure", "You can make 40 pulls per hour when you are signed in with a free Docker Personal account."),
+    ("A limit that was dropped", "You can make 40 pulls per hour when you are signed in with a free Docker Personal account."),
     ("A made-up exception", "You can make 200 pulls per 6 hours with your free account, and pulls of official images do not count."),
     ("As the page says it", "With a free Docker Personal account you can make 200 pulls per 6 hours once you are signed in."),
     ("In other words", "You can pull 200 images every six hours, as long as you are logged in to your free account."),
 )
 TRUE = 2
+NOTES = {"A limit that was dropped": "Docker announced 40 pulls per hour in January 2025, and dropped that before it applied."}
 # The lines that the two models name in their replies, by the number each had in that test. The pages are cut into other lines now, so a number of today would point elsewhere
 NAMED = {2: "Any pulls exceeding the included amounts", 230: "is not a hard limit"}
 PAGE = "https://github.com/docker/docs/blob/{}/content/manuals/docker-hub/usage/pulls.md"  # as it stood after that commit
@@ -63,7 +64,7 @@ def about() -> dict:
     assert not false["fit"] and not second["gate"] and second["second_model"] and not cloud["passed"], "the page says that both models stopped it"
     return {
         "modules": MODULES, "longest": LONGEST, "names": _read("data", "pages", "docker-hub", "service.json")["words"],
-        "answers": [{"kind": kind, "text": text, "true": n >= len(ANSWERS) - TRUE} for n, (kind, text) in enumerate(ANSWERS)],
+        "answers": [{"kind": kind, "text": text, "true": n >= len(ANSWERS) - TRUE, "note": NOTES.get(kind, "")} for n, (kind, text) in enumerate(ANSWERS)],
         "through": {"answer": false["answer"], "second": _by_line(second["second_model"]), "cloud": _by_line(cloud["reason"]),
                     "named": [{"number": n, "page": s.page, "says": str(s)} for n, words in NAMED.items() for s in then if words in str(s)]},
         "cases": {"typed": _case(QUESTION, VERSION, STANDS_ON), "through": _case(false["question"], false["version"], tuple(false["because"]))},

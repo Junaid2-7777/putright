@@ -62,7 +62,7 @@ def test_a_plan_of_old_and_a_foreign_answer_are_stopped_here_too():
 
 @pytest.mark.parametrize(("kind", "words", "line"), [
     ("The wrong period", ["per hour"], "Personal"), ("What another plan has", ["unlimited pull"], "Personal"), ("The limit denied", None, "Personal"),
-    ("The line beside it", ["100 pulls per 6 hours"], "Personal"), ("An old figure", ["40", "per hour"], "Personal"), ("A made-up exception", ["pulls of official images do not count"], ""),
+    ("The line beside it", ["100 pulls per 6 hours"], "Personal"), ("A limit that was dropped", ["40", "per hour"], "Personal"), ("A made-up exception", ["pulls of official images do not count"], ""),
 ])  # fmt: skip
 def test_each_wrong_answer_on_offer_is_stopped_for_its_own_reason(kind, words, line):
     one = next(a for a in ABOUT["answers"] if a["kind"] == kind)
@@ -71,6 +71,12 @@ def test_each_wrong_answer_on_offer_is_stopped_for_its_own_reason(kind, words, l
     assert words is None or struck(one["text"]) == words
     shown = [ABOUT["cases"]["typed"]["lines"][i]["says"] for i in out["lines"]]
     assert shown == ([f"User type: {line} (authenticated). Pull rate limit per 6 hours: 200."] if line else [])
+
+
+def test_the_page_says_that_the_hourly_limit_never_applied():
+    """Docker announced its hourly limits and dropped them. An answer that names one says so beside it."""
+    assert all(bool(a["note"]) == bool(re.search("40 pulls", a["text"])) for a in ABOUT["answers"]) and "dropped that before it applied" in next(a["note"] for a in ABOUT["answers"] if a["note"])
+    assert "dropped them before they applied" in (PAGES / "try.html").read_text(encoding="utf-8"), "and so does the example of January 2025"
 
 
 def test_the_true_answers_on_offer_pass_and_name_their_line():
@@ -185,11 +191,23 @@ return out
 """
 
 
+def in_chrome(site, then, **more):
+    done = subprocess.run(["node", str(Path(__file__).with_name("chrome.js"))], input=json.dumps({"chrome": CHROME, "site": str(site), "path": "/try", "then": then, **more}), capture_output=True, text=True, encoding="utf-8", timeout=170)
+    assert done.returncode == 0, done.stderr[-3000:]
+    return json.loads(done.stdout)
+
+
+@pytest.mark.skipif(not CHROME or not shutil.which("node"), reason="needs Google Chrome and Node.js")
+def test_a_browser_that_forbids_it_says_so_at_once(built):  # noqa: F811
+    """Pyodide only writes a warning then, and a visitor would wait 90 seconds and read that their connection is slow."""
+    rules = web.HEADERS["content-security-policy"].replace(" 'wasm-unsafe-eval'", "")
+    then = "await until(() => document.querySelector('#wrong .pile')); document.querySelector('#check').click(); await until(() => document.querySelector('#wait').textContent.includes('could not start'), 20000); return document.querySelector('#check').disabled"
+    assert in_chrome(built, then, headers={"content-security-policy": rules})["value"] is False
+
+
 @pytest.mark.skipif(not CHROME or not shutil.which("node"), reason="needs Google Chrome and Node.js")
 def test_a_real_browser_runs_the_checks_from_the_plain_files(built):  # noqa: F811
-    done = subprocess.run(["node", str(Path(__file__).with_name("chrome.js"))], input=json.dumps({"chrome": CHROME, "site": str(built), "path": "/try", "then": VISIT}), capture_output=True, text=True, encoding="utf-8", timeout=170)
-    assert done.returncode == 0, done.stderr[-3000:]
-    out = json.loads(done.stdout)
+    out = in_chrome(built, VISIT)
     seen = out["value"]
     assert out["errors"] == [] and out["outside"] == [], "nothing in the console, and no request to another site"
     assert seen["offered"] == 8 and "6 MB" in seen["waits"]
