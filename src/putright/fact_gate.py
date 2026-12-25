@@ -1050,6 +1050,9 @@ def bears(said: str, lines: list[str], question: str = "", names: Names | None =
             return False
         if any(_apart(clause, [c for c, spoken in amounts if spoken == clause and c.unit and not _theirs(c, asked)], here, lines) for clause in dict.fromkeys(c for _, c in amounts)):
             return False
+        together = stems(" ".join(re.findall(r"\bacross (?:all|every|your)\b([^.,;]{0,40})", given, re.I)))
+        if any(stems(" ".join(each)) & together for each in shares(text)):
+            return False  # "2 projects per organization", where the page says "across all organizations"
         alike = len(stems(nameless(text)) & stems(given))  # an amount with its unit says more than a word
         return all(dated(" ".join(filter(None, day)), given) for day in dates(said)) and alike > (0 if any(claim.unit for claim, _ in amounts) else 1)
     finally:

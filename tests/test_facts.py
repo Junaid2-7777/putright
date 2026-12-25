@@ -1059,3 +1059,11 @@ SIZES = ["Compute Size: Nano. Price: $0. CPU: Shared. Memory: Up to 0.5 GB.", "C
 def test_a_row_about_another_size_does_not_speak_for_the_answer(said, row, wrong):
     """The first word of a row says what it is about. It was counted for the row that gives the answer's number, and not for the one that speaks against it."""
     assert clash(said, [SIZES[row]], "", HOST, SIZES) is wrong
+
+
+@pytest.mark.parametrize(("line", "holds"), [
+    ("Free Plan: You get two free projects. The limit applies across all organizations that you own.", False),
+    ("Free Plan: You get two free projects in each organization, across all regions.", True), ("Free Plan: You get two free projects.", True)])  # fmt: skip
+def test_a_limit_across_all_of_them_is_no_limit_for_each(line, holds):
+    """Two projects per organization would be six for somebody with three of them."""
+    assert facts.bears("The Free plan allows 2 projects per organization.", [line], "", HOST) is holds
