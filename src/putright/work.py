@@ -396,7 +396,7 @@ async def look_for_a_release(here: Shared) -> None:
         await asyncio.to_thread(here.lab(version).ready)
     except NoIndex as why:
         here.store.event("looked", str(why))
-    except (LabError, LabDown) as why:
+    except (LabError, LabDown, OSError) as why:  # OSError: the connection broke while the lab was built
         here.store.event("error", f"{here.about.name} {version} is out, and the lab cannot run it yet: {str(why)[:200]}")
     else:
         keep(here.store, version, day)

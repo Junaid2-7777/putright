@@ -1,11 +1,12 @@
 """A new release of a library: found on the package index only when the operator asks for it, and still known after a restart. The index and the lab are stand-ins here."""
 import time
+from urllib.error import URLError
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from putright import releases, web, work
+from putright import cli, releases, web, work
 from putright.lab import Lab, LabError
 from putright.libraries import LIBRARIES
 from putright.releases import NoIndex, newer
@@ -36,7 +37,8 @@ def test_what_does_not_count_as_a_release(version, about):
 
 
 def test_an_index_that_is_down_says_nothing_about_releases(monkeypatch):
-    for reply in (httpx.Response(503), httpx.Response(200, text="<html>")):
+    """The last two: an answer that holds no list of releases must not be read as "there is no newer one"."""
+    for reply in (httpx.Response(503), httpx.Response(200, text="<html>"), httpx.Response(200, json=[]), httpx.Response(200, json={"info": {}})):
         monkeypatch.setattr(releases.httpx, "get", lambda *_, reply=reply, **__: reply)
         with pytest.raises(NoIndex):
             newer("llama-index-core", KNOWN)
@@ -83,14 +85,24 @@ def test_it_is_used_only_when_told_to_look_and_is_known_after_a_restart(desk):
     assert seen["release"] == "0.14.30" and seen["releases"] == [*typed, "0.14.30"] and len(desk.asked) == 1
 
 
-def test_a_release_that_the_lab_cannot_run_is_not_used(desk, monkeypatch):
+@pytest.mark.parametrize("why", [LabError("could not build llama-index-core 0.14.30: no such package"), URLError("no connection")])
+def test_a_release_that_the_lab_cannot_run_is_not_used(desk, monkeypatch, why):
     """Else every approved correction would wait for a re-test that never comes."""
     def ready(lab):
         if lab.version == "0.14.30":
-            raise LabError("could not build llama-index-core 0.14.30: no such package")
+            raise why
         return lab
 
     monkeypatch.setattr(Lab, "ready", ready)
     seen = desk(lambda d: d["release"] == "0.14.26", look_every=1)
     assert seen["release"] == "0.14.26" and "0.14.30" not in seen["releases"]
     assert any("0.14.30 is out, and the lab cannot run it yet" in line for line in seen["log"])
+
+
+def test_the_command_starts_a_ledger_that_stands_on_a_found_release(desk, tmp_path, monkeypatch, capsys):
+    desk(lambda d: d["release"] == "0.14.30", look_every=1)
+    for name in ("free", "run"):
+        monkeypatch.setattr(cli, name, lambda *_, **__: None)
+    monkeypatch.setattr("sys.argv", ["putright", "serve", "--library", "llama-index", "--db", str(tmp_path / "a.db"), "--no-history", "--from", "0.13.0"])
+    cli.main()
+    assert "This ledger stands on 0.14.30 already, so --from 0.13.0 changes nothing." in capsys.readouterr().out

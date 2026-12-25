@@ -34,16 +34,19 @@ def fetch(package: str) -> dict:
         reply = httpx.get(INDEX.format(package), timeout=30, headers={"accept": "application/json", "user-agent": "putright"})
         if reply.status_code != 200:
             raise NoIndex(f"The package index answered with {reply.status_code} for {package}.")
-        return reply.json()
+        about = reply.json()
     except (httpx.HTTPError, ValueError) as error:
         raise NoIndex(f"The package index could not be read: {type(error).__name__}.") from error
+    if not isinstance(about, dict) or not isinstance(about.get("releases"), dict):  # else silence would pass for "no newer release"
+        raise NoIndex(f"The package index answered without a list of releases for {package}.")
+    return about
 
 
 def newer(package: str, known: dict[str, str], get: Callable[[str], dict] = fetch) -> tuple[str, str] | None:
     """The newest finished release and its day, if it is later than all we know. The ones in between are passed over: an answer has to work with what people install today.
     One that was withdrawn, or that has no ready-made package, does not count."""
     found = {}
-    for version, files in (get(package).get("releases") or {}).items():
+    for version, files in get(package)["releases"].items():
         days = [f["upload_time"][:10] for f in files if f.get("packagetype") == "bdist_wheel" and not f.get("yanked")]
         if days and FINISHED.fullmatch(version):
             found[version] = min(days)

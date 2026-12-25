@@ -75,7 +75,7 @@ A page is cut into statements: a group of sentences, a bullet with its heading, 
 - A page that comes back with only half of its statements, with less than half of its amounts, or with less than a tenth of the old statements waits for a person.
 - A PDF, an error page, a sign-in page or a page that only scripts can fill is refused with a sentence that says what to do.
 
-For a library the same option asks the public package index for a newer finished release ([`releases.py`](../src/putright/releases.py)). It is used once the lab holds it. The releases between are passed over.
+For a library the same option asks the public package index for a newer finished release ([`releases.py`](../src/putright/releases.py)). The program uses it once the sealed lab can run it. The desk goes straight to the newest release, and passes over the ones between, also those typed into `libraries.py`.
 
 **If two pages disagree,** the gate notices that another line gives a different amount for the same plan and the same thing. The agent gets one more look, in case that figure is about something else. If the two still disagree, nobody gets an answer until a person has seen both lines. The rule misses the same thing in other words, such as "allows 25 seats" beside "a workspace holds up to 40 seats". Now and then it holds back a true answer. And it can only see pages that it was given: on 24 December 2026 Docker's documentation gave a free account 200 pulls per 6 hours and its [pricing page](https://www.docker.com/pricing/) 100 an hour, and our recorded run reads the documentation alone.
 
