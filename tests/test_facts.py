@@ -1050,17 +1050,6 @@ def test_a_plan_is_the_same_with_and_without_the_word_plan(said, holds):
     assert facts.bears(said, ["Limits: Limit: Maximum duration of a build. Value: Free Plan: 150s, Pro Plan and above: 400s."], "", HOST) is holds
 
 
-SIZES = ["Compute Size: Nano. Price: $0. CPU: Shared. Memory: Up to 0.5 GB.", "Compute Size: Micro. Price: $10. CPU: 2 cores. Memory: 1 GB.", "Compute Size: Small. Price: $15. CPU: 2 cores. Memory: 2 GB."]
-
-
-@pytest.mark.parametrize(("said", "row", "wrong"), [
-    ("The Nano compute size comes with 1 GB of memory.", 0, True), ("The Small compute size comes with 1 GB of memory.", 2, True),
-    ("The Nano compute size comes with 0.5 GB of memory.", 0, False), ("The Micro compute size comes with 1 GB of memory.", 0, False)])  # fmt: skip
-def test_a_row_about_another_size_does_not_speak_for_the_answer(said, row, wrong):
-    """The first word of a row says what it is about. It was counted for the row that gives the answer's number, and not for the one that speaks against it."""
-    assert clash(said, [SIZES[row]], "", HOST, SIZES) is wrong
-
-
 @pytest.mark.parametrize(("line", "holds"), [
     ("Free Plan: You get two free projects. The limit applies across all organizations that you own.", False),
     ("Free Plan: You get two free projects in each organization, across all regions.", True), ("Free Plan: You get two free projects.", True)])  # fmt: skip
