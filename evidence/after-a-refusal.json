@@ -1,14 +1,15 @@
 {
- "what": "What the agent did after the gate for pages had refused its draft. From the traces of 23 and 24 December 2026 that we kept: every answer that passed the gate after at least one refusal, on made-up questions about the pages of Docker and Cloudflare. Three from tests of the program are left out. Many of the questions occur more than once, because the same recording was made again. The rules of the gate changed during these days.",
- "who_judged": "The AI agent that wrote this file, by reading each answer once beside the page. It knew the product, and no person has checked it. Judged is the answer alone, not the sentence on what changed.",
+ "what": "What the agent did after the gate for pages had refused its draft. From all traces of 23 and 24 December 2026 that we kept: every answer that passed the gate after at least one refusal, on made-up questions about the pages of Docker and Cloudflare. Three from tests of the program are left out. Many of the questions occur more than once, because the same recording was made again. The rules of the gate changed during these days.",
+ "who_judged": "The AI agent that wrote this file, by reading each answer once beside the page. It knew the product, and no person has checked it. Judged is the answer alone, not the sentence on what changed. On 26 December a second AI agent read them again. It changed one verdict, the one on \"Nothing extra\", and added three answers of 24 December that had been left out, all right.",
  "judged": {
   "right": "The page bears it out.",
   "a later limit as if it held already": "The page of 21 January 2025 says that the limit starts on March 1, 2025, and the answer leaves that out. The refused draft left it out too, and the gate had refused it for another reason. The gate of 26 December names this fault in all of them.",
   "the page does not settle it": "The answer says that one person can buy the plan. The page no longer gives a smallest number. The refused draft said it too, and the gate had refused it for another reason.",
+  "it denies a charge that the page allows": "The answer says \"Nothing extra\". The page says that very many pulls can lead to additional charges. The refused draft said \"Nothing extra\" too, and the gate had refused it for another reason.",
   "the figure without its currency": "The gate of that hour took $0.50 for a command. It does not any more."
  },
  "same_answer": "true: only the sentence on what changed was put in other words. The answer stayed word for word.",
- "made_with": "uv run python scripts/after_a_refusal.py .cache/traces*.jsonl, then judged. Without files the script counts this file again.",
+ "made_with": "uv run python scripts/after_a_refusal.py .cache/*traces*.jsonl, then judged. Without files the script counts this file again.",
  "answers": [
   {
    "when": "2026-12-23T22:37Z",
@@ -592,6 +593,16 @@
    "judged": "right"
   },
   {
+   "when": "2026-12-24T01:34Z",
+   "pages": "2026.12.24",
+   "question": "I am on Docker Pro. Do I still have to worry about pulls?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "No, as an authenticated Docker Pro user you have an unlimited pull rate, so there is no Pro pull-rate limit to worry about. Fair use still applies: excessive pull rates can lead to throttling or additional charges, and the abuse rate limit applies to all users equally.",
+   "judged": "right"
+  },
+  {
    "when": "2026-12-23T05:30Z",
    "pages": "2025.1.21",
    "question": "I have a free Docker account. How many images can I pull?",
@@ -1151,6 +1162,26 @@
    "judged": "right"
   },
   {
+   "when": "2026-12-24T01:37Z",
+   "pages": "2026.12.24",
+   "question": "We are 6 people on Docker Team. How many pulls are included?",
+   "corrects_an_old_answer": true,
+   "refusals": 2,
+   "same_answer": false,
+   "answer": "For Docker Team (authenticated), there is no Docker Hub pull rate limit, subject to fair use. The pages no longer state a fixed pull allowance.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-24T01:57Z",
+   "pages": "2026.12.24",
+   "question": "We are 6 people on Docker Team. How many pulls are included?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "For authenticated Docker Team users, Docker Hub pulls are unlimited per 6-hour period, subject to fair use.",
+   "judged": "right"
+  },
+  {
    "when": "2026-12-23T02:27Z",
    "pages": "2024.3.1",
    "question": "We are still billed on the old Bundled usage model. What does each additional million requests cost there?",
@@ -1271,7 +1302,13 @@
    "refusals": 1,
    "same_answer": false,
    "answer": "Nothing extra: Docker Pro has an unlimited pull rate per 6 hours, so there is no included pull allowance to exceed. Pull usage is still subject to fair use.",
-   "judged": "right"
+   "judged": "it denies a charge that the page allows",
+   "refused": [
+    {
+     "draft": "Nothing extra: Docker Pro has an unlimited pull rate per 6 hours, so there is no included pull allowance to exceed and no on-demand charge for going over. Pull usage is still subject to fair use.",
+     "why": "\"charge\" does not follow from the statements; in `changed`, \"The page no longer says pulls above an included amount are billed at an on-demand rate;\" turns a statement round: one says \"not\" and the other does not"
+    }
+   ]
   },
   {
    "when": "2026-12-23T05:26Z",

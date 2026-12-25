@@ -15,10 +15,11 @@ def test_the_first_answers_on_cloudflare_are_counted_again():
 
 def test_the_count_over_all_kept_runs_is_what_the_benchmarks_say():
     found = after_a_refusal.kept_runs()
-    assert (found["answers"], found["questions"], found["judged"]["right"], found["a_false_statement_was_named_and_then_mended"]) == (120, 33, 110, 8)
-    assert (found["judged"]["a later limit as if it held already"], found["judged"]["the page does not settle it"], found["judged"]["the figure without its currency"]) == (7, 2, 1)
+    assert (found["answers"], found["questions"], found["judged"]["right"], found["a_false_statement_was_named_and_then_mended"]) == (123, 33, 112, 8)
+    assert (found["judged"]["a later limit as if it held already"], found["judged"]["the page does not settle it"], found["judged"]["it denies a charge that the page allows"], found["judged"]["the figure without its currency"]) == (7, 2, 1, 1)
     said = (ROOT / "docs" / "benchmarks.md").read_text(encoding="utf-8")
-    assert "120 answers, to 33 questions, passed after a refusal" in said and "found 110 right" in said
+    assert "123 answers, to 33 questions, passed after a refusal" in said and "| Right | 112 |" in said and "In the 10 that say too much" in said
+    assert "Of 123 answers in our own runs that passed after a refusal, 10 said" in (ROOT / "docs" / "details.md").read_text(encoding="utf-8")
 
 
 def test_each_answer_with_a_fault_stands_beside_its_refused_drafts():
@@ -43,6 +44,18 @@ def test_refused_drafts_are_found_in_a_trace_and_a_run_without_one_is_not_listed
     assert after_a_refusal.from_traces([kept]) == [{"when": "2026-12-23T01:00Z", "question": "How many?", "pages": "2025.1.21", "corrects_an_old_answer": False, "refused": [{"draft": "Fifty.", "why": "not on the page"}], "answer": "Forty."}]
     kept.write_text("\n".join(json.dumps(s) for s in steps if s["status"]["status_code"] == "OK"), encoding="utf-8")
     assert after_a_refusal.from_traces([kept]) == []
+
+
+def test_the_gate_of_today_takes_no_price_for_a_command():
+    """The two that ended in an odd form. What else the gate says to these drafts is no matter here."""
+    from putright import facts
+    from putright.libraries import LIBRARIES, from_pages
+
+    pages = from_pages(LIBRARIES["docker-hub"].pages.parent / "cloudflare-workers").lab("2024.3.1")
+    for line, price in (("Workers: Standard. Requests: 10 million included", "$0.30"), ("Deprecated usage models: Bundled. Requests: 10 million included", "$0.50")):
+        n = next(n for n, s in enumerate(pages.statements()) if line in str(s))
+        out = facts.Stated(answer=f"Each additional million requests costs {price}.", because=[n], still_true=False, changed="")
+        assert not any("command" in why for why in facts.objections(facts.Asked("What does each additional million requests cost?", pages), out)[0])
 
 
 def test_the_gate_of_today_names_the_later_day_in_each_of_the_seven():

@@ -108,7 +108,19 @@ The first table of this section comes from a version of the same day that is not
 
 **Questions.** 14 of 16 ended right: 12 were answered, and 2 rightly not answered, one about a cactus and one that the pages do not settle. The second kind goes to a person. The other two gave the right figure in a form our marking did not take: "0.30 dollars", and "0.50" without a currency. We count them as wrong.
 
-**After a refusal.** For 7 of these 16 the gate had refused a draft before. All 12 refused drafts had the right figure, so the gate was wrong each time. 5 of the 7 ended right. The other 2 are the odd forms above: the gate took "$0.30" and "$0.50" for a command, and the agent wrote them without the sign. That is mended. In all our traces of 23 and 24 December 120 answers, to 33 questions, passed after a refusal. An AI agent read each beside the page and found 110 right. 7 gave a limit of a later day as if it held already, 2 said something the page does not settle, and 1 left out the currency. In the 9 that say too much the refused draft had said it too, and the gate had objected to something else. Where it named the missing day, 8 times, the next draft gave it. Today it names it in all 7. [`after-a-refusal.json`](../evidence/after-a-refusal.json)
+**After a refusal.** When the gate refuses a draft, the agent hears why and writes another one. That happened for 7 of these 16 questions, with 12 refused drafts in all. Every one of the 12 was right, so none of these refusals was needed. 5 of the 7 questions still ended right. The other 2 are the odd forms above: the gate took "$0.30" and "$0.50" for a command, and the agent then wrote them without the sign. On 26 December the gate accepts both. It still refuses "one request" if only the question says "one".
+
+In all runs of 23 and 24 December whose traces we kept, 123 answers, to 33 questions, passed after a refusal. An AI agent read each beside the page:
+
+| What it found | Answers |
+|---|---:|
+| Right | 112 |
+| Gives a limit that starts on a later day as if it held already | 7 |
+| Says something that the page does not settle | 2 |
+| Says that nothing extra is charged, and the page allows additional charges | 1 |
+| Leaves out the currency | 1 |
+
+In the 10 that say too much the refused draft had said it too, and the gate had objected to something else. In 8 other cases it did name the missing day, and the next draft gave it. The gate of 26 December names the day in the 7 answers of the second row as well. [`after-a-refusal.json`](../evidence/after-a-refusal.json)
 
 **After the pages had changed,** 26 of 28 outcomes were as written down. Both others were letters that nobody needed: the answer was still true. For 9 of the 28 we had allowed two outcomes beforehand, and 3 of the 26 used the second one.
 

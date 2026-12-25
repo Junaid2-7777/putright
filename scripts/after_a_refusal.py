@@ -1,7 +1,7 @@
 """What the agent does after the gate for pages has refused its draft: it hears why, and it may try again in other words.
 
     uv run python scripts/after_a_refusal.py                         counts evidence/pages-cloudflare-workers-first.json and evidence/after-a-refusal.json again
-    uv run python scripts/after_a_refusal.py .cache/traces*.jsonl    prints every answer in these traces that passed after a refusal, with the refused drafts
+    uv run python scripts/after_a_refusal.py .cache/*traces*.jsonl   prints every answer in these traces that passed after a refusal, with the refused drafts
 
 The traces hold the drafts, and the results of a measurement only their number. No model is asked. Whether an answer is true was judged by an AI agent, by reading it beside the page.
 """
