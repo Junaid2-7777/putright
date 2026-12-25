@@ -15,7 +15,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
-from . import levels, questions
+from . import levels, questions, try_it
 from .facts import closest
 from .letters import answer_in, deciding
 from .libraries import LIBRARIES
@@ -31,7 +31,7 @@ from .waterfall import waterfall
 from .web import HEADERS, PAGES, create
 
 LEDGER, TRACES, PREPARED, CODE = (ROOT / "data" / name for name in ("demo.db", "demo-traces.jsonl", "demo-prepared.json", "demo-code.json"))
-NAMES = {"/": "index", "/desk": "desk", "/record": "record", "/connect": "connect", "/read": "read", "/watch": "watch"}
+NAMES = {"/": "index", "/desk": "desk", "/record": "record", "/connect": "connect", "/read": "read", "/watch": "watch", "/try": "try"}
 LATER = "2026.12.23"  # the live pages, read again after the last round, for the check at the end of the story
 TYPED = {"reason": "@reason", "text": "@text"}  # stand where the words of the visitor would. The time of the first decision is @0, of the second @1, and the numbers of the letters they sent are @n0 and @n1
 TABLES = ("answers", "results", "repairs", "events", "questions", "lessons")  # where a note or a question leaves something, see scripts/make_demo.py
@@ -296,6 +296,9 @@ def export(to: Path, ledger: Path = LEDGER, traces: Path = TRACES, address: str 
     shutil.rmtree(to, ignore_errors=True)
     shutil.copytree(PAGES, to / "pages", ignore=shutil.ignore_patterns("*.html", "llms.txt"))
     shutil.copyfile(PAGES / "llms.txt", to / "llms.txt")
+    (to / try_it.FOLDER).mkdir()
+    for name, inside in try_it.files().items():
+        (to / try_it.FOLDER / name).write_bytes(inside)
     data = to / "data"
     data.mkdir()
 
