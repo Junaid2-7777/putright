@@ -14,7 +14,7 @@ def test_blanks_are_no_reply_to_a_customer(told):  # noqa: F811
     assert q["reason"] == "I still get 10."
     assert told.post(f"/api/reply/{q['id']}", json={"text": BLANKS}).status_code == 422
     assert told.store.one("select state, reply from questions where kind='objection'") == {"state": "open", "reply": None}
-    told.post(f"/api/reply/{q['id']}", json={"text": "\n Yours gives 10. \n"}).raise_for_status()
+    told.post(f"/api/reply/{q['id']}", json={"text": "\n Yours gives 10. \n", "anyway": True}).raise_for_status()
     assert letters(told)[0]["objection"]["reply"] == "Yours gives 10."
 
 
