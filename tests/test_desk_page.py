@@ -622,6 +622,19 @@ def test_the_desk_opens_on_the_card_that_shows_most(desk):  # noqa: F811
         assert opens(runs=[run(first, 2)], show=repairs[first]["id"], question={"answer": repairs[other]["answer"]}) == other, "before that, the customer whom the home page follows"
 
 
+def test_the_customer_of_the_start_page_does_not_go_before_the_urgent_ones(desk):  # noqa: F811
+    """The recorded desk opens on that customer. The order of its list is the one that every desk has, or the recording would show an order that the program does not make."""
+    with desk(on="2026.6.1") as c:
+        c.post("/api/answers", json=[given(10, name, question=f"How many, asks {name}?") for name in ("ann", "bob", "cy")]).raise_for_status()
+        quiet(c)
+        last = c.get("/api/desk").json()["repairs"][-1]
+        c.app.state.store.write("update repairs set proof=json_set(proof, '$.changed', 'The words around it are others.') where id=?", last["id"])  # no figure changed, so it is the least urgent
+        rows = lambda seen: re.findall(r"How many, asks (\w+)\?", seen["list"])  # noqa: E731
+        plain, followed = read("desk.html", recorded(c)), read("desk.html", recorded(c, question={"answer": last["answer"]}))
+        assert rows(plain) == rows(followed) and len(rows(plain)) == 3 and rows(plain)[-1] == last["person"]
+        assert f"{last['person']} asked, and" in followed["panel"], "it still opens there"
+
+
 def test_a_refusal_stands_below_the_draft_it_belongs_to(card):
     """A check and the next draft may follow each other closely. Only a draft of the same moment was written before the check above it."""
     said = lambda at, who, what, text="": {"at": at, "who": who, "what": what, "text": text, "ok": what != "refused"}  # noqa: E731

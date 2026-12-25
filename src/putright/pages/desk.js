@@ -256,11 +256,11 @@ function sort() {
   const wait = data.repairs.filter(r => r.approval === 'waiting' && !r.again), fixed = wait.filter(ready), of = (r, text, more) => ({id: r.answer, q: r.question, who: whoAsked(r), text, r, ...more})
   const kindOf = r => r.blocked ? 'Can only be declined' : r.flags?.length ? 'Look first: ' + cut(r.flags[0].split(/(?<=\.) (?=[A-Z])/)[0], 100) : {'Taken back': 'Takes the old answer back', 'Still true': 'Still true, on other lines'}[did(r)]
   const same = r => (r.changed || '').replace(/^[^:]*: /, '')  // the same change stands together, so that one look serves for several
-  const up = r => r.answer === story?.question?.answer ? 9 : urgent(r), work = [...data.repairs.filter(r => r.again), ...data.pending.map(p => ({...p, answer: p.id}))]
+  const work = [...data.repairs.filter(r => r.again), ...data.pending.map(p => ({...p, answer: p.id}))]
   const wrote = r => ({id: r.answer, q: r.question, who: whoAsked(r)}), reads = data.to_read
   const groups = {
     work: [['', work.filter(r => going(r.answer)).sort((a, b) => !!data.work.steps[b.answer] - !!data.work.steps[a.answer]).map(r => ({...of(r, progress(r.answer)), live: true}))]],
-    tell: [['', fixed.filter(told).sort((a, b) => up(b) - up(a) || same(a).localeCompare(same(b))).map(r => of(r, kindOf(r)))]],
+    tell: [['', fixed.filter(told).sort((a, b) => urgent(b) - urgent(a) || same(a).localeCompare(same(b))).map(r => of(r, kindOf(r)))]],
     read: [
       ['The page seems to contradict these.', [...reads.filter(r => r.harm), ...reads.filter(r => r.against && !r.harm)].map(r => ({...wrote(r), text: r.harm ? 'About money, a refund, data or security' : ''}))],
       ['No correction passed the test for these.', [...wait.filter(r => !ready(r)).map(r => of(r, r.method === 'none' ? 'The customer says that it is wrong' : 'Needs a person'))]],
