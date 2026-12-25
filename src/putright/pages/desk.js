@@ -359,8 +359,9 @@ function item(x) {
 /* Above the list: what can be done with the pile as a whole */
 function drawBulk() {
   const quick = pile === 'quiet' ? piles.quiet.rows.filter(x => x.r.together) : [], alone = pile === 'quiet' ? piles.quiet.rows.length - quick.length : 0, file = pile === 'done' && data.file && !data.looking_only
-  $('bulk').hidden = !quick.length && !file && !(pile === 'done' && data.held_back)
-  only($('bulk'), [pile, quick.map(x => x.r.id), alone, data.file, data.file_new, data.held_back], () => {
+  const files = pile === 'done' && !data.looking_only ? data.files : []
+  $('bulk').hidden = !quick.length && !file && !files.length && !(pile === 'done' && data.held_back)
+  only($('bulk'), [pile, quick.map(x => x.r.id), alone, data.file, data.file_new, data.held_back, files, [...twice]], () => {
     const out = [], problem = alarm()
     if (quick.length) {
       const go = button(quick.length > 1 ? `Approve these ${quick.length} together` : 'Approve this one', 'plain')
@@ -375,8 +376,30 @@ function drawBulk() {
       out.push(p)
     }
     if (pile === 'done' && data.held_back) out.push(el('p', 'note', `${count(data.held_back, 'approved correction')} ${be(data.held_back, 'is', 'are')} held back, because the newest pages say something else.`))
+    if (files.length) out.push(ofFile(files[0], problem), ...(files.length > 1 ? [fold('', `Earlier files: ${files.length - 1}`, ...files.slice(1).map(f => ofFile(f, problem)))] : []), problem)
     return out
   })
+}
+
+/* A file that was downloaded. Only a person knows whether its letters went out from it, and until they say so a bot may send them too. */
+const twice = new Map()  // a file, and through which channels some of its letters had gone out before. The program says it once, after the click
+function ofFile(f, problem) {
+  const box = el('div', 'file'), before = twice.get(f.id) || [], from = `The file downloaded ${when(f.at)}`
+  const say = (text, cls, sent) => {
+    const b = button(text, cls); b.dataset.id = 'file-' + f.id; let asks = false  // not switched off while it asks, or the focus would be lost
+    b.onclick = async () => {
+      if (asks) return
+      asks = true; problem.textContent = ''
+      try { const reply = await send(`/api/file/${f.id}/sent`, {sent, by: me()}); twice.set(f.id, sent ? reply.others.map(o => o.sent_by) : []); await refresh() } catch (e) { problem.textContent = e.message }
+      asks = false
+    }
+    return b
+  }
+  if (f.letters) box.append(el('p', '', `${from} holds ${count(f.letters, 'letter')}. Once you have sent ${be(f.letters, 'it', 'them')}, say so here, or a bot may send ${be(f.letters, 'it', 'them')} again.`), say('I have sent the letters in this file', 'plain', true))
+  else if (f.sent) { const p = el('p', '', `${from}: `); p.append(el('b', '', 'Marked as sent.'), ` No bot sends ${be(f.sent, 'it', 'them')} again. `, say('Undo', 'link', false)); box.append(p) }
+  else if (!before.length) box.append(el('p', '', `${from}: its letters have gone out another way already, so do not send them from the file.`))
+  if (before.length) box.append(el('p', '', `${count(before.length, 'person', 'people')} may have got the letter twice, because ${several([...new Set(before)].map(x => `“${x}”`))} had sent it before.`))
+  return box
 }
 
 /* ---- Choosing a card ---- */
@@ -471,6 +494,7 @@ function draw(a, live) {
   const out = [top(c)]
   if (active) return [...out, nowDoing(live), traceOf(a.id)]
   if (waits && r.flags?.length) out.push(first3(r.flags))
+  if (owes) out.push(stillOwed(owes))
   out.push(...(c.pages ? oldText(c) : oldCode(c)))
   if (fixed && !again) out.push(newText(c), ...(waits && !r.blocked ? careful(c) : []))
   if (r && !fixed && !pending) out.push(stuck(c))
@@ -482,6 +506,14 @@ function draw(a, live) {
 }
 const first3 = flags => { const box = el('div', 'flags'), list = el('ul'); list.append(...flags.map(f => el('li', '', f))); box.append(el('h3', '', 'Look at this first'), list); return box }
 
+const toldOn = o => o.told ? `Told on ${day(o.told)}` : 'Told'
+/* This person was told not to rely on an answer, and got no other. The lines that come closest are where a better one may be. */
+function stillOwed(owes) {
+  const box = el('section', 'why')
+  box.append(el('h3', '', 'Still owed an answer'), el('p', '', `${toldOn(owes)} that we have no better answer.${owes.people > 1 ? ` ${owes.people} people wait for it.` : ''}`))
+  if (owes.nearby.length) box.append(el('p', '', 'Closest on the pages:'), quoted(owes.nearby, true))
+  return box
+}
 /* Who asked, how many get it, and where the card stands */
 function top({a, r, fixed, again, waits, check, pending, active, letters, sent, card, byHand, owes, run}) {
   const box = el('div', 'case'), line = el('p', 'note'), unlike = a.check_data?.before_the_pages, version = named(check?.release)  // unlike: no page of that day speaks of it, so nobody can say that it was wrong then
@@ -494,7 +526,6 @@ function top({a, r, fixed, again, waits, check, pending, active, letters, sent, 
   const say = active ? again ? 'The agent is trying again with your note. Nobody hears anything until you approve.' : check?.verdict === 'already broken' ? unlike ? 'It does not match the page. The agent will correct it soon.' : 'Wrong from the start. The agent will correct it soon.' : 'The agent is correcting this answer now. Nobody hears anything until you approve.'
     : pending ? '' : !r ? byHand ? '' : {fine: a.check_data?.by_hand ? 'Putright could not settle this. You read it and said it is right.' : data.pages ? `The page of ${version} still says this.` : `Still passes its check on ${check?.release}.`, broken: data.pages ? `No longer on the page of ${version}.` : `Stopped working on ${check?.release}.`,
       'already broken': data.pages ? unlike ? 'It does not match the page, and is not corrected yet.' : 'Wrong from the start, and not corrected yet.' : 'Already failing before this release, so it is not repaired here.', unknown: data.pages ? 'Putright could not settle this. A person should read it.' : 'Could not be checked.'}[check?.verdict] || 'Not tested yet.'
-  if (owes) out.push(stillOwed(owes))
     : !waits ? outcome({...r, source: a.source}) + '.' : r.blocked ? `${r.blocked} This one can only be declined.` : ''
   if (say) box.append(el('p', 'verdict', say))
   const last = data.events.find(e => e.answer === a.id)  // the newest first
@@ -506,15 +537,8 @@ function top({a, r, fixed, again, waits, check, pending, active, letters, sent, 
     if (can && !data.work.running.startsWith('Re-testing')) row.append(undo('/api/undo/' + r.id, a.id, problem, r.proof?.by_person))
     if (r.approval === 'approved' && r.collected) box.append(el('p', 'note', `The file with this letter was collected ${when(r.collected)}, so it may have been sent, and this can no longer be undone.`))
     box.append(...unused(a.id))
-const toldOn = o => o.told ? `Told on ${day(o.told)}` : 'Told'
-/* This person was told not to rely on an answer, and got no other. The lines that come closest are where a better one may be. */
-function stillOwed(owes) {
-  const box = el('section', 'why')
-  box.append(el('h3', '', 'Still owed an answer'), el('p', '', `${toldOn(owes)} that we have no better answer.${owes.people > 1 ? ` ${owes.people} people wait for it.` : ''}`))
-  if (owes.nearby.length) box.append(el('p', '', 'Closest on the pages:'), quoted(owes.nearby, true))
-  return box
-}
     if (data.recorded && !data.forgets && sent && r.approval === 'approved') { const see = el('a', '', `Read it as ${a.person}`); see.href = '/read?as=' + encodeURIComponent(a.person); row.append(see) }
+    if (r.proof?.owed_done && !data.looking_only) { box.append(el('p', 'note', `Marked as done ${when(r.proof.owed_done)}: nobody waits for a better answer here.`)); const b = undo(...reopened(r.id, a.id, problem)); b.textContent = 'Put it back on the list'; row.append(b) }
     if (row.children.length) { row.className += ' acts'; box.append(row, problem) }
   }
   if (!r && !active && a.check_data?.by_hand === data.release && a.check_data.before_by_hand && !data.looking_only) { const problem = alarm(), row = el('div', 'actions acts'); row.append(undo(`/api/by-hand/${a.id}/undo`, a.id, problem)); box.append(row, problem) }
@@ -538,7 +562,6 @@ function everybody(r, n, letters, tells) {
     try {
       if (!twins.has(r.id)) twins.set(r.id, await get('/api/twins/' + r.id))
       const all = twins.get(r.id)
-    if (r.proof?.owed_done && !data.looking_only) { box.append(el('p', 'note', `Marked as done ${when(r.proof.owed_done)}: nobody waits for a better answer here.`)); const b = undo(...reopened(r.id, a.id, problem)); b.textContent = 'Put it back on the list'; row.append(b) }
       list.replaceChildren(...all.slice(0, MOST).map(t => el('li', '', `${t.person}, ${day(t.answered)}${t.action === 'tell' ? '' : '. Not messaged: ' + t.action_reason.replace(/ (The stored answer|It) is (corrected|taken back), and nobody is messaged\./, '')}`)), ...(all.length > MOST ? [el('li', '', `and ${all.length - MOST} more`)] : []))
     } catch (e) { list.replaceChildren(el('li', '', `The names could not be read. ${reason(e)}`)) }
   }
@@ -823,6 +846,7 @@ function work(pressed, problem, ask, say) {
     try {
       const reply = await ask(), after = say(reply) || {}
       if (!after.stay) drop(was)
+      if (after.gone) chosen = [...list.slice(at + 1), ...list.slice(0, Math.max(0, at))][0] || ''  // there is no card any more that could be drawn once more
       tell(after); shown = ''; await refresh()  // a desk with thousands of answers takes a few seconds to come back, and the decision is made already
       if (!after.stay) {
         const left = rest(), next = [...list.slice(at + 1), ...list.slice(0, Math.max(0, at))].find(id => id !== was && left.includes(id)) || left.find(id => id !== was)
@@ -846,7 +870,6 @@ async function follow(was) {
   keepDrafts(); pile = ''; await pick(now)
 }
 /* One line about the last decision, with a way back. until: the card that the agent works on, after which the line is no longer true. */
-      if (after.gone) chosen = [...list.slice(at + 1), ...list.slice(0, Math.max(0, at))][0] || ''  // there is no card any more that could be drawn once more
 let working = ''
 function tell({text = '', undo: url, answer, read, own, until = '', takeBack} = {}) {
   const line = $('said'); line.replaceChildren(...(text ? [text + ' '] : [])); working = until
@@ -968,6 +991,13 @@ function mine(c, boxes, first) {
       [el('p', 'note', quiet ? `Nobody is messaged. ${c.a.own.reason} The bot can use your answer from then on.` : `It goes out as you write it. The customer is told that a person wrote it.${c.a.source === 'live' ? ' The visitor reads it at once, so it cannot be undone.' : ''}${only ? ` Only ${who} gets it.` : ''}`)])
   }, first ? '' : 'link', 'answer')
 }
+/* Nothing more is to do about it, for example because somebody has called them */
+const reopened = (repair, card, problem) => [`/api/owed/${repair}/done`, card, problem, false, {done: false}, 'It is on the list again.']
+function markDone(c, boxes) {
+  const b = button('Mark as done', 'plain'), repair = c.owes.repair
+  b.onclick = work(b, boxes.problem, () => send(`/api/owed/${repair}/done`, {by: me()}), () => ({text: 'Marked as done. It is off the list.', takeBack: reopened(repair, c.a.id, $('problem'))}))
+  return b
+}
 /* No line settles it, so a person says whether it is right */
 function judged(c, boxes) {
   const {a, byHand} = c, harm = byHand.harm || byHand.against, n = byHand.answers, right = button('It is right', harm ? 'plain' : '')
@@ -992,13 +1022,6 @@ function playBack(pressed, boxes, ask, x) {
       await refresh()
       const now = await get('/api/answer/' + card).catch(() => null), r = now && now.repairs.at(-1), steps = inOrder((x.steps?.length ? x.steps : r ? stepsOf(r) : []).filter(s => s.who !== 'person')), fast = Math.min(4000, (seconds || 4) * 1000)
       const box = el('section', 'how playing'), ol = el('ol', 'steps-of'), skip = button('Show the result', 'plain'); let stop = calm() || !steps.length
-/* Nothing more is to do about it, for example because somebody has called them */
-const reopened = (repair, card, problem) => [`/api/owed/${repair}/done`, card, problem, false, {done: false}, 'It is on the list again.']
-function markDone(c, boxes) {
-  const b = button('Mark as done', 'plain'), repair = c.owes.repair
-  b.onclick = work(b, boxes.problem, () => send(`/api/owed/${repair}/done`, {by: me()}), () => ({text: 'Marked as done. It is off the list.', takeBack: reopened(repair, c.a.id, $('problem'))}))
-  return b
-}
       skip.onclick = () => { stop = true }
       box.append(el('h3', '', `The agent tries again with your note: “${x.note}”`), el('p', 'note', seconds ? `It took ${seconds.toFixed(1)} seconds when this was recorded. Here it is played back${fast < seconds * 1000 ? ' faster' : ''}.` : 'This is played back.'), ol, skip)
       const head = el('div', 'case'); head.append(back(), el('h2', '', title(now?.question || '')))
@@ -1118,6 +1141,13 @@ function drawQuestion(q, of) {
       [el('p', 'note', `Its figures and names are compared with the pages first, and you are told if something does not fit.${objection ? ' It does not change the correction. To change that, write a new answer.' : ''}${final}`)])
     const close = button(objection ? 'The correction stays, close it' : 'Close it without an answer', 'plain')
     close.careful = true; close.onclick = work(close, boxes.problem, () => send('/api/close/' + q.id, {by: me()}), () => done('Closed. The customer reads that a person has seen it.'))
+    if (jump && !data.recorded) {
+      const p = el('p', 'line'), url = data.addresses[jump.line.page], right = button('The page is right')
+      p.append(`The page says now: ${inTable(jump.line.text) ? 'from a table, ' : ''}`, el('b', '', jump.line.text)); if (url) p.append(' ', link('Open the page', url))
+      right.onclick = work(right, boxes.problem, () => send('/api/page-right/' + q.id, {by: me()}), reply => ({text: reply.asked > 1 ? `You said the page is right. The agent now answers the ${reply.asked} questions that waited for this.` : 'You said the page is right. The agent now answers the question.', gone: true}))
+      boxes.row.append(right, close, opener('Answer it myself', boxes, () => [form, note], 'link', 'answer'))
+      bar.append(p, boxes.row, el('p', 'note', 'If the page is right, the agent answers this question now, and later ones by the same line.'), boxes.room, boxes.problem); out.push(bar); return out
+    }
     boxes.row.append(close); if (objection) boxes.row.append(button('Write a new answer', 'link', async () => { await pick(q.answer); openBox('answer') }))
     bar.append(form, boxes.row, boxes.problem); out.push(bar)
   }
@@ -1141,13 +1171,6 @@ async function drawLessons() {
     }) : [el('p', '', 'Nothing yet. It starts with your first reason, note or answer.')]))
   } catch (e) { learnt = null; body.replaceChildren(el('p', '', `The list could not be read. ${reason(e)}`)) }
 }
-    if (jump && !data.recorded) {
-      const p = el('p', 'line'), url = data.addresses[jump.line.page], right = button('The page is right')
-      p.append(`The page says now: ${inTable(jump.line.text) ? 'from a table, ' : ''}`, el('b', '', jump.line.text)); if (url) p.append(' ', link('Open the page', url))
-      right.onclick = work(right, boxes.problem, () => send('/api/page-right/' + q.id, {by: me()}), reply => ({text: reply.asked > 1 ? `You said the page is right. The agent now answers the ${reply.asked} questions that waited for this.` : 'You said the page is right. The agent now answers the question.', gone: true}))
-      boxes.row.append(right, close, opener('Answer it myself', boxes, () => [form, note], 'link', 'answer'))
-      bar.append(p, boxes.row, el('p', 'note', 'If the page is right, the agent answers this question now, and later ones by the same line.'), boxes.room, boxes.problem); out.push(bar); return out
-    }
 /* The program notes what it did in a few words of its own. Here they are whole sentences. Who asked, and what, stands behind them and opens the card. */
 const FOUND = {fine: ['still holds', 'still hold'], broken: ['does not hold any more', 'do not hold any more'], 'still broken': ['still does not hold', 'still do not hold'], 'already broken': ['was wrong from the start', 'were wrong from the start'], unknown: ['is settled by no line', 'are settled by no line']}
 const counted = text => { const all = [...text.matchAll(/(\d+) ([a-z ]+?)(?=,|\.|$)/g)].map(([, n, what]) => FOUND[what] ? `${n} ${FOUND[what][+n === 1 ? 0 : 1]}` : `${n} ${what}`); return all.length ? several(all, 9) : '' }

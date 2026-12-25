@@ -216,3 +216,41 @@ def test_the_steps_say_that_the_answer_was_held_back(jumped):
     assert "Plain code says no" in seen and "held this answer back. A figure on the page went from" in seen and "disagree" not in seen
     said = line(read("watch.html", {"/api/story": {"runs": [], "days": []}}, f"walk({json.dumps([last])}).textContent", fails=True)["value"])
     assert "Plain code says noholds this answer back. A figure on the page went from" in said and "do not agree" not in said
+
+
+# ---- The letters of a file
+
+
+def test_a_person_says_that_the_letters_of_a_file_are_sent(approved):  # noqa: F811
+    done = lambda **more: line(on_the_desk(approved, then=do("await press('Done')"), **more)["bulk"])  # noqa: E731
+    assert "The file" not in done(), "nobody has downloaded it"
+    as_file(approved)
+    before = all_replies(approved)
+    (file,) = before["/api/desk"]["files"]
+    assert "holds 1 letter. Once you have sent it, say so here, or a bot may send it again. I have sent the letters in this file" in done()
+    assert "The file" not in done(looking_only=True) and "The file" not in done(files=None)
+    url = f"/api/file/{file['id']}/sent"
+    reply = approved.post(url, json={}).json()
+    after = all_replies(approved)
+    seen = pressed(before, after, "$('by').value = 'Kim'; await press('Done'); await press('I have sent')", {url: reply})
+    assert seen["sent"] == [[url, {"sent": True, "by": "Kim"}]] and "Marked as sent. No bot sends it again." in line(seen["bulk"]) and "twice" not in seen["bulk"]
+    seen = pressed(after, before, "await press('Done'); await (every('button').find(b => b.dataset.id === 'file-1')).onclick()", {url: {"letters": 1, "others": []}})
+    assert seen["sent"] == [[url, {"sent": False, "by": ""}]] and "I have sent the letters in this file" in seen["bulk"]
+    assert send(approved, seen)[0].json() == {"letters": 1, "others": []} and approved.get("/api/desk").json()["files"][0]["letters"] == 1
+
+
+def test_whoever_may_have_got_a_letter_twice_is_counted(approved):  # noqa: F811
+    as_file(approved)
+    before, (row,) = all_replies(approved), rows(approved)
+    approved.post("/api/sent", json={"numbers": [row["number"]], "channel": "chat"}).raise_for_status()
+    url = f"/api/file/{before['/api/desk']['files'][0]['id']}/sent"
+    reply = approved.post(url, json={}).json()
+    seen = pressed(before, all_replies(approved), "await press('Done'); await press('I have sent')", {url: reply})
+    assert "1 person may have got the letter twice, because “chat” had sent it before." in line(seen["bulk"])
+    assert "its letters have gone out another way already, so do not send them from the file." in line(on_the_desk(approved, then=do("await press('Done')"))["bulk"]), "and whoever looks before sending is told"
+
+
+def test_older_files_are_folded_away(approved):  # noqa: F811
+    as_file(approved), as_file(approved)
+    seen = on_the_desk(approved, then=do("await press('Done')"))["bulk"]
+    assert seen.count("The file downloaded") == 1 and "Earlier files: 1" in seen
