@@ -158,6 +158,8 @@ When an operator declines a repair, changes its words, sends it back, calls an a
 
 They say how to answer. They are no source for a fact: the gate checks the next answer as strictly as before, so a wrong figure in a decision does not reach a customer unless the page has it too.
 
+**New questions start from old answers.** For a question about code, the agent gets the code of up to two stored answers to similar questions that still work on this release, with the note whether it ran or only its imports were checked. For a question about a page, it is told on which lines up to two similar answers stand that a person has corrected and approved. In both cases it does not see what the other person had asked.
+
 ⟦lessons result⟧
 
 ## Future AGI
