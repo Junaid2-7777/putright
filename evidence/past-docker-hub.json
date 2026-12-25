@@ -1,6 +1,6 @@
 {
  "date": "2026-12-23",
- "note": "Made-up answers, people and dates. Expected outcomes were written before the first run.",
+ "note": "Made-up answers, people and dates. Expected outcomes were written before the first run. Seven of the 24 answers were changed on 24 December 2026, after this run, so they stand here as they were first written: visitor-01, 03, 08, 12, 15, 19 and 23. data/pages/docker-hub/past-answers.expected.json says why. The outcomes stayed as they were.",
  "seconds": {
   "first_reading": 123,
   "all": 303
