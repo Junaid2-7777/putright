@@ -6,16 +6,16 @@ The newest version stands first. Results are in [docs/benchmarks.md](docs/benchm
 
 **Answers from pages**
 
-- The checks in plain code know many more ways to be wrong: a figure with the wrong plan, unit, period, condition or day, a "no" that the page does not say, a promise nobody made, an answer in another language. [docs/gate.md](docs/gate.md) lists the rules, with an example for nearly all of them.
+- The checks in plain code know many more ways to be wrong: a figure with the wrong plan, unit, period, condition or day, a "no" that the page does not say, a promise nobody made, an answer in another language. [docs/gate.md](docs/gate.md) lists the rules, most of them with an example.
 - The agent first writes down what the question asks for. A point that the pages leave open is named in the answer.
-- If two pages give two figures for the same thing, no answer leaves, and a person sees both lines.
+- Plain code now sees if two pages give two figures for the same thing. The agent looks once more, and if the answer still needs one of them, a person gets both lines.
 - Future AGI's `groundedness` can read every answer from a page before it leaves (optional). It can stop one and never approves one.
 - Text in a question, an old answer or a page that wants to steer the agent is refused.
 - The reader of pages keeps the names of plans with their figures in more kinds of price tables, and refuses error pages and sign-in pages.
 
 **Old answers**
 
-- An answer is wrong only if a line of the page says otherwise about the same thing. If the figure is only gone, the answer is taken back and not replaced by a guess.
+- If the old figure is gone and the new answer brings nothing in its place, plain code takes the old answer back. Before, a letter could say only that a number is no longer given.
 - The same answer given to several people is mended once. Each of them gets a letter of their own.
 - Somebody who gets a correction can object to it. A disputed correction is marked, and it is not approved together with others.
 
@@ -41,7 +41,7 @@ The newest version stands first. Results are in [docs/benchmarks.md](docs/benchm
 
 **Measuring**
 
-- `evidence/summary.json` holds every number that a public text may quote, and a test fails if a text quotes another one.
+- `evidence/summary.json` holds every number that a public text may quote, and a test fails if the README or a page quotes another one.
 - New: blind sets, a comparison with one plain request to a model, the cost of an answer, and every version of the gate against the same attacks.
 
 A ledger made by 0.1.0 opens in 0.2.0 and is brought up to date at the first start. It does not go back, so keep a copy of the file.
