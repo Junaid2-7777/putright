@@ -36,7 +36,7 @@ The recorded run on the website is a set of plain files with no model behind it.
 | Claim | Number | File in `evidence/` | Repeat it |
 |---|---|---|---|
 | A real support bot's answers went out of date when a page changed | Railway's bot named $1 of free usage a month in at least 16 threads. The price page says $5 since 2 December 2026, and on 25 December none was corrected. It is an example and no rate: in a count by a fixed rule, 2 out of 56 bot answers were outdated | `real-bot-answers.json` | open the links in the file |
-| One release of LangChain broke many of the bot's answers | 462 of 598, given to 315 people. Another 131 of 598 had failed before | `langchain-1.0.0.json`, `langchain-went-back.json` | A |
+| One release of LangChain broke many of the bot's answers | 462 of the 598 whose code imports LangChain, given to 315 people. Another 131 of 598 had failed before | `langchain-1.0.0.json`, `langchain-went-back.json` | A |
 | So did the releases of LlamaIndex | 271 of 1,179, given to 174 people | `went-back.json` | A, with other versions and files |
 | Few of them would lead to a letter | 75 of 733 | `replay-*.json`, `langchain-1.0.0.json` | B, once for each release |
 | Public answers about prices go out of date too | Today's page contradicts 112 of 280. Of these 68 were right on their day, none of them from a bot, and 48 of 112 are borderline | `public-answers.json`, `real-answers*.json` | needs the texts |
