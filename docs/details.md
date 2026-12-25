@@ -10,7 +10,7 @@ Three words come up everywhere. The *desk* is the page where a person decides ab
 
 1. **Long public answers.** Blind, on two services we had never tuned for, 42 of 100 forum answers were handled right and 45 were left open for a person. Of the 42 letters 3 said something untrue, and a reader found 20 misleading. [More](benchmarks.md#3-real-public-answers-the-weakest-result)
 2. **Rewriting code after a class was removed.** On a library that was held back until the end, 8 of 24 repairs were fit to send. Moved imports are the strong part. A person decides about every rewritten answer. [More](benchmarks.md#7-code-rewritten-by-the-agent)
-3. **False statements without a figure.** Plain code compares amounts, plans, days and conditions. "You are entitled to a refund" gets past it beside the line "Refunds are possible within 14 days", and only the second model or Future AGI's check can stop it. Against 78 false answers, most of them of this kind and written by an AI agent that had read the rules, the gate alone stops 38. [More](benchmarks.md#1-false-answers-about-pages)
+3. **False statements without a figure.** Plain code compares amounts, plans, days and conditions. "You are entitled to a refund" gets past it beside the line "Refunds are possible within 14 days", and only the second model or Future AGI's check can stop it. Against 78 false answers, most of them of this kind and written by an AI agent that had read the rules, the gate alone stops 39. [More](benchmarks.md#1-false-answers-about-pages)
 4. **Answers that were wrong from the start.** Putright is built to find what a change has overtaken. Of 19 public answers that had been wrong on their own day it noticed 1, took 12 for right and left 6 open. [More](benchmarks.md#3-real-public-answers-the-weakest-result)
 5. **The page counts as true.** If somebody mistypes a figure on it, a new question gets that figure. For past answers the desk marks a figure that jumps. And if a page gains a line that contradicts an old answer while the old line still stands, the test takes the answer for right. We saw this on a made-up page.
 6. **A refused draft comes back in other words.** The gate tells the agent why it refused, and the second model does not see the refused draft. How often a false answer gets through that way, nobody has measured.
@@ -59,6 +59,8 @@ Real answers mix a fact with advice, so each is read in two steps on the page of
 
 **Not settled** is a result of its own. The answer goes to a person, and it is read again as soon as a new version of the pages has a line close to it.
 
+**Older than the first copy.** An answer from before the first copy of a page is read against that copy, because there is nothing earlier to hold it to. If it does not fit, the letter says that it does not match the page, and not that it was wrong when it was given.
+
 The same answer to many people, in the same words, is read once, repaired once and shown once. One decision counts for all of them, and a letter to one of them names their own day.
 
 ## Reading pages
@@ -84,6 +86,8 @@ It takes an answer apart, clause by clause.
 - "Not" may not turn a line round, and a denial needs a line that denies it.
 - A promise, such as "we will call you", needs a line that speaks of it.
 - An answer may not ask the customer for a password or a code, and may not hold an address that is not on the page.
+
+[Every rule of the two gates, with an example of what it stops and what it lets through](gate.md)
 
 The sentence "What changed: the page said 100 pulls per hour. It now says 200 pulls per 6 hours." is written by code from the two versions of the page wherever the two figures belong together. Elsewhere the agent writes it, and it passes the same gate.
 
@@ -125,7 +129,7 @@ This assumes that every repair passes, so the real numbers would be lower. We th
 
 ## What it learns from the desk
 
-When an operator declines a repair, changes its words, sends it back, calls an answer wrong or writes one themselves, that is kept. The two closest earlier decisions are shown to the agent the next time a similar answer breaks. The operator can see and delete each of them.
+When an operator declines a repair, changes its words, sends it back, calls an answer wrong or writes one themselves, that is kept. For answers from pages, the two closest earlier decisions are shown to the agent the next time a similar answer breaks or a similar question comes. The agent that repairs code does not get them. The operator can see and delete each of them.
 
 They say how to answer. They are no source for a fact: the gate checks the next answer as strictly as before, so a wrong figure in a decision does not reach a customer unless the page has it too.
 

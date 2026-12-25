@@ -50,7 +50,7 @@ A new answer leaves at once if every check passes, because somebody is waiting. 
 
 The agent never decides that its own answer is right. Each of these can stop it:
 
-- **Plain code** compares every amount, with its unit, period, plan and date, with the lines the answer cites. Repaired code is checked against the exact release.
+- **Plain code** compares every amount, with its unit, period, plan and date, with the lines the answer cites. Repaired code is checked against the exact release. [Every rule, with an example](docs/gate.md)
 - **A second model** from another maker looks for a wrong meaning or a missing condition. If it is silent, no answer from a page leaves.
 - **Future AGI's `groundedness`** reads the answer beside the page, if its keys are set.
 - **A person** approves every correction.
@@ -148,6 +148,6 @@ Going back to old answers is not our idea alone, and neither is asking a person 
 
 It works in English. Other languages go to a person. Questions and answers go to your model provider and, with its keys, to Future AGI. E-mail addresses, phone numbers, account numbers and keys are hidden first, names are not.
 
-[Details](docs/details.md) · [Fact sheet](docs/fact-sheet.md) · [Build log](docs/build-log.md) · [The review that shaped this version](docs/judge-review.md)
+[Details](docs/details.md) · [Fact sheet](docs/fact-sheet.md) · [Build log](docs/build-log.md) · [What changed](CHANGELOG.md) · [The review that shaped this version](docs/judge-review.md)
 
 Made by Junaid, team Crashout. Everybody may read the code, but it is not open source.
