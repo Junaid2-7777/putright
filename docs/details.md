@@ -113,7 +113,7 @@ A customer can object to a correction. The objection lands on the desk beside th
 
 ## Who is told
 
-An open conversation leads to a letter, and so does an answer of the last 30 days, or of the last 180 if the change is about money or a figure went down. Both are settings. If nobody knows whether the conversation is open, only the age counts. A person at the desk can decide otherwise before the approval. An older answer is corrected quietly, so that a connected bot stops repeating it.
+An open conversation leads to a letter, and so does an answer of the last 30 days, or of the last 180 if the change is about money or a figure went down. Both are settings. If nobody knows whether the conversation is open, only the age counts. A person at the desk can decide otherwise before the approval. The days count from the first answer and not from our last letter: somebody whose correction goes out of date as well hears of it only if one of these holds. An older answer is corrected quietly, so that a connected bot stops repeating it.
 
 Nobody is told either if the change does not matter to them. Code looks first: if another figure or day stands on the page, or an amount or a plan is gone, it matters. Otherwise the second model is asked, and without a reply the person is told.
 
