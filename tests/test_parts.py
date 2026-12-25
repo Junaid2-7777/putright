@@ -285,20 +285,26 @@ def reads(monkeypatch, one_by_one, together=()):
     monkeypatch.setattr(tie, "_ask", ask)
 
 
-def correct_both(monkeypatch, before, after):
-    """The old answer said two things, and both lines are gone. Returns the repair and what the agent was given."""
+def correct_both(monkeypatch, before, after, parts=(HOURS, CACHE), objects=(), silent=False, advice="I would split the job."):
+    """The old answer said two things, and both lines are gone. Returns the repair and what the agent was given.
+    objects: the texts to which the second model objects. silent: the agent finds nothing to say instead."""
     given = []
 
     async def state(question, pages, watch, old, gone, note, was_wrong, only_part, *_):
         given.append((old, [x["text"] for x in gone]))
+        if silent:
+            return facts.Said(facts.CannotSay(off_topic=False, reason="It does not say."), [], None, [], 1, 1, True)
         line = pages.statements()[1]
         return facts.Said(facts.Stated(answer="A cache may be 10 GB in size.", because=[1], changed="The size went up."), [{"page": line.page, "under": line.under, "text": line.text}], None, [], 1, 1)
 
+    async def mark(question, answer, *_):
+        return facts.Marks(supported=answer not in objects, problem="Only on paid plans." if answer in objects else "", answers_it=True)
+
     monkeypatch.setattr(facts, "state", state)
-    second(monkeypatch)
+    monkeypatch.setattr(facts, "mark", mark)
     old = [{"page": s.page, "under": s.under, "text": s.text} for s in before.statements()]
-    check = {"lines": old, "standing": tie.FINE, "why": "", "parts": [{"said": said, "standing": tie.FINE, "lines": [line]} for said, line in zip((HOURS, CACHE), old, strict=True)], "rest": "advice"}
-    answer = {"question": "Why did my job stop?", "body": f"{HOURS}. {CACHE}. I would split the job.", "original_body": None}
+    check = {"lines": old, "standing": tie.FINE, "why": "", "parts": [{"said": said, "standing": tie.FINE, "lines": [line]} for said, line in zip(parts, old, strict=True)], "rest": "advice"}
+    answer = {"question": "Why did my job stop?", "body": f"{parts[0]}. {parts[1]}. {advice}".strip(), "original_body": None}
     return asyncio.run(facts.correct(answer, check, old, after, "1 May 2025", "1 January 2026", before=before)), given
 
 
@@ -312,14 +318,60 @@ def test_a_part_that_is_out_of_date_does_not_take_the_others_with_it(monkeypatch
     assert len(row["proof"]["watched"]) == 2 and any(HOURS in step["about"] for step in row["steps"])
 
 
-def test_parts_that_all_still_hold_are_kept_though_the_model_left_one_out_of_the_whole(monkeypatch, rewritten):
-    before, _ = rewritten
+def now_says(before, *lines):
+    """One more day of the same pages."""
     (before.folder / "2026-02-01").mkdir()
-    (before.folder / "2026-02-01" / "limits.md").write_text("# Limits\n\nEvery job may run for up to 6 hours in one go.\n\nCaches can have a size of 5 GB each.\n", encoding="utf-8")
-    after = Pages("Actions", before.folder, "2026-02-01")
-    reads(monkeypatch, {HOURS: [{"said": HOURS, "because": [0]}], CACHE: [{"said": CACHE, "because": [1]}]}, [{"said": HOURS, "because": [0]}])
+    (before.folder / "2026-02-01" / "limits.md").write_text("# Limits\n\n" + "\n\n".join(lines) + "\n", encoding="utf-8")
+    return Pages("Actions", before.folder, "2026-02-01")
+
+
+STILL_BOTH = "Every job may run for up to 6 hours in one go.", "Caches can have a size of 5 GB each."
+
+
+def test_parts_that_all_still_hold_alone_need_no_agent(monkeypatch, rewritten):
+    """The gate does not always carry two parts at once. The two are "150s on Free" and "400s on Pro", and one line of today says both."""
+    before, _ = rewritten
+    after, refused = now_says(before, *STILL_BOTH), []
+    reads(monkeypatch, {HOURS: [{"said": HOURS, "because": [0]}], CACHE: [{"said": CACHE, "because": [1]}]}, [{"said": HOURS, "because": [0]}, {"said": CACHE, "because": [1]}])
+    real = facts.bears
+    monkeypatch.setattr(facts, "bears", lambda said, *more: real(said, *more) if "\n" not in said else bool(refused.append(said)))
     row, given = correct_both(monkeypatch, before, after)
-    assert not given and row["proof"]["still_true"] and len(row["proof"]["lines"]) == 2
+    assert refused and not given and row["proof"]["still_true"] and len(row["proof"]["lines"]) == 2
+
+
+def test_an_objection_to_all_parts_together_is_not_overruled_by_a_yes_to_each(monkeypatch, rewritten):
+    """Asked about both, the second model objects. Asked about each, it does not. Nobody knows which one it meant, so the agent looks at both."""
+    before, _ = rewritten
+    after = now_says(before, *STILL_BOTH)
+    reads(monkeypatch, {HOURS: [{"said": HOURS, "because": [0]}], CACHE: [{"said": CACHE, "because": [1]}]}, [{"said": HOURS, "because": [0]}, {"said": CACHE, "because": [1]}])
+    row, given = correct_both(monkeypatch, before, after, objects=(f"{HOURS}\n{CACHE}",))
+    assert given == [(f"{HOURS}\n{CACHE}", [f"{HOURS}.", f"{CACHE}."])] and not row["proof"].get("still_true")
+
+
+ON_PRO = "and it runs for 400 seconds on Pro"
+
+
+@pytest.mark.parametrize("more", [[], [{"said": "400 seconds on Pro", "against": [1]}]])
+def test_a_part_that_did_not_stand_among_the_others_does_not_stand_alone(monkeypatch, tmp_path, more):
+    """Alone it has lost the words around it: the 400 seconds were for a build, and today the page gives them for an idle request."""
+    for day, lines in (("2025-01-01", f"{HOURS}.\n\nA build runs for 400 seconds on Pro."), ("2026-01-01", f"{STILL_BOTH[0]}\n\nA build runs for 600 seconds on Pro.\n\nAn idle request on Pro is closed after 400 seconds.")):
+        (tmp_path / day).mkdir()
+        (tmp_path / day / "limits.md").write_text(f"# Limits\n\n{lines}\n", encoding="utf-8")
+    before, after = (Pages("Actions", tmp_path, day) for day in ("2025-01-01", "2026-01-01"))
+    reads(monkeypatch, {HOURS: [{"said": HOURS, "because": [0]}], ON_PRO: [{"said": ON_PRO, "because": [2]}]}, [{"said": HOURS, "because": [0]}, *more])
+    row, given = correct_both(monkeypatch, before, after, parts=(HOURS, ON_PRO))
+    assert given == [(ON_PRO, ["A build runs for 400 seconds on Pro."])] and [p["said"] for p in row["proof"]["parts"]][0] == HOURS and not row["proof"].get("still_true")
+
+
+def test_a_part_that_still_holds_is_not_taken_back_with_a_long_one(monkeypatch, rewritten):
+    """The outdated part is most of the answer. It was then taken for the whole, and the letter took back six hours that the page still gives."""
+    before, _ = rewritten
+    after, part = now_says(before, STILL_BOTH[0], "Caches are there for all branches."), f"{CACHE}, and it is there for all of the branches of a repository until you clear it by hand"
+    reads(monkeypatch, {HOURS: [{"said": HOURS, "because": [0]}], part: []}, [{"said": HOURS, "because": [0]}])
+    row, given = correct_both(monkeypatch, before, after, parts=(HOURS, part), silent=True, advice="")
+    assert given == [(part, [f"{CACHE}."])] and row["status"] == "taken back"
+    assert "I told you, in part:" in row["message"] and "6 hours" not in row["message"] and "that part" in row["message"]
+    assert [p["said"] for p in row["proof"]["parts"]] == [HOURS] and row["proof"]["watched"][0]["text"] == STILL_BOTH[0]
 
 
 def test_parts_that_are_all_gone_go_to_the_agent_together(monkeypatch, rewritten):
