@@ -17,9 +17,10 @@ from .by_person import check, doubts, warning
 from .edited import answer as answer_within
 from .engine import Release, doubted_by_hand, read_by_hand, written_by_hand
 from .fact_gate import loose
-from .outbox import COLUMNS, for_somebody_else, without_salutation
+from .outbox import COLUMNS, TO_ANYBODY, for_somebody_else, without_salutation
 from .pages import Statement
 from .questions import CLOSED, REPLACED, STAYS_AS_IT_IS, WITH_A_PERSON
+from .routes_visitor import Typed
 from .shared import Number, Shared, Text, nameless
 from .store import OVERTAKEN, PROGRAM, SCRIPT, now, told
 from .tie import FINE as STANDS
@@ -59,22 +60,22 @@ class Together(Signed):
 
 
 class SentBack(Signed):
-    note: Text = Field(min_length=3, max_length=600)
+    note: Typed = Field(min_length=3, max_length=600)
 
 
 class Declined(Signed):
-    reason: Text = Field(default="", max_length=600)
+    reason: Typed = Field(default="", max_length=600)
 
 
 class ByHand(Signed):
     right: bool
-    note: Text = Field(default="", max_length=600)
+    note: Typed = Field(default="", max_length=600)
 
 
 class Written(Signed):
     """What a person at the desk writes themselves."""
 
-    text: Text = Field(min_length=3, max_length=8000)
+    text: Typed = Field(min_length=3, max_length=8000)
     anyway: bool = False  # they have read the warning
 
 
@@ -89,6 +90,16 @@ class Approval(Signed):
 def signed_for_all(by: str) -> str:
     """Who decided, as a guest may read it: the program or the recording script, and no person."""
     return by if by in (PROGRAM, SCRIPT) else ""
+
+
+def greeting_nobody(found: dict) -> dict:
+    """An answer and its letters, for a guest. "Hi Ann Miller," is a name too, and it stands again wherever a letter quotes the old answer."""
+    texts = (found["body"], found["original_body"] or "", *(r["message"] for r in found["repairs"]))
+    greetings = {text[: len(text) - len(without_salutation(text))].strip() for text in texts} - {""}
+    every = json.dumps(found)
+    for greeting in sorted((g for g in greetings if not TO_ANYBODY.fullmatch(g)), key=len, reverse=True):
+        every = re.sub(re.escape(json.dumps(greeting)[1:-1]) + r"(?: |\\n)*", "", every)
+    return json.loads(every)
 
 
 def for_a_sheet(value: object) -> object:
@@ -145,6 +156,7 @@ def routes(here: Shared) -> APIRouter:
         now_on = {"now_on": found["release"], "mended": found["original_body"] is not None}
         found["repairs"] = [r | {"proof": json.loads(r["proof"]), "steps": json.loads(r["steps"]), "blocked": here.too_late(r | now_on), "undo": r["id"] in free, "flags": levels.flags_of(store, r["id"]).get(r["id"], [])} for r in store.rows("select r.*, d.seen, case when d.send then d.sent end as sent, d.collected, exists (select 1 from before_approval b where b.repair=r.id) as kept from repairs r left join deliveries d on d.repair=r.id where r.answer=? order by r.id", answer_id)]
         if not here.holds_key(request):
+            found = greeting_nobody(found)
             found["repairs"] = [r | {"decided_by": signed_for_all(r["decided_by"])} for r in found["repairs"]]
             for holds_lessons in (found["check_data"], *(r["proof"] for r in found["repairs"])):
                 if holds_lessons.get("lessons"):
@@ -362,13 +374,13 @@ def routes(here: Shared) -> APIRouter:
         if not found or found["state"] != "open":
             raise HTTPException(409, "This question is not waiting for an answer.")
         if found["kind"] == "objection":  # a few words to one customer about a correction. To change the answer, the operator writes a new one
-            store.write("update questions set state='replied', reply=?, replied=?, said='' where id=? and state='open'", body.text.strip(), now(), question_id)
+            store.write("update questions set state='replied', reply=?, replied=?, said='' where id=? and state='open'", body.text, now(), question_id)
             store.event("replied", "A person replied to an objection.", found["answer"], body.by)
             return {"ok": True}
         not_while_testing()
         if not body.anyway and (stop := look_again(body.text, found["question"], version)):
             return stop
-        if not store.reply(question_id, body.text.strip(), *check(body.text, version, here.roots), version, body.by):
+        if not store.reply(question_id, body.text, *check(body.text, version, here.roots), version, body.by):
             raise HTTPException(409, "This question is not waiting for an answer.")
         lessons.learn(store, lessons.WRITTEN, question_id, found["question"], "", body.text, by=body.by)
         return {"ok": True}
