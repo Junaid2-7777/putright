@@ -300,14 +300,39 @@ def test_the_closing_sentence_is_short(closing):
 
 
 @pytest.mark.parametrize(("old", "now", "quoted"), [
-    ("Yes. On Pro, storage is capped at 5 GB. These limits start on March 1, 2025.", "Yes. Pro has no cap.", "Yes. On Pro, storage is capped at 5 GB. …"),
+    ("Yes. On Pro, storage is capped at 5 GB. These limits start on March 1, 2025.", "Yes. Pro has no cap.", "Yes. On Pro, storage is capped at 5 GB. These limits start on March 1, 2025."),
     ("Pro includes 5 seats. It costs $9.", "Pro includes 5 seats. It costs $12.", "… It costs $9."),
     ("Pro includes 5 seats. The limits start on March 1, 2025.", "Pro includes 5 seats. The limits start on April 1, 2025.", "… The limits start on March 1, 2025."),
     ("Seats are free. Guests are free.", "Seats are free. Guests are not.", "Seats are free. Guests are free."),
+    ("Pro has unlimited builds. Storage is 5 GB.", "Pro includes 200 builds. Storage is 5 GB.", "Pro has unlimited builds. …"),
+    ("Pro allows 100 builds per hour. Storage is 5 GB.", "Pro allows 100 builds per 6 hours. Storage is 5 GB.", "Pro allows 100 builds per hour. …"),
 ])  # fmt: skip
 def test_of_the_old_answer_the_letter_quotes_what_changed(old, now, quoted):
     text = letters.corrected(written(now, "", [{"page": "p", "under": "", "text": now}]), WAS, *DAYS, old=old)
     assert letters.TOLD.search(text)[1] == quoted
+
+
+@pytest.mark.parametrize(("old", "gone", "page", "now", "quoted"), [
+    # the new answer speaks of what changed, and the rest of the old one still stands on the page
+    ("Pro has unlimited pulls. Storage on Pro is 5 GB.", "Pro has unlimited pulls.", "Pro includes 25,000 pulls per month.\n\nStorage on Pro is 5 GB.", "Pro includes 25,000 pulls per month.", "Pro has unlimited pulls. …"),
+    ("Pro allows 100 pulls per hour. Storage on Pro is 5 GB.", "Pro allows 100 pulls per hour.", "Pro allows 100 pulls per 6 hours.\n\nStorage on Pro is 5 GB.", "Pro allows 100 pulls per 6 hours.", "Pro allows 100 pulls per hour. …"),
+    ("Pro costs $9 per month. It includes 25,000 pulls per month.", "Pro costs $9 per month.", "Pro costs $11 per month.\n\nPro includes 25,000 pulls per month.", "Pro costs $11 per month.", "Pro costs $9 per month. …"),
+    ("Refunds are given on request. Pro costs $9 per month.", "Refunds are given on request.", "Refunds are never given.\n\nPro costs $9 per month.", "Refunds are never given.", "Refunds are given on request. …"),
+    # the same figure stands there for another plan, or for another thing
+    ("Pro costs $9 per month. It includes 25,000 pulls per month.", "Pro includes 25,000 pulls per month.", "Pro costs $9 per month.\n\nPro has unlimited pulls.\n\nTeam includes 25,000 pulls per month.", "Pro has unlimited pulls.", "… It includes 25,000 pulls per month."),
+    ("Pro costs $9 per month. Storage on Pro is 5 GB.", "Storage on Pro is 5 GB.", "Pro costs $9 per month.\n\nOn Pro an image may have 5 GB.\n\nStorage on Pro is 8 GB.", "Storage on Pro is 8 GB.", "… Storage on Pro is 5 GB."),
+    # a sentence that leans on the one that changed, and a day that changed as well
+    ("Pro includes 25,000 pulls per month. Anything above that is charged at an on-demand rate.", "Pro includes 25,000 pulls per month.", "Pro has unlimited pulls.", "Pro has unlimited pulls.", "Pro includes 25,000 pulls per month. Anything above that is charged at an on-demand rate."),
+    ("Storage on Pro is 5 GB. This starts on March 1, 2025.", "Storage on Pro is 5 GB.", "Storage on Pro is 8 GB.\n\nThe limits start on April 1, 2025.", "Storage on Pro is 8 GB.", "Storage on Pro is 5 GB. This starts on March 1, 2025."),
+])  # fmt: skip
+def test_a_letter_calls_no_sentence_out_of_date_that_still_stands(tmp_path, old, gone, page, now, quoted):
+    """The letter quoted "… Storage on Pro is 5 GB." as out of date, because the new answer did not repeat it, and left out the sentence that had changed."""
+    (tmp_path / "2025-06-01").mkdir()
+    (tmp_path / "2025-06-01" / "limits.md").write_text(f"# Limits\n\n{page}\n", encoding="utf-8")
+    here = Pages("x", tmp_path, "2025.6.1", replace(HERE.names, plans=("Personal", "Pro", "Team"), paid=("Pro", "Team")))
+    lines = [s.line() for s in here.statements() if s.text == now]
+    text = letters.corrected(written(now, "", lines), [{"page": "Limits", "under": "", "text": gone}], *DAYS, old=old, pages=here, question="What does Pro include?")
+    assert lines and letters.TOLD.search(text)[1] == quoted
 
 
 @pytest.mark.parametrize(("note", "stays"), [
@@ -324,14 +349,17 @@ def test_the_note_on_what_changed_stays_if_it_says_more(note, stays):
 def test_a_figure_that_is_gone_is_named_as_gone():
     """The answer speaks of the number of repositories, and the person was told a size."""
     lines = [{"page": "Plans", "under": "", "text": "Docker Pro has unlimited private repositories."}]
-    say = lambda answer: letters.corrected(written(answer, "The page said 5 GB for private storage. It no longer gives that figure.", lines), WAS, *DAYS, old="On Docker Pro you get private repositories with up to 5 GB of storage.", pages=HERE)  # noqa: E731
+    was = [{"page": "Plans", "under": "", "text": "Docker Pro has private repositories with up to 5 GB of storage."}]
+    say = lambda answer: letters.corrected(written(answer, "The page said 5 GB for private storage. It no longer gives that figure.", lines), was, *DAYS, old="On Docker Pro you get private repositories with up to 5 GB of storage.", pages=HERE)  # noqa: E731
     assert "What changed: The page said 5 GB for private storage. It no longer gives that figure." in say("Docker Pro has unlimited private repositories.")
     assert "What changed" not in say("Docker Pro has unlimited private repositories. The page no longer states a size for them."), "the answer says it itself"
     said = written("Docker Pro has unlimited private repositories.", "", lines)
     for note in ("", "Private repositories are unlimited now."):
         said.result.changed = note
-        text = letters.corrected(said, WAS, *DAYS, old="On Docker Pro you get private repositories with up to 5 GB of storage.", pages=HERE)
+        text = letters.corrected(said, was, *DAYS, old="On Docker Pro you get private repositories with up to 5 GB of storage.", pages=HERE)
         assert "What changed: " in text and "The page no longer gives 5 GB." in text and letters.answer_in(text) == said.result.answer, "a model wrote the note, and did not say it"
+        text = letters.corrected(said, was, *DAYS, old="On Docker Pro you get private repositories with up to 5 GB of storage. The first setup is 10 minutes long.", pages=HERE)
+        assert "no longer gives 5 GB." in text and "10 minutes." not in text.partition('" ')[2], "no page ever gave these minutes, so none has dropped them"
 
 
 def test_a_cut_never_takes_a_condition_away():

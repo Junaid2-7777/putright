@@ -1480,12 +1480,36 @@ def _in_place_of(claim: Claim, clause: str, lost: tuple[Claim, str]) -> bool:
     return _kind_of(claim) == _kind_of(lost[0]) or not (thing := _thing(*lost)) or thing in stems(clause)
 
 
-def without_another(old: str, new: str, every: list[str], names: Names | None = None) -> list[str]:
-    """The figures of the old answer that are gone and for which the new one gives none in their place: "5 GB". Whoever had one of these has to be told besides that the page dropped it."""
+
+def without_another(old: str, new: str, every: list[str], names: Names | None = None, gone: list[str] | None = None) -> list[str]:
+    """The figures of the old answer that are gone and for which the new one gives none in their place: "5 GB". Whoever had one of these has to be told besides that the page dropped it.
+    gone: the lines that the page has no more. With them, a figure that none of them gave is left out: the bot had it from elsewhere, and nobody can say that the page gave it once."""
     token = NAMES.set(names or Names())
     try:
         today = [(claim, clause) for clause in CLAUSE.split(wording(loosely(new))) for claim in claims(clause) if claim.unit or claim.noun or claim.value == "unlimited"]
-        return list(dict.fromkeys(in_words(x[0]) for x in _lost(old, every) if not any(_in_place_of(claim, clause, x) for claim, clause in today)))
+        then = None if gone is None else _pieces(gone)
+        return list(dict.fromkeys(in_words(x[0]) for x in _lost(old, every) if not any(_in_place_of(claim, clause, x) for claim, clause in today) and (then is None or any(gives(*x, c) for c in then))))
+    finally:
+        NAMES.reset(token)
+
+
+def outdated(old: str, every: list[str], gone: list[str], question: str = "", names: Names | None = None) -> list[int]:
+    """Which sentences of an old answer the pages of today do not bear out any more. One that names no plan goes on about the plan before it.
+    every, gone: the lines of today, and those that the page has no more. If a line that is gone is nearer to a sentence than any line of today, the sentence went with it: "5 GB" may stand there for another thing now.
+    A sentence that holds nothing to compare and leans on an outdated one is outdated as well: "Anything above that is charged." """
+    token = NAMES.set(names or Names())
+    try:
+        out, named = [], frozenset().union(*(kinds for *_, kinds in who(wording(question))))
+        about = [(line, frozenset().union(*(kinds for *_, kinds in who(wording(line))))) for line in every]
+        for i, x in enumerate(re.split(r"(?<=[.!?]) ", old)):
+            named = frozenset().union(*(kinds for *_, kinds in who(wording(x)))) or named
+            figures, words = numbers(DATE.sub(" ", x)) | set(dates(x)), stems(nameless(wording(x)))
+            mine = [line for line, kinds in about if not kinds or not named or kinds & named]
+            near = lambda lines, figures=figures, words=words: max((len(words & stems(nameless(wording(line)))) for line in lines if not figures or figures & (numbers(DATE.sub(" ", line)) | set(dates(line)))), default=0)  # noqa: E731
+            leans = i - 1 in out and re.match(r"(?:This|That|These|Those|It|They)\b|(?:\w+ ){0,3}(?:above|over|beyond|after|below|within) (?:that|this|it)\b", x)
+            if near(gone) > near(mine) or (not bears(x, mine, question, names) if figures or "unlimited" in wording(x) else leans):
+                out.append(i)
+        return out
     finally:
         NAMES.reset(token)
 

@@ -10,7 +10,18 @@ from datetime import date
 from itertools import combinations, product
 from typing import TYPE_CHECKING
 
-from .fact_gate import DATE, LEFT_OUT, dates, has_amount, loose, numbers, rates, without_another, wording
+from .fact_gate import (
+    DATE,
+    LEFT_OUT,
+    dates,
+    has_amount,
+    loose,
+    numbers,
+    outdated,
+    rates,
+    without_another,
+    wording,
+)
 from .pages import Pages, Statement, addresses
 from .steered import baits
 
@@ -299,22 +310,22 @@ def told(answer: str, lines: list[dict], on: str, part: str = "", checked: str =
     return "\n\n".join([answer, *_page(shown, on, pages), *still_open(left, pages), *_look([line for line, _ in shown], pages, 2), checked, *ask(pages)])
 
 
-def _then(answered: str, old: str, part: str, earlier: str, lines: list[dict], pages: Pages | None, now: str = "") -> str:
+def _then(answered: str, old: str, part: str, earlier: str, lines: list[dict], pages: Pages | None, now: str = "", question: str = "") -> str:
     """The day, and what the person read then. lines: what the page of that day said. now: the new answer, if there is one. Then only what it changes is quoted."""
     said = brief(part or old, page=[*(x["text"] for x in lines), *(str(s) for s in (pages.statements() if pages else ()))])
     if not said:
         return f"On {answered} I gave you an answer."
     again = earlier in ("told", "both")
     how = ("answered you. My correction said" if again else "told you") + (", in part" if part else "")
-    return f'On {answered} I {how}: "{_changed_by(now, said) if now else said}"'
+    return f'On {answered} I {how}: "{_changed_by(now, said, lines, pages, question) if now else said}"'
 
 
-def _changed_by(now: str, old: str) -> str:
-    """The sentences of an old answer whose figure the new one does not give, or else those with a day that it does not give. All of it if there are none. The "Yes." before them stays, because the new answer may turn it round."""
-    every = re.split(r"(?<=[.!?]) ", old)
-    amounts = lambda text: numbers(DATE.sub(" ", text))  # noqa: E731
-    gone = [i for i, x in enumerate(every) if amounts(x) - amounts(now)] or [i for i, x in enumerate(every) if set(dates(x)) - set(dates(now))]
-    kept = sorted({*gone, *([0] if re.fullmatch(r"(?:Yes|No)[.!]", every[0]) else [])}) if gone else [*range(len(every))]
+def _changed_by(now: str, old: str, gone: list[dict], pages: Pages | None, question: str) -> str:
+    """The sentences of an old answer that the pages of today do not bear out, because the letter calls them wrong or out of date. All of it if every sentence still stands. The "Yes." before them stays, because the new answer may turn it round.
+    Without pages, those with a figure, a day, a rate or a limit that the new answer does not give."""
+    every, today = re.split(r"(?<=[.!?]) ", old), [str(s) for s in pages.statements()] if pages else []
+    out = outdated(old, today, [str(Statement(x["page"], x["under"], x["text"])) for x in gone], question, pages.names) if today else [i for i, x in enumerate(every) if _given(x) - _given(now)]
+    kept = sorted({*out, *([0] if re.fullmatch(r"(?:Yes|No)[.!]", every[0]) else [])}) if out else [*range(len(every))]
     return re.sub(r"…(?: …)+", "…", _joined(every, kept))
 
 
@@ -323,20 +334,21 @@ SAYS_GONE = re.compile(rf"{LEFT_OUT.pattern}|\b(?:no longer|gone|dropped)\b", re
 IF = re.compile(r"\b(?:if|only|unless|except\w*|until|without)\b", re.I)
 
 
-def _adds(note: str, old: str, answer: str, question: str, pages: Pages | None) -> bool:
+def _adds(note: str, old: str, answer: str, question: str, pages: Pages | None, gone: list[dict] | None = None) -> bool:
     """Does the note on what changed say anything that the old answer and the new one do not say already? A figure that is gone, with none in its place, is such a thing."""
     both = f"{old} {answer}"
     days = [x for x in dates(note) if not any(all(a in ("", b) for a, b in zip(x, y, strict=True)) for y in dates(both))]  # "from March 1 to April 1, 2025" names the year once
     if days or numbers(DATE.sub(" ", note)) - numbers(DATE.sub(" ", both)) or {x.lower() for x in IF.findall(note)} - {x.lower() for x in IF.findall(answer)}:
         return True
-    if _dropped(old, answer, pages):
+    if _dropped(old, answer, pages, gone):
         return True
     return bool(_words(note) - _words(f"{both} {question}") - KNOWN)
 
 
-def _dropped(old: str, answer: str, pages: Pages | None) -> list[str]:
-    """The figures that no page gives any more, with none in their place and no word about that in the answer."""
-    return [] if SAYS_GONE.search(answer) else without_another(old, answer, [str(s) for s in pages.statements()] if pages else [], pages.names if pages else None)
+def _dropped(old: str, answer: str, pages: Pages | None, gone: list[dict] | None = None) -> list[str]:
+    """The figures that no page gives any more, with none in their place and no word about that in the answer. gone: the lines that the page has no more. A figure that none of them gave never stood on the page."""
+    lines = None if gone is None else [str(Statement(x["page"], x["under"], x["text"])) for x in gone]
+    return [] if SAYS_GONE.search(answer) else without_another(old, answer, [str(s) for s in pages.statements()] if pages else [], pages.names if pages else None, lines)
 
 
 def length(letter: str) -> int:
@@ -377,9 +389,9 @@ def corrected(said: Said, old_lines: list[dict], answered: str, on: str, was_wro
         verdict, label = "The page no longer says that, and I am sorry.", "What changed: "
     else:
         verdict, label = "That is out of date, and I am sorry.", "What changed: "
-    if old_lines and pages and not (was_wrong or figures_stand or earlier in ("quiet", "both") or SAYS_GONE.search(note)) and (gone := _dropped(part or old, answer, pages)):
+    if old_lines and pages and not (was_wrong or figures_stand or earlier in ("quiet", "both") or SAYS_GONE.search(note)) and (gone := _dropped(part or old, answer, pages, old_lines)):
         note = f"{note} The page no longer gives {' and '.join(gone)}.".strip()  # a model wrote the note, or nobody did. A sentence on another thing does not tell the person that their figure is gone
-    begin, core = f"{_then(answered, old, part, earlier, old_lines, pages, answer)} {verdict}", _core(answer)
+    begin, core = f"{_then(answered, old, part, earlier, old_lines, pages, answer, question)} {verdict}", _core(answer)
     notes = [f"{label}{note}"] if note and _adds(note, part or old, answer, question, pages) else []
     two = _shown(core, said.lines, question, pages)
     two = _one(core, two) if len(two) > 1 else two
