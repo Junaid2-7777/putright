@@ -110,6 +110,7 @@ class Shorter(BaseModel):
 
 class Approval(Signed):
     message: Text | None = Field(default=None, max_length=40_000)
+    letters: int | None = Field(default=None, ge=0)  # how many people get a letter, as it stands on the screen. Another window may have chosen otherwise since
 
 
 def signed_for_all(by: str) -> str:
@@ -326,6 +327,8 @@ def routes(here: Shared) -> APIRouter:
             wrong = [loose(answer_within(text), [str(Statement(x["page"], x["under"], x["text"])) for x in lines], asked, names) for text in (found["message"], body.message.replace("\r\n", "\n"))]
             if new := [w for w in wrong[1] if w not in wrong[0]]:
                 raise HTTPException(400, f"The check says about your wording: {'. '.join(new)}.")
+        if body.letters is not None and body.letters != (n := len({r["person"] for r in same if r["action"] == TELL and r["source"] != "history"})):
+            raise HTTPException(409, f"Who hears of this has changed since you opened the card. {f'{how_many(n, "letter")} would go' if n else 'No letter would go'} out now, so nothing was approved. Load the card again.")
         changed = body.message is not None and body.message.replace("\r\n", "\n") != found["message"].replace("\r\n", "\n")
         words = {r["id"]: body.message if r["person"] == found["person"] else for_somebody_else(body.message) for r in same} if changed else {}
         letters = [(r["id"], for_day(words[r["id"]], found["message"], found["answered"], r["answered"]) if changed else None) for r in same if not here.too_late(r)]
@@ -351,9 +354,10 @@ def routes(here: Shared) -> APIRouter:
         try:
             here.choose_who_hears(same, TELL if body.tell else QUIET, body.by)
         except ValueError as why:
-            raise HTTPException(409, f"Nobody can be told about this one. {why}") from why
+            raise HTTPException(409, str(why)) from why
         now_so = store.twins(repair_id)
-        return {"action": now_so[0]["action"], "action_reason": now_so[0]["action_reason"], "answers": len(now_so), "letters": len({r["person"] for r in now_so if r["action"] == TELL})}
+        one = next((r for r in now_so if "chosen" in json.loads(r["proof"])), now_so[0])  # the rules may have said the same about the first of them, and then its reason names no choice
+        return {"action": one["action"], "action_reason": one["action_reason"], "answers": len(now_so), "letters": len({r["person"] for r in now_so if r["action"] == TELL})}
 
     @api.post("/api/approve-quiet")
     def approve_quiet(body: Together | None = None) -> dict:
@@ -501,8 +505,10 @@ def routes(here: Shared) -> APIRouter:
         same = store.twins(repair_id)
         if same and (work["running"].startswith("Re-testing") or any(r["answer"] in work["again"] or r["answer"] in here.reporting for r in same)):
             raise HTTPException(409, "This answer is being tested right now. Try again when that is done.")
-        if same and same[0]["approval"] == "waiting" and (n := len(here.choose_who_hears(same, "", body.by if body else "")) if any("chosen" in json.loads(r["proof"]) for r in same) else 0):
-            return {"approval": "waiting", "answers": n}
+        if same and same[0]["approval"] == "waiting" and any("chosen" in json.loads(r["proof"]) for r in same):
+            with contextlib.suppress(ValueError):  # somebody approved it in this very moment
+                if n := len(here.choose_who_hears(same, "", body.by if body else "")):
+                    return {"approval": "waiting", "answers": n}
         free = [r for r in same if not here.decision(r["answer"])]
         if free and free[0]["approval"] == "approved" and (n := store.take_back(*(r["id"] for r in free), by=body.by if body else "")):
             lessons.forget(store, [r["id"] for r in free])
