@@ -123,7 +123,7 @@ class Names:
             return set()
         speaks = r"(?:plan|account|subscription|tier|user|customer)s?|costs?|ha[sd]|have|is|are|was|were|gets?|includes?|allows?|gives?|comes|offers?|lets|can|cannot|will|may|must|does|do|starts?|needs?|requires?|supports?|pays?|adds?|and|or"
         plans = "|".join(map(re.escape, sorted(self.plans, key=len, reverse=True)))
-        return {m[1] for m in re.finditer(rf"(?:^|(?<=[.!?:;] )|(?<=\n))(?:[-*] |Yes, |No, )?{self.branded}({plans})(?=:|,| (?:{speaks})\b)", text)}
+        return {self.short[m[1]] for m in re.finditer(rf"(?:^|(?<=[.!?:;] )|(?<=\n))(?:[-*] |Yes, |No, )?{self.branded}({plans})(?=:|,| (?:{speaks})\b)", text)}
 
     def spelled(self, m: re.Match) -> str:
         """The plan as its pages spell it: "docker pro" is Docker Pro, and "ai pro" is AI Pro."""
@@ -131,9 +131,14 @@ class Names:
         return m[0][: -len(plan)].title() + plan
 
     @cached_property
+    def short(self) -> dict[str, str]:
+        """The shortest name of each plan: "Workers Free", "Free Plan" and "Workers Free Plan" are all Free."""
+        return {plan: min((x for x in self.plans if x == plan or re.fullmatch(self.branded + re.escape(x) + "(?: [Pp]lan)?", plan)), key=len, default=plan) for plan in (*self.plans, *self.paid)}
+
+    @cached_property
     def who(self) -> list:
         """Whom a text is about, by the names on the pages."""
-        short = {plan: next((x for x in self.plans if x != plan and re.fullmatch(self.branded + re.escape(x) + "(?: [Pp]lan)?", plan)), plan) for plan in (*self.plans, *self.paid)}  # "Workers Free" and "Free Plan" are Free
+        short = self.short
         every, paid = frozenset(short[x] for x in self.plans), frozenset(short[x] for x in self.paid)
         found = [*((rf"(?<!\w){re.escape(plan)}(?!\w)", frozenset({plan})) for plan in sorted(every)), (r"(?i)\bunauthenticated\b", frozenset({"unauthenticated"}))]
         if every:
@@ -804,6 +809,7 @@ def _denied(text: str) -> set[str]:
 # "Refunds are not possible" denies refunds, and a line that calls something else impossible says nothing about them.
 POSSIBLE = stems("possible impossible available unavailable offered provided permitted allowed given granted supported included after before within")
 ALONE = "denies something that no statement denies"
+TOO_MUCH = "does not follow from the statements"  # a word such as "only", "never" or "refund"
 
 
 def denies_alone(answer: str, statements: list[list[Cell]], question: str = "") -> list[str]:
@@ -958,7 +964,7 @@ def unsaid(answer: str, given: str, statements: list[list[Cell]], question: str)
                     continue
                 found = [c for row in statements for c in row if re.search(needs or re.escape(m[0]), c.text, re.I) or NOT_PAID.search(clause) and MONEY_TALK.search(m[0]) and re.search(r"\bfree\b", c.text, re.I)]
                 if not found or any(named) and not any(c.about & kinds or not c.about and "retired" not in needs for c in found for kinds in named):
-                    out.append(f'"{m[0]}" does not follow from the statements')
+                    out.append(f'"{m[0]}" {TOO_MUCH}')
         for turn in (BEGINS, ENDS):
             if turn.search(clause) and dates(clause) and not any(turn.search(c.text) and dated(clause, c.text) for row in statements for c in row):
                 out.append(f'no statement says that something starts or ends on the day in "{clause.strip()}"')
@@ -1016,9 +1022,9 @@ def _loose(answer: str, lines: list[str], question: str) -> list[str]:
     if extra := [" ".join(sorted(x)) for x in shares(answer) if not any(x & y for y in shares(given))]:
         out.append(f'no statement counts per "{", ".join(extra)}"')
     if re.search(r"\bnever\b", said, re.I) and not re.search(r"\b(?:never|not?|unlimited)\b", given, re.I):
-        out.append('"never" does not follow from the statements')
+        out.append(f'"never" {TOO_MUCH}')
     if re.search(r"\balways\b", said, re.I) and not re.search(r"\b(?:always|every|each|all|any|never|not?|unlimited)\b", given, re.I):
-        out.append('"always" does not follow from the statements')
+        out.append(f'"always" {TOO_MUCH}')
     if m := ABOUT_THE_PAGE.search(said):  # "100 appears only in an example" was untrue: another line of the page gave it to people who are not signed in
         out.append(f'"{m[0]}" is a claim about all of the pages, and a few statements cannot bear it out. Leave it out')
     known = {w.lower().rstrip("s") for w in re.findall(r"[A-Za-z][\w-]*", ' '.join(lines))} | {"i", "a", "you", "ip", *CODES.lower().split("|")} | {w.lower().rstrip("s") for w in NAMES.get().brand}
@@ -1107,13 +1113,31 @@ def bears(said: str, lines: list[str], question: str = "", names: Names | None =
             return False
         if any(_apart(clause, [c for c, spoken in amounts if spoken == clause and c.unit and not _theirs(c, asked)], here, lines) for clause in dict.fromkeys(c for _, c in amounts)):
             return False
-        together = stems(" ".join(re.findall(r"\bacross (?:all|every|your)\b([^.,;]{0,40})", given, re.I)))
-        if any(stems(" ".join(each)) & together for each in shares(text)):
-            return False  # "2 projects per organization", where the page says "across all organizations"
+        if _over_all(text, here):
+            return False
         alike = len(stems(nameless(text)) & stems(given))  # an amount with its unit says more than a word
         return all(dated(" ".join(filter(None, day)), given) for day in dates(said)) and alike > (0 if any(claim.unit for claim, _ in amounts) else 1)
     finally:
         NAMES.reset(token)
+
+
+_ACROSS = re.compile(r"\bacross (?P<how>all|every|your|the)(?: of)?(?: (?:the|your|their|these))? (?P<things>(?:(?!(?:in|of|on|for|from|with|within|under|at|and|or|per|that|which|where|you|we|they|is|are)\b)[\w-]+ ?){1,4})", re.I)
+
+
+def _over_all(said: str, here: list[Cell]) -> bool:
+    """"2 projects per organization" beside "two projects, counted across all organizations": for somebody with three of them it would be six.
+    "Across all projects in an organization" and "across your organization" say what holds for one of them, and so does a sentence with "per organization" about the same thing."""
+    each = stems(" ".join(m[1] for m in re.finditer(r"\b(?:per|each|every)[ -]((?:\w+ ?){1,3})", RATE.sub(" ", said), re.I)))
+    for cell in here if each else ():
+        for m in _ACROSS.finditer(cell.text):
+            words = m["things"].split()
+            thing = next((w for w in reversed(words) if w.lower().endswith("s")), words[-1] if m["how"].lower() in ("all", "every") else "")
+            if not (one := stems(thing) & each):
+                continue
+            about = stems(nameless(said)) - one
+            if about & stems(cell.whole) and not any(about & stems(c.text) and one & stems(" ".join(w for some in shares(c.text) for w in some)) for c in here):
+                return True
+    return False
 
 
 def _asked(question: str) -> list[Claim]:

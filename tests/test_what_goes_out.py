@@ -24,11 +24,11 @@ def real(folder, monkeypatch):  # noqa: F811
         return None
 
     async def not_anew(*_, **__):
-        return [], None
+        return [], None, []
 
     monkeypatch.setattr(facts, "state", state)
     monkeypatch.setattr(facts, "_ask", nothing)
-    monkeypatch.setattr(facts, "_still", not_anew)
+    monkeypatch.setattr(facts, "_look_again", not_anew)
     monkeypatch.setattr(engine, "correct", WHOLE)
 
 

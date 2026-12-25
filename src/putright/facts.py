@@ -29,6 +29,7 @@ from .fact_gate import (
     DATE,
     LEFT_OUT,
     RATE,
+    against,
     another_kind,
     another_matter,
     bears,
@@ -623,12 +624,13 @@ def _bears_it(text: str, question: str, pages: Pages) -> bool:
     return any(not loose(text, lines, question, pages.names) for lines in (near, *([x] for x in near)))
 
 
+ONE_BY_ONE = re.compile(r"(?<=[.;]) |,? (?:and(?! (?:above|up|higher|over|below|lower|later)\b)|while|but|so) ")  # "Pro Plan and above now allow 400s" says one thing
 OLD_NEWS = re.compile(r"\b(?:no longer|gone|not any ?more|removed|dropped|instead|was|were|used to|previously|formerly|replac\w*|rather|before|old|still|also|remains?|not \d)", re.I)  # it names the old side, or says itself that something stayed
 
 
 def no_news(changed: str, before: Pages) -> str:
     """The first part of the sentence on what changed that the page of before bears out as well. "Unlimited per 6 hours" is no news after "unlimited per hour"."""
-    for part in re.split(r"(?<=[.;]) |,? (?:and|while|but|so) ", changed):
+    for part in ONE_BY_ONE.split(changed):
         endless = re.search(r"\bunlimited\b", part, re.I)
         if (endless or re.search(r"\d", part)) and not OLD_NEWS.search(part) and any(_bears_it(x, "", before) for x in ([part, RATE.sub(" ", part)] if endless else [part])):
             return part.strip(" .;")
@@ -641,12 +643,14 @@ CALLED_NEW = re.compile(r"\b(?:now|newly|from now on|as of today)\b", re.I)
 def called_new(text: str, before: Pages) -> str:
     """The first part of a text that says "now" about something the page of before said already. A word is enough to be wrong here: "storage is now subject to fair use" was no news."""
     every = [_stems(f"{s.under} {s.text}") for s in before.statements()]
-    for part in re.split(r"(?<=[.;]) |,? (?:and|while|but|so) ", text):
+    pieces = ONE_BY_ONE.split(text)
+    for part, ahead in zip(pieces, ["", *pieces], strict=False):
         if not CALLED_NEW.search(part) or OLD_NEWS.search(part) or LEFT_OUT.search(part) or re.search(r"\bnow (?:only|gone)\b", part, re.I):
             continue
         bare = CALLED_NEW.sub(" ", part)
         words = _stems(bare) - _stems("the page pages says say state is are has have a an it its this that you your of to for on in with and or be by as at under")
-        if _bears_it(bare, "", before) if re.search(r"\d|\bunlimited\b", bare, re.I) else len(words) > 1 and any(words <= there for there in every):
+        whole = f"{ahead.rstrip(' .;')}. {bare}" if ahead else bare  # "The maximum duration is 150s on Free; Pro now allows 400s": only the first one says what the 400s are
+        if any(_bears_it(x, "", before) for x in dict.fromkeys((bare, whole))) if re.search(r"\d|\bunlimited\b", bare, re.I) else len(words) > 1 and any(words <= there for there in every):
             return part.strip(" .;")
     return ""
 
@@ -688,9 +692,20 @@ def stands(old: str, now: list[str], new: str, question: str, names) -> bool:
     return has_amount(old, names) and bears(old, now, question, names) and not clash(old, [new], question, names)
 
 
+def in_doubt(old: str, now: list[str], question: str, names) -> bool:
+    """A text without any figure, and no line of today against it. "You can make your own backups with pg_dump" is not out of date because the page speaks of other backups now, so the letter must not say so."""
+    return not numbers(old) and not dates(old) and not re.search(r"\bunlimited\b", old, re.I) and not clash(old, now, question, names) and not against(old, now, question, names)
+
+
 async def _still(question: str, part: str, how_many: int, before: list[dict], after: Pages) -> tuple[list[dict], Marks | None]:
     """The lines of the new page that say all of this part in other words, or nothing. An amount that holds for fewer plans now is not the same,
     and a second look at the finished pair may object, as it may to a new answer. how_many: the facts in it, or 0 if it was read as a whole."""
+    lines, marks, _ = await _look_again(question, part, how_many, before, after)
+    return (lines, marks) if lines else ([], None)
+
+
+async def _look_again(question: str, part: str, how_many: int, before: list[dict], after: Pages) -> tuple[list[dict], Marks | None, list[dict]]:
+    """The same, with what the second look objected to, and the facts that the reading found on the new page."""
     from .tie import FINE, NoReply, parts, tie  # it needs this file
 
     try:
@@ -700,24 +715,32 @@ async def _still(question: str, part: str, how_many: int, before: list[dict], af
             verdict, on, _ = await tie(question, part, after)
             found = [{"standing": verdict, "lines": on}]
     except NoReply:
-        return [], None
+        return [], None, []
     lines, every = list({x["text"]: x for p in found for x in p["lines"]}.values()), after.statements()
     plain = lambda some: [str(Statement(x["page"], x["under"], x["text"])) for x in some]  # noqa: E731
     if len(found) < how_many or any(p["standing"] != FINE for p in found) or not bears(part, plain(lines), question, after.names) or narrower(part, plain(before), plain(lines), question, after.names):
-        return [], None
+        return [], None, found
     named = [i for i, s in enumerate(every) if any(s.text == x["text"] and s.under == x["under"] for x in lines)][:8]
     if two_figures(question, part, named, after):
-        return [], None
+        return [], None, found
     marks = await mark(f"Earlier they were told: {part}\nIs that still what the pages say, all of it and for everybody it speaks of?", part, after, named)
-    return (lines, marks) if marks and marks.supported and not marks.problem and not marks.contradiction else ([], None)
+    return (lines if marks and marks.supported and not marks.problem and not marks.contradiction else []), marks, found
 
 
-async def _still_by_part(question: str, lost: list[dict], after: Pages) -> tuple[list[dict], Marks | None, list[dict]]:
-    """Each part of an old answer that lost its lines, looked at alone. First the lines that say all of them, if every one still holds. Else the parts that do, with the lines they stand on now."""
-    each = await asyncio.gather(*(_still(question, p["said"], 1, p["lines"], after) for p in lost))
-    if all(lines for lines, _ in each):
-        return list({x["text"]: x for lines, _ in each for x in lines}.values()), each[0][1], []
-    return [], None, [p | {"lines": lines} for p, (lines, _) in zip(lost, each, strict=True) if lines]
+async def _still_by_part(question: str, lost: list[dict], after: Pages, together: list[dict], objected: bool) -> tuple[list[dict], Marks | None, list[dict]]:
+    """Each part of an old answer that lost its lines, looked at alone. First the lines that say all of them, if every one still holds. Else the parts that do, with the lines they stand on now.
+    together: the facts found in all of them at once. A part that did not stand there is not asked about again: alone it has lost the words around it, and "400 seconds on Pro" is soon found for another thing.
+    objected: the second model objected to them together. If it says yes to each one alone, nobody knows which one it meant, so none is kept."""
+    from .tie import FINE
+
+    stood, fell = ([_flat(p["said"]) for p in together if (p["standing"] == FINE) is fine] for fine in (True, False))
+    among = lambda part, some: any(x in _flat(part["said"]) or _flat(part["said"]) in x for x in some)  # noqa: E731
+    asked = [p for p in lost if among(p, stood) and not among(p, fell)]
+    each = await asyncio.gather(*(_still(question, p["said"], 1, p["lines"], after) for p in asked))
+    again = [p | {"lines": lines} for p, (lines, _) in zip(asked, each, strict=True) if lines]
+    if len(again) < len(lost):
+        return [], None, again
+    return ([], None, []) if objected else (list({x["text"]: x for p in again for x in p["lines"]}.values()), each[0][1], [])
 
 
 def with_copies(pages: Pages, published: str) -> str:
@@ -737,11 +760,12 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
     if reason := not_english(answer["question"], old):
         return {"method": "agent", "status": "needs a person", "code": "", "message": "", "reason": reason, "steps": [], "proof": {"seconds": 0, "tokens": 0, "was": check["lines"], "marks": None, "why": "language"}}
     lost, again = [p for p in check.get("parts") or [] if was_wrong or any(x in p["lines"] for x in gone)], []
-    same, marks = await _still(answer["question"], "\n".join(p["said"] for p in lost) or old, len(lost), gone, after) if gone and not was_wrong and not note else ([], None)
+    same, marks, found = await _look_again(answer["question"], "\n".join(p["said"] for p in lost) or old, len(lost), gone, after) if gone and not was_wrong and not note else ([], None, [])
     if not same and len(lost) > 1 and gone and not was_wrong and not note:  # a part that is out of date does not take the others with it
-        same, marks, again = await _still_by_part(answer["question"], lost, after)
+        same, marks, again = await _still_by_part(answer["question"], lost, after, found, bool(marks))
+        settled = [x for p in lost if p["said"] in [x["said"] for x in again] for x in p["lines"]]
         lost = [p for p in lost if p["said"] not in [x["said"] for x in again]]
-        gone = [x for x in gone if same or any(x in p["lines"] for p in lost)]
+        gone = [x for x in gone if x not in settled or any(x in p["lines"] for p in lost)]
     owed = bool(check.get("owed") and last_told)  # the letter they hold took the answer back and had no better one
     then = day_they_stood(gone, after, answer.get("release"), before and before.version)
     if before and answer.get("release") and before.missing(gone) and not (kept := replace(after, version=answer["release"])).missing(gone):
@@ -752,7 +776,7 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
     others = [*(p for p in check.get("parts") or [] if p not in lost and p["said"] not in [x["said"] for x in again]), *again]  # they still hold, and somebody has to go on watching them
     keep = lambda said, lines, changed=True: {"parts": [*others, *([{"said": said, "standing": "fine", "lines": lines, "corrected": changed}] if lines else [])], "watched": list({x["text"]: x for x in [*(x for p in others for x in p["lines"]), *lines]}.values())} if others else {}  # noqa: E731
     unread = "" if not part or " ".join(part.split()) == " ".join(old.split()) else part  # what the message may not claim to have checked
-    part = "" if len(part) > 0.7 * len(old) and all(_flat(p["said"]) in _flat(old) for p in lost) else part  # then it is the answer
+    part = "" if not others and len(part) > 0.7 * len(old) and all(_flat(p["said"]) in _flat(old) for p in lost) else part  # then it is the answer. Not if another part still holds: that one would be taken back with it
     if same:  # the page was only written anew
         return {"method": "agent", "status": "repaired", "code": quoted(same), "message": told(old, same, published, unread, AMOUNTS, after, answer["question"]), "reason": "", "steps": [{"step": "proof", "about": f"the page still says it, in {len(same)} other line{'s' if len(same) > 1 else ''}", "ok": True, "at": 0}],
                 "proof": {"seconds": 0, "tokens": 0, "was": check["lines"], "marks": marks.model_dump(), "kind": "pages", "release": after.version, "lines": [*(x for x in check["lines"] if x not in gone), *same], "still_true": True, "changed": "", "unchecked": check.get("unchecked") or []} | keep(part or old, same, False) | ({"part": part} if part else {})}  # fmt: skip
@@ -791,6 +815,7 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
         row["proof"]["jump"] = leap  # the page may have a slip in it. The person at the desk is shown both figures
     row["proof"]["weighs"] = weighs(received or old, plain(gone), said.result.answer, now, [str(s) for s in every], answer["question"], after.names, [str(s) for s in before.statements()] if before else ())
     figures_stand = bool(gone) and not was_wrong and stands(old, now, said.result.answer, answer["question"], after.names) and not narrower(old, plain(gone), now, answer["question"], after.names)  # "$25 (was $20)" still holds the 20
+    figures_stand = figures_stand or bool(gone) and not was_wrong and in_doubt(old, now, answer["question"], after.names)
     letter = lambda: corrected(said, gone, on, published, was_wrong, bool(check.get("before_the_pages")), earlier, "" if received else part, figures_stand, received or old, after, answer["question"])  # noqa: E731
     if not said.result.still_true and not was_wrong and not owed:
         same = STILL_RIGHT if received and stands(received, now, said.result.answer, answer["question"], after.names) else ""  # corrected twice, and back where it was

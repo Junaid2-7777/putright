@@ -1073,3 +1073,45 @@ def test_a_plan_is_the_same_with_and_without_the_word_plan(said, holds):
 def test_a_limit_across_all_of_them_is_no_limit_for_each(line, holds):
     """Two projects per organization would be six for somebody with three of them."""
     assert facts.bears("The Free plan allows 2 projects per organization.", [line], "", HOST) is holds
+
+
+@pytest.mark.parametrize(("said", "lines", "holds"), [
+    ("The Free plan allows 2 projects per organization.", ["Free Plan: 2 projects per organization.", "Usage is summed up across all organizations."], True),
+    ("You get 2 projects per organization.", ["Limits: You can have 2 projects per organization. Bills are sent across all organizations at once."], True),
+    ("The quota is 500 MB per organization.", ["The quota is 500 MB, summed up across all projects in an organization."], True),
+    ("The quota is 500 MB per organization.", ["The quota of 500 MB is shared across your organization."], True),
+    ("You have 100 GB of traffic per project.", ["Each project has 100 GB of traffic, counted across all regions of the project."], True),
+    ("The Free plan allows 2 projects per organization.", ["Free Plan: You get two free projects across your organizations."], False),
+    ("Every organization on Free gets 2 projects.", ["Free Plan: You get two free projects across all organizations."], False)])  # fmt: skip
+def test_only_what_is_counted_across_all_of_them_speaks_against_a_limit_for_each(said, lines, holds):
+    """The words "across all" stand in many lines that say the very same, or that speak of something else."""
+    assert facts.bears(said, lines, "", HOST) is holds
+
+
+def test_a_plan_with_the_word_plan_is_among_all_plans():
+    """"All plans" named the plan Pro, and the gate then refused a true answer that began with "Pro Plan"."""
+    for said in ("Pro Plan includes 10 GB of storage.", "Free Plan users get 10 GB of storage."):
+        assert not facts.loose(said, ["All plans include 10 GB of storage."], "", HOST), said
+    whole = Names(brand=("Acme",), plans=("Acme Pro Plan", "Pro Plan", "Pro", "Free"), paid=("Acme Pro Plan", "Pro Plan", "Pro"), free="Free")
+    assert facts.bears("Pro has 400s.", ["Limits: Acme Pro Plan: 400s"], "", whole) and facts.bears("Acme Pro Plan has 400s.", ["Limits: Pro: 400s"], "", whole)
+    assert not facts.bears("Free has 400s.", ["Limits: Acme Pro Plan: 400s, Free: 100s"], "", whole)
+
+
+def test_a_figure_for_a_plan_and_above_is_no_news_if_the_page_had_it(tmp_path):
+    """The sentence was cut at the word "and", and "above now allow 400s" was on no page. So a letter called an old figure new."""
+    (tmp_path / "2025-01-01").mkdir()
+    (tmp_path / "2025-01-01" / "limits.md").write_text("# Limits\n\nMaximum duration of a build on the Free Plan: 150s.\n\nMaximum duration of a build on paid plans: 400s.\n", encoding="utf-8")
+    before = Pages("Host", tmp_path, "2025-01-01", names=HOST)
+    assert facts.called_new("Pro Plan and above now allow a maximum duration of 400s.", before) and facts.no_news("Pro Plan and above allow a maximum duration of 400s.", before)
+    assert facts.called_new("On the Free Plan the maximum duration of a build is still 150s; Pro Plan and above now allow 400s.", before)  # the first half says what the 400s are
+    for news in ("Pro Plan and above now allow a maximum duration of 600s.", "On the Free Plan the maximum duration of a build is still 150s; Pro Plan and above now allow 600s."):
+        assert not facts.called_new(news, before), news
+
+
+@pytest.mark.parametrize(("old", "now", "doubt"), [
+    ("You can do your own back ups with pg_dump", "Backups: Database backups are not available for download for Free Plan projects.", True),
+    ("you can raise it in the dashboard", "Limits: You can configure the limits of your project in the dashboard.", True),
+    ("You get a full refund.", "Billing: Payments are not refundable.", False), ("Pro has unlimited builds.", "Pro: 200 builds per hour.", False),
+    ("The Free plan allows 2 projects.", "Free: 3 projects.", False), ("The new prices apply from March 1.", "The new prices apply from April 1.", False)])  # fmt: skip
+def test_a_text_without_a_figure_is_out_of_date_only_if_a_line_speaks_against_it(old, now, doubt):
+    assert facts.in_doubt(old, [now], "", HOST) is doubt
