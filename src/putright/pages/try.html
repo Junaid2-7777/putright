@@ -96,7 +96,7 @@
 
   <section class="more" id="blind">
     <h2>What this check cannot see.</h2>
-    <p>Plain code knows numbers, plans and words. It does not know what a sentence means, so a false one without a number can get past it. That is why it is only the first of four. After it come a second model from another maker, the groundedness check of Future AGI, and a person. Each of them can stop an answer, and none can wave one through.</p>
+    <p>Plain code knows numbers, plans and words. It does not know what a sentence means. A false one without a number can get past it, and so can a made-up condition beside a true number. That is why it is only the first of four. After it come a second model from another maker and the groundedness check of Future AGI, and an answer that corrects an old one waits for a person as well. Each of them can stop an answer, and none can wave one through.</p>
     <div class="galley">
       <div>
         <p class="asked" id="blind-question"></p>
@@ -121,7 +121,7 @@
 <!--foot-->
 <script src="/pages/common.js"></script>
 <script>
-const LOADS_FOR = 90_000, CHECKS_FOR = 5_000  // ms. The second one is about a hundred times what a check needs
+const SILENT_FOR = 45_000, CHECKS_FOR = 5_000  // ms. How long nothing more of Python may come: a slow line is no fault. And how long a check may take, about thirty times what it needs
 let worker, asked = 0, about
 const waiting = new Map(), quoted = text => `“${curly(text)}”`
 
@@ -130,9 +130,11 @@ function start() {
   if (worker) return worker.ready
   const w = worker = new Worker('/pages/try-worker.js', {type: 'module'})
   w.ready = new Promise((good, bad) => {
-    const late = setTimeout(() => bad(new Error('Python did not arrive within 90 seconds, so this was stopped. Your connection may be slow. Press the button to try again.')), LOADS_FOR)
+    const wait = () => setTimeout(() => bad(new Error('Nothing more of Python came for 45 seconds, so this was stopped. Press the button to try again.')), SILENT_FOR)
+    let late = wait()
     w.onmessage = ({data}) => {
-      if (data.ready) { clearTimeout(late); good() }
+      if (data.came) { clearTimeout(late); late = wait(); arrived(data.came) }
+      else if (data.ready) { clearTimeout(late); good() }
       else if (data.id) { waiting.get(data.id)?.(data); waiting.delete(data.id) }
       else { console.warn(data.failed); clearTimeout(late); bad(new Error(CANNOT)) }
     }
@@ -141,8 +143,12 @@ function start() {
   w.ready.catch(() => end(w))
   return w.ready
 }
-const CANNOT = 'The check could not start in this browser. A newer browser may do it.'
-function end(w) { w.terminate(); if (worker === w) worker = null }
+/* In steps of ten, because a screen reader says each one */
+let share = 0
+function arrived(bytes) { if (!about) return; share = Math.min(90, Math.floor(bytes / about.python * 10) * 10); if (busy && !$('wait').dataset.checks) $('wait').textContent = loading() }
+const loading = () => `Loading Python into your browser, about 6 MB${share ? `: ${share} percent` : ''}. The next checks are quick.`
+const CANNOT = 'The check could not start. Either a file did not arrive, or this browser is too old for it. Press the button to try again.'
+function end(w) { w.terminate(); if (worker === w) { worker = null; share = 0 } }
 
 async function check(which, answer) {
   await start()
@@ -182,12 +188,13 @@ function show(said) {
   head.id = 'verdict'
   box.replaceChildren(head, markedUp(said.answer, said.wrong))
   if (said.why.length) { const list = el('ul'); said.why.forEach(why => list.append(el('li', '', curly(why)))); box.append(list) }
-  if (lines.length) { const p = el('p', '', said.passes ? 'It stands on this line: ' : 'The line that decides: '); p.append(el('b', '', lines.join(' '))); box.append(p) }
-  else if (!said.passes) box.append(el('p', '', 'None of these lines says that, and a bot may not add it.'))
+  if (lines.length) { const p = el('p', '', !said.passes ? 'The line that decides: ' : known ? 'It stands on this line: ' : 'The line it was held against: '); p.append(el('b', '', lines.join(' '))); box.append(p) }
+  else if (said.absent) box.append(el('p', '', 'None of these lines says that, and a bot may not add it.'))
   if (known?.note) box.append(el('p', '', known.note))
   if (said.passes && !known) box.append(el('p', '', said.compared
-    ? 'That does not make it true. Plain code found nothing against it, and the next three checks read it now. If your answer is wrong, you have fooled the first one.'
-    : 'It holds no number, no period and no day, so plain code had nothing to hold against the page. The next three checks have to read it. If your answer is wrong, you have fooled the first one.'))
+    ? 'That does not make it true. Plain code found nothing against it, and in a real run a second model and Future AGI would read it next. If your answer is wrong, you have fooled the first one.'
+    : 'It holds no number, no period and no day, so plain code had nothing to hold against the page. In a real run a second model and Future AGI would read it next. If your answer is wrong, you have fooled the first one.'))
+  if (!said.passes && !known) box.append(el('p', 'note', 'True all the same? This check knows words and not what they mean, so it stops some true answers too. The agent then has to write it again, closer to the page, and no customer sees the first try.'))
   const next = el('div', 'act'), button = (text, then) => { const b = el('button', 'plain', text); b.type = 'button'; b.onclick = then; next.append(b) }
   if (!said.passes) button('Now a true one', () => { choose(about.answers.find(a => a.true)); run() })
   else button('Write a wrong one yourself', () => { choose(null); $('answer').focus() })
@@ -205,8 +212,8 @@ async function run() {
   const answer = $('answer').value.trim()
   if (busy) return
   if (!answer) { $('wait').textContent = 'Write an answer first, or choose one.'; $('answer').focus(); return }
-  busy = true; $('check').disabled = true; $('wait').textContent = 'Loading Python into your browser, about 6 MB. The next checks are quick.'
-  start().then(() => { if (busy) $('wait').textContent = 'Checking.' }, () => {})
+  busy = true; $('check').disabled = true; $('wait').textContent = loading(); delete $('wait').dataset.checks
+  start().then(() => { if (busy) { $('wait').dataset.checks = 1; $('wait').textContent = 'Checking.' } }, () => {})
   try { show(await check('typed', answer)); $('wait').textContent = ''; $('result').scrollIntoView({block: 'nearest', behavior: 'smooth'}); $('result').focus({preventScroll: true}) }
   catch (error) { $('result').hidden = true; point($('page'), []); $('wait').textContent = error.message }
   finally { busy = false; $('check').disabled = false }
@@ -231,8 +238,8 @@ function blind() {
 }
 
 $('form').addEventListener('submit', event => { event.preventDefault(); run() })
-$('answer').addEventListener('input', mark)
-$('answer').addEventListener('keydown', event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); run() } })
+$('answer').addEventListener('input', () => { mark(); if (!busy) $('wait').textContent = $('answer').value.length >= $('answer').maxLength ? `These are ${about.longest} letters, and more do not fit.` : '' })
+$('answer').addEventListener('keydown', event => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); run() } })
 /* Whoever comes near the button gets Python a moment earlier, unless their browser asks to save data */
 for (const what of ['pointerenter', 'focusin']) $('form').addEventListener(what, () => { if (!navigator.connection?.saveData) start().catch(() => {}) }, {once: true})
 /* Not through get(): in a recorded run that one answers from the recording, and this is a file like a picture */

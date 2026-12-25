@@ -3,10 +3,21 @@
 import {loadPyodide} from './python/pyodide.mjs'
 
 const here = name => new URL(name, import.meta.url)
-async function file(name) {
-  const reply = await fetch(here('checks/' + name))
-  if (!reply.ok) throw new Error(`${name}: ${reply.status}`)
-  return reply
+const file = name => fetch(here('checks/' + name))
+/* The page is told how much of Python is here, so that it can say so. It hears at once of a file that does not come: Pyodide would wait for it for ever */
+const load = self.fetch, lost = error => { postMessage({failed: String(error)}); return error }
+let came = 0
+self.fetch = async (...asked) => {
+  const reply = await load(...asked).catch(error => { throw lost(error) })
+  if (!reply.ok) throw lost(new Error(`${reply.url}: ${reply.status}`))
+  const from = reply.body.getReader()
+  return new Response(new ReadableStream({
+    async pull(on) {
+      const {done, value} = await from.read().catch(error => { throw lost(error) })
+      if (done) return on.close()
+      postMessage({came: came += value.byteLength}); on.enqueue(value)
+    }
+  }), {headers: reply.headers})
 }
 async function start() {
   new WebAssembly.Module(Uint8Array.of(0, 97, 115, 109, 1, 0, 0, 0))  // an empty program. Where a browser forbids it this fails at once, and Pyodide would wait for ever
