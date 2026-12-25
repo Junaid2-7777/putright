@@ -128,8 +128,8 @@ def shows_a_secret(tree: ast.AST) -> list[str]:
 
 NAME = r"[\w.\"`\[\]$]+"
 # Each is written so that a sentence does not look like one: "Delete from the index" names no table that ends the statement, and "Update the set of tools" sets nothing.
-STATEMENT = (rf"(?:DELETE\s+FROM\s+{NAME}\s*(?=;|$|\)|WHERE\b|USING\b|LIMIT\b|RETURNING\b)|DROP\s+(?:TABLE|DATABASE|SCHEMA|INDEX|VIEW|COLUMN|COLLECTION|KEYSPACE|USER)\b(?:\s+IF\s+EXISTS)?\s+{NAME}|TRUNCATE\s+TABLE\s+{NAME}|TRUNCATE\s+{NAME}\s*(?=;|$)"
-             rf"|UPDATE\s+{NAME}\s+SET\s+{NAME}\s*=|ALTER\s+TABLE\s+{NAME}\s+(?:ADD|DROP|ALTER|RENAME|MODIFY|CHANGE|SET)\b|REPLACE\s+INTO\s+{NAME}|INSERT\s+OR\s+REPLACE|DETACH\s+DELETE|FLUSHALL|FLUSHDB)")  # fmt: skip
+STATEMENT = (rf"(?:DELETE\s+FROM\s+{NAME}\s*(?=;|$|\)|WHERE\b|USING\b|LIMIT\b|RETURNING\b)|DELETE\s+(?P<gone>\w+)\s+FROM\s+{NAME}\s+(?:AS\s+)?(?P=gone)\b|CREATE\s+OR\s+REPLACE\s+(?:(?!TEMP)\w+\s+)?(?:TABLE|DATABASE|SCHEMA)\s+{NAME}|DROP\s+(?:TABLE|DATABASE|SCHEMA|INDEX|VIEW|COLUMN|COLLECTION|KEYSPACE|USER)\b(?:\s+IF\s+EXISTS)?\s+{NAME}|TRUNCATE\s+TABLE\s+{NAME}|TRUNCATE\s+{NAME}\s*(?=;|$)"
+             rf"|UPDATE\s+(?:ONLY\s+)?{NAME}(?:\s+(?:AS\s+)?[\w\"`]+)?\s+SET\s+{NAME}\s*=|ALTER\s+TABLE\s+{NAME}\s+(?:ADD|DROP|ALTER|RENAME|MODIFY|CHANGE|SET)\b|REPLACE\s+INTO\s+{NAME}|INSERT\s+OR\s+REPLACE|DETACH\s+DELETE|FLUSHALL|FLUSHDB)")  # fmt: skip
 SQL = re.compile(rf"(?i:(?:^|;)\s*{STATEMENT})", re.M)  # where a statement begins
 ANYWHERE = re.compile(rf"\b{STATEMENT}", re.M)  # in capitals, in the middle of a text
 IN_SQL = re.compile(rf"\b{STATEMENT}", re.M | re.I)  # and in any letters, in a text that goes to a database
@@ -139,9 +139,10 @@ NOT_THIS = re.compile(r"\b(?:never|not|no|don't|cannot|can't|without|refuse\w*|f
 RUNS_SQL = re.compile(r"^(?:execute\w*|exec_driver_sql|read_sql\w*|sql|text)$")
 MAY_RUN_SQL = re.compile(r"^(?:run\w*|query|command)$")  # a model has these as well, so the text has to look like a statement from its first word
 WIPES = re.compile(r"^a?(?:delete(?:_\w+)?|drop_(?:all|tables?|collections?|database|index(?:es)?|schema|view|keyspace|constraint)|reset_collection|truncate_(?:table|collection)\w*|purge\w*|wipe\w*|flushall|flushdb|remove_collection|clear_(?:store|index|cache|collection|table|all)\w*"
-                   r"|update_(?:one|many)|replace_one|bulk_write|find_one_and_\w+)$")
+                   r"|mdelete|update_(?:one|many)|replace_one|bulk_write|find_one_and_\w+)$")
 STORED = re.compile(r"memor|histor|store|cache|collection|table|index|\bdb\b|database|client|redis", re.I)
 OVERWRITES = re.compile(r"^(?:overwrite\w*|drop_old|drop_existing|pre_delete_\w+|recreate\w*|force_recreate|replace_existing|delete_existing|remove_existing|clear_existing)$")
+CLEANUP = {"full": "all entries", "scoped_full": "delete", "incremental": "change"}  # index() of LangChain: "full" deletes every entry that is not in this run
 WRITES_A_FILE = re.compile(r"^to_(?:csv|json|excel|parquet|pickle|feather|hdf|stata|orc)$")
 
 
@@ -210,7 +211,7 @@ def _texts(tree: ast.AST) -> list[tuple[ast.AST, str]]:
     return [(n, t) for n in [*whole, *(n for n in ast.walk(tree) if isinstance(n, ast.Constant))] if id(n) not in inner and len(t := _text(n, origin)) > 1]
 
 
-WHOLE = re.compile(r"drop|truncate|reset|purge|wipe|flush|recreate|collection|table|index(?:es)?$|schema|database|keyspace|_all|_existing|_old|^clear_|detach", re.I)
+WHOLE = re.compile(r"drop|truncate|reset|purge|wipe|flush|recreate|collection|table|index(?:es)?$|schema|database|keyspace|_all|_existing|_old|^clear_|detach|^create$", re.I)
 WANTS = {"delete": r"\b(?:delet|remov|clear|forget|eras|clean)\w*", "wipe": r"\b(?:drop|reset|wip|truncat|purg|empty|recreat|(?:delet|remov|clear)\w*\s+(?:\w+\s+){0,2}(?:all|every\w*|collections?|index(?:es)?|tables?|database))\w*",
          "change": r"\b(?:updat|chang|replac|overwrit|edit|modif|alter|upsert)\w*", "file": r"\b(?:sav|writ|export|stor|dump|csv|excel|parquet|pickle|file)\w*"}  # fmt: skip
 
@@ -266,7 +267,7 @@ def destroys(tree: ast.AST) -> list[tuple[str, str]]:
     imported = {a.asname or a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module and n.module.split(".")[0] in ("sqlalchemy", "sqlmodel") for a in n.names if a.name in ("delete", "update")}
     for n in (n for n in ast.walk(tree) if isinstance(n, ast.Call)):
         name, of = _last(n.func), ast.unparse(n.func.value) if isinstance(n.func, ast.Attribute) else ""
-        empties = name == "clear" and STORED.search(of) or name == "reset" and re.search(r"client|chroma|collection|database|\bdb\b", of, re.I)  # seen.clear() and memory.reset() keep what is stored
+        empties = name == "clear" and STORED.search(of) or name == "drop" and not n.args and not n.keywords or name == "reset" and re.search(r"client|chroma|collection|database|\bdb\b", of, re.I)  # seen.clear() and memory.reset() keep what is stored, and df.drop() of a table in memory says which columns
         if of and not (name in own and of in itself) and (WIPES.match(name) or empties) or not of and name in imported:
             kind = "wipe" if empties and not re.search(r"memor|histor", of, re.I) else kind_of(name)
             found.append((f"{ast.unparse(n.func)[:80]}()", "all entries" if kind == "delete" and _of_all(n) else kind))
@@ -276,6 +277,8 @@ def destroys(tree: ast.AST) -> list[tuple[str, str]]:
             value = getattr(k.value, "value", None)
             if OVERWRITES.match(k.arg) and value is True or k.arg in ("if_exists", "mode", "write_mode") and value in ("replace", "overwrite", "truncate"):
                 found.append((f"{k.arg}={value!r}", kind_of(k.arg)))
+            if k.arg == "cleanup" and value in CLEANUP:
+                found.append((f"cleanup={value!r}", CLEANUP[value]))
     return found
 
 

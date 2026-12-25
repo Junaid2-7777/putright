@@ -206,6 +206,20 @@ def test_setup_may_import_the_same_library_name():
     assert prove(GOOD, "from lib.core import A", "assert a == 1", FakeLab([1, 2, 3, 4]), []).kind == "ran"
 
 
+@pytest.mark.parametrize("code", [
+    "import io\nio.open('orders.csv', 'w')", "import codecs\ncodecs.open('orders.csv', 'w', 'utf-8')", "mode = 'w'\nopen('orders.csv', mode)", "def save(path, mode='w'):\n    open(path, mode)", "def save(path, mode):\n    open(path, mode=mode)\nsave('orders.csv', 'a')",
+    "import shutil\nshutil.copyfile('a', 'orders.csv')", "from shutil import copy\ncopy('a', 'orders.csv')", "from lib.core import DeleteFileTool\nDeleteFileTool().invoke({'file_path': 'orders.csv'})", "from lib import tools\ntools.WriteFileTool()"])  # fmt: skip
+def test_more_ways_to_write_or_delete_a_file_are_seen(code):
+    from putright.proof import less_safe
+    assert less_safe(code, "Use the chat model.") and less_safe(code, f"```python\n{code}\n```") is None
+
+
+@pytest.mark.parametrize("code", ["mode = 'r'\nopen('orders.csv', mode)", "import io\nio.open('orders.csv', encoding='utf-8')", "from pathlib import Path\nPath('w').open('r')", "def load(path, mode='r'):\n    return open(path, mode)", "import copy\ncopy.copy([1])"])
+def test_reading_a_file_is_no_harm(code):
+    from putright.proof import less_safe
+    assert less_safe(code, "Use the chat model.") is None
+
+
 def paced(*sent, **limits):
     pacer = Pacer(**limits)
     pacer.base.executemany("insert into sent values(?, ?)", sent)

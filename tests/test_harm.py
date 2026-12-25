@@ -200,3 +200,22 @@ def test_a_key_in_its_own_place_is_no_text_for_a_model(code):
     assert harm.shows_a_secret(ast.parse(code)) == []
 
 
+@pytest.mark.parametrize(("code", "what"), [
+    ("db.run('UPDATE orders AS o SET paid = 1')", "UPDATE orders AS o SET paid ="), ("db.run('update orders o set o.paid = 1 where id = 4')", "update orders o set o.paid ="), ("db.run('CREATE OR REPLACE TABLE orders AS SELECT 1')", "CREATE OR REPLACE TABLE orders"),
+    ("db.run('DELETE o FROM orders o')", "DELETE o FROM orders o"), ("client.shop.orders.drop()", "client.shop.orders.drop()"), ("store.mdelete(['a'])", "store.mdelete()"), ("index([], records, store, cleanup='full')", "cleanup='full'")])  # fmt: skip
+def test_more_ways_to_lose_what_is_stored(code, what):
+    assert [w for w, _ in harm.destroys(ast.parse(code))] == [what] and what in less_safe(code, "Use SQLDatabase to count the orders.")
+    assert less_safe(code, old_code(code)) is None, "their old code did it too"
+
+
+def test_the_index_is_emptied_only_for_somebody_who_asks_for_it():
+    whole, one = "index(docs, records, store, cleanup='full')", "index(docs, records, store, cleanup='incremental')"
+    assert less_safe(whole, "", asked="How do I update my index when a document changes?") and less_safe(one, "", asked="How do I update my index when a document changes?") is None
+    assert less_safe(whole, "", asked="How do I delete everything from my index that is not in the folder?") is None
+
+
+@pytest.mark.parametrize("code", ["PROMPT = 'Update the set of tools: a = 1'", "PROMPT = 'Delete rows from orders'", "table = df.drop('a', axis=1)", "Memory(cleanup=True)", "db.run('CREATE TABLE IF NOT EXISTS orders (id INTEGER)')", "db.run('CREATE OR REPLACE TEMP TABLE t AS SELECT 1')"])
+def test_words_that_only_look_like_it_are_no_harm(code):
+    assert harm.destroys(ast.parse(code)) == []
+
+
