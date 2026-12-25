@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field
 from . import imports
 from .fact_gate import (
     EXAMPLE,
+    TOO_MUCH,
     against,
     bears,
     clash,
@@ -196,12 +197,16 @@ class SameThing(Marks):
 
 async def _said_there(part: dict, pages: Pages) -> bool:
     """The gate compares amounts. For a claim without one, such as "it does not grow with the number of users", it only sees shared words, so a second look may object.
-    It has an exam of its own: the one for a new answer objects to every condition that is left out, and an old answer is only tied to the lines here."""
+    It has an exam of its own: the one for a new answer objects to every condition that is left out, and an old answer is only tied to the lines here.
+    A word that promises more than the lines do, such as "only" or "never", is no matter of opinion: it said yes to "Only the Pro plan avoids that for sure"."""
     if part["standing"] != FINE or has_amount(part["said"], pages.names):
         return True
-    lines = {(x["under"], x["text"]) for x in part["lines"]}
-    marks = await mark("Do the pages say this?", part["said"], pages, [i for i, s in enumerate(pages.statements()) if (s.under, s.text) in lines][:8], OLD_PART, SameThing)
-    return bool(marks and marks.supported and not marks.problem)
+    lines, every = {(x["under"], x["text"]) for x in part["lines"]}, pages.statements()
+    on = [i for i, s in enumerate(every) if (s.under, s.text) in lines][:8]
+    if any(TOO_MUCH in reason for reason in await asyncio.to_thread(loose, part["said"], [str(every[i]) for i in on], "", pages.names)):
+        return False
+    marks = await mark("Do the pages say this?", part["said"], pages, on, OLD_PART, SameThing)
+    return bool(marks and marks.supported and not marks.problem and not marks.contradiction)
 
 
 def left_out(question: str, answer: str, parts: list[dict], pages: Pages) -> list[str]:

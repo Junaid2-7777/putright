@@ -771,6 +771,7 @@ def _denied(text: str) -> set[str]:
 # "Refunds are not possible" denies refunds, and a line that calls something else impossible says nothing about them.
 POSSIBLE = stems("possible impossible available unavailable offered provided permitted allowed given granted supported included after before within")
 ALONE = "denies something that no statement denies"
+TOO_MUCH = "does not follow from the statements"  # a word such as "only", "never" or "refund"
 
 
 def denies_alone(answer: str, statements: list[list[Cell]], question: str = "") -> list[str]:
@@ -914,7 +915,7 @@ def unsaid(answer: str, given: str, statements: list[list[Cell]], question: str)
             if m := next((m for m in pattern.finditer(clause) if not any(start <= m.start() < end for start, end, _ in who(clause))), None):  # the Free plan need not be free of charge
                 found = [c for row in statements for c in row if re.search(needs or re.escape(m[0]), c.text, re.I) or NOT_PAID.search(clause) and MONEY_TALK.search(m[0]) and re.search(r"\bfree\b", c.text, re.I)]
                 if not found or any(named) and not any(c.about & kinds or not c.about and "retired" not in needs for c in found for kinds in named):
-                    out.append(f'"{m[0]}" does not follow from the statements')
+                    out.append(f'"{m[0]}" {TOO_MUCH}')
         for turn in (BEGINS, ENDS):
             if turn.search(clause) and dates(clause) and not any(turn.search(c.text) and dated(clause, c.text) for row in statements for c in row):
                 out.append(f'no statement says that something starts or ends on the day in "{clause.strip()}"')
@@ -969,9 +970,9 @@ def _loose(answer: str, lines: list[str], question: str) -> list[str]:
     if extra := [" ".join(sorted(x)) for x in shares(answer) if not any(x & y for y in shares(given))]:
         out.append(f'no statement counts per "{", ".join(extra)}"')
     if re.search(r"\bnever\b", said, re.I) and not re.search(r"\b(?:never|not?|unlimited)\b", given, re.I):
-        out.append('"never" does not follow from the statements')
+        out.append(f'"never" {TOO_MUCH}')
     if re.search(r"\balways\b", said, re.I) and not re.search(r"\b(?:always|every|each|all|any|never|not?|unlimited)\b", given, re.I):
-        out.append('"always" does not follow from the statements')
+        out.append(f'"always" {TOO_MUCH}')
     if m := ABOUT_THE_PAGE.search(said):  # "100 appears only in an example" was untrue: another line of the page gave it to people who are not signed in
         out.append(f'"{m[0]}" is a claim about all of the pages, and a few statements cannot bear it out. Leave it out')
     known = {w.lower().rstrip("s") for w in re.findall(r"[A-Za-z][\w-]*", ' '.join(lines))} | {"i", "a", "you", "ip", *CODES.lower().split("|")} | {w.lower().rstrip("s") for w in NAMES.get().brand}

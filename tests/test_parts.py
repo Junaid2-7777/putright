@@ -264,6 +264,22 @@ def test_an_old_part_is_not_held_to_the_rules_for_a_new_answer(monkeypatch, two,
     assert asyncio.run(tie.reading(QUESTION, "The Worker size limit is higher on Paid, so think about that.", two[0]))["standing"] == standing
 
 
+@pytest.mark.parametrize(("said", "objection", "standing"), [
+    ("The size of a Worker is higher on Workers Paid", "", tie.FINE), ("The size of a Worker is higher on Workers Paid", "Another line says that it is the same.", tie.UNSURE),
+    ("Only the Workers Paid plan has a higher size of a Worker", "", tie.UNSURE), ("The size of a Worker is never higher", "", tie.UNSURE)])  # fmt: skip
+def test_the_second_model_alone_does_not_carry_an_old_part(monkeypatch, tmp_path, said, objection, standing):
+    """It said yes to "only" where the lines name one plan of several. And what it writes down as a contradiction counts, also if it says yes beside it."""
+    (tmp_path / "2025-01-01").mkdir()
+    (tmp_path / "2025-01-01" / "limits.md").write_text("# Limits\n\nThe size of a Worker is higher if you are on Workers Paid.\n", encoding="utf-8")
+    model(monkeypatch, {"said": said, "because": [0]})
+
+    async def mark(*_):
+        return facts.Marks(supported=True, contradiction=objection, answers_it=True)
+
+    monkeypatch.setattr(tie, "mark", mark)
+    assert asyncio.run(tie.reading(QUESTION, f"{said}, so think about that.", Pages("Workers", tmp_path, "2025-01-01", names=NAMES)))["standing"] == standing
+
+
 HOURS, CACHE = "A job may run for 6 hours", "A cache may be 5 GB in size"
 
 
