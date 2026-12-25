@@ -12,10 +12,10 @@ Three words come up everywhere. The *desk* is the page where a person decides ab
 2. **Rewriting code after a class was removed.** On a library that was held back until the end, 8 of 24 repairs were fit to send. Moved imports are the strong part. A person decides about every rewritten answer. [More](benchmarks.md#7-code-rewritten-by-the-agent)
 3. **False statements without a figure.** Plain code compares amounts, plans, days and conditions. "You are entitled to a refund" gets past it beside the line "Refunds are possible within 14 days", and only the second model or Future AGI's check can stop it. Against 78 false answers, most of them of this kind and written by an AI agent that had read the rules, the gate alone stops 39. [More](benchmarks.md#1-false-answers-about-pages)
 4. **Answers that were wrong from the start.** Putright is built to find what a change has overtaken. Of 19 public answers that had been wrong on their own day it noticed 1, took 12 for right and left 6 open. [More](benchmarks.md#3-real-public-answers-the-weakest-result)
-5. **The page counts as true.** If somebody mistypes a figure on it, a new question gets that figure. For past answers the desk marks a figure that jumps. And if a page gains a line that contradicts an old answer while the old line still stands, the test takes the answer for right. We saw this on a made-up page.
+5. **The page counts as true.** If somebody mistypes a figure on it, a new question gets that figure, unless it is suddenly five times as large or as small. Then a person looks at the page first. For past answers the desk marks such a jump. And if a page gains a line that contradicts an old answer while the old line still stands, the test takes the answer for right. We saw this on a made-up page.
 6. **A refused draft comes back in other words.** The gate tells the agent why it refused, and the second model does not see the refused draft. How often a false answer gets through that way, nobody has measured.
 7. **English only.** Another language is noticed, and a person gets the answer or the question.
-8. **Not built yet.** Letters go into Zendesk through an example that was never tried on a real account. Other helpdesks get them as a file or through your own code. All operators share one key, and the name they type is noted and not checked. No greeting or signature can be set for all letters, and the 30 days that decide who is told are fixed. The page for questions is no chat: each question stands alone. For code, the libraries and their releases are typed into [`libraries.py`](../src/putright/libraries.py).
+8. **Not built yet.** Letters go into Zendesk through an example that was never tried on a real account. Other helpdesks get them as a file or through your own code. All operators share one key, and the name they type is noted and not checked. No greeting or signature can be set for all letters. The page for questions is no chat: each question stands alone. For code, the libraries and their releases are typed into [`libraries.py`](../src/putright/libraries.py).
 9. **Nobody outside the team has used it on their own support answers yet.** All judgements in the benchmarks come from AI agents.
 
 **What does an outdated answer cost?** We found no figure, and no company that had to pay because an answer had become outdated later. What is documented comes close to it. The US tax office [keeps old versions](https://www.irs.gov/newsroom/irs-updates-process-for-frequently-asked-questions-on-new-tax-legislation-and-addresses-reliance-concerns) of certain public answers, so that people can find the one they relied on. A US health insurer that wrongly tells a member that a doctor is in its network [may charge them only the in-network share](https://www.law.cornell.edu/uscode/text/42/300gg-115). And a UK bank was told to [pay 200 pounds](https://www.financial-ombudsman.org.uk/decision/DRN-5002175.pdf) for the distress after its website and an adviser had given customers a wrong mortgage figure. The adviser had used information from 2021. The ombudsman found no financial loss. We have not interviewed a buyer yet.
@@ -103,16 +103,17 @@ Code from models and from the internet runs only in a container with no network,
 
 ## When nothing can be proven
 
-- **The page has fallen silent.** The old answer is taken back, in words no model wrote. Plain code must agree that no page gives another figure for the same thing.
+- **The page has fallen silent.** The old answer is taken back, in words no model wrote. Plain code must agree that no page gives another figure for the same thing. The customer stays on a list on the desk until they have a better answer.
 - **Two pages disagree, a check still objects, or the second model gave no reply.** A person decides. Nobody is told anything until then.
 - **A new question cannot be answered.** The visitor reads why, in a fixed sentence. The question goes to the desk with what was read, and the reply reaches the visitor on the same page. A question about something else goes to nobody.
+- **A figure on the page is suddenly five times as large or as small.** A new question about it waits until a person says that the page is right.
 - **The model or the lab is down.** The answers wait, the log says so once, and "Carry on" or a restart takes them up.
 
 A customer can object to a correction. The objection lands on the desk beside the letter.
 
 ## Who is told
 
-An open conversation leads to a letter, and so does an answer of the last 30 days. If nobody knows whether the conversation is open, only the age counts. An older answer is corrected quietly, so that a connected bot stops repeating it.
+An open conversation leads to a letter, and so does an answer of the last 30 days, or of the last 180 if the change is about money or a figure went down. Both are settings. If nobody knows whether the conversation is open, only the age counts. A person at the desk can decide otherwise before the approval. An older answer is corrected quietly, so that a connected bot stops repeating it.
 
 Nobody is told either if the change does not matter to them. Code looks first: if another figure or day stands on the page, or an amount or a plan is gone, it matters. Otherwise the second model is asked, and without a reply the person is told.
 
@@ -127,7 +128,7 @@ What would have happened if each of these releases had come out with Putright in
 
 This assumes that every repair passes, so the real numbers would be lower. We think few letters are right: a thread that was closed two years ago does not need a new message. People in the public history are never contacted. `scripts/size_contacts.py` repeats the count, from the files [`replay-0.10.1.json`](../evidence/replay-0.10.1.json), [`replay-0.11.0.json`](../evidence/replay-0.11.0.json), [`ragas-0.2.0.json`](../evidence/ragas-0.2.0.json) and the others of that kind.
 
-**Putright sends nothing by itself.** A bot takes along what was approved (`GET /api/corrections`) and asks once more just before sending (`POST /api/sent`), so a letter that was overtaken in the meantime, or that somebody else has claimed, stays unsent. The desk also gives the letters as a CSV file. Downloading it claims nothing, so whoever sends from that file while a bot is connected has to call the second address too.
+**Putright sends nothing by itself.** A bot takes along what was approved (`GET /api/corrections`) and asks once more just before sending (`POST /api/sent`), so a letter that was overtaken in the meantime, or that somebody else has claimed, stays unsent. The desk also gives the letters as a CSV file. Downloading it claims nothing. Whoever has sent the letters in it says so on the desk, and then no bot gets them.
 
 ### Letters into Zendesk
 

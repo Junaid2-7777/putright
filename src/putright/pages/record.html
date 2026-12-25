@@ -103,7 +103,7 @@
       <dl class="words">
         <dt>Broke</dt><dd>A name that the answer imports was removed, or was kept only to raise an error. It does not show that the person was still using the code.</dd>
         <dt>Every import is still there</dt><dd id="still">That is all it says. Nobody ran these answers again.</dd>
-        <dt>Should be told</dt><dd>They asked in the last 30 days, or their thread is still open. For all others Putright corrects the stored answer and tells nobody. Nobody checked here whether a correction would be fit to send.</dd>
+        <dt>Should be told</dt><dd>By the 30-day rule: they asked in the last 30 days, or their thread is still open. For all others Putright corrects the stored answer and tells nobody. Nobody checked here whether a correction would be fit to send.</dd>
         <dt>Corrected</dt><dd>Any later comment names the replacement or the new release, which is generous. One person can appear under several releases.</dd>
       </dl>
     </section>
@@ -185,7 +185,7 @@ function onPages(m) {
   const broke = m.releases.filter(r => r.broke), silent = broke.find(r => !r.told && r.people > 100 && r.last_answer)
   for (const r of broke) line([`${r.library} ${r.release}`, month(r.day, true), r.broke, r.people, r.told, r.told_people], 'releases-told')
   const c = m.code, fit = c.repaired, ran = broke.find(r => r.library === c.library && r.release === c.release)
-  about('code-note', 'A reader should be told if the question was at most 30 days old on the day of the release, or the thread was still open. For all others Putright corrects the stored answer and tells nobody.',
+  about('code-note', 'This count goes by the 30-day rule: a reader should be told if the question was at most 30 days old on the day of the release, or the thread was still open. For all others Putright corrects the stored answer and tells nobody.',
     ran ? ` It also needs a correction to send. We tried that with ${c.library} ${c.release}: there was one for ${c.had_a_correction} of the ${ran.told}.` : '', silent ? ` The newest answer of the ${silent.library} bot that we have is from ${day(silent.last_answer)}, long before ${silent.release}. So that release breaks the most answers, and nobody had to be told.` : '')
   about('held-back', el('b', '', `${c.library} ${c.release} was held back until the end, and run once.`), ` It broke ${c.answers} answers. ${c.looked_up} were repaired by looking up where an import went, without a model. The agent repaired ${fit.FIT + fit.WEAK + fit.UNFIT} and gave up on ${c.gave_up}. AI readers called ${fit.FIT} of its ${fit.FIT + fit.WEAK + fit.UNFIT} messages fit, ${fit.WEAK} weak and ${fit.UNFIT} unfit. ${c.untrue} of them held an untrue sentence, and in ${c.gave_up_wrongly} of the ${c.gave_up} cases where it gave up there was an answer. So the agent is not good at code yet, and here too nothing leaves without a person.`)
   $('pages').hidden = false

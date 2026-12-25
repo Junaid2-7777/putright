@@ -43,7 +43,7 @@
         </table></div>
         <pre tabindex="0" aria-label="Command"><code>uv run putright serve --pages my-service --answers past-answers.csv --look-every 6</code></pre>
       </div>
-      <div><p><b>“person” and “open” may be missing.</b> They decide who is told: somebody whose conversation is still open, or who asked in the last 30 days. If nobody says whether a conversation is open, only the 30 days count.</p><p>With “--look-every 6” it reads your pages every six hours.</p><p>We tested the exports of Zendesk, GitHub and Slack with files built from their public descriptions, not with real ones. Zendesk leaves the tickets of its own AI agents out of its export, so such a bot needs the calls below.</p></div>
+      <div><p><b>“person” and “open” may be missing.</b> They decide who is told: somebody whose conversation is still open, or who asked in the last 30 days. If the change is about money or a lower limit, it is 180 days. “service.json” can set both. If nobody says whether a conversation is open, only the days count.</p><p>With “--look-every 6” it reads your pages every six hours.</p><p>We tested the exports of Zendesk, GitHub and Slack with files built from their public descriptions, not with real ones. Zendesk leaves the tickets of its own AI agents out of its export, so such a bot needs the calls below.</p></div>
     </div>
     <div class="galley">
       <div>
@@ -74,7 +74,7 @@ for change in putright.get("/api/corrections", params={"after": last}).json():
         send(change["person"], change["message"])
     last = change["number"]</code></pre>
       </div>
-      <div><p><b>“send” is false for most changes.</b> They correct what your bot says from now on, and nobody is written to. On the desk, those that need no look of their own can be approved together.</p><p><b>“new_answer” is empty</b> if the old answer was taken back. Then the bot has no answer to this question, and a person should give one.</p><p><b>Why ask before sending?</b> A letter must not go out if the page has changed again. And your bot and your helpdesk never both send the same one, if both ask. Whoever sends from the CSV file of the desk has to ask as well. If several copies of your bot run, give each its own “channel”.</p><p><a href="https://github.com/Junaid2-7777/putright/blob/main/examples/your_bot.py">The whole example</a> also gives a letter back if sending fails.</p></div>
+      <div><p><b>“send” is false for most changes.</b> They correct what your bot says from now on, and nobody is written to. On the desk, those that need no look of their own can be approved together.</p><p><b>“new_answer” is empty</b> if the old answer was taken back. Then the bot has no answer to this question, and a person should give one. The desk keeps a list of those who still wait for it.</p><p><b>Why ask before sending?</b> A letter must not go out if the page has changed again. And your bot and your helpdesk never both send the same one, if both ask. Whoever sends from the CSV file of the desk says so there, and then your bot does not get these letters. If several copies of your bot run, give each its own “channel”.</p><p><a href="https://github.com/Junaid2-7777/putright/blob/main/examples/your_bot.py">The whole example</a> also gives a letter back if sending fails.</p></div>
     </div>
     <div class="galley">
       <div>
