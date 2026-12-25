@@ -209,9 +209,8 @@ def _shown(said: str, lines: list[dict], question: str, pages: Pages | None) -> 
     forms = {i: _forms(lines[i], said) for i in best}
     chosen = next(({i: x} for i in best for x in forms[i] if bears([x])), None)  # the nearest line, and not the shortest one
     if chosen is None or _size([*chosen.values()]) > MOST_OF_A_LINE:
-        pairs = ({i: x, j: y} for i, j in combinations(best[:6], 2) for x, y in product(forms[i], forms[j]))
-        pairs = [p for p in pairs if (chosen is None or _size([*p.values()]) < _size([*chosen.values()])) and bears([p[i] for i in sorted(p)])]
-        chosen = min(pairs, key=lambda p: _size([*p.values()]), default=chosen)
+        pairs = sorted(({i: x, j: y} for i, j in combinations(best[:6], 2) for x, y in product(forms[i], forms[j])), key=lambda p: _size([*p.values()]))
+        chosen = next((p for p in pairs if (chosen is None or _size([*p.values()]) < _size([*chosen.values()])) and bears([p[i] for i in sorted(p)])), chosen)  # the shortest is tried first, because the gate takes its time
     if chosen is None:  # more than two would be needed. What is cut may then hold nothing that the words give
         whole = lambda i: next(x for x in forms[i] if _given(said) & _given(lines[i]["text"]) <= _given(x["text"]))  # noqa: E731
         chosen = {i: whole(i) for i in best[:2]}
@@ -317,12 +316,13 @@ def told(answer: str, lines: list[dict], on: str, part: str = "", checked: str =
 
 def _then(answered: str, old: str, part: str, earlier: str, lines: list[dict], pages: Pages | None, now: str = "", question: str = "") -> str:
     """The day, and what the person read then. lines: what the page of that day said. now: the new answer, if there is one. Then only what it changes is quoted."""
-    said = brief(part or old, page=[*(x["text"] for x in lines), *(str(s) for s in (pages.statements() if pages else ()))])
+    page = [*(x["text"] for x in lines), *(str(s) for s in (pages.statements() if pages else ()))]
+    said = brief(_changed_by(now, whole, lines, pages, question), page=page) if now and (whole := brief(part or old, 10_000, page)) else brief(part or old, page=page)  # first what changed, or a long answer loses that
     if not said:
         return f"On {answered} I gave you an answer."
     again = earlier in ("told", "both")
     how = ("answered you. My correction said" if again else "told you") + (", in part" if part else "")
-    return f'On {answered} I {how}: "{_changed_by(now, said, lines, pages, question) if now else said}"'
+    return f'On {answered} I {how}: "{said}"'
 
 
 def _changed_by(now: str, old: str, gone: list[dict], pages: Pages | None, question: str) -> str:
@@ -352,7 +352,7 @@ def _adds(note: str, old: str, answer: str, question: str, pages: Pages | None, 
 def _dropped(old: str, answer: str, pages: Pages | None, gone: list[dict] | None = None) -> list[str]:
     """The figures that no page gives any more, with none in their place and no word about that in the answer. gone: the lines that the page has no more. A figure that none of them gave never stood on the page."""
     lines = None if gone is None else [str(Statement(x["page"], x["under"], x["text"])) for x in gone]
-    return [] if SAYS_GONE.search(answer) else without_another(old, answer, [str(s) for s in pages.statements()] if pages else [], pages.names if pages else None, lines)
+    return [] if LEFT_OUT.search(answer) else without_another(old, answer, [str(s) for s in pages.statements()] if pages else [], pages.names if pages else None, lines)
 
 
 def length(letter: str) -> int:
@@ -393,7 +393,7 @@ def corrected(said: Said, old_lines: list[dict], answered: str, on: str, was_wro
         verdict, label = "The page no longer says that, and I am sorry.", "What changed: "
     else:
         verdict, label = "That is out of date, and I am sorry.", "What changed: "
-    if old_lines and pages and not (was_wrong or figures_stand or earlier in ("quiet", "both") or SAYS_GONE.search(note)) and (gone := _dropped(part or old, answer, pages, old_lines)):
+    if old_lines and pages and not (was_wrong or figures_stand or earlier in ("quiet", "both")) and (gone := [x for x in _dropped(part or old, answer, pages, old_lines) if not (SAYS_GONE.search(note) and numbers(x) <= numbers(note))]):
         note = f"{note} The page no longer gives {' and '.join(gone)}.".strip()  # a model wrote the note, or nobody did. A sentence on another thing does not tell the person that their figure is gone
     begin, core = f"{_then(answered, old, part, earlier, old_lines, pages, answer, question)} {verdict}", _core(answer)
     notes = [f"{label}{note}"] if note and _adds(note, part or old, answer, question, pages) else []

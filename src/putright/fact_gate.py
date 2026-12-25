@@ -1511,12 +1511,15 @@ def outdated(old: str, every: list[str], gone: list[str], question: str = "", na
     try:
         out, named = [], frozenset().union(*(kinds for *_, kinds in who(wording(question))))
         about = [(line, frozenset().union(*(kinds for *_, kinds in who(wording(line))))) for line in every]
+        same = {" ".join(x.split()).lower() for line in every for x in (line, *re.split(r"(?<=[.!?;:]) ", line))}
         for i, x in enumerate(re.split(r"(?<=[.!?]) ", old)):
             named = frozenset().union(*(kinds for *_, kinds in who(wording(x)))) or named
             figures, words = numbers(DATE.sub(" ", x)) | set(dates(x)), stems(nameless(wording(x)))
             mine = [line for line, kinds in about if not kinds or not named or kinds & named]
             near = lambda lines, figures=figures, words=words: max((len(words & stems(nameless(wording(line)))) for line in lines if not figures or figures & (numbers(DATE.sub(" ", line)) | set(dates(line)))), default=0)  # noqa: E731
             leans = i - 1 in out and re.match(r"(?:This|That|These|Those|It|They)\b|(?:\w+ ){0,3}(?:above|over|beyond|after|below|within) (?:that|this|it)\b", x)
+            if " ".join(x.split()).lower() in same and (who(wording(x)) or not named):
+                continue  # word for word. "It includes 5 seats." may stand there for another plan
             if near(gone) > near(mine) or (not bears(x, mine, question, names) if figures or "unlimited" in wording(x) else leans):
                 out.append(i)
         return out

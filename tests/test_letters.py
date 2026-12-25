@@ -321,6 +321,11 @@ def test_of_the_old_answer_the_letter_quotes_what_changed(old, now, quoted):
     # the same figure stands there for another plan, or for another thing
     ("Pro costs $9 per month. It includes 25,000 pulls per month.", "Pro includes 25,000 pulls per month.", "Pro costs $9 per month.\n\nPro has unlimited pulls.\n\nTeam includes 25,000 pulls per month.", "Pro has unlimited pulls.", "… It includes 25,000 pulls per month."),
     ("Pro costs $9 per month. Storage on Pro is 5 GB.", "Storage on Pro is 5 GB.", "Pro costs $9 per month.\n\nOn Pro an image may have 5 GB.\n\nStorage on Pro is 8 GB.", "Storage on Pro is 8 GB.", "… Storage on Pro is 5 GB."),
+    # a long answer, whose sentence without a figure is the one that changed
+    ("On Pro, the refund goes to the card that you paid with, and our team sends it on the day that you ask. A build may run for up to 30 minutes if it is started by hand. A build may run for up to 15 minutes if it is started by a schedule.",
+     "On Pro, the refund goes to the card that you paid with, and our team sends it on the day that you ask. A build may run for up to 30 minutes if it is started by hand. A build may run for up to 15 minutes if it is started by a schedule.",
+     "On Pro, the refund goes to your balance. A build may run for up to 30 minutes if it is started by hand. A build may run for up to 15 minutes if it is started by a schedule.", "On Pro, the refund goes to your balance.",
+     "On Pro, the refund goes to the card that you paid with, and our team sends it on the day that you ask. …"),
     # a sentence that leans on the one that changed, and a day that changed as well
     ("Pro includes 25,000 pulls per month. Anything above that is charged at an on-demand rate.", "Pro includes 25,000 pulls per month.", "Pro has unlimited pulls.", "Pro has unlimited pulls.", "Pro includes 25,000 pulls per month. Anything above that is charged at an on-demand rate."),
     ("Storage on Pro is 5 GB. This starts on March 1, 2025.", "Storage on Pro is 5 GB.", "Storage on Pro is 8 GB.\n\nThe limits start on April 1, 2025.", "Storage on Pro is 8 GB.", "Storage on Pro is 5 GB. This starts on March 1, 2025."),
@@ -330,7 +335,7 @@ def test_a_letter_calls_no_sentence_out_of_date_that_still_stands(tmp_path, old,
     (tmp_path / "2025-06-01").mkdir()
     (tmp_path / "2025-06-01" / "limits.md").write_text(f"# Limits\n\n{page}\n", encoding="utf-8")
     here = Pages("x", tmp_path, "2025.6.1", replace(HERE.names, plans=("Personal", "Pro", "Team"), paid=("Pro", "Team")))
-    lines = [s.line() for s in here.statements() if s.text == now]
+    lines = [s.line() for s in here.statements() if s.text.startswith(now)]
     text = letters.corrected(written(now, "", lines), [{"page": "Limits", "under": "", "text": gone}], *DAYS, old=old, pages=here, question="What does Pro include?")
     assert lines and letters.TOLD.search(text)[1] == quoted
 
@@ -354,12 +359,13 @@ def test_a_figure_that_is_gone_is_named_as_gone():
     assert "What changed: The page said 5 GB for private storage. It no longer gives that figure." in say("Docker Pro has unlimited private repositories.")
     assert "What changed" not in say("Docker Pro has unlimited private repositories. The page no longer states a size for them."), "the answer says it itself"
     said = written("Docker Pro has unlimited private repositories.", "", lines)
-    for note in ("", "Private repositories are unlimited now."):
+    for note in ("", "Private repositories are unlimited now.", "The page no longer speaks of add-ons."):
         said.result.changed = note
         text = letters.corrected(said, was, *DAYS, old="On Docker Pro you get private repositories with up to 5 GB of storage.", pages=HERE)
         assert "What changed: " in text and "The page no longer gives 5 GB." in text and letters.answer_in(text) == said.result.answer, "a model wrote the note, and did not say it"
         text = letters.corrected(said, was, *DAYS, old="On Docker Pro you get private repositories with up to 5 GB of storage. The first setup is 10 minutes long.", pages=HERE)
         assert "no longer gives 5 GB." in text and "10 minutes." not in text.partition('" ')[2], "no page ever gave these minutes, so none has dropped them"
+    assert "no longer gives 5 GB." in letters.corrected(written("Docker Pro has unlimited private repositories, and is no longer in beta.", "", lines), was, *DAYS, old="On Docker Pro you get private repositories with up to 5 GB of storage.", pages=HERE)
 
 
 def test_a_cut_never_takes_a_condition_away():
