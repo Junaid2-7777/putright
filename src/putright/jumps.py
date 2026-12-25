@@ -71,13 +71,13 @@ def leap(said: str, lines: Iterable[dict], before: Pages, after: Pages, earlier:
         if found := next((x for _, old in _like(line, before, today) if (x := _jumped(old, line, said, before, after))), None):
             if any((near := _like(line, pages)) and not any(_jumped(old, line, said, pages, after) for much, old in near if much == near[0][0]) for pages in earlier):
                 continue
-            return found | {"line": {k: line[k] for k in ("page", "under", "text")}}
+            return found | {"line": {k: line[k] for k in ("page", "under", "text", "row") if k in line}}
     return {}
 
 
 def between(before: Pages, after: Pages, earlier: Sequence[Pages] = ()) -> list[dict]:
     """Every figure that jumped from one version to the next, each once."""
-    fresh = before.missing([{"page": s.page, "under": s.under, "text": s.text} for s in after.statements()])
+    fresh = before.missing([s.line() for s in after.statements()])
     found = [leap(_said(line), [line], before, after, earlier) for line in fresh if re.search(r"\d", line["text"])]
     return list({(x["from"], x["to"]): x for x in reversed(found) if x}.values())[::-1]
 

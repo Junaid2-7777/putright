@@ -233,7 +233,7 @@ class Shared:
         """What the desk lists: the repairs for the release in use, those for the release an answer was last tested on, and whatever waits for a decision or came from a person."""
         found = self.store.rows(f"""select (select verdict from results t where t.answer=r.answer and t.release=r.after_release order by t.id desc limit 1) as verdict, json_extract(a.check_data, '$.standing') as standing, json_extract(r.proof, '$.still_true') as still_true, coalesce(json_extract(r.proof, '$.changed'), '') as changed,
           coalesce(json_extract(r.proof, '$.same_for_them'), '') as same_for_them, coalesce(json_extract(r.proof, '$.chosen.action'), '') as chosen, a.stays_on_old,
-          r.id,coalesce(r.same_as, r.id) as same_as,r.alike,r.answer,r.method,r.status,r.action,r.action_reason,r.approval,r.decided_by,r.reason,r.after_release,a.person,a.source,a.answered,substr(a.question,1,140) as question,a.release as now_on,a.original_body is not null as mended, d.seen, case when d.send then d.sent end as sent, case when d.unsent then null else d.collected end as collected
+          r.id,coalesce(r.same_as, r.id) as same_as,r.alike,r.answer,r.method,r.status,r.action,r.action_reason,r.approval,r.decided_by,r.reason,r.after_release,a.person,a.source,a.answered,substr(a.question,1,140) as question,a.release as now_on,a.original_body is not null as mended, d.seen, case when d.send then d.sent end as sent, case when d.unsent then null else d.collected end as collected, d.unsent
           from repairs r join answers a on a.id=r.answer left join deliveries d on d.repair=r.id where not {HELD_UP} and (r.after_release=? or r.method='none'
           or r.approval='waiting' and (r.status in ('repaired','taken back') or r.after_release=(select release from results t where t.answer=r.answer order by t.id desc limit 1))) order by a.source desc, r.id""", release := self.store.get("release"))  # fmt: skip
         return [r | {"blocked": self.too_late(r, release)} for r in found]
@@ -286,7 +286,7 @@ class Shared:
             return []
         if (key := (question, version)) not in self.nearby:
             every = (pages := self.lab(version)).statements()
-            self.nearby[key] = [{"page": every[i].page, "under": every[i].under, "text": every[i].text} for i in closest(pages, question, 3)]
+            self.nearby[key] = [every[i].line() for i in closest(pages, question, 3)]
         return self.nearby[key]
 
     @staticmethod

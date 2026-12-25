@@ -24,6 +24,8 @@ The letter of 2 April:
 
 > ⟦the letter of 2 April⟧
 
+A letter gives the new answer, and quotes the line of the page that decides it.
+
 Docker's pages of [21 January](https://github.com/docker/docs/commit/cd6b6e66f), [22 February](https://github.com/docker/docs/commit/d9eb2332f), [27 March](https://github.com/docker/docs/commit/17c998c2d) and [2 April](https://github.com/docker/docs/commit/477ecdaace) are real. The 24 customers and their old answers are made up. Docker announced the hourly limits and [never applied them](https://www.docker.com/blog/revisiting-docker-hub-policies-prioritizing-developer-experience/).
 
 ## Where to look

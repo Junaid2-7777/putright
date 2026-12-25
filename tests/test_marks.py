@@ -30,6 +30,8 @@ def marked(before, after, lines=""):
     ("From March 1, 2025, Pro includes 25,000 pulls per month. Anything above that is charged at an on-demand rate.", "Pro has unlimited pulls with fair use.", "Pro users have unlimited pulls with fair use.", ["From March 1, 2025,", "25,000 pulls per month", "Anything above that is charged at an on-demand rate."], ["unlimited"]),
     # The limit is the same. Only its day is another one
     ("Yes. From March 1, 2025, you can pull 10 images per hour without signing in.", "Yes. From April 1, 2025, users without an account can pull 10 images per hour.", "Unauthenticated users: 10 pulls/hour", ["From March 1, 2025,"], ["April 1, 2025"]),
+    # The new answer does not repeat it, and it is still true
+    ("From April 1, 2025, Pro has unlimited pulls, so there is no on-demand charge for exceeding an included amount.", "Pro has unlimited pulls, subject to fair use.", "Pro users benefit from an unlimited pull rate.", ["From April 1, 2025,"], []),
     # A denial of the same words is no support for them
     ("Pulls above the included amount are charged at an on-demand rate.", "Pulls are included, and there is no on-demand charge above any amount.", "", [], []),
     ("Pulls above the included amount are charged at an on-demand rate.", "There is no charge for pulls above any included amount at an on-demand rate.", "Pulls have fair use.", ["Pulls above the included amount are charged at an on-demand rate."], []),

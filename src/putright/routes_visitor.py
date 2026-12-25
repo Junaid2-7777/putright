@@ -63,6 +63,7 @@ def routes(here: Shared) -> APIRouter:
                     if d["by_script"]:  # the program closes every correction with this line, because outside a recording only a person can approve one
                         d["message"] = by_script(d["message"])
             for d in a["corrections"]:
+                d["lines"] = [x["text"] for x in json.loads(store.one("select proof from repairs where id=?", d["repair"])["proof"]).get("lines") or []]  # the letter quotes one or two of them. The marks on the old answer need all
                 d["objection"] = store.one("select reason as note, asked, state, said, reply, replied from questions where kind='objection' and repair=? order by rowid desc", d["repair"])
                 if not getattr(flags, "shared", False):  # a ledger that many people read must not remember who has read what
                     store.seen(d["id"], who)
