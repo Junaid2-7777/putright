@@ -101,7 +101,8 @@ const IN_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', '
 function first(story) {
   const {question, days} = story, texts = question.texts
   if (!texts.length) return
-  $('sheet').replaceChildren(el('p', 'asked', `“${question.question}”`), stacked(texts))
+  const last = texts.length > 1 && texts.at(-1).text  // without words it took the answer back
+  $('sheet').replaceChildren(el('p', 'asked', `“${question.question}”`), stacked(texts), ...(last ? [el('p', 'asked', `The ${texts.length > 2 ? 'last ' : ''}correction says: “${curly(last)}”`)] : []))
   $('sheet').classList.add('drawn')
   const weeks = Math.round((new Date(texts.at(-1).day) - new Date(days[0].day)) / 604_800_000)
   if (texts.length > 2) $('right-answers').textContent = `One question had ${inWords(texts.length)} right answers in ${inWords(weeks)} weeks.`

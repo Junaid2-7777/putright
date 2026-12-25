@@ -91,6 +91,14 @@ def test_the_start_page_corrects_the_sentence_twice_and_gives_the_dates():
     assert seen["right-answers"] == "One question had three right answers in ten weeks.", "counted from the days of the recording"
 
 
+def test_the_start_page_gives_the_answer_that_was_written_last():
+    """The big sentence holds only its new figure. Below it stands the whole of what was written, so that nobody takes the stacked figures for a letter."""
+    texts = a_story()["question"]["texts"]
+    shown = lambda some: home(a_story(question=a_story()["question"] | {"texts": some}))["sheet"]  # noqa: E731
+    assert shown(texts).endswith(f"The last correction says: “{LAST}”") and shown([texts[0], texts[2]]).endswith(f"The correction says: “{LAST}”")
+    assert "correction says" not in shown(texts[:1]) + shown([texts[0], texts[2] | {"text": "", "amount": ""}]), "nothing was written, or the answer was taken back"
+
+
 def test_the_start_page_says_who_did_what_and_when():
     seen = home(a_story())["steps"]
     assert "12.5 s\nPlain code says no\n“200 pulls per hour” is on no line of the page. The page says 200 per 6 hours." in seen
