@@ -1,0 +1,104 @@
+{
+ "what": "An estimate and no measurement of any company. outdated_a_year: of 1 answer or statement with a number that is right today, the yearly rate at which it goes out of date. For pages it is counted on the statements, for public answers it is fitted to their ages. Every range goes from the lowest count to the highest.",
+ "assumed": [
+  "The company's pages change like Docker's or Cloudflare's. These are services for developers. A shop or an insurer may change more seldom, and nobody has counted it here.",
+  "Its bot states prices and limits as often as Railway's bot does. The low end takes it that only questions with such a word in their title get such an answer, and the high end that all questions are like these.",
+  "All answers with a number go out of date at the same rate. The public answers were collected by search and are mostly by people, so their rate may be too high.",
+  "Somebody whose answer is at most 30 days old may still use it. This is Putright's own rule. Conversations that are still open come on top.",
+  "The dollars suppose that each outdated answer of these days leads to one more contact. Nobody has measured how many do."
+ ],
+ "counted": {
+  "pages": {
+   "Docker": {
+    "pages": 8.3,
+    "versions_of_a_page": 254,
+    "changes_that_replaced_a_number": 3,
+    "a_year_for_one_page": 0.181,
+    "statements_hit_by_one_change": [
+     1,
+     6
+    ],
+    "outdated_a_year": 0.069
+   },
+   "Cloudflare Workers": {
+    "pages": 2,
+    "versions_of_a_page": 81,
+    "changes_that_replaced_a_number": 11,
+    "a_year_for_one_page": 2.752,
+    "statements_hit_by_one_change": [
+     1,
+     3
+    ],
+    "outdated_a_year": 0.091
+   }
+  },
+  "public_answers": {
+   "Cloudflare Workers": {
+    "right_on_their_day": 67,
+    "outdated_now": 38,
+    "outdated_a_year": 0.333
+   },
+   "GitHub Actions": {
+    "right_on_their_day": 41,
+    "outdated_now": 8,
+    "outdated_a_year": 0.099
+   },
+   "GitLab.com": {
+    "right_on_their_day": 25,
+    "outdated_now": 9,
+    "outdated_a_year": 0.099
+   },
+   "Fly.io": {
+    "right_on_their_day": 22,
+    "outdated_now": 10,
+    "outdated_a_year": 0.236
+   },
+   "Supabase": {
+    "right_on_their_day": 34,
+    "outdated_now": 3,
+    "outdated_a_year": 0.075
+   }
+  },
+  "forum": {
+   "threads": 36610,
+   "with_such_a_word": 4157,
+   "drawn": 488,
+   "answered_by_the_bot": 210,
+   "said_such_a_value": 31
+  }
+ },
+ "for_one_company": {
+  "pages": 20,
+  "answers_a_month": 2000,
+  "changes_of_a_number_a_year": [
+   3.6,
+   55.0
+  ],
+  "answers_a_month_that_state_such_a_value": [
+   34,
+   295
+  ],
+  "outdated_a_year_of_such_answers": [
+   0.069,
+   0.333
+  ],
+  "past_answers_that_go_out_of_date_in_a_year_if_kept_365_days": [
+   27.8,
+   1179.8
+  ],
+  "of_these_given_in_the_last_30_days": [
+   2.3,
+   97.0
+  ],
+  "one_more_contact_from_each_of_these_in_dollars_a_year": {
+   "web chat": [
+    13,
+    566
+   ],
+   "phone": [
+    17,
+    698
+   ]
+  }
+ }
+}
