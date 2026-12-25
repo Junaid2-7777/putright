@@ -1401,7 +1401,18 @@ def _disagrees(x: Amount, piece: Cell, named: set[str]) -> bool:
         return False
     mine = next((half for half in _halves(x.cell) if x.claim.value in _figures(half)), x.cell)
     another_offer = lambda c: x.claim.unit in MONEY.values() and rates(mine.text) and rates(c.text) and not rates(mine.text) & rates(c.text)  # "$29 per month" and "$290 per year": who pays for a year pays less  # noqa: E731
-    return any(gives(x.claim, x.clause, c) is False and not another_offer(c) and _one_topic(replace(x, cell=mine), c) and not named & (set(VALUE.findall(c.text)) - set(VALUE.findall(mine.text))) for c in _halves(piece))
+    marks = lambda c: {word for _, word in _marked(c.text)[1]}  # noqa: E731
+    another_offer_too = lambda c: any(_other_case(word) in marks(c) for word in marks(mine))  # "$11 billed monthly" and "$9 billed annually"  # noqa: E731
+    return any(gives(x.claim, x.clause, c) is False and not another_offer(c) and not another_offer_too(c) and _one_topic(replace(x, cell=mine), c) and not named & (set(VALUE.findall(c.text)) - set(VALUE.findall(mine.text))) for c in _halves(piece))
+
+
+GENERIC = stems("limit limits pricing price usage plan plans billing cost account subscription overview rate quota feature detail general about fair use service table compare")
+
+
+def _of_another_product(x: Amount, said: str, home: str, line: str, page: str) -> bool:
+    """Does the answer say what its own page is about, while the other line and its page speak of something else? "10 GB of storage for large files" and "500 MB of storage for builds" are two things."""
+    own = stems(nameless(home)) - GENERIC - _topic(x.cell, x.claim.unit)
+    return bool(own & stems(said) - stems(f"{page} {line}"))
 
 
 def rival(answer: str, given: list[str], every: list[str], question: str = "", names: Names | None = None, pages: list[str] = ()) -> list[int]:
@@ -1416,7 +1427,8 @@ def rival(answer: str, given: list[str], every: list[str], question: str = "", n
             if line in given or not mine or EXAMPLE.search(line) or re.search(r"\bexample \d", line, re.I) or SCHEDULED.search(line) or DATE.search(line):
                 continue
             elsewhere = lambda x, i=i: bool(home) and pages[i] != home.get(x.cell.whole, pages[i])  # noqa: E731
-            if any(_disagrees(x, c, named) and not _another_row(x.cell, c, elsewhere(x)) and (elsewhere(x) or not _two_things(x, c)) for c in _pieces([line]) for x in mine):
+            another = lambda x, i=i, line=line: _of_another_product(x, f"{answer} {question}", home.get(x.cell.whole, ""), line, pages[i]) if elsewhere(x) else False  # noqa: E731, B023
+            if any(_disagrees(x, c, named) and not _another_row(x.cell, c, elsewhere(x)) and not another(x) and (elsewhere(x) or not _two_things(x, c)) for c in _pieces([line]) for x in mine):
                 out.append(i)
         return out
     finally:
@@ -1510,18 +1522,6 @@ def _clauses(answer: str) -> list[str]:
     return [ALREADY_GONE.sub(" ", c) for c in CLAUSE.split(bare) if not LEFT_OUT.search(c)]
 
 
-def promises_alone(answer: str, statements: list[list[Cell]]) -> list[str]:
-    """What the answer promises about money or data although its own statements only deny it: "you can get a refund" beside "payments are not refundable".
-    A clause with a number or a condition may speak of the time or the case that the denial leaves open, and is compared elsewhere."""
-    out, there = [], [ALREADY_GONE.sub(" ", c.text) for row in statements for c in row]
-    for clause in _clauses(answer):
-        if VALUE.search(clause) or HOLDS_BACK.search(clause):
-            continue
-        for subject in PROMISED:
-            about = [text for text in there if subject.search(text)] if subject.search(clause) else []
-            if about and all(_denies(text, subject) and not _another_case(clause, text) for text in about):
-                out.append(f'"{clause.strip()}" promises what a statement denies: "{about[0].strip()}"')
-                break
 _CAN_CHANGE = re.compile(r"\b(?:can|may|could) (?:\w+ )??(?:be )?(?:chang|configur|adjust|set|extend|rais)\w*", re.I)
 _FIXED = re.compile(r"\b(?:not|never|cannot(?: be)?) (?:be )?(?:configur|chang|adjust|extend)\w*", re.I)
 
@@ -1543,14 +1543,26 @@ def _denied_outright(clause: str, statements: list[list[Cell]]) -> str:
     return ""
 
 
+def promises_alone(answer: str, statements: list[list[Cell]]) -> list[str]:
+    """What the answer promises about money or data although its own statements only deny it: "you can get a refund" beside "payments are not refundable".
+    A clause with a number or a condition may speak of the time or the case that the denial leaves open, and is compared elsewhere."""
+    out, there = [], [ALREADY_GONE.sub(" ", c.text) for row in statements for c in row]
+    for clause in _clauses(answer):
+        if denial := _denied_outright(clause, statements):
+            out.append(f'"{clause.strip()}" says what a statement denies: "{denial}"')
+            continue
+        if VALUE.search(clause) or HOLDS_BACK.search(clause):
+            continue
+        for subject in PROMISED:
+            about = [text for text in there if subject.search(text)] if subject.search(clause) else []
+            if about and all(_denies(text, subject) and not _another_case(clause, text) for text in about):
+                out.append(f'"{clause.strip()}" promises what a statement denies: "{about[0].strip()}"')
+                break
     return out
 
 
 def against(answer: str, lines: list[str], question: str = "", names: Names | None = None) -> list[int]:
     """The lines that deny what the answer promises about money or data, or promise what it denies: "you get a full refund" beside "the unused portion is not refundable".
-        if denial := _denied_outright(clause, statements):
-            out.append(f'"{clause.strip()}" says what a statement denies: "{denial}"')
-            continue
     That settles nothing by itself, because the two may speak of different cases. But a person has to see it first."""
     token = NAMES.set(names or Names())
     try:

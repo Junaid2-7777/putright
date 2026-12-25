@@ -35,6 +35,15 @@ def test_a_line_about_something_else_is_no_rival(line):
     assert not found(line), line
 
 
+def test_an_answer_that_names_its_page_is_no_dispute():
+    """A plan has 1 GB of storage for builds and 10 GB for large files. Every true answer on either was held back, because the other page gave another figure for "storage"."""
+    builds, files = "Plan: Pro. Storage: 1 GB. Minutes per month: 3,000.", "Plan: Pro. Storage: 10 GB. Bandwidth: 10 GB."
+    both = lambda answer, on, question="How much storage do I get?": bool(rival(answer, [on], [builds, files], question, N, ["Builds", "Large files"]))  # noqa: E731
+    assert not both("Docker Pro includes 10 GB of storage for large files.", files) and not both("Builds on Docker Pro come with 1 GB of storage.", builds)
+    assert not both("Docker Pro includes 10 GB of storage.", files, "How much storage do I get for large files?")
+    assert both("Docker Pro includes 10 GB of storage.", files) and both("Docker Pro includes 1 GB of storage for large files.", builds)
+
+
 def test_two_periods_on_one_page_are_two_limits():
     minute, day = "Plan: Pro. Pulls per minute: 60.", "Plan: Pro. Pulls per day: 5000."
     assert not found(day, "Limits", "Docker Pro allows 60 pulls per minute.", minute)
