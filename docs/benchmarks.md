@@ -272,6 +272,8 @@ The study of 280 holds only 11 answers by bots, so we looked for more.
 
 **The test.** Putright goes over 129 real answers of the bots of Railway (49) and Dify (80), one real version of the pages after the other. What should become of each answer was written down before the run. Two AI agents judged each one alone and agreed on 46 of 49 and on 74 of 80. What the pages do not settle is marked unclear and counts neither way: 4 and 8. Most of the outdated ones were picked because we knew that the page had changed, so no share may be read from the sets.
 
+**Mended before the first run, on 25 December.** Three faults were found from the pages alone, before the program saw any of these answers: tables in boxes of one kind were read as price cards, names and prices of plans in a `<header>` were lost, and the mask hid figures on public pages. The mends are general rules with tests on made-up pages. Nobody who made them had read the answers or the expected outcomes.
+
 ⟦real bot test⟧
 
 `uv run python scripts/fetch_real_bot.py railway`, then `uv run python scripts/measure_real_bot.py railway`, and the same for `dify` (needs a model key)
