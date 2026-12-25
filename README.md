@@ -2,17 +2,19 @@
 
 **When your docs change, Putright corrects the answers your support bot already gave.**
 
-A bot that reads today's page helps the next person. Whoever asked last month still has the old answer. Putright tests every past answer against the new page or software release, corrects the ones that broke, and drafts a letter to the people who still need it. A person approves, and your helpdesk sends.
+For teams whose bot answers from pages that change: prices, limits, plans. Putright tests every past answer against the new page or software release, corrects the ones that broke, and drafts a letter to the people who still need it. A person approves, and your helpdesk sends.
 
 **[Watch a recorded run](https://putright.vercel.app/watch?play)** (one minute) · **[Approve a letter yourself](https://putright.vercel.app/desk)** · [Video ⟦2:20⟧](⟦video⟧) · [Run it](#run-it) · [Benchmarks](docs/benchmarks.md)
+
+## A real case
+
+In Railway's public forum the support bot told people in at least 16 threads that the free plan includes $1 of usage a month ([one of them](https://station.railway.com/questions/free-plan-availability-after-trial-and-p-1f1c243e)). The price page [said so then](https://web.archive.org/web/20261201202342/https://railway.com/pricing). Since 2 December 2026 it [says $5](https://web.archive.org/web/20261202191712/https://railway.com/pricing), and on 25 December none of those threads had been corrected.
+
+The bot was right on its day, and on 15 December it [told somebody else $5](https://station.railway.com/questions/trial-volume-preservation-and-reversible-f4a1e043). The people from before still read $1. Putright is made to go back to them. Railway does not use it. We only read the forum, and [all 16 threads](evidence/real-bot-answers.json) are listed.
 
 ![⟦alt⟧](docs/loop.gif)
 
 **Future AGI Hacks 2026, Track 04, customer support.** Python, FastAPI, Pydantic AI, SQLite, OpenTelemetry, Future AGI, Docker for code. DeepSeek writes, GLM checks.
-
-## A real case
-
-In the public forum of Railway, a hosting service, the support bot told people in at least 16 threads that the free plan includes $1 of usage a month ([one of them](https://station.railway.com/questions/free-plan-availability-after-trial-and-p-1f1c243e)). The price page [said so then](https://web.archive.org/web/20261201202342/https://railway.com/pricing). Since 2 December 2026 it [says $5](https://web.archive.org/web/20261202191712/https://railway.com/pricing), and on 25 December none of those threads had been corrected. The bot was right on its day, and on 15 December it [told somebody else $5](https://station.railway.com/questions/trial-volume-preservation-and-reversible-f4a1e043). The people from before still read $1. [All 16 threads](evidence/real-bot-answers.json)
 
 ## One answer from the recorded run
 
@@ -36,9 +38,9 @@ Docker's pages of [21 January](https://github.com/docker/docs/commit/cd6b6e66f),
 
 ## The two questions of Track 04
 
-**How often does it resolve the issue without a human?** On a service it had never seen, [14 of 16 new questions](evidence/pages-cloudflare-workers-first.json) ended right: 12 answered, 2 rightly declined. Of the 24 old answers in the recorded run, ⟦rates⟧. Our rules were mended with those 24 in view, so that is no forecast.
+**How often does it resolve the issue without a human?** On a service it had never seen, [14 of 16 new questions](evidence/pages-cloudflare-workers-first.json) ended right: 12 answered, 2 rightly declined, one of them for a person to settle. Of the 24 old answers in the recorded run, ⟦rates⟧. Our rules were mended with those 24 in view, so that is no forecast.
 
-New answers leave at once if every check passes, because somebody is waiting. A correction waits for one click, because a second wrong letter is worse than a late one.
+A new answer leaves at once if every check passes, because somebody is waiting. A correction waits for one click, because a second wrong answer is worse than a late one.
 
 **What happens when it doesn't know the answer?** It says so, in a sentence no model wrote. A person gets the question with what the agent looked up, and their reply appears on the customer's page. If two of your pages disagree, nobody gets an answer until a person has seen both lines. If a page has dropped the subject, the old answer is taken back.
 
@@ -55,45 +57,45 @@ The agent never decides that its own answer is right. Each of these can stop it:
 
 ## The agent
 
-- **Tools.** Search the pages, read around a line. For code: search a release, read its source, add a package, run the result in a container without network or keys.
-- **Memory.** A ledger of every answer and what became of it. For answers from pages, the agent sees what a person decided in similar cases. ⟦lessons⟧
+- **Tools.** It searches the pages and reads around a line. For code it searches a release, reads its source, adds a package, and runs the result in a container without network or keys.
+- **Memory.** A ledger keeps every answer and what became of it. For an answer from a page, the agent sees what a person decided in similar cases. ⟦lessons⟧
 - **Planning.** Before it writes about a page, it names up to four points its answer has to settle. Plain code holds the draft against that list, and sends it back once if a point is missing or given up too early.
-- **Human approval.** On a page for your team, the desk, a person approves, rewords, declines or writes the answer. One click covers everybody who got the same answer. An old answer that is still true closes itself.
+- **Human approval.** On the desk, a page for your team, a person approves, rewords, declines or writes the answer. One click covers everybody who got the same answer. An old answer that is still true closes itself.
 
-The rest is plain code on purpose: testing stored answers, looking up moved Python imports, deciding who is told.
+The agent finds and writes. Testing stored answers, looking up moved Python imports and deciding who is told is plain code, because it has to come out the same every time.
 
 ## Future AGI
 
 ![⟦dashboard alt⟧](docs/dashboard.jpg)
 
-- **Traces** of every model call, lookup, refusal and decision, through `traceai-openai` and `fi-instrumentation-otel`.
-- **A check that counts.** If `groundedness` says no, the agent gets the reason and one more try. Then a person decides. On [60 test answers](docs/benchmarks.md#1-false-answers-about-pages) it was as good as our second model.
+- **A check that counts.** If `groundedness` says no, the agent gets the reason and one more try. Then a person decides. On [60 test answers](docs/benchmarks.md#1-false-answers-about-pages) it stopped 35 of 36 false ones and passed 24 of 24 true ones, as good as our second model.
+- **Traces** of every model call, lookup and refusal, through `traceai-openai` and `fi-instrumentation-otel`.
 - **Scores** for every correction from a page, on the desk and in the trace.
-- **It found a bug.** On 3 of 3 repairs our second model gave no opinion. [The traces](evidence/traces-no-opinion.json), written by Future AGI's tracer to a file here, showed why: it had spent its whole reply on thinking. We limited that.
+- **It found a bug.** On 3 of 3 repairs of code our second model gave no opinion. [The traces](evidence/traces-no-opinion.json), written by Future AGI's tracer to a file here, showed why: it had spent its whole reply on thinking. We limited that.
 
 ## Who needs this
 
-Teams whose support bot answers from pages that change: prices, limits, plans. One more contact costs a US support centre about [$5.84 by web chat or $7.20 by phone](https://assets.ujet.cx/resource-center-pdfs/US_CC_DMG_2026_UJET.pdf).
+Teams whose support bot answers from pages that change. Whoever has to ask again is one more contact, and in a survey of 207 US support centres one costs about [$5.84 by web chat and $7.20 by phone](https://assets.ujet.cx/resource-center-pdfs/US_CC_DMG_2026_UJET.pdf).
 
-Answers with code go out of date too: later releases broke 271 of the 1,179 answers with LlamaIndex code that one support bot had given on GitHub. So do people's answers. Today's pages [contradict 112 of 280](docs/benchmarks.md#13-how-often-answers-go-out-of-date) public answers about prices and limits, in the judgement of an AI agent. 68 of them were right on their day, none of these from a bot.
+Answers with code go out of date too: later releases broke 271 of the 1,179 answers with LlamaIndex code that one support bot had given on GitHub. So do answers by people: an AI agent found that today's pages [contradict 112 of 280](docs/benchmarks.md#13-how-often-answers-go-out-of-date) public ones about prices and limits, nearly all by staff and other users. Of the 112, 68 were right on their day.
 
 ## What we measured
 
 | | |
 |---:|---|
-| **⟦blind⟧** | false answers stopped, in a newer set written without sight of the rules |
-| **36 of 36** | false answers stopped in the first such set, and [how many true ones passed](docs/benchmarks.md#1-false-answers-about-pages) |
 | **⟦real bot test⟧** | outdated answers found among those of [real support bots](docs/benchmarks.md#14-real-answers-of-support-bots) |
+| **⟦blind⟧** | false answers stopped, in a set written without sight of the rules |
+| **36 of 36** | false answers stopped in an earlier set of that kind, and [how many true ones passed](docs/benchmarks.md#1-false-answers-about-pages) |
 | **⟦baseline⟧** | outdated answers found, against one plain request to a model |
 | **26 of 28** | outcomes as written down beforehand, on [a service it had never seen](docs/benchmarks.md#4-a-service-it-had-never-seen) |
-| **203 of 249** | code answers with a removed import repaired [by lookup](docs/benchmarks.md#5-code-repaired-by-lookup), without AI |
+| **203 of 249** | code answers with a removed import mended [by lookup](docs/benchmarks.md#5-code-repaired-by-lookup), without AI, and compared with the new release |
 | **⟦n⟧** | automated tests |
 
 **[Where it is weak, and every other result](docs/benchmarks.md#3-real-public-answers-the-weakest-result)**
 
 ## Run it
 
-You need [uv](https://docs.astral.sh/uv/getting-started/installation/), which brings its own Python. The recorded run opens in your browser, without a key or Docker.
+You need [uv](https://docs.astral.sh/uv/getting-started/installation/), which brings its own Python. The recorded run opens in your browser, without a key or Docker. The organisers, mentors and judges may run it ([licence](LICENSE)).
 
 ```
 git clone https://github.com/Junaid2-7777/putright
@@ -103,7 +105,7 @@ uv run putright demo
 
 <details><summary><b>Live, with a model</b> (⟦minutes⟧)</summary>
 
-Copy `.env.example` to `.env` and set `ADAPTION_API_KEY`, or all four provider lines for another OpenAI-compatible service. With `FI_API_KEY` and `FI_SECRET_KEY` the run appears in Future AGI.
+Copy `.env.example` to `.env` and set `ADAPTION_API_KEY` ([how to make one](https://docs.adaptionlabs.ai/introduction/create-api-keys/)). For another OpenAI-compatible service, change all four provider lines. With `FI_API_KEY` and `FI_SECRET_KEY` the run appears in Future AGI.
 
 ```
 uv run putright serve --short
@@ -117,12 +119,14 @@ uv run putright serve --short
 
 <details><summary><b>Your own pages and your own bot</b></summary>
 
+With the key set as above:
+
 ```
 uv run putright new my-service --name "Docker Hub" https://docs.docker.com/docker-hub/usage/pulls/
 uv run putright serve --pages my-service --answers data/pages/docker-hub/past-answers.csv --look-every 6
 ```
 
-Put in your own addresses, and a file with the columns `question`, `answer` and `date`, or [an export](docs/details.md#old-answers-from-a-file) of Zendesk, GitHub or Slack. A live bot needs [three calls](examples/your_bot.py).
+Put in your own addresses, and a file with the columns `question`, `answer` and `date`, or [an export](docs/details.md#old-answers-from-a-file) of Zendesk, GitHub or Slack. Answers from before the first copy of a page are read against that copy. A live bot needs [three calls](examples/your_bot.py).
 
 </details>
 
@@ -132,13 +136,13 @@ Put in your own addresses, and a file with the columns `question`, `answer` and 
 uv run pytest --ignore-glob="*lab*"
 ```
 
-They need Node.js, no key. [Four more files](.github/workflows/tests.yml) need Docker.
+They need no key. Without Node.js, those of the pages are skipped. [Four more files](.github/workflows/tests.yml) need Docker.
 
 </details>
 
 ## Who else does this
 
-Going back to old answers is not our idea alone. [Recall Notice](https://github.com/aravind-dumpeti/recall-notice) and [Recall](https://github.com/nicolaj0/recall-relate) do it for answers their own assistant gave, [AsOf](https://github.com/JustJay7/asof) for answers it checked before they went out, [ReplyProof](https://github.com/Dinesh431786/replyproof) and [Retract](https://github.com/rahulgunwanistudy-2005/Retract) for replies in Jira. In all five a person approves each correction. Intercom's [Fin Operator](https://www.intercom.com/help/en/articles/14804318-use-fin-operator-for-incident-detection-and-response) drafts a message to customers hit by an incident. Putright starts from the past answers of a bot you already run, and it also tests answers with code against a library's new release.
+Going back to old answers is not our idea alone, and neither is asking a person to approve. [Recall Notice](https://github.com/aravind-dumpeti/recall-notice) and [Recall](https://github.com/nicolaj0/recall-relate) do both for answers of their own assistant, [AsOf](https://github.com/JustJay7/asof) for answers it checked before they went out, [ReplyProof](https://github.com/Dinesh431786/replyproof) and [Retract](https://github.com/rahulgunwanistudy-2005/Retract) for replies in Jira, and Intercom's [Fin Operator](https://www.intercom.com/help/en/articles/14804318-use-fin-operator-for-incident-detection-and-response) drafts a message to customers hit by an incident. Putright starts from the past answers of a bot you already run, and it also tests answers with code against a library's new release.
 
 ## Good to know
 
@@ -146,4 +150,4 @@ It works in English. Other languages go to a person. Questions and answers go to
 
 [Details](docs/details.md) · [Fact sheet](docs/fact-sheet.md) · [Build log](docs/build-log.md) · [The review that shaped this version](docs/judge-review.md)
 
-Made by Junaid, team Crashout. The organisers, mentors and judges may run it. Everybody may read it, but it is not open source: [licence](LICENSE).
+Made by Junaid, team Crashout. Everybody may read the code, but it is not open source.
