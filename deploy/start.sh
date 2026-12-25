@@ -19,7 +19,7 @@ if [ ! -e "$pages" ]; then
   cp -r "data/pages/$service" "$pages.new" # under another name first, so that a start that was cut short leaves no half of it
   mv "$pages.new" "$pages"
 fi
-[ -f "$pages/service.json" ] || stop "$pages holds no service.json. The command \"putright new\" makes one, see \"A service of your own\" in deploy/README.md."
+[ -f "$pages/service.json" ] || stop "$pages holds no service.json. The command \"uv run putright new\" makes one, see \"A service of your own\" in deploy/README.md."
 
 set -- --pages "$pages" --db "$keep/ledger.db"
 for file in past-answers.csv past-answers.json; do

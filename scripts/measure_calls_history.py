@@ -1,6 +1,6 @@
 """Of the public answers whose imports all survive a release, how many hold a call that the release refuses? No model is asked and no answer is run.
 
-  python scripts/measure_calls_history.py
+  uv run python scripts/measure_calls_history.py
 
 The re-test once looked at imports alone and called these answers fine. Now their calls are held against the release as well, by the same two functions the re-test uses.
 Needs Docker and the threads in .cache (not part of this repository). Writes evidence/calls-history.json.

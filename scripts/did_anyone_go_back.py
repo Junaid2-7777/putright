@@ -1,6 +1,6 @@
 """After a release broke an answer, did anyone return to that thread to correct it? Prints counts only.
 
-  python scripts/did_anyone_go_back.py
+  uv run python scripts/did_anyone_go_back.py
 
 "Corrected" is counted generously: any later comment that names a replacement import path or the new release.
 Threads are those returned by GitHub, with at most 60 comments each.

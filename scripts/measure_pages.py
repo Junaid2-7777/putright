@@ -31,7 +31,7 @@ def questions_of(name: str) -> list[dict]:
 
 
 async def one_run(name: str, only: set[str], ledger: Path) -> dict:
-    """ledger: begins empty. It can be opened with: putright serve --library docker-hub --db .cache/pages-docker-hub-1.db"""
+    """ledger: begins empty. It can be opened with: uv run putright serve --library docker-hub --db .cache/pages-docker-hub-1.db"""
     about, questions = LIBRARIES.get(name) or from_pages(PAGES / name), questions_of(name)
     versions = list(about.releases)[: 1 + max(len(q.get("then", [])) for q in questions)]  # the ones for which an outcome was written down
     began, slots, out = time.time(), asyncio.Semaphore(3), {}

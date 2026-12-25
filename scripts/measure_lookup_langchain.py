@@ -1,6 +1,6 @@
 """Score lookup repairs on a second library: LangChain 0.3.27 to 1.0.0, against LangChain's own migration tables.
 
-  python scripts/measure_lookup_langchain.py dev|locked
+  uv run python scripts/measure_lookup_langchain.py dev|locked
 
 The tables come from the published langchain-cli package and are read here only. The repair code never sees them. No model is used.
 """
