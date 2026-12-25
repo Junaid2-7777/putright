@@ -710,8 +710,8 @@
  ],
  "size": {
   "python_modules": 66,
-  "scripts": 46,
-  "evidence_files": 54,
-  "tests": 3418
+  "scripts": 53,
+  "evidence_files": 55,
+  "tests": 3537
  }
 }

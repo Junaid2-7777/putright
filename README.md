@@ -75,7 +75,7 @@ The agent finds and writes. Testing stored answers, looking up moved Python impo
 
 ## Who needs this
 
-Teams whose support bot answers from pages that change. Whoever has to ask again is one more contact, and in a survey of 207 US support centres one costs about [$5.84 by web chat and $7.20 by phone](https://assets.ujet.cx/resource-center-pdfs/US_CC_DMG_2026_UJET.pdf).
+Whoever runs customer support for a bot that states prices, limits, deadlines or what a plan covers. Once the page is updated, the bot gives the new answer, and the people who got the old one do not hear of it by themselves. We counted 620 public threads where a release had broken a bot's answer: the bot went back to correct it in 1, and a person did in 7 ([LlamaIndex](evidence/went-back.json), [LangChain](evidence/langchain-went-back.json)).
 
 Answers with code go out of date too: later releases broke 271 of the 1,179 answers with LlamaIndex code that one support bot had given on GitHub. So do answers by people: an AI agent found that today's pages [contradict 112 of 280](docs/benchmarks.md#13-how-often-answers-go-out-of-date) public ones about prices and limits, nearly all by staff and other users. Of the 112, 68 were right on their day.
 

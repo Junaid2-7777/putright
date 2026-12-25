@@ -213,7 +213,7 @@ All of this was before the fixes of 24 and 25 December, and it was not measured 
 
 ## 12. What one answer costs
 
-Counted from the traces of the recorded run: requests, tokens and seconds for each old answer that is read and for each repair. There is no amount of money here, because [the price table](../data/prices.json) is empty until an operator fills in the prices of their own provider.
+Counted from the traces of the recorded run: requests, tokens and seconds for each old answer that is read and for each repair. The money is worked out with the list prices of 25 December 2026, which stand with their pages in [the price table](../data/prices.json). Our provider names them in credits. We count a credit as one dollar, because the makers of both models ask the same numbers in dollars. The person's time is not in it.
 
 ⟦cost section⟧
 
@@ -252,7 +252,13 @@ What these numbers do not say: we do not know who still used an old answer, and 
 
 **How often a page changes.** Between 24 December 2024 and 24 December 2026 Cloudflare's two pages on Workers limits and prices changed a statement with an amount 38 times, and in 13 of them a number was replaced. For Docker's pages on usage and subscriptions it was 29 times, with 4 replaced. In the other cases a sentence came, went or was reworded. [`how-often.json`](../evidence/how-often.json)
 
-**For another company** that is an estimate and no measurement. If its pages change like these two sets, a statement with an amount changes 14 to 20 times a year, about every three weeks, and in 0 to 7 of those cases one number replaces another. How many past answers rest on a changed line depends on what people ask, and we have no count for that.
+Two AI agents read the 37 sentences whose number the program had found replaced. In 26 of them the page gives another number for the same thing, in 3 changes at Docker and 11 at Cloudflare. Docker's three are one story of six weeks: hourly limits were announced, they were taken back before they applied, and a typing error in that was mended. One of Cloudflare's is a price that rises on 1 January 2027. One change hit between 1 and 6 of the 60 to 120 statements with a number. In a year that is 7% of them at Docker and 9% at Cloudflare.
+
+**What this could mean for one company.** Take a bot that answers 2,000 times a month from 20 pages of prices and limits. Nobody has measured such a company, so this is an estimate. From the changes of the two sites: a number on its pages would change 4 to 55 times a year. From the ages of the 280 public answers, from the same two sites, and from how often Railway's bot states a price or a limit: between 16 and 1,000 of a year's answers would be out of date a year later. 1 to 96 would be so within 30 days, and up to that age Putright proposes a letter. The range is wide because the services differ that much.
+
+At this size the contacts that letters might save are worth little: less than 600 dollars a year, if each of these people had written once more by web chat. The case for Putright is a larger bot, or answers that promise money.
+
+[`how-often.json`](../evidence/how-often.json), [`how-much-work.json`](../evidence/how-much-work.json) with every assumption · `uv run python scripts/how_much_work.py` (no key)
 
 ## 14. Real answers of support bots
 
