@@ -113,7 +113,7 @@ async function carryOn(pressed) {
 }
 
 /* ---- The line of days ---- */
-const STATES = {wait: 'waiting for your decision', person: 'left to a person', unsure: 'for you to read', done: 'corrected', kept: 'confirmed', taken: 'taken back', '': 'still on the page', read: 'read by you, and right', broken: 'broken, not corrected', waiting: 'not tested yet'}
+const STATES = {wait: 'waiting for your decision', person: 'left to a person', unsure: 'for you to read', done: 'corrected', kept: 'still true', taken: 'taken back', '': 'still on the page', read: 'read by you, and right', broken: 'broken, not corrected', waiting: 'not tested yet'}
 function state(cell) {
   const r = byAnswer.get(cell.same_as || cell.id)
   if (r && r.approval !== 'declined') return r.approval === 'approved' ? cell.decided || 'done' : ready(r) ? 'wait' : 'person'

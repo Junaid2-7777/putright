@@ -164,6 +164,7 @@ ROWS = [
         lambda _: of(sum(load(f)["total"]["bot_corrected_threads"] for f in ("went-back", "langchain-went-back")), sum(r["threads"] for f in ("went-back", "langchain-went-back") for r in load(f)["releases"]))),
     Row("llama_index_broke", "went-back", "total.broken_answers, of the lines of data/before-0.10.jsonl, year-2024.jsonl and answers.jsonl", lambda d: of(d["total"]["broken_answers"], past_answers()), (r"Broken by a later release \| #,",)),
     Row("llama_index_people", "went-back", "total.people", lambda d: str(d["total"]["people"]), (r"Broken by a later release \| \d+, given to # people",)),
+    Row("railway_threads_with_the_old_credit", "real-bot-answers", "found_outside_the_count.railway_free_credit.threads_with_the_old_value. An example, and no rate", lambda d: str(d["found_outside_the_count"]["railway_free_credit"]["threads_with_the_old_value"]), ("in at least # threads that the free plan",)),
     Row("public_answers_contradicted", "public-answers", "all.todays_page.contradicts, of all.answers", lambda d: of(d["all"]["todays_page"]["contradicts"], d["all"]["answers"]),
         ("# public answers by staff, users and bots", "How often do public answers go out of date.? #", "public_answers_the_page_contradicts: #")),
     Row("public_answers_right_on_their_day", "real-answers*", "answers with page_of_today contradicts and own_day_expected stands, in the five files", lambda _: str(public(lambda r: contradicted(r) and r["own_day_expected"] == "stands")),

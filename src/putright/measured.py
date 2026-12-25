@@ -3,6 +3,7 @@ Every number is read from evidence/ or counted there. Nothing is computed by a m
 from __future__ import annotations
 
 import json
+import re
 from collections import Counter
 from datetime import date
 from statistics import median
@@ -33,7 +34,7 @@ def would_be_told(broke: list[dict], day: str) -> dict:
 
 def from_pages(steps: dict[str, list[dict]]) -> dict:
     """steps: the releases of each library as record() gives them."""
-    return {"library": "pages", "name": "Answers from pages", "libraries": {name.lower().replace("llamaindex", "llama-index"): name for name in steps}, "fooled": _fooled(), "alone": _alone(), "real": _real(), "elsewhere": _elsewhere(), "changes": _changes(), "public": _public(), "releases": _releases(steps),
+    return {"library": "pages", "name": "Answers from pages", "libraries": {name.lower().replace("llamaindex", "llama-index"): name for name in steps}, "fooled": _fooled(), "alone": _alone(), "real": _real(), "elsewhere": _elsewhere(), "changes": _changes(), "public": _public(), "bot": _real_bot(), "releases": _releases(steps),
             "code": _held_back_code(), "blind": _blind(), "again": _again(), "baseline": _baseline()}  # fmt: skip
 
 
@@ -137,6 +138,15 @@ def _public() -> dict:
     ages = [(int(row["read_on"][:4]) - int(row["date"][:4])) * 12 + int(row["read_on"][5:7]) - int(row["date"][5:7]) for row in outdated]
     given_by = evidence("public-answers")["all"]["given_by"]
     return {"answers": len(rows), "services": list(SERVICES.values()), "given_by": given_by, "contradicted": len(wrong_now), "right_then": len(outdated), "right_then_by_bots": sum(row["kind"] == "bot" for row in outdated), "age_in_months": median(ages), "under_a_year": sum(age < 12 for age in ages), "borderline": sum(row["sure"] != "yes" for row in wrong_now)}
+
+
+def _real_bot() -> dict:
+    """One real support bot whose answer was right when it gave it, and whose page has changed since. An example, found by going from the page back to the answers, and no rate."""
+    found = evidence("real-bot-answers")["found_outside_the_count"]["railway_free_credit"]
+    then, now = re.findall(r"\$\d+", found["what"])
+    thread = next(t["link"] for t in found["threads"] if t["link"].endswith("can-i-switch-to-free-plan-6c3e2420"))  # it answers just that question, in one sentence
+    return {"service": "Railway", "threads": found["threads_with_the_old_value"], "then": then, "now": now, "since": found["first_copy_with_the_new_value"]["copy_of"][:10], "read_on": found["page_now"]["read_on"],
+            "thread": thread, "page_then": found["page_then"]["link"], "page_since": found["first_copy_with_the_new_value"]["link"]}  # fmt: skip
 
 
 def _releases(steps: dict[str, list[dict]]) -> list[dict]:

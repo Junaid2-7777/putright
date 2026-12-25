@@ -68,6 +68,15 @@
    ]
   },
   {
+   "name": "railway_threads_with_the_old_credit",
+   "value": "16",
+   "file": "evidence/real-bot-answers.json",
+   "field": "found_outside_the_count.railway_free_credit.threads_with_the_old_value. An example, and no rate",
+   "said": [
+    "in at least # threads that the free plan"
+   ]
+  },
+  {
    "name": "public_answers_contradicted",
    "value": "112 of 280",
    "file": "evidence/public-answers.json",
@@ -695,7 +704,7 @@
  "size": {
   "python_modules": 66,
   "scripts": 45,
-  "evidence_files": 54,
-  "tests": 3450
+  "evidence_files": 55,
+  "tests": 3462
  }
 }

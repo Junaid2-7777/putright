@@ -141,7 +141,7 @@ def test_the_desk_says_what_really_happened(demo, status, same, before, after):
     approve(demo, r)
     said = on_the_desk(demo, r["answer"])
     assert after in said["panel"]
-    assert f"{after.split('.')[0]} on the desk, and this person got no message about it." in for_the_person(demo, r["person"])["thread"]
+    assert (f"The answer was {after.split('.')[0].lower()} later, and they got no message about it." if after.startswith(("Taken back", "Corrected")) else "Putright found that the page still says this, so there was nothing to tell.") in for_the_person(demo, r["person"])["thread"]
 
 
 def test_a_low_score_gets_no_excuse(demo):
@@ -211,9 +211,9 @@ def test_a_correction_that_was_taken_back_says_so_to_the_person(demo):
     twice = store.one("select w.id, person from repairs w join repairs a on a.answer=w.answer join answers on answers.id=w.answer where w.approval='waiting' and a.approval='approved' and not coalesce(json_extract(a.proof, '$.still_true'), 0)")
     row = store.one("select * from repairs where id=?", like["id"])
     store.write("update repairs set status='taken back', code='', message=?, action='correct quietly', action_reason=?, proof=? where id=?", *(row[k] for k in ("message", "action_reason", "proof")), twice["id"])
-    assert "Taken back on the desk" not in for_the_person(demo, twice["person"])["thread"]
+    assert "The answer was taken back later" not in for_the_person(demo, twice["person"])["thread"]
     approve(demo, twice)
-    assert "Taken back on the desk, and this person got no message about it." in for_the_person(demo, twice["person"])["thread"]
+    assert "The answer was taken back later, and they got no message about it." in for_the_person(demo, twice["person"])["thread"]
 
 
 def test_a_doubt_on_the_first_version_does_not_blame_the_pages(desk, monkeypatch):  # noqa: F811

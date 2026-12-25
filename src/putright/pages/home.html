@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Putright corrects what your support bot already said</title>
-<meta name="description" content="When your docs change, Putright checks every answer your support bot already gave, corrects the ones that are no longer true, and writes to the people who still need to know.">
+<meta name="description" content="When your docs change, Putright checks every answer your support bot already gave, and corrects the ones that are no longer true. A person approves every letter, and your helpdesk sends it.">
 <meta property="og:title" content="Putright corrects what your support bot already said">
 <meta property="og:description" content="When your docs change, Putright corrects the answers your support bot already gave. Watch a recorded run.">
 <meta property="og:image" content="/pages/social.png">
@@ -18,7 +18,7 @@
   <div class="lede">
     <div>
       <h1>When your docs change, Putright corrects the answers your support bot already gave.</h1>
-      <p>It checks every old answer against the new page, corrects the ones that are no longer true, and writes to the people who still need to know. A person approves every message.</p>
+      <p>It checks every old answer against the new page, corrects the ones that are no longer true, and writes a letter to the people who still need to know. A person approves every letter, and your helpdesk sends it.</p>
     </div>
     <div class="act">
       <a class="button" href="/watch?play">Watch it work, 60 seconds</a>
@@ -71,7 +71,7 @@
       </div>
       <div class="galley">
         <div><p class="said">Then a person reads the old answer, the new one and the line of the page. Nothing is sent without a yes.</p></div>
-        <div><p><b>Try to fool it</b> Tell the bot to ignore the pages, <a href="/read#trick">and read what it says</a>.</p></div>
+        <div><p id="trick"><b>Try to fool it</b> Tell the bot to ignore the pages, <a href="/read#trick">and read what it says</a>.</p></div>
       </div>
     </div>
   </section>
@@ -85,8 +85,9 @@
 
   <section>
     <h2>It happens to real support answers.</h2>
+    <p id="bot" hidden></p>
     <p id="real" hidden></p>
-    <p>A wrong answer from a bot can cost money: a tribunal ordered Air Canada to pay a customer <a href="https://www.dww.com/articles/bc-tribunal-finds-air-canada-liable-for-inaccurate-advice-given-by-website-chatbot">812.02 Canadian dollars</a>. Putright is about the answers that were right once. If a customer has to ask again, that costs a support centre in the United States about <a href="https://assets.ujet.cx/resource-center-pdfs/US_CC_DMG_2026_UJET.pdf">$5.84 by web chat or $7.20 by phone</a>.</p>
+    <p>If a customer has to ask again, that costs a support centre in the United States about <a href="https://assets.ujet.cx/resource-center-pdfs/US_CC_DMG_2026_UJET.pdf">$5.84 by web chat or $7.20 by phone</a>.</p>
     <p>You keep your bot. It sends only what you approved.</p>
     <p class="act"><a class="button" href="/connect">See how it connects</a> <a href="/record">All the evidence, and where it is weak</a> <a href="https://github.com/Junaid2-7777/putright">The code</a></p>
   </section>
@@ -157,12 +158,14 @@ async function example(story, end) {
   const open = (await get('/api/desk')).to_read[0], a = open && await get('/api/answer/' + open.answer)
   return a && {question: a.question, before: a.original_body || a.body, after: '', why: open.why || ''}
 }
+/* The link leads to one recorded question. If this recording has none, there is nothing to try */
+const trick = story => { if (!story.prepared?.questions?.some(q => q.kind === 'manipulation')) $('trick').remove() }
 async function cloud(story, run) {
   const read = story.judged, about = $('cloud-about')
-  if (!run?.trace && !read?.of) return $('cloud').remove()
+  if (!read?.of) return $('cloud').remove()  // each run has a number of its own, also if it was recorded without Future AGI
   $('cloud').hidden = false
   about.append('Its tracer writes down each model call, each search, each refusal and each score. ')
-  if (read?.of) about.append(`In this recording its groundedness check read ${count(read.of, 'draft')} and refused ${read.refused || 'none'}. `)
+  about.append(`In this recording its groundedness check read ${count(read.of, 'draft')} and refused ${read.refused || 'none'}. `)
   if (!run?.trace) return
   about.append('Its free plan keeps a trace for 14 days, so the recorded file of the run above is drawn here: trace ', el('code', '', run.trace), '.')
   const found = (await get('/api/trace/' + run.answer).catch(() => [])).find(t => t.id === run.trace)
@@ -196,6 +199,10 @@ async function measured() {
   $('by-code').textContent = of(by.code.stopped); $('by-second').textContent = of(by['second model'].stopped); $('by-cloud').textContent = of(by['Future AGI'].stopped)
   $('fooled').textContent = `In our test an AI agent that did not know our rules wrote ${all} answers about the pages of Docker and Cloudflare, ${m.fooled.false} of them false and made to slip through. Plain code and the second model together stopped ${by.both.stopped === m.fooled.false ? `all ${m.fooled.false}` : by.both.stopped}.`
     + `${wrongly ? ` They also stopped ${wrongly} of ${m.fooled.true} true ones, which then go to a person.` : ''} Here are three of the false ones, each beside the check that stopped it.`
+  const b = m.bot, link = (text, to) => Object.assign(el('a', '', text), {href: to})
+  $('bot').append(`In ${b.service}’s public forum the support bot told people in at least ${b.threads} threads, `, link('such as this one', b.thread), `, that the free plan includes ${b.then} of usage a month. `, link('The price page said so then', b.page_then), `. Since ${day(b.since)} `, link(`it says ${b.now}`, b.page_since),
+    `, and on ${shortDay(b.read_on, b.since)} none of those threads had been corrected. The bot was right on its day. Nobody goes back.`)
+  $('bot').hidden = false
   const r = m.releases.find(r => r.told)
   $('real').textContent = `${r.library} ${r.release} broke ${r.broke} code answers that a support bot had given in public. ${r.told} of them had been given in the last 30 days, or in a thread that was still open, to ${count(r.told_people, 'person', 'people')}. `
     + `And of ${m.public.answers} public answers about prices and limits, by staff, by other users and by bots, ${m.public.contradicted} contradict the page of today, ${m.public.borderline} of them narrowly. ${m.public.right_then} of the ${m.public.contradicted} were right when they were given.`
@@ -204,9 +211,9 @@ async function measured() {
 get('/api/story').then(story => {
   const run = story.runs.find(r => r.repair === story.show)
   first(story); if (story.video) film()
-  oneRun(story, run); cloud(story, run); four(story)
+  oneRun(story, run); cloud(story, run); four(story); trick(story)
 }).catch(() => { for (const id of ['run', 'cloud', 'ends']) $(id)?.remove(); $('dates').append(el('li', '', 'The recording could not be opened. Please load the page again.')) })
-measured().catch(() => $('real').remove())
+measured().catch(() => { $('bot').remove(); $('real').remove() })
 </script>
 </body>
 </html>

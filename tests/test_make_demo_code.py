@@ -123,6 +123,7 @@ def test_what_the_program_does_with_them_is_written_down(script, agent, capsys):
     assert wrote["new"].startswith("from lib.core import Found") and wrote["level_says"].startswith("Tested: it ran on 2")
     assert [(s["who"], s["what"]) for s in wrote["steps"]] == [("agent", "search"), ("code", "refused"), ("code", "passed")]
     assert (gave_up["how"], gave_up["new"], gave_up["status"]) == ("given up", "", "taken back") and "Nothing in version 2" in gave_up["reason"]
+    assert "from lib.core import Found" in wrote["letter"] and gave_up["letter"] and "approved" not in wrote["letter"] + gave_up["letter"], "the replay shows the letter as one that nobody got"
     text = script.TO.read_text(encoding="utf-8")
     assert "jane" not in text and "bob" not in text and "person-0" not in text
     assert "Read them before they are published." in capsys.readouterr().out

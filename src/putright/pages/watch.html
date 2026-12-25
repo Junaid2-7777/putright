@@ -239,6 +239,7 @@ function codeRun(c) {
   text.append(el('h3', '', c.question), changedLines(c))
   if (c.steps?.length > 1) { const steps = el('details'); steps.append(el('summary', '', c.new ? 'How it was put right, step by step' : 'What the agent tried, step by step'), walk(c.steps, {before: c.old})); text.append(steps) }
   text.append(whole)
+  if (c.letter) { const letter = el('details'); letter.append(el('summary', '', 'The letter that Putright wrote, not sent'), slip(c.letter, c.old, '', 'Not sent', c.new ? 'Correction' : 'Taken back', true)); text.append(letter) }
   margin.append(el('p', '', `${c.library} ${c.release} broke it. ${c.broke || ''}`), el('p', '', c.new ? c.how === 'looked up' ? 'The new place of the import was looked up, without a model.' : `An agent wrote the new code in ${seconds(c.seconds)}${c.refused ? `, and was sent back ${often(c.refused)}` : ''}.` : c.status === 'taken back' ? 'Nothing in this release takes its place, so the answer is taken back.' : 'The agent gave up, and nothing is sent.'))
   if (!c.new && c.reason) margin.append(el('p', '', plainly(c.reason)))
   if (c.level_says) margin.append(el('p', '', c.level_says))
