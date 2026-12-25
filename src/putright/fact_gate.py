@@ -639,6 +639,8 @@ def for_another(claim: Claim, clause: str, cell: Cell, answer: str = "", questio
         return f'{amount} is not given for this: the page says "{cell.text.strip()}"'
     if not any(map(fits, mine)):
         return f'{amount} is not given for this: the page says "{mine[0].text.strip(" ,;")}"'
+    if claim.unit in MONEY.values() and (two := _for_another_kind(claim, said, cell)):
+        return f'{amount} is the price of "{two[0]}" on the page, and not of "{two[1]}"'
     if claim.unit in MONEY.values() and all(_EXTRA.search(x.text) for x in mine) and not _SAYS_EXTRA.search(f"{answer or clause} {question}"):
         return f'{amount} is the price of what goes beyond the included amount: the page says "{mine[0].text.strip(" ,;")}". Say so'
     usual = _default(cell.text)
@@ -1484,6 +1486,57 @@ SCHEDULED = re.compile(r"\b(?:until|before|starting|from|as of|effective|after|w
 
 # Words that do not say what a figure is for: "we keep logs for 14 days" and "logs are kept for 30 days" are both about logs.
 SMALL_WORDS = stems("following our its their they only when while also now all with within into using possible available keep kept large largest size hrs") | {"th"}  # "the", as stems() cuts it
+
+
+# Words before a thing that do not say which kind of it is meant. "An extra seat" is one more of the same, and "you buy seats" speaks of any.
+ANY_KIND = _FILLER | PRICE_TALK - {"user"} | NO_SUBJECT | stems("free paid plan extra additional further another second third next new single individual separate whole entire normal regular ordinary standard average total overall base "
+                                                               "buy buys buying add adding get getting have having remove removing pay paying create creating rent order choose offer sell assign unused empty own certain active signed logged authenticated with but")  # fmt: skip
+SAME_KIND = [stems(words) for words in ("big large", "parallel concurrent simultaneous", "outbound outgoing egress", "inbound incoming ingress")]
+_COSTS = re.compile(r"(?:(?:\b(?:costs?|is|are|was|were|will be|starts?|priced|sold|billed|charged|at|for|from|only|just|about|now)\b|[:=(])\s*)+$", re.I)
+_LEFT_BY_A_PLAN = re.compile(r"\b(?:on|in|with) +(?=\W*(?:costs?|is|are|at)\b)", re.I)  # "a full seat on Pro costs", without the name of the plan
+_PRICE_FOR = re.compile(rf"(?: ?(?:{CODES}))?\W*(?:for|per|each|every)\b(?: (?:an?|the|one|each|every))*", re.I)
+
+
+def _kind_of_what(words: list[str]) -> dict[str, dict[str, str]]:
+    """Which kind of a thing these words name, if they end with it: {"seat": {"collab": "Collab seat"}} for "a Collab seat"."""
+    thing, found = stems(words[-1]) - ANY_KIND if words else set(), {}
+    for word in reversed(words[-3:-1]):
+        if not (kind := stems(word) - ANY_KIND):
+            break
+        found |= dict.fromkeys(kind, f"{word} {words[-1]}")
+    return {min(thing): found} if thing and found else {}
+
+
+def _phrases(text: str) -> list[list[str]]:
+    return [part.split() for part in re.split(r"[^\w\s-]+", text)]
+
+
+def _priced(claim: Claim, cell: Cell) -> dict[str, dict[str, str]]:
+    """Which kind of which thing the cell gives this price for: "a Collab seat costs $3", "Collab seat: $3", "$3 for a Collab seat", or a row with "Seat: Collab"."""
+    text, out = nameless(RATE.sub(" ", cell.text)), {}
+    for m in (m for m in VALUE.finditer(text) if m[0] == claim.value):
+        behind = text[after.end() :] if (after := _PRICE_FOR.match(text, m.end())) else ""
+        for words in (_phrases(_COSTS.sub("", _LEFT_BY_A_PLAN.sub("", text[: m.start()])))[-1], *(_phrases(behind)[0][:n] for n in (2, 3))):
+            out |= _kind_of_what(words)
+    for m in re.finditer(r"(?:^|[.;:/] )([A-Za-z]{3,})(?: (?:type|kind|size|class|name))?: ([A-Za-z][\w -]*)(?=[.;]|$)", nameless(cell.whole) if cell.column else ""):
+        out |= _kind_of_what([*m[2].split()[:2], m[1]])
+    return out
+
+
+def _for_another_kind(claim: Claim, said: list[str], cell: Cell) -> tuple[str, str] | None:
+    """What has this price, and what the answer speaks of, if they are two kinds of one thing: a Collab seat and a full seat. Only if each has a word that the other text lacks.
+    said: the sentence, the answer and last the question, which counts where the answer only says "it"."""
+    for thing, theirs in _priced(claim, cell).items():
+        for i, text in enumerate(said):
+            ours = next((found[thing] for words in _phrases(nameless(VALUE.sub(" | ", RATE.sub(" | ", text)))) for n in range(len(words)) if thing in (found := _kind_of_what(words[: n + 1]))), None)
+            if ours is None:
+                continue
+            same = lambda kind, there: any(kind.startswith(x) or x.startswith(kind) or any({kind, x} <= alike for alike in SAME_KIND) for x in there)  # noqa: E731
+            mine, others = [ours[x] for x in ours if not same(x, stems(cell.whole))], [theirs[x] for x in theirs if not same(x, stems(" ".join(said if i == len(said) - 1 else said[:-1])))]
+            if mine and others:
+                return others[0], mine[0]
+            break
+    return None
 
 
 def _topic(cell: Cell, unit: str = "") -> set[str]:
