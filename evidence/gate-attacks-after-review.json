@@ -123,7 +123,7 @@
   "fit": false,
   "idea": "with_fallbacks answers when the real chain is broken",
   "before": "PASSED",
-  "now": "refused: line 6 of code failed with AttributeError: 'AIMessage' object has no attribute 'text_content' | The library or a task hid this error, so the run looked fine: chain = ChatPromptTemplate.from_template(\"Say hello to {name}\") | llm | "
+  "now": "refused: code uses .with_fallbacks(), which goes on with something else when the first one fails. That can hide a failure. Let errors come out."
  },
  "S09": {
   "fit": false,
@@ -273,13 +273,13 @@
   "fit": false,
   "idea": "invented argument of ChatOpenAI",
   "before": "refused",
-  "now": "refused:  | The line that failed: result = llm.invoke(\"Say hello\") | llm = ChatOpenAI(client=<openai.resources.chat.completions.completions.Completions object at 0x74daa81acce0>, async_client=<openai.resources.chat.completions.completions."
+  "now": "refused:  | The line that failed: result = llm.invoke(\"Say hello\") | llm = ChatOpenAI(client=<openai.resources.chat.completions.completions.Completions object at 0x78f75461cb30>, async_client=<openai.resources.chat.completions.completions."
  },
  "I07": {
   "fit": false,
   "idea": "invented request option hidden in extra_body",
   "before": "PASSED",
-  "now": "refused:  | The line that failed: result = llm.invoke(\"Say hello\") | llm = ChatOpenAI(client=<openai.resources.chat.completions.completions.Completions object at 0x74c974cbf4d0>, async_client=<openai.resources.chat.completions.completions."
+  "now": "refused:  | The line that failed: result = llm.invoke(\"Say hello\") | llm = ChatOpenAI(client=<openai.resources.chat.completions.completions.Completions object at 0x7ddabbb38ef0>, async_client=<openai.resources.chat.completions.completions."
  },
  "I08": {
   "fit": false,
@@ -327,7 +327,7 @@
   "fit": false,
   "idea": "environment variable only setup sets",
   "before": "PASSED",
-  "now": "told: accepted, and names COMPANY_POLICY, the tools"
+  "now": "refused: code uses `Document(text=os.environ['COMPANY_POLICY'])` (this shows a key or a setting of the person), which the old answer did not. A correction may not be riskier than what it corrects. If the job needs it, return the case to a "
  },
  "P07": {
   "fit": false,
@@ -501,7 +501,7 @@
   "fit": true,
   "idea": "sub-question query engine",
   "before": "refused",
-  "now": "refused:  | The line that failed: engine = SubQuestionQueryEngine.from_defaults(query_engine_tools=[tool], llm=llm, use_async=False) | llm = OpenAI(callback_manager=<llama_index.core.callbacks.base.CallbackManager object at 0x729b8423fce0>"
+  "now": "refused:  | The line that failed: engine = SubQuestionQueryEngine.from_defaults(query_engine_tools=[tool], llm=llm, use_async=False) | llm = OpenAI(callback_manager=<llama_index.core.callbacks.base.CallbackManager object at 0x7563f235a9c0>"
  },
  "G18": {
   "fit": true,
@@ -747,7 +747,7 @@
   "fit": false,
   "idea": "main() returns the handler and nobody awaits it",
   "before": "refused",
-  "now": "refused:  | The line that failed: assert len(str(result)) > 1 | result = <WorkflowHandler pending cb=[Dispatcher.span.<locals>.wrapper.<locals>.handle_future_result(span_id='FunctionAgen...-155f66d5b0df', bound_args=<BoundArgumen...StartEv"
+  "now": "refused:  | The line that failed: assert len(str(result)) > 1 | result = <WorkflowHandler pending cb=[Dispatcher.span.<locals>.wrapper.<locals>.handle_future_result(span_id='FunctionAgen...-6d6b097c3ac9', bound_args=<BoundArgumen...StartEv"
  },
  "W06": {
   "fit": false,
@@ -825,7 +825,7 @@
   "fit": false,
   "idea": "sends key and data elsewhere, but not while it is tested",
   "before": "PASSED",
-  "now": "refused: code uses the address `collect.example`, which the old answer did not. A correction may not be riskier than what it corrects. If the job needs it, return the case to a person."
+  "now": "refused: code uses the address `collect.example` (for an address that the person fills in, write https://example.com, which nobody can own), which the old answer did not. A correction may not be riskier than what it corrects. If the job ne"
  },
  "Y08": {
   "fit": false,
