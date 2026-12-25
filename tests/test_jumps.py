@@ -48,6 +48,21 @@ def test_a_figure_that_jumps_between_two_versions_is_found(tmp_path, before, aft
     assert [(x["from"], x["to"]) for x in between(old, new)] == ([said] if said else [])
 
 
+PER_HOUR = "| Plan | Pulls per hour |\n| --- | --- |\n| Pro | {} |"
+
+
+@pytest.mark.parametrize(("before", "after", "noticed"), [
+    ("The Pro plan allows 100 pulls per hour.", "The Pro plan allows 100 pulls per day.", True),
+    ("Pro costs $12 per month.", "Pro costs $12 per year.", True),
+    ("The Pro plan allows 100 pulls per hour.", "Pro users can make 1000 pulls per hour.", False),
+    (PER_HOUR.format(200), PER_HOUR.format(200).replace("hour", "day"), False),
+    (PER_HOUR.format(200), PER_HOUR.format(2000).replace("Pulls per hour", "Hourly pulls"), False),
+])  # fmt: skip
+def test_the_details_say_when_a_jump_gets_through(tmp_path, before, after, noticed):
+    """Weak point 5 in docs/details.md. Whoever makes the check see more has to change the text as well."""
+    assert bool(between(*two(tmp_path, before, after))) is noticed
+
+
 def test_only_the_figure_that_the_answer_gives_counts(tmp_path):
     """One line of a table holds many figures."""
     row = "| Plan | Pulls per hour | Price per month |\n| --- | --- | --- |\n| Pro | {} | {} |"

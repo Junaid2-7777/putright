@@ -55,4 +55,13 @@ Our own score for answers that are taken back could not see it either: it asks w
 
 **A real case.** The review had said that no bot answer in our study of prices had gone out of date. So we looked at three public support bots, by a rule written beforehand. 2 of 56 answers are outdated now, too few for a rate. One price change had left the old figure in 16 threads. [Section 14](benchmarks.md#14-real-answers-of-support-bots)
 
+**The evening of 25 December.** More of the list was mended, part by part, and other AI agents then looked for what was still wrong. Two examples of what they found:
+
+- **Letters into Zendesk.** Our script could post a letter that a person had taken back a moment before, or one whose page had changed while Zendesk asked for a pause. Two computers could open two new tickets for one customer. Now it asks once more after every wait, and a test lets something go wrong before each single request. All of this ran against our own stand-in for Zendesk.
+- **The desk.** One click could approve letters that had not been on the screen. Now it approves only those that stood on the card.
+
+The same evening brought the page `/try`, where anybody can write a false answer and our plain code reads it in the browser.
+
+**26 December, 00:37.** The rules were frozen and published (commit `0cf2226`) before the blind sets and the answers of the real bots were run.
+
 ⟦more⟧

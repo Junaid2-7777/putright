@@ -2,21 +2,23 @@
 
 How each part works, why it works that way, where it stops, and which experiments failed. The numbers and their files are in [the benchmarks](benchmarks.md).
 
-[Weak points](#weak-points) · [The loop](#the-loop) · [The plan](#the-plan) · [Old answers](#old-answers-from-a-file) · [Pages](#reading-pages) · [The gate for pages](#the-gate-for-pages) · [The gate for code](#the-gate-for-code) · [No answer](#when-nothing-can-be-proven) · [Who is told](#who-is-told) · [Learning](#what-it-learns-from-the-desk) · [Future AGI](#future-agi) · [Private data](#private-data) · [TrajectDB](#trajectdb) · [Experiments](#experiments-including-the-ones-that-failed) · [Where everything is](#where-everything-is)
+[Weak points](#weak-points) · [The loop](#the-loop) · [The plan](#the-plan) · [Old answers](#old-answers-from-a-file) · [Pages](#reading-pages) · [The gate for pages](#the-gate-for-pages) · [The gate for code](#the-gate-for-code) · [No answer](#when-no-answer-passes-the-checks) · [Who is told](#who-is-told) · [Learning](#what-it-learns-from-the-desk) · [Future AGI](#future-agi) · [Private data](#private-data) · [TrajectDB](#trajectdb) · [Experiments](#experiments-including-the-ones-that-failed) · [Where everything is](#where-everything-is)
 
 Three words come up everywhere. The *desk* is the page where a person decides about each correction. The *ledger* is the SQLite file that keeps every answer, its check and everything that happened to it. A *gate* is plain code that refuses an answer and says why.
 
 ## Weak points
 
 1. **Public answers from forums.** Blind, on two services we had never tuned for, 42 of 100 forum answers were handled right and 45 were left open for a person. Of the 42 letters 3 said something untrue, and a reader found 20 misleading. [More](benchmarks.md#3-real-public-answers-the-weakest-result)
-2. **Rewriting code after a class was removed.** On a library that was held back until the end, 8 of 24 repairs were fit to send. Moved imports are the strong part. A person decides about every rewritten answer. [More](benchmarks.md#7-code-rewritten-by-the-agent)
+2. **Rewriting code after a class was removed.** On a library that was held back until the end, 8 of 24 repairs were fit to send. So take rewritten code as a draft that a person has to read and finish. Nobody gets it before a person has approved it. Moved imports are the strong part. [More](benchmarks.md#7-code-rewritten-by-the-agent)
 3. **False statements without a figure.** Plain code compares amounts, plans, days and conditions. "You are entitled to a refund" gets past it beside the line "Refunds are possible within 14 days", and only the second model or Future AGI's check can stop it. Against 78 false answers, most of them of this kind and written by an AI agent that had read the rules, the gate alone stops 39. [More](benchmarks.md#1-false-answers-about-pages)
 4. **Answers that were wrong from the start.** Putright is built to find what a change has overtaken. Of 19 public answers that had been wrong on their own day it noticed 1, took 12 for right and left 6 open. [More](benchmarks.md#3-real-public-answers-the-weakest-result)
-5. **The page counts as true.** If somebody mistypes a figure on it, a new question gets that figure, unless it is suddenly five times as large or as small. Then a person looks at the page first. For past answers the desk marks such a jump. And if a page gains a line that contradicts an old answer while the old line still stands, the test takes the answer for right. We saw this on a made-up page.
+5. **The page counts as true.** If somebody mistypes a figure on it, a new question gets that figure, unless it is suddenly five times as large or as small. Then a person looks at the page first. That works while the rest of the line stays nearly as it was. If the sentence or the heading of its column was reworded as well, the jump can get through. If only the period changed, such as "per hour" to "per day", we saw it noticed in most sentences and in no table. For past answers the desk marks such a jump. Two figures for the same thing under two headings of one page are not compared, so either of them passes plain code. And if a page gains a line that contradicts an old answer while the old line still stands, the test takes the answer for right. We saw this on a made-up page.
 6. **A refused draft comes back in other words.** The gate tells the agent why it refused, and the second model does not see the refused draft. How often a false answer gets through that way, nobody has measured.
 7. **English only.** Another language is noticed, and a person gets the answer or the question.
 8. **Not built yet.** Letters go into Zendesk through an example that was never tried on a real account. Other helpdesks get them as a file or through your own code. All operators share one key, and the name they type is noted and not checked. The page for questions is no chat: each question stands alone. For code, the libraries and their releases are typed into [`libraries.py`](../src/putright/libraries.py).
 9. **Nobody outside the team has used it on their own support answers yet.** All judgements in the benchmarks come from AI agents.
+
+<a id="cost"></a>
 
 **What does an outdated answer cost?** We found no figure, and no company that had to pay because an answer had become outdated later. What is documented comes close to it. The US tax office [keeps old versions](https://www.irs.gov/newsroom/irs-updates-process-for-frequently-asked-questions-on-new-tax-legislation-and-addresses-reliance-concerns) of certain public answers, so that people can find the one they relied on. A US health insurer that wrongly tells a member that a doctor is in its network [may charge them only the in-network share](https://www.law.cornell.edu/uscode/text/42/300gg-115). And a UK bank was told to [pay 200 pounds](https://www.financial-ombudsman.org.uk/decision/DRN-5002175.pdf) for the distress after its website and an adviser had given customers a wrong mortgage figure. The adviser had used information from 2021. The ombudsman found no financial loss. We have not interviewed a buyer yet.
 
@@ -75,7 +77,7 @@ A page is cut into statements: a group of sentences, a bullet with its heading, 
 - A page that comes back with only half of its statements, with less than half of its amounts, or with less than a tenth of the old statements waits for a person.
 - A PDF, an error page, a sign-in page or a page that only scripts can fill is refused with a sentence that says what to do.
 
-**If two pages disagree,** the gate notices that another line gives a different amount for the same plan and the same thing. The agent gets one more look, in case that figure is about something else. If the two still disagree, nobody gets an answer until a person has seen both lines. The rule misses the same thing in other words, such as "allows 25 seats" beside "a workspace holds up to 40 seats". Now and then it holds back a true answer. And it can only see pages that it was given: on 24 December 2026 Docker's documentation gave a free account 200 pulls per 6 hours and its [pricing page](https://www.docker.com/pricing/) 100 an hour, and our recorded run reads the documentation alone.
+**If two pages disagree,** the gate notices that another line gives a different amount for the same plan and the same thing. The agent gets one more look, in case that figure is about something else. If the two still disagree, nobody gets an answer until a person has seen both lines. The rule misses the same thing in other words, such as "allows 25 seats" beside "a workspace holds up to 40 seats", and another word in the heading above one of the lines can be enough. **Within one page** it compares only lines under the same subheading, because two headings mostly speak of two things. So plain code does not notice if two sections of one page disagree, and only the second model can. Now and then it holds back a true answer. And it can only see pages that it was given: on 24 December 2026 Docker's documentation gave a free account 200 pulls per 6 hours and its [pricing page](https://www.docker.com/pricing/) 100 an hour, and our recorded run reads the documentation alone.
 
 **A new service** is set up with `uv run putright new`. It reads the live pages, and a model proposes the names of the plans and what the limits count. Names that are not on the pages are thrown away. Other words that the model proposes for the same thing are kept, so a person has to read them once in `service.json`. The field `letters` in that file holds a greeting and a signature for every correction about a page. Both may stay empty, and a letter that a person at the desk writes gets neither. Nothing in the code belongs to one company.
 
@@ -101,7 +103,7 @@ Code from models and from the internet runs only in a container with no network,
 
 **What a proof means.** The code runs on this release and is wired up. It says nothing about how good a real model's reply would be. No customer reads the word "proven": the letter says whether the code ran, or only its imports and calls were compared.
 
-## When nothing can be proven
+## When no answer passes the checks
 
 - **The page has fallen silent.** The old answer is taken back, in words no model wrote. Plain code must agree that no page gives another figure for the same thing. The customer stays on a list on the desk until they have a better answer.
 - **Two pages disagree, a check still objects, or the second model gave no reply.** A person decides. Nobody is told anything until then.
@@ -115,7 +117,7 @@ A customer can object to a correction. The objection lands on the desk beside th
 
 An open conversation leads to a letter, and so does an answer of the last 30 days, or of the last 180 if the change is about money or a figure went down. Both are settings. If nobody knows whether the conversation is open, only the age counts. A person at the desk can decide otherwise before the approval. The days count from the first answer and not from our last letter: somebody whose correction goes out of date as well hears of it only if one of these holds. An older answer is corrected quietly, so that a connected bot stops repeating it.
 
-Nobody is told either if the change does not matter to them. Code looks first: if another figure or day stands on the page, or an amount or a plan is gone, it matters. Otherwise the second model is asked, and without a reply the person is told.
+Nobody is told either if the change does not matter to them. Code looks first. The change matters if the page gives another figure or day for the same thing, if the new answer has lost an amount or no longer speaks of refunds, costs or deleted data, or if it names only plans that the old one did not name. Everything else is left to the second model, also a plan that is dropped while another one stays. Without a reply from it the person is told.
 
 What would have happened if each of these releases had come out with Putright in use:
 
@@ -156,6 +158,8 @@ When an operator declines a repair, changes its words, sends it back, calls an a
 
 They say how to answer. They are no source for a fact: the gate checks the next answer as strictly as before, so a wrong figure in a decision does not reach a customer unless the page has it too.
 
+**New questions start from old answers.** For a question about code, the agent gets the code of up to two stored answers to similar questions that still work on this release, with the note whether it ran or only its imports were checked. For a question about a page, it is told on which lines up to two corrected answers to similar questions stand, if a person had approved them. In both cases it does not see what the other person had asked.
+
 ⟦lessons result⟧
 
 ## Future AGI
@@ -169,7 +173,7 @@ With both keys set, every run goes to the project `putright` in the dashboard. W
 
 Code repairs do not go through `groundedness`, because no line of a page says whether code is right.
 
-**What we use, and what not.** The kit is `agent-learning-kit`, because the older `ai-evaluation` was retired on 12 December 2026. It is an optional install, and the tests that need it are skipped without it. We chose Pydantic AI for the agent and have not compared it with Future AGI's Omega.
+**What we use, and what not.** The kit is `agent-learning-kit`, because the older `ai-evaluation` was retired on 12 December 2026. It is an optional install, and the tests that need it are skipped without it. We chose Pydantic AI for the agent, because it is Python like the rest of the program and holds the tools and the replies of a model to fixed types. Agents for Omega, Future AGI's own framework, are written in TypeScript. We have not compared the two.
 
 Two things that cost us time. A task takes the filter in the form the dashboard saves; with the documented `span_attributes_filters` ours failed without a reason. And scores that we sent along with a span stood under "Events", not under "Evals".
 
@@ -177,7 +181,7 @@ Two things that cost us time. A task takes the filter in the form the dashboard 
 
 Before a question or an answer goes to a model, to Future AGI or into a trace, e-mail addresses, phone numbers, card and account numbers, the numbers of orders, invoices and tickets, and keys are replaced by words such as [email]. The letter to the person holds the real value again. Lines of the public pages are sent as they are, because everybody can read them. The same number in a customer's question is still hidden.
 
-**Names, streets and illnesses are not hidden.** The mask knows the form of a value and not its meaning. So a short number that stands alone, without a word such as "order" before it, stays as well.
+**Names, streets and illnesses are not hidden.** The mask knows the form of a value and not its meaning. So a short number that stands alone, without a word such as "order" before it, stays as well. Small and round numbers stay even behind such a word, as in "order 404" or "order 4800", because they are more often a limit. After "order number" or "order #" they are hidden.
 
 Set `PUTRIGHT_KEEP_DAYS=90` and Putright deletes answers that are closed and older than 90 days, with their corrections, letters, questions and agent runs on this computer. Without it, answers are kept for ever.
 

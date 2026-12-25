@@ -134,7 +134,7 @@ The first table of this section comes from a version of the same day that is not
 
 **How far "repaired" goes.** Nothing of these answers was run. In 62 of the 203 every library call could be read and fits. In 121 some calls could not be read, and in 20 there was no call to the library.
 
-The migration tables were only used to mark the result. The repair code never reads them. Names that are in no table were not compared. `measure_lookup.py`, which does this for LlamaIndex, needs a copy of its table that is not in this repository.
+The migration tables were only used to mark the result. The repair code never reads them. Names that are in no table were not compared. `uv run python scripts/measure_lookup.py locked` does this for LlamaIndex (Docker, no key). It needs the library's table, which is public: save [`mappings.json` of version 0.10.1](https://raw.githubusercontent.com/run-llama/llama_index/v0.10.1/llama-index-core/llama_index/core/command_line/mappings.json) as `.cache/official-mappings.json`. The copy we used holds the same 828 names and one more, `BaseReader`, which is among the names we looked up. So with the public file one name fewer can be compared than our 80.
 
 [`lookup-held-to-calls.json`](../evidence/lookup-held-to-calls.json), [`lookup-locked.json`](../evidence/lookup-locked.json), [`langchain-lookup-locked.json`](../evidence/langchain-lookup-locked.json) · `uv run python scripts/measure_lookup_langchain.py locked` (the imports only. Docker, no key)
 
@@ -200,6 +200,8 @@ All of this was before the fixes of 24 and 25 December, and it was not measured 
 **What runs.** The real program with an empty ledger. Somebody asks, 24 made-up old answers are read, Docker's live pages are loaded, everything is tested again and repaired, the corrections are approved, and the first person reads theirs. A script plays the visitor and the operator. It begins on the pages of 21 January 2025 on purpose, so that the first answer is right on the old page and wrong on the new one.
 
 **23 December, frozen code.** 3 of 3 in a row without an error, in 9 to 19 minutes, with 7 people told each time. All three asked the same two questions. In each run the script also accepted one page that the desk had held back because it had changed a lot. One of the three first answers had a fault: it gave the 40 pulls an hour as if they held already, although the page said from 1 March. Today's gate refuses such an answer. [`loops.json`](../evidence/loops.json)
+
+**The same old answers, recorded again.** How they end moves a little, because a model looks for the lines and writes the new answer. Of the recordings made while we were building, one took back 8 of the 24 old answers, a later one 3 and another one 5. Rules were changed in between, and we kept no file of the first two. The three loops above ran on one version of the code and took back 4 each. On the final code this is not measured yet. `uv run python scripts/measure_recording.py --repeat 5` counts how many answers end the same way (needs a model key).
 
 ⟦loops section⟧
 

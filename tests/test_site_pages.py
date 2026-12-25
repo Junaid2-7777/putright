@@ -17,6 +17,7 @@ from test_handover import asked, desk, folder, given, quiet  # noqa: F401  (a se
 from test_page_texts import PAGES, read, words
 
 from putright import cli, mask
+from putright.decide import USUAL
 from putright.libraries import from_pages
 from putright.record import record
 
@@ -132,7 +133,7 @@ def test_the_first_answer_on_the_start_page_is_the_one_of_the_file():
 
 def test_no_number_of_a_recording_is_typed_into_the_pages():
     """Every figure in the pages is one of these, and none of them comes from a recording."""
-    facts = {"home.html": {"60", "04", "812.02", "5.84", "7.20", "10", "1", "2026", "2025", "40", "15", "14"}, "watch.html": {"2025"}}
+    facts = {"home.html": {"60", "04", "812.02", "5.84", "7.20", "10", "1", "2026", "2025", "40", "15", "14", "30", "180"}, "watch.html": {"2025"}}
     for name, allowed in facts.items():
         body = re.sub(r"(?s)<script>.*?</script>|<head>.*?</head>", "", (PAGES / name).read_text(encoding="utf-8"))
         assert set(re.findall(r"\d[\d.,]*\d|\d", words(body).replace("&nbsp;", ""))) <= allowed, name
@@ -478,7 +479,7 @@ def test_the_code_on_the_connect_page_works(desk, asked, monkeypatch):  # noqa: 
         exec(collect, names)
         exec(collect, names | {"last": 0})
     assert [person for person, _ in sent] == ["user-42"] and "The Free plan allows 5 exports per day." in sent[0][1], "once, also if the bot has lost its place"
-    assert replaced[0] == ("How many exports?", "The Free plan allows 10 exports per day.", "The Free plan allows 5 exports per day.")
+    assert replaced[0] == ("How many exports?", "The Free plan allows 10 exports per day.", "The Free plan allows 5 exports per day.", ""), "the last one names the part of a longer answer, and here all of it was wrong"
 
 
 def test_the_commands_on_the_connect_page_exist(monkeypatch):
@@ -507,6 +508,15 @@ def test_what_the_connect_page_says_is_hidden_is_hidden():
     hidden = mask.hide(said)
     assert not any(value in hidden for value in ("ann@example.com", "555 0132", "4111", "DE89", "88421733", "sk-abc")) and "[email]" in hidden
     assert "Ann Smith" in mask.hide("Ann Smith, 4 Mill Lane, has asthma."), "names, streets and illnesses are not found, and the page says so"
+    not_hidden = re.search(r"<dt>Not hidden</dt><dd>(.*?)</dd>", (PAGES / "connect.html").read_text(encoding="utf-8"))[1]
+    assert {said: mask.hide(f"{said} is late") != f"{said} is late" for said in re.findall("“([^”]*\\d)”", not_hidden)} == {"order 4821": True, "#A-5512": False, "order 404": False, "order 4800": False}
+
+
+def test_the_texts_name_the_days_of_the_rule():
+    """Who gets a letter stands in four places, and the numbers in one."""
+    details = (ROOT / "docs" / "details.md").read_text(encoding="utf-8").split("## Who is told")[1].split("\n\n")[1]
+    for text in (*(file.read_text(encoding="utf-8") for file in (PAGES / "home.html", PAGES / "connect.html", ROOT / "examples" / "your_bot.py")), details):
+        assert re.search(rf"\b{USUAL.usual} days\b.{{0,120}}\b{USUAL.costly}\b", text, re.S)
 
 
 def test_a_mistyped_address_is_struck_and_the_right_one_written_behind_it():

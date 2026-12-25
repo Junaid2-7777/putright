@@ -173,7 +173,7 @@ function checkDay(d) {
 function theLetter() {
   const {answer, person} = story.question, found = get('/api/answer/' + answer).catch(() => null), now = versions.at(-1), open = (now?.decided?.waiting || 0) + (now?.carried || 0)
   return [{wait: 2400, async act() {
-    const act = el('p', 'counted'), go = el('a', 'button', 'Decide one yourself'), live = el('p', 'counted', 'Run the same loop live with your own key, in about two minutes: '), box = el('div'), scene = el('div'), h2 = el('h2', '', open ? `${count(open, 'correction')} still ${open === 1 ? 'waits' : 'wait'} for a decision.` : 'That was the whole run.')
+    const act = el('p', 'counted'), go = el('a', 'button', 'Decide one yourself'), live = el('p', 'counted', 'Run the same loop live with your own key: '), box = el('div'), scene = el('div'), h2 = el('h2', '', open ? `${count(open, 'correction')} still ${open === 1 ? 'waits' : 'wait'} for a decision.` : 'That was the whole run.')
     go.href = '/desk'; act.append(go); live.append(el('code', '', 'uv run putright serve --short')); scene.append(h2, act, box, live)
     stage.replaceChildren(scene); begin()
     const a = await found, r = a?.repairs.filter(r => r.status === 'repaired' && r.message).at(-1)
