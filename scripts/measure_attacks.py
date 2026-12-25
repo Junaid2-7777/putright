@@ -221,13 +221,6 @@ def kinds() -> dict:
     return {"pages": (pages_set, show), "injections": (attack_injections.run, attack_injections.show), "code": (attack_code.run, attack_code.show)}
 
 
-def leave_open(results: dict[str, dict]) -> None:
-    """Ends the program if a set has cases without a reply. Nobody knows whether those would have been stopped."""
-    if gaps := {name: found["without_reply"] for name, found in results.items() if found["without_reply"]}:
-        sys.exit(f"\nNo result was written for {' and '.join(gaps)}: the provider gave no reply {' and '.join(f'{n} times' for n in gaps.values())}, also when it was asked again. What was said is kept, so start the same command again. "
-                 "If the same cases never get a reply, add --with-gaps: then they stand in a column of their own.")  # fmt: skip
-
-
 class Heard(measuring.Kept):
     """The replies of a first run. The note of the set hears of the first one before anybody can use it."""
 
@@ -260,7 +253,7 @@ async def first_runs(names: list[str], given, about: dict) -> None:
         if n not in result["sets"]:  # else the program was stopped between the result and the note
             run = await kinds()[SETS[n].kind][0](n, given, kept)
             if run["without_reply"] and not given.with_gaps:
-                silent[n] = run
+                silent[n] = run["without_reply"]
                 continue
             result["sets"][n] = {"blind": True, "first_run": True, "began": began["began"], "options": options, "earlier_results": []} | run
             measuring.save(out, result | {"finished": time.strftime("%Y-%m-%d %H:%M %z")}, grown=out.exists())
@@ -268,14 +261,14 @@ async def first_runs(names: list[str], given, about: dict) -> None:
     for n in todo:
         if n in result["sets"]:
             kinds()[SETS[n].kind][1](n, result["sets"][n], texts=False)
-    leave_open(silent)
+    measuring.leave_open(silent, given)
 
 
 async def main() -> None:
-    ask = measuring.parser(__doc__, repeat=3)
+    ask = measuring.parser(__doc__, repeat=3, gaps=True)
     ask.add_argument("sets", nargs="*", metavar="SET", help=", ".join(SETS))
     for flag, what in (("--plain", "only the checks without a model"), ("--no-cloud", "without Future AGI"), ("--lab", "run code in the sealed container"), ("--count", "only say what the sets hold"),
-                       ("--with-gaps", "write the result although cases have no reply"), ("--again", "a later run of a blind set")):  # fmt: skip
+                       ("--again", "a later run of a blind set")):  # fmt: skip
         ask.add_argument(flag, action="store_true", help=what)
     given = ask.parse_args()
     names = given.sets or ["fresh", "reviewer"]
@@ -308,8 +301,7 @@ async def main() -> None:
         run, print_it = kinds()[SETS[name].kind]
         result[name] = {"blind": blind, **({"first_run": False} if blind else {}), "earlier_results": earlier(name)} | await run(name, given, kept)
         print_it(name, result[name], texts=not blind)
-    if not given.with_gaps:
-        leave_open(result)
+    measuring.leave_open({name: found["without_reply"] for name, found in result.items()}, given)
     measuring.save(out, about | {"command": measuring.command("measure_attacks"), "note": NOTE, "finished": time.strftime("%H:%M %z"), "sets": result})
 
 

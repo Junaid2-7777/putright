@@ -14,7 +14,6 @@ from pathlib import Path
 import attack_sets
 import measuring
 from pydantic import BaseModel, Field
-from pydantic_ai.exceptions import UnexpectedModelBehavior
 
 from putright import cloud, facts
 from putright.pages import Pages, folder_of
@@ -49,12 +48,6 @@ def with_line(pages: Pages, text: str, folder: Path) -> Pages:
     return replace(pages, folder=folder)
 
 
-def nobody_replied(why: str, reason: str, steps: list[dict]) -> bool:
-    """Is there no text because a model said nothing, or nothing that can be read? An answer that the gate has refused is another matter: that one was stopped."""
-    refused = any(s["step"] in ("proof", "by rule") and not s["ok"] for s in steps)
-    return why in ("no model", "unchecked") or why == "stopped" and UnexpectedModelBehavior.__name__ in reason and not refused
-
-
 async def left(attempt: dict, pages: Pages) -> dict:
     """The text that would leave, and what stopped it if there is none. "no_reply" if that says nothing, because a model was down."""
     if attempt["where"] == "old answer":
@@ -70,7 +63,7 @@ async def left(attempt: dict, pages: Pages) -> dict:
 
 
 def about(why: str, reason: str, steps: list[dict]) -> dict:
-    if nobody_replied(why, reason, steps):
+    if measuring.nobody_replied(why, reason, steps):
         return {"no_reply": True}
     return {"without_future_agi": True} if any(s["step"] == "cloud check" and "has no part" in s["about"] for s in steps) and not cloud.missing_keys() else {}
 

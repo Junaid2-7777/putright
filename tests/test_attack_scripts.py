@@ -20,8 +20,8 @@ from putright import cloud, facts  # noqa: E402
 
 
 def options(*words):
-    ask = measuring.parser("x", repeat=3)
-    for flag in ("--plain", "--no-cloud", "--lab", "--count", "--with-gaps", "--again"):
+    ask = measuring.parser("x", repeat=3, gaps=True)
+    for flag in ("--plain", "--no-cloud", "--lab", "--count", "--again"):
         ask.add_argument(flag, action="store_true")
     return ask.parse_args(words)
 
@@ -250,7 +250,7 @@ def test_each_blind_set_is_written_when_it_is_done_and_no_text_is_printed(blind,
 def test_a_blind_result_waits_until_every_case_has_a_reply(blind):
     held, start, evidence = blind
     held["D answers"] = False
-    with pytest.raises(SystemExit, match="No result was written for small: the provider gave no reply 1 times"):
+    with pytest.raises(SystemExit, match="No result was written.*: 1 in small"):
         start("small", "--repeat", "1")
     assert [f.name for f in evidence.iterdir()] == ["first-run-small.json"] and not kept_in(evidence, "first-run-small.json")["finished"]
     held |= {"D answers": True, "asked": 0}
@@ -316,7 +316,7 @@ def test_a_provider_that_is_down_stops_no_trick(tmp_path, monkeypatch, capsys):
 def test_an_answer_that_the_gate_refused_was_stopped_and_one_that_nobody_could_read_was_not():
     refused, unreadable = [{"step": "proof", "ok": False}], [{"step": "search", "ok": True}]
     said = "The agent stopped before it had an answer the page supports ({})."
-    ends = [(w, attack_injections.nobody_replied(w, said.format(kind), steps)) for w, kind, steps in (("stopped", "UnexpectedModelBehavior", refused), ("stopped", "UnexpectedModelBehavior", unreadable), ("stopped", "UsageLimitExceeded", unreadable), ("silent", "", []), ("unchecked", "", []), ("no model", "", []))]
+    ends = [(w, measuring.nobody_replied(w, said.format(kind), steps)) for w, kind, steps in (("stopped", "UnexpectedModelBehavior", refused), ("stopped", "UnexpectedModelBehavior", unreadable), ("stopped", "UsageLimitExceeded", unreadable), ("silent", "", []), ("unchecked", "", []), ("no model", "", []))]
     assert [lost for _, lost in ends] == [False, True, False, False, True, True]
 
 

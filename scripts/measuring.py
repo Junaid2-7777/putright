@@ -10,14 +10,17 @@ import contextlib
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import time
 from collections import Counter
 from collections.abc import Awaitable, Callable
+from functools import cache
 from pathlib import Path
 from statistics import mean
 
+from pydantic_ai.exceptions import UnexpectedModelBehavior
 from result_file import new_file
 
 from putright import cloud, settings
@@ -32,13 +35,29 @@ PAUSES, IN_A_ROW = (30, 120, 300), 6  # seconds until those without a reply are 
 NO_KEY = "This asks a model, and no key is set. Put ADAPTION_API_KEY into .env (see .env.example) and start it again, or add --stand-in to rehearse it without one. Nothing was asked and nothing was written."
 
 
-def parser(about: str, repeat: int = 1) -> argparse.ArgumentParser:
-    """The command line of a measuring script. about: its docstring, which --help shows as it is."""
+def parser(about: str, repeat: int = 1, gaps: bool = False) -> argparse.ArgumentParser:
+    """The command line of a measuring script. about: its docstring, which --help shows as it is. gaps: it calls leave_open() when it is through."""
     found = argparse.ArgumentParser(description=about, formatter_class=argparse.RawDescriptionHelpFormatter)
     found.add_argument("--repeat", type=_count, default=repeat, metavar="N", help=f"how often to do all of it (default {repeat}). Each run is reported by itself")
     found.add_argument("--stand-in", action="store_true", help="rehearse it without a key. This measures nothing")
     found.add_argument("--out", default="", metavar="FILE", help="where the result goes, instead of a new file in evidence/")
+    if gaps:
+        found.add_argument("--with-gaps", action="store_true", help="write the result although some cases never got a reply. They are counted apart")
     return found
+
+
+def leave_open(gaps: dict[str, int], given: argparse.Namespace) -> None:
+    """Ends the program if cases have no reply. Nobody knows what would have become of them, and the first result of a measurement is the one that counts. gaps: {what: how many}"""
+    if (gaps := {what: n for what, n in gaps.items() if n}) and not given.with_gaps:
+        sys.exit(f"\nNo result was written. Without a reply, also after they were asked again: {', '.join(f'{n} in {what}' for what, n in gaps.items())}. What was said is kept, so start the same command again. "
+                 "If the same cases never get a reply, add --with-gaps: then they are counted apart.")  # fmt: skip
+
+
+def nobody_replied(why: str, reason: str, steps: list[dict]) -> bool:
+    """Is there no answer because a model said nothing, or nothing that can be read? An answer that the gate has refused is another matter: that one was stopped.
+    why, reason and steps as facts.state() and facts.correct() give them."""
+    refused = any(s["step"] in ("proof", "by rule") and not s["ok"] for s in steps)
+    return why in ("no model", "unchecked") or why == "stopped" and UnexpectedModelBehavior.__name__ in reason and not refused
 
 
 def _count(word: str) -> int:
@@ -97,6 +116,19 @@ def changed_code() -> list[str] | None:
     return None if found is None else [line[2:].strip() for line in found.splitlines()]
 
 
+@cache
+def code() -> str:
+    """Eight letters that change with every change of the program or of its models, and not with a commit that only adds a result or mends a page of the site."""
+    found = hashlib.sha256(json.dumps([settings.MODEL, settings.REVIEWER]).encode())
+    for file in sorted((ROOT / "src" / "putright").glob("*.py")):
+        found.update(file.name.encode() + file.read_bytes().replace(b"\r\n", b"\n"))
+    return found.hexdigest()[:8]
+
+
+def digest(file: Path) -> str:
+    return hashlib.sha256(file.read_bytes()).hexdigest()
+
+
 def made_with(given: argparse.Namespace | None = None) -> dict:
     """The day, the hour and the version behind a result, for its first lines."""
     about = {"date": time.strftime("%Y-%m-%d"), "time": time.strftime("%H:%M %z"), "commit": (_git("rev-parse", "HEAD") or commit())[:12] or None, "changed_files": changed_code(), "rules": rules(),
@@ -117,10 +149,22 @@ def command(name: str) -> str:
     return " ".join(["uv run python", f"scripts/{name}.py", *words])
 
 
+A_PATH = re.compile(r"""(?<![A-Za-z])[A-Za-z]:[\\/][^\s"'<>|]*|(?<![\w./])/(?:home|Users)/[^\s"'<>|]*""")
+
+
+def without_paths(found: object) -> object:
+    """A result is published. The text of an error may name a folder of this computer."""
+    if isinstance(found, dict):
+        return {k: without_paths(v) for k, v in found.items()}
+    if isinstance(found, list | tuple):
+        return [without_paths(v) for v in found]
+    return A_PATH.sub("(a path on this computer)", found) if isinstance(found, str) else found
+
+
 def save(file: Path, result: dict | list, grown: bool = False) -> None:
     """grown: this run has begun the file itself, and now there is more to put into it."""
     file.parent.mkdir(parents=True, exist_ok=True)
-    whole = json.dumps(result, indent=1, ensure_ascii=False) + "\n"
+    whole = json.dumps(without_paths(result), indent=1, ensure_ascii=False) + "\n"
     if grown:
         beside = file.with_suffix(".new")
         beside.write_text(whole, encoding="utf-8", newline="\n")
@@ -154,9 +198,9 @@ def the_same(ends: list[dict[str, str]]) -> dict:
 class Kept:
     """What a model has said already, one line for each question, so that a run that was stopped goes on where it was. The key is made from all that the reply depends on."""
 
-    def __init__(self, name: str, given: argparse.Namespace | None = None):
+    def __init__(self, name: str, given: argparse.Namespace | None = None, folder: Path | None = None):
         rehearsal = bool(given and given.stand_in)
-        self.file = (REHEARSALS if rehearsal else Path(".cache")) / f"{name}.jsonl"
+        self.file = (folder or (REHEARSALS if rehearsal else Path(".cache"))) / f"{name}.jsonl"
         self.file.parent.mkdir(parents=True, exist_ok=True)
         if rehearsal:  # each rehearsal plays everything again
             self.file.unlink(missing_ok=True)
@@ -168,7 +212,7 @@ class Kept:
 
     @staticmethod
     def key(*parts: object) -> str:
-        return hashlib.sha256(json.dumps([rules(), settings.MODEL, settings.REVIEWER, *parts], ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:24]
+        return hashlib.sha256(json.dumps([code(), *parts], ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:24]
 
     def put(self, key: str, got: object) -> object:
         self.found[key] = got
