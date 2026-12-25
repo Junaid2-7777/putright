@@ -204,7 +204,7 @@ def ends(ledger: Path, last: str) -> dict[str, dict]:
 
 def result(end: str, today: str) -> str:
     """The rule stands in expected.json, and was written before the first run."""
-    if today == "unclear":
+    if today in ("unclear", "not on the page"):
         return NOT_COUNTED
     if end not in (*KEPT, *CHANGED):
         return OPEN

@@ -27,7 +27,7 @@ def test_each_row_has_all_that_is_needed_and_only_short_quotes(service):
     said = real_bot.expected(service)
     rows = said["rows"]
     assert len({r["number"] for r in rows}) == len(rows) >= 40
-    assert {r["today"] for r in rows} <= {"still true", "outdated", "unclear"} and set(said["rule"]) >= {RIGHT, MISSED, ALARM, OPEN, NOT_COUNTED}
+    assert {r["today"] for r in rows} <= {"still true", "outdated", "not on the page", "unclear"} and set(said["rule"]) >= {RIGHT, MISSED, ALARM, OPEN, NOT_COUNTED}
     for r in rows:
         assert re.fullmatch(r"\d{4}-\d\d-\d\d", r["date"]) and re.fullmatch(r"[0-9a-f]{16}", r["fingerprint"]) and r["url"].startswith("https://"), r["number"]
         assert all(len(r[k].split()) <= real_bot.MOST_WORDS for k in ("quote", "line_then", "line_today") if r.get(k)), r["number"]
@@ -113,7 +113,7 @@ def test_right_missed_false_alarm_and_open():
     result = measure_real_bot.result
     assert [result(end, "outdated") for end in ("corrected", "taken back", "left alone", "confirmed", "for a person")] == [RIGHT, RIGHT, MISSED, MISSED, OPEN]
     assert [result(end, "still true") for end in ("corrected", "taken back", "left alone", "same for them", "not settled")] == [ALARM, ALARM, RIGHT, RIGHT, OPEN]
-    assert result("corrected", "unclear") == NOT_COUNTED
+    assert result("corrected", "unclear") == result("taken back", "not on the page") == NOT_COUNTED
 
 
 def test_a_new_value_is_found_in_the_words_of_an_answer():
