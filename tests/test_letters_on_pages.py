@@ -86,6 +86,9 @@ def test_a_row_of_a_table_is_called_one(waiting):
     for quote in ("From a table: ", "Prices, from a table: "):  # as a letter says it
         replies[f"/api/answer/{last}"]["repairs"][-1]["message"] = letter(TOLD, ANSWER, QUOTE.replace("Prices: ", quote), LOOK, APPROVED, CONTACT)
         assert "The line that decides it: from a table on the page, The Free plan allows 5 exports per day." in show(), "and it is said once"
+    lines[0]["text"] = "Plan: Free. Exports: 5. Description: Per day."
+    replies[f"/api/answer/{last}"]["repairs"][-1]["message"] = letter(TOLD, ANSWER, QUOTE.replace("The Free plan allows 5 exports per day.", "Free: Exports 5. Per day."), LOOK, APPROVED, CONTACT)
+    assert "The line that decides it: from a table on the page, Free: Exports 5. Per day." in show().replace("Prices: ", ""), "a letter quotes the row by its cells"
 
 
 TABLE = "| Plan | Pulls per hour |\n| --- | --- |\n| Pro | {} |"

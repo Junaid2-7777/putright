@@ -172,7 +172,18 @@ def _real_bot() -> dict:
     then, now = re.findall(r"\$\d+", found["what"])
     thread = next(t["link"] for t in found["threads"] if t["link"].endswith("can-i-switch-to-free-plan-6c3e2420"))  # it answers just that question, in one sentence
     return {"service": "Railway", "threads": found["threads_with_the_old_value"], "then": then, "now": now, "since": found["first_copy_with_the_new_value"]["copy_of"][:10], "read_on": found["page_now"]["read_on"],
-            "thread": thread, "page_then": found["page_then"]["link"], "page_since": found["first_copy_with_the_new_value"]["link"]}  # fmt: skip
+            "thread": thread, "page_then": found["page_then"]["link"], "page_since": found["first_copy_with_the_new_value"]["link"], "run": _over_the_real_bot(found["threads_with_the_old_value"])}  # fmt: skip
+
+
+def _over_the_real_bot(threads: int) -> dict:
+    """What Putright did with the same answers at its first run over them (scripts/measure_real_bot.py), and one of them. Nothing was sent."""
+    run = first_result("real-bot-railway")
+    expected = {r["number"]: r for r in json.loads((ROOT / "data" / "real-bot" / "railway" / "expected.json").read_text(encoding="utf-8"))["rows"]}
+    mine = [a for a in run["answers"] if expected[a["number"]]["case"] == "free credit" and a["today"] == "outdated"]
+    assert len(mine) == threads
+    one = next(a for a in mine if a["number"] == "railway-28")  # one of the two letters that a reader would have sent without a change
+    return {"answers": len(mine), "corrected": sum(a["result"] == "right" and a["end"] == "corrected" for a in mine), "letters": sum(bool(a["told"]) for a in mine), "day": run["date"],
+            "said": expected["railway-28"]["quote"], "said_on": one["date"], "thread": expected["railway-28"]["url"], "new": one["new_answer"]}  # fmt: skip
 
 
 def _releases(steps: dict[str, list[dict]]) -> list[dict]:

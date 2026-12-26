@@ -14,7 +14,7 @@ import httpx
 from .lab import Lab, LabError
 from .mask import for_a_request
 from .pace import PacedClient
-from .settings import BASE_URL, MODEL
+from .settings import BASE_URL, MODEL, at_openai
 from .tracing import span
 
 LONGEST = 60_000  # letters of one request
@@ -28,7 +28,8 @@ async def real_reply(request: dict, web: httpx.AsyncClient) -> dict | None:
     if not isinstance(asked.get("messages"), list) or len(json.dumps(asked)) > LONGEST:
         return None
     asked, mask = for_a_request(asked)  # an address from the question may stand in the code, and so in what the code asks
-    body = {"model": MODEL, "temperature": 0, "max_tokens": 3000, **asked}
+    how = {"max_completion_tokens": 3000, "store": False} if at_openai() else {"temperature": 0, "max_tokens": 3000}  # OpenAI's models that think refuse the other two
+    body = {"model": MODEL, **how, **asked}
     if schema := ((body.get("response_format") or {}).get("json_schema") or {}).get("schema"):  # not every provider keeps to a schema by itself
         body["response_format"] = {"type": "json_object"}
         body["messages"] = [*body["messages"], {"role": "user", "content": f"Reply with one JSON object that fits this schema, and nothing else:\n{json.dumps(schema)[:6000]}"}]

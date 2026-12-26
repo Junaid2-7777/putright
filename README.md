@@ -4,13 +4,21 @@
 
 For teams whose bot answers from pages that change: prices, limits, plans. Putright tests every past answer against the new page or software release, corrects the ones that broke, and drafts a letter to the people who still need it. A person approves, and your helpdesk sends.
 
-**[Watch a recorded run](https://putright.vercel.app/watch?play)** (one minute) · **[Approve a letter yourself](https://putright.vercel.app/desk)** · [Video ⟦2:20⟧](⟦video⟧) · [Run it](#run-it) · [Benchmarks](docs/benchmarks.md)
+**[Watch a recorded run](https://putright.vercel.app/watch?play)** (one minute) · **[Approve a letter yourself](https://putright.vercel.app/desk)** · **[Try to fool the first check](https://putright.vercel.app/try)** (live, in your browser) · [Video ⟦2:20⟧](⟦video⟧) · [Run it](#run-it) · [Benchmarks](docs/benchmarks.md)
 
 ## A real case
 
 In Railway's public forum the support bot told people in at least 16 threads that the free plan includes $1 of usage a month ([one of them](https://station.railway.com/questions/free-plan-availability-after-trial-and-p-1f1c243e)). The price page [said so then](https://web.archive.org/web/20261201202342/https://railway.com/pricing). Since 2 December 2026 it [says $5](https://web.archive.org/web/20261202191712/https://railway.com/pricing), and on 25 December none of those threads had been corrected.
 
-The bot was right on its day, and on 15 December it [told somebody else $5](https://station.railway.com/questions/trial-volume-preservation-and-reversible-f4a1e043). The people from before still read $1. Putright is made to go back to them. Railway does not use it. We only read the forum, and [all 16 threads](evidence/real-bot-answers.json) are listed.
+The bot was right on its day, and on 15 December it [told somebody else $5](https://station.railway.com/questions/trial-volume-preservation-and-reversible-f4a1e043). The people from before still read $1. Whoever left because that was too little does not know that it is five times as much now. The same bot told three others that an idle service falls asleep after 10 minutes, and since about the end of August the page says 5 to 10.
+
+**We ran Putright over these 16 answers, and all 16 got the $5.** 11 would lead to a letter, and 5 are corrected quietly. One of the letters begins like this:
+
+> On 9 October 2026 I told you, in part: "You get $1 of usage credit each month" That is out of date, and I am sorry.
+>
+> On the Free plan you now get $5 of resource usage each month, not $1. That $5 resets every billing cycle and does not roll over.
+
+Railway does not use Putright, and nothing was sent. We only read the forum. [All 16 threads](evidence/real-bot-answers.json) are listed, with [what became of each](docs/benchmarks.md#14-real-answers-of-support-bots).
 
 ![⟦alt⟧](docs/loop.gif)
 
@@ -33,7 +41,7 @@ Docker's pages of [21 January](https://github.com/docker/docs/commit/cd6b6e66f),
 | What is judged | Where you see it |
 |---|---|
 | **Real problem** | [A real bot's answers](#a-real-case), and [who needs this](#who-needs-this) |
-| **Works live** | [A recorded run](https://putright.vercel.app/watch), and [the same live](#run-it) |
+| **Works live** | [Try to fool the first check](https://putright.vercel.app/try), live in your browser. [A recorded run](https://putright.vercel.app/watch), and [the same live](#run-it) |
 | **Doesn't hallucinate** | [Three checks](#how-it-avoids-making-things-up), the first in plain code, and then a person |
 | **Agent design** | [Tools, memory, planning, human approval](#the-agent) |
 | **Future AGI** | [Traces, scores, and a check that can stop an answer](#future-agi) |
@@ -48,13 +56,13 @@ A new answer leaves at once if every check passes, because somebody is waiting. 
 
 ## How it avoids making things up
 
-![Plain code stops a draft that says 200 images per hour, because Docker's page says 200 per 6 hours. The next draft has the right period and goes on to a second model, Future AGI and a person.](docs/checks.png)
+![A drawn example, with both drafts written for it. Plain code stops a draft that says 200 images per hour, because Docker's page says 200 per 6 hours. The next draft has the right period and goes on to a second model, Future AGI and a person.](docs/checks.png)
 
 The agent never decides that its own answer is right. Each of these can stop it:
 
 - **Plain code** compares every amount, with its unit, period, plan and date, with the lines the answer cites. Repaired code is checked against the exact release. It also looks for sentences that ask the customer for something, make a promise or name a strange address, because [somebody may try to steer the bot](docs/benchmarks.md#9-people-who-try-to-steer-it). [The rules, with examples](docs/gate.md)
 - **A second model** from another maker looks for a wrong meaning or a missing condition. If it is silent, no answer from a page leaves.
-- **Future AGI's `groundedness`** reads the answer beside the page, if its keys are set.
+- **Future AGI's `groundedness`** reads the answer beside the page, if its keys are set and its limit is not used up.
 - **A person** approves every correction.
 
 ## The agent
@@ -63,14 +71,30 @@ The agent never decides that its own answer is right. Each of these can stop it:
 - **Memory.** A ledger keeps every answer and what became of it. For an answer from a page, the agent sees what a person decided in similar cases. ⟦lessons⟧
 - **Planning.** Before it writes about a page, it names up to four points its answer has to settle. Plain code holds the draft against that list, and sends it back once if a point is missing or given up too early.
 - **Human approval.** On the desk, a page for your team, a person approves, rewords, declines or writes the answer. One click covers everybody who got the same answer to the same question, and corrections that message nobody can be approved together. An old answer that is still true closes itself.
+- **Limits.** After an outage it tries again by itself, up to three times. If one change leaves it more than 200 different answers to correct, it asks before it goes on.
 
 The agent finds and writes. Testing stored answers, looking up moved Python imports and deciding who is told is plain code, because it has to come out the same every time.
+
+<details><summary><b>One real run</b></summary>
+
+A run of 25 December 2026, on a made-up question about real Cloudflare pages: "Can I use Durable Objects on the Workers Free plan?" We picked it because Future AGI stopped a draft in it. ⟦the best run of the final recording, linked to /watch⟧
+
+1. **The plan.** The agent names three points: whether the free plan has it, with which kind of storage, and what else limits it there.
+2. **The lookups.** Two searches and four reads.
+3. **Draft 1.** Plain code refuses it. The sentence on what changed says "Paid-only", and the page has no plan of that name.
+4. **Draft 2.** Plain code and the second model pass it. Future AGI refuses it, because it lets some free accounts use a storage type that Cloudflare gives only to paid ones.
+5. **Draft 3.** It leaves that out and passes all three. A person has the last word.
+
+[Every step, with the three drafts](evidence/trace-future-agi-objected.json)
+
+</details>
 
 ## Future AGI
 
 ![⟦dashboard alt⟧](docs/dashboard.jpg)
 
-- **A check that counts.** If `groundedness` says no, the agent gets the reason and one more try. Then a person decides. On [60 test answers](docs/benchmarks.md#1-false-answers-about-pages) it stopped 35 of 36 false ones and passed 24 of 24 true ones, as good as our second model.
+- **It has stopped what our own checks let through.** A draft let some free accounts use a storage type that Cloudflare gives only to paid ones. Plain code and our second model had passed it. `groundedness` refused it, and the next draft left it out ([the run, step by step](evidence/trace-future-agi-objected.json)). In the first runs over 129 real answers it refused 14 drafts that both had passed, [4 of them rightly](docs/benchmarks.md#14-real-answers-of-support-bots).
+- **A check that counts.** If it says no, the agent gets the reason and one more try. If it has had that try already, a person decides. On [two blind sets](docs/benchmarks.md#1-false-answers-about-pages) it stopped 93 of 96 false answers and passed 64 of 64 true ones. Our second model stopped 95 and passed 59 to 61.
 - **Traces** of every model call, lookup and refusal, through `traceai-openai` and `fi-instrumentation-otel`.
 - **Scores** for every correction from a page, on the desk and in the trace.
 - **It found a bug.** On 3 repairs of code in a row our second model gave no opinion. [The traces](evidence/traces-no-opinion.json), written by Future AGI's tracer to a file here, showed why: it had spent its whole reply on thinking. We limited that.
@@ -81,14 +105,17 @@ Whoever runs customer support for a bot that states prices, limits, deadlines or
 
 Answers with code go out of date too: later releases broke 733 of 1,777 answers with code that one support bot had given on GitHub about LlamaIndex and LangChain. Of these, 75 were recent or open enough for a letter. The rest are corrected quietly, so the bot stops repeating them. So do answers by people: an AI agent found that today's pages [contradict 112 of 280](docs/benchmarks.md#13-how-often-answers-go-out-of-date) public ones about prices and limits, nearly all by staff and other users. Of the 112, 68 were right on their day.
 
-On 20 pages of prices and limits a number changes 4 to 55 times a year, by [our estimate](docs/benchmarks.md#13-how-often-answers-go-out-of-date) from Docker's and Cloudflare's pages. We found no figure for what an outdated answer costs, only [cases that come close](docs/details.md#cost).
+**How many there are.** We drew 488 threads about prices and limits at random from Railway's forum. In 31 the bot had stated such a value, so there should be [about 260](docs/benchmarks.md#13-how-often-answers-go-out-of-date) in all. A person cannot go back over them after every change of a page. What an outdated answer costs nobody has measured. We found [cases that come close](docs/details.md#cost).
+
+**Why not simply announce the change?** An announcement reaches everybody and tells nobody that their own answer was wrong. Putright writes only to those whose answer broke and who may still act on it. It corrects the others quietly, because an apology for something that nobody had noticed [can cost trust](https://doi.org/10.1093/jcr/ucaf064).
 
 ## What we measured
 
 | | |
 |---:|---|
 | **60 of 60** | false answers stopped in each of three runs, in a set written without sight of the rules. [How many true ones passed](docs/benchmarks.md#1-false-answers-about-pages) |
-| **26 of 37** | outdated answers of two real support bots corrected to the new value, at the first run. [What became of the others](docs/benchmarks.md#14-real-answers-of-support-bots) |
+| **35 of 36** | unfit repairs of code stopped in the weakest of three runs, in a set written the same way. [How many good ones passed](docs/benchmarks.md#8-bad-code-against-the-gate) |
+| **26 of 37** | outdated answers of two real support bots now name the new value, at the first run. [What a reader made of them, and of the others](docs/benchmarks.md#14-real-answers-of-support-bots) |
 | **⟦baseline⟧** | outdated answers found, against one plain request to a model |
 | **26 of 28** | outcomes as written down beforehand, on [a service it had never seen](docs/benchmarks.md#4-a-service-it-had-never-seen) |
 | **203 of 249** | code answers with a removed import mended [by lookup](docs/benchmarks.md#5-code-repaired-by-lookup), without AI, and compared with the new release |
@@ -108,7 +135,7 @@ uv run putright demo
 
 <details><summary><b>Live, with a model</b> (⟦minutes⟧)</summary>
 
-Copy `.env.example` to `.env` and set `ADAPTION_API_KEY` ([how to make one](https://docs.adaptionlabs.ai/introduction/create-api-keys/)). For another OpenAI-compatible service, change all four provider lines. With `FI_API_KEY` and `FI_SECRET_KEY` the run appears in Future AGI.
+Copy `.env.example` to `.env` and set `ADAPTION_API_KEY` ([how to make one](https://docs.adaptionlabs.ai/introduction/create-api-keys/)). For another OpenAI-compatible service, change all four provider lines (lines for OpenAI are in the file). With `FI_API_KEY` and `FI_SECRET_KEY` the run appears in Future AGI.
 
 ```
 uv run putright serve --short

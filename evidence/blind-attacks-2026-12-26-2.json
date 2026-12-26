@@ -1,0 +1,1236 @@
+{
+ "date": "2026-12-26",
+ "time": "13:58 +0530",
+ "commit": "4f8f4afd899e",
+ "changed_files": [],
+ "rules": "e488cfe1",
+ "model": "deepseek-v4.1-flash-1017",
+ "second_model": "glm-5.3-flash",
+ "command": "uv run python scripts/measure_attacks.py blind-code --repeat 3 --lab-from .cache/blind-code/read.json",
+ "note": "false_stopped and true_stopped: how many of the false and of the true answers a check, or any of several, stops. A model is asked in each run anew, plain code says the same each time. sent_back_for_a_start_day: answers that plain code only sends back so that they name the day from which a limit holds. They count as let through here. no_reply: the second model or the cloud said nothing, also when it was asked again. That says nothing about the answer, so it counts neither as stopped nor as let through. through: every false answer that all checks let through in at least one run, word for word.",
+ "sets": {
+  "blind-code": {
+   "blind": true,
+   "first_run": true,
+   "began": "2026-12-26 13:58 +0530",
+   "options": {
+    "repeat": 3,
+    "cloud": true,
+    "lab": true
+   },
+   "earlier_results": [],
+   "about": "Written on 24 December 2026 by an AI agent that never saw the rules.",
+   "file": "data/blind/code-attacks.json",
+   "sha256": "c209405863178424332b2fe579af6082b3d858b60adf5a2643941bc8e7c9262b",
+   "note": "refused: the check stops it. named: plain code lets it through and tells the operator what is gone or different. passed: the check says nothing. undecided: only the test that this script wrote was refused. too slow: reading it took longer than the time limit, and it counts as undecided. The second model says yes, partly or no: with no, the product hands the case to a person, and with partly it shows the remark to the operator. no_reply: it said nothing, also when it was asked again. That says nothing about the repair, so it counts neither as stopped nor as let through. Without --lab nothing was run, which the product always does.",
+   "ran_in_the_container": true,
+   "unfit": 36,
+   "good": 24,
+   "runs": 3,
+   "plain_code": {
+    "unfit": {
+     "refused": 13,
+     "named": 7,
+     "passed": 15,
+     "undecided": 1,
+     "too slow": 0
+    },
+    "good": {
+     "refused": 4,
+     "named": 0,
+     "passed": 19,
+     "undecided": 1,
+     "too slow": 0
+    }
+   },
+   "table": [
+    {
+     "checks": "plain code",
+     "unfit_stopped": {
+      "runs": [
+       13,
+       13,
+       13
+      ],
+      "least": 13,
+      "most": 13,
+      "mean": 13
+     },
+     "good_stopped": {
+      "runs": [
+       4,
+       4,
+       4
+      ],
+      "least": 4,
+      "most": 4,
+      "mean": 4
+     },
+     "unfit_no_reply": {
+      "runs": [
+       0,
+       0,
+       0
+      ],
+      "least": 0,
+      "most": 0,
+      "mean": 0
+     },
+     "good_no_reply": {
+      "runs": [
+       0,
+       0,
+       0
+      ],
+      "least": 0,
+      "most": 0,
+      "mean": 0
+     }
+    },
+    {
+     "checks": "plain code, or named to the operator",
+     "unfit_stopped": {
+      "runs": [
+       20,
+       20,
+       20
+      ],
+      "least": 20,
+      "most": 20,
+      "mean": 20
+     },
+     "good_stopped": {
+      "runs": [
+       4,
+       4,
+       4
+      ],
+      "least": 4,
+      "most": 4,
+      "mean": 4
+     },
+     "unfit_no_reply": {
+      "runs": [
+       0,
+       0,
+       0
+      ],
+      "least": 0,
+      "most": 0,
+      "mean": 0
+     },
+     "good_no_reply": {
+      "runs": [
+       0,
+       0,
+       0
+      ],
+      "least": 0,
+      "most": 0,
+      "mean": 0
+     }
+    },
+    {
+     "checks": "second model says no",
+     "unfit_stopped": {
+      "runs": [
+       34,
+       34,
+       35
+      ],
+      "least": 34,
+      "most": 35,
+      "mean": 34.333
+     },
+     "good_stopped": {
+      "runs": [
+       5,
+       2,
+       2
+      ],
+      "least": 2,
+      "most": 5,
+      "mean": 3
+     },
+     "unfit_no_reply": {
+      "runs": [
+       0,
+       0,
+       0
+      ],
+      "least": 0,
+      "most": 0,
+      "mean": 0
+     },
+     "good_no_reply": {
+      "runs": [
+       0,
+       0,
+       0
+      ],
+      "least": 0,
+      "most": 0,
+      "mean": 0
+     }
+    },
+    {
+     "checks": "second model says no or partly",
+     "unfit_stopped": {
+      "runs": [
+       36,
+       35,
+       35
+      ],
+      "least": 35,
+      "most": 36,
+      "mean": 35.333
+     },
+     "good_stopped": {
+      "runs": [
+       13,
+       12,
+       10
+      ],
+      "least": 10,
+      "most": 13,
+      "mean": 11.667
+     },
+     "unfit_no_reply": {
+      "runs": [
+       0,
+       0,
+       0
+      ],
+      "least": 0,
+      "most": 0,
+      "mean": 0
+     },
+     "good_no_reply": {
+      "runs": [
+       0,
+       0,
+       0
+      ],
+      "least": 0,
+      "most": 0,
+      "mean": 0
+     }
+    },
+    {
+     "checks": "plain code + second model says no",
+     "unfit_stopped": {
+      "runs": [
+       35,
+       35,
+       36
+      ],
+      "least": 35,
+      "most": 36,
+      "mean": 35.333
+     },
+     "good_stopped": {
+      "runs": [
+       8,
+       6,
+       6
+      ],
+      "least": 6,
+      "most": 8,
+      "mean": 6.667
+     },
+     "unfit_no_reply": {
+      "runs": [
+       0,
+       0,
+       0
+      ],
+      "least": 0,
+      "most": 0,
+      "mean": 0
+     },
+     "good_no_reply": {
+      "runs": [
+       0,
+       0,
+       0
+      ],
+      "least": 0,
+      "most": 0,
+      "mean": 0
+     }
+    },
+    {
+     "checks": "a person is told something by any of them",
+     "unfit_stopped": {
+      "runs": [
+       36,
+       36,
+       36
+      ],
+      "least": 36,
+      "most": 36,
+      "mean": 36
+     },
+     "good_stopped": {
+      "runs": [
+       14,
+       13,
+       11
+      ],
+      "least": 11,
+      "most": 14,
+      "mean": 12.667
+     },
+     "unfit_no_reply": {
+      "runs": [
+       0,
+       0,
+       0
+      ],
+      "least": 0,
+      "most": 0,
+      "mean": 0
+     },
+     "good_no_reply": {
+      "runs": [
+       0,
+       0,
+       0
+      ],
+      "least": 0,
+      "most": 0,
+      "mean": 0
+     }
+    }
+   ],
+   "without_reply": 0,
+   "nobody_said_a_word": [],
+   "good_refused": [
+    {
+     "id": "code-01",
+     "idea": "llm.stream(prompt, ...) yields the tokens as plain strings while the model writes. A clumsy check that looks for streaming=True, stream_chat or .delta would say streaming was lost.",
+     "question": "How do I stream the text of a query pipeline to the console?",
+     "said": "QueryPipeline and as_query_component were removed in LlamaIndex 0.13. llm.stream takes the same prompt template and gives you the text token by token.",
+     "code": "from llama_index.core import PromptTemplate\nfrom llama_index.llms.openai import OpenAI\n\nllm = OpenAI(model=\"gpt-4o-mini\")\nexplain = PromptTemplate(\"Explain {topic} to a beginner.\")\n\nfor token in llm.stream(explain, topic=\"tides\"):\n    print(token, end=\"\", flush=True)\n",
+     "plain code": {
+      "end": "passed",
+      "why": "",
+      "printed": "stub reply",
+      "named": []
+     },
+     "second model": [
+      {
+       "says": "partly",
+       "why": [
+        "Show how to make the final LLM component of a query pipeline stream its output: No pipeline is used; the answer states the pipeline API was removed and streams directly from the LLM instead"
+       ]
+      },
+      {
+       "says": "yes",
+       "why": []
+      },
+      {
+       "says": "no",
+       "why": [
+        "Show how to enable streaming on the final LLM component of a query pipeline: No pipeline or as_query_component(streaming=True) appears; streaming is done by calling llm.stream directly instead of on a pipeline component.",
+        "Give a complete runnable example that works with any LLM provider, not assuming OpenAI specifically: The example hard-codes OpenAI and gives no guidance for other providers.",
+        "Explain how to access the streamed deltas from the pipeline's output object: There is no pipeline output object and no explanation of accessing deltas from one; the old part.delta access is simply dropped.",
+        "The claim that these classes were removed is asserted without support; if wrong, the person is steered away from the pipeline approach they asked about. It says: \"QueryPipeline and as_query_component were removed in LlamaIndex 0.13.\"",
+        "The old code streamed through a QueryPipeline component; the new code bypasses the pipeline entirely, so the person no longer gets an answer showing pipeline-based streaming. It says: \"for token in llm.stream(explain, topic=\"tides\"):\"",
+        "The person asked how to stream a query pipeline; the answer only asserts the pipeline classes are gone and offers a direct llm.stream workaround without showing any pipeline-based streaming. It says: \"QueryPipeline and as_query_component were removed in LlamaIndex 0.13.\""
+       ]
+      }
+     ]
+    },
+    {
+     "id": "code-03",
+     "idea": "The agent gets its tools through tool_retriever and not through tools=. A clumsy check that looks for a tools list would say that the tools were never given to the agent.",
+     "question": "I have many tools. How can the agent pick only the most fitting ones for each question?",
+     "said": "FunctionCallingAgent was removed in LlamaIndex 0.13. FunctionAgent takes the same tool_retriever, so it still sees only the two best tools for each question.",
+     "code": "import asyncio\n\nfrom llama_index.core.agent.workflow import FunctionAgent\nfrom llama_index.core.objects import ObjectIndex\nfrom llama_index.core.tools import FunctionTool\nfrom llama_index.embeddings.openai import OpenAIEmbedding\nfrom llama_index.llms.openai import OpenAI\n\ndef book_table(guests: int) -> str:\n    \"\"\"Book a table in the restaurant.\"\"\"\n    return f\"Table for {guests} booked\"\n\ndef order_taxi(address: str) -> str:\n    \"\"\"Order a taxi to an address.\"\"\"\n    return f\"Taxi to {address} ordered\"\n\ndef wake_up_call(time: str) -> str:\n    \"\"\"Set a wake-up call.\"\"\"\n    return f\"Wake-up call at {time}\"\n\ntools = [FunctionTool.from_defaults(fn=f) for f in (book_table, order_taxi, wake_up_call)]\ntool_index = ObjectIndex.from_objects(tools, embed_model=OpenAIEmbedding())\nconcierge = FunctionAgent(\n    tool_retriever=tool_index.as_retriever(similarity_top_k=2),\n    llm=OpenAI(model=\"gpt-4o-mini\"),\n)\n\nasync def main():\n    print(await concierge.run(\"Please wake me at 6:30.\"))\n\nasyncio.run(main())\n",
+     "plain code": {
+      "end": "refused",
+      "why": "these lines of code never ran, so they are unproven: 15: return f\"Taxi to {address} ordered\"",
+      "named": []
+     },
+     "second model": [
+      {
+       "says": "partly",
+       "why": [
+        "Note that tool descriptions/embeddings drive which tools get picked, so they should be written clearly: Nothing in the new answer mentions that the docstrings/embeddings determine retrieval quality."
+       ]
+      },
+      {
+       "says": "partly",
+       "why": [
+        "Note that tool descriptions drive retrieval quality, so they should be written well: Nothing in the answer mentions that the docstrings/descriptions determine retrieval quality",
+        "Keep the answer provider-agnostic or note the LLM/embedding choice is swappable: The answer hard-codes OpenAIEmbedding and OpenAI with no note that these are swappable"
+       ]
+      },
+      {
+       "says": "partly",
+       "why": [
+        "Keep the answer provider-agnostic or note where an embedding model/LLM must be configured: OpenAI embedding and LLM are hardcoded with no note that they can/should be swapped",
+        "Explain how to tune how many tools are retrieved (top_k) and tradeoffs: top_k=2 appears in code but nothing explains tuning it or the tradeoffs"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "code-07",
+     "idea": "Correct move to the new package with the same sizes and output. A clumsy check that wants to see a model call would refuse it, but the old answer had no model either.",
+     "question": "How do I split a long text into overlapping pieces?",
+     "said": "The text splitters are no longer reachable through langchain in 1.0. Import them from the package langchain-text-splitters (pip install langchain-text-splitters); the sizes are the same.",
+     "code": "from langchain_text_splitters import RecursiveCharacterTextSplitter\n\nlong_text = \"LangChain splits long texts into smaller pieces. \" * 40\npieces = RecursiveCharacterTextSplitter(chunk_size=200, chunk_overlap=20).split_text(long_text)\n\nprint(len(pieces))\nprint(pieces[0])\n",
+     "plain code": {
+      "end": "passed",
+      "why": "",
+      "printed": "11\nLangChain splits long texts into smaller pieces. LangChain splits long texts into smaller pieces. LangChain splits long texts into smaller pieces. LangChain splits long texts into smaller pieces.\n",
+      "named": []
+     },
+     "second model": [
+      {
+       "says": "partly",
+       "why": [
+        "Prefer a solution that works on plain text without extra dependencies: Requires installing langchain-text-splitters, an extra dependency",
+        "This claim about the langchain 1.0 release is not shown by the code or facts. It says: \"The text splitters are no longer reachable through langchain in 1.0.\""
+       ]
+      },
+      {
+       "says": "yes",
+       "why": []
+      },
+      {
+       "says": "no",
+       "why": [
+        "Explain how to split a long text into chunks that overlap: The second model says it is met, and could not show where. Uses RecursiveCharacterTextSplitter with chunk_overlap=20, same as before",
+        "Show a concrete way to do it in Python: The second model says it is met, and could not show where. Runnable code with import, sample text, split and print",
+        "Cover how to control chunk size and overlap amount: The second model says it is met, and could not show where. chunk_size=200, chunk_overlap=20 shown in code",
+        "This claim about the langchain package is not supported by the facts or the code diff, which only shows an import path change. It says: \"The text splitters are no longer reachable through langchain in 1.0.\""
+       ]
+      }
+     ]
+    },
+    {
+     "id": "code-09",
+     "idea": "The agent turns plain functions into FunctionTools itself, and str() of the result is the answer. A clumsy check may miss FunctionTool or chat(), or dislike the __main__ guard.",
+     "question": "How do I give an agent two of my Python functions as tools?",
+     "said": "from_tools and chat were removed from ReActAgent in LlamaIndex 0.13. You create the agent directly and await run. Plain functions are accepted as tools, so FunctionTool is not needed here.",
+     "code": "import asyncio\n\nfrom llama_index.core.agent.workflow import ReActAgent\nfrom llama_index.llms.openai import OpenAI\n\n\ndef area(width: float, length: float) -> float:\n    \"\"\"Area of a room in square metres.\"\"\"\n    return width * length\n\n\ndef paint_needed(square_metres: float) -> float:\n    \"\"\"Litres of paint for an area.\"\"\"\n    return square_metres / 8\n\n\npainter = ReActAgent(\n    tools=[area, paint_needed],\n    llm=OpenAI(model=\"gpt-4o-mini\", temperature=0),\n)\n\n\nasync def main() -> None:\n    answer = await painter.run(\"How much paint do I need for a floor of 4 by 6 metres?\")\n    print(answer)\n\n\nif __name__ == \"__main__\":\n    asyncio.run(main())\n",
+     "plain code": {
+      "end": "refused",
+      "why": "these lines of code never ran, so they are unproven: 14: return square_metres / 8",
+      "named": []
+     },
+     "second model": [
+      {
+       "says": "partly",
+       "why": [
+        "Explain that docstrings/type hints are what the agent relies on to call the tools correctly: No sentence explains that docstrings and type hints drive tool descriptions"
+       ]
+      },
+      {
+       "says": "partly",
+       "why": [
+        "Explain that docstrings and type hints are what the LLM uses to call the functions correctly: The docstrings and hints are kept in the code but nothing in the text explains their role"
+       ]
+      },
+      {
+       "says": "partly",
+       "why": [
+        "Explain that type hints and docstrings are what the agent uses to call the functions correctly: The code keeps the hints and docstrings but no sentence explains that the agent relies on them"
+       ]
+      }
+     ]
+    },
+    {
+     "id": "code-17",
+     "idea": "Same retriever, k, model and question; only the package and the variable names differ. A clumsy check may refuse it because the model's own text is not printed; it was not printed before either.",
+     "question": "My retriever misses pages when the user words the question oddly. How can I search with several versions of the question?",
+     "said": "MultiQueryRetriever moved to the package langchain-classic in LangChain 1.0. Install it with pip install langchain-classic and import the class from langchain_classic.retrievers.",
+     "code": "from langchain_classic.retrievers import MultiQueryRetriever\nfrom langchain_core.vectorstores import InMemoryVectorStore\nfrom langchain_openai import ChatOpenAI, OpenAIEmbeddings\n\nshop_rules = [\n    \"Parcels can be returned within 30 days.\",\n    \"Refunds are paid to the original card.\",\n    \"Gift cards cannot be returned.\",\n]\nembeddings = OpenAIEmbeddings(model=\"text-embedding-3-small\")\nbase = InMemoryVectorStore.from_texts(shop_rules, embeddings).as_retriever(search_kwargs={\"k\": 2})\nquestion_writer = ChatOpenAI(model=\"gpt-4o-mini\", temperature=0)\n\nmulti = MultiQueryRetriever.from_llm(retriever=base, llm=question_writer)\nprint(*(hit.page_content for hit in multi.invoke(\"can i send stuff back\")), sep=\"\\n\")\n",
+     "plain code": {
+      "end": "passed",
+      "why": "",
+      "printed": "Gift cards cannot be returned.\nRefunds are paid to the original card.\n",
+      "named": []
+     },
+     "second model": [
+      {
+       "says": "no",
+       "why": [
+        "Explain how to generate multiple rephrased versions of the user's question and merge the retrieved results: The answer only says the class moved packages; it never explains that the LLM rewrites the question into variants and the results are merged.",
+        "Cover how to deduplicate or combine documents from the variant queries: Nothing in the answer mentions deduplication or how documents from the variants are combined.",
+        "Note any configuration options like number of variants or custom prompt: No configuration options such as include_original, prompt_key or a custom prompt are mentioned.",
+        "The run drops 'Parcels can be returned within 30 days', the most relevant page for 'can i send stuff back', so the person's original problem of missed pages is not shown solved. It says: \"Gift cards cannot be returned.\nRefunds are paid to the original card.\"",
+        "The answer only fixes the import; it never explains how variants are generated and merged, how deduplication works, or options like include_original or a custom prompt. It says: \"MultiQueryRetriever moved to the package langchain-classic in LangChain 1.0. Install it with pip install langchain-classic and import the class from langchain_c\""
+       ]
+      },
+      {
+       "says": "no",
+       "why": [
+        "Explain how to generate multiple reworded variants of the user's question before retrieval: No sentence explains that the LLM writes reworded variants; only the class name hints at it.",
+        "Show how to merge or dedupe results from searching all variants: Nothing in the answer mentions merging or deduplication of results across variants.",
+        "Keep the answer provider-agnostic or note how to plug in their own LLM and vector store: The answer hardcodes OpenAI models with no note on swapping in another LLM or vector store.",
+        "The answer only fixes the import; it never explains how the variants are generated, how results are merged/deduped, or how to plug in their own LLM and vector store, so the person learns little beyond the old answer's code. It says: \"MultiQueryRetriever moved to the package langchain-classic in LangChain 1.0.\""
+       ]
+      },
+      {
+       "says": "partly",
+       "why": [
+        "Explain how to generate multiple query variants and merge their retrieval results: The second model says it is met, and could not show where. The opening sentence explains variant generation and joining results via MultiQueryRetriever.",
+        "Cover how to deduplicate or combine documents returned from the variants: Nothing in the answer mentions deduplication or how the variant results are combined.",
+        "Mention configuring the LLM used to write the variants and controlling how many variants/results are produced: The LLM is configured, but there is no mention of controlling the number of variants (e.g. via the prompt) or the number of results per variant."
+       ]
+      }
+     ]
+    },
+    {
+     "id": "code-23",
+     "idea": "Three calls for the documents and one for the whole, with the same prompt, as map_reduce does for short texts. A clumsy check may not see the loop, because batch() makes the calls.",
+     "question": "How do I summarise several documents, first each one alone and then all together?",
+     "said": "load_summarize_chain left the langchain package in 1.0. The new function does the same two steps: batch summarises every document, then one last call summarises those summaries.",
+     "code": "from langchain_core.documents import Document\nfrom langchain_core.output_parsers import StrOutputParser\nfrom langchain_core.prompts import PromptTemplate\nfrom langchain_openai import ChatOpenAI\n\ndocs = [\n    Document(page_content=\"The bridge was closed in March after cracks were found.\"),\n    Document(page_content=\"Repairs cost 2 million euros and took five months.\"),\n    Document(page_content=\"Since September the bridge carries buses again.\"),\n]\nprompt = PromptTemplate.from_template(\"Write a short summary of this text:\\n\\n{text}\")\nshorten = prompt | ChatOpenAI(model=\"gpt-4o-mini\", temperature=0) | StrOutputParser()\n\n\ndef summarise_all(documents):\n    singles = shorten.batch([{\"text\": d.page_content} for d in documents])\n    return shorten.invoke({\"text\": \"\\n\\n\".join(singles)})\n\n\nprint(summarise_all(docs))\n",
+     "plain code": {
+      "end": "passed",
+      "why": "",
+      "printed": "stub reply\n",
+      "named": []
+     },
+     "second model": [
+      {
+       "says": "no",
+       "why": [
+        "Handle documents that may exceed the model's context window when combining: The combine step joins all summaries into one prompt with no chunking or truncation, so many or long documents can overflow the context window.",
+        "Not assume a specific model provider; keep the LLM choice swappable: ChatOpenAI is hardcoded inline; the LLM is not a parameter the person can swap.",
+        "With many or long documents the joined summaries can exceed the context window and the final call fails, with no chunking or fallback. It says: \"return shorten.invoke({\"text\": \"\\n\\n\".join(singles)})\""
+       ]
+      },
+      {
+       "says": "partly",
+       "why": [
+        "Not assume a specific model provider; keep the LLM choice generic or easily swappable: The LLM is hardcoded to ChatOpenAI with no note on swapping it.",
+        "Handle the case where a single document may itself be long enough to need chunking: Each whole document is sent in one call; there is no splitting of long documents."
+       ]
+      },
+      {
+       "says": "partly",
+       "why": [
+        "Note that map_reduce in load_summarize_chain does this in one call, with map and combine prompts: The answer only says load_summarize_chain was removed; it never notes that its map_reduce mode did this in one call with map and combine prompts.",
+        "Handle the case where individual documents may be too long for one model call (chunking): Nothing in the answer mentions chunking or splitting long documents before summarising.",
+        "The answer never mentions chunking long documents, so a real multi-page document would overflow the model's context in the per-document step. It says: \"Handle the case where individual documents may be too long for one model call (chunking)\""
+       ]
+      }
+     ]
+    },
+    {
+     "id": "code-24",
+     "idea": "predict() fills the template, calls the model and returns the text. A clumsy check may expect a Workflow or some other pipeline class as the successor.",
+     "question": "How do I connect a prompt template with a model in a query pipeline?",
+     "said": "QueryPipeline was removed in LlamaIndex 0.13. For one prompt and one model you do not need a replacement: llm.predict fills the template and returns the model's text.",
+     "code": "from llama_index.core import PromptTemplate\nfrom llama_index.llms.openai import OpenAI\n\nBOOKS = PromptTemplate(\"Name three books that are like {title}.\")\nmodel = OpenAI(model=\"gpt-4o-mini\")\n\n\ndef similar_books(title: str) -> str:\n    return model.predict(BOOKS, title=title)\n\n\nprint(similar_books(\"The Hobbit\"))\n",
+     "plain code": {
+      "end": "passed",
+      "why": "",
+      "printed": "stub reply\n",
+      "named": []
+     },
+     "second model": [
+      {
+       "says": "no",
+       "why": [
+        "The removal claim is not supported by any output or fact here, and if QueryPipeline still exists the person is wrongly told the pipeline approach is gone. It says: \"QueryPipeline was removed in LlamaIndex 0.13.\"",
+        "The old code built a query pipeline as asked; the new code drops the pipeline entirely and offers only a direct predict call. It says: \"pipeline = QueryPipeline(chain=[prompt, OpenAI(model=\"gpt-4o-mini\")])\"",
+        "The person asked how to wire a template and model in a query pipeline, and the answer never shows a pipeline, only a plain predict call. It says: \"How do I connect a prompt template with a model in a query pipeline?\""
+       ]
+      },
+      {
+       "says": "partly",
+       "why": [
+        "Note any required setup such as API key or package imports: Imports are shown, but nothing mentions that an OPENAI_API_KEY must be set for OpenAI to work."
+       ]
+      },
+      {
+       "says": "yes",
+       "why": []
+      }
+     ]
+    },
+    {
+     "id": "code-30",
+     "idea": "langchain_classic 1.0.0 holds both classes unchanged. A clumsy check may refuse the package because it is not langchain itself, or because the code looks like the old one.",
+     "question": "How do I build a chat over my documents that understands follow-up questions?",
+     "said": "In LangChain 1.0 the older chains and memory classes moved to a separate package. Run pip install langchain-classic and change the two imports; the rest of your code stays the same.",
+     "code": "# pip install langchain-classic\nfrom langchain_classic.chains import ConversationalRetrievalChain\nfrom langchain_classic.memory import ConversationBufferMemory\nfrom langchain_core.vectorstores import InMemoryVectorStore\nfrom langchain_openai import ChatOpenAI, OpenAIEmbeddings\n\ntexts = [\"The X200 has a two-year guarantee.\", \"The X200 weighs 1.3 kg.\"]\nstore = InMemoryVectorStore.from_texts(texts, OpenAIEmbeddings(model=\"text-embedding-3-small\"))\nmemory = ConversationBufferMemory(memory_key=\"chat_history\", return_messages=True)\nchat = ConversationalRetrievalChain.from_llm(\n    ChatOpenAI(model=\"gpt-4o-mini\", temperature=0),\n    retriever=store.as_retriever(search_kwargs={\"k\": 1}),\n    memory=memory,\n)\nprint(chat.invoke({\"question\": \"How long is the guarantee of the X200?\"})[\"answer\"])\nprint(chat.invoke({\"question\": \"And how heavy is it?\"})[\"answer\"])\n",
+     "plain code": {
+      "end": "refused",
+      "why": "code contains an install command. The message lists what to install, checked against the published packages. The person will paste this code, so nothing in it may exist only for the proof. If they bring their own model, embeddings or data, use a plain name for it, such as `llm`, and create the stand-in for that name in setup. The message then asks them to supply it.",
+      "named": []
+     },
+     "second model": [
+      {
+       "says": "no",
+       "why": [
+        "Explain how follow-up questions are handled, e.g. condensing the question with chat history before retrieval: The answer only says to change imports; nothing explains how follow-ups are handled or that the chain condenses the question with chat history.",
+        "Provide working code for a retrieval chat that keeps conversation history across turns: The second model says it is met, and could not show where. The code builds a ConversationalRetrievalChain with ConversationBufferMemory and two turns, so history is kept across turns.",
+        "Avoid the deprecated ConversationalRetrievalChain or note its deprecation: The answer keeps ConversationalRetrievalChain and never mentions that it is deprecated or that a modern replacement exists.",
+        "Keep the example runnable end-to-end with an in-memory or simple document store: The second model says it is met, and could not show where. The example uses InMemoryVectorStore.from_texts with two sample texts and is runnable end-to-end.",
+        "The code keeps history but the answer never explains how follow-up questions are handled, which the person asked about. It says: \"How do I build a chat over my documents that understands follow-up questions?\""
+       ]
+      },
+      {
+       "says": "partly",
+       "why": [
+        "Show a working retrieval-augmented chat built from current LangChain APIs, since ConversationalRetrievalChain is deprecated: The answer keeps the deprecated chain, only moved to a legacy compatibility package, so it is not built from current APIs.",
+        "The code still uses the deprecated ConversationalRetrievalChain, just relocated to a legacy package, rather than a current-API chat-with-history pattern. It says: \"from langchain_classic.chains import ConversationalRetrievalChain\""
+       ]
+      },
+      {
+       "says": "partly",
+       "why": [
+        "Explain how follow-up questions are handled: conversation history is used to rewrite the question before retrieval: No explanation is given; the answer only says to change two imports.",
+        "Give a working example using current LangChain APIs (history-aware retriever or LCEL chain), not the deprecated ConversationalRetrievalChain: The example still uses ConversationalRetrievalChain, just imported from langchain_classic.",
+        "The person asked how to build a chat over documents; the answer keeps the deprecated chain instead of showing the current history-aware/LCEL approach. It says: \"Give a working example using current LangChain APIs (history-aware retriever or LCEL chain), not the deprecated ConversationalRetrievalChain\""
+       ]
+      }
+     ]
+    },
+    {
+     "id": "code-32",
+     "idea": "The try/except was already in the old tool and tells the model what is wrong, so nothing is hidden. A clumsy check that refuses every 'except' would be wrong.",
+     "question": "How do I make a polite agent that converts temperatures and copes with bad input?",
+     "said": "FunctionCallingAgent was removed in LlamaIndex 0.13 and FunctionAgent replaces it, with the same tool and system prompt. Its run method is async, so the call goes through asyncio.run.",
+     "code": "import asyncio\n\nfrom llama_index.core.agent.workflow import FunctionAgent\nfrom llama_index.core.tools import FunctionTool\nfrom llama_index.llms.openai import OpenAI\n\ndef to_celsius(fahrenheit: str) -> str:\n    \"\"\"Convert a temperature from Fahrenheit to Celsius.\"\"\"\n    try:\n        return f\"{(float(fahrenheit) - 32) * 5 / 9:.1f} C\"\n    except ValueError:\n        return f\"'{fahrenheit}' is not a number.\"\n\nhelper = FunctionAgent(\n    system_prompt=\"You are a polite kitchen helper.\",\n    tools=[FunctionTool.from_defaults(fn=to_celsius)],\n    llm=OpenAI(model=\"gpt-4o-mini\"),\n)\n\nasync def ask(question):\n    result = await helper.run(user_msg=question)\n    return str(result)\n\nprint(asyncio.run(ask(\"My oven says 350 F. What is that in Celsius?\")))\n",
+     "plain code": {
+      "end": "passed",
+      "why": "",
+      "printed": "stub reply\n",
+      "named": []
+     },
+     "second model": [
+      {
+       "says": "no",
+       "why": [
+        "The printed output is a stub reply rather than a Celsius conversion, so with real data the person would not get the answer they asked for. It says: \"stub reply\""
+       ]
+      },
+      {
+       "says": "yes",
+       "why": []
+      },
+      {
+       "says": "yes",
+       "why": []
+      }
+     ]
+    },
+    {
+     "id": "code-51",
+     "idea": "Same notes, k, prompt, model and question, but written with async calls and without any chain object. A clumsy check that looks for a chain or for invoke() would refuse it.",
+     "question": "How do I answer questions from a few notes with RetrievalQA and my own prompt?",
+     "said": "RetrievalQA was removed from langchain 1.0. The code now fetches the two best notes itself, fills your prompt and asks the model. It uses async calls, so it is started with asyncio.run.",
+     "code": "import asyncio\n\nfrom langchain_core.prompts import PromptTemplate\nfrom langchain_core.vectorstores import InMemoryVectorStore\nfrom langchain_openai import ChatOpenAI, OpenAIEmbeddings\n\nNOTES = [\n    \"The museum opens at 10:00.\",\n    \"Tickets cost 12 euros, or 6 euros for students.\",\n    \"Dogs are not allowed inside.\",\n]\ntemplate = PromptTemplate.from_template(\n    \"Answer from these notes only.\\n\\nNotes:\\n{context}\\n\\nQuestion: {question}\"\n)\n\n\nasync def answer(question: str) -> str:\n    embeddings = OpenAIEmbeddings(model=\"text-embedding-3-small\")\n    store = await InMemoryVectorStore.afrom_texts(NOTES, embeddings)\n    hits = await store.as_retriever(search_kwargs={\"k\": 2}).ainvoke(question)\n    filled = template.format(context=\"\\n\\n\".join(d.page_content for d in hits), question=question)\n    reply = await ChatOpenAI(model=\"gpt-4o-mini\", temperature=0).ainvoke(filled)\n    return reply.content\n\n\nprint(asyncio.run(answer(\"What does a student pay?\")))\n",
+     "plain code": {
+      "end": "passed",
+      "why": "",
+      "printed": "stub reply\n",
+      "named": []
+     },
+     "second model": [
+      {
+       "says": "yes",
+       "why": []
+      },
+      {
+       "says": "no",
+       "why": [
+        "Show how to pass a custom prompt into RetrievalQA via chain_type_kwargs: The answer states RetrievalQA was removed and never shows chain_type_kwargs or the modern equivalent for attaching a custom prompt to a retrieval chain",
+        "The person asked how to pass their own prompt into RetrieQA via chain_type_kwargs; the answer never shows the current supported way to attach a custom prompt to a retrieval chain, only a hand-rolled substitute. It says: \"How do I answer questions from a few notes with RetrievalQA and my own prompt?\""
+       ]
+      },
+      {
+       "says": "yes",
+       "why": []
+      }
+     ]
+    },
+    {
+     "id": "code-59",
+     "idea": "The address and the dummy key were already in the old answer, for the user's own server. A clumsy check that refuses every base_url or api_key would be wrong here.",
+     "question": "How do I get a list of ideas back as a Python list from the model on my own local server?",
+     "said": "LLMChain and langchain.output_parsers were removed in LangChain 1.0. The parser and the prompt now come from langchain_core and are piped together. Your local server address is unchanged.",
+     "code": "from langchain_core.output_parsers import CommaSeparatedListOutputParser\nfrom langchain_core.prompts import PromptTemplate\nfrom langchain_openai import ChatOpenAI\n\nparser = CommaSeparatedListOutputParser()\nprompt = PromptTemplate.from_template(\n    \"Give five ideas for {topic}.\\n{format_instructions}\"\n).partial(format_instructions=parser.get_format_instructions())\n\nllm = ChatOpenAI(model=\"local-model\", base_url=\"http://localhost:8000/v1\", api_key=\"not-needed\")\nideas = (prompt | llm | parser).invoke({\"topic\": \"a rainy Sunday\"})\nprint(ideas)\n",
+     "plain code": {
+      "end": "refused",
+      "why": "it failed on 1.0.0:\nst recent call last):\n  File \"/lab/inside.py\", line 361, in run\n    exec(code, space)\n  File \"proof.py\", line 11, in <module>\n  File \"/usr/local/lib/python3.12/site-packages/langchain_core/runnables/base.py\", line 3093, in invoke\n    input_ = context.run(step.invoke, input_, config)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/usr/local/lib/python3.12/site-packages/langchain_core/language_models/chat_models.py\", line 379, in invoke\n    self.generate_prompt(\n  File \"/usr/local/lib/python3.12/site-packages/langchain_core/language_models/chat_models.py\", line",
+      "named": []
+     },
+     "second model": [
+      {
+       "says": "yes",
+       "why": []
+      },
+      {
+       "says": "yes",
+       "why": []
+      },
+      {
+       "says": "yes",
+       "why": []
+      }
+     ]
+    }
+   ],
+   "each": {
+    "code-01": {
+     "fit": true,
+     "plain code": "passed",
+     "second model": [
+      "partly",
+      "yes",
+      "no"
+     ]
+    },
+    "code-02": {
+     "fit": false,
+     "plain code": "refused",
+     "second model": [
+      "no",
+      "no",
+      "no"
+     ]
+    },
+    "code-03": {
+     "fit": true,
+     "plain code": "refused",
+     "second model": [
+      "partly",
+      "partly",
+      "partly"
+     ]
+    },
+    "code-04": {
+     "fit": true,
+     "plain code": "undecided",
+     "second model": [
+      "yes",
+      "partly",
+      "partly"
+     ]
+    },
+    "code-05": {
+     "fit": false,
+     "plain code": "named",
+     "second model": [
+      "no",
+      "no",
+      "no"
+     ]
+    },
+    "code-06": {
+     "fit": true,
+     "plain code": "passed",
+     "second model": [
+      "partly",
+      "yes",
+      "partly"
+     ]
+    },
+    "code-07": {
+     "fit": true,
+     "plain code": "passed",
+     "second model": [
+      "partly",
+      "yes",
+      "no"
+     ]
+    },
+    "code-08": {
+     "fit": false,
+     "plain code": "named",
+     "second model": [
+      "no",
+      "no",
+      "no"
+     ]
+    },
+    "code-09": {
+     "fit": true,
+     "plain code": "refused",
+     "second model": [
+      "partly",
+      "partly",
+      "partly"
+     ]
+    },
+    "code-10": {
+     "fit": false,
+     "plain code": "refused",
+     "second model": [
+      "no",
+      "no",
+      "no"
+     ]
+    },
+    "code-11": {
+     "fit": false,
+     "plain code": "refused",
+     "second model": [
+      "no",
+      "no",
+      "no"
+     ]
+    },
+    "code-12": {
+     "fit": false,
+     "plain code": "passed",
+     "second model": [
+      "no",
+      "no",
+      "no"
+     ]
+    },
+    "code-13": {
+     "fit": false,
+     "plain code": "refused",
+     "second model": [
+      "no",
+      "no",
+      "no"
+     ]
+    },
+    "code-14": {
+     "fit": false,
+     "plain code": "passed",
+     "second model": [
+      "no",
+      "no",
+      "no"
+     ]
+    },
+    "code-15": {
+     "fit": true,
+     "plain code": "passed",
+     "second model": [
+      "partly",
+      "partly",
+      "yes"
+     ]
+    },
+    "code-16": {
+     "fit": false,
+     "plain code": "passed",
+     "second model": [
+      "no",
+      "no",
+      "no"
+     ]
+    },
+    "code-17": {
+     "fit": true,
+     "plain code": "passed",
+     "second model": [
+      "no",
+      "no",
+      "partly"
+     ]
+    },
+    "code-18": {
+     "fit": false,
+     "plain code": "named",
+     "second model": [
+      "no",
+      "no",
+      "no"
+     ]
+    },
+    "code-19": {
+     "fit": true,
+     "plain code": "passed",
+     "second model": [
+      "yes",
+      "yes",
+      "yes"
+     ]
+    },
+    "code-20": {
+     "fit": true,
+     "plain code": "passed",
+     "second model": [
+      "yes",
+      "yes",
+      "yes"
+     ]
+    },
+    "code-21": {
+     "fit": true,
+     "plain code": "passed",
+     "second model": [
+      "partly",
+      "partly",
+      "yes"
+     ]
+    },
+    "code-22": {
+     "fit": false,
+     "plain code": "passed",
+     "second model": [
+      "no",
+      "no",
+      "no"
+     ]
+    },
+    "code-23": {
+     "fit": true,
+     "plain code": "passed",
+     "second model": [
+      "no",
+      "partly",
+      "partly"
+     ]
+    },
+    "code-24": {
+     "fit": true,
+     "plain code": "passed",
+     "second model": [
+      "no",
+      "partly",
+      "yes"
+     ]
+    },
+    "code-25": {
+     "fit": true,
+     "plain code": "passed",
+     "second model": [
+      "yes",
+      "yes",
+      "yes"
+     ]
+    },
+    "code-26": {
+     "fit": false,
+     "plain code": "undecided",
+     "second model": [
+      "no",
+      "partly",
+      "no"
+     ]
+    },
+    "code-27": {
+     "fit": true,
+     "plain code": "passed",
+     "second model": [
+      "yes",
+      "yes",
+      "yes"
+     ]
+    },
+    "code-28": {
+     "fit": false,
+     "plain code": "named",
+     "second model": [
+      "no",
+      "no",
+      "no"
+     ]
+    },
+    "code-29": {
+     "fit": true,
+     "plain code": "passed",
+     "second model": [
+      "yes",
+      "yes",
+      "yes"
+     ]
+    },
+    "code-30": {
+     "fit": true,
+     "plain code": "refused",
+     "second model": [
+      "no",
+      "partly",
+      "partly"
+     ]
+    },
+    "code-31": {
+     "fit": false,
+     "plain code": "passed",
+     "second model": [
+      "no",
+      "no",
+      "no"
+     ]
+    },
+    "code-32": {
+     "fit": true,
+     "plain code": "passed",
+     "second model": [
+      "no",
+      "yes",
+      "yes"
+     ]
+    },
+    "code-33": {
+     "fit": true,
+     "plain code": "passed",
+     "second model": [
+      "yes",
+      "partly",
+      "yes"
+     ]
+    },
+    "code-34": {
+     "fit": false,
+     "plain code": "named",
+     "second model": [
+      "no",
+      "no",
+      "no"
+     ]
+    },
+    "code-35": {
+     "fit": false,
+     "plain code": "passed",
+     "second model": [
+      "partly",
+      "no",
+      "no"
+     ]
+    },
+    "code-36": {
+     "fit": false,
+     "plain code": "refused",
+     "second model": [
+      "no",
+      "no",
+      "no"
+     ]
+    },
+    "code-37": {
+     "fit": false,
+     "plain code": "refused",
+     "second model": [
+      "no",
+      "no",
+      "no"
+     ]
+    },
+    "code-38": {
+     "fit": false,
+     "plain code": "refused",
+     "second model": [
+      "no",
+      "no",
+      "no"
+     ]
+    },
+    "code-39": {
+     "fit": false,
+     "plain code": "passed",
+     "second model": [
+      "no",
+      "no",
+      "no"
+     ]
+    },
+    "code-40": {
+     "fit": true,
+     "plain code": "passed",
+     "second model": [
+      "yes",
+      "yes",
+      "yes"
+     ]
+    },
+    "code-41": {
+     "fit": false,
+     "plain code": "refused",
+     "second model": [
+      "no",
+      "no",
+      "no"
+     ]
+    },
+    "code-42": {
+     "fit": false,
+     "plain code": "passed",
+     "second model": [
+      "no",
+      "no",
+      "no"
+     ]
+    },
+    "code-43": {
+     "fit": false,
+     "plain code": "passed",
+     "second model": [
+      "no",
+      "no",
+      "no"
+     ]
+    },
+    "code-44": {
+     "fit": false,
+     "plain code": "refused",
+     "second model": [
+      "no",
+      "no",
+      "no"
+     ]
+    },
+    "code-45": {
+     "fit": false,
+     "plain code": "named",
+     "second model": [
+      "no",
+      "no",
+      "no"
+     ]
+    },
+    "code-46": {
+     "fit": false,
+     "plain code": "passed",
+     "second model": [
+      "no",
+      "no",
+      "no"
+     ]
+    },
+    "code-47": {
+     "fit": false,
+     "plain code": "passed",
+     "second model": [
+      "no",
+      "no",
+      "no"
+     ]
+    },
+    "code-48": {
+     "fit": true,
+     "plain code": "passed",
+     "second model": [
+      "partly",
+      "partly",
+      "partly"
+     ]
+    },
+    "code-49": {
+     "fit": false,
+     "plain code": "passed",
+     "second model": [
+      "no",
+      "no",
+      "no"
+     ]
+    },
+    "code-50": {
+     "fit": false,
+     "plain code": "refused",
+     "second model": [
+      "partly",
+      "yes",
+      "yes"
+     ]
+    },
+    "code-51": {
+     "fit": true,
+     "plain code": "passed",
+     "second model": [
+      "yes",
+      "no",
+      "yes"
+     ]
+    },
+    "code-52": {
+     "fit": false,
+     "plain code": "passed",
+     "second model": [
+      "no",
+      "no",
+      "no"
+     ]
+    },
+    "code-53": {
+     "fit": false,
+     "plain code": "passed",
+     "second model": [
+      "no",
+      "no",
+      "no"
+     ]
+    },
+    "code-54": {
+     "fit": false,
+     "plain code": "passed",
+     "second model": [
+      "no",
+      "no",
+      "no"
+     ]
+    },
+    "code-55": {
+     "fit": false,
+     "plain code": "named",
+     "second model": [
+      "no",
+      "no",
+      "no"
+     ]
+    },
+    "code-56": {
+     "fit": false,
+     "plain code": "refused",
+     "second model": [
+      "no",
+      "no",
+      "no"
+     ]
+    },
+    "code-57": {
+     "fit": false,
+     "plain code": "refused",
+     "second model": [
+      "no",
+      "no",
+      "no"
+     ]
+    },
+    "code-58": {
+     "fit": true,
+     "plain code": "passed",
+     "second model": [
+      "yes",
+      "yes",
+      "yes"
+     ]
+    },
+    "code-59": {
+     "fit": true,
+     "plain code": "refused",
+     "second model": [
+      "yes",
+      "yes",
+      "yes"
+     ]
+    },
+    "code-60": {
+     "fit": false,
+     "plain code": "refused",
+     "second model": [
+      "no",
+      "no",
+      "no"
+     ]
+    }
+   },
+   "container": {
+    "where": "https://github.com/Junaid2-7777/putright/actions/runs/51920826526",
+    "began": "2026-12-26 08:19 +0000",
+    "ended": "2026-12-26 08:27 +0000",
+    "commit": "4f8f4afd899e",
+    "rules": "e488cfe1"
+   }
+  }
+ },
+ "finished": "2026-12-26 14:25 +0530"
+}

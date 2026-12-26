@@ -1054,15 +1054,27 @@ ACCOUNT = r"(?:plan|subscription|account|tier|user|member|customer)s?\b"
 _ITS_OWN_PRICE = PRICE_TALK | WHOSE | {"money"}
 
 
+_PEOPLE = stems("user member customer")
+_NEXT_THOUGHT = r",? (?:but|while|whereas) |, and |; "
+
+
 def _called_free(cell: Cell, about: set[str], kinds: frozenset[str]) -> bool:
     """Does the cell call this free for these people? "Users with a free Personal account" have an account that costs nothing. That bears out nothing on what Pro pays, and nothing on
-    what they pay for extra pulls themselves. The name of a plan called Free is no more than that either."""
+    what they pay for extra pulls themselves. The name of a plan called Free is no more than that either, but in "Egress. Free: Free. Pro: Free." the second "Free" is a price."""
     for m in re.finditer(r"\bfree\b", cell.text, re.I):
-        behind = cell.text[m.end() :]
-        plan = next((x for start, end, x in who(cell.text) if start <= m.start() < end or start > m.end() and re.fullmatch(f" {NAMES.get().branded}", behind[: start - m.end()], re.I)), None)
-        if plan is None and re.match(f" {ACCOUNT}", behind, re.I):
-            plan = frozenset()
-        if _same_people(cell.about if plan is None else plan, kinds) and (plan is None or about <= _ITS_OWN_PRICE):
+        behind, whose, own = cell.text[m.end() :], cell.about, False
+        if cell.text[: m.start()].endswith(": ") and re.fullmatch(r"\W*", behind) and stems(cell.column) - WHOSE:
+            whose = frozenset().union(*(kinds for *_, kinds in who(cell.column)))
+        else:
+            plan = next((x for start, end, x in who(cell.text) if start <= m.start() < end or start > m.end() and re.fullmatch(f" {NAMES.get().branded}", behind[: start - m.end()], re.I)), None)
+            own = plan is not None or bool(re.match(f" {ACCOUNT}", behind, re.I))
+            whose = (plan or frozenset()) if own else whose
+        thought = f"{re.split(_NEXT_THOUGHT, cell.text[: m.start()])[-1]} {re.split(_NEXT_THOUGHT, behind)[0]}"
+        its = _denied(cell.label) - {"money"} or _denied(thought) - {"money"}  # a row is about its first cell: "Egress. Standard storage: Free." says nothing of storage
+        if not its or re.match(r"\W*(?:they|it|this|these|those|both|all)\b", thought, re.I):
+            its = _denied(cell.whole)  # "Guests can look at a board. They are free."
+        its_price = about <= _ITS_OWN_PRICE and (own or whose & kinds or not kinds and not about & _PEOPLE)  # "members pay nothing" does not follow from "guests are free", nor "Pro costs nothing" from "start for free"
+        if _same_people(whose, kinds) and (its_price or not own and about & its):
             return True
     return False
 
@@ -1487,7 +1499,7 @@ def _as_written(reasons: list[str], answer: str) -> list[str]:
         for clause in (*clauses, *(re.sub(r"^(?:yes|no)[,.] ", "", clause, flags=re.I) for clause in clauses)):  # the rules leave out a yes or a no before it
             if (read := wording(clause).strip()) != clause:
                 reasons = [reason.replace(f'"{read}"', f'"{clause}"') for reason in reasons]
-    return reasons
+    return [re.sub(r"\bwo not\b", "won't", re.sub(r"\bca not\b", "can't", reason)) for reason in reasons]  # in the words of the page too
 
 
 def _loose(answer: str, lines: list[str], question: str) -> list[str]:
@@ -1950,16 +1962,21 @@ SMALL_WORDS = stems("following our its their they only when while also now all w
 
 # Words before a thing that do not say which kind of it is meant. "An extra seat" is one more of the same, and "you buy seats" speaks of any.
 ANY_KIND = _FILLER | PRICE_TALK - {"user"} | NO_SUBJECT | stems("free paid plan extra additional further another second third next new single individual separate whole entire normal regular ordinary standard average total overall base "
-                                                               "buy buys buying add adding get getting have having remove removing pay paying create creating rent order choose offer sell assign unused empty own certain active signed logged authenticated with but")  # fmt: skip
-SAME_KIND = [stems(words) for words in ("big large", "parallel concurrent simultaneous", "outbound outgoing egress", "inbound incoming ingress")]
+                                                               "overage excess surplus more buy buys buying add adding get getting have having remove removing pay paying create creating rent order choose offer sell assign unused empty own certain active signed logged authenticated with but")  # fmt: skip
+SAME_KIND = [stems(words) for words in ("big large bigger larger", "parallel concurrent simultaneous", "outbound outgoing egress", "inbound incoming ingress", "phone telephone", "email mail", "yearly annual")]
 _COSTS = re.compile(r"(?:(?:\b(?:costs?|is|are|was|were|will be|starts?|priced|sold|billed|charged|at|for|from|only|just|about|now)\b|[:=(])\s*)+$", re.I)
 _LEFT_BY_A_PLAN = re.compile(r"\b(?:on|in|with) +(?=\W*(?:costs?|is|are|at)\b)", re.I)  # "a full seat on Pro costs", without the name of the plan
 _PRICE_FOR = re.compile(rf"(?: ?(?:{CODES}))?\W*(?:for|per|each|every)\b(?: (?:an?|the|one|each|every))*", re.I)
 
 
+_LETTER = re.compile(r"\b[Cc]lass ([A-Z]|\d+)\b")  # "Class A operations" are other ones than "Class B operations"
+
+
 def _kind_of_what(words: list[str]) -> dict[str, dict[str, str]]:
-    """Which kind of a thing these words name, if they end with it: {"seat": {"collab": "Collab seat"}} for "a Collab seat"."""
+    """Which kind of a thing these words name, if they end with it: {"seat": {"collab": "Collab seat"}} for "a Collab seat". Minutes can be sold too: "build minutes", but not "100 minutes"."""
     thing, found = stems(words[-1]) - ANY_KIND if words else set(), {}
+    if len(words) > 1 and words[-1].lower() in ("minutes", "hours") and not re.search(r"\d", words[-2]):
+        thing = stems(words[-1])
     for word in reversed(words[-3:-1]):
         if not (kind := stems(word) - ANY_KIND):
             break
@@ -1986,6 +2003,9 @@ def _priced(claim: Claim, cell: Cell) -> dict[str, dict[str, str]]:
 def _for_another_kind(claim: Claim, said: list[str], cell: Cell) -> tuple[str, str] | None:
     """What has this price, and what the answer speaks of, if they are two kinds of one thing: a Collab seat and a full seat. Only if each has a word that the other text lacks.
     said: the sentence, the answer and last the question, which counts where the answer only says "it"."""
+    there, here = (_LETTER.findall(text) for text in (cell.whole, said[0]))
+    if there and here and not set(there) & set(here):
+        return f"Class {there[0]}", f"Class {here[0]}"
     for thing, theirs in _priced(claim, cell).items():
         for i, text in enumerate(said):
             ours = next((found[thing] for words in _phrases(nameless(VALUE.sub(" | ", RATE.sub(" | ", text)))) for n in range(len(words)) if thing in (found := _kind_of_what(words[: n + 1]))), None)
@@ -2036,7 +2056,7 @@ def _one_topic(x: Amount, c: Cell) -> bool:
     mine, theirs = _topic(_bare(x.cell), x.claim.unit), _topic(_bare(c), x.claim.unit)
     if re.search(r"\brate\b", c.text) and not re.search(r"\d", c.text) and not re.search(r"\brate\b", x.cell.text):
         return False  # "no pull rate limit" says how fast, and not how many in a month
-    letter = lambda cell: set(re.findall(r"\b[Cc]lass ([A-Z]|\d+)\b", cell.whole))  # "Class A operations" are other ones than "Class B operations"  # noqa: E731
+    letter = lambda cell: set(_LETTER.findall(cell.whole))  # noqa: E731
     return mine == theirs and letter(x.cell) == letter(c) and (bool(mine) or bool(x.whose & c.about) and (x.claim.unit in MONEY.values() or bool(PEOPLE.fullmatch(x.claim.unit or x.claim.noun))))
 
 
@@ -2301,8 +2321,9 @@ _NOT_A_VERB = r"(?:you|your|we|it|its|they|them|he|she|the|an?|this|that|these|t
 _ONE_VERB = rf"(?!{_NOT_A_VERB}\b)[a-z][a-z-]+"
 _MAY = re.compile(rf"(?:\b(?:(?P<can>can|could|may|might|must(?= not\b))|ca(?= not\b)|(?:is|are|be|am|was|were) (?P<un>not |never |un|im)?(?:able|allowed|permitted|possible|free) to|(?:lets?|allows?) you(?: to)?)|(?P<cannot>\bcannot))"
                   rf"(?P<between>(?: (?:not|never|no longer|also|still|always|even|simply|just|only|then|now|easily|currently|usually|yet|both|either))*) (?P<be>be |get )?(?P<verbs>{_ONE_VERB}(?:(?:,? (?:and|or|nor)|,|/) ?{_ONE_VERB})*)", re.I)  # fmt: skip
-_THING_ENDS = re.compile(r"\b(?:to|for|from|in|into|on|onto|at|of|with|within|by|before|after|until|if|when|while|during|and|or|but|than|as|that|which|who|once|unless|without|again|yourself|yourselves|through|via|between|per|because|so|is|are|instead|rather|then)\b", re.I)
+_THING_ENDS = re.compile(r"\b(?:to|for|from|in|into|on|onto|at|of|with|within|by|before|after|until|if|when|while|during|and|or|but|than|as|that|which|who|once|unless|without|again|whenever|wherever|anytime|yourself|yourselves|through|via|between|per|because|so|is|are|instead|rather|then)\b", re.I)
 _ON_A_CONDITION = re.compile(r"\b(?:if|when|while|once|unless|until|before|after|during|within|without|except|only|yet|more|less|than|longer than|directly|automatically|same|both|again)\b", re.I)
+_ALL_BUT_THESE = re.compile(r"\b(?:that|which|who|whose|with|where|if|when|unless)\b[^,.;:]*?\b(?:not|no|never|none|cannot)\b(?! (?:extra |additional )?(?:costs?|charges?|fees?|reason|problem)\b)|\bwithout\b", re.I)
 _PIECE = re.compile(r"[.;:!?] |[.;:!?]$|,? but |, (?:and|so|or) (?=(?:you|we|they|it|the|an?|your)\b)", re.I)
 
 
@@ -2311,6 +2332,7 @@ class Permission(NamedTuple):
     thing: str  # the last word of what it may be done to, "" if it says "it" or names nothing
     more: set[str]  # what else the sentence says of it: "to another region"
     denied: bool
+    but_not: bool  # "a seat that is not in use" is another one than "a seat that is in use"
     text: str
 
 
@@ -2330,7 +2352,7 @@ def _permissions(text: str) -> list[Permission]:
             thing = _thing_of(subject if m["be"] else behind)
             more = _denied(f"{subject} {behind}") - {thing} - stems("anybody anyone everybody everyone nobody customer user")
             denied = bool(m["cannot"] or m["un"] or NEGATES.search(m["between"]))
-            out += [Permission(verb, thing, more - {verb}, denied, piece) for word in re.findall(r"[a-z-]+", m["verbs"], re.I) if word not in ("and", "or", "nor") for verb in (re.sub(r"(?<=[a-z]{4})([lrt])\1$", r"\1", x) for x in _denied(word))]  # cancelled, transferred
+            out += [Permission(verb, thing, more - {verb}, denied, bool(_ALL_BUT_THESE.search(behind)), piece) for word in re.findall(r"[a-z-]+", m["verbs"], re.I) if word not in ("and", "or", "nor") for verb in (re.sub(r"(?<=[a-z]{4})([lrt])\1$", r"\1", x) for x in _denied(word))]  # cancelled, transferred
     return out
 
 
@@ -2343,7 +2365,7 @@ def _forbidden(clause: str, statements: list[list[Cell]], around: str) -> str:
     for mine in allowed:
         for theirs in (x for c in there for x in _permissions(c.text) if x.denied and x.verb == mine.verb and x.thing):
             same = theirs.thing == mine.thing or not mine.thing and theirs.thing in {re.sub("subscription|membership", "plan", x) for x in stems(around)}
-            if not same or _ON_A_CONDITION.search(theirs.text) or VALUE.search(theirs.text) or not theirs.more <= mine.more | (set() if mine.more else _denied(around)):
+            if not same or theirs.but_not != mine.but_not or _ON_A_CONDITION.search(theirs.text) or VALUE.search(theirs.text) or not theirs.more <= mine.more | (set() if mine.more else _denied(around)):
                 continue
             if not any(word.startswith(mine.verb) and not NEGATES.search(piece) for c in there for piece in _PIECE.split(c.text) for word in _denied(piece)):
                 return theirs.text.strip()

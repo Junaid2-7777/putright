@@ -7,13 +7,16 @@
     ... --only 2b37be171e1b4dd790a70c91a820f746                    only the run with this number, to try it
     ... --same-times                                               leaves the times as they were recorded. Without it, they move to the last 24 hours by whole days
     ... --new-numbers                                              gives every copy a number of its own. It cannot be mixed up with the first one then, but no page of ours names it
-    ... --anyway                                                   also sends what is probably still there
+    ... --anyway                                                   also sends what is probably still there, if its times are the same
 
 What arrives is a copy, and every step of it says so: putright.copy tells the day of the run and the day of the copy, putright.copy_of the number of the run, putright.recorded_at
 the time of the step, and the tag "copy" lets the dashboard filter them. Nothing is run again and no model is asked. What the steps say, how long they took and which version made them stays as it was.
 
 A run is left out while Future AGI probably still has it: for 14 days after it was recorded, and for 14 days after its last copy. The copies are written down in .cache/sent-again.json
 as they arrive, so this can be started twice, and after a break the same command goes on. To send, it needs FI_API_KEY and FI_SECRET_KEY.
+
+Tried on 26 December 2026: a number that arrives twice with the same times stays one run. If it arrives with other times while the first is there, Future AGI cannot open the run
+any more (error 503). So that is refused here, also with --anyway.
 """
 from __future__ import annotations
 
@@ -45,7 +48,7 @@ from putright.site import TRACES
 from putright.store import how_many
 
 SENT = ROOT / ".cache" / "sent-again.json"
-KEPT = timedelta(days=14)  # by the free plan. Their documentation does not say from which moment they count, nor what happens to a number that arrives twice
+KEPT = timedelta(days=14)  # by the free plan. Their documentation does not say from which moment they count
 LARGEST = 4_000_000  # letters in one request. Future AGI takes 16 MiB
 EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 
@@ -129,7 +132,8 @@ def new_number(run: str, day: date) -> str:
 
 
 def told(run: Run, today: date) -> str:
-    return f"A copy. This run was recorded on {in_words(run.began.date())} and sent again on {in_words(today)}, because Future AGI keeps a trace for {KEPT.days} days. Nothing was run again."
+    """True also for a run that was only kept on this computer until now, as those of a measurement are."""
+    return f"A copy. This run was recorded on {in_words(run.began.date())}, and the copy was sent on {in_words(today)}. Nothing was run again."
 
 
 def copy_of(run: Run, number: str, later: timedelta, resource: Resource, today: date) -> list[ReadableSpan]:
@@ -174,6 +178,12 @@ def there_until(run: Run, new_numbers: bool, to: str, sent: list[dict]) -> datet
     """When Future AGI has probably dropped the last trace that this copy could be taken for. A copy with its old times may be dropped sooner, but nobody knows that."""
     copies = [moment(s["sent"]) for s in sent if s["run"] == run.number and s["to"] == to and (s["as"] != run.number) == new_numbers]
     return max([*copies, *([] if new_numbers else [run.began])], default=EPOCH) + KEPT
+
+
+def would_spoil(run: Run, later: timedelta, to: str, sent: list[dict], now: datetime) -> bool:
+    """Whether Future AGI may hold this number with other times. Two of them under one number, and it opens neither."""
+    there = [moment(s["began"]) for s in sent if s["run"] == s["as"] == run.number and s["to"] == to and moment(s["sent"]) + KEPT > now]
+    return any(began != run.began + later for began in [*there, *([run.began] if run.began + KEPT > now else [])])
 
 
 # Sending
@@ -247,13 +257,16 @@ def main() -> None:
     if still:
         last = max(there_until(r, given.new_numbers, to, sent) for r in still)
         print(f"{how_many(len(still), 'run')} {'is' if len(still) == 1 else 'are'} left out: Future AGI probably still has {'it' if len(still) == 1 else 'them'}, until {in_words(last.date())}, {last:%H:%M} UTC at the latest. "
-              "A second copy could put every step there twice. --anyway sends all the same.")
+              "With other times under the same number it could not open them any more. --new-numbers sends copies with numbers of their own.")
         some = [r for r in some if r not in still]
     if not some:
         print("So there is nothing to send.")
         return
 
     later = timedelta() if given.same_times else days_later(some, now)
+    if not given.new_numbers and (spoiled := [r for r in some if would_spoil(r, later, to, sent, now)]):
+        raise SystemExit(f"Not sent: Future AGI probably still has {how_many(len(spoiled), 'run')} of these with other times, and it cannot open a run whose number came with two. "
+                         "--new-numbers gives each copy a number of its own, and --same-times leaves the times as they are.")
     print(f'To the project "{PROJECT}" at {to}: {how_many(len(some), "run")} with {how_many(sum(len(r.steps) for r in some), "step")}.')
     print("Numbers: each copy gets a new one, and says in putright.copy_of which run it is." if given.new_numbers else "Numbers: each copy keeps the number of its run, so a number on the site leads to it.")
     if given.same_times:

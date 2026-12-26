@@ -344,9 +344,9 @@ def test_a_letter_that_the_script_approved_does_not_speak_of_a_person(program):
     ids = {c["repair"] for c in sent}
     on_the_desk = [r for a in program.get("/api/desk").json()["cells"] for r in program.get(f"/api/answer/{a['id']}").json()["repairs"] if r["id"] in ids]
     scripts = {r["id"] for r in program.store.rows("select id from repairs where decided_by='the recording script'")}
-    rows = [r for r in csv.DictReader(io.StringIO(program.get("/api/outbox.csv").content.decode("utf-8-sig"))) if int(r["repair"]) in scripts and "A program compared every" in r["message"]]
+    rows = [r for r in csv.DictReader(io.StringIO(program.get("/api/outbox.csv").content.decode("utf-8-sig"))) if int(r["repair"]) in scripts]
     assert sent and len(on_the_desk) == len(ids) and rows
-    assert all("person approved this message" not in c["message"] and "and this recording's script approved it." in c["message"] for c in (*sent, *on_the_desk, *rows))
+    assert all("erson approved this message" not in c["message"] and re.search("(and this recording's script approved it|The script of this recording approved this message)[.]", c["message"]) for c in (*sent, *on_the_desk, *rows))
 
 
 @NODE
@@ -367,7 +367,7 @@ def test_numbers_are_compared_as_in_the_program(built):
     """moved() stands twice, in edited.py and in recording.js."""
     card = card_of(built, FREE)
     told = in_the_browser(built, [(f"/api/answer/{card['answer']}", None)])[0]["repairs"][-1]["message"]
-    for new in (told.replace("200 pulls per 6 hours", "200 pulls per 6 days", 1), told.replace("200 pulls per 6 hours", "6 pulls per 200 hours", 1), told.replace("a table: User", "a table: Any user"), told + "\n\nThat is half of it.", told.replace("100 images", "100 files", 1)):
+    for new in (told.replace("200 pulls per 6 hours", "200 pulls per 6 days", 1), told.replace("200 pulls per 6 hours", "6 pulls per 200 hours", 1), told.replace("> Personal (authenticated).", "> Personal (unauthenticated)."), told + "\n\nThat is half of it.", told.replace("100 images", "100 files", 1)):
         said = in_the_browser(built, [(f"/api/approve/{card['id']}", {"message": new})])[0]
         assert said.get("refused", "") == edited.moved(told, new) != "", new
 

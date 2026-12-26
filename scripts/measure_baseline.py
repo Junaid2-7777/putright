@@ -40,6 +40,7 @@ from putright.engine import HeldUp, Release, first_reading, hand_over, mend
 from putright.evals import nearby
 from putright.letters import answer_in
 from putright.libraries import LIBRARIES, Library, from_pages
+from putright.review import how_it_is_asked
 from putright.store import DOWN, Store
 from putright.tie import read
 from putright.tracing import span
@@ -51,7 +52,7 @@ PUBLIC = {  # folder of the texts: the service, and how far the rules knew these
     "real-answers": ("Cloudflare Workers", "used to make the rules"), "real-answers-2": ("GitHub Actions", "blind once, then its misses led to rules"), "real-answers-3": ("GitLab.com", "blind once, then its misses led to rules"),
     "real-answers-4": ("Supabase", "blind once, then its letters led to rules"), "real-answers-5": ("Fly.io", "blind once, then its letters led to rules")}  # fmt: skip
 NO_REPLY = {"end": "no reply", "answer": ""}
-SECOND = {"temperature": 0, "openai_reasoning_effort": "low", "max_tokens": "3500, and 12000 on a second try"}  # what review.py gives every model that judges
+SECOND = {**how_it_is_asked(settings.REVIEWER), "max_tokens": "3500, and 12000 on a second try"}  # what review.py gives the model that judges
 OF_EACH, SEED = 4, 7  # public answers of each service that today's page contradicts, and as many that it bears out
 EACH_PUTRIGHT, EACH_PLAIN = 5.5, 1.1  # requests for one answer, counted from the traces of the recording: 1.5 to read it on one page, often on two, and 5.7 for each repair
 NOTE = ("found: outdated answers that the way corrected or took back. missed: outdated ones it left alone. false_alarms: right ones it corrected or took back. to_a_person: it did not decide. "

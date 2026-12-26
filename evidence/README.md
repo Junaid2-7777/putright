@@ -22,6 +22,8 @@ What the results mean, with the weak ones, stands in [the benchmarks](../docs/be
 | `chain-attacks.json` | 60 answers written to fool the checks: what the gate and the second model said, first run, 23 December | `attack_chain.py` |
 | `fact-attacks-first.json` | What the gate said to those 60 at its first run, and what the reader of past answers said to 60 others | `attack_facts.py`, `attack_past.py` |
 | `cloud-evals.json` | Three evaluations of Future AGI on the same 60 | `score_in_the_cloud.py` |
+| `cloud-dataset-2026-12-26.json` | The verdicts of `groundedness` on the same 60 when they stand in one dataset there, compared with the file above | `future_agi_experiment.py scores` |
+| `trace-future-agi-objected.json` | One run in which Future AGI's `groundedness` refused a draft that plain code and the second model had passed, with its question, plan and three drafts. Also what it refused in the first runs over real answers, and whether that was right | Future AGI's tracer (`share_traces.py`), the words added by hand. An AI agent judged the refusals |
 | `versions.json` | The gate of each published version on three sets of answers | `versions.py` |
 | `amounts-check.json` | Our own check of amounts in Future AGI's cloud, on 40 answers and others | `future_agi_setup.py --try` |
 | `future-agi-scores.json` | Scores of Future AGI's kit. Its `faithfulness` ran without a language model here and only compared words | `score_with_future_agi.py` |
@@ -60,6 +62,7 @@ In the `real-answers` files `own_day` and `today` are what Putright said, with i
 | `calls-control.json` | The same calls really made, to see whether the check is right | `measure_calls_control.py` |
 | `calls-history.json` | Answers whose imports survived a release and whose calls did not | `measure_calls_history.py` |
 | `gate-attacks-after-review.json` | 140 repairs, 103 of them bad, against the gate for code | `attack_gate.py` |
+| `blind-attacks-2026-12-26-2.json` | 60 repairs of code that no rule was made with, first run: plain code in the container, and the second model three times | `measure_attacks.py blind-code` |
 | `gate-attacks.json` | The same before the last nine were added | an older run |
 | `repairs-0.13.0-locked.json` | 13 answers, repaired by the agent and by its model alone | the summary of two runs |
 | `repairs-ragas-0.2.0.json` | 53 answers for the agent on a library held back until the end, each judged against the source | a run, then AI agents judged it |

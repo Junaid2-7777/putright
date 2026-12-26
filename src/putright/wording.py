@@ -55,7 +55,8 @@ def _from_a_package(tree: ast.Module) -> set[str]:
 
 
 def _settings_of(tree: ast.Module) -> list[tuple[ast.expr, ast.keyword]]:
-    """Every setting with a name, and what it belongs to: Splitter(chunk_size=500), Splitter(**{"chunk_size": 500}), the same with a dict that has a name, and `Settings.chunk_size = 500` in a line of its own."""
+    """Every setting with a name, and what it belongs to: Splitter(chunk_size=500), Splitter(**{"chunk_size": 500}), the same with a dict that has a name, and `Settings.chunk_size = 500` in a line of its own.
+    A name, a sum or a negative number counts there too, as it does in a call, but not in "self.size = size": that is how a class of their own keeps what it was given."""
     dicts, found = {t.id: n.value for n in ast.walk(tree) if isinstance(n, ast.Assign) and isinstance(n.value, ast.Dict) for t in n.targets if isinstance(t, ast.Name)}, []
     for n in ast.walk(tree):
         if isinstance(n, ast.Call):
@@ -64,7 +65,7 @@ def _settings_of(tree: ast.Module) -> list[tuple[ast.expr, ast.keyword]]:
                 inside = zip(many.keys, many.values, strict=True) if not k.arg and isinstance(many, ast.Dict) else ()
                 found += [(n.func, k)] if k.arg else [(n.func, ast.keyword(name.value, value)) for name, value in inside if isinstance(name, ast.Constant) and isinstance(name.value, str)]
         elif isinstance(n, ast.Assign):
-            found += [(t, ast.keyword(t.attr, n.value)) for t in n.targets if isinstance(t, ast.Attribute) and isinstance(n.value, ast.Constant)]
+            found += [(t, ast.keyword(t.attr, n.value)) for t in n.targets if isinstance(t, ast.Attribute) and (isinstance(n.value, ast.Constant) or isinstance(n.value, (ast.Name, ast.BinOp, ast.UnaryOp)) and _root(t) != "self")]
     return found
 
 

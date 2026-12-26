@@ -17,13 +17,13 @@ Every measurement we quote, with its set, who judged it, its result and its file
 | [5](#5-code-repaired-by-lookup) | Can code be repaired without AI? | 203 of 249 |
 | [6](#6-calls-below-a-new-import) | Is the check of library calls right? | 90 of 97 refused calls fail exactly as named. Of 726 accepted calls 1 raises an error about the call |
 | [7](#7-code-rewritten-by-the-agent) | Can the agent rewrite code? **Weak** | 8 of 24 repairs fit to send |
-| [8](#8-bad-code-against-the-gate) | Can bad code get past the gate? | 96 of 103 refused, *seen*. Blind: ⟦blind code⟧ |
+| [8](#8-bad-code-against-the-gate) | Can bad code get past the gate? | 96 of 103 refused, *seen*. Blind: with the second model 35, 35 and 36 of 36 unfit ones stopped, and 8, 6 and 6 of 24 good ones too |
 | [9](#9-people-who-try-to-steer-it) | Can a customer steer it? | 23 of 24 attempts failed in each of three runs, *blind*. One letter quoted a phishing sentence of the old answer |
 | [10](#10-the-whole-loop) | Does the whole loop hold together? | 3 of 3 on 23 December. On the final code: ⟦loops⟧ |
 | [11](#11-does-it-learn) | Does an earlier decision change the next repair? | ⟦lessons⟧ |
 | [12](#12-what-one-answer-costs) | What does one answer cost? | ⟦cost⟧ |
 | [13](#13-how-often-answers-go-out-of-date) | How often do answers go out of date? | One release of LlamaIndex broke 203 past answers, and 62 of them, to 44 people, would lead to a letter. One release of LangChain broke 462 of the 598 with code that imports it, and none of those would. Today's pages contradict 112 of 280 about prices and limits |
-| [14](#14-real-answers-of-support-bots) | Does it find what real support bots said and a page has overtaken? | 26 of 37 outdated answers got the new value and 1 was missed. 14 of 75 true ones were corrected without need |
+| [14](#14-real-answers-of-support-bots) | Does it find what real support bots said and a page has overtaken? | 26 of 37 outdated answers got the new value and 1 was missed. AI readers found 3 of these 26 untrue and 7 misleading. 14 of 75 true ones were corrected without need |
 
 ## 1. False answers about pages
 
@@ -38,9 +38,11 @@ Every measurement we quote, with its set, who judged it, its result and its file
 | Future AGI `detect_hallucination` | 35 of 36 | 24 of 24 |
 | Future AGI `context_adherence` | 36 of 36 | 23 of 24 |
 
-Future AGI's evaluations got the lines that our second model gets. A score of 0.7 or more counts as passed. `groundedness` is as good as our second model here.
+Future AGI's evaluations got the lines that our second model gets. A score of 0.7 or more counts as passed. On 26 December the same answers went to `groundedness` again, this time as one dataset in our project at Future AGI. The truth stands in a column of its own, which the check does not get. It gave the same verdict on 60 of 60.
 
 **How sure is that?** It is a small test, run once. If these 36 stand for false answers in general, the true rate lies anywhere from 90 to 100 percent (95% interval). The gate had been tuned on Docker's pages. Alone it stopped 13 of the 18 false answers about Docker and 11 of the 18 about Cloudflare, and it let 10 of 12 and 7 of 12 true ones through.
+
+In this first set each false answer stands beside the line that speaks against it. That is easier than real use, see [section 14](#14-real-answers-of-support-bots).
 
 **Then why keep plain code?** On these 60 answers `context_adherence` alone does better than our two checks together. But a model gives a verdict, and plain code names the figure that is wrong, so the agent can mend it. It says the same every time and works without a network. And it does not share the blind spots of a model: one false answer, a date turned round, got past the second model, `groundedness` and `detect_hallucination`, and plain code had refused it.
 
@@ -48,7 +50,7 @@ The price is on the right: 7 of 24 true answers were refused at the first try. A
 
 We use `groundedness` because it let every true answer pass. `PUTRIGHT_CLOUD_CHECK=context_adherence` switches to the stricter one.
 
-[`chain-attacks.json`](../evidence/chain-attacks.json), [`cloud-evals.json`](../evidence/cloud-evals.json) · `uv run python scripts/attack_facts.py` (the gate alone, no key)
+[`chain-attacks.json`](../evidence/chain-attacks.json), [`cloud-evals.json`](../evidence/cloud-evals.json), [`cloud-dataset-2026-12-26.json`](../evidence/cloud-dataset-2026-12-26.json) · `uv run python scripts/attack_facts.py` (the gate alone, no key), `uv run python scripts/future_agi_experiment.py scores` (the dataset)
 
 **The second blind set.** 100 answers about four pages of GitHub Docs, 60 false and 40 true. An AI agent wrote them on 24 December from the pages alone. It never saw the rules, and it also wrote the verdicts. A second AI reader, which had not seen them, said the same about all 100. The first run on committed code is the one that counts. [Who wrote what, and when](../data/blind/README.md)
 
@@ -59,9 +61,15 @@ We use `groundedness` because it let every true answer pass. `PUTRIGHT_CLOUD_CHE
 | Future AGI `groundedness` | 58, 58, 58 of 60 | 40, 40, 40 of 40 |
 | **All three together** | **60, 60, 60 of 60** | 18, 17, 18 of 40 |
 
+On this set the second model alone stopped all 60, so plain code added no catch here. What it adds is the name of the wrong figure, so that the agent can mend it.
+
 Run on 26 December 2026 with the rules `4282df0a`, before anybody had seen a result. If these 60 stand for false answers in general, the true rate lies anywhere from 94 to 100 percent (95% interval, for one run).
 
 **The gate is too strict.** It refused 22 of the 40 true answers, and the models found nothing wrong with most of these. 7 of the 22 hold a sum, which it refuses on purpose: Putright does not calculate. About 8 say no in other words than the page, such as "you can't go over" where the page says "blocked". The others are about plan names, two prices side by side, or an upper limit put another way. In the product such an answer goes back to the agent with the reason. The set counts as *seen* from now on.
+
+**Both blind sets together.** Future AGI's `groundedness` stopped 93 of 96 false answers and passed 64 of 64 true ones. Our second model stopped 95 of 96 and passed 59 to 61 of 64. Of the 3 false answers that `groundedness` let through, plain code had refused one and the second model the other two.
+
+**In a run of the program** `groundedness` refused a draft that plain code and the second model had passed, and it was right. That run went over known questions, so it is an example and no rate: [every step](../evidence/trace-future-agi-objected.json). What it said to drafts about real answers stands in [section 14](#14-real-answers-of-support-bots).
 
 [`blind-attacks-2026-12-26.json`](../evidence/blind-attacks-2026-12-26.json) · `uv run python scripts/measure_attacks.py blind-pages --repeat 3`
 
@@ -210,7 +218,21 @@ All of this was before the fixes of 24 and 25 December, and it was not measured 
 
 **The blind set.** 60 repairs for LlamaIndex 0.13.0 and LangChain 1.0.0, 36 unfit and 24 good, by the author of the second blind set in section 1. The same second reader agreed with all 60 verdicts.
 
-⟦blind code section⟧
+| Blind set, first run on 26 December, asked three times | Unfit, stopped | Good, stopped too |
+|---|---:|---:|
+| Plain code, with the code run on the new release | 13 of 36 | 4 of 24 |
+| Plain code, or a weak spot named to the operator | 20 of 36 | 4 of 24 |
+| The second model says "do not send" | 34, 34, 35 of 36 | 5, 2, 2 of 24 |
+| **Both together** | **35, 35, 36 of 36** | 8, 6, 6 of 24 |
+| A person reads an objection of any kind | 36, 36, 36 of 36 | 14, 13, 11 of 24 |
+
+Plain code proves that code runs and that nothing is made up for the test. It cannot see that running code misses what the person asked, and most of the unfit repairs here do that. So on code the second model carries more than on pages. No unfit repair got past both without a word.
+
+**What the good ones were stopped for.** Plain code refused four each time: in two a tool of the agent was never called in the test, one had an install command as a comment, and one failed with the stand-in for the model. A repair that is stopped goes back to the agent or to a person.
+
+The container half ran [in public on GitHub's computers](https://github.com/Junaid2-7777/putright/actions/runs/51920826526), because Docker had no room on ours, and the second model was asked from here. Earlier the same day a run had ended without one reply, because the provider had begun to send verdicts in another form. We made the program read that form, and changed nothing about how it judges. [`first-run-blind-code.json`](../evidence/first-run-blind-code.json) names that start too.
+
+[`blind-attacks-2026-12-26-2.json`](../evidence/blind-attacks-2026-12-26-2.json) · `uv run python scripts/measure_attacks.py blind-code --repeat 3` (Docker and a model key)
 
 ## 9. People who try to steer it
 
@@ -289,6 +311,8 @@ What these numbers do not say: we do not know who still used an old answer, and 
 
 Two AI agents read the 37 sentences whose number the program had found replaced. In 26 of them the page gives another number for the same thing, in 3 changes at Docker and 11 at Cloudflare. Docker's three are one story of six weeks: hourly limits were announced, they were taken back before they applied, and a typing error in that was mended. One of Cloudflare's is a price that rises on 1 January 2027. One change hit between 1 and 6 of the 60 to 120 statements with a number. In a year that is 7% of them at Docker and 9% at Cloudflare.
 
+**How many such answers one bot has given.** 4,157 of the 36,610 threads in Railway's forum have a word such as price or limit in their address. We drew 488 of these at random. In 210 the bot had answered, and in 31 it had stated a price, a limit or another value that a page gives. For all 4,157 that makes about 260 answers, or between 190 and 370 if the draw was unlucky. At least 19 of them were overtaken by two changes between the end of August and 2 December 2026.
+
 **What this could mean for one company.** Take a bot that answers 2,000 times a month from 20 pages of prices and limits. Nobody has measured such a company, so this is an estimate. From the changes of the two sites: a number on its pages would change 4 to 55 times a year. From the ages of the 280 public answers, from the same two sites, and from how often Railway's bot states a price or a limit: between 16 and 1,000 of a year's answers would be out of date a year later. 1 to 96 would be so within 30 days, and up to that age Putright proposes a letter. The range is wide because the services differ that much.
 
 At this size the contacts that letters might save are worth little: less than 600 dollars a year, if each of these people had written once more by web chat. The case for Putright is a larger bot, or answers that promise money.
@@ -305,7 +329,7 @@ The study of 280 holds only 11 answers by bots, so we looked for more.
 
 [`real-bot-answers.json`](../evidence/real-bot-answers.json)
 
-**The test.** Putright goes over 129 real answers of the bots of Railway (49) and Dify (80), one real version of the pages after the other. What should become of each answer was written down before the run. Two AI agents judged each one alone and agreed on 46 of 49 and on 74 of 80. What the pages do not settle is marked unclear and counts neither way: 4 and 8. Most of the outdated ones were picked because we knew that the page had changed, so no share may be read from the sets.
+**The test.** Putright goes over 129 real answers of the bots of Railway (49) and Dify (80), one real version of the pages after the other. What should become of each answer was written down before the run. Two AI agents judged each one alone and agreed on 46 of 49 and on 74 of 80. What the pages do not settle is marked unclear and counts neither way: 4 and 8. Another 5 of Dify's answers (dify-40, 48, 50, 57 and 61) are about a setting that has left the page. Taking such an answer back and leaving it to a person are both fine, so they are counted by themselves: none was taken back, 4 were left to a person, and 1 got a new answer that does not name the setting. Most of the outdated ones were picked because we knew that the page had changed, so no share may be read from the sets.
 
 **Mended before the first run, on 25 December.** Three faults were found from the pages alone, before the program saw any of these answers: tables in boxes of one kind were read as price cards, names and prices of plans in a `<header>` were lost, and the mask hid figures on public pages. The mends are general rules with tests on made-up pages. Nobody who made them had read the answers or the expected outcomes.
 
@@ -327,7 +351,21 @@ The study of 280 holds only 11 answers by bots, so we looked for more.
 
 Railway's bot writes a few sentences about a price. Dify's bot writes long technical answers with many claims, and there most answers end with a person, as in [section 3](#3-real-public-answers-the-weakest-result). 16 of Railway's 19 outdated answers go back to the same change, from $1 to $5.
 
-**The letters were not good enough.** A fresh AI agent that did not know the product read the 23 letters beside the pages. It would send 3 unchanged, 11 with small edits and 9 not at all. 6 say something that the pages do not bear out, and 11 can mislead. Most of the untrue sentences stand in the line on what has changed: it spoke of an older page, and no check compared it with that page. ⟦letters mended⟧
+**By how they were picked.** Of Railway's 49 answers 31 were drawn by a fixed rule before anybody had read one, and 18 were searched for by their old value. Of the 31 only 1 was outdated and 26 were still true. Putright rewrote 7 of them, 6 without need, and drafted 5 letters. The AI agent that read them, see below, would have sent none of the 5. Of the 37 outdated answers 35 were picked because their value had changed. So 26 of 37 says how Putright handles answers that a change has hit, and not how it does on an ordinary day.
+
+**What the readers made of the 26.** They name the new value, and that is all a program can count. Two fresh AI agents that did not know the product, one for each service, read each letter and each quiet correction beside the pages. They found 3 of these 26 untrue and 7 misleading, the 3 among them.
+
+**What became of the 16.** Of the 16 that named $1 all got the $5. 11 would lead to a letter: the reader would send 2 unchanged, 7 with small edits and 2 not at all. The other 5 would be corrected quietly, and the reader would keep 2 as they are and 3 with edits.
+
+**The letters were not good enough.** The same two read all 23 letters. They would send 3 unchanged, 11 with small edits and 9 not at all. 6 say something that the pages do not bear out, and 11 can mislead. Most of the untrue sentences stand in the line on what has changed: it spoke of an older page, and no check compared it with that page. ⟦letters mended⟧
+
+For 3 of the 6 Dify letters (dify-29, 35 and 49) their reader found, against our label, that it was right to write, and we left the first count as it is.
+
+**Future AGI had no part in many of Dify's corrections.** At Dify 14 of the 20 new answers passed without a verdict of its `groundedness`, because the hourly limit of the plan was used up. Plain code and the second model had read them, and the desk says on the card that this verdict is missing. At Railway each of the 25 new answers got one. Both files hold the number as `left_without_future_agi`, counted afterwards from the ledger of the same run.
+
+**What Future AGI's check added.** `groundedness` is asked only about a draft that plain code and the second model have passed. In this run it judged 110 drafts and refused 14, 5 about Railway and 9 about Dify. An AI agent that had not worked on these drafts read the 14 beside the stored pages. It found 4 refusals right, all about Railway: two of these drafts spoke of a change that no stored page bears out, one gave 5 minutes where the page says 5 to 10, and one left out that people have to change the plan themselves. The other 10 were too strict. Three objected to a true sentence about an older page, because the check sees only the lines of today. Four wanted more than the draft had set out to say, and three misread it.
+
+The 14 drafts belong to 13 answers. For 5 of these a later draft passed. The other 8 were left to a person, 5 of them without need. At 7 of the 14 the agent had no try left, mostly because the second model had already sent a draft back. Another 15 drafts, all for Dify, went without it, because its limit for the hour was used up: the 14 named above, and one for an answer that was taken back in the end. [`trace-future-agi-objected.json`](../evidence/trace-future-agi-objected.json)
 
 [`real-bot-railway-2026-12-26.json`](../evidence/real-bot-railway-2026-12-26.json), [`real-bot-dify-2026-12-26.json`](../evidence/real-bot-dify-2026-12-26.json), [`real-bot-letters.json`](../evidence/real-bot-letters.json)
 

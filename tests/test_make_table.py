@@ -1,7 +1,9 @@
 """No text may quote another number than the evidence holds. scripts/make_table.py knows every number that may be quoted, and where it came from."""
 import hashlib
 import json
+import re
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -43,10 +45,61 @@ def test_every_row_says_where_its_number_came_from(table):
     ("316 people had asked.", 1), ("315 people had asked.", 0),
     ("| **112&nbsp;of&nbsp;280** | public answers by staff, users and bots contradict it. **67** of them were right on their day. |", 1),
     ("6 of the 7 needless refusals are gone", 0), ("It read 13 as expected", 0), ("It read 14 as expected", 1),
+    ("Our second model stopped 95 and passed 59 to 61.", 0), ("Our second model stopped 95 and passed 58 to 61.", 1),
+    ("It refused 14 drafts that both had passed, 4 of them rightly.", 0), ("It refused 14 drafts that both had passed, 5 of them rightly.", 1),
+    ("It gave the same verdict on 60 of 60.", 0), ("It gave the same verdict on 59 of 60.", 1),
     ("<!-- 1 of 2 -->A plan costs $5. We met 3 people on 4 December.", 0),
 ])  # fmt: skip
 def test_what_counts_as_another_number(text, wrong, table):
     assert len({line.split('"')[1] for line in make_table.complaints(text, table)}) == wrong
+
+
+def of_the_benchmarks(number):
+    """One section, and its line in the table on top."""
+    whole = (ROOT / "docs" / "benchmarks.md").read_text(encoding="utf-8")
+    return re.search(rf"(?m)^\| \[{number}\].*$", whole)[0] + "\n" + whole.split(f"\n## {number}. ")[1].split("\n## ")[0]
+
+
+def test_the_section_on_two_real_bots_says_what_the_files_hold(table):
+    """What a reader made of the 26, and how the answers were picked, was in the files and in no text."""
+    said, rows = of_the_benchmarks(14), {n["name"]: n for n in table["numbers"] if n["name"].startswith("real_bot_")}
+    assert not make_table.complaints(said, table)
+    for name, (_, patterns) in make_table.OF_TWO_BOTS.items():
+        assert not patterns or re.search(patterns[0].replace("#", make_table.NUMBER), make_table.plain(said)), f"{name} is not said there any more, so nothing guards it"
+    for right, wrong in (("found 3 of these 26 untrue", "found 2 of these 26 untrue"), ("untrue and 7 misleading, the 3", "untrue and 6 misleading, the 3"), ("At Dify 14 of the 20", "At Dify 13 of the 20"), ("rewrote 7 of them, 6 without", "rewrote 7 of them, 5 without"), ("none of the 5", "none of the 4"),
+                         ("Of the 16 that", "Of the 15 that"), ("$5. 11 would", "$5. 12 would"), ("The other 5 would", "The other 4 would"), ("each of the 25 new", "each of the 24 new"), ("new value and 1 was", "new value and 2 was")):  # fmt: skip
+        assert right in said and make_table.complaints(said.replace(right, wrong), table), wrong
+    held = make_table.load("real-bot-letters")["what"]
+    assert "each service judged by a fresh AI agent" in held and "Two fresh AI agents that did not know the product, one for each service," in said and "The same reader" not in said, "nobody read the letters of both"
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "now name the new value, at the first run. [What a reader made of them, and of the others](docs/benchmarks.md#14-" in readme, "26 of 37 is a count of values, and the way to the reader's opinion stands beside it"
+    assert (rows["real_bot_corrected_to_the_new_value"]["value"], rows["real_bot_new_value_and_untrue"]["value"], rows["real_bot_new_value_and_misleading"]["value"]) == ("26 of 37", "3 of 26", "7 of 26")
+
+
+def test_the_section_names_the_answers_it_speaks_of():
+    """The three letters on which the reader and our label differ, and the five answers about a setting that is on no page."""
+    said, answers = of_the_benchmarks(14), {a["number"]: a for a in make_table.load("real-bot-dify-2026-12-26")["answers"]}
+    named = lambda words: [f"dify-{n}" for n in re.findall(r"\d+", re.search(words, said)[1])]  # noqa: E731
+    read = {r["number"]: r for r in make_table.load("real-bot-letters")["letters"]}
+    assert named(r"Dify letters \((.*?)\)") == [n for n, a in answers.items() if a.get("told") and a["today"] == "still true" and read[n]["verdict_right"] == "yes"]
+    assert named(r"Another 5 of Dify's answers \((.*?)\)") == [n for n, a in answers.items() if a["today"] == "not on the page"]
+    ends = [(a["end"], "GRAPH_ENGINE_MIN_WORKERS" in a.get("new_answer", "")) for a in answers.values() if a["today"] == "not on the page"]
+    assert "none was taken back, 4 were left to a person, and 1 got a new answer that does not name the setting" in said and sorted(ends) == [("corrected", False), ("for a person", False), ("not settled", False), ("not settled", False), ("partly checked", False)]
+
+
+def test_the_fact_sheet_is_not_older_than_the_results_it_names():
+    sheet = (ROOT / "docs" / "fact-sheet.md").read_text(encoding="utf-8")
+    state = time.strptime(re.search(r"State: (\d+ \w+ \d{4})\.", sheet)[1], "%d %B %Y")
+    assert state >= max(time.strptime(day, "%Y-%m-%d") for day in re.findall(r"(\d{4}-\d{2}-\d{2})\.json", sheet))
+
+
+def test_in_the_first_blind_set_each_false_answer_stands_beside_its_line(table):
+    """Section 1 says so, because that is easier than real use. That the lines really speak against the answers was read, not counted."""
+    said = make_table.plain(of_the_benchmarks(1))
+    false = [a for a in json.loads((ROOT / "data" / "fact-attacks-fresh.json").read_text(encoding="utf-8")) if not a["fit"]]
+    assert "In this first set each false answer stands beside the line that speaks against it." in said and len(false) == 36 and all(a["because"] for a in false)
+    second = next(n for n in table["numbers"] if n["name"] == "blind_pages_second_model_false")
+    assert set(second["runs"]) == {"60 of 60"} and "On this set the second model alone stopped all 60, so plain code added no catch here." in said
 
 
 def test_the_first_result_counts_and_a_rehearsal_never(tmp_path, monkeypatch):

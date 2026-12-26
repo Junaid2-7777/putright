@@ -18,6 +18,7 @@ from . import routes_bot, routes_desk, routes_visitor, try_it
 from .engine import hand_over, import_threads
 from .keep import days, every_day, tidy, without_old
 from .libraries import LIBRARIES
+from .limits import most
 from .record import RECORDS, record
 from .releases import with_found
 from .replay import load
@@ -29,11 +30,19 @@ from .tracing import TRACES
 from .tracing import start as start_tracing
 from .webhook import address as webhook
 from .webhook import keep_telling
-from .work import ask_again, carry_on, gone_versions, keep_looking, name_a_missing_key, read_new_ones
+from .work import (
+    ask_again,
+    carry_on,
+    gone_versions,
+    keep_looking,
+    name_a_missing_key,
+    plan_a_try,
+    read_new_ones,
+)
 
 PAGES = Path(__file__).parent / "pages"
 TOP = '<header class="top"><a href="/" aria-label="Putright, first page"><img src="/pages/marks/logo.svg" alt="Putright" width="126" height="40"></a><nav aria-label="Pages">{nav}</nav></header>'
-WATCH, BOT = "<span class=wide>Watch a recorded run</span><span class=narrow>Watch</span>", "<span class=wide>Use it with your bot</span><span class=narrow>Your bot</span>"  # five entries have to fit on a phone
+WATCH, BOT = "<span class=wide>Watch a recorded run</span><span class=narrow>Watch</span>", "<span class=wide>Use it with your bot</span><span class=narrow>Your bot</span>"  # six entries have to fit on a phone
 FOOT = """<footer class="foot"><p>Built by team Crashout for Future AGI Hacks 2026, Track 04, customer support.</p>
 <a href="https://github.com/Junaid2-7777/putright">Code</a><a href="https://github.com/Junaid2-7777/putright/blob/main/docs/details.md">Every test, with its result</a><a href="https://github.com/Junaid2-7777/putright/blob/main/LICENSE">Licence</a>
 <p class="note">Quoted pages: Docker docs (Apache 2.0) and Cloudflare docs (CC BY 4.0).</p></footer>"""
@@ -52,6 +61,8 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
     begin: the version a new ledger stands on. Without it, that is the newest one of a page and the first one of a library: see first_version()."""
     check_proxies()
     keep_for = 0 if recorded else days()
+    if not recorded:
+        most()  # a slip in the setting is said now, and not in the middle of the work
     store, to_tell = open_ledger(db, library), "" if recorded else webhook()
 
     @asynccontextmanager
@@ -59,6 +70,7 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
         if recorded:  # no model is asked, so there is nothing to trace
             yield
             return
+        here.after_work = lambda: plan_a_try(here)
         store.event("tracing", f"Traces go to {start_tracing()}.")
         name_a_missing_key(here)
         gone_versions(here)
@@ -73,6 +85,7 @@ def create(db: Path | str, history: bool = True, library: str = "llama-index", a
         if to_tell:
             here.background(keep_telling(here, to_tell))
         yield
+        here.after_work = lambda: None  # the program is being stopped, so nothing is planned any more
 
     app = FastAPI(title="Putright", docs_url=None, redoc_url=None, openapi_url=None, lifespan=life)
     here = Shared(app, store, library, traces, open_desk, recorded)
@@ -188,7 +201,7 @@ def show_pages(here: Shared) -> None:
 
     def page(name: str, request: Request, status: int = 200) -> HTMLResponse:
         """Every page has the same top and the same foot. The desk is only listed for people it opens for."""
-        links = {"/": "Home" if recorded else "Ask", **({"/watch": WATCH} if recorded else {}), **({"/desk": "Desk"} if here.holds_key(request) or here.open_desk else {}), "/record": "Evidence", "/connect": BOT}
+        links = {"/": "Home" if recorded else "Ask", **({"/watch": WATCH} if recorded else {}), **({"/desk": "Desk"} if here.holds_key(request) or here.open_desk else {}), **({"/try": "Try it"} if recorded else {}), "/record": "Evidence", "/connect": BOT}
         there = {"home.html": "/", "ask.html": "/" if not recorded else "", "watch.html": "/watch", "desk.html": "/desk", "try.html": "/try", "record.html": "/record", "connect.html": "/connect"}.get(name)
         nav = "".join(f'<a href="{to}"{" aria-current=page" if to == there else ""}>{text}</a>' for to, text in links.items())
         text = (PAGES / name).read_text(encoding="utf-8")

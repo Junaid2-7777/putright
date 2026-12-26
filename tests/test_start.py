@@ -43,7 +43,7 @@ def test_a_library_begins_with_its_first_release(tmp_path):
 
 
 def test_the_command_passes_it_on_and_says_when_it_changes_nothing(tmp_path, monkeypatch, capsys):
-    for name in ("free", "run"):
+    for name in ("free", "run", "do_both_answer"):
         monkeypatch.setattr(cli, name, lambda *a, **k: None)
     shown = []
     for begin in (["--from", "2025.1.21"], ["--from", "2025.2.22"], []):

@@ -1,6 +1,6 @@
 # Fact sheet
 
-One page for a judge, or for an AI agent that reviews this project. It says what Putright claims, where each number comes from, what is weak, and how to check it. State: 25 December 2026.
+One page for a judge, or for an AI agent that reviews this project. It says what Putright claims, where each number comes from, what is weak, and how to check it. State: 26 December 2026.
 
 ## What it is
 
@@ -36,15 +36,19 @@ The recorded run on the website is a set of plain files with no model behind it.
 | Claim | Number | File in `evidence/` | Repeat it |
 |---|---|---|---|
 | A real support bot's answers went out of date when a page changed | Railway's bot named $1 of free usage a month in at least 16 threads. The price page says $5 since 2 December 2026, and on 25 December none was corrected. It is an example and no rate: in a count by a fixed rule, 2 out of 56 bot answers were outdated | `real-bot-answers.json` | open the links in the file |
+| Putright corrects such answers | First run over 37 outdated answers of the bots of Railway and Dify: 26 got the new value, among them all 16 that name $1, 4 were corrected without it, 6 were left to a person and 1 was missed. Two AI readers, one for each service, found 3 of these 26 untrue and 7 misleading. 14 of 75 true ones were corrected without need. They would send 3 of the 23 letters unchanged, 11 with small edits and 9 not at all | `real-bot-railway-2026-12-26.json`, `real-bot-dify-2026-12-26.json`, `real-bot-letters.json` | I |
+| On answers drawn by a fixed rule most of its rewrites were needless | Of the 37 outdated answers 35 were picked because their value had changed. Of Railway's 49 answers 31 were drawn by a fixed rule before anybody had read one. Of the 31 only 1 was outdated and 26 were still true. Putright rewrote 7 of them, 6 without need, and drafted 5 letters. The AI reader would have sent none of the 5 | `real-bot-railway-2026-12-26.json`, `real-bot-letters.json` | I |
 | One release of LangChain broke many of the bot's answers | 462 of the 598 whose code imports LangChain, given to 315 people. Another 131 of 598 had failed before | `langchain-1.0.0.json`, `langchain-went-back.json` | A |
 | So did the releases of LlamaIndex | 271 of 1,179, given to 174 people | `went-back.json` | A, with other versions and files |
 | Few of them would lead to a letter | 75 of 733 | `replay-*.json`, `langchain-1.0.0.json` | B, once for each release |
 | Public answers about prices go out of date too | Today's page contradicts 112 of 280. Of these 68 were right on their day, none of them from a bot, and 48 of 112 are borderline | `public-answers.json`, `real-answers*.json` | needs the texts |
 | The checks stop false answers about pages | First run on 60 fresh answers: 36 of 36 false ones stopped, 17 of 24 true ones passed at the first try | `chain-attacks.json` | C |
-| Future AGI's `groundedness` is as good as our second model | 35 of 36 false ones stopped and 24 of 24 true ones passed, on these 60 | `cloud-evals.json` | D |
+| Future AGI's `groundedness` stops false answers too | On two blind sets 93 of 96 false ones stopped and 64 of 64 true ones passed. Our second model: 95 of 96, and 59 to 61 of 64 | `cloud-evals.json`, `chain-attacks.json`, `blind-attacks-2026-12-26.json` | D, the first set only |
+| It has stopped a draft that our own checks had passed | One example from a run over known questions. In the first runs over 129 real answers it refused 14 such drafts, 4 of them rightly | `trace-future-agi-objected.json` | read the file |
 | It works on a service it was not tuned for | Cloudflare Workers, first run: 14 of 16 questions ended right, 12 answered and 2 rightly not answered. 26 of 28 outcomes as written down before, where 9 had allowed two | `pages-cloudflare-workers-first.json` | E |
 | Moved imports are repaired without a model | 203 of 249, held back. No answer was run | `lookup-held-to-calls.json` | F, imports only |
 | The check of library calls is right | 90 of 97 refused calls fail as named. Of 726 accepted ones 1 raises an error about the call. With stand-in values, 582 of them raise an error of some kind | `calls-control.json` | needs the texts |
+| Unfit repairs of code are stopped | First run on a blind set, three times: plain code and the second model together 35, 35 and 36 of 36, plain code alone 13. They also stopped 8, 6 and 6 of 24 good ones | `blind-attacks-2026-12-26-2.json` | G, with the blind set and a model key |
 | Bad code is refused | 96 of 103, 6 of 103 let through with a warning, 1 of 103 without. 32 of 37 good repairs passed. Seen | `gate-attacks-after-review.json` | G |
 | The whole loop runs without an error | 3 of 3, on 23 December, with older code | `loops.json` | H |
 
@@ -74,9 +78,12 @@ uv run python scripts/measure_lookup_langchain.py locked
 uv run python scripts/attack_gate.py
 # H, a model key
 uv run python scripts/loops.py 3
+# I, a model key and the texts, which the first command fetches
+uv run python scripts/fetch_real_bot.py railway
+uv run python scripts/measure_real_bot.py railway --again
 ```
 
-The rules have changed since some of these runs, and a model does not answer the same way twice, so C, E and H can give other numbers. Some commands write their result over the old file in `evidence/`, and `git diff` shows what changed. Two rows need the texts of public threads, which are not in this repository.
+The rules have changed since some of these runs, and a model does not answer the same way twice, so C, E, H and I can give other numbers. Some commands write their result over the old file in `evidence/`, and `git diff` shows what changed. Two rows need the texts of public threads, which are not in this repository.
 
 ## Weak results
 
@@ -84,7 +91,7 @@ Numbers with "out of" are not in the table that the first command reads. Open th
 
 - **Public answers from forums are the weakest point.** On two services it was never tuned for, it handled 42 out of 100 right and left 45 open for a person. It missed 5 outdated ones and raised 8 false alarms. `real-answers-fly-io.json`, `real-answers-supabase.json`
 - **Of the 42 letters from that run** 3 said something untrue. A reader, also an AI agent, found 20 misleading and would have sent 13 unchanged. `real-answers-messages.json`
-- **Code rewritten by the agent.** On Ragas, held back until the end, 8 out of 24 repairs were fit to send, and 17 of 24 messages held an untrue sentence. It gave up on 29 more, 28 of them without need. `repairs-ragas-0.2.0.json`
+- **Code rewritten by the agent.** On Ragas, held back until the end, 8 of 24 repairs were fit to send, and 17 of 24 messages held an untrue sentence. It gave up on 29 more, 28 of them without need. `repairs-ragas-0.2.0.json`
 - **False sentences without a figure.** Against answers written by an AI agent that had read the rules, plain code alone stops 39 of 78 and lets 25 of 33 true ones pass. The two models have to stop the rest. Seen. `versions.json`
 - **Answers that were wrong from the start.** Of 19 such public answers it noticed 1, took 12 for right and left 6 open. `real-answers-github-actions.json` and the three others of that kind
 - **A page that contradicts itself later.** If a new line contradicts an old answer while its old line still stands on the page, the re-test takes the answer for right. We saw this on a made-up page.
@@ -96,8 +103,7 @@ The mistakes of 23 December led to new rules. We have not measured whether they 
 
 [`summary.json`](../evidence/summary.json) names the commands for most of these, under `not_measured`.
 
-- Putright on real answers of the support bots of Railway and Dify
-- The three blind sets in [`data/blind/`](../data/blind/README.md)
+- The second blind set of answers in [`data/blind/`](../data/blind/README.md)
 - Putright beside one plain request to the same model
 - Whether earlier decisions of the desk improve the next draft
 - How often the recorded run ends the same way when it is repeated

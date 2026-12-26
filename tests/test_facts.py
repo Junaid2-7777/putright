@@ -427,6 +427,56 @@ def test_a_made_up_number_never_leaves(monkeypatch, pages):
     assert [(s["step"], s["ok"]) for s in said.steps] == [("search", True), ("proof", False), ("proof", True), ("cloud check", True)] and "no keys" in said.steps[-1]["about"]
 
 
+LOOK, NO_MORE, AGAIN = ("search", {"words": "free pulls"}), "You have no lookups left", "You may look things up again, up to 4 times."
+WRONG = ("stated", FREE | {"answer": "The Free plan allows 50 pulls per hour."})
+
+
+def looks(monkeypatch, pages, *turns, marks=YES, **more):
+    """The page agent makes these calls, a list for each turn. Returns what came of it, how many searches were made, and what the agent was told after each of its turns."""
+    told, first = [], [[LOOK] * 5, [LOOK] * 5]  # all ten are used before the first draft
+
+    def respond(messages, info):
+        told.append(" ".join(str(getattr(p, "content", "")) for p in messages[-1].parts))
+        return ModelResponse(parts=[ToolCallPart(name, given) for name, given in [*first, *turns][min(len(told), len(turns) + 2) - 1]])
+
+    script(monkeypatch, LOOK, marks=marks)
+    monkeypatch.setattr(facts, "model", lambda _="": FunctionModel(respond))
+    said = asyncio.run(state("How many pulls are free?", pages[0], **more))
+    return said, sum(s["step"] == "search" for s in said.steps), told[3:]
+
+
+def test_a_refused_draft_gets_a_few_lookups_back(monkeypatch, pages):
+    """The gate said what was wrong, and the agent could not look for the line that puts it right: it had used all ten."""
+    said, searched, told = looks(monkeypatch, pages, [WRONG], [LOOK], [("stated", FREE)])
+    assert said.result.answer == FREE["answer"] and searched == 11 and AGAIN in told[0] and NO_MORE not in told[1]
+
+
+def test_the_gate_gives_lookups_back_once_in_a_run(monkeypatch, pages):
+    said, searched, told = looks(monkeypatch, pages, [WRONG], [LOOK] * 4, [LOOK], [WRONG], [LOOK], [("stated", FREE)])
+    assert said.result.answer == FREE["answer"] and searched == 14, "four more, and none after the second refusal"
+    assert [(AGAIN in t, NO_MORE in t) for t in told] == [(True, False), (False, False), (False, True), (False, False), (False, True)] and "Refused: " in told[3]
+
+
+@pytest.mark.parametrize("old", ["", "The Free plan allows 10 pulls per hour."])
+@pytest.mark.parametrize(("marks", "disagree"), [
+    (Marks(supported=False, answers_it=True, problem="Only for one address."), ""), (Marks(supported=True, answers_it=True, contradiction="Another line says 50."), ""), (YES, "One line gives 40, another one 50."),
+])  # fmt: skip
+def test_each_objection_gives_lookups_back(monkeypatch, pages, marks, disagree, old):
+    """The second model, two lines that disagree for it, and two figures that plain code saw. Then the gate has its own turn again."""
+    found = [disagree, ""]
+    monkeypatch.setattr(facts, "two_figures", lambda *_: found.pop(0))
+    asked = {"old": old, "old_lines": [{"page": "Limits", "under": "Pulls", "text": old}]} if old else {}
+    said, searched, told = looks(monkeypatch, pages, [("stated", FREE)], [LOOK] * 4, [WRONG], [LOOK] * 4, [LOOK], [("stated", FREE)], marks=[marks.model_copy(), YES.model_copy()], **asked)
+    assert said.result.answer == FREE["answer"] and searched == 18 and told[0].endswith(AGAIN)
+    assert [(AGAIN in t, NO_MORE in t) for t in told[1:]] == [(False, False), (True, False), (False, False), (False, True)]
+
+
+def test_the_other_limits_of_a_run_stay(monkeypatch, pages):
+    """Sixteen requests, whatever was given back."""
+    said, searched, told = looks(monkeypatch, pages, [WRONG], [LOOK], [("plan", {"points": ["How many pulls are free?"]})])
+    assert said.why == "stopped" and "UsageLimitExceeded" in said.result.reason and searched == 11 and len(told) == facts.REQUESTS - 3 == 13
+
+
 def test_the_agent_has_to_look_before_it_gives_up(monkeypatch, pages):
     asked = script(monkeypatch, ("cannot_say", {"off_topic": False, "reason": "No idea."}), ("search", {"words": "price"}), ("cannot_say", {"off_topic": False, "reason": "There is no price."}))
     assert asyncio.run(state("What does Pro cost?", pages[0])).result.reason == "There is no price." and len(asked) == 3
@@ -513,7 +563,7 @@ def test_from_question_to_correction(monkeypatch, tmp_path, pages):
 
         client.post("/api/ask", json={"question": "How many pulls does the Free plan allow?"}).raise_for_status()
         first = until(lambda: client.get("/api/me").json()["answers"])[0]
-        assert "40 pulls per hour" in first["body"] and "> Pulls, from a table: Plan: Free." in first["body"]
+        assert "40 pulls per hour" in first["body"] and "> Pulls: Free." in first["body"]
         client.post("/api/release", json={"version": "2025.6.1"}).raise_for_status()
         fixed = until(lambda: client.get("/api/desk").json()["repairs"])[0]
         repair = client.get(f"/api/answer/{fixed['answer']}").json()["repairs"][0]

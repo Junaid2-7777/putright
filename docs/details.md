@@ -29,7 +29,7 @@ Three words come up everywhere. The *desk* is the page where a person decides ab
 3. **Repair.** If every missing name has one certain new home, the imports are replaced by lookup. The calls below are then compared with the new release. If it refuses one, the answer goes to the agent, also if that call never worked. The agent reads the new pages, or the source of the new release, and drafts an answer. For a page it first makes a plan, see [below](#the-plan).
 4. **A gate without a model decides.** It names its reasons, and the agent may try again.
 5. **A model from another maker reads what the gate let through.** For an answer from a page it can stop it. It is asked twice, and if it does not reply, a person gets the answer. For code it writes down what a good answer must do before any repair exists, and marks the repair afterwards. Its open points go back to the agent, twice at most. After that a "no" leaves the case to a person, and a smaller objection or a missing reply stands as a warning beside the repair. A new question about code gets an answer once the code has run and this model has read it. If it says nothing twice, the question goes to a person. If it thinks that something is missing, the answer says so.
-6. **Future AGI's `groundedness` reads answers from pages as well,** if its keys are set. An objection goes back to the agent. If the agent cannot meet it, a person decides. No model in this chain can approve what the gate refused.
+6. **Future AGI's `groundedness` reads answers from pages as well,** if its keys are set and its limit is not used up. An objection goes back to the agent. If the agent cannot meet it, a person decides. No model in this chain can approve what the gate refused.
 7. **Rules decide who hears about it,** with a reason in one sentence. See [Who is told](#who-is-told).
 8. **A person decides.** They approve, decline with a reason, change the words, send it back with a note, or write the answer themselves. In the agent's letter they cannot change a number, a quoted line, the quoted old answer or tested code. In an answer of their own they can write anything. If the gate finds something in it that the page does not bear out, they are warned and can send it anyway.
 9. **The proof of a correction becomes its new check,** so the next change tests the correction too.
@@ -42,7 +42,7 @@ An answer that is still true, only on other lines, closes itself and sends nothi
 
 ### The plan
 
-Before the agent writes about a page, it names one to four points that its answer has to settle, together with its first lookups. For each point the draft has to cite the line that settles it, or say that the pages leave it open.
+Before the agent writes about a page, it names one to four points that its answer has to settle, together with its first lookups. For each point the draft has to cite the line that settles it, or say that the pages leave it open. If a draft is refused or a reader objects, it may look things up again, up to four times.
 
 Plain code holds the draft against that list. It sends the draft back once if a point is missing, if a point asks for a number or a day and its line has none, or if a point is called open before the agent has seen the lines closest to it, which it then gets. After that the plan stops nothing, and the desk shows what is still wrong about a point. The agent can change its list when it finds something new, and the desk shows the change and the reason.
 
@@ -63,7 +63,7 @@ Real answers mix a fact with advice, so each is read in two steps on the page of
 
 **Not settled** is a result of its own. The answer goes to a person, and it is read again as soon as a new version of the pages has a line close to it.
 
-**Older than the first copy.** An answer from before the first copy of a page is read against that copy, because there is nothing earlier to hold it to. If it does not fit, the letter says that it does not match the page, and not that it was wrong when it was given.
+**Older than the first copy.** An answer from before the first copy of a page is read against that copy, because there is nothing earlier to hold it to. If it does not fit, the letter says that it does not match the page, and not that it was wrong when it was given. If an older copy did give the default that was told, the letter calls it out of date.
 
 The same answer to the same question, both in the same words, is read once, repaired once and shown once. One decision counts for all of them, and a letter to one of them names their own day.
 
@@ -79,7 +79,7 @@ A page is cut into statements: a group of sentences, a bullet with its heading, 
 
 For a library the same option asks the public package index for a newer finished release ([`releases.py`](../src/putright/releases.py)). The program uses it once the sealed lab can run it. The desk goes straight to the newest release, and passes over the ones between, also those typed into `libraries.py`.
 
-**If two pages disagree,** the gate notices that another line gives a different amount for the same plan and the same thing. The agent gets one more look, in case that figure is about something else. If the two still disagree, nobody gets an answer until a person has seen both lines. The rule misses the same thing in other words, such as "allows 25 seats" beside "a workspace holds up to 40 seats". Within one page it compares two sections only if their headings name no two things, as "Overview" and "Limits" do. Two figures for two periods on one page count as two limits. Now and then it holds back a true answer. And it can only see pages that it was given: on 24 December 2026 Docker's documentation gave a free account 200 pulls per 6 hours and its [pricing page](https://www.docker.com/pricing/) 100 an hour, and our recorded run reads the documentation alone.
+**If two pages disagree,** the gate notices that another line gives a different amount for the same plan and the same thing. The agent gets one more look, in case that figure is about something else. If the two still disagree, nobody gets an answer until a person has seen both lines. The rule misses the same thing in other words, such as "allows 25 seats" beside "a workspace holds up to 40 seats". Within one page it compares two sections only if their headings are general, such as "Overview" and "Limits". Sections about two things, and figures for two periods, count as two limits. Now and then it holds back a true answer. And it can only see pages that it was given: on 24 December 2026 Docker's documentation gave a free account 200 pulls per 6 hours and its [pricing page](https://www.docker.com/pricing/) 100 an hour, and our recorded run reads the documentation alone.
 
 **A new service** is set up with `uv run putright new`. It reads the live pages, and a model proposes the names of the plans and what the limits count. Names that are not on the pages are thrown away. Other words that the model proposes for the same thing are kept, so a person has to read them once in `service.json`. The field `letters` in that file holds a greeting and a signature for every correction about a page. Both may stay empty, and a letter that a person at the desk writes gets neither. Nothing in the code belongs to one company.
 
@@ -95,7 +95,18 @@ It takes an answer apart, clause by clause.
 
 [The rules of the two gates, with examples of what they stop and what they let through](gate.md)
 
-The sentence "What changed: the page said 100 pulls per hour. It now says 200 pulls per 6 hours." is written by code from the two versions of the page wherever the two figures belong together. Elsewhere the agent writes it, and it passes the same gate. A letter leaves it out if the old answer and the new one say it already.
+The sentence "What changed: the page said 100 pulls per hour. It now says 200 pulls per 6 hours." is written by code from the two versions of the page wherever the two figures belong together. Elsewhere the agent writes it, and it passes the same gate. A letter leaves it out if the old answer and the new one say it already. It also leaves it out if the stored pages do not show the change: what the sentence says of before has to stand on the page of the day of the old answer and on no page today, and what it says of now on a page of today.
+
+**What a letter quotes.** Of the old answer it quotes only the passages that the pages of today do not bear out, and " … " stands between two that were apart. A quotation keeps a "not" that stands before it in the same clause, and it does not break off inside a figure. Of the page it shows the line that holds the new figure. If the old answer also said that there is a way to another plan, or that there is none, and a page says otherwise today, the same letter puts that right. A row of a table is quoted by its cells: `SERVER_WORKER_AMOUNT: default 1`. Plain code compares these passages, so it sees figures, days, plans and denials, and not every change in meaning.
+
+**Settings are compared by name.** Pages of settings give a number in one cell and its unit in another, or nowhere. So code reads the name of the setting, its default on the older pages and its default today:
+
+- A default that still stands is not called out of date because another cell of its row changed.
+- For one that is another today, code writes the sentence itself: "The page gave 1200 as the default of WORKFLOW_MAX_EXECUTION_TIME. It now gives 3600."
+- A rule that once held for everybody and today stands only behind "For sync workers, ..." counts as out of date, unless the old answer said so.
+- An answer about a default is not taken back while a page gives a default for that setting, the same or another one, even if the agent found nothing to say. A person gets it.
+- If the old answer names a setting, a command or a plan that a page calls replaced or no longer read, the new answer has to say so. If it does not, no letter is written, and a person gets the case with that reason.
+- If no page names it any more, the letter says just that: "The pages no longer name ...". This does not prove that the setting is gone.
 
 ## The gate for code
 
@@ -107,11 +118,12 @@ Code from models and from the internet runs only in a container with no network,
 
 ## When no answer passes the checks
 
-- **The page has fallen silent.** The old answer is taken back, in words no model wrote. Plain code must agree that no page gives another figure for the same thing. The customer stays on a list on the desk until they have a better answer.
+- **The page has fallen silent.** The old answer is taken back, in words no model wrote. Plain code must agree that no page gives another figure for the same thing. The letter says that the page once said so only if it did. The customer stays on a list on the desk until they have a better answer.
 - **Two pages disagree, a check still objects, or the second model gave no reply.** A person decides. Nobody is told anything until then.
 - **A new question cannot be answered.** The visitor reads why, in a fixed sentence. The question goes to the desk with what was read, and the reply reaches the visitor on the same page. A question about something else goes to nobody.
 - **A figure on the page is suddenly five times as large or as small.** A new question about it waits until a person says that the page is right.
-- **The model or the lab is down.** The answers wait, the log says so once, and "Carry on" or a restart takes them up.
+- **The model or the lab is down.** The answers wait, and the log says when the program tries again by itself: after 5, 15 and 60 minutes, at most three times for each version of the pages or the library. After that it waits for "Carry on" or a restart. It takes up only what the outage stopped, never what waits for a person. Without a model key it tries nothing.
+- **One change breaks very many answers.** The agent works on the first 200 different answers of a version, visitors who are here now first. Then the desk asks whether to carry on with the next 200, and only that button lets it go on, not a restart. The same answer to many people counts once. A repair by lookup, a report from a visitor and a correction that you send back are not counted. `PUTRIGHT_MOST_REPAIRS` sets another number.
 
 A customer can object to a correction. The objection lands on the desk beside the letter.
 
@@ -119,7 +131,7 @@ A customer can object to a correction. The objection lands on the desk beside th
 
 An open conversation leads to a letter, and so does an answer of the last 30 days, or of the last 180 if the change is about money or a figure went down. Both are settings. If nobody knows whether the conversation is open, only the age counts. A person at the desk can decide otherwise before the approval. The days count from the first answer and not from our last letter: somebody whose correction goes out of date as well hears of it only if one of these holds. An older answer is corrected quietly, so that a connected bot stops repeating it.
 
-Nobody is told either if the change does not matter to them. Code looks first. The change matters if the page gives another figure or day for the same thing, if the new answer has lost an amount or no longer speaks of refunds, costs or deleted data, or if it names only plans that the old one did not name. Everything else is left to the second model, also a plan that is dropped while another one stays. Without a reply from it the person is told.
+Nobody is told either if the change does not matter to them. Code looks first. There is nothing to tell if all that was checked in the old answer still stands on the pages and neither the new answer nor the sentence of the page says anything new about it: no figure, no day, no plan and no other word that the older pages did not have. "$20 per seat per month" in place of "$20 per month" has such a word, so it goes on to the second model. The change matters if the page gives another figure or day for the same thing, if the new answer has lost an amount or no longer speaks of refunds, costs or deleted data, or if it names only plans that the old one did not name. Everything else is left to the second model, also a plan that is dropped while another one stays. Without a reply from it the person is told.
 
 What would have happened if each of these releases had come out with Putright in use:
 
@@ -240,7 +252,7 @@ Commit numbers from before 24 December, such as `1a56e3d`, come from our local h
 | [`review.py`](../src/putright/review.py), [`cloud.py`](../src/putright/cloud.py), [`evals.py`](../src/putright/evals.py) | The second model for code, Future AGI's check, and the scores |
 | [`steered.py`](../src/putright/steered.py), [`language.py`](../src/putright/language.py), [`mask.py`](../src/putright/mask.py) | Attempts to steer it, other languages, private data |
 | [`decide.py`](../src/putright/decide.py), [`levels.py`](../src/putright/levels.py) | Who is told, and what needs a closer look |
-| [`letters.py`](../src/putright/letters.py), [`message.py`](../src/putright/message.py), [`explain.py`](../src/putright/explain.py), [`edited.py`](../src/putright/edited.py) | The words of a letter about a page and about code, and what a person may change in it |
+| [`letters.py`](../src/putright/letters.py), [`then_and_now.py`](../src/putright/then_and_now.py), [`message.py`](../src/putright/message.py), [`explain.py`](../src/putright/explain.py), [`edited.py`](../src/putright/edited.py) | The words of a letter about a page and about code, and what a person may change in it |
 | [`lessons.py`](../src/putright/lessons.py), [`twins.py`](../src/putright/twins.py) | Earlier decisions, and the same answer given to many |
 | [`pages.py`](../src/putright/pages.py), [`webpage.py`](../src/putright/webpage.py), [`amounts.py`](../src/putright/amounts.py), [`watch.py`](../src/putright/watch.py) | Reading pages and noticing changes |
 | [`onboard.py`](../src/putright/onboard.py), [`libraries.py`](../src/putright/libraries.py), [`releases.py`](../src/putright/releases.py) | Setting up a new service, the libraries that are built in, and newer releases of them |

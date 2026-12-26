@@ -6,7 +6,7 @@ from test_facts import pages, script, words_of_the_model  # noqa: F401  (the pag
 
 from putright.fact_gate import Names, against, bears, endless_rate, loose
 from putright.facts import CannotSay, state
-from putright.libraries import LIBRARIES
+from putright.libraries import LIBRARIES, ROOT, from_pages
 from putright.pages import Pages
 
 N = Names(brand=("Svc",), plans=("Free", "Pro"), paid=("Pro",), free="Free", counted=(("pull", "pulls?"), ("project", "projects?")))
@@ -51,10 +51,23 @@ def test_an_account_that_is_free_says_nothing_of_what_others_pay(answer):
     ("There is no charge for extra pulls on Free.", "The Free plan includes 40 pulls per hour. Charges: see the price page.", False), ("There is no charge for extra pulls.", "Users with a free account get 40 pulls. Charges: see the price page.", False),
     ("There is no charge for extra pulls on Pro.", "Free: extra pulls are free of charge. Pro: 90 pulls per hour.", False), ("There is no charge for extra pulls on Pro.", "Free: 40 pulls per hour. Pro: extra pulls are free of charge.", True),
     ("The Free plan has no monthly charge.", "Users of the Free plan get 40 pulls. Charges: see the price page.", True), ("There is no charge for extra pulls.", "Extra pulls are free of charge.", True),
+    # what the line calls free has to be the thing itself, and not another one in the same line
+    ("There is no charge for storage.", "Guests are free. Storage is billed per GB.", False), ("Storage is not charged.", "Storage is billed per GB, but uploads are free.", False), ("Members are not charged.", "Guests are free of charge.", False), ("Pro is not charged.", "Start for free. Pro: $9 per month.", False),
+    ("You do not pay for guests.", "Guests can look at a board. They are free.", True), ("Uploads are not charged.", "Uploads count towards your storage, but are free.", True),
+    # in a row "Free" can be a price as well as the name of a plan
+    ("You do not pay for egress on Pro.", "Egress. Free: Free. Pro: Free.", True), ("You do not pay for egress.", "Egress (data transfer). Free: Free. Hot storage: Free.", True), ("You do not pay for egress on Pro.", "Egress. Free: Free. Pro: $1 per GB.", False),
+    ("You do not pay for storage.", "Egress. Free: Free. Hot storage: Free.", False), ("You do not pay for guests on Pro.", "Plan: Free. Price: $0. Guests: 5.", False),
     ("Extra pulls are not charged.", "Extra pulls are charged. To avoid charges, upgrade to Pro.", False), ("With Pro you avoid charges for extra pulls.", "Extra pulls are charged. To avoid charges, upgrade to Pro.", True),
 ])  # fmt: skip
 def test_what_is_free_has_to_be_the_thing_and_the_plan_of_the_answer(answer, line, fine):
     assert any("no statement denies" in why for why in refused(answer, line)) is not fine
+
+
+def test_what_a_real_table_calls_free_for_everybody_costs_nothing():
+    """The first "Free" of "Free: Free." is a plan, and the second one is a price. Read as two names of a plan, a true sentence about R2 was refused."""
+    page = from_pages(ROOT / "data" / "pages" / "cloudflare-workers").lab("2026.11.18")
+    line = next(str(s) for s in page.statements() if str(s).startswith("R2: Egress"))
+    assert not loose("Egress from R2 is free, so you do not pay for data transfer to the Internet.", [line], "What does R2 egress cost?", page.names)
 
 
 @pytest.mark.parametrize("answer", ["You won't see an error.", "Yes, you won't see an error."])
@@ -183,6 +196,9 @@ REGION = "You can't change the region of an existing project."
     ("You can pause your plan at any time.", CANCEL, "Can I pause my plan?", False), ("You can delay a plan.", CANCEL, "Can I delay it?", False), ("Yes, you can pause it at any time.", CANCEL, "Can I pause my plan?", False),
     ("Yes, a plan can be paused.", CANCEL, "Can I pause my plan?", False), ("You are able to pause your subscription.", CANCEL, "Can I pause my plan?", False), ("You can cancel or pause a plan at any time.", CANCEL, "Can I pause my plan?", False),
     ("No, you can't pause a plan. You can cancel at any time before the next payment.", CANCEL, "Can I pause my plan?", True), ("You can cancel at any time before the next payment.", CANCEL, "Can I stop my plan?", True),
+    ("You can pause and restart your plan whenever you like.", CANCEL, "Can I pause my plan?", False), ("You can pause a plan with no extra charge.", CANCEL, "Can I pause my plan?", False),
+    ("You can remove a seat that is not in use.", "You can't remove seats that are in use.", "Can I remove a seat?", True), ("You can delete a project that has no members.", "You can't delete a project that has members.", "Can I delete a project?", True),
+    ("You can delete a project without members.", "You can't delete a project with members.", "Can I delete a project?", True), ("You can remove a member who has projects.", "You can't remove a member who has projects.", "Can I remove a member?", False),
     ("Yes, you can change it at any time.", REGION, "Can I change the region of an existing project?", False), ("No, you cannot change it.", REGION, "Can I change the region of an existing project?", True),
     # the line forbids less, or something else, or another line allows it
     ("You can delete a project in its settings.", "You can't delete a project with members. Open the settings to delete a project.", "Can I delete a project?", True),
@@ -195,3 +211,9 @@ def test_you_can_not_do_what_the_line_says_you_can_not(answer, line, question, f
     """ "You can pause a plan" passed beside "you can cancel, but you can't pause a plan": the line says "you can" too, and has every word of the answer."""
     assert any("a statement denies" in why or "turns a statement round" in why for why in loose(answer, [line], question, N)) is not fine
     assert fine or not bears(answer, [line], question, N), "and it bears nothing out"
+
+
+def test_a_reason_quotes_the_words_of_the_page():
+    """It said "you ca not pause or delay a plan", which nobody wrote."""
+    why = " ".join(loose("You can pause a plan.", [CANCEL], "Can I pause my plan?", N) + loose("You will see an error.", ["You won't see an error."], "Is there an error?", N))
+    assert "you can't pause or delay a plan" in why and "You won't see an error" in why and "ca not" not in why and "wo not" not in why

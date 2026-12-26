@@ -8,6 +8,7 @@ The newest version stands first. Results are in [docs/benchmarks.md](docs/benchm
 
 - The checks in plain code know many more ways to be wrong: a figure with the wrong plan, unit, period, condition or day, a "no" that the page does not say, a promise nobody made, an answer in another language. [docs/gate.md](docs/gate.md) lists the rules, most of them with an example.
 - The agent first writes down what the question asks for. A point that the pages leave open is named in the answer.
+- When a draft is refused or a reader objects, the agent may look things up again, up to four times.
 - Plain code now sees if two pages give two figures for the same thing. The agent looks once more, and if the answer still needs one of them, a person gets both lines.
 - Future AGI's `groundedness` can read every answer from a page before it leaves (optional). It can stop one and never approves one.
 - Text in a question, an old answer or a page that wants to steer the agent is refused.
@@ -17,6 +18,8 @@ The newest version stands first. Results are in [docs/benchmarks.md](docs/benchm
 **Old answers**
 
 - If the old figure is gone and the new answer brings nothing in its place, plain code takes the old answer back. Before, a letter could say only that a number is no longer given.
+- A letter says that something changed only if the stored pages show it. It quotes the outdated passage by itself, shows the line with the new figure, and does not leave if all that was said still holds and the new answer says nothing new about it.
+- What an old answer says of a setting is compared with the row of that name. A default that still stands is not called out of date, and a setting that nothing reads any more is named in the letter, or a person gets the case.
 - The same answer given to several people is mended once. Each of them gets a letter of their own.
 - Somebody who gets a correction can object to it. A disputed correction is marked, and it is not approved together with others.
 
@@ -28,6 +31,8 @@ The newest version stands first. Results are in [docs/benchmarks.md](docs/benchm
 **The desk**
 
 - Laid out anew: the days on top, a pile for each kind of card, and one card with all that a decision needs. A decision can carry the name of who made it.
+- A sentence of the old answer is struck out only if neither the page nor the new answer says it any more. A card for code names the arguments that the new code has dropped.
+- A letter that a person changes is held against more words that would turn its meaning round, such as "so-called" and "used to".
 - It says when the model provider asked for a pause, and takes up again what stood still.
 - The two closest earlier decisions go to the page agent.
 
@@ -39,6 +44,9 @@ The newest version stands first. Results are in [docs/benchmarks.md](docs/benchm
 - `PUTRIGHT_WEBHOOK` names an address that hears when somebody should look at the desk, and `/health` answers a monitor.
 - The container serves a service of your own from its volume.
 - `uv run putright serve` starts with Docker's pages if no library is named, and `--short` shows the whole loop with three old answers.
+- At the start it asks both models one tiny question, and says why one of them does not answer: a wrong key, no credit, an unknown model or no connection. The desk names the same reason.
+- Models of OpenAI are asked in the form they need. These requests are tested, but nobody has made a live run with them yet.
+- After an outage it tries again by itself, up to three times for each version. If one change leaves the agent more than 200 different answers to correct, it asks before it goes on (`PUTRIGHT_MOST_REPAIRS`).
 - Every trace says which version, which rules and which commit made it.
 
 **Measuring**
