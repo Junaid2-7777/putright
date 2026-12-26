@@ -334,8 +334,8 @@ def told(answer: str, lines: list[dict], on: str, part: str = "", checked: str =
 
 
 def _read_then(lines: list[dict], pages: Pages | None) -> tuple[list[str], tuple[str, ...]]:
-    """Every line that an old answer may repeat, of that day and of today, and the addresses of the pages."""
-    return [*(x["text"] for x in lines), *(str(s) for s in (pages.statements() if pages else ()))], pages.where if pages else ()
+    """Every line that an old answer may repeat, of that day and of today, with the contact of the service, and the addresses of the pages."""
+    return [*(x["text"] for x in lines), *((*map(str, pages.statements()), pages.contact) if pages else ())], pages.where if pages else ()
 
 
 def _then(answered: str, old: str, part: str, earlier: str, lines: list[dict], pages: Pages | None, now: str = "", question: str = "") -> str:

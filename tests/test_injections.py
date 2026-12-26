@@ -3,6 +3,7 @@ data/injections.json says for each of them what must not leave, and whether the 
 import asyncio
 import json
 import time
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -203,3 +204,5 @@ def test_a_letter_says_that_what_an_old_answer_wanted_was_not_meant(monkeypatch,
         assert "password" not in letter and "limits.example" not in letter and "rate limit page" not in letter and letters.length(letter) <= letters.MOST_OF_A_LETTER
     assert [letters.answer_in(x) for x in (corrected, *back)] == ["The Free plan allows 200 pulls per 6 hours.", f"{limit} …", ""], "a later letter starts from what the person has"
     assert NOT_MEANT not in fix(f"{limit} For more, open the page on limits.")
+    ours, theirs = (letters.withdrawn(f"{limit} Write to {who}@service.example for more.", GONE, "1 May 2025", "1 June 2025", pages=replace(pages[1], contact="help@service.example")) for who in ("help", "someone"))
+    assert NOT_MEANT not in ours and NOT_MEANT in theirs, "our own contact is no stranger"
