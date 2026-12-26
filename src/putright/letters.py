@@ -24,6 +24,7 @@ from .fact_gate import (
 )
 from .pages import Pages, Statement, addresses
 from .steered import baits
+from .then_and_now import said_so
 
 if TYPE_CHECKING:
     from .facts import Said
@@ -430,7 +431,9 @@ def withdrawn(old: str, lines: list[dict], answered: str, on: str, was_wrong: bo
         shown = _on_one_page(_shown(old, lines, question, pages), pages)
         said = [f"{begin} That does not match the page, and I am sorry. {rely}", *_page(shown, on, pages), "That does not settle your question, so I have no better answer."]
     else:
-        gone = f"The pages I have of {on} do not say so" if earlier in ("quiet", "both") else f"The page {f'of {then}' if then else 'once'} said so. The pages I have of {on} no longer do"
+        page_said = [str(Statement(x["page"], x["under"], x["text"])) for x in lines]
+        once = earlier not in ("quiet", "both") and said_so(old, page_said, pages.names if pages else None)
+        gone = f"The page {f'of {then}' if then else 'once'} said so. The pages I have of {on} no longer do" if once else f"The pages I have of {on} do not say so"
         found = "no other figure for it on them" if has_amount(old, pages.names if pages else None) else "nothing on them about what holds now"  # what I found, and not what they say
         said = [f"{begin} I can no longer stand behind that, and I am sorry. {rely}", f"{gone}, and I found {found}."]
         if lost and still:  # nobody has to give up what the page still says

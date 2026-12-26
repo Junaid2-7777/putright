@@ -93,7 +93,7 @@ It takes an answer apart, clause by clause.
 
 [The rules of the two gates, with examples of what they stop and what they let through](gate.md)
 
-The sentence "What changed: the page said 100 pulls per hour. It now says 200 pulls per 6 hours." is written by code from the two versions of the page wherever the two figures belong together. Elsewhere the agent writes it, and it passes the same gate. A letter leaves it out if the old answer and the new one say it already.
+The sentence "What changed: the page said 100 pulls per hour. It now says 200 pulls per 6 hours." is written by code from the two versions of the page wherever the two figures belong together. Elsewhere the agent writes it, and it passes the same gate. A letter leaves it out if the old answer and the new one say it already. It also leaves it out if the stored pages do not show the change: what the sentence says of before has to stand on the page of the day of the old answer and on no page today, and what it says of now on a page of today.
 
 ## The gate for code
 
@@ -105,7 +105,7 @@ Code from models and from the internet runs only in a container with no network,
 
 ## When no answer passes the checks
 
-- **The page has fallen silent.** The old answer is taken back, in words no model wrote. Plain code must agree that no page gives another figure for the same thing. The customer stays on a list on the desk until they have a better answer.
+- **The page has fallen silent.** The old answer is taken back, in words no model wrote. Plain code must agree that no page gives another figure for the same thing. The letter says that the page once said so only if it did. The customer stays on a list on the desk until they have a better answer.
 - **Two pages disagree, a check still objects, or the second model gave no reply.** A person decides. Nobody is told anything until then.
 - **A new question cannot be answered.** The visitor reads why, in a fixed sentence. The question goes to the desk with what was read, and the reply reaches the visitor on the same page. A question about something else goes to nobody.
 - **A figure on the page is suddenly five times as large or as small.** A new question about it waits until a person says that the page is right.
@@ -238,7 +238,7 @@ Commit numbers from before 24 December, such as `1a56e3d`, come from our local h
 | [`review.py`](../src/putright/review.py), [`cloud.py`](../src/putright/cloud.py), [`evals.py`](../src/putright/evals.py) | The second model for code, Future AGI's check, and the scores |
 | [`steered.py`](../src/putright/steered.py), [`language.py`](../src/putright/language.py), [`mask.py`](../src/putright/mask.py) | Attempts to steer it, other languages, private data |
 | [`decide.py`](../src/putright/decide.py), [`levels.py`](../src/putright/levels.py) | Who is told, and what needs a closer look |
-| [`letters.py`](../src/putright/letters.py), [`message.py`](../src/putright/message.py), [`explain.py`](../src/putright/explain.py), [`edited.py`](../src/putright/edited.py) | The words of a letter about a page and about code, and what a person may change in it |
+| [`letters.py`](../src/putright/letters.py), [`then_and_now.py`](../src/putright/then_and_now.py), [`message.py`](../src/putright/message.py), [`explain.py`](../src/putright/explain.py), [`edited.py`](../src/putright/edited.py) | The words of a letter about a page and about code, and what a person may change in it |
 | [`lessons.py`](../src/putright/lessons.py), [`twins.py`](../src/putright/twins.py) | Earlier decisions, and the same answer given to many |
 | [`pages.py`](../src/putright/pages.py), [`webpage.py`](../src/putright/webpage.py), [`amounts.py`](../src/putright/amounts.py), [`watch.py`](../src/putright/watch.py) | Reading pages and noticing changes |
 | [`onboard.py`](../src/putright/onboard.py), [`libraries.py`](../src/putright/libraries.py) | Setting up a new service, and the libraries that are built in |

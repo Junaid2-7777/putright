@@ -75,6 +75,14 @@ from .plan import MOST, SHAPE, Accounts, Anything, Plan, sent, shares
 from .review import _ask
 from .settings import NoKey, model
 from .steered import steered
+from .then_and_now import (
+    ONCE,
+    borne_out,
+    ever_before,
+    lines_of,
+    never_so,
+    on_the_day,
+)
 from .tracing import span
 
 RULES = """You answer questions about limits, prices and rules of one service, from its own published pages and from nothing else.
@@ -299,12 +307,23 @@ def objections(case: Asked, out: Stated) -> tuple[list[str], list[str]]:
             wrong.append(f"the answer or a statement it stands on is not in English ({other}), and nobody could check it")
     if corrects and case.before and (known := called_new(out.answer, case.before)):
         wrong.append(f'"{known}" is called new, and the page said so before it changed. Say it without "now"')
+    if corrects and not case.was_wrong and case.before:
+        wrong += _left_standing(case, out.answer)
     wrong += loose(out.answer, given, case.question, names) or too_early(out.answer, list(every), case.pages.day, case.question, names)
     if corrects and (known := changed_by_code(case, out)):  # nothing to check: it holds amounts of the page and no word of a model
         out.changed, case.changed_by = known, "code"
         return wrong, []
     case.changed_by = "model" if corrects else ""
     return wrong, _slips(case, out, given) if corrects else []
+
+
+def _left_standing(case: Asked, answer: str) -> list[str]:
+    """What would mislead somebody who goes by the old answer and by this one: words called gone that no older page had."""
+    today, names, wrong = lines_of(case.pages), case.pages.names, []
+    older = [*ever_before(case.pages), *(str(Statement("", x["under"], x["text"])) for x in case.old_lines)] if ONCE.search(answer) else []
+    if untrue := never_so(answer, older, today, names):
+        wrong.append(f'"{untrue}" calls something gone that no older page said, or that a page still says. Leave that out')
+    return wrong
 
 
 def changed_by_code(case: Asked, out: Stated) -> str:
@@ -752,6 +771,15 @@ async def _still_by_part(question: str, lost: list[dict], after: Pages, together
     return ([], None, []) if objected else (list({x["text"]: x for p in again for x in p["lines"]}.values()), each[0][1], [])
 
 
+def _on_their_day(answer: dict, old: str, before: Pages | None, after: Pages) -> list[str]:
+    """The lines of the pages on the day of the answer that the person holds. A correction of ours is as old as the version it was written for.
+    If no copy is as old as the answer, the lines of the version that it was tested on."""
+    first = _flat(answer_in(body := answer.get("original_body") or answer.get("body") or "") or body)
+    if not all(_flat(x) in first for x in old.split("\n")):
+        return lines_of(before)
+    return on_the_day(date.fromisoformat(answer["answered"][:10]) if answer.get("answered") else None, after) or lines_of(before)
+
+
 def with_copies(pages: Pages, published: str) -> str:
     """For "the pages I have of 23 December 2026": a page that was down then is among them as an older copy, and the letter has to say so."""
     if not (older := sorted(carried(folder_of(pages.folder, pages.version)).values())):
@@ -768,7 +796,7 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
     received = "" if _flat(received) == _flat(old) else received  # what the person holds, if it is not the text we keep today
     if reason := not_english(answer["question"], old):
         return {"method": "agent", "status": "needs a person", "code": "", "message": "", "reason": reason, "steps": [], "proof": {"seconds": 0, "tokens": 0, "was": check["lines"], "marks": None, "why": "language"}}
-    lost, again = [p for p in check.get("parts") or [] if was_wrong or any(x in p["lines"] for x in gone)], []
+    lost, again, whole = [p for p in check.get("parts") or [] if was_wrong or any(x in p["lines"] for x in gone)], [], old
     same, marks, found = await _look_again(answer["question"], "\n".join(p["said"] for p in lost) or old, len(lost), gone, after) if gone and not was_wrong and not note else ([], None, [])
     if not same and len(lost) > 1 and gone and not was_wrong and not note:  # a part that is out of date does not take the others with it
         same, marks, again = await _still_by_part(answer["question"], lost, after, found, bool(marks))
@@ -819,6 +847,12 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
             row["proof"]["only_a_past_day"] = names_only_past_days(old, after.day)
             row["proof"]["weighs"] = weighs(received or old, plain(gone), "", [], [str(s) for s in every], answer["question"], after.names)
         return row
+    today, told_then, note_on_it = lines_of(after), _on_their_day(answer, old if part else whole, before, after) or plain(gone), said.result.changed
+    unproven = note_on_it and gone and not (was_wrong or said.result.still_true)
+    if unproven and not borne_out(note_on_it, received or old, said.result.answer, told_then, today, after.names):
+        about = f'the sentence on what changed, because the stored pages do not show it: "{cut_short(note_on_it)}"'
+        row["steps"].append({"step": "left out", "about": about, "ok": True, "at": said.seconds})
+        said = replace(said, result=said.result.model_copy(update={"changed": ""}), changed_by="")
     row["proof"] |= {"kind": "pages", "release": after.version, "lines": said.lines, "still_true": said.result.still_true, "changed": said.result.changed, "changed_by": said.changed_by} | (keep(said.result.answer.strip(), said.lines) if part else {}) | ({"part": part} if part else {}) | ({"owed": True} if check.get("owed") else {})
     now = plain(said.lines)
     if gone and not was_wrong and (leap := jump(old, plain(gone), said.result.answer, now, answer["question"], after.names, [str(s) for s in before.statements()] if before else ())):
