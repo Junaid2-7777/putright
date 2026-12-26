@@ -936,7 +936,7 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
         rows = rows_that_give([x for x in defaults_changed(received or old, older, today) if x[0] in unsaid], after)
         said = replace(said, lines=[*said.lines, *(x for x in rows if x not in said.lines)])
     passages = [x for line in (received or (old if part else checked or " ".join(old.split()))).split("\n") for x in SENTENCE.split(line) if x.strip()]
-    turned_later = was_wrong and bool(gone) and [defaults_changed(x, older, today) for x in passages]
+    turned_later = was_wrong and [defaults_changed(x, older, today) for x in passages]
     turned_later = [x for some in turned_later for x in some] if turned_later and all(turned_later) else []  # an older page gave these numbers, so nobody may call them wrong from the start
     if turned_later:
         said = replace(said, result=said.result.model_copy(update={"changed": by_default(turned_later)}), changed_by="code")

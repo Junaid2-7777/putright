@@ -117,6 +117,9 @@ def test_what_an_older_page_said_was_not_wrong_from_the_start(monkeypatch, tmp_p
     asked = {"question": "How long can a firing take?", "body": f"{BAKE}.", "original_body": None, "answered": "2026-06-05"}
     said = asyncio.run(facts.correct(asked, check, check["lines"], pages[-1], "5 June 2026", "1 December 2026", before=pages[1]))
     assert "That is out of date" in said["message"] and "does not match" not in said["message"], said["message"]
+    check["lines"] = lines(pages[-1], row("KILN_MAX_BAKE"))  # the same if the answer was first checked on the page of today, so that no line of it is gone
+    said = asyncio.run(facts.correct(asked, check, [], pages[-1], "5 June 2026", "1 December 2026", before=pages[1]))
+    assert "That is out of date" in said["message"] and "It now gives 5400." in said["message"], said["message"]
 
 
 @pytest.mark.parametrize(("name", "line"), [("KILN_RUN_TIMEOUT", row("KILN_STOP_AFTER")), ("KILN_HOT_PLATES", "")])
