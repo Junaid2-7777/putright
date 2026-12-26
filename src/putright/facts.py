@@ -77,11 +77,13 @@ from .settings import NoKey, model
 from .steered import steered
 from .then_and_now import (
     ONCE,
+    SENTENCE,
     borne_out,
     ever_before,
     lines_of,
     never_so,
     on_the_day,
+    out_of_date,
 )
 from .tracing import span
 
@@ -813,6 +815,7 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
     others = [*(p for p in check.get("parts") or [] if p not in lost and p["said"] not in [x["said"] for x in again]), *again]  # they still hold, and somebody has to go on watching them
     keep = lambda said, lines, changed=True: {"parts": [*others, *([{"said": said, "standing": "fine", "lines": lines, "corrected": changed}] if lines else [])], "watched": list({x["text"]: x for x in [*(x for p in others for x in p["lines"]), *lines]}.values())} if others else {}  # noqa: E731
     unread = "" if not part or " ".join(part.split()) == " ".join(old.split()) else part  # what the message may not claim to have checked
+    checked = part  # the letter quotes these passages, and not the words around them
     part = "" if not others and len(part) > 0.7 * len(old) and all(_flat(p["said"]) in _flat(old) for p in lost) else part  # then it is the answer. Not if another part still holds: that one would be taken back with it
     if same:  # the page was only written anew
         return {"method": "agent", "status": "repaired", "code": quoted(same), "message": told(old, same, published, unread, AMOUNTS, after, answer["question"]), "reason": "", "steps": [{"step": "proof", "about": f"the page still says it, in {len(same)} other line{'s' if len(same) > 1 else ''}", "ok": True, "at": 0}],
@@ -843,7 +846,7 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
             lost, still = what_still_holds(received or old, plain(gone), [str(s) for s in every], answer["question"], after.names) if gone and not was_wrong and not note else ([], [])
             about = on_the_matter(received or old, [str(s) for s in every], after.names)[:1] if gone and not was_wrong and not note else []
             still, about = [every[i].line() for i in still], [cut_to(every[i].line(), sentence) for i, sentence in about if i not in still]
-            row |= {"status": "taken back", "message": withdrawn(received or old, gone, on, published if was_wrong and gone else with_copies(after, published), was_wrong, earlier, bool(part) and not received, then, after, answer["question"], lost, still, about)}
+            row |= {"status": "taken back", "message": withdrawn(received or old, gone, on, published if was_wrong and gone else with_copies(after, published), was_wrong, earlier, bool(part) and not received, then, after, answer["question"], lost, still, about, whole, "" if received else checked)}
             row["proof"]["only_a_past_day"] = names_only_past_days(old, after.day)
             row["proof"]["weighs"] = weighs(received or old, plain(gone), "", [], [str(s) for s in every], answer["question"], after.names)
         return row
@@ -860,7 +863,11 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
     row["proof"]["weighs"] = weighs(received or old, plain(gone), said.result.answer, now, [str(s) for s in every], answer["question"], after.names, [str(s) for s in before.statements()] if before else ())
     figures_stand = bool(gone) and not was_wrong and stands(old, now, said.result.answer, answer["question"], after.names) and not narrower(old, plain(gone), now, answer["question"], after.names)  # "$25 (was $20)" still holds the 20
     figures_stand = figures_stand or bool(gone) and not was_wrong and in_doubt(old, now, answer["question"], after.names)
-    letter = lambda: corrected(said, gone, on, published, was_wrong, bool(check.get("before_the_pages")), earlier, "" if received else part, figures_stand, received or old, after, answer["question"])  # noqa: E731
+    passages = [x for line in (received or (old if part else checked or " ".join(old.split()))).split("\n") for x in SENTENCE.split(line) if x.strip()]
+    if gone and not (was_wrong or figures_stand):  # nothing is called out of date that every page still bears out
+        stale = out_of_date(passages, plain(gone), today, answer["question"], after.names)
+        figures_stand = not stale and not clash(received or old, [*now, said.result.answer], answer["question"], after.names)
+    letter = lambda: corrected(said, gone, on, published, was_wrong, bool(check.get("before_the_pages")), earlier, "" if received else part, figures_stand, received or old, after, answer["question"], whole, "" if received else checked)  # noqa: E731
     if not said.result.still_true and not was_wrong and not owed:
         same = STILL_RIGHT if received and stands(received, now, said.result.answer, answer["question"], after.names) else ""  # corrected twice, and back where it was
         if same := same or await nothing_changes(answer["question"], received or old, said.result.answer, said.lines, after):

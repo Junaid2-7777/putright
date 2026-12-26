@@ -26,8 +26,10 @@ from .fact_gate import (
     loosely,
     nameless,
     numbers,
+    outdated,
     stems,
     who,
+    without_another,
     wording,
 )
 from .pages import FOLDER, Pages, day_of, time_of
@@ -275,3 +277,17 @@ def _only_an_end(text: str, gone: Sequence[str], today: Sequence[str]) -> bool:
         if any(had) and has and not any(has):
             return True
     return False
+
+
+def as_sentence(passage: str) -> str:
+    """Run together, a passage that still holds would fall with the next one. So each is one sentence, however it was cut out of the answer."""
+    text = re.sub(r"[.!?] ", "; ", passage.rstrip(" ,;:"))
+    return text if re.search(r"[.!?]$", text) else f"{text}."
+
+
+def out_of_date(passages: Sequence[str], gone: Sequence[str], today: Sequence[str], question: str = "", names: Names | None = None) -> list[int]:
+    """Which passages of an old answer the pages of today do not bear out any more. gone: the lines that the pages have no more."""
+    alone = [as_sentence(x) for x in passages]
+    found = set(outdated(" ".join(alone), list(today), list(gone), question, names))
+    with _in_the_words_of(names):
+        return [i for i, x in enumerate(alone) if i in found or without_another(x, "", list(today), names, list(gone)) or _only_an_end(x, gone, today)]

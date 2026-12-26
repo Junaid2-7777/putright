@@ -305,7 +305,7 @@ def test_the_other_part_is_still_watched_after_one_part_was_corrected(monkeypatc
     assert lines[0] in row["proof"]["watched"] and [p["said"] for p in row["proof"]["parts"]] == ["A repository may be 10 GB", "A job may run for 2 hours."]
     again = {"question": "?", "body": row["message"], "original_body": body}  # approved, and then the other part breaks
     row = asyncio.run(facts.correct(again, {"lines": row["proof"]["watched"], "parts": row["proof"]["parts"]}, lines[:1], now, "1 May 2025", "1 July 2026"))
-    assert 'in part: "A repository may be 10 GB" That is out of date' in row["message"]
+    assert 'in part: "A repository may be 10 GB." This is what the page says about that now.' in row["message"], "it stands on the page, so nobody calls it out of date"
 
 
 def test_fewer_plans_for_a_noun_the_service_does_not_count(monkeypatch, tmp_path):

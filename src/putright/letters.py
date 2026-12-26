@@ -17,14 +17,18 @@ from .fact_gate import (
     has_amount,
     loose,
     numbers,
-    outdated,
     rates,
     without_another,
     wording,
 )
 from .pages import Pages, Statement, addresses
 from .steered import baits
-from .then_and_now import said_so
+from .then_and_now import (
+    SENTENCE,
+    lines_of,
+    out_of_date,
+    said_so,
+)
 
 if TYPE_CHECKING:
     from .facts import Said
@@ -318,10 +322,18 @@ def told(answer: str, lines: list[dict], on: str, part: str = "", checked: str =
     return "\n\n".join([answer, *_page(shown, on, pages), *still_open(left, pages), *_look([line for line, _ in shown], pages, 2), checked, *ask(pages)])
 
 
-def _then(answered: str, old: str, part: str, earlier: str, lines: list[dict], pages: Pages | None, now: str = "", question: str = "") -> str:
-    """The day, and what the person read then. lines: what the page of that day said. now: the new answer, if there is one. Then only what it changes is quoted."""
-    page = [*(x["text"] for x in lines), *(str(s) for s in (pages.statements() if pages else ()))]
-    said = brief(_changed_by(now, whole, lines, pages, question), page=page) if now and (whole := brief(part or old, 10_000, page)) else brief(part or old, page=page)  # first what changed, or a long answer loses that
+def _then(answered: str, old: str, part: str, earlier: str, lines: list[dict], pages: Pages | None, now: str = "", question: str = "", whole: str = "", checked: str = "") -> str:
+    """The day, and what the person read then. lines: what the page of that day said. now: the new answer, if there is one. Then only what it changes is quoted.
+    part: the passages of the old answer that this is about, one on each line. whole: that answer, which shows their order and which of them stand side by side.
+    checked: the same passages if they are all of the answer that matters. Then they are quoted by themselves only if one of them still holds."""
+    page = [*(x["text"] for x in lines), *lines_of(pages)]
+    passages = [x for line in (part or checked).split("\n") for x in SENTENCE.split(line) if x.strip()]
+    outdated = _outdated_of(passages, lines, pages, question)
+    if part or len(outdated) < len(passages):
+        part, said = part or checked, in_pieces(outdated, whole or part or old, page)
+    else:
+        every = brief(old, 10_000, page)
+        said = brief(_changed_by(now, every, lines, pages, question), page=page) if now and every else brief(old, page=page)  # first what changed, or a long answer loses that
     if not said:
         return f"On {answered} I gave you an answer."
     again = earlier in ("told", "both", TAKEN_AFTER_ALL)
@@ -329,11 +341,54 @@ def _then(answered: str, old: str, part: str, earlier: str, lines: list[dict], p
     return f'On {answered} I {how}: "{said}"'
 
 
+def _plain(lines: list[dict]) -> list[str]:
+    return [str(Statement(x["page"], x["under"], x["text"])) for x in lines]
+
+
+def _outdated_of(passages: list[str], gone: list[dict], pages: Pages | None, question: str) -> list[str]:
+    """Those of the passages that the pages of today do not bear out. All of them if that cannot be read off the pages."""
+    today = lines_of(pages)
+    if not today or len(passages) < 2:
+        return passages
+    return [passages[i] for i in out_of_date(passages, _plain(gone), today, question, pages.names)] or passages
+
+
+def _ended(passage: str, mark: str) -> str:
+    """The passage with a full stop, or with the mark that stood behind it in the answer. Without one the next words of the letter ran into it."""
+    return passage if passage[-1] in ".!?…" else passage.rstrip(",;:") + (mark if mark in ("!", "?") else ".")
+
+
+def in_pieces(passages: list[str], whole: str, page: list[str] | None = None, most: int = MOST_WORDS) -> str:
+    """Passages of an old answer as one quotation, in the order in which they stood there.
+    Two that stand side by side stay in one piece, and a mark parts the others. If they are too long together, those without a figure go first. page: see brief()."""
+    plain = lambda text: " ".join(re.sub(r"[*`_]", "", text).split())  # noqa: E731
+    text, spots = plain(whole), []
+    for said in filter(None, map(plain, passages)):
+        at = text.lower().find(said.lower())
+        spots.append((at, at + len(said), said) if at >= 0 else (len(text) + len(spots), 0, said))
+    pieces: list[tuple[int, int, str]] = []
+    for start, end, said in sorted(spots):
+        if pieces and end and pieces[-1][1] and re.fullmatch(r"[\s.!?]*", text[pieces[-1][1] : start]):
+            pieces[-1] = (pieces[-1][0], end, text[pieces[-1][0] : end])
+        elif not (pieces and end and end <= pieces[-1][1]):
+            pieces.append((start, end, said))
+    said = [x for _, end, words in pieces if (x := brief(_ended(words, text[end : end + 1] if end else ""), 10_000, page))]
+    kept: list[int] = []
+    for i in sorted(range(len(said)), key=lambda i: (not numbers(said[i]), i)):
+        if sum(len(said[j].split()) for j in [*kept, i]) <= most:
+            kept.append(i)
+    return " … ".join(said[i] for i in sorted(kept)) if kept else brief(said[0], most) if said else ""
+
+
 def _changed_by(now: str, old: str, gone: list[dict], pages: Pages | None, question: str) -> str:
     """The sentences of an old answer that the pages of today do not bear out, because the letter calls them wrong or out of date. All of it if every sentence still stands. The "Yes." before them stays, because the new answer may turn it round.
     Without pages, those with a figure, a day, a rate or a limit that the new answer does not give."""
-    every, today = re.split(r"(?<=[.!?]) ", old), [str(s) for s in pages.statements()] if pages else []
-    out = outdated(old, today, [str(Statement(x["page"], x["under"], x["text"])) for x in gone], question, pages.names) if today else [i for i, x in enumerate(every) if _given(x) - _given(now)]
+    every = SENTENCE.split(old)
+    if lines_of(pages):
+        some = _outdated_of(every, gone, pages, question)
+        out = [i for i, x in enumerate(every) if x in some] if len(some) < len(every) else []
+    else:
+        out = [i for i, x in enumerate(every) if _given(x) - _given(now)]
     kept = sorted({*out, *([0] if re.fullmatch(r"(?:Yes|No)[.!]", every[0]) else [])}) if out else [*range(len(every))]
     return re.sub(r"…(?: …)+", "…", _joined(every, kept))
 
@@ -377,11 +432,12 @@ def _short_enough(ways: Iterable[str]) -> str:
 
 
 def corrected(said: Said, old_lines: list[dict], answered: str, on: str, was_wrong: bool = False, before_the_pages: bool = False, earlier: str = "", part: str = "", figures_stand: bool = False,
-              old: str = "", pages: Pages | None = None, question: str = "") -> str:  # fmt: skip
+              old: str = "", pages: Pages | None = None, question: str = "", whole: str = "", checked: str = "") -> str:  # fmt: skip
     """old: what the person last read from us. old_lines: what the page said then, and says no more. Without them nobody says that the page changed.
     before_the_pages: the lines are from a later page than the answer, so we cannot say that it was wrong then.
     earlier: "told" if this person already got a correction of the answer, "quiet" if it was corrected without telling them, "both" if first the one and then the other, TAKEN if the last letter had no better answer, TAKEN_AFTER_ALL if that letter took a correction back.
-    part: the words of a longer answer that this is about. figures_stand: the page still gives every number of it, so it is not called out of date."""
+    part: the passages of a longer answer that this is about, one on each line, and whole: that answer. checked: see _then().
+    figures_stand: the page still says what they were told, so it is not called out of date."""
     answer, note = said.result.answer.strip(), said.result.changed.strip()
     fresh = numbers(DATE.sub(" ", answer)) - numbers(old)  # with a new figure beside it, the old one is out of date
     silent = not fresh and (LEFT_OUT.search(answer) or LEFT_OUT.search(note))
@@ -401,7 +457,7 @@ def corrected(said: Said, old_lines: list[dict], answered: str, on: str, was_wro
         verdict, label = "That is out of date, and I am sorry.", "What changed: "
     if old_lines and pages and not (was_wrong or figures_stand or earlier in ("quiet", "both")) and (gone := [x for x in _dropped(part or old, answer, pages, old_lines) if not (SAYS_GONE.search(note) and numbers(x) <= numbers(note))]):
         note = f"{note} The page no longer gives {' and '.join(gone)}.".strip()  # a model wrote the note, or nobody did. A sentence on another thing does not tell the person that their figure is gone
-    begin, core = f"{_then(answered, old, part, earlier, old_lines, pages, answer, question)} {verdict}", _core(answer)
+    begin, core = f"{_then(answered, old, part, earlier, old_lines, pages, answer, question, whole, checked)} {verdict}", _core(answer)
     notes = [f"{label}{note}"] if note and _adds(note, part or old, answer, question, pages) else []
     two = _shown(core, said.lines, question, pages)
     two = _one(core, two) if len(two) > 1 else two
@@ -420,19 +476,18 @@ def corrected(said: Said, old_lines: list[dict], answered: str, on: str, was_wro
 
 
 def withdrawn(old: str, lines: list[dict], answered: str, on: str, was_wrong: bool = False, earlier: str = "", part: bool = False, then: str = "", pages: Pages | None = None, question: str = "",
-              lost: list[str] = (), still: list[dict] = (), about: list[dict] = ()) -> str:  # fmt: skip
+              lost: list[str] = (), still: list[dict] = (), about: list[dict] = (), whole: str = "", checked: str = "") -> str:  # fmt: skip
     """For an answer the page no longer bears out, when I found nothing on it that says what holds now. No model wrote a word of it.
     old: what the person last read from us, or the part of it that is gone. lines: what the page said, or says if the answer was wrong. earlier: see corrected(). then: the day of the page that held the lines.
     lost, still: the figures of the answer that are gone, and the lines of today that still give the others. about: what the page says about the thing that has no figure any more, already cut to that."""
-    begin, rely = _then(answered, old, old if part else "", earlier, lines, pages), f"{NOT_ANY_MORE}{'that part' if part else 'it'}."
+    begin, rely = _then(answered, old, old if part else "", earlier, lines, pages, question=question, whole=whole, checked=checked), f"{NOT_ANY_MORE}{'that part' if part else 'it'}."
     if not lines:
         said = [f"{begin} A person has read it since and says that it is not right. I am sorry. {rely}", f"The pages I have of {on} do not settle your question, so I have no better answer."]
     elif was_wrong:
         shown = _on_one_page(_shown(old, lines, question, pages), pages)
         said = [f"{begin} That does not match the page, and I am sorry. {rely}", *_page(shown, on, pages), "That does not settle your question, so I have no better answer."]
     else:
-        page_said = [str(Statement(x["page"], x["under"], x["text"])) for x in lines]
-        once = earlier not in ("quiet", "both") and said_so(old, page_said, pages.names if pages else None)
+        once = earlier not in ("quiet", "both") and said_so(old, _plain(lines), pages.names if pages else None)
         gone = f"The page {f'of {then}' if then else 'once'} said so. The pages I have of {on} no longer do" if once else f"The pages I have of {on} do not say so"
         found = "no other figure for it on them" if has_amount(old, pages.names if pages else None) else "nothing on them about what holds now"  # what I found, and not what they say
         said = [f"{begin} I can no longer stand behind that, and I am sorry. {rely}", f"{gone}, and I found {found}."]

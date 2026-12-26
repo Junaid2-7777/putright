@@ -138,3 +138,55 @@ def test_a_withdrawal_says_that_the_page_said_so_only_if_it_did(kiln, old, stood
     text = letters.withdrawn(old, lines(kiln[0], stood), "5 March 2026", "1 December 2026", then="1 March 2026", pages=kiln[1])
     assert ("The page of 1 March 2026 said so. The pages I have of 1 December 2026 no longer do" in text) is said
     assert ("The pages I have of 1 December 2026 do not say so" in text) is not said and "I can no longer stand behind that" in text
+
+
+GRANT, SHELF, IDLE = "the one-time grant of $7", "a shelf on Hobby holds up to 8 GB", "an idle job stops after 15 minutes without a visitor"
+
+
+REST = "Ask us about anything else that you want to know of your studio and of your jobs."
+
+
+def quote(text):
+    return letters.TOLD.search(text)[1]
+
+
+def test_only_the_outdated_passage_is_quoted(monkeypatch, kiln):
+    """Passages without a full stop ran into each other, and one that still holds was called out of date with the next one."""
+    body = f"You had {GRANT}. The Free plan includes $2 of credit each month, and {SHELF}. {REST}"
+    row = correct(monkeypatch, kiln, SHELF, OLD.rstrip("."), GRANT, answer=NEW, body=body, stood=("The Free plan", "A new account"))
+    assert quote(row["message"]) == "The Free plan includes $2 of credit each month." and "That is out of date, and I am sorry." in row["message"]
+
+
+def test_two_outdated_passages_stand_apart_and_in_their_order(monkeypatch, kiln):
+    told = f"The Free plan includes $2 of credit each month. You had {GRANT}. Also, {IDLE}. {REST}"
+    row = correct(monkeypatch, kiln, IDLE, GRANT, OLD, answer=NEW, body=told, stood=("The Free plan", "An idle job"))
+    assert quote(row["message"]) == f"The Free plan includes $2 of credit each month. … {IDLE}."
+
+
+def test_passages_that_touch_stay_in_one_piece():
+    body = "Hello. Free has $2 each month. It ends in May. Pay by card."
+    assert letters.in_pieces(["It ends in May", "Free has $2 each month."], body) == "Free has $2 each month. It ends in May."
+    assert letters.in_pieces(["Pay by card.", "Free has **$2** each month"], body) == "Free has $2 each month. … Pay by card."
+    long = [f"{n} shelves hold {'many heavy pots and ' * 5}bowls" for n in ("Most", "9")]
+    said = letters.in_pieces([*long, "that is all"], ", and ".join([*long, "that is all"]))
+    assert said == f"{long[1]}. … that is all.", "too long together, so the one with the figure stays"
+
+
+@pytest.mark.parametrize(("passage", "is_out"), [
+    (IDLE, True),  # today it is one end of a range
+    (OLD, True),
+    ("Free is $0 each month and has $2 of credit each month", True),  # a two stands on many lines, and these $2 on none
+    (SHELF, False),
+    (GRANT, False),
+])  # fmt: skip
+def test_a_passage_is_judged_alone(tmp_path, passage, is_out):
+    then, today = store(tmp_path, d2026_3_1=THEN, d2026_12_1=f"{TODAY}- The Free plan has 2 shelves and costs $0 each month.\n")
+    gone = [str(s) for s in then.statements() if s not in today.statements()]
+    assert bool(then_and_now.out_of_date([passage], gone, then_and_now.lines_of(today), "", KILN)) is is_out
+
+
+def test_what_still_holds_is_not_called_out_of_date(monkeypatch, kiln):
+    """The letter called a limit out of date, and said in the next line that it is "still" the limit."""
+    more = "On Hobby a shelf still holds up to 8 GB. On Pro it holds up to 90 GB."
+    row = correct(monkeypatch, kiln, SHELF, answer=more, cites=("On Hobby",), stood=("On Hobby",))
+    assert "This is what the page says about that now." in row["message"] and "out of date" not in row["message"]
