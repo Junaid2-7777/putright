@@ -339,11 +339,34 @@ def dropped(text: str, then: Sequence[str], today: Sequence[str], names: Names |
     return out
 
 
+A_WORD = re.compile(r"[$€£₹]?\w+(?:['’-]\w+|[.,]\d+)*")
+# What follows a passage that ends in a figure and still belongs to it: "to 15 minutes", "GB", "%", "per month"
+REST_OF_A_FIGURE = re.compile(
+    r"(?: ?(?:to|-|–) ?[$€£₹]?\d(?:[\d.,]*\d)?)?(?: ?%|[ -]?(?:percent|[KMGT]i?B|ms|(?:milli)?seconds?|minutes?|hours?|days?|weeks?|months?|years?)\b)?"
+    r"(?:(?:/| per | an? | each | every )(?:\d+ )?(?:second|minute|hour|day|week|month|year)s?\b)?", re.I)  # fmt: skip
+TURNS = re.compile(rf"{NEGATES.pattern}|n['’]t\b|\b(?:only|unless)\b", re.I)
+A_NEW_CLAUSE = re.compile(r"[.!?;:] |\n|, (?:and|but|while|so) |\b(?:Yes|No), ")
+
+
+def widened(text: str, start: int, end: int) -> tuple[int, int]:
+    """Where a passage of an answer begins and ends, with what it cannot lose: the rest of its first and last word, the rest of its last figure, and a "not" that stands before it in the same clause.
+    "$1" out of "$1.50" and "included in Hobby" out of "not included in Hobby" say what nobody was told."""
+    cut = [m.span() for m in A_WORD.finditer(text)]
+    start, end = next((a for a, b in cut if a < start < b), start), next((b for a, b in cut if a < end < b), end)
+    if end and text[end - 1].isdigit():
+        end = REST_OF_A_FIGURE.match(text, end).end()
+    clause = max((m.end() for m in A_NEW_CLAUSE.finditer(text[:start])), default=0)
+    return clause if TURNS.search(text[clause:start]) else start, end
+
+
 def with_its_name(passage: str, whole: str) -> str:
-    """The passage from the name of its setting on, if that stands right before it: "**POOL_SIZE**: This sets ... The default is 30." The model that looked for the facts often copies only what comes after the name."""
-    at = whole.find(passage)
-    before = None if at < 0 or re.search(SETTING, passage) else re.search(rf"[*`]*{SETTING}[*`]*:?[*`]* *$", whole[:at])
-    return f"{before[0]}{passage}" if before else passage
+    """The passage with what it cannot lose, and from the name of its setting on, if that stands right before it: "**POOL_SIZE**: This sets ... The default is 30."
+    The model that looked for the facts often copies only what comes after the name."""
+    if (at := whole.find(passage)) < 0:
+        return passage
+    start, end = widened(whole, at, at + len(passage))
+    before = None if re.search(SETTING, whole[start:end]) else re.search(rf"[*`]*{SETTING}[*`]*:?[*`]* *$", whole[:start])
+    return whole[before.start() if before else start : end]
 
 
 def first_that_says(name: str, line: str) -> str:

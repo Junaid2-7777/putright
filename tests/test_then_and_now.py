@@ -174,6 +174,39 @@ def test_passages_that_touch_stay_in_one_piece():
     assert said == f"{long[1]}. … that is all.", "too long together, so the one with the figure stays"
 
 
+@pytest.mark.parametrize(("passage", "whole", "said"), [
+    ("included in Hobby", "Custom domains are not included in Hobby.", "Custom domains are not included in Hobby."),
+    ("limit on shelves", "Good news: there is no limit on shelves.", "there is no limit on shelves."),
+    ("sleep on Hobby", "It is easy. Kilns don't sleep on Hobby.", "Kilns don't sleep on Hobby."),
+    ("Hobby costs $7", "No, Hobby costs $7.", "Hobby costs $7."),
+    ("Hobby costs $7", "Free has no guests, and Hobby costs $7.", "Hobby costs $7."),
+    ("Hobby costs $1", "Hobby costs $1.50 a month.", "Hobby costs $1.50 a month."),
+    ("You get 1", "You get 1,000 requests.", "You get 1,000."),
+    ("stops after 5", "A job stops after 5 to 15 minutes.", "stops after 5 to 15 minutes."),
+    ("holds up to 8", "A shelf holds up to 8 GB of pots.", "holds up to 8 GB."),
+    ("the first 50", "You save the first 50% of it.", "the first 50%."),
+    ("a shelf", "A shelfful is nine. A shelf holds up to 8 GB.", "A shelf."),
+])  # fmt: skip
+def test_a_quotation_loses_no_denial_and_breaks_off_in_no_figure(passage, whole, said):
+    """A customer was to read "I told you: 'included in Hobby'" of an answer that said the opposite."""
+    assert letters.in_pieces([passage], whole) == said
+
+
+def test_paragraphs_without_a_full_stop_do_not_run_into_each_other():
+    body = "Hobby costs $7\n\nPro costs $20\n\n- 3 shelves\n- 20 guests"
+    assert letters.in_pieces(["Hobby costs $7", "Pro costs $20", "20 guests"], body) == "Hobby costs $7. … Pro costs $20. … 20 guests."
+    assert letters.in_pieces(["Hobby costs $7 Pro costs $20"], body) == "Hobby costs $7 Pro costs $20.", "copied over the end of a paragraph"
+
+
+def test_a_part_keeps_the_denial_before_it(monkeypatch, tmp_path):
+    """The part is what the agent corrects and what the ledger keeps, and not only what the letter quotes."""
+    pages = store(tmp_path, d2026_3_1=THEN + "- Custom domains are not included in Free.\n", d2026_12_1=TODAY + "- Custom domains are included in Free.\n")
+    body = f"Sadly, custom domains are not included in Free. {REST} {REST}"
+    row = correct(monkeypatch, pages, "included in Free", answer="Custom domains are included in Free.", changed="Custom domains are now included in Free.",
+                  cites=("Custom domains",), body=body, stood=("Custom domains",))  # fmt: skip
+    assert quote(row["message"]) == "Sadly, custom domains are not included in Free." and row["proof"]["part"] == "Sadly, custom domains are not included in Free"
+
+
 @pytest.mark.parametrize(("passage", "is_out"), [
     (IDLE, True),  # today it is one end of a range
     (OLD, True),

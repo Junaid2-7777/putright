@@ -24,6 +24,7 @@ from .fact_gate import (
 from .pages import Pages, Statement, addresses
 from .steered import baits
 from .then_and_now import (
+    NEW_ITEM,
     SENTENCE,
     SETTING,
     as_default,
@@ -35,6 +36,7 @@ from .then_and_now import (
     turned_round,
     ways,
     what_is_new,
+    widened,
     without_held_defaults,
 )
 
@@ -451,15 +453,21 @@ def _ended(passage: str, mark: str) -> str:
 def in_pieces(passages: list[str], whole: str, page: list[str] | None = None, most: int = MOST_WORDS) -> str:
     """Passages of an old answer as one quotation, in the order in which they stood there.
     Two that stand side by side stay in one piece, and a mark parts the others. If they are too long together, those without a figure go first. page: see brief()."""
-    plain = lambda text: " ".join(re.sub(r"[*`]|(?<!\w)_|_(?!\w)", "", text).split())  # noqa: E731  the "_" in SERVER_WORKER_AMOUNT is a part of its name
-    text, spots = plain(whole), []
+    plain = lambda text: " ".join(re.sub(r"[*`]|(?<!\w)_(?!_)|(?<!_)_(?!\w)", "", text).split())  # noqa: E731  the "_" in SERVER_WORKER_AMOUNT is a part of its name
+    text, spots = "\n".join(map(plain, NEW_ITEM.split(whole))), []
+    flat = text.replace("\n", " ")  # a passage may have been copied over the end of a paragraph
     for said in filter(None, map(plain, passages)):
-        at = text.lower().find(said.lower())
-        spots.append((at, at + len(said), said) if at >= 0 else (len(text) + len(spots), 0, said))
+        whole_words = re.search(rf"(?<!\w){re.escape(said)}(?!\w)", flat, re.I)
+        if (at := whole_words.start() if whole_words else flat.lower().find(said.lower())) >= 0:
+            start, end = widened(text, at, at + len(said))
+            spots.append((start, end, flat[start:end]))
+        else:
+            spots.append((len(text) + len(spots), 0, said))
     pieces: list[tuple[int, int, str]] = []
     for start, end, said in sorted(spots):
-        if pieces and end and pieces[-1][1] and re.fullmatch(r"[\s.!?]*", text[pieces[-1][1] : start]):
-            pieces[-1] = (pieces[-1][0], end, text[pieces[-1][0] : end])
+        between = text[pieces[-1][1] : start] if pieces and end and pieces[-1][1] else None
+        if between is not None and re.fullmatch(r"[\s.!?]*", between) and ("\n" not in between or re.search(r"[.!?:]\s*$", text[:start])):
+            pieces[-1] = (pieces[-1][0], max(end, pieces[-1][1]), flat[pieces[-1][0] : max(end, pieces[-1][1])])
         elif not (pieces and end and end <= pieces[-1][1]):
             pieces.append((start, end, said))
     said = [x for _, end, words in pieces if (x := brief(_ended(words, text[end : end + 1] if end else ""), 10_000, page))]
