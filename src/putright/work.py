@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 
 from . import limits, watch
 from .engine import (
+    BEGINS,
     READY,
     HeldUp,
     Release,
@@ -152,15 +153,16 @@ async def run_release(here: Shared, old: str, new: str, retested: bool = False, 
             limits.begins(store, new)
             with_agent.add(answer)
 
-        async def by_lookup_or_agent(row: dict, gone: list, *given, **more) -> dict:
+        async def by_lookup_or_agent(row: dict, gone: list, *given, **more) -> dict | None:
             """Repair one answer, if the agent is not needed or may begin with one more. What came to nothing in an outage or needed no model leaves its place free."""
+            BEGINS.set(lambda: begins(row["id"]))
             while not too_long:
                 free = False
                 try:
                     if limits.reached(store, new) and not found_by_lookup(gone, known):
                         raise limits.Enough
-                    made = await mend(store, row, *given, begins=lambda: begins(row["id"]), **more)
-                    free = made["proof"].get("why") in DOWN or made["proof"].get("tokens") == 0  # 0: plain code saw that the page says the same in other words
+                    made = await mend(store, row, *given, **more)
+                    free = bool(made) and (made["proof"].get("why") in DOWN or made["proof"].get("tokens") == 0)  # 0: plain code saw that the page says the same in other words
                     return made
                 except limits.Enough:
                     while with_agent and limits.reached(store, new):

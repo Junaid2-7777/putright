@@ -9,6 +9,7 @@ import re
 import secrets
 import time
 from collections.abc import Awaitable, Callable
+from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from datetime import date
 
@@ -47,6 +48,7 @@ ALREADY = "already broken"
 CALLS_FIT, SOME_READ, NOT_READ = "imports exist and calls fit", "imports exist, some calls not checked", "imports exist, calls not checked"
 READY = ("repaired", "taken back")  # these wait for a person's decision. Taken back: it broke, no repair passed the test, and the message says just that
 STILL = "still broken"  # an earlier release broke it, and it has no repair yet
+BEGINS: ContextVar[Callable[[], None]] = ContextVar("begins", default=lambda: None)  # called just before the agent is asked for a repair, so never for one by lookup. If it raises an error, nothing is asked or written down
 
 
 # The longest that the models may take to read or to repair one answer, in seconds, with the waits for the provider's limit. From pages either takes about a minute.
@@ -459,18 +461,17 @@ def compare_ahead(answers: list[dict], gone: dict[str, list], known: dict, relea
     verdicts(found, release.after)
 
 
-async def mend(store: Store, answer: dict, detail: dict, release: Release, known: dict | None = None, watch=None, use_agent: bool = True, note: str = "", begins: Callable[[], None] = lambda: None) -> dict:
-    """note is what a person at the desk said about the last repair. It goes to the agent, and the result passes the same gate.
-    begins: called just before the agent is asked, so not for a repair by lookup. If it raises an error, the agent is not asked and nothing is written down."""
+async def mend(store: Store, answer: dict, detail: dict, release: Release, known: dict | None = None, watch=None, use_agent: bool = True, note: str = "") -> dict:
+    """note is what a person at the desk said about the last repair. It goes to the agent, and the result passes the same gate."""
     given = {"question": answer["question"], "old_answer": answer["body"], "gone": detail["gone"] or [line["text"] for line in detail.get("lines") or []], "release": release.after.version}
     with span("put right one answer", "AGENT", given, session=answer["id"]) as s:
-        row = await _mend(store, answer, detail, release, known, watch, use_agent, note, begins)
+        row = await _mend(store, answer, detail, release, known, watch, use_agent, note)
         s.output({k: row[k] for k in ("status", "message", "method", "action", "action_reason", "reason")})
         s.score("repair_proof", row["status"] == "repaired", row["reason"] or "The proof gate passed.")
         return row
 
 
-async def _mend(store: Store, answer: dict, detail: dict, release: Release, known: dict | None, watch, use_agent: bool, note: str, begins: Callable[[], None]) -> dict:
+async def _mend(store: Store, answer: dict, detail: dict, release: Release, known: dict | None, watch, use_agent: bool, note: str) -> dict:
     key = alike(store, answer, detail, release, note)
     if answer["check_kind"] == "pages":
         on, published, check = in_words(date.fromisoformat(answer["answered"][:10])), in_words(date.fromisoformat(release.published)), json.loads(answer["check_data"])
@@ -480,13 +481,13 @@ async def _mend(store: Store, answer: dict, detail: dict, release: Release, know
         lines = detail.get("lines") or []
         detail = detail | {"lines": lines if check.get("standing") == WRONG else release.after.missing(lines)}  # an answer that no line settles comes with all of its lines, and most may still be there
         given = closest(store, answer["question"], answer["id"], note)
-        begins()
+        BEGINS.get()()
         work = correct(answer | {"body": plain(answer["body"])}, check, detail["lines"], release.after, on, published, watch, note, _last_told(store, answer, release), release.before, **({"lessons": for_the_agent(given)} if given else {}))
         row = await in_time(work, FROM_PAGES) or {"method": "agent", "status": "needs a person", "code": "", "message": "", "steps": []} | silent(FROM_PAGES)
         if given and row["proof"].get("tokens") != 0:  # else no agent wrote it, because the page only says the same in other words
             row["proof"]["lessons"] = given
     else:
-        row = await _mend_code(store, answer, detail, release, known, watch, use_agent, note, begins)
+        row = await _mend_code(store, answer, detail, release, known, watch, use_agent, note)
     if row["proof"].get("why") in DOWN and store.one(f"select 1 from repairs r where answer=? and after_release=? and not {HELD_UP}", answer["id"], release.after.version):
         raise HeldUp(row["reason"])
     if detail.get("owed") and row["status"] != "repaired" and row["proof"].get("why") not in DOWN:
@@ -538,7 +539,7 @@ def _last_told(store: Store, answer: dict, release: Release) -> str:
     return row["message"] if (row := _last_letter(store, answer, release.after.version)) else ""
 
 
-async def _mend_code(store: Store, answer: dict, detail: dict, release: Release, known: dict | None, watch, use_agent: bool, note: str, begins: Callable[[], None] = lambda: None) -> dict:
+async def _mend_code(store: Store, answer: dict, detail: dict, release: Release, known: dict | None, watch, use_agent: bool, note: str) -> dict:
     """Try the lookup first. Call the agent only if a name has no certain new home, or if moving it does not make the code run."""
     gone = [tuple(p) for p in detail["gone"]]
     check = json.loads(answer["check_data"])
@@ -585,7 +586,7 @@ async def _mend_code(store: Store, answer: dict, detail: dict, release: Release,
             row["steps"] = [{"step": "look up", "about": f"moving the imports was not enough: {str(why)[-250:]}", "ok": False}]
 
     if row["status"] != "repaired" and use_agent:
-        begins()
+        BEGINS.get()()
         case = Case(answer["question"], answer["body"], gone, release.before, after, watch=watch, released=release.published, fails=fails, about=about, proven_before=proven_repairs(store, version, gone, answer["id"]))
         if note:
             last = store.one("select code from repairs where answer=? and after_release=?", answer["id"], version)

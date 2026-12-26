@@ -1,6 +1,7 @@
 """PUTRIGHT_MOST_REPAIRS: the agent works on so many different answers after one change, and then a person is asked. No model and no network."""
 import json
 import shutil
+from contextvars import ContextVar
 
 import pytest
 from test_desk_page import do, line, send
@@ -215,15 +216,16 @@ def test_a_repair_by_lookup_never_asks(monkeypatch):
 
     from putright.moves import Move
 
-    def begins():
+    def enough():
         raise limits.Enough
 
+    monkeypatch.setattr(engine, "BEGINS", ContextVar("begins", default=enough))
     monkeypatch.setattr(engine, "find_move", lambda pair, *_: Move(pair, ("lib.new", pair[1]), "in the new release"))
     store, release = Store(), Release(FakeLab("1"), FakeLab("2", [OLD]), "2026-11-13", NEXT)
-    assert asyncio.run(engine.mend(store, past(store, "a", [OLD]), {"gone": [OLD]}, release, begins=begins))["method"] == "lookup"
+    assert asyncio.run(engine.mend(store, past(store, "a", [OLD]), {"gone": [OLD]}, release))["method"] == "lookup"
     monkeypatch.setattr(engine, "find_move", lambda *_: None)
     with pytest.raises(limits.Enough):
-        asyncio.run(engine.mend(store, past(store, "b", [OLD]), {"gone": [OLD]}, release, begins=begins))
+        asyncio.run(engine.mend(store, past(store, "b", [OLD]), {"gone": [OLD]}, release))
     assert store.rows("select answer from repairs") == [{"answer": "a"}], "nothing is written down about the other one"
 
 
