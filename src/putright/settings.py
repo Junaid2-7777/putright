@@ -39,15 +39,15 @@ def fault(problem: BaseException, who: str = "it") -> str:
     from pydantic_ai import exceptions
 
     code, its = getattr(problem, "status_code", None), "its" if who == "it" else f"{who}'s"
-    known = {401: f"{who} does not accept the key", 402: "the account has no credit left", 403: f"{who} does not allow this", 404: f"{who} does not know this model", 408: f"{who} took too long", 429: f"{its} limit is used up"}
+    known = {401: f"{who} does not accept the key", 402: "the account has no credit left", 403: f"{who} does not allow this with this key", 404: f"{who} does not know this model", 408: f"{who} took too long", 429: f"{its} limit is used up"}
     if isinstance(problem, NoKey):
         return "no key is set"
     if isinstance(problem, exceptions.ModelQuotaExceededError):  # OpenAI says it with the status of a limit
         return known[402]
     if code:
         return known.get(code) or (f"{its} server failed" if code >= 500 else f"{who} refused the request")
-    if isinstance(problem, exceptions.ModelRequestRejectedError):
-        return f"{who} refused the request"
+    if isinstance(problem, exceptions.ModelRequestRejectedError):  # often by the library, before anything was sent
+        return "the model does not take such a request"
     if isinstance(problem, (exceptions.ModelTimeoutError, httpx.TimeoutException, TimeoutError)):
         return known[408]
     return f"there is no connection to {who}" if isinstance(problem, (exceptions.ModelAPIError, httpx.HTTPError, OSError)) else ""

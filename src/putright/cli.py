@@ -7,6 +7,7 @@ import contextlib
 import errno
 import json
 import os
+import re
 import socket
 import sys
 import webbrowser
@@ -105,12 +106,14 @@ async def ask_once(name: str, how: dict, setting: str) -> str:
     except TimeoutError:
         return f"there was no reply within {PATIENCE} seconds. The provider may be slow today, or its limit is used up for now."
     except UnexpectedModelBehavior:
-        return f"its reply does not have the form that Putright asks for. Choose a model that can call tools: {setting} in .env."
+        return f"its reply does not have the form that Putright asks for. Choose a model that can call tools: {setting} in .env. A wrong PUTRIGHT_BASE_URL can be the reason too."
     except Exception as error:  # whatever it is, the server starts: the desk works without a model
         return f"{failure(error, 'the provider')}. {where_to_look(error, name, setting)}"
 
 
 def where_to_look(problem: Exception, name: str, setting: str) -> str:
+    from pydantic_ai.exceptions import ModelRequestRejectedError
+
     from .settings import fault
 
     code = getattr(problem, "status_code", None)
@@ -120,9 +123,9 @@ def where_to_look(problem: Exception, name: str, setting: str) -> str:
         return "Look at the account that the key belongs to."
     if code in (408, 429) or code and code >= 500:
         return "This may be over in a few minutes."
-    if code:
-        return f"Look at {setting} in .env, which is {name} now{', and at PUTRIGHT_BASE_URL if that is right' if code == 404 else ''}."
-    return "Look at PUTRIGHT_BASE_URL in .env, and at the network of this computer."
+    if code or isinstance(problem, ModelRequestRejectedError):  # without a status it is the library that knows the model and sends nothing
+        return f"Look at {setting} in .env, which is {name} now{', and at PUTRIGHT_BASE_URL if that is right' if code in (404, 405) else ''}."
+    return "Look at PUTRIGHT_BASE_URL in .env, and at the network of this computer." if fault(problem) else "Look at the four lines for the provider in .env."
 
 
 def do_both_answer() -> str:
@@ -131,6 +134,9 @@ def do_both_answer() -> str:
     from .pace import URGENT
     from .review import how_it_is_asked
     from .settings import MODEL, REVIEWER
+
+    if re.search(r"[^!-~]", os.getenv("ADAPTION_API_KEY", "")):  # such a request cannot even be sent, and that looks like a missing connection
+        return "Neither model answers: the key holds a character that no key has, such as a space or an ellipsis. Copy the whole key once more to ADAPTION_API_KEY in .env."
 
     async def both() -> list[str]:
         URGENT.set(True)  # somebody sits there and waits for the addresses

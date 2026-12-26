@@ -67,7 +67,9 @@ def does(monkeypatch):
     (READY, 503, "The second model does not answer: the provider's server failed (status 503). This may be over in a few minutes."),
     (httpx.ConnectError("no route to sk-1234"),) * 2 + ("Neither model answers: there is no connection to the provider (ModelConnectionError). Look at PUTRIGHT_BASE_URL in .env, and at the network of this computer.",),
     (9.0, READY, "The first model does not answer: there was no reply within 0.5 seconds. The provider may be slow today, or its limit is used up for now."),
-    (READY, ("another", {}), "The second model does not answer: its reply does not have the form that Putright asks for. Choose a model that can call tools: PUTRIGHT_REVIEWER in .env."),
+    (READY, ("another", {}), "The second model does not answer: its reply does not have the form that Putright asks for. Choose a model that can call tools: PUTRIGHT_REVIEWER in .env. A wrong PUTRIGHT_BASE_URL can be the reason too."),
+    (READY, 403, "The second model does not answer: the provider does not allow this with this key (status 403). Look at ADAPTION_API_KEY in .env."),
+    (READY, 405, f"The second model does not answer: the provider refused the request (status 405). Look at PUTRIGHT_REVIEWER in .env, which is {SECOND} now, and at PUTRIGHT_BASE_URL if that is right."),
 ])  # fmt: skip
 def test_the_start_says_which_model_does_not_answer_and_why(putright, does, monkeypatch, tmp_path, capsys, first, second, said):  # noqa: F811
     does(first, second)
@@ -85,6 +87,24 @@ def test_both_are_wrong_in_ways_of_their_own(does):
     does(404, 402)
     first, second = cli.do_both_answer().split("\n")
     assert first.startswith("The first model does not answer: the provider does not know this model") and second.startswith("The second model does not answer: the account has no credit left")
+
+
+@pytest.mark.parametrize("key", ["sk-12\u202634", "sk-1234\n", "sk-1234 and more", " "])
+def test_a_key_that_was_not_copied_whole_is_not_called_a_missing_connection(does, monkeypatch, key):
+    """A list of keys may show them shortened. The request cannot even be sent then."""
+    sent = does(READY)
+    monkeypatch.setenv("ADAPTION_API_KEY", key)
+    said = cli.do_both_answer()
+    assert not sent and said.startswith("Neither model answers: the key holds a character that no key has") and "sk-12" not in said
+
+
+def test_a_model_that_the_library_refuses_to_ask_is_named(does, monkeypatch):
+    """At another address than OpenAI's own, the library sends no tools to this model. Neither the address nor the network is broken."""
+    monkeypatch.setattr(settings, "BASE_URL", "https://example.org/v1")
+    monkeypatch.setattr(settings, "REVIEWER", "gpt-5.6-terra")
+    sent = does(READY)
+    assert cli.do_both_answer() == "The second model does not answer: the model does not take such a request (ModelRequestRejectedError). Look at PUTRIGHT_REVIEWER in .env, which is gpt-5.6-terra now."
+    assert [body(r)["model"] for r in sent] == [FIRST]
 
 
 def test_the_small_request_has_the_shape_of_the_real_ones(does):
@@ -177,8 +197,8 @@ def test_a_fault_that_is_over_is_not_named_any_more(does):
 
 @pytest.mark.parametrize(("problem", "words"), [
     (ModelHTTPError(429, "m", None), "its limit is used up (status 429)"), (ModelHTTPError(418, "m", None), "it refused the request (status 418)"),
-    (ModelTimeoutError("m", "slow"), "it took too long (ModelTimeoutError)"), (ModelRequestRejectedError("m", "tools and thinking"), "it refused the request (ModelRequestRejectedError)"),
-    (settings.NoKey("No model key."), "no key is set (NoKey)"), (UnexpectedModelBehavior("empty"), "something went wrong (UnexpectedModelBehavior)"),
+    (ModelTimeoutError("m", "slow"), "it took too long (ModelTimeoutError)"), (ModelRequestRejectedError("m", "tools and thinking"), "the model does not take such a request (ModelRequestRejectedError)"),
+    (ModelHTTPError(403, "m", None), "it does not allow this with this key (status 403)"), (settings.NoKey("No model key."), "no key is set (NoKey)"), (UnexpectedModelBehavior("empty"), "something went wrong (UnexpectedModelBehavior)"),
 ])  # fmt: skip
 def test_each_fault_has_words(problem, words):
     """A request that the library itself refuses has no status, and it was called a missing connection."""
