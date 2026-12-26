@@ -272,10 +272,10 @@ def test_a_passage_begins_with_the_name_of_its_setting(monkeypatch, settings):
 
 
 def test_a_default_may_be_given_twice(settings):
-    older, today = now_and_then(settings)
-    gone = [x for x in older if x not in today]
-    said = "`KILN_IDLE_TIME` defaults to 3600 seconds ({}) if you do not set it"
-    assert not then_and_now.out_of_date([said.format("60 minutes")], gone, today, "", KILN, older) and then_and_now.out_of_date([said.format("90 minutes")], gone, today, "", KILN, older)
+    """ "60000 ms (60 seconds)" is one default. The second figure was left over, and the letter called it out of date."""
+    today, said = now_and_then(settings)[1], "`KILN_IDLE_TIME` defaults to 3600 seconds ({}) if you do not set it"
+    assert "60 minutes" not in then_and_now.without_held_defaults(said.format("60 minutes"), today)
+    assert "90 minutes" in then_and_now.without_held_defaults(said.format("90 minutes"), today), "another figure is no repetition"
 
 
 @pytest.mark.parametrize(("text", "untrue"), [
