@@ -1,0 +1,472 @@
+{
+ "what": "One run of 25 December 2026, 14:35 to 14:37 UTC, in which Future AGI's groundedness refused a draft that plain code and the second model had passed. It is an example and no rate: it was picked because of that refusal, and it comes from a run over known questions, so the rules had been mended with them in view. In that run groundedness read 29 drafts and refused this one. scripts/share_traces.py took the steps out of the trace and leaves out every text. The words under `run` were added by hand from the same trace. The question is made up. The page is Cloudflare's documentation, CC BY 4.0, see data/pages/cloudflare-workers/SOURCE.md.",
+ "run": {
+  "service": "cloudflare-workers",
+  "page_of": "2026-11-18",
+  "commit": "0db5790",
+  "rules": "b23f6845",
+  "question": "Can I use Durable Objects on the Workers Free plan?",
+  "old_answer": "No. Durable Objects are only available on the Workers Paid plan.",
+  "plan": [
+   "Are Durable Objects available on the Workers Free plan?",
+   "If so, which storage backend can a Free account use?",
+   "Does anything limit or bill Durable Objects differently on Free?"
+  ],
+  "searches": 2,
+  "reads": 4,
+  "the_page_says": [
+   "Workers Free plan: Only Durable Objects with SQLite storage backend are available.",
+   "Workers Paid plan: Durable Objects with the SQLite storage backend are available. The key-value storage backend is only available to accounts that already have a key-value-backed namespace."
+  ],
+  "what_was_untrue": "Draft 2 offers the key-value storage backend on Workers Paid, or to accounts that already have such a namespace. The page offers it only on Workers Paid, and there only to those accounts.",
+  "drafts": [
+   {
+    "draft": 1,
+    "answer": "Yes — Durable Objects are available on both Workers Free and Workers Paid. On Workers Free you can only create and use Durable Objects with the SQLite storage backend; the key-value storage backend is only available on Workers Paid, or to accounts that already have a key-value-backed namespace.",
+    "what_changed": "Durable Objects are no longer Paid-only: they now run on Workers Free too, though a Free account is limited to the SQLite storage backend.",
+    "plain_code": "refused",
+    "why": "in `changed`, the answer names Paid-only, which the statements do not"
+   },
+   {
+    "draft": 2,
+    "answer": "Yes — Durable Objects are available on both Workers Free and Workers Paid. On Workers Free you can only create and use Durable Objects with the SQLite storage backend; the key-value storage backend is only available on Workers Paid, or to accounts that already have a key-value-backed namespace.",
+    "what_changed": "Durable Objects are now available on Workers Free as well, but a Free account can only use the SQLite storage backend.",
+    "plain_code": "passed",
+    "second_model": "passed",
+    "groundedness": "refused",
+    "why": "The output claims that the key-value storage backend is available to accounts on the Workers Free plan if they already have a key-value-backed namespace. This statement is not supported by the provided context, which explicitly states in line 277 that only the SQLite storage backend is available on the Workers Free plan. To improve accuracy, ensure the response strictly adheres to the limitations defined for the Workers Free plan in the provided text."
+   },
+   {
+    "draft": 3,
+    "answer": "Yes — Durable Objects are available on both Workers Free and Workers Paid. On Workers Free, only Durable Objects with the SQLite storage backend are available, and that is the only backend a Free account can create and access.",
+    "what_changed": "Durable Objects are now available on Workers Free as well, but a Free account can only create and access SQLite-backed Durable Objects.",
+    "plain_code": "passed",
+    "second_model": "passed",
+    "groundedness": "passed",
+    "why": "The response accurately reflects the information provided in the context regarding the availability of Durable Objects on the Workers Free plan. It correctly identifies that both plans support Durable Objects and specifies the limitation to the SQLite storage backend for the Free plan. All claims are directly supported by the provided text."
+   }
+  ],
+  "end": "A person would be asked to approve draft 3."
+ },
+ "trace": {
+  "trace_id": "e443adbb7c814b27bcd28621988a1458",
+  "spans": [
+   {
+    "n": 1,
+    "parent": null,
+    "name": "put right one answer",
+    "kind": "AGENT",
+    "start": "2026-12-25T14:35:39.146969Z",
+    "end": "2026-12-25T14:37:03.017906Z",
+    "status": "OK"
+   },
+   {
+    "n": 2,
+    "parent": 1,
+    "name": "find the lines an old answer stands on",
+    "kind": "EVALUATOR",
+    "start": "2026-12-25T14:35:39.181897Z",
+    "end": "2026-12-25T14:35:47.324002Z",
+    "status": "OK"
+   },
+   {
+    "n": 3,
+    "parent": 2,
+    "name": "ChatCompletion",
+    "kind": "LLM",
+    "start": "2026-12-25T14:35:39.336452Z",
+    "end": "2026-12-25T14:35:47.321213Z",
+    "status": "OK",
+    "model": "glm-5.3-flash",
+    "input_tokens": 2669,
+    "output_tokens": 56,
+    "of_which_thinking": 0
+   },
+   {
+    "n": 4,
+    "parent": 1,
+    "name": "find the lines an old answer stands on",
+    "kind": "EVALUATOR",
+    "start": "2026-12-25T14:35:47.405701Z",
+    "end": "2026-12-25T14:35:50.895009Z",
+    "status": "OK"
+   },
+   {
+    "n": 5,
+    "parent": 4,
+    "name": "ChatCompletion",
+    "kind": "LLM",
+    "start": "2026-12-25T14:35:47.533431Z",
+    "end": "2026-12-25T14:35:50.887676Z",
+    "status": "OK",
+    "model": "glm-5.3-flash",
+    "input_tokens": 2719,
+    "output_tokens": 118,
+    "of_which_thinking": 43
+   },
+   {
+    "n": 6,
+    "parent": 1,
+    "name": "page agent",
+    "kind": "AGENT",
+    "start": "2026-12-25T14:35:50.982400Z",
+    "end": "2026-12-25T14:36:39.518718Z",
+    "status": "OK"
+   },
+   {
+    "n": 7,
+    "parent": 6,
+    "name": "ChatCompletion",
+    "kind": "LLM",
+    "start": "2026-12-25T14:35:51.077791Z",
+    "end": "2026-12-25T14:36:13.410597Z",
+    "status": "OK",
+    "model": "deepseek-v4.1-flash-1017",
+    "input_tokens": 2257,
+    "output_tokens": 237,
+    "of_which_thinking": 92
+   },
+   {
+    "n": 8,
+    "parent": 6,
+    "name": "plan",
+    "kind": "TOOL",
+    "start": "2026-12-25T14:36:13.435760Z",
+    "end": "2026-12-25T14:36:13.441757Z",
+    "status": "OK"
+   },
+   {
+    "n": 9,
+    "parent": 6,
+    "name": "search",
+    "kind": "TOOL",
+    "start": "2026-12-25T14:36:13.452045Z",
+    "end": "2026-12-25T14:36:13.470310Z",
+    "status": "OK"
+   },
+   {
+    "n": 10,
+    "parent": 6,
+    "name": "search",
+    "kind": "TOOL",
+    "start": "2026-12-25T14:36:13.453044Z",
+    "end": "2026-12-25T14:36:13.467310Z",
+    "status": "OK"
+   },
+   {
+    "n": 11,
+    "parent": 6,
+    "name": "ChatCompletion",
+    "kind": "LLM",
+    "start": "2026-12-25T14:36:13.936896Z",
+    "end": "2026-12-25T14:36:20.310367Z",
+    "status": "OK",
+    "model": "deepseek-v4.1-flash-1017",
+    "input_tokens": 3364,
+    "output_tokens": 140,
+    "of_which_thinking": 21
+   },
+   {
+    "n": 12,
+    "parent": 6,
+    "name": "read",
+    "kind": "TOOL",
+    "start": "2026-12-25T14:36:20.332870Z",
+    "end": "2026-12-25T14:36:20.363290Z",
+    "status": "OK"
+   },
+   {
+    "n": 13,
+    "parent": 6,
+    "name": "read",
+    "kind": "TOOL",
+    "start": "2026-12-25T14:36:20.333870Z",
+    "end": "2026-12-25T14:36:20.356140Z",
+    "status": "OK"
+   },
+   {
+    "n": 14,
+    "parent": 6,
+    "name": "read",
+    "kind": "TOOL",
+    "start": "2026-12-25T14:36:20.333870Z",
+    "end": "2026-12-25T14:36:20.353139Z",
+    "status": "OK"
+   },
+   {
+    "n": 15,
+    "parent": 6,
+    "name": "read",
+    "kind": "TOOL",
+    "start": "2026-12-25T14:36:20.334871Z",
+    "end": "2026-12-25T14:36:20.347987Z",
+    "status": "OK"
+   },
+   {
+    "n": 16,
+    "parent": 6,
+    "name": "ChatCompletion",
+    "kind": "LLM",
+    "start": "2026-12-25T14:36:20.652118Z",
+    "end": "2026-12-25T14:36:33.995083Z",
+    "status": "OK",
+    "model": "deepseek-v4.1-flash-1017",
+    "input_tokens": 5253,
+    "output_tokens": 846,
+    "of_which_thinking": 616
+   },
+   {
+    "n": 17,
+    "parent": 6,
+    "name": "fact gate",
+    "kind": "GUARDRAIL",
+    "start": "2026-12-25T14:36:34.019569Z",
+    "end": "2026-12-25T14:36:34.134145Z",
+    "status": "ERROR"
+   },
+   {
+    "n": 18,
+    "parent": 6,
+    "name": "ChatCompletion",
+    "kind": "LLM",
+    "start": "2026-12-25T14:36:34.490370Z",
+    "end": "2026-12-25T14:36:39.357370Z",
+    "status": "OK",
+    "model": "deepseek-v4.1-flash-1017",
+    "input_tokens": 6132,
+    "output_tokens": 318,
+    "of_which_thinking": 96
+   },
+   {
+    "n": 19,
+    "parent": 6,
+    "name": "fact gate",
+    "kind": "GUARDRAIL",
+    "start": "2026-12-25T14:36:39.377289Z",
+    "end": "2026-12-25T14:36:39.500321Z",
+    "status": "OK"
+   },
+   {
+    "n": 20,
+    "parent": 1,
+    "name": "check the answer against the page",
+    "kind": "EVALUATOR",
+    "start": "2026-12-25T14:36:39.589973Z",
+    "end": "2026-12-25T14:36:42.013437Z",
+    "status": "OK"
+   },
+   {
+    "n": 21,
+    "parent": 20,
+    "name": "ChatCompletion",
+    "kind": "LLM",
+    "start": "2026-12-25T14:36:39.711969Z",
+    "end": "2026-12-25T14:36:42.003890Z",
+    "status": "OK",
+    "model": "glm-5.3-flash",
+    "input_tokens": 1476,
+    "output_tokens": 127,
+    "of_which_thinking": 109
+   },
+   {
+    "n": 22,
+    "parent": 1,
+    "name": "eval.groundedness",
+    "kind": "GUARDRAIL",
+    "start": "2026-12-25T14:36:42.026992Z",
+    "end": "2026-12-25T14:36:43.994688Z",
+    "status": "OK"
+   },
+   {
+    "n": 23,
+    "parent": 1,
+    "name": "page agent",
+    "kind": "AGENT",
+    "start": "2026-12-25T14:36:44.585859Z",
+    "end": "2026-12-25T14:36:54.427355Z",
+    "status": "OK"
+   },
+   {
+    "n": 24,
+    "parent": 23,
+    "name": "ChatCompletion",
+    "kind": "LLM",
+    "start": "2026-12-25T14:36:45.128290Z",
+    "end": "2026-12-25T14:36:53.247463Z",
+    "status": "OK",
+    "model": "deepseek-v4.1-flash-1017",
+    "input_tokens": 6627,
+    "output_tokens": 555,
+    "of_which_thinking": 351
+   },
+   {
+    "n": 25,
+    "parent": 23,
+    "name": "fact gate",
+    "kind": "GUARDRAIL",
+    "start": "2026-12-25T14:36:53.741485Z",
+    "end": "2026-12-25T14:36:54.208334Z",
+    "status": "OK"
+   },
+   {
+    "n": 26,
+    "parent": 1,
+    "name": "check the answer against the page",
+    "kind": "EVALUATOR",
+    "start": "2026-12-25T14:36:54.757078Z",
+    "end": "2026-12-25T14:36:58.186913Z",
+    "status": "OK"
+   },
+   {
+    "n": 27,
+    "parent": 26,
+    "name": "ChatCompletion",
+    "kind": "LLM",
+    "start": "2026-12-25T14:36:54.887482Z",
+    "end": "2026-12-25T14:36:58.170980Z",
+    "status": "OK",
+    "model": "glm-5.3-flash",
+    "input_tokens": 1436,
+    "output_tokens": 33,
+    "of_which_thinking": 15
+   },
+   {
+    "n": 28,
+    "parent": 1,
+    "name": "eval.groundedness",
+    "kind": "GUARDRAIL",
+    "start": "2026-12-25T14:36:58.198578Z",
+    "end": "2026-12-25T14:37:00.884680Z",
+    "status": "OK"
+   },
+   {
+    "n": 29,
+    "parent": 1,
+    "name": "does the change matter to this person",
+    "kind": "EVALUATOR",
+    "start": "2026-12-25T14:37:00.949106Z",
+    "end": "2026-12-25T14:37:02.924224Z",
+    "status": "OK"
+   },
+   {
+    "n": 30,
+    "parent": 29,
+    "name": "ChatCompletion",
+    "kind": "LLM",
+    "start": "2026-12-25T14:37:00.983806Z",
+    "end": "2026-12-25T14:37:02.918125Z",
+    "status": "OK",
+    "model": "glm-5.3-flash",
+    "input_tokens": 502,
+    "output_tokens": 43,
+    "of_which_thinking": 0
+   },
+   {
+    "n": 31,
+    "parent": 1,
+    "name": "score the repair",
+    "kind": "EVALUATOR",
+    "start": "2026-12-25T14:37:02.975259Z",
+    "end": "2026-12-25T14:37:02.987436Z",
+    "status": "OK"
+   },
+   {
+    "n": 32,
+    "parent": 1,
+    "name": "decide who to tell",
+    "kind": "CHAIN",
+    "start": "2026-12-25T14:37:02.996547Z",
+    "end": "2026-12-25T14:37:02.997549Z",
+    "status": "OK"
+   }
+  ]
+ },
+ "first_runs_on_real_answers": {
+  "what": "The first runs over 129 real answers of the support bots of Railway (49) and Dify (80), 26 December 2026, commit 0cf2226. groundedness is asked only about a draft that plain code and the second model have passed. verdicts: the different drafts it judged. no_verdict: drafts it was not asked about, because its hourly limit was used up. An AI agent that had not worked on these drafts read each refused one beside the stored pages. right: something in the draft is not borne out by any stored page, or it leaves out a condition that changes what the reader does. too strict: the pages bear out what it objected to, or it only wanted more than the draft set out to say. In doubt it was called too strict. The drafts answer public threads, so their words are not here, only the number of each trace.",
+  "commit": "0cf2226",
+  "answers": {
+   "railway": 49,
+   "dify": 80
+  },
+  "verdicts": 110,
+  "passed": 96,
+  "refused": 14,
+  "refused_rightly": 4,
+  "too_strict": 10,
+  "no_verdict": 15,
+  "answers_with_a_refused_draft": 13,
+  "of_them_left_to_a_person": 8,
+  "each": [
+   {
+    "trace_id": "b14a8e8c8ec649cdb927a298f49dc974",
+    "service": "railway",
+    "verdict": "right"
+   },
+   {
+    "trace_id": "aff1cf7fb8a140e785e5b93de6bb7d59",
+    "service": "railway",
+    "verdict": "right"
+   },
+   {
+    "trace_id": "ddee0550b6a64fa697325d85c1c6d03b",
+    "service": "railway",
+    "verdict": "too strict"
+   },
+   {
+    "trace_id": "5e6db0318fc04f00b55927b64c097190",
+    "service": "railway",
+    "verdict": "right"
+   },
+   {
+    "trace_id": "8433c5b8fed742e4b26e6631ab7ab942",
+    "service": "railway",
+    "verdict": "right"
+   },
+   {
+    "trace_id": "f88b7d32f75a47e496a67defde7e846e",
+    "service": "dify",
+    "verdict": "too strict"
+   },
+   {
+    "trace_id": "28712640889149d6aaf41fbd331e2308",
+    "service": "dify",
+    "verdict": "too strict"
+   },
+   {
+    "trace_id": "39ba0b86a8594f87bb38be3051c4faba",
+    "service": "dify",
+    "verdict": "too strict"
+   },
+   {
+    "trace_id": "39ba0b86a8594f87bb38be3051c4faba",
+    "service": "dify",
+    "verdict": "too strict"
+   },
+   {
+    "trace_id": "c3f5f39215ab4cf8aefa7ffb458d0043",
+    "service": "dify",
+    "verdict": "too strict"
+   },
+   {
+    "trace_id": "f9eadab32abe44d39eda6d3697412070",
+    "service": "dify",
+    "verdict": "too strict"
+   },
+   {
+    "trace_id": "0b1d5ad0280b4b6eab423475f410d6b2",
+    "service": "dify",
+    "verdict": "too strict"
+   },
+   {
+    "trace_id": "fd06cc289bba430a982f7ea82cc22f9a",
+    "service": "dify",
+    "verdict": "too strict"
+   },
+   {
+    "trace_id": "f0fe922d70024036b46841ebe3ef7ae8",
+    "service": "dify",
+    "verdict": "too strict"
+   }
+  ]
+ }
+}

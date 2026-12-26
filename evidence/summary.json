@@ -222,6 +222,15 @@
    ]
   },
   {
+   "name": "groundedness_same_verdict_in_a_dataset",
+   "value": "60 of 60",
+   "file": "evidence/cloud-dataset-2026-12-26.json",
+   "field": "same_verdict: answers with the verdict that they got in cloud-evals",
+   "said": [
+    "gave the same verdict on #"
+   ]
+  },
+  {
    "name": "detect_hallucination_stopped_false_answers",
    "value": "35 of 36",
    "file": "evidence/cloud-evals.json",
@@ -237,6 +246,90 @@
    "field": "totals.context_adherence.false_stopped",
    "said": [
     "Future AGI `?context_adherence`? \\| #"
+   ]
+  },
+  {
+   "name": "groundedness_stopped_false_answers_of_both_blind_sets",
+   "value": "93 of 96",
+   "runs": [
+    "93 of 96",
+    "93 of 96",
+    "93 of 96"
+   ],
+   "file": "evidence/cloud-evals, blind-attacks-*.json",
+   "field": "totals.groundedness.false_stopped, and sets.blind-pages.table, the row Future AGI",
+   "said": [
+    "stopped # false answers and passed"
+   ]
+  },
+  {
+   "name": "groundedness_passed_true_answers_of_both_blind_sets",
+   "value": "64 of 64",
+   "runs": [
+    "64 of 64",
+    "64 of 64",
+    "64 of 64"
+   ],
+   "file": "evidence/cloud-evals, blind-attacks-*.json",
+   "field": "the same, true_passed and true_stopped",
+   "said": [
+    "stopped \\d+ of \\d+ false answers and passed # true ones"
+   ]
+  },
+  {
+   "name": "second_model_stopped_false_answers_of_both_blind_sets",
+   "value": "95 of 96",
+   "runs": [
+    "95 of 96",
+    "95 of 96",
+    "95 of 96"
+   ],
+   "file": "evidence/chain-attacks, blind-attacks-*.json",
+   "field": "rows with fit false and second_model set, and sets.blind-pages.table, the row second model",
+   "said": [
+    "second model stopped # and passed"
+   ]
+  },
+  {
+   "name": "second_model_passed_true_answers_of_both_blind_sets",
+   "value": "61 of 64 / 59 of 64 / 60 of 64",
+   "runs": [
+    "61 of 64",
+    "59 of 64",
+    "60 of 64"
+   ],
+   "file": "evidence/chain-attacks, blind-attacks-*.json",
+   "field": "the same for the true ones",
+   "said": [
+    "second model stopped \\d+(?: of \\d+)? and passed # to \\d+",
+    "second model stopped \\d+(?: of \\d+)? and passed \\d+ to #"
+   ]
+  },
+  {
+   "name": "real_answers_in_the_first_runs",
+   "value": "129",
+   "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26.json",
+   "field": "answers",
+   "said": [
+    "first runs over # real answers"
+   ]
+  },
+  {
+   "name": "groundedness_refused_drafts_about_real_answers",
+   "value": "14",
+   "file": "evidence/trace-future-agi-objected.json",
+   "field": "first_runs_on_real_answers.refused: drafts that plain code and the second model had passed",
+   "said": [
+    "refused # drafts that both had passed"
+   ]
+  },
+  {
+   "name": "groundedness_refused_them_rightly",
+   "value": "4",
+   "file": "evidence/trace-future-agi-objected.json",
+   "field": "first_runs_on_real_answers.each, those with the verdict right",
+   "said": [
+    "drafts that both had passed, # of them rightly"
    ]
   },
   {
@@ -852,7 +945,7 @@
  "size": {
   "python_modules": 72,
   "scripts": 57,
-  "evidence_files": 65,
-  "tests": 4463
+  "evidence_files": 67,
+  "tests": 4483
  }
 }

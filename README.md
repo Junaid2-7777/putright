@@ -56,7 +56,7 @@ A new answer leaves at once if every check passes, because somebody is waiting. 
 
 ## How it avoids making things up
 
-![Plain code stops a draft that says 200 images per hour, because Docker's page says 200 per 6 hours. The next draft has the right period and goes on to a second model, Future AGI and a person.](docs/checks.png)
+![A drawn example, with both drafts written for it. Plain code stops a draft that says 200 images per hour, because Docker's page says 200 per 6 hours. The next draft has the right period and goes on to a second model, Future AGI and a person.](docs/checks.png)
 
 The agent never decides that its own answer is right. Each of these can stop it:
 
@@ -74,11 +74,26 @@ The agent never decides that its own answer is right. Each of these can stop it:
 
 The agent finds and writes. Testing stored answers, looking up moved Python imports and deciding who is told is plain code, because it has to come out the same every time.
 
+<details><summary><b>One real run</b></summary>
+
+A run of 25 December 2026, on a made-up question about real Cloudflare pages: "Can I use Durable Objects on the Workers Free plan?" We picked it because Future AGI stopped a draft in it. ⟦the best run of the final recording, linked to /watch⟧
+
+1. **The plan.** The agent names three points: whether the free plan has it, with which kind of storage, and what else limits it there.
+2. **The lookups.** Two searches and four reads.
+3. **Draft 1.** Plain code refuses it. The sentence on what changed says "Paid-only", and the page has no plan of that name.
+4. **Draft 2.** Plain code and the second model pass it. Future AGI refuses it, because it lets some free accounts use a storage type that Cloudflare gives only to paid ones.
+5. **Draft 3.** It leaves that out and passes all three. A person has the last word.
+
+[Every step, with the three drafts](evidence/trace-future-agi-objected.json)
+
+</details>
+
 ## Future AGI
 
 ![⟦dashboard alt⟧](docs/dashboard.jpg)
 
-- **A check that counts.** If `groundedness` says no, the agent gets the reason and one more try. Then a person decides. On [60 test answers](docs/benchmarks.md#1-false-answers-about-pages) it stopped 35 of 36 false ones and passed 24 of 24 true ones, as good as our second model.
+- **It has stopped what our own checks let through.** A draft let some free accounts use a storage type that Cloudflare gives only to paid ones. Plain code and our second model had passed it. `groundedness` refused it, and the next draft left it out ([the run, step by step](evidence/trace-future-agi-objected.json)). In the first runs over 129 real answers it refused 14 drafts that both had passed, [4 of them rightly](docs/benchmarks.md#14-real-answers-of-support-bots).
+- **A check that counts.** If it says no, the agent gets the reason and one more try. Then a person decides. On [two blind sets](docs/benchmarks.md#1-false-answers-about-pages) it stopped 93 of 96 false answers and passed 64 of 64 true ones. Our second model stopped 95 and passed 59 to 61.
 - **Traces** of every model call, lookup and refusal, through `traceai-openai` and `fi-instrumentation-otel`.
 - **Scores** for every correction from a page, on the desk and in the trace.
 - **It found a bug.** On 3 repairs of code in a row our second model gave no opinion. [The traces](evidence/traces-no-opinion.json), written by Future AGI's tracer to a file here, showed why: it had spent its whole reply on thinking. We limited that.

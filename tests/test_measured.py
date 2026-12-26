@@ -28,7 +28,22 @@ def test_the_attacks_give_the_figures_of_the_texts():
         assert not label or f"| {label} | {stopped} of {newest['false']} | {passed} of {newest['true']} |" in plain(BENCHMARKS), label
     for row, label in {"code": "The gate alone, plain code", "second model": "The second model alone", "both": "Both", "Future AGI": "Future AGI `groundedness`, in its cloud"}.items():
         assert f"| {label} | {by[row]['stopped']} of {seen['false']} | {by[row]['passed']} of {seen['true']} |" in plain(BENCHMARKS)
-    assert f"it stopped {by['Future AGI']['stopped']} of {seen['false']} false ones and passed {by['Future AGI']['passed']} of {seen['true']} true ones" in README
+
+
+def test_the_two_models_are_compared_over_both_blind_sets():
+    """The README once called them equally good, by the first set alone."""
+    seen, second = record("pages")["fooled"], measured.blind_sets()["blind-pages"]
+    false, true = seen["false"] + second["false_answers"], seen["true"] + second["true_answers"]
+
+    def both(name: str, who: str) -> tuple[set[int], set[int]]:
+        first, alone = next(row for row in seen["by"] if row["who"] == name), next(row for row in second["table"] if row["checks"] == [who])
+        return {first["stopped"] + n for n in alone["false_stopped"]["runs"]}, {first["passed"] + second["true_answers"] - n for n in alone["true_stopped"]["runs"]}
+
+    (stopped,), (passed,) = both("Future AGI", "Future AGI")
+    (ours,), some = both("second model", "second model")
+    assert f"it stopped {stopped} of {false} false answers and passed {passed} of {true} true ones. Our second model stopped {ours} and passed {min(some)} to {max(some)}." in README
+    assert f"stopped {stopped} of {false} false answers and passed {passed} of {true} true ones. Our second model stopped {ours} of {false} and passed {min(some)} to {max(some)} of {true}." in BENCHMARKS
+    assert not any("as good as our second model" in text for text in (README, BENCHMARKS, (ROOT / "docs" / "fact-sheet.md").read_text(encoding="utf-8")))
 
 
 def test_the_example_of_what_plain_code_cannot_stop_does_get_past_it():

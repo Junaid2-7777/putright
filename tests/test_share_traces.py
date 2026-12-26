@@ -1,11 +1,14 @@
 """Traces are published without the texts in them. The words of customers and of public threads stand in the fields that the tracer calls input and output."""
 import json
+import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import share_traces  # noqa: E402
+
+from putright.libraries import from_pages  # noqa: E402
 
 FIELDS = {"n", "parent", "name", "kind", "start", "end", "status", "error", "model", "input_tokens", "output_tokens", "of_which_thinking"}
 
@@ -43,3 +46,26 @@ def test_the_published_traces_hold_no_text_and_say_what_the_texts_quote():
     every = after["every_time"]
     assert (every["steps"], every["with_an_opinion"], every["most_tokens_of_thinking"]) == (len(every["each"]), 78, max(tokens for _, _, tokens in every["each"])) == (78, 78, 887)
     assert "78 of 78" in (ROOT / "docs" / "details.md").read_text(encoding="utf-8")
+
+
+def test_the_run_that_future_agi_stopped_is_told_as_its_trace_has_it():
+    kept = json.loads((ROOT / "evidence" / "trace-future-agi-objected.json").read_text(encoding="utf-8"))
+    run, steps, drafts = kept["run"], kept["trace"]["spans"], kept["run"]["drafts"]
+    names = [s["name"] for s in steps]
+    assert all(set(s) <= FIELDS for s in steps) and (names.count("search"), names.count("read"), names.count("plan")) == (run["searches"], run["reads"], 1) == (2, 4, 1)
+    assert [s["status"] for s in steps if s["name"] == "fact gate"] == ["ERROR" if d["plain_code"] == "refused" else "OK" for d in drafts] == ["ERROR", "OK", "OK"]
+    assert names.count("check the answer against the page") == names.count("eval.groundedness") == sum("groundedness" in d for d in drafts) == 2
+    assert [(d.get("second_model"), d.get("groundedness")) for d in drafts] == [(None, None), ("passed", "refused"), ("passed", "passed")]
+    page = [s.text for s in from_pages(ROOT / "data" / "pages" / run["service"]).lab(run["page_of"].replace("-0", "-").replace("-", ".")).statements()]
+    assert all(line in page for line in run["the_page_says"]), "the lines that show who was right stand on the page"
+    assert "key-value" in drafts[1]["answer"] and "key-value" not in drafts[2]["answer"]
+
+
+def test_the_refusals_about_real_answers_are_counted_and_hold_no_words():
+    found = json.loads((ROOT / "evidence" / "trace-future-agi-objected.json").read_text(encoding="utf-8"))["first_runs_on_real_answers"]
+    each = found["each"]
+    assert all(set(e) == {"trace_id", "service", "verdict"} and re.fullmatch("[0-9a-f]{32}", e["trace_id"]) and e["service"] in found["answers"] and e["verdict"] in ("right", "too strict") for e in each)
+    assert (found["refused"], found["refused_rightly"], found["too_strict"]) == (len(each), sum(e["verdict"] == "right" for e in each), sum(e["verdict"] == "too strict" for e in each)) and found["verdicts"] == found["passed"] + found["refused"]
+    assert found["answers_with_a_refused_draft"] == len({e["trace_id"] for e in each})
+    told = re.sub(r"\]\([^)]*\)|\[", "", (ROOT / "README.md").read_text(encoding="utf-8"))
+    assert f"first runs over {sum(found['answers'].values())} real answers it refused {found['refused']} drafts that both had passed, {found['refused_rightly']} of them rightly" in told
