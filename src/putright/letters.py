@@ -25,6 +25,7 @@ from .pages import Pages, Statement, addresses
 from .steered import baits
 from .then_and_now import (
     SENTENCE,
+    SETTING,
     dropped,
     ever_before,
     lines_of,
@@ -82,7 +83,7 @@ def brief(text: str, most: int = MOST_WORDS, page: list[str] | None = None) -> s
     """An old answer in one line, without its links. A long one keeps the sentences that hold a figure: a person looks for those.
     page: its lines. With them, a sentence that sends people somewhere the page does not is left out. Nothing if none is left."""
     text = re.sub(r"\[([^\]\n]*)\]\([^)\s]*\)", r"\1", re.sub(r"```.*?(?:```|\Z)", " … ", text, flags=re.S))  # a link is its words
-    text = re.sub(r"<?https?://[^\s<>]*[^\s<>.,;:!?)]>?", "…", text)
+    text = re.sub(r"<?https?://[^\s<>]*[^\s<>.,;:!?)]>?|`?\b\w+(?:\.\w+)+\([^()\s]*\)`?", "…", text)  # "AppQueueManager.listen()" looks like an address as well, and tells a customer nothing
     text = " ".join(re.sub(r"^\s*(?:[-*>#]+|\d+\.)\s+|[*`]", "", text, flags=re.M).split()).translate(str.maketrans('"“”', "'''"))
     every = re.split(r"(?<=[.!?]) ", text)
     if page is not None and any(baits(x, page) for x in every):
@@ -387,8 +388,9 @@ def _then(answered: str, old: str, part: str, earlier: str, lines: list[dict], p
     else:
         every = brief(old, 10_000, page)
         said = brief(_changed_by(now, every, lines, pages, question), page=page) if now and every else brief(old, page=page)  # first what changed, or a long answer loses that
-    if not said:
-        return f"On {answered} I gave you an answer."
+    if not said:  # it held something that nobody should repeat. The name of a setting says at least what this is about
+        about = list(dict.fromkeys(re.findall(SETTING, part or old)))[:2]
+        return f"On {answered} I gave you an answer{f' about {" and ".join(about)}' if about else ''}."
     again = earlier in ("told", "both", TAKEN_AFTER_ALL)
     how = (CORRECTED_BEFORE if again else "told you") + (", in part" if part else "")
     return f'On {answered} I {how}: "{said}"'
@@ -418,7 +420,7 @@ def _ended(passage: str, mark: str) -> str:
 def in_pieces(passages: list[str], whole: str, page: list[str] | None = None, most: int = MOST_WORDS) -> str:
     """Passages of an old answer as one quotation, in the order in which they stood there.
     Two that stand side by side stay in one piece, and a mark parts the others. If they are too long together, those without a figure go first. page: see brief()."""
-    plain = lambda text: " ".join(re.sub(r"[*`_]", "", text).split())  # noqa: E731
+    plain = lambda text: " ".join(re.sub(r"[*`]|(?<!\w)_|_(?!\w)", "", text).split())  # noqa: E731  the "_" in SERVER_WORKER_AMOUNT is a part of its name
     text, spots = plain(whole), []
     for said in filter(None, map(plain, passages)):
         at = text.lower().find(said.lower())

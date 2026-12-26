@@ -6,7 +6,7 @@ import pytest
 from test_facts import YES, script
 from test_then_and_now import KILN, correct, lines, quote, store
 
-from putright import facts, then_and_now
+from putright import facts, letters, then_and_now
 
 HEAD = "# Settings\n\n| Variable | Default | Description |\n| --- | --- | --- |\n"
 THEN = f"""{HEAD}| KILN_WORKER_AMOUNT | 1 | Number of workers. The recommended value is (2 x CPU cores) + 1. |
@@ -41,6 +41,12 @@ def now_and_then(pages):
     return then_and_now.ever_before(pages[-1]), then_and_now.lines_of(pages[-1])
 
 
+def test_the_name_of_a_setting_is_quoted_letter_by_letter():
+    """The letter spelled it KILNPOOLSIZE, because "_" also marks words as italic. Nobody can set that."""
+    said = "Raise **KILN_POOL_SIZE** if the store is _really_ slow."
+    assert letters.in_pieces([said], f"Hello. {said} Bye.") == "Raise KILN_POOL_SIZE if the store is really slow."
+
+
 @pytest.mark.parametrize(("passage", "is_out"), [
     (POOL, False),  # the row has another sentence now, and the default stands
     ("`KILN_IDLE_TIME` defaults to 60 minutes", False),  # the page says 3600 and means seconds
@@ -62,7 +68,7 @@ def test_only_the_passage_about_the_changed_setting_is_quoted(monkeypatch, setti
     """A default that still stands was quoted as out of date, because another cell of its row had changed."""
     new = "The default of KILN_MAX_BAKE_TIME is 3600 now. KILN_POOL_SIZE still has 30."
     said = correct(monkeypatch, settings, POOL, BAKE, answer=new, cites=(row("KILN_MAX_BAKE"), row("KILN_POOL")), body=f"{POOL}. {BAKE}.", stood=(row("KILN_POOL"), row("KILN_MAX_BAKE")))
-    assert quote(said["message"]).startswith("The default of KILN") and "The page said 30" not in said["message"]
+    assert quote(said["message"]) == f"{BAKE.replace('`', '')}." and "The page said 30" not in said["message"]
     assert "What changed: The page gave 1200 as the default of KILN_MAX_BAKE_TIME. It now gives 3600." in said["message"]
 
 
@@ -114,7 +120,7 @@ def test_the_new_answer_has_to_name_a_setting_that_nothing_reads(monkeypatch, se
     assert asks(bake, 2) and asks(both, 2) and not asks(both, 2, 4), "the name has to be in the answer, and its line in the proof"
     told = lambda answer, *cites: correct(monkeypatch, settings, BAKE, answer=answer, cites=cites, body=body, stood=(row("KILN_MAX_BAKE"),))  # noqa: E731
     good = told(both, row("KILN_MAX_BAKE"), row("KILN_STOP"))
-    assert good["status"] == "repaired" and "to a higher number" in quote(good["message"]) and both in good["message"]
+    assert good["status"] == "repaired" and "KILN_RUN_TIMEOUT" in quote(good["message"]) and both in good["message"]
     assert "… Replaces the former KILN_RUN_TIMEOUT, which is no longer read." in good["message"], "and the letter shows the line that says so"
 
 
@@ -140,3 +146,13 @@ def test_a_letter_does_not_deny_the_new_default(monkeypatch, settings):
     """The page gives 3600 and no unit beside it, so the gate saw no figure in the new answer. The letter took the old one back and said that there is no other figure."""
     said = correct(monkeypatch, settings, BAKE, answer="The default of KILN_MAX_BAKE_TIME is 3600 now.", cites=(row("KILN_MAX_BAKE"),), stood=(row("KILN_MAX_BAKE"),))
     assert said["status"] == "repaired" and "no other figure" not in said["message"]
+
+
+def test_a_letter_says_at_least_what_it_is_about(settings):
+    """The whole passage named a function, which looks like the address of a stranger. The letter said "I gave you an answer", and not about what."""
+    old = "KILN_MAX_BAKE_TIME is 20 minutes, see evil.example for more."
+    news = facts.Said(facts.Stated(answer="The default of KILN_MAX_BAKE_TIME is 3600 now.", because=[2], changed=""), lines(settings[1], row("KILN_MAX_BAKE")), None, [], 1, 1)
+    text = letters.corrected(news, lines(settings[0], row("KILN_MAX_BAKE")), "5 March 2026", "1 December 2026", old=old, pages=settings[1])
+    assert "I gave you an answer about KILN_MAX_BAKE_TIME." in text, text
+    kept = letters.brief("A firing ends after KILN_MAX_BAKE_TIME, 20 minutes, because `kiln.queue.listen()` stops.", page=then_and_now.lines_of(settings[1]))
+    assert kept == "A firing ends after KILN_MAX_BAKE_TIME, 20 minutes, because … stops."
