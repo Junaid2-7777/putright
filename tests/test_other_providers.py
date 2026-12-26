@@ -172,6 +172,14 @@ def test_nobody_waits_for_an_account_without_credit(monkeypatch, provider):
     assert asyncio.run(review.set_exam("How?", "So.")) is None and sent
 
 
+def test_our_own_provider_is_waited_for_whatever_word_comes_with_its_limit(monkeypatch, provider):
+    """The same word means a limit of a minute at some providers. There one pause is enough, as it was before."""
+    waits = []
+    monkeypatch.setattr(pace.PACER, "block", waits.append)
+    sent = provider(429, ("result", {"wants": "x", "must": ["y"]}))
+    assert asyncio.run(review.set_exam("How?", "So.")).wants == "x" and len(sent) == 2 and waits == [31]
+
+
 def test_the_code_in_the_lab_gets_real_replies_from_openai_as_well(monkeypatch, provider):
     monkeypatch.setattr(settings, "BASE_URL", OPENAI)
     monkeypatch.setattr(rehearse, "BASE_URL", OPENAI)

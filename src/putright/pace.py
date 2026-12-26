@@ -14,7 +14,7 @@ from pathlib import Path
 import httpx
 from opentelemetry import trace
 
-from .settings import ROOT
+from .settings import ROOT, at_openai
 
 log = logging.getLogger("putright")
 URGENT: ContextVar[bool] = ContextVar("urgent", default=False)  # True while a person is waiting for the result
@@ -140,7 +140,7 @@ class PacedClient(httpx.AsyncClient):
                     raise
                 raise httpx.ReadTimeout(f"no whole reply within {WHOLE:g} seconds", request=request) from None
             PACER.read(response.headers)
-            if response.status_code != 429 or attempt == PACER.max_waits or b"insufficient_quota" in await response.aread():  # OpenAI says that of an account without credit, and no pause helps there
+            if response.status_code != 429 or attempt == PACER.max_waits or at_openai() and b"insufficient_quota" in await response.aread():  # said of an account without credit, and no pause helps there. Others say it of a limit too
                 return response
             text = (await response.aread()).decode("utf-8", "replace")
             asked = re.search(r"after (\d+) sec", text)
