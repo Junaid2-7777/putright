@@ -212,10 +212,11 @@ def test_everybody_has_one_end_and_the_ends_add_up(told, ledger):
     assert {end: sum(a["end"] == end for a in told["answers"]) for end in story.ENDS} == told["ends"]
 
 
-def test_every_text_that_was_judged_is_counted_with_the_refused_ones(told):
-    seen = [s["what"] for r in told["runs"] for s in r["steps"] if s["who"] == "Future AGI"]
-    assert told["judged"] == {"by": "Future AGI", "of": len([w for w in seen if w != "not asked"]), "refused": seen.count("not grounded")} and told["judged"]["refused"] > 0
-    assert told["judged"]["of"] > told["scores"]["groundedness"]["of"], "the score holds only the texts that went on to a person"
+def test_every_answer_that_groundedness_read_is_counted_with_the_refused_ones(told):
+    """Also those in the replies to a note and to a new question, which are no run of the timeline. A verdict on what was taken back is another check and does not count here."""
+    spans = [json.loads(line) for line in (made() / "demo-traces.jsonl").read_text(encoding="utf-8").splitlines()]
+    said = [e["attributes"]["gen_ai.evaluation.score.label"] for s in spans if s["name"] == "eval.groundedness" for e in s["events"] if e["name"] == "gen_ai.evaluation.result"]
+    assert told["judged"] == {"by": "Future AGI", "of": len(said), "refused": len(said) - said.count("pass")} and told["judged"]["refused"] > 0
 
 
 def test_scores_say_who_gave_them(told):

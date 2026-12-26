@@ -146,9 +146,9 @@ const ENDS = {
   'left to a person': ['left to a person', 'The pages do not settle it. The agent says why, and does not guess.'],
 }
 async function four(story) {
-  const {ends, days} = story, total = Object.values(ends).reduce((a, b) => a + b, 0), left = ends['left to a person'] || 0, pressed = days.filter(d => d.decided?.by_script).map(d => shortDay(d.day, days[0].day)), open = days.filter(d => !d.check).at(-1)
+  const {ends, days} = story, total = Object.values(ends).reduce((a, b) => a + b, 0), left = ends['left to a person'] || 0, pressed = days.filter(d => d.decided?.by_script).map(d => shortDay(d.day, days[0].day)), open = days.filter(d => (d.decided?.waiting || 0) > (d.decided?.tested_again || 0)).map(d => shortDay(d.day, days[0].day))
   if (total) $('ends-about').textContent = `Of the ${count(total, 'answer')} in this recording, ${left ? `${total - left} ${total - left === 1 ? 'was' : 'were'} settled from the pages and ${left} ${left === 1 ? 'was' : 'were'} left to a person` : 'every one was settled from the pages'}.`
-    + (pressed.length ? ` In the recording a script pressed Approve on ${several(pressed)}.` : '') + (open?.decided?.waiting ? ` What the change of ${shortDay(open.day, days[0].day)} broke waits for you.` : '')
+    + (pressed.length ? ` In the recording a script pressed Approve on ${several(pressed)}.` : '') + (open.length ? ` What the change${open.length > 1 ? 's' : ''} of ${several(open)} broke waits for you.` : '')
   for (const [end, [name, words]] of Object.entries(ENDS)) {
     if (!ends[end]) continue
     const row = el('div', 'galley'), text = el('div'), margin = el('div'), p = el('p')
@@ -175,7 +175,7 @@ async function cloud(story, run) {
   if (!read?.of) return $('cloud').remove()  // each run has a number of its own, also if it was recorded without Future AGI
   $('cloud').hidden = false
   about.append('Its tracer writes down each model call, each search, each refusal and each score. ')
-  about.append(`In this recording its groundedness check read ${count(read.of, 'draft')} and refused ${read.refused || 'none'}. `)
+  about.append(`In this recording its groundedness check read ${count(read.of, 'answer')} and stopped ${read.refused ? `${read.refused} of them` : 'none'}. `)
   if (!run?.trace) return
   about.append('Its free plan keeps a trace for 14 days, so the recorded file of the run above is drawn here: trace ', el('code', '', run.trace), '.')
   const found = (await get('/api/trace/' + run.answer).catch(() => [])).find(t => t.id === run.trace)

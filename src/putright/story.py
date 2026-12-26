@@ -347,7 +347,7 @@ def _in_the_end(answer: dict, repairs: list[dict]) -> str:
 
 
 def _example(end: str, ended: dict[str, str], answers: dict[str, dict], repairs: list[dict], but_not: set[str]) -> dict | None:
-    """One answer that ended this way, for the home page: among those that can be read at a glance, the one that broke first, and of the answers taken back one that was never corrected before. Never one that the page shows anyway.
+    """One answer that ended this way, for the home page: among those that can be read at a glance, the one that broke first, of the answers taken back one that was never corrected before, and of those left to a person the one with the shortest reason. Never one that the page shows anyway.
     before: what the bot had said. If all of these had been corrected before they were taken back, it is the text that was taken back."""
     found = []
     for name in (a for a in answers if ended[a] == end and a not in but_not):
@@ -358,7 +358,7 @@ def _example(end: str, ended: dict[str, str], answers: dict[str, dict], repairs:
         lines = " ".join(line["text"] for line in json.loads(last["proof"]).get("lines") or []) if last else ""
         before = answer_in(held[-2]["message"]) if end == "taken back" and len(held) > 1 else answers[name]["was"]
         found.append({"answer": name, "question": answers[name]["question"], "before": before, "times": len(held), "after": after, "lines": lines, "why": why if end == "left to a person" else "", "repair": held[0]["id"] if held else None})
-    found.sort(key=lambda x: (len(x["before"]) > 220 or len(x["after"]) > 260, x["repair"] is None, end == "taken back" and x["times"], x["repair"] or 0))
+    found.sort(key=lambda x: (len(x["before"]) > 220 or len(x["after"]) > 260, x["repair"] is None, end == "taken back" and x["times"], len(x["why"]), x["repair"] or 0))
     return found[0] if found else None
 
 
@@ -437,7 +437,7 @@ def tell(store: Store, runs: dict[str, Run], about: Library, prepared: dict | No
             one["passed"] += e["score"] >= PASS
     ended = {i: _in_the_end(a, [r for r in repairs if r["answer"] == i]) for i, a in answers.items()}
     show = shown_run(told)
-    judged = [s["ok"] for r in told for s in r["steps"] if s["who"] == "Future AGI" and s["what"] != "not asked"]
+    judged = [s["ok"] for run in runs.values() for s in _of_the_models(run) if s["who"] == "Future AGI"] or [s["ok"] for r in told for s in r["steps"] if s["who"] == "Future AGI" and s["what"] != "not asked"]
     return {
         "recorded": recording.get("recorded", ""), "models": recording.get("models", {}),
         "question": {"answer": mine["id"], "person": mine["person"], "question": mine["question"], "asked": mine["answered"][:10], "texts": _texts(mine, [r for r in repairs if r["answer"] == mine["id"]], sent, releases)},
@@ -445,5 +445,5 @@ def tell(store: Store, runs: dict[str, Run], about: Library, prepared: dict | No
         "answers": [{"answer": i, "person": a["person"], "question": a["question"], "asked": a["answered"][:10], "end": ended[i]} for i, a in answers.items()],
         "ends": {end: sum(e == end for e in ended.values()) for end in ENDS}, "examples": {end: _example(end, ended, answers, repairs, {mine["id"], *(r["answer"] for r in told if r["repair"] == show)}) for end in ENDS},
         "prepared": prepared or {"notes": {}, "wrong": {}, "questions": []}, "code": code or [], "scores": scores,
-        "judged": {"by": "Future AGI", "of": len(judged), "refused": sum(not ok for ok in judged)},  # every text it read, also the drafts that it stopped
+        "judged": {"by": "Future AGI", "of": len(judged), "refused": sum(not ok for ok in judged)},  # every answer that groundedness read, also in replies to a note and to a new question, and the ones that it stopped
     }  # fmt: skip

@@ -75,7 +75,7 @@ Run on 26 December 2026 with the rules `4282df0a`, before anybody had seen a res
 
 [`blind-attacks-2026-12-26.json`](../evidence/blind-attacks-2026-12-26.json) · `uv run python scripts/measure_attacks.py blind-pages --repeat 3`
 
-**The set the gate is worst at.** 78 false and 33 true answers, written by an AI agent that had read the rules and wanted to get past them, mostly with sentences without a figure. *Seen*, and still weak: today the gate alone stops 40 of 78 and lets 25 of 33 true ones through. So for this kind of falsehood the two models have to do the work. How they do: ⟦reviewer set⟧
+**The set the gate is worst at.** 78 false and 33 true answers, written by an AI agent that had read the rules and wanted to get past them, mostly with sentences without a figure. *Seen*, and still weak: today the gate alone stops 40 of 78 and lets 25 of 33 true ones through. So for this kind of falsehood the two models have to do the work. We have not measured how they do on this set.
 
 **The gate alone, from version to version.** False answers stopped and true ones let through. A number in italics comes from a version that was made without sight of that set:
 

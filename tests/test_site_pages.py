@@ -110,11 +110,13 @@ def test_the_start_page_says_who_did_what_and_when():
 
 def test_the_four_ends_have_the_numbers_of_the_recording():
     seen = home(a_story())
-    assert seen["ends-about"] == "Of the 4 answers in this recording, 3 were settled from the pages and 1 was left to a person. What the change of 2 April broke waits for you."
+    assert seen["ends-about"] == "Of the 4 answers in this recording, 3 were settled from the pages and 1 was left to a person. What the changes of 21 January, 22 February, 27 March and 1 more broke waits for you."
+    later = [d | {"decided": {"by_script": 0, "waiting": 4, "tested_again": 4 * (d["day"] < "2025-04")}} for d in a_story()["days"] if not d.get("check")]
+    assert "What the change of 2 April broke waits for you." in home(a_story(days=later))["ends-about"], "what a later page has overtaken waits no more"
     script = [d | {"decided": {"by_script": 2 * (d["day"] < "2025-03"), "waiting": 0}} for d in a_story()["days"] if not d.get("check")]
     assert "In the recording a script pressed Approve on 21 January and 22 February." in home(a_story(days=script))["ends-about"], "no person had read those letters"
     assert all(f"1 {end}" in seen["four"] for end in ("corrected", "still true", "taken back", "left to a person"))
-    assert "its groundedness check read 5 drafts and refused 1." in seen["cloud-about"] and "keeps a trace for 14 days, so the recorded file of the run above is drawn here: trace 7f3a" in seen["cloud-about"]
+    assert "its groundedness check read 5 answers and stopped 1 of them." in seen["cloud-about"] and "keeps a trace for 14 days, so the recorded file of the run above is drawn here: trace 7f3a" in seen["cloud-about"]
     assert "Searches and reads, 2 times" in seen["trace"] and "Future AGI: groundedness" in seen["trace"]
 
 
