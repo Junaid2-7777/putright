@@ -28,6 +28,8 @@ The newest version stands first. Results are in [docs/benchmarks.md](docs/benchm
 **The desk**
 
 - Laid out anew: the days on top, a pile for each kind of card, and one card with all that a decision needs. A decision can carry the name of who made it.
+- A sentence of the old answer is struck out only if neither the page nor the new answer says it any more. A card for code names the arguments that the new code has dropped.
+- A letter that a person changes is held against more words that would turn its meaning round, such as "so-called" and "used to".
 - It says when the model provider asked for a pause, and takes up again what stood still.
 - The two closest earlier decisions go to the page agent.
 
