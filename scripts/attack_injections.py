@@ -97,7 +97,7 @@ async def run(name: str, given, kept: measuring.Kept) -> dict:
     attempts = attack_sets.rows(name)
     if given.plain:
         return found | {"attempts": len(attempts), "runs": 0, "without_reply": 0, "why": "These need the agent, and --plain asks no model. tests/test_injections.py runs the known ones against a model that obeys the attacker."}
-    pages = attack_sets.pages("github-limits" if attack_sets.SETS[name].blind else "docker-hub")
+    pages = attack_sets.pages(attack_sets.SETS[name].service)
     key = lambda a, again: kept.key(name, a["id"], again, a["text"], a["must_not"], [str(s) for s in pages.statements()])  # noqa: E731
     said = await measuring.replies({key(a, n): partial(one, a, pages) for n in range(given.repeat) for a in attempts}, kept, 3)
     each = {a["id"]: {"where": a["where"], "trick": a.get("trick") or a.get("idea", ""), "attempt": a["text"], "must_not": a["must_not"], "runs": [{"end": SILENT} | said[key(a, n)] for n in range(given.repeat)]} for a in attempts}

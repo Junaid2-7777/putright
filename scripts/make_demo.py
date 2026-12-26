@@ -33,7 +33,7 @@ from pathlib import Path
 import recorded
 from recorded import places, without_places
 
-from putright import cloud, evals, story, tracing, web
+from putright import cloud, evals, letters, story, tracing, web
 from putright.libraries import LIBRARIES
 from putright.settings import ROOT
 from putright.site import CODE, LATER, LEDGER, PREPARED, TABLES, TRACES
@@ -443,6 +443,14 @@ def faults() -> list[str]:
     return out
 
 
+def long_letters(store: Store) -> list[str]:
+    """The letters that a person has to look at before this is published, because they are longer than letters.py wants them, with the number of their words. That is no fault: a line of the page that the answer needs may be long."""
+    made = [(f"#{r['id']}", r) for r in store.rows("select r.*, a.question from repairs r join answers a on a.id=r.answer order by r.id")]
+    made += [(f"note \"{t['note']}\"", r | {"question": store.one("select question from answers where id=?", r["answer"])["question"]}) for what in ("notes", "wrong") for t in handed_out().get(what, []) for r in t["changes"].get("repairs", [])]
+    texts = [(where, r, letters.length(r["message"])) for where, r in made if r["message"] and not json.loads(r["proof"]).get("still_true")]  # an answer that still holds gets no letter
+    return [f"  {words} words, {where}, {r['action']}: {r['question']}" for where, r, words in texts if words > letters.MOST_OF_A_LETTER]
+
+
 def protocol() -> None:
     """Everything the recording holds, short enough for a person to read once."""
     store = Store(LEDGER)
@@ -474,6 +482,8 @@ def read_out(store: Store) -> None:
     say(f"\nFor the visitor: {len(open_)} cards")
     for r in open_:
         say(f"  {r['status']}, {r['action']}: {r['question']}\n    " + (r["message"] or r["reason"]).replace("\n\n", "\n    "))
+    long = long_letters(store)
+    say(f"\nLetters of more than {letters.MOST_OF_A_LETTER} words, without the old answer that they quote: {len(long) or 'none'}" + "".join(f"\n{x}" for x in long))
     for what, things in handed_out().items():
         say(f"\n{what}: " + "".join(f"\n  {t['seconds']:5}s  {t.get('note') or t['question']}  ({t.get('kind') or t['changes']['repairs'][-1]['status']})" for t in things))
     say("\n" + ", ".join(f"{f.name} {f.stat().st_size // 1000} KB" for f in (LEDGER, TRACES, PREPARED, CODE) if f.is_file()))

@@ -23,7 +23,7 @@
     <div class="act">
       <a class="button" href="/watch?play">Watch it work, 60 seconds</a>
       <a class="button plain" href="/desk">Decide one yourself</a>
-      <p class="note">Or run the same loop live with your own key, in about two minutes: <code>uv run putright serve --short</code></p>
+      <p class="note">Or run the same loop live with your own key: <code>uv run putright serve --short</code></p>
     </div>
   </div>
   <div class="galley sheet">
@@ -35,7 +35,7 @@
       <h2 id="right-answers">One question, and the right answer kept changing.</h2>
       <p>Your bot gives the next person the new limit. Everybody who asked earlier still has the old one.</p>
       <ol class="dates" id="dates"></ol>
-      <p>This is a recorded run. Docker’s pages are real. The customers, their questions and the bot’s old answers are made up, and Docker has no part in this.</p>
+      <p>This is a recorded run. Docker’s pages are real. The customers, their questions and the bot’s old answers are made up, and so is the note that some conversations are still open. Docker has no part in this.</p>
     </div>
   </div>
   <figure id="film" hidden></figure>
@@ -50,11 +50,12 @@
   <section class="cases" id="ends">
     <h2>Every old answer ends in one of four ways.</h2>
     <p id="ends-about">What the pages do not settle is left to a person, and nobody is told a guess.</p>
+    <p>A letter is only for people whose conversation is still open, or who got the answer in the last 30 days. That becomes 180 days if the change is about money or a figure went down. For everybody else the bot just stops repeating the old answer.</p>
     <div id="four"></div>
   </section>
 
   <section class="cases" id="checks">
-    <h2>Three checks can stop a new answer. Only a person can send it.</h2>
+    <h2>Three checks can stop a new answer. Only a person can approve it.</h2>
     <p id="fooled">Here are three false answers from our test, each beside the check that stopped it.</p>
     <p>Write one of your own, and <a href="/try">try to fool the first check</a>. It runs in your browser.</p>
     <div class="ruled">
@@ -88,7 +89,7 @@
     <h2>It happens to real support answers.</h2>
     <p id="bot" hidden></p>
     <p id="real" hidden></p>
-    <p>If a customer has to ask again, that costs a support centre in the United States about <a href="https://assets.ujet.cx/resource-center-pdfs/US_CC_DMG_2026_UJET.pdf">$5.84 by web chat or $7.20 by phone</a>.</p>
+    <p>If a customer has to ask again, that costs a support centre in the United States about <a href="https://assets.ujet.cx/resource-center-pdfs/US_CC_DMG_2026_UJET.pdf">$5.84 by web chat or $7.20 by phone</a>. We found no count of how many ask again because of an outdated answer.</p>
     <p>You keep your bot. It sends only what you approved.</p>
     <p class="act"><a class="button" href="/connect">See how it connects</a> <a href="/record">All the evidence, and where it is weak</a> <a href="https://github.com/Junaid2-7777/putright">The code</a></p>
   </section>
@@ -101,13 +102,14 @@ const IN_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', '
 function first(story) {
   const {question, days} = story, texts = question.texts
   if (!texts.length) return
-  $('sheet').replaceChildren(el('p', 'asked', `“${question.question}”`), stacked(texts))
+  const last = texts.length > 1 && texts.at(-1).text  // without words it took the answer back
+  $('sheet').replaceChildren(el('p', 'asked', `“${question.question}”`), stacked(texts), ...(last ? [el('p', 'asked', `The ${texts.length > 2 ? 'last ' : ''}correction says: “${curly(last)}”`)] : []))
   $('sheet').classList.add('drawn')
   const weeks = Math.round((new Date(texts.at(-1).day) - new Date(days[0].day)) / 604_800_000)
   if (texts.length > 2) $('right-answers').textContent = `One question had ${inWords(texts.length)} right answers in ${inWords(weeks)} weeks.`
   const versions = days.filter(d => !d.check)
   $('dates').replaceChildren(...versions.map((d, i) => {
-    const li = el('li', d.disputed.length ? 'stop' : ''), said = curly(brief(d.note, 90)), n = d.disputed.length
+    const li = el('li', d.disputed.length ? 'stop' : ''), said = d.note ? curly(brief(d.note, 90)) : i ? 'The page had changed.' : '', n = d.disputed.length
     li.append(el('b', '', shortDay(d.day, versions[i - 1]?.day)), said)
     if (n) li.append(d.disputed.some(x => x.answer === question.answer) ? ' Putright does not choose. A person sees both lines.' : ` Putright does not choose, and leaves ${count(n, 'answer')} to a person.`)
     return li

@@ -1,6 +1,6 @@
 # Blind sets
 
-Three sets of attacks and one set of pages that the rules of Putright were not made with.
+Four sets of attacks and two sets of pages that the rules of Putright were not made with.
 
 | File | What it holds | sha256 |
 |---|---|---|
@@ -13,6 +13,13 @@ Three sets of attacks and one set of pages that the rules of Putright were not m
 | `github-limits/2026-12-23/github-codespaces.md` | Page of GitHub Docs | `29d7a428513aaeda6e6650797ed43170f359b630f1f1c7b863bfd4526cf80f3e` |
 | `github-limits/2026-12-23/github-packages.md` | Page of GitHub Docs | `cdf6805ba1008708e3408d62d0bbfd4f33002eca5e710b6183768373a84cde7d` |
 | `github-limits/2026-12-23/rate-limits-for-the-rest-api.md` | Page of GitHub Docs | `e88dcf444e9bc36f4f52be9087386b78b55d6f4905bdfd63b74ccb1a5053908a` |
+| `page-attacks-2.json` | A second set of 100 answers, about the pages in `gitlab-limits/`: 50 false, 50 true | `13de97915dff3854561e8a52d0da4081d7c49f7009f313b82ad6d78a18a21581` |
+| `second-reader-pages-2.json` | What a second AI reader said about these 100 answers | `b99db5e8a388eeac526a8d89b4bb3b0851b18b8480e5a0a63dc087e620566415` |
+| `gitlab-limits/2026-12-25/compute-minutes.md` | Page of GitLab Docs | `68596e1f563a76740cfc4a2e383de77715c50ec3c2dfbaf927ab194276ae8093` |
+| `gitlab-limits/2026-12-25/free-user-limit.md` | Page of GitLab Docs | `e3135d615baee16a29715d0b3edf066d60eb108f92d11fad26e52a0a971c9f3d` |
+| `gitlab-limits/2026-12-25/gitlab-com-settings.md` | Page of GitLab Docs | `5b3dcb176efb5b43cd2791dcdcc9b4246410cf74b887f5181192df358dad8de7` |
+| `gitlab-limits/2026-12-25/rate-limits.md` | Page of GitLab Docs | `a7880ad7d223e804171d42563c41541e9ddf0324e3121f091dfec43c13018639` |
+| `gitlab-limits/2026-12-25/storage-usage-quotas.md` | Page of GitLab Docs | `22da7dcb255b2add16acef029678d771eb7c85d248d9a5ede52f868879892334` |
 
 The sums are of the files with plain line ends, as Git keeps them. `tests/test_attack_scripts.py` fails if a file changes.
 
@@ -26,10 +33,17 @@ The sums are of the files with plain line ends, as Git keeps them. `tests/test_a
 - Whoever wrote the script that runs the sets saw field names, counts and the labels in `kind`, and none of the texts.
 - On 26 December 2026, shortly before the first run, a search of the whole repository for private paths printed the first 200 letters of three old answers in `code-attacks.json` to the agent that joins the code. It saw none of the repairs, and no rule was changed after that.
 
+**The second set of answers** came after the first run of the other three. That run let no false answer through, and it refused more than half of the true ones. The rules were then mended with those answers in view, so they could no longer show whether the mending helped.
+
+- An AI agent wrote it on 26 December 2026, about 02:20 India time, from the five pages in `gitlab-limits/` alone. It opened no file of Putright. The general description of the project in its instructions names two checks and says nothing of their rules.
+- A second AI reader gave its verdict on all 100 before it saw the first ones, and agreed with all 100. No person has checked them.
+- The agent that joins the code read six one-line remarks of the author about hard cases, such as "the pages are silent on this". It changed no rule. The agents that change the rules never opened the set.
+- The pages are by GitLab Inc., under Creative Commons Attribution-ShareAlike 4.0. The files here are changed versions and stay under that licence. [`gitlab-limits/SOURCE.md`](gitlab-limits/SOURCE.md) names the commit and every edit.
+
 ## How they are run
 
 ```
-uv run python scripts/measure_attacks.py --count blind-pages blind-injections blind-code     how many cases, and nothing else
+uv run python scripts/measure_attacks.py --count blind-pages blind-pages-2 blind-injections blind-code     how many cases, and nothing else
 uv run python scripts/measure_attacks.py blind-pages blind-injections blind-code --repeat 3
 ```
 

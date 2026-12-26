@@ -27,6 +27,7 @@ from .facts import closest
 from .libraries import LIBRARIES
 from .owed import still_owed
 from .pages import addresses, day_of, time_of
+from .releases import with_found
 from .store import HELD_UP, NEVER_SENT, OVERTAKEN, STAYS, Store, overtaken, today
 from .twins import grouped, said, state
 
@@ -69,7 +70,7 @@ class Shared:
         self.app, self.store, self.library, self.traces, self.open_desk, self.recorded = app, store, library, traces, open_desk, recorded
         if not recorded:  # there nobody closes a conversation any more, and today is long after the last card
             store.reopened = self.who_hears_after_all
-        self.about = LIBRARIES[library]
+        self.about = with_found(LIBRARIES[library], store)
         if not self.about.pages and (contact := os.getenv("PUTRIGHT_CONTACT", "").strip()):  # a service with pages says it in its service.json
             self.about = replace(self.about, contact=contact)
         self.lab, self.releases = self.about.lab, self.about.releases

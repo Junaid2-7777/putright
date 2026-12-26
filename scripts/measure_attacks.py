@@ -6,6 +6,7 @@
     ... --plain                                                     only the checks without a model. No key is needed, and it takes seconds
     ... --no-cloud                                                  without Future AGI, also if its keys are set
     ... --lab                                                       "code" sets: run what plain code lets through in the sealed container (Docker)
+    ... --lab-from FILE                                             the same, but the container has already run on another computer, see attack_code.py
     ... --count                                                     only load the sets and say how many cases they hold. Nothing is checked and no text is shown
     ... --with-gaps                                                 write the result although some cases never got a reply. They stand in a column of their own
     ... --again                                                     a later run of a blind set. It says so, and it never counts as the first one
@@ -233,7 +234,7 @@ class Heard(measuring.Kept):
 
 async def first_runs(names: list[str], given, about: dict) -> None:
     """The first run of each blind set, or the rest of it. Every set is written as soon as it is done, so a stop in the next one takes nothing back."""
-    options = {"repeat": given.repeat, "cloud": not given.no_cloud, "lab": given.lab}
+    options = {"repeat": given.repeat, "cloud": not given.no_cloud, "lab": given.lab or bool(given.lab_from)}
     mine = {n: first_run.of(n, about, options) for n in names}
     for n in names:
         if differs := first_run.other(n, mine[n]):
@@ -270,6 +271,7 @@ async def main() -> None:
     for flag, what in (("--plain", "only the checks without a model"), ("--no-cloud", "without Future AGI"), ("--lab", "run code in the sealed container"), ("--count", "only say what the sets hold"),
                        ("--again", "a later run of a blind set")):  # fmt: skip
         ask.add_argument(flag, action="store_true", help=what)
+    ask.add_argument("--lab-from", metavar="FILE", help="what the sealed container said on another computer")
     given = ask.parse_args()
     names = given.sets or ["fresh", "reviewer"]
     if unknown := [n for n in names if n not in SETS]:
@@ -281,10 +283,12 @@ async def main() -> None:
     refuse_blind(names, given)
     if not given.plain:
         measuring.ready(given)
-    if given.lab:
+    if given.lab or given.lab_from:  # before a first run leaves its note
         import attack_code
 
-        attack_code.docker()  # before a first run leaves its note
+        if given.lab_from and [SETS[n].kind for n in names] != ["code"]:
+            ask.error("--lab-from belongs to one set of code, and to nothing else.")
+        attack_code.from_elsewhere(names[0], given.lab_from) if given.lab_from else attack_code.docker()
     if given.no_cloud:
         os.environ["PUTRIGHT_CLOUD_CHECK"] = "off"  # the agent asks it too, while it writes an answer
     blind = SETS[names[0]].blind

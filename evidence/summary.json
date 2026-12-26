@@ -44,12 +44,6 @@
    "field": "total.bot_corrected_threads, of the threads of all releases"
   },
   {
-   "name": "threads_the_bots_went_back_to",
-   "value": "1 of 620",
-   "file": "evidence/went-back, langchain-went-back.json",
-   "field": "total.bot_corrected_threads, of the threads of all releases, both libraries"
-  },
-  {
    "name": "llama_index_broke",
    "value": "271 of 1,179",
    "file": "evidence/went-back.json",
@@ -521,10 +515,16 @@
    "field": "totals.repaired_messages_with_an_untrue_sentence, of totals.agent.repaired"
   },
   {
-   "name": "runs_in_which_the_second_model_gave_no_opinion",
-   "value": "3 of 3",
+   "name": "code_repairs_without_an_opinion_before_the_change",
+   "value": "3 of 4",
    "file": "evidence/traces-no-opinion.json",
-   "field": "traces"
+   "field": "traces, of traces and the_repair_before"
+  },
+  {
+   "name": "opinions_on_code_repairs_after_the_change",
+   "value": "78 of 78",
+   "file": "evidence/traces-no-opinion.json",
+   "field": "after_the_change.every_time.with_an_opinion, of steps"
   },
   {
    "name": "messages_that_did_not_name_their_limits",
@@ -604,6 +604,72 @@
    "said": [
     "Ragas\\ 0\\.2\\.0 \\| \\d+ \\| \\d+ answers, # people"
    ]
+  },
+  {
+   "name": "real_bot_corrected_to_the_new_value",
+   "value": "26 of 37",
+   "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26.json",
+   "field": "counts.all.of_them_with_the_new_value, of outdated.answers",
+   "said": [
+    "# \\| outdated answers of two real support bots"
+   ]
+  },
+  {
+   "name": "real_bot_corrected_without_need",
+   "value": "14 of 75",
+   "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26.json",
+   "field": "counts.all.still true.false alarm"
+  },
+  {
+   "name": "blind_pages_code_false",
+   "value": "38 of 60",
+   "runs": [
+    "38 of 60"
+   ],
+   "file": "evidence/blind-attacks-*.json",
+   "field": "sets.blind-pages.table[0].false_stopped"
+  },
+  {
+   "name": "blind_pages_code_true",
+   "value": "22 of 40",
+   "runs": [
+    "22 of 40"
+   ],
+   "file": "evidence/blind-attacks-*.json",
+   "field": "sets.blind-pages.table[0].true_stopped"
+  },
+  {
+   "name": "blind_pages_all_checks_false",
+   "value": "60 of 60",
+   "runs": [
+    "60 of 60",
+    "60 of 60",
+    "60 of 60"
+   ],
+   "file": "evidence/blind-attacks-*.json",
+   "field": "sets.blind-pages.table[-1].false_stopped"
+  },
+  {
+   "name": "blind_pages_all_checks_true",
+   "value": "22 of 40 / 23 of 40 / 22 of 40",
+   "runs": [
+    "22 of 40",
+    "23 of 40",
+    "22 of 40"
+   ],
+   "file": "evidence/blind-attacks-*.json",
+   "field": "sets.blind-pages.table[-1].true_stopped"
+  },
+  {
+   "name": "blind_pages_without_a_reply",
+   "value": "0 of 100",
+   "runs": [
+    "0 of 100",
+    "0 of 100",
+    "0 of 100"
+   ],
+   "file": "evidence/blind-attacks-*.json",
+   "field": "sets.blind-pages.table[-1].false_no_reply + true_no_reply"
   }
  ],
  "not_measured": [
@@ -656,19 +722,19 @@
    "how": "uv run python scripts/measure_attacks.py"
   },
   {
-   "name": "blind_pages_code_false",
+   "name": "blind_pages_2_code_false",
    "how": "uv run python scripts/measure_attacks.py blind-pages blind-injections blind-code"
   },
   {
-   "name": "blind_pages_code_true",
+   "name": "blind_pages_2_code_true",
    "how": "uv run python scripts/measure_attacks.py blind-pages blind-injections blind-code"
   },
   {
-   "name": "blind_pages_all_checks_false",
+   "name": "blind_pages_2_all_checks_false",
    "how": "uv run python scripts/measure_attacks.py blind-pages blind-injections blind-code"
   },
   {
-   "name": "blind_pages_all_checks_true",
+   "name": "blind_pages_2_all_checks_true",
    "how": "uv run python scripts/measure_attacks.py blind-pages blind-injections blind-code"
   },
   {
@@ -680,7 +746,7 @@
    "how": "uv run python scripts/measure_attacks.py"
   },
   {
-   "name": "blind_pages_without_a_reply",
+   "name": "blind_pages_2_without_a_reply",
    "how": "uv run python scripts/measure_attacks.py blind-pages blind-injections blind-code"
   },
   {
@@ -757,9 +823,9 @@
   }
  ],
  "size": {
-  "python_modules": 71,
-  "scripts": 54,
-  "evidence_files": 56,
-  "tests": 4390
+  "python_modules": 72,
+  "scripts": 57,
+  "evidence_files": 65,
+  "tests": 4463
  }
 }

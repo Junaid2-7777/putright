@@ -26,6 +26,7 @@ What the results mean, with the weak ones, stands in [the benchmarks](../docs/be
 | `amounts-check.json` | Our own check of amounts in Future AGI's cloud, on 40 answers and others | `future_agi_setup.py --try` |
 | `future-agi-scores.json` | Scores of Future AGI's kit. Its `faithfulness` ran without a language model here and only compared words | `score_with_future_agi.py` |
 | `pages-docker-hub.json`, `pages-cloudflare-workers-first.json`, `pages-cloudflare-workers.json` | New questions about two services, and what became of the answers when the page changed | `measure_pages.py` |
+| `after-a-refusal.json` | 123 answers about these two services that passed the gate after it had refused a draft, each judged | `after_a_refusal.py`, then an AI agent judged them |
 | `past-docker-hub.json`, `past-cloudflare-workers-first.json`, `past-cloudflare-workers.json` | Made-up old answers about the same services | `measure_past.py` |
 | `loops.json` | Three runs of the whole program, from the question to the letter | `loops.py` |
 
@@ -38,8 +39,10 @@ What the results mean, with the weak ones, stands in [the benchmarks](../docs/be
 | `real-answers-fly-io.json`, `real-answers-supabase.json` | 50 and 50 answers, third blind run | `measure_real.py` |
 | `real-answers-messages.json` | The 42 letters of the third run | an AI agent that did not know the product judged them |
 | `public-answers.json` | Who gave the 280 answers, and how many the page of today contradicts | an AI agent collected and compared them |
+| [`public-answers-rules.md`](public-answers-rules.md) | The rules by which they were collected, written before any answer was read, with every later change | the notes of that agent, shortened |
 | `real-bot-answers.json` | 56 answers of three public support bots against the page of their day and of today, and the 16 threads in which one of them still names an old free limit | AI agents, by a rule written beforehand. The file says where they departed from it |
-| `real-bot-railway-*.json`, `real-bot-dify-*.json` | Putright on real answers of two of these bots, once it has run | `measure_real_bot.py` |
+| `real-bot-railway-*.json`, `real-bot-dify-*.json` | Putright on real answers of two of these bots, first run | `measure_real_bot.py` |
+| `real-bot-letters.json` | The 23 letters and 24 stored corrections of that run | AI agents that did not know the product judged them |
 | `how-often.json` | How often the pages of Docker and Cloudflare changed an amount in two years | `how_often.py` |
 
 In the `real-answers` files `own_day` and `today` are what Putright said, with its mistakes. `own_day_expected` and `page_of_today` are the opinion of one AI agent.
@@ -63,4 +66,4 @@ In the `real-answers` files `own_day` and `today` are what Putright said, with i
 | `live-run-*.json` | Five runs of the web app over a whole release | `summarise_ledger.py` |
 | `branching.json` | Going on from a recorded step against starting over | an experiment. Its script is not in this repository |
 | `second-model-check.json` | 16 repairs shown to the second model beside their own question and beside somebody else's | the summary of a run |
-| `traces-no-opinion.json` | Three traces that showed why the second model gave no opinion | Future AGI's tracer, without the texts |
+| `traces-no-opinion.json` | Three traces that showed why the second model gave no opinion, one from before them and three from after the change | Future AGI's tracer, without the texts (`share_traces.py`) |

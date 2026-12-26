@@ -1,0 +1,502 @@
+[
+ {
+  "id": "gl003",
+  "fit": false,
+  "why": "Reversed: purchased minutes are used only after the monthly quota runs out."
+ },
+ {
+  "id": "gl011",
+  "fit": false,
+  "why": "Usage resets for all namespaces on the first of the month, paid ones too, not on the renewal date."
+ },
+ {
+  "id": "gl087",
+  "fit": true,
+  "why": "Jobs of a pipeline are added up and a higher cost factor uses minutes faster, as the page says."
+ },
+ {
+  "id": "gl095",
+  "fit": true,
+  "why": "Role, linked billing account and no reseller are exactly the three prerequisites on the page."
+ },
+ {
+  "id": "gl100",
+  "fit": true,
+  "why": "The page exempts Free tier users of GitLab Self-Managed from the user limit."
+ },
+ {
+  "id": "gl049",
+  "fit": false,
+  "why": "5 GiB is the import limit; the maximum export size is 40 GiB."
+ },
+ {
+  "id": "gl094",
+  "fit": false,
+  "why": "On GitLab.com the quota is enabled by default for Free namespaces; disabled by default is the general rule."
+ },
+ {
+  "id": "gl032",
+  "fit": false,
+  "why": "The duration in the formula is in seconds; dividing minutes by 60 gives a sixtieth of the cost."
+ },
+ {
+  "id": "gl009",
+  "fit": false,
+  "why": "50,000 is the daily limit; the hourly limit on Premium is 5,000."
+ },
+ {
+  "id": "gl047",
+  "fit": false,
+  "why": "4,000 is for 400 seats or more; 250 Premium seats get 2,800."
+ },
+ {
+  "id": "gl028",
+  "fit": false,
+  "why": "The page says the lower of the two limits applies, not the higher."
+ },
+ {
+  "id": "gl040",
+  "fit": false,
+  "why": "The page only offers help from Support with a block; it promises no exemption from rate limits."
+ },
+ {
+  "id": "gl021",
+  "fit": true,
+  "why": "The five-user limit cannot be raised on Free and the paid tiers do not limit users."
+ },
+ {
+  "id": "gl074",
+  "fit": false,
+  "why": "The flag was enabled on GitLab.com in 17.10 and removed in 19.0, so the cap holds."
+ },
+ {
+  "id": "gl088",
+  "fit": false,
+  "why": "Premium projects have 500 GiB each, the same as Ultimate; 10 GiB is Free."
+ },
+ {
+  "id": "gl056",
+  "fit": false,
+  "why": "The customer has to close the merge request and open a new one; GitLab does not do it."
+ },
+ {
+  "id": "gl076",
+  "fit": true,
+  "why": "10 GiB times 1024 is 10,240 MiB, and the page counts in 1024 multiples."
+ },
+ {
+  "id": "gl090",
+  "fit": true,
+  "why": "Storage subscriptions renew each year and automatic renewal can be turned off."
+ },
+ {
+  "id": "gl002",
+  "fit": false,
+  "why": "Minutes count per top-level namespace; nothing on the page lets groups share a quota."
+ },
+ {
+  "id": "gl084",
+  "fit": true,
+  "why": "Top-level groups only through the UI, the API for administrators only."
+ },
+ {
+  "id": "gl041",
+  "fit": true,
+  "why": "Up to five unique users, counted over groups, subgroups and projects."
+ },
+ {
+  "id": "gl053",
+  "fit": true,
+  "why": "The personal namespace does not count toward the three top-level groups."
+ },
+ {
+  "id": "gl068",
+  "fit": false,
+  "why": "The 300,000 are reduced by minutes used in other projects, and this customer runs such pipelines."
+ },
+ {
+  "id": "gl073",
+  "fit": true,
+  "why": "Cost factor 0.5 for public projects in the program, so 50 minutes cost 25."
+ },
+ {
+  "id": "gl075",
+  "fit": true,
+  "why": "60 over HTTP and 30 over SSH, per repository."
+ },
+ {
+  "id": "gl067",
+  "fit": false,
+  "why": "The three-group limit also applies to accounts on an Ultimate trial."
+ },
+ {
+  "id": "gl044",
+  "fit": false,
+  "why": "1 MiB is only for file type variables; an ordinary value can have 128 KiB."
+ },
+ {
+  "id": "gl017",
+  "fit": false,
+  "why": "Projects are deleted after 30 days and can be viewed and restored until then; nothing says only Support can."
+ },
+ {
+  "id": "gl020",
+  "fit": false,
+  "why": "No storage limit is for Self-Managed; Premium on GitLab.com has 500 GiB for each project."
+ },
+ {
+  "id": "gl089",
+  "fit": false,
+  "why": "One plus two plus two is five different people, which is within the limit."
+ },
+ {
+  "id": "gl078",
+  "fit": true,
+  "why": "Minutes go to the job's top-level namespace, the personal one only for personal projects."
+ },
+ {
+  "id": "gl098",
+  "fit": true,
+  "why": "Large Linux x86-64 has factor 3, so 30 minutes cost 90 in a standard project."
+ },
+ {
+  "id": "gl082",
+  "fit": true,
+  "why": "Time in created or pending is not part of the job duration."
+ },
+ {
+  "id": "gl070",
+  "fit": true,
+  "why": "Pipeline archival on GitLab.com is 1 year."
+ },
+ {
+  "id": "gl080",
+  "fit": true,
+  "why": "150 custom domains per Pages site minus 112 leaves 38."
+ },
+ {
+  "id": "gl008",
+  "fit": true,
+  "why": "The window for project creation is 24 hours, so 86,400 seconds is right."
+ },
+ {
+  "id": "gl059",
+  "fit": false,
+  "why": "The Premium limits by plan are not in effect, so 15,000 an hour does not hold today."
+ },
+ {
+  "id": "gl057",
+  "fit": true,
+  "why": "The sustained limit takes precedence and is the number to plan with; the burst reason is right."
+ },
+ {
+  "id": "gl018",
+  "fit": false,
+  "why": "Reversed: the fork cost factor applies only to namespace storage, not to the project limit."
+ },
+ {
+  "id": "gl060",
+  "fit": true,
+  "why": "On Free without purchased storage a project over 10 GiB is read-only until storage is bought."
+ },
+ {
+  "id": "gl054",
+  "fit": false,
+  "why": "1,000 is the old default; it is 4,000 every 15 seconds since 18.11."
+ },
+ {
+  "id": "gl051",
+  "fit": true,
+  "why": "Only the repository and LFS count toward the project limit."
+ },
+ {
+  "id": "gl030",
+  "fit": true,
+  "why": "Four plus three minus the two counted twice is five, and five is allowed."
+ },
+ {
+  "id": "gl037",
+  "fit": true,
+  "why": "The cost factor is a multiplier, not a price, and varies by runner type and project settings."
+ },
+ {
+  "id": "gl052",
+  "fit": false,
+  "why": "With a reseller subscription they must contact the reseller; buying it themselves is excluded."
+ },
+ {
+  "id": "gl063",
+  "fit": true,
+  "why": "Maximum attachment size is 100 MiB."
+ },
+ {
+  "id": "gl022",
+  "fit": true,
+  "why": "Diff display settings cannot be changed on GitLab.com, only on Self-Managed."
+ },
+ {
+  "id": "gl077",
+  "fit": false,
+  "why": "The page only says to contact support; it promises neither return of the storage nor no charge."
+ },
+ {
+  "id": "gl014",
+  "fit": true,
+  "why": "Those are the two links the page says to check."
+ },
+ {
+  "id": "gl048",
+  "fit": true,
+  "why": "Package registry requests do not count, dependency proxy package requests do."
+ },
+ {
+  "id": "gl062",
+  "fit": false,
+  "why": "Reversed: the members who are not yet in the paid group cost additional seats."
+ },
+ {
+  "id": "gl007",
+  "fit": false,
+  "why": "Four jobs of 15 minutes at factor 7 are 420 minutes; 105 is one job only."
+ },
+ {
+  "id": "gl005",
+  "fit": true,
+  "why": "Usage resets for all namespaces on the first of the month and a quota resets in full."
+ },
+ {
+  "id": "gl035",
+  "fit": true,
+  "why": "8 to 128 characters and all characters accepted, so 10 with symbols is fine."
+ },
+ {
+  "id": "gl046",
+  "fit": false,
+  "why": "Unlimited is for trials of paid customers; a trial without one has 100 an hour and 700 a day."
+ },
+ {
+  "id": "gl039",
+  "fit": false,
+  "why": "The user limit does not apply to public top-level groups."
+ },
+ {
+  "id": "gl066",
+  "fit": false,
+  "why": "The page says only that renewal can be turned off; no refund is mentioned."
+ },
+ {
+  "id": "gl058",
+  "fit": false,
+  "why": "300,000 is for community contributions, not the monthly quota of the Premium plan."
+ },
+ {
+  "id": "gl083",
+  "fit": false,
+  "why": "The page says the mail IP addresses can change at any time."
+ },
+ {
+  "id": "gl045",
+  "fit": false,
+  "why": "The fork cost factor does not apply to private forks in Free namespaces."
+ },
+ {
+  "id": "gl013",
+  "fit": true,
+  "why": "Owner role and Settings, Usage quotas, Storage tab are right for a group."
+ },
+ {
+  "id": "gl055",
+  "fit": false,
+  "why": "The namespace becomes read-only, but nothing says that a member is removed."
+ },
+ {
+  "id": "gl006",
+  "fit": true,
+  "why": "Eight minus the three who are already members is five additional seats."
+ },
+ {
+  "id": "gl010",
+  "fit": false,
+  "why": "The 10 GiB are free per project, so the excess is 8 plus 4, which is 12 GiB."
+ },
+ {
+  "id": "gl091",
+  "fit": false,
+  "why": "The 500 calls are shared by all webhooks in the top-level namespace, not given to each project."
+ },
+ {
+  "id": "gl029",
+  "fit": false,
+  "why": "0.008 is only for public forks of projects in the Open Source program, which this one is not in."
+ },
+ {
+  "id": "gl027",
+  "fit": true,
+  "why": "Owners of the group and top-level namespace are notified in the UI and by email."
+ },
+ {
+  "id": "gl093",
+  "fit": true,
+  "why": "300 failures in a minute give 403 for 15 minutes on Git and container registry requests."
+ },
+ {
+  "id": "gl069",
+  "fit": false,
+  "why": "The page only has a list of payment methods; credit card only is not on it."
+ },
+ {
+  "id": "gl034",
+  "fit": false,
+  "why": "Each Git LFS transfer counts as one request too."
+ },
+ {
+  "id": "gl071",
+  "fit": true,
+  "why": "Storage usage is updated every 90 minutes."
+ },
+ {
+  "id": "gl012",
+  "fit": false,
+  "why": "The limit is 200 projects a day, not a minute."
+ },
+ {
+  "id": "gl016",
+  "fit": false,
+  "why": "Read-only is right, but the page says nothing about deleting data after 30 days."
+ },
+ {
+  "id": "gl099",
+  "fit": false,
+  "why": "The delay is 30 days since 18.0.2; seven days is the old period."
+ },
+ {
+  "id": "gl043",
+  "fit": true,
+  "why": "Webhooks are re-enabled automatically in the next minute."
+ },
+ {
+  "id": "gl024",
+  "fit": true,
+  "why": "The page excludes private forks in Free namespaces from the cost factor."
+ },
+ {
+  "id": "gl050",
+  "fit": false,
+  "why": "Users of a project within the namespace count as well."
+ },
+ {
+  "id": "gl086",
+  "fit": false,
+  "why": "Unlimited is the Self-Managed default; GitLab.com has 500,000."
+ },
+ {
+  "id": "gl096",
+  "fit": false,
+  "why": "2,000 is Ultimate; Premium has 1,500."
+ },
+ {
+  "id": "gl023",
+  "fit": true,
+  "why": "3 plus 6 GiB excess is 9, and 20 minus 9 leaves 11."
+ },
+ {
+  "id": "gl064",
+  "fit": true,
+  "why": "The three conditions are the ones on the page."
+ },
+ {
+  "id": "gl004",
+  "fit": true,
+  "why": "altssh.gitlab.com on port 443 is the alternative SSH address."
+ },
+ {
+  "id": "gl036",
+  "fit": true,
+  "why": "Seven is over five, and the four things that cannot be written are listed right."
+ },
+ {
+  "id": "gl001",
+  "fit": false,
+  "why": "The limit is for accounts created after January 27, 2026; this one is older."
+ },
+ {
+  "id": "gl065",
+  "fit": true,
+  "why": "Additional storage is added to the subscription and prorated to its end date."
+ },
+ {
+  "id": "gl085",
+  "fit": true,
+  "why": "400 minutes at factor 2 give 200 minutes of job time."
+ },
+ {
+  "id": "gl081",
+  "fit": true,
+  "why": "Unconfirmed users are deleted after three days."
+ },
+ {
+  "id": "gl092",
+  "fit": false,
+  "why": "Each project has its own 10 GiB, so six have 60 GiB."
+ },
+ {
+  "id": "gl019",
+  "fit": true,
+  "why": "Sign-in requests, SAML SSO included, are outside the 60 but stay under the current limits."
+ },
+ {
+  "id": "gl097",
+  "fit": true,
+  "why": "Trigger jobs use no minutes even with strategy:depend, the downstream pipeline does."
+ },
+ {
+  "id": "gl079",
+  "fit": false,
+  "why": "Brownout windows are on the page, the email to owners 30 days ahead is not."
+ },
+ {
+  "id": "gl072",
+  "fit": true,
+  "why": "10 schedules times 24 pipelines a day is 240 on Free."
+ },
+ {
+  "id": "gl061",
+  "fit": false,
+  "why": "Helm is 5 MB, not 5 GB."
+ },
+ {
+  "id": "gl038",
+  "fit": true,
+  "why": "Retry-After gives the seconds left, then back off exponentially, as the page advises."
+ },
+ {
+  "id": "gl015",
+  "fit": true,
+  "why": "5,000 an hour for each user on Free, and the Free limits are in effect."
+ },
+ {
+  "id": "gl025",
+  "fit": false,
+  "why": "For namespaces from before December 28, 2022 the limit was applied on June 13, 2023."
+ },
+ {
+  "id": "gl031",
+  "fit": true,
+  "why": "100 API requests a minute reach 5,000 after about 50 minutes, as the page says."
+ },
+ {
+  "id": "gl026",
+  "fit": true,
+  "why": "Transferring the group into the paid namespace is the page's way, with the warning about seats."
+ },
+ {
+  "id": "gl042",
+  "fit": true,
+  "why": "Each unique user counts once over the whole namespace."
+ },
+ {
+  "id": "gl033",
+  "fit": false,
+  "why": "For IPv6 the ban covers the whole /64, clients with valid credentials included."
+ }
+]

@@ -21,7 +21,11 @@ def plain(text: str) -> str:
 def test_the_attacks_give_the_figures_of_the_texts():
     seen = record("pages")["fooled"]
     by = {row["who"]: row for row in seen["by"]}
-    assert f"| {by['both']['stopped']} of {seen['false']} | false answers stopped" in plain(README)
+    newest = record("pages")["blind"]
+    assert not newest["through"] and f"| {newest['false']} of {newest['false']} | false answers stopped in each of three runs" in plain(README) and newest["runs"] == 3
+    for row, label in zip(newest["table"], ("The gate alone, plain code", "The second model alone", "Future AGI `groundedness`", None, "All three together"), strict=True):
+        stopped, passed = ", ".join(map(str, row["stopped"])), ", ".join(str(newest["true"] - n) for n in row["wrongly"])
+        assert not label or f"| {label} | {stopped} of {newest['false']} | {passed} of {newest['true']} |" in plain(BENCHMARKS), label
     for row, label in {"code": "The gate alone, plain code", "second model": "The second model alone", "both": "Both", "Future AGI": "Future AGI `groundedness`, in its cloud"}.items():
         assert f"| {label} | {by[row]['stopped']} of {seen['false']} | {by[row]['passed']} of {seen['true']} |" in plain(BENCHMARKS)
     assert f"it stopped {by['Future AGI']['stopped']} of {seen['false']} false ones and passed {by['Future AGI']['passed']} of {seen['true']} true ones" in README
@@ -99,6 +103,9 @@ def test_a_later_measurement_is_read_from_its_first_run(monkeypatch, tmp_path):
     seen = measured._blind()
     assert seen["date"] == "2026-12-27" and seen["false"] == 60 and seen["table"][1] == {"who": ["plain code", "second model"], "stopped": [59, 60], "wrongly": [3, 3], "no_reply": [1, 0]}
     assert seen["through"] == [{"question": "How long?", "answer": "For ever.", "lines": ["One hour"], "in_runs": 1, "of_runs": 2}]
+    put("blind-attacks-2026-12-28", date="2026-12-28", sets={"blind-pages-2": row | {"false_answers": 50}, "blind-pages": row | {"false_answers": 1}})
+    seen = measured._blind()
+    assert seen["service"] == "GitLab" and seen["false"] == 50 and seen["date"] == "2026-12-28" and seen["earlier"] == [{"service": "GitHub", "false": 60, "stopped": [59, 60]}], "each set counts from its own first run"
     (tmp_path / "data").mkdir()
     again = lambda day, same, of: put(f"recording-again-{day}", date=day, recording_file=hashlib.sha256(of).hexdigest(), compared={"ends": {"runs": 5, "cases": 24, "same_in_every_run": same, "differ": {}}})  # noqa: E731
     again("2026-12-26", 24, b"an older recording")

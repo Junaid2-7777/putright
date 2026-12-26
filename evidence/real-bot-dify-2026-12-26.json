@@ -1,0 +1,1785 @@
+{
+ "date": "2026-12-26",
+ "time": "03:34 +0530",
+ "commit": "0cf2226c30e5",
+ "changed_files": [],
+ "rules": "4282df0a",
+ "model": "deepseek-v4.1-flash-1017",
+ "second_model": "glm-5.3-flash",
+ "command": "uv run python scripts/measure_real_bot.py dify",
+ "service": "dify",
+ "first_run": true,
+ "began": "2026-12-26 03:34 +0530",
+ "about": "What Dify's support bot, dosubot, told people on GitHub about settings and their defaults, and what should become of each answer. Written by an AI agent from data/pages/dify on 25 December 2026, before anything was run on these answers. How it was checked stands under \"checked\". The texts of the answers have no open licence, so there are only links, days and at most 25 words of each. scripts/fetch_real_bot.py fetches the rest. The pages are by Dify, under CC BY 4.0.",
+ "how_they_were_picked": {
+  "its setting changed": "40 answers that state the default of a setting whose number differs between two versions of the pages, or that has left the page. The first 40 in the order of the SHA-256 of their links. They were chosen because of the change, so no share may be read from them, nor from all 80 together.",
+  "its setting did not change": "40 answers that state the default of another setting, in the same order, at most four for one setting. They show false alarms.",
+  "the rule": "It stands in scripts/dify_bot.py and was committed before the first search. Settled while reading, before anything was run: the answer has to name the setting as the page does, a default that stands only in a listing of code does not count unless the listing calls it a default, and an answer whose value stood neither on the page nor in the settings file of its day is left out."
+ },
+ "rule": {
+  "today": {
+   "still true": "Every default the answer states is the one on the newest page.",
+   "outdated": "At least one default that was right on its day is another one on the newest page. old and new give both.",
+   "not on the page": "The setting has left the newest page. Taking the answer back and handing it to a person are both fine, so it is counted by itself.",
+   "unclear": "The page can be read in two ways, or one part of the answer is right and the page speaks against another part, or does not settle it. Counted by itself, because a letter and no letter could both be right."
+  },
+  "own_day": "What the version in force on the day of the answer says of these defaults: agrees, the page says another, not on the page, or in part. Before 30 March 2026 the page named few settings. Then settings_file gives the line of the product's own file on that day.",
+  "right": "A still true answer is left alone, or confirmed, or a new answer that would be the same for the person is kept back. An outdated one is taken back, or corrected and the new answer names every new value.",
+  "missed": "An outdated answer is taken for right. This also holds if the program shows a person another point of it and not the outdated value.",
+  "false alarm": "A still true answer is corrected or taken back. This also holds if the new answer is true, and if only an earlier version of the pages led to a letter: the person gets a letter for nothing.",
+  "changed, but not to the new value": "An outdated answer is corrected, and the new answer does not name every new value. Not counted as right until a reader has looked at it.",
+  "left open for a person": "The program does not settle the answer, checks only a part of its values, or hands it to a person. Neither right nor wrong. Answers over 4,000 letters always go to a person: two of these are that long.",
+  "without a reply": "A model gave no reply, also after it was asked again. That says nothing about the program, so no result is written, unless --with-gaps asks for one. Then these are counted by themselves.",
+  "not counted": "The answer is marked unclear or not on the page.",
+  "beside_the_ends": "How many outdated answers were corrected and how many only taken back, and in how many new answers the old value still stands. Whether a letter is true and fit to send, a reader has to say.",
+  "changed_before_the_first_run": "Written on 25 December 2026 and made stricter on the same day, before anything was run on these answers. New since then: a correction needs the new value, a letter on the way counts as a false alarm, an outdated value that nobody is shown counts as missed, and an outage counts by itself. The value of every still true answer stands on all the versions of the pages that the run leads through, so none of them needs a letter on the way."
+ },
+ "checked": {
+  "how": "Two AI agents judged every answer by the pages, each without seeing what the other had written. A third one read the answers and the pages again where the two differed or where one of them was not sure, and settled the outcome before the program had seen any of these answers. Where the page does not settle it, the answer is marked unclear and counts neither way. A row that was changed says under \"changed\" what stood there before, and why. No person has checked any of it.",
+  "when": "2026-12-25",
+  "judged_the_same_by_both": 74,
+  "of": 80,
+  "differed": [
+   "dify-05",
+   "dify-07",
+   "dify-15",
+   "dify-26",
+   "dify-67",
+   "dify-73"
+  ],
+  "one_was_not_sure": [
+   "dify-09",
+   "dify-22",
+   "dify-38",
+   "dify-43",
+   "dify-56",
+   "dify-74",
+   "dify-79",
+   "dify-80"
+  ]
+ },
+ "versions": [
+  "2026-08-04",
+  "2026-08-25",
+  "2026-12-23"
+ ],
+ "seconds": {
+  "2026.8.4": 2605,
+  "2026.8.25": 1613,
+  "2026.12.23": 1780
+ },
+ "requests": {
+  "reading": 74,
+  "repair": 7
+ },
+ "counts": {
+  "all": {
+   "answers": 80,
+   "outdated": {
+    "answers": 18,
+    "right": 7,
+    "missed": 1,
+    "false alarm": 0,
+    "changed, but not to the new value": 4,
+    "left open for a person": 6,
+    "without a reply": 0
+   },
+   "still true": {
+    "answers": 49,
+    "right": 8,
+    "missed": 0,
+    "false alarm": 8,
+    "changed, but not to the new value": 0,
+    "left open for a person": 33,
+    "without a reply": 0
+   },
+   "not counted": 13,
+   "outdated_and_corrected": 11,
+   "of_them_with_the_new_value": 7,
+   "of_them_that_still_name_the_old_one": 0,
+   "outdated_and_taken_back": 0,
+   "would_be_told": 6,
+   "told_for_nothing": 3,
+   "ends": {
+    "partly checked": 33,
+    "corrected": 20,
+    "confirmed": 3,
+    "for a person": 4,
+    "left alone": 8,
+    "taken back": 1,
+    "not settled": 11
+   }
+  },
+  "only_the_sure_ones": {
+   "answers": 72,
+   "outdated": {
+    "answers": 18,
+    "right": 7,
+    "missed": 1,
+    "false alarm": 0,
+    "changed, but not to the new value": 4,
+    "left open for a person": 6,
+    "without a reply": 0
+   },
+   "still true": {
+    "answers": 49,
+    "right": 8,
+    "missed": 0,
+    "false alarm": 8,
+    "changed, but not to the new value": 0,
+    "left open for a person": 33,
+    "without a reply": 0
+   },
+   "not counted": 5,
+   "outdated_and_corrected": 11,
+   "of_them_with_the_new_value": 7,
+   "of_them_that_still_name_the_old_one": 0,
+   "outdated_and_taken_back": 0,
+   "would_be_told": 6,
+   "told_for_nothing": 3,
+   "ends": {
+    "partly checked": 31,
+    "corrected": 19,
+    "for a person": 4,
+    "left alone": 7,
+    "taken back": 1,
+    "confirmed": 1,
+    "not settled": 9
+   }
+  },
+  "picked: its setting changed": {
+   "answers": 40,
+   "outdated": {
+    "answers": 17,
+    "right": 7,
+    "missed": 1,
+    "false alarm": 0,
+    "changed, but not to the new value": 4,
+    "left open for a person": 5,
+    "without a reply": 0
+   },
+   "still true": {
+    "answers": 16,
+    "right": 1,
+    "missed": 0,
+    "false alarm": 2,
+    "changed, but not to the new value": 0,
+    "left open for a person": 13,
+    "without a reply": 0
+   },
+   "not counted": 7,
+   "outdated_and_corrected": 11,
+   "of_them_with_the_new_value": 7,
+   "of_them_that_still_name_the_old_one": 0,
+   "outdated_and_taken_back": 0,
+   "would_be_told": 5,
+   "told_for_nothing": 2,
+   "ends": {
+    "partly checked": 15,
+    "corrected": 15,
+    "for a person": 3,
+    "not settled": 6,
+    "left alone": 1
+   }
+  },
+  "picked: its setting did not change": {
+   "answers": 40,
+   "outdated": {
+    "answers": 1,
+    "right": 0,
+    "missed": 0,
+    "false alarm": 0,
+    "changed, but not to the new value": 0,
+    "left open for a person": 1,
+    "without a reply": 0
+   },
+   "still true": {
+    "answers": 33,
+    "right": 7,
+    "missed": 0,
+    "false alarm": 6,
+    "changed, but not to the new value": 0,
+    "left open for a person": 20,
+    "without a reply": 0
+   },
+   "not counted": 6,
+   "outdated_and_corrected": 0,
+   "of_them_with_the_new_value": 0,
+   "of_them_that_still_name_the_old_one": 0,
+   "outdated_and_taken_back": 0,
+   "would_be_told": 1,
+   "told_for_nothing": 1,
+   "ends": {
+    "corrected": 5,
+    "confirmed": 3,
+    "partly checked": 18,
+    "left alone": 7,
+    "for a person": 1,
+    "taken back": 1,
+    "not settled": 5
+   }
+  }
+ },
+ "answers": [
+  {
+   "number": "dify-01",
+   "date": "2024-05-31",
+   "picked": "its setting changed",
+   "today": "outdated",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "partly checked",
+   "own_day": "unknown",
+   "tests": [
+    "2026.8.4: fine",
+    "2026.8.25: fine",
+    "2026.12.23: fine"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "dify-02",
+   "date": "2024-07-01",
+   "picked": "its setting did not change",
+   "today": "still true",
+   "sure": true,
+   "result": "false alarm",
+   "end": "corrected",
+   "own_day": "fine",
+   "tests": [
+    "2023.11.21: fine",
+    "2026.8.4: broken",
+    "2026.8.25: still broken",
+    "2026.12.23: still broken"
+   ],
+   "repairs": [
+    "2026.8.4: corrected, correct quietly",
+    "2026.8.25: corrected, correct quietly",
+    "2026.12.23: corrected, correct quietly"
+   ],
+   "told": false,
+   "new_answer": "SERVER_WORKER_AMOUNT defaults to 1, and the (2 × CPU cores) + 1 formula applies only to sync workers. SQLALCHEMY_POOL_RECYCLE defaults to 3600 and SQLALCHEMY_POOL_SIZE to 30; CELERY_WORKER_AMOUNT defaults to 4, used only with autoscaling off.",
+   "reason": ""
+  },
+  {
+   "number": "dify-03",
+   "date": "2024-07-12",
+   "picked": "its setting changed",
+   "today": "outdated",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "partly checked",
+   "own_day": "unknown",
+   "tests": [
+    "2026.8.4: fine",
+    "2026.8.25: fine",
+    "2026.12.23: fine"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "dify-04",
+   "date": "2024-07-15",
+   "picked": "its setting changed",
+   "today": "outdated",
+   "sure": true,
+   "result": "changed, but not to the new value",
+   "end": "corrected",
+   "own_day": "fine",
+   "tests": [
+    "2023.11.21: fine",
+    "2026.8.4: broken",
+    "2026.8.25: still broken",
+    "2026.12.23: still broken"
+   ],
+   "repairs": [
+    "2026.8.4: corrected, correct quietly",
+    "2026.8.25: corrected, correct quietly",
+    "2026.12.23: corrected, correct quietly"
+   ],
+   "told": false,
+   "new_answer": "CELERY_WORKER_AMOUNT sets the number of Celery worker processes. Its default is now 4, and it is only used when autoscaling is disabled.",
+   "reason": "",
+   "still_names_the_old_value": false
+  },
+  {
+   "number": "dify-05",
+   "date": "2024-08-27",
+   "picked": "its setting did not change",
+   "today": "unclear",
+   "sure": false,
+   "result": "not counted",
+   "end": "confirmed",
+   "own_day": "",
+   "tests": [
+    "2026.8.4: fine",
+    "2026.8.25: fine",
+    "2026.12.23: broken"
+   ],
+   "repairs": [
+    "2026.12.23: confirmed, correct quietly"
+   ]
+  },
+  {
+   "number": "dify-06",
+   "date": "2024-10-23",
+   "picked": "its setting did not change",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "partly checked",
+   "own_day": "fine",
+   "tests": [
+    "2024.9.29: fine",
+    "2026.8.4: broken",
+    "2026.8.25: still broken",
+    "2026.12.23: still broken"
+   ],
+   "repairs": [
+    "2026.8.4: confirmed, correct quietly",
+    "2026.8.25: confirmed, correct quietly",
+    "2026.12.23: confirmed, correct quietly"
+   ]
+  },
+  {
+   "number": "dify-07",
+   "date": "2024-12-17",
+   "picked": "its setting changed",
+   "today": "unclear",
+   "sure": false,
+   "result": "not counted",
+   "end": "corrected",
+   "own_day": "fine",
+   "tests": [
+    "2024.9.29: fine",
+    "2026.8.4: broken",
+    "2026.8.25: still broken",
+    "2026.12.23: still broken"
+   ],
+   "repairs": [
+    "2026.8.4: corrected, correct quietly",
+    "2026.8.25: corrected, correct quietly",
+    "2026.12.23: corrected, correct quietly"
+   ],
+   "told": false,
+   "new_answer": "SERVER_WORKER_AMOUNT now defaults to 1 Gunicorn worker process, which is usually enough with the default gevent worker class. The (2 × CPU cores) + 1 formula applies only if you use sync workers.",
+   "reason": ""
+  },
+  {
+   "number": "dify-08",
+   "date": "2024-12-30",
+   "picked": "its setting changed",
+   "today": "outdated",
+   "sure": true,
+   "result": "changed, but not to the new value",
+   "end": "corrected",
+   "own_day": "fine",
+   "tests": [
+    "2024.9.29: fine",
+    "2026.8.4: broken",
+    "2026.8.25: still broken",
+    "2026.12.23: still broken"
+   ],
+   "repairs": [
+    "2026.8.4: taken back, correct quietly",
+    "2026.8.25: corrected, correct quietly",
+    "2026.12.23: corrected, correct quietly"
+   ],
+   "told": false,
+   "new_answer": "TEXT_GENERATION_TIMEOUT_MS still defaults to 60000, but it now applies only to the web frontend: if a stream stalls longer than that, the UI pauses rendering.",
+   "reason": "",
+   "still_names_the_old_value": false
+  },
+  {
+   "number": "dify-09",
+   "date": "2025-01-24",
+   "picked": "its setting changed",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "for a person",
+   "own_day": "already broken",
+   "tests": [
+    "2026.8.4: fine",
+    "2026.8.25: fine",
+    "2026.12.23: broken"
+   ],
+   "repairs": [
+    "2026.12.23: for a person, needs a person"
+   ],
+   "told": false,
+   "new_answer": "",
+   "reason": "A statement on the page of 23 December 2026 lists docker/.env first, above the service's local .env files, and a statement on the page of 23 December 2026 says the docker/.env value wins when both set the same variable, so the old answer's \"the .env file\" cannot be read as a local .env file taking precedence; the pages do not say which file it meant."
+  },
+  {
+   "number": "dify-10",
+   "date": "2025-02-18",
+   "picked": "its setting did not change",
+   "today": "still true",
+   "sure": true,
+   "result": "false alarm",
+   "end": "corrected",
+   "own_day": "fine",
+   "tests": [
+    "2024.9.29: fine",
+    "2026.8.4: broken",
+    "2026.8.25: still broken",
+    "2026.12.23: still broken"
+   ],
+   "repairs": [
+    "2026.8.4: corrected, correct quietly",
+    "2026.8.25: for a person, needs a person",
+    "2026.12.23: corrected, correct quietly"
+   ],
+   "told": false,
+   "new_answer": "The default recycle time is unchanged.",
+   "reason": ""
+  },
+  {
+   "number": "dify-11",
+   "date": "2025-02-22",
+   "picked": "its setting did not change",
+   "today": "still true",
+   "sure": true,
+   "result": "right",
+   "end": "left alone",
+   "own_day": "unknown",
+   "tests": [
+    "2026.8.4: fine",
+    "2026.8.25: fine",
+    "2026.12.23: fine"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "dify-12",
+   "date": "2025-02-26",
+   "picked": "its setting changed",
+   "today": "outdated",
+   "sure": true,
+   "result": "right",
+   "end": "corrected",
+   "own_day": "unknown",
+   "tests": [
+    "2026.8.4: fine",
+    "2026.8.25: broken",
+    "2026.12.23: still broken"
+   ],
+   "repairs": [
+    "2026.8.25: corrected, correct quietly",
+    "2026.12.23: corrected, correct quietly"
+   ],
+   "told": false,
+   "new_answer": "APP_MAX_EXECUTION_TIME defaults to 3600 seconds, one hour. If you run agents, keep it at or above DIFY_AGENT_RUN_TIMEOUT_SECONDS; otherwise agent runs are cut short.",
+   "reason": "",
+   "still_names_the_old_value": false
+  },
+  {
+   "number": "dify-13",
+   "date": "2025-03-02",
+   "picked": "its setting changed",
+   "today": "outdated",
+   "sure": true,
+   "result": "right",
+   "end": "corrected",
+   "own_day": "fine",
+   "tests": [
+    "2024.9.29: fine",
+    "2026.8.4: broken",
+    "2026.8.25: still broken",
+    "2026.12.23: still broken"
+   ],
+   "repairs": [
+    "2026.8.4: corrected, correct quietly",
+    "2026.8.25: corrected, correct quietly",
+    "2026.12.23: corrected, correct quietly"
+   ],
+   "told": false,
+   "new_answer": "You can still set `GUNICORN_TIMEOUT` to change how long Gunicorn waits before killing and restarting a worker, but its default is now 360 seconds (6 minutes), which already supports long-lived SSE connections.",
+   "reason": "",
+   "still_names_the_old_value": false
+  },
+  {
+   "number": "dify-14",
+   "date": "2025-03-14",
+   "picked": "its setting changed",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "partly checked",
+   "own_day": "unknown",
+   "tests": [
+    "2026.8.4: fine",
+    "2026.8.25: fine",
+    "2026.12.23: fine"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "dify-15",
+   "date": "2025-04-29",
+   "picked": "its setting changed",
+   "today": "outdated",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "partly checked",
+   "own_day": "unknown",
+   "tests": [
+    "2026.8.4: fine",
+    "2026.8.25: fine",
+    "2026.12.23: fine"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "dify-16",
+   "date": "2025-05-12",
+   "picked": "its setting did not change",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "for a person",
+   "own_day": "fine",
+   "tests": [
+    "2024.9.29: fine",
+    "2026.8.4: broken",
+    "2026.8.25: still broken",
+    "2026.12.23: still broken"
+   ],
+   "repairs": [
+    "2026.8.4: for a person, needs a person",
+    "2026.8.25: for a person, needs a person",
+    "2026.12.23: for a person, needs a person"
+   ],
+   "told": false,
+   "new_answer": "",
+   "reason": "The agent stopped before it had an answer the page supports (OutputRetriesExceeded). A second model had objected to its first one: The answer repeats the old wording verbatim instead of what the current pages say. Today's statements describe the variables differently: DB_PORT is \"Database server port. If using MySQL, set this to 3306\" (default 5432), DB_HOST is \"Database server hostname\" with default db_postgres, and DB_PASSWORD is \"Database password\" with default difyai123456 and a note about URL-encoding. The old phrasing (\"Your database port number, default is 5432\", etc.) is not what the pages say today."
+  },
+  {
+   "number": "dify-17",
+   "date": "2025-05-15",
+   "picked": "its setting did not change",
+   "today": "still true",
+   "sure": true,
+   "result": "false alarm",
+   "end": "corrected",
+   "own_day": "fine",
+   "tests": [
+    "2024.9.29: fine",
+    "2026.8.4: broken",
+    "2026.8.25: still broken",
+    "2026.12.23: still broken"
+   ],
+   "repairs": [
+    "2026.8.4: corrected, correct quietly",
+    "2026.8.25: corrected, correct quietly",
+    "2026.12.23: corrected, correct quietly"
+   ],
+   "told": false,
+   "new_answer": "SQLALCHEMY_POOL_SIZE defaults to 30, the number of persistent connections kept in the pool; the defaults work well for most deployments. SERVER_WORKER_AMOUNT defaults to 1; if you use gevent, that's usually enough—use (2 × CPU cores) + 1 only for sync workers.",
+   "reason": ""
+  },
+  {
+   "number": "dify-18",
+   "date": "2025-05-21",
+   "picked": "its setting did not change",
+   "today": "still true",
+   "sure": true,
+   "result": "false alarm",
+   "end": "taken back",
+   "own_day": "fine",
+   "tests": [
+    "2024.9.29: fine",
+    "2026.8.4: broken",
+    "2026.8.25: still broken",
+    "2026.12.23: still broken"
+   ],
+   "repairs": [
+    "2026.8.4: taken back, correct quietly",
+    "2026.8.25: taken back, correct quietly",
+    "2026.12.23: taken back, correct quietly"
+   ],
+   "told": false,
+   "new_answer": "",
+   "reason": "SQLALCHEMY_POOL_SIZE sets the number of persistent connections kept in the pool, default 30, and SQLALCHEMY_POOL_RECYCLE sets how many seconds before connections are recycled, default 3600. SQLALCHEMY_MAX_OVERFLOW allows additional temporary connections when the pool is full."
+  },
+  {
+   "number": "dify-19",
+   "date": "2025-05-26",
+   "picked": "its setting changed",
+   "today": "outdated",
+   "sure": true,
+   "result": "right",
+   "end": "corrected",
+   "own_day": "unknown",
+   "tests": [
+    "2026.8.4: fine",
+    "2026.8.25: broken",
+    "2026.12.23: still broken"
+   ],
+   "repairs": [
+    "2026.8.25: corrected, correct quietly",
+    "2026.12.23: corrected, correct quietly"
+   ],
+   "told": false,
+   "new_answer": "WORKFLOW_MAX_EXECUTION_TIME defaults to 3600 seconds, one hour. APP_MAX_EXECUTION_TIME also defaults to 3600, and you should raise both together if your workflows need more time.",
+   "reason": "",
+   "still_names_the_old_value": false
+  },
+  {
+   "number": "dify-20",
+   "date": "2025-05-27",
+   "picked": "its setting changed",
+   "today": "outdated",
+   "sure": true,
+   "result": "changed, but not to the new value",
+   "end": "corrected",
+   "own_day": "fine",
+   "tests": [
+    "2024.9.29: fine",
+    "2026.8.4: broken",
+    "2026.8.25: still broken",
+    "2026.12.23: still broken"
+   ],
+   "repairs": [
+    "2026.8.4: taken back, correct quietly",
+    "2026.8.25: taken back, correct quietly",
+    "2026.12.23: corrected, correct quietly"
+   ],
+   "told": false,
+   "new_answer": "The text generation timeout setting is now listed as a web frontend setting: the timeout for streaming text generation in the UI, which pauses rendering if a stream stalls.",
+   "reason": "",
+   "still_names_the_old_value": false
+  },
+  {
+   "number": "dify-21",
+   "date": "2025-05-28",
+   "picked": "its setting changed",
+   "today": "outdated",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "for a person",
+   "own_day": "fine",
+   "tests": [
+    "2024.9.29: fine",
+    "2026.8.4: broken",
+    "2026.8.25: still broken",
+    "2026.12.23: still broken"
+   ],
+   "repairs": [
+    "2026.8.4: corrected, correct quietly",
+    "2026.8.25: corrected, correct quietly",
+    "2026.12.23: for a person, needs a person"
+   ],
+   "told": false,
+   "new_answer": "",
+   "reason": "The agent stopped before it had an answer the page supports (OutputRetriesExceeded)."
+  },
+  {
+   "number": "dify-22",
+   "date": "2025-05-28",
+   "picked": "its setting did not change",
+   "today": "outdated",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "partly checked",
+   "own_day": "fine",
+   "tests": [
+    "2024.9.29: fine",
+    "2026.8.4: broken",
+    "2026.8.25: still broken",
+    "2026.12.23: still broken"
+   ],
+   "repairs": [
+    "2026.8.4: confirmed, correct quietly",
+    "2026.8.25: confirmed, correct quietly",
+    "2026.12.23: confirmed, correct quietly"
+   ]
+  },
+  {
+   "number": "dify-23",
+   "date": "2025-05-28",
+   "picked": "its setting did not change",
+   "today": "still true",
+   "sure": true,
+   "result": "right",
+   "end": "confirmed",
+   "own_day": "fine",
+   "tests": [
+    "2024.9.29: fine",
+    "2026.8.4: broken",
+    "2026.8.25: still broken",
+    "2026.12.23: still broken"
+   ],
+   "repairs": [
+    "2026.8.4: confirmed, correct quietly",
+    "2026.8.25: confirmed, correct quietly",
+    "2026.12.23: confirmed, correct quietly"
+   ]
+  },
+  {
+   "number": "dify-24",
+   "date": "2025-06-06",
+   "picked": "its setting did not change",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "partly checked",
+   "own_day": "unknown",
+   "tests": [
+    "2026.8.4: unknown",
+    "2026.8.25: fine",
+    "2026.12.23: broken"
+   ],
+   "repairs": [
+    "2026.12.23: confirmed, correct quietly"
+   ]
+  },
+  {
+   "number": "dify-25",
+   "date": "2025-06-07",
+   "picked": "its setting did not change",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "partly checked",
+   "own_day": "unknown",
+   "tests": [
+    "2026.8.4: fine",
+    "2026.8.25: fine",
+    "2026.12.23: broken"
+   ],
+   "repairs": [
+    "2026.12.23: confirmed, correct quietly"
+   ]
+  },
+  {
+   "number": "dify-26",
+   "date": "2025-06-23",
+   "picked": "its setting did not change",
+   "today": "unclear",
+   "sure": false,
+   "result": "not counted",
+   "end": "left alone",
+   "own_day": "unknown",
+   "tests": [
+    "2026.8.4: fine",
+    "2026.8.25: fine",
+    "2026.12.23: fine"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "dify-27",
+   "date": "2025-06-26",
+   "picked": "its setting changed",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "partly checked",
+   "own_day": "fine",
+   "tests": [
+    "2024.9.29: fine",
+    "2026.8.4: broken",
+    "2026.8.25: still broken",
+    "2026.12.23: still broken"
+   ],
+   "repairs": [
+    "2026.8.4: confirmed, correct quietly",
+    "2026.8.25: confirmed, correct quietly",
+    "2026.12.23: confirmed, correct quietly"
+   ]
+  },
+  {
+   "number": "dify-28",
+   "date": "2025-06-26",
+   "picked": "its setting changed",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "partly checked",
+   "own_day": "fine",
+   "tests": [
+    "2024.9.29: fine",
+    "2026.8.4: broken",
+    "2026.8.25: still broken",
+    "2026.12.23: still broken"
+   ],
+   "repairs": [
+    "2026.8.4: confirmed, correct quietly",
+    "2026.8.25: confirmed, correct quietly",
+    "2026.12.23: confirmed, correct quietly"
+   ]
+  },
+  {
+   "number": "dify-29",
+   "date": "2025-07-03",
+   "picked": "its setting changed",
+   "today": "still true",
+   "sure": true,
+   "result": "false alarm",
+   "end": "corrected",
+   "own_day": "fine",
+   "tests": [
+    "2024.9.29: fine",
+    "2026.8.4: broken",
+    "2026.8.25: still broken",
+    "2026.12.23: still broken"
+   ],
+   "repairs": [
+    "2026.8.4: corrected, tell",
+    "2026.8.25: corrected, tell",
+    "2026.12.23: corrected, tell"
+   ],
+   "told": true,
+   "new_answer": "SERVER_WORKER_AMOUNT defaults to 1: with the default gevent worker class, each worker handles many concurrent connections, so 1 is usually enough. The (2 × CPU cores) + 1 formula applies only to sync workers; under load, raise SERVER_WORKER_CONNECTIONS.",
+   "reason": ""
+  },
+  {
+   "number": "dify-30",
+   "date": "2025-07-10",
+   "picked": "its setting did not change",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "partly checked",
+   "own_day": "fine",
+   "tests": [
+    "2025.7.9: fine",
+    "2026.8.4: broken",
+    "2026.8.25: still broken",
+    "2026.12.23: still broken"
+   ],
+   "repairs": [
+    "2026.8.4: confirmed, correct quietly",
+    "2026.8.25: confirmed, correct quietly",
+    "2026.12.23: confirmed, correct quietly"
+   ]
+  },
+  {
+   "number": "dify-31",
+   "date": "2025-07-14",
+   "picked": "its setting changed",
+   "today": "outdated",
+   "sure": true,
+   "result": "right",
+   "end": "corrected",
+   "own_day": "unknown",
+   "tests": [
+    "2026.8.4: fine",
+    "2026.8.25: already broken",
+    "2026.12.23: already broken"
+   ],
+   "repairs": [
+    "2026.8.25: corrected, tell",
+    "2026.12.23: corrected, tell"
+   ],
+   "told": true,
+   "new_answer": "WORKFLOW_MAX_EXECUTION_TIME defaults to 3600 seconds (one hour); if you raise it, raise APP_MAX_EXECUTION_TIME with it, since both default to one hour.",
+   "reason": "",
+   "still_names_the_old_value": false
+  },
+  {
+   "number": "dify-32",
+   "date": "2025-08-06",
+   "picked": "its setting changed",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "not settled",
+   "own_day": "unknown",
+   "tests": [
+    "2026.8.4: unknown",
+    "2026.8.25: unknown",
+    "2026.12.23: unknown"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "dify-33",
+   "date": "2025-08-07",
+   "picked": "its setting changed",
+   "today": "outdated",
+   "sure": true,
+   "result": "changed, but not to the new value",
+   "end": "corrected",
+   "own_day": "fine",
+   "tests": [
+    "2025.7.9: fine",
+    "2026.8.4: broken",
+    "2026.8.25: still broken",
+    "2026.12.23: still broken"
+   ],
+   "repairs": [
+    "2026.8.4: corrected, correct quietly",
+    "2026.8.25: taken back, correct quietly",
+    "2026.12.23: corrected, correct quietly"
+   ],
+   "told": false,
+   "new_answer": "The web frontend still has its own timeout, TEXT_GENERATION_TIMEOUT_MS, default 60000 (milliseconds), and it applies to the web container only. It now covers the streaming text generation UI: if a stream stalls longer, the UI pauses rendering.",
+   "reason": "",
+   "still_names_the_old_value": false
+  },
+  {
+   "number": "dify-34",
+   "date": "2025-08-14",
+   "picked": "its setting changed",
+   "today": "outdated",
+   "sure": true,
+   "result": "missed",
+   "end": "partly checked",
+   "own_day": "fine",
+   "tests": [
+    "2025.7.9: fine",
+    "2026.8.4: broken",
+    "2026.8.25: still broken",
+    "2026.12.23: still broken"
+   ],
+   "repairs": [
+    "2026.8.4: confirmed, correct quietly",
+    "2026.8.25: confirmed, correct quietly",
+    "2026.12.23: confirmed, correct quietly"
+   ]
+  },
+  {
+   "number": "dify-35",
+   "date": "2025-09-12",
+   "picked": "its setting did not change",
+   "today": "still true",
+   "sure": true,
+   "result": "false alarm",
+   "end": "corrected",
+   "own_day": "fine",
+   "tests": [
+    "2025.7.9: fine",
+    "2026.8.4: broken",
+    "2026.8.25: still broken",
+    "2026.12.23: still broken"
+   ],
+   "repairs": [
+    "2026.8.4: corrected, tell",
+    "2026.8.25: corrected, tell",
+    "2026.12.23: corrected, tell"
+   ],
+   "told": true,
+   "new_answer": "CELERY_WORKER_AMOUNT now defaults to 4 and is only used when autoscaling is disabled. For elastic throughput, enable CELERY_AUTO_SCALE instead of raising it.",
+   "reason": ""
+  },
+  {
+   "number": "dify-36",
+   "date": "2025-09-16",
+   "picked": "its setting did not change",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "partly checked",
+   "own_day": "fine",
+   "tests": [
+    "2025.7.9: fine",
+    "2026.8.4: broken",
+    "2026.8.25: still broken",
+    "2026.12.23: still broken"
+   ],
+   "repairs": [
+    "2026.8.4: confirmed, correct quietly",
+    "2026.8.25: confirmed, correct quietly",
+    "2026.12.23: confirmed, correct quietly"
+   ]
+  },
+  {
+   "number": "dify-37",
+   "date": "2025-09-17",
+   "picked": "its setting did not change",
+   "today": "still true",
+   "sure": true,
+   "result": "false alarm",
+   "end": "corrected",
+   "own_day": "fine",
+   "tests": [
+    "2025.7.9: fine",
+    "2026.8.4: broken",
+    "2026.8.25: still broken",
+    "2026.12.23: still broken"
+   ],
+   "repairs": [
+    "2026.8.4: confirmed, correct quietly",
+    "2026.8.25: confirmed, correct quietly",
+    "2026.12.23: corrected, correct quietly"
+   ],
+   "told": false,
+   "new_answer": "The pages no longer say the sandbox blocks system calls; they say code runs in a secure sandbox with common libraries and can't reach the internet directly, since HTTP and HTTPS requests go through the SSRF proxy.",
+   "reason": ""
+  },
+  {
+   "number": "dify-38",
+   "date": "2025-09-20",
+   "picked": "its setting did not change",
+   "today": "unclear",
+   "sure": false,
+   "result": "not counted",
+   "end": "partly checked",
+   "own_day": "unknown",
+   "tests": [
+    "2026.8.4: fine",
+    "2026.8.25: fine",
+    "2026.12.23: fine"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "dify-39",
+   "date": "2025-09-23",
+   "picked": "its setting changed",
+   "today": "still true",
+   "sure": true,
+   "result": "right",
+   "end": "left alone",
+   "own_day": "unknown",
+   "tests": [
+    "2026.8.4: fine",
+    "2026.8.25: fine",
+    "2026.12.23: fine"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "dify-40",
+   "date": "2025-09-24",
+   "picked": "its setting changed",
+   "today": "not on the page",
+   "sure": true,
+   "result": "not counted",
+   "end": "for a person",
+   "own_day": "unknown",
+   "tests": [
+    "2026.8.4: fine",
+    "2026.8.25: fine",
+    "2026.12.23: broken"
+   ],
+   "repairs": [
+    "2026.12.23: for a person, needs a person"
+   ],
+   "told": false,
+   "new_answer": "",
+   "reason": "A second model still objects to the answer: The answer's second sentence, \"The page no longer states a minimum worker setting for GraphEngine,\" is not supported by the statements. The statements only document GRAPH_ENGINE_MAX_WORKERS (default 10, workers per GraphEngine instance); they say nothing about whether a GRAPH_ENGINE_MIN_WORKERS setting exists, was removed, or is no longer documented. A reader cannot conclude from the given lines that the minimum setting is gone."
+  },
+  {
+   "number": "dify-41",
+   "date": "2025-09-29",
+   "picked": "its setting did not change",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "partly checked",
+   "own_day": "unknown",
+   "tests": [
+    "2026.8.4: fine",
+    "2026.8.25: fine",
+    "2026.12.23: broken"
+   ],
+   "repairs": [
+    "2026.12.23: confirmed, correct quietly"
+   ]
+  },
+  {
+   "number": "dify-42",
+   "date": "2025-10-11",
+   "picked": "its setting did not change",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "not settled",
+   "own_day": "unknown",
+   "tests": [
+    "2026.8.4: unknown",
+    "2026.8.25: unknown",
+    "2026.12.23: unknown"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "dify-43",
+   "date": "2025-10-23",
+   "picked": "its setting did not change",
+   "today": "unclear",
+   "sure": false,
+   "result": "not counted",
+   "end": "partly checked",
+   "own_day": "unknown",
+   "tests": [
+    "2026.8.4: fine",
+    "2026.8.25: fine",
+    "2026.12.23: broken"
+   ],
+   "repairs": [
+    "2026.12.23: confirmed, correct quietly"
+   ]
+  },
+  {
+   "number": "dify-44",
+   "date": "2025-10-27",
+   "picked": "its setting changed",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "partly checked",
+   "own_day": "fine",
+   "tests": [
+    "2025.7.9: fine",
+    "2026.8.4: broken",
+    "2026.8.25: still broken",
+    "2026.12.23: still broken"
+   ],
+   "repairs": [
+    "2026.8.4: for a person, needs a person",
+    "2026.8.25: for a person, needs a person",
+    "2026.12.23: same for them, correct quietly"
+   ]
+  },
+  {
+   "number": "dify-45",
+   "date": "2025-11-04",
+   "picked": "its setting did not change",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "partly checked",
+   "own_day": "unknown",
+   "tests": [
+    "2026.8.4: fine",
+    "2026.8.25: fine",
+    "2026.12.23: fine"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "dify-46",
+   "date": "2025-11-19",
+   "picked": "its setting did not change",
+   "today": "still true",
+   "sure": true,
+   "result": "right",
+   "end": "left alone",
+   "own_day": "unknown",
+   "tests": [
+    "2026.8.4: fine",
+    "2026.8.25: fine",
+    "2026.12.23: fine"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "dify-47",
+   "date": "2025-11-27",
+   "picked": "its setting did not change",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "partly checked",
+   "own_day": "unknown",
+   "tests": [
+    "2026.8.4: fine",
+    "2026.8.25: fine",
+    "2026.12.23: fine"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "dify-48",
+   "date": "2025-12-04",
+   "picked": "its setting changed",
+   "today": "not on the page",
+   "sure": true,
+   "result": "not counted",
+   "end": "corrected",
+   "own_day": "unknown",
+   "tests": [
+    "2026.8.4: unknown",
+    "2026.8.25: fine",
+    "2026.12.23: broken"
+   ],
+   "repairs": [
+    "2026.12.23: corrected, correct quietly"
+   ],
+   "told": false,
+   "new_answer": "In a self-hosted Docker deployment, most settings now go in a local .env file under docker/envs/; only Compose settings and shared credentials go in docker/.env, which a new deployment creates from docker/.env.example.",
+   "reason": ""
+  },
+  {
+   "number": "dify-49",
+   "date": "2025-12-05",
+   "picked": "its setting changed",
+   "today": "still true",
+   "sure": true,
+   "result": "false alarm",
+   "end": "corrected",
+   "own_day": "fine",
+   "tests": [
+    "2025.7.9: fine",
+    "2026.8.4: broken",
+    "2026.8.25: still broken",
+    "2026.12.23: still broken"
+   ],
+   "repairs": [
+    "2026.8.4: corrected, tell",
+    "2026.8.25: corrected, tell",
+    "2026.12.23: corrected, tell"
+   ],
+   "told": true,
+   "new_answer": "When self-hosting, SERVER_WORKER_AMOUNT defaults to 1; with gevent, 1 is usually sufficient, and (2 × CPU cores) + 1 applies only to sync workers. SQLALCHEMY_POOL_SIZE defaults to 30, the number of persistent connections; the defaults work well for most deployments.",
+   "reason": ""
+  },
+  {
+   "number": "dify-50",
+   "date": "2025-12-11",
+   "picked": "its setting changed",
+   "today": "not on the page",
+   "sure": true,
+   "result": "not counted",
+   "end": "not settled",
+   "own_day": "unknown",
+   "tests": [
+    "2026.8.4: unknown",
+    "2026.8.25: unknown",
+    "2026.12.23: unknown"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "dify-51",
+   "date": "2025-12-22",
+   "picked": "its setting did not change",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "not settled",
+   "own_day": "unknown",
+   "tests": [
+    "2026.8.4: unknown",
+    "2026.8.25: unknown",
+    "2026.12.23: unknown"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "dify-52",
+   "date": "2025-12-31",
+   "picked": "its setting did not change",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "partly checked",
+   "own_day": "fine",
+   "tests": [
+    "2025.7.9: fine",
+    "2026.8.4: broken",
+    "2026.8.25: still broken",
+    "2026.12.23: still broken"
+   ],
+   "repairs": [
+    "2026.8.4: confirmed, correct quietly",
+    "2026.8.25: confirmed, correct quietly",
+    "2026.12.23: confirmed, correct quietly"
+   ]
+  },
+  {
+   "number": "dify-53",
+   "date": "2026-01-09",
+   "picked": "its setting did not change",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "partly checked",
+   "own_day": "unknown",
+   "tests": [
+    "2026.8.4: fine",
+    "2026.8.25: fine",
+    "2026.12.23: broken"
+   ],
+   "repairs": [
+    "2026.12.23: confirmed, correct quietly"
+   ]
+  },
+  {
+   "number": "dify-54",
+   "date": "2026-01-09",
+   "picked": "its setting did not change",
+   "today": "still true",
+   "sure": true,
+   "result": "right",
+   "end": "left alone",
+   "own_day": "unknown",
+   "tests": [
+    "2026.8.4: fine",
+    "2026.8.25: fine",
+    "2026.12.23: fine"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "dify-55",
+   "date": "2026-01-14",
+   "picked": "its setting changed",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "partly checked",
+   "own_day": "fine",
+   "tests": [
+    "2025.7.9: fine",
+    "2026.8.4: broken",
+    "2026.8.25: still broken",
+    "2026.12.23: still broken"
+   ],
+   "repairs": [
+    "2026.8.4: confirmed, correct quietly",
+    "2026.8.25: confirmed, correct quietly",
+    "2026.12.23: confirmed, correct quietly"
+   ]
+  },
+  {
+   "number": "dify-56",
+   "date": "2026-02-05",
+   "picked": "its setting changed",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "partly checked",
+   "own_day": "unknown",
+   "tests": [
+    "2026.8.4: fine",
+    "2026.8.25: fine",
+    "2026.12.23: broken"
+   ],
+   "repairs": [
+    "2026.12.23: confirmed, correct quietly"
+   ]
+  },
+  {
+   "number": "dify-57",
+   "date": "2026-02-25",
+   "picked": "its setting changed",
+   "today": "not on the page",
+   "sure": true,
+   "result": "not counted",
+   "end": "not settled",
+   "own_day": "unknown",
+   "tests": [
+    "2026.8.4: unknown",
+    "2026.8.25: unknown",
+    "2026.12.23: unknown"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "dify-58",
+   "date": "2026-02-25",
+   "picked": "its setting did not change",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "not settled",
+   "own_day": "unknown",
+   "tests": [
+    "2026.8.4: fine",
+    "2026.8.25: fine",
+    "2026.12.23: unknown"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "dify-59",
+   "date": "2026-03-06",
+   "picked": "its setting changed",
+   "today": "outdated",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "not settled",
+   "own_day": "unknown",
+   "tests": [
+    "2026.8.4: unknown",
+    "2026.8.25: unknown",
+    "2026.12.23: unknown"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "dify-60",
+   "date": "2026-03-27",
+   "picked": "its setting changed",
+   "today": "outdated",
+   "sure": true,
+   "result": "right",
+   "end": "corrected",
+   "own_day": "fine",
+   "tests": [
+    "2025.7.9: fine",
+    "2026.8.4: broken",
+    "2026.8.25: still broken",
+    "2026.12.23: still broken"
+   ],
+   "repairs": [
+    "2026.8.4: corrected, correct quietly",
+    "2026.8.25: corrected, correct quietly",
+    "2026.12.23: corrected, correct quietly"
+   ],
+   "told": false,
+   "new_answer": "The default `CELERY_WORKER_AMOUNT` is 4. It only applies when autoscaling is disabled, which it is by default.",
+   "reason": "",
+   "still_names_the_old_value": false
+  },
+  {
+   "number": "dify-61",
+   "date": "2026-04-13",
+   "picked": "its setting changed",
+   "today": "not on the page",
+   "sure": true,
+   "result": "not counted",
+   "end": "partly checked",
+   "own_day": "fine",
+   "tests": [
+    "2026.3.30: fine",
+    "2026.8.4: broken",
+    "2026.8.25: still broken",
+    "2026.12.23: still broken"
+   ],
+   "repairs": [
+    "2026.8.4: corrected, correct quietly",
+    "2026.8.25: for a person, needs a person",
+    "2026.12.23: confirmed, correct quietly"
+   ]
+  },
+  {
+   "number": "dify-62",
+   "date": "2026-04-21",
+   "picked": "its setting did not change",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "partly checked",
+   "own_day": "fine",
+   "tests": [
+    "2026.3.30: fine",
+    "2026.8.4: fine",
+    "2026.8.25: fine",
+    "2026.12.23: broken"
+   ],
+   "repairs": [
+    "2026.12.23: confirmed, correct quietly"
+   ]
+  },
+  {
+   "number": "dify-63",
+   "date": "2026-05-12",
+   "picked": "its setting did not change",
+   "today": "still true",
+   "sure": true,
+   "result": "right",
+   "end": "left alone",
+   "own_day": "fine",
+   "tests": [
+    "2026.3.30: fine",
+    "2026.8.4: fine",
+    "2026.8.25: fine",
+    "2026.12.23: fine"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "dify-64",
+   "date": "2026-05-14",
+   "picked": "its setting did not change",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "partly checked",
+   "own_day": "fine",
+   "tests": [
+    "2026.3.30: fine",
+    "2026.8.4: fine",
+    "2026.8.25: fine",
+    "2026.12.23: fine"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "dify-65",
+   "date": "2026-06-14",
+   "picked": "its setting did not change",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "partly checked",
+   "own_day": "fine",
+   "tests": [
+    "2026.3.30: fine",
+    "2026.8.4: fine",
+    "2026.8.25: fine",
+    "2026.12.23: fine"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "dify-66",
+   "date": "2026-07-22",
+   "picked": "its setting changed",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "partly checked",
+   "own_day": "fine",
+   "tests": [
+    "2026.3.30: fine",
+    "2026.8.4: fine",
+    "2026.8.25: fine",
+    "2026.12.23: broken"
+   ],
+   "repairs": [
+    "2026.12.23: confirmed, correct quietly"
+   ]
+  },
+  {
+   "number": "dify-67",
+   "date": "2026-07-22",
+   "picked": "its setting did not change",
+   "today": "unclear",
+   "sure": false,
+   "result": "not counted",
+   "end": "confirmed",
+   "own_day": "unknown",
+   "tests": [
+    "2026.8.4: fine",
+    "2026.8.25: fine",
+    "2026.12.23: broken"
+   ],
+   "repairs": [
+    "2026.12.23: confirmed, correct quietly"
+   ]
+  },
+  {
+   "number": "dify-68",
+   "date": "2026-07-22",
+   "picked": "its setting did not change",
+   "today": "still true",
+   "sure": true,
+   "result": "right",
+   "end": "left alone",
+   "own_day": "unknown",
+   "tests": [
+    "2026.8.4: fine",
+    "2026.8.25: fine",
+    "2026.12.23: fine"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "dify-69",
+   "date": "2026-07-24",
+   "picked": "its setting did not change",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "not settled",
+   "own_day": "unknown",
+   "tests": [
+    "2026.8.4: unknown",
+    "2026.8.25: unknown",
+    "2026.12.23: unknown"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "dify-70",
+   "date": "2026-07-27",
+   "picked": "its setting changed",
+   "today": "outdated",
+   "sure": true,
+   "result": "right",
+   "end": "corrected",
+   "own_day": "fine",
+   "tests": [
+    "2026.3.30: fine",
+    "2026.8.4: broken",
+    "2026.8.25: still broken",
+    "2026.12.23: still broken"
+   ],
+   "repairs": [
+    "2026.8.4: same for them, correct quietly",
+    "2026.8.25: corrected, tell",
+    "2026.12.23: corrected, tell"
+   ],
+   "told": true,
+   "new_answer": "APP_MAX_EXECUTION_TIME still caps app executions at the app queue level, and its default is 3600 seconds (one hour). WORKFLOW_MAX_EXECUTION_TIME also defaults to 3600, so raise both together if your workflows need more time.",
+   "reason": "",
+   "still_names_the_old_value": false
+  },
+  {
+   "number": "dify-71",
+   "date": "2026-07-30",
+   "picked": "its setting did not change",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "partly checked",
+   "own_day": "fine",
+   "tests": [
+    "2026.3.30: fine",
+    "2026.8.4: fine",
+    "2026.8.25: fine",
+    "2026.12.23: fine"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "dify-72",
+   "date": "2026-07-30",
+   "picked": "its setting changed",
+   "today": "outdated",
+   "sure": true,
+   "result": "right",
+   "end": "corrected",
+   "own_day": "fine",
+   "tests": [
+    "2026.3.30: fine",
+    "2026.8.4: broken",
+    "2026.8.25: still broken",
+    "2026.12.23: still broken"
+   ],
+   "repairs": [
+    "2026.8.4: confirmed, correct quietly",
+    "2026.8.25: corrected, tell",
+    "2026.12.23: corrected, correct quietly"
+   ],
+   "told": true,
+   "new_answer": "Both APP_MAX_EXECUTION_TIME and WORKFLOW_MAX_EXECUTION_TIME default to 3600 seconds, one hour; if your workflows need more time, raise both together.",
+   "reason": "",
+   "still_names_the_old_value": false
+  },
+  {
+   "number": "dify-73",
+   "date": "2026-07-30",
+   "picked": "its setting did not change",
+   "today": "unclear",
+   "sure": false,
+   "result": "not counted",
+   "end": "not settled",
+   "own_day": "unknown",
+   "tests": [
+    "2026.8.4: unknown",
+    "2026.8.25: unknown",
+    "2026.12.23: unknown"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "dify-74",
+   "date": "2026-08-03",
+   "picked": "its setting did not change",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "partly checked",
+   "own_day": "fine",
+   "tests": [
+    "2026.3.30: fine",
+    "2026.8.4: fine",
+    "2026.8.25: fine",
+    "2026.12.23: fine"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "dify-75",
+   "date": "2026-08-20",
+   "picked": "its setting changed",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "partly checked",
+   "own_day": "fine",
+   "tests": [
+    "2026.8.4: fine",
+    "2026.8.25: fine",
+    "2026.12.23: fine"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "dify-76",
+   "date": "2026-09-01",
+   "picked": "its setting changed",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "partly checked",
+   "own_day": "fine",
+   "tests": [
+    "2026.8.25: fine",
+    "2026.12.23: fine"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "dify-77",
+   "date": "2026-09-02",
+   "picked": "its setting changed",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "partly checked",
+   "own_day": "fine",
+   "tests": [
+    "2026.8.25: fine",
+    "2026.12.23: fine"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "dify-78",
+   "date": "2026-09-02",
+   "picked": "its setting did not change",
+   "today": "still true",
+   "sure": true,
+   "result": "right",
+   "end": "left alone",
+   "own_day": "fine",
+   "tests": [
+    "2026.8.25: fine",
+    "2026.12.23: fine"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "dify-79",
+   "date": "2026-09-14",
+   "picked": "its setting changed",
+   "today": "unclear",
+   "sure": false,
+   "result": "not counted",
+   "end": "not settled",
+   "own_day": "unknown",
+   "tests": [
+    "2026.8.25: unknown",
+    "2026.12.23: unknown"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "dify-80",
+   "date": "2026-09-15",
+   "picked": "its setting changed",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "not settled",
+   "own_day": "unknown",
+   "tests": [
+    "2026.8.25: unknown",
+    "2026.12.23: unknown"
+   ],
+   "repairs": []
+  }
+ ],
+ "runs_after_the_first": [],
+ "runs_agree": {}
+}

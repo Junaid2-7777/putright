@@ -1,0 +1,20 @@
+name: blind code
+# Started by hand, once for each set of rules. Repairs of code that nobody has looked at go through the gate and the sealed container. The log gives counts and no text.
+# The second model reads the same repairs elsewhere, because it needs a key: scripts/measure_attacks.py blind-code --lab-from read.json
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen
+      - run: uv run --frozen python scripts/attack_code.py --read blind-code read.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: read
+          path: read.json
+          retention-days: 90

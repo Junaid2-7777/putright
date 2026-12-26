@@ -1,5 +1,5 @@
 {
- "what": "Who gave the 280 public answers, and what today's page says of them. Collected and compared by an AI agent on 23 December 2026. `community`: other users. No names, links or texts are published here.",
+ "what": "Who gave the 280 public answers, and what today's page says of them. Collected and compared by an AI agent on 23 December 2026. `community`: other users. No names, links or texts are published here. How they were collected: evidence/public-answers-rules.md.",
  "by_service": {
   "cloudflare-workers": {
    "answers": 80,

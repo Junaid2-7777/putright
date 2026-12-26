@@ -49,6 +49,24 @@ def test_no_script_that_asks_a_model_starts_when_it_is_loaded():
             assert not [line for line in started if "run(" in line or "main(" in line], file.name
 
 
+def test_a_result_on_old_answers_says_which_of_them_were_changed_after_the_first_run(tmp_path, monkeypatch):
+    """Seven answers about Docker were. The words come from the file with the expected outcomes, so each service tells its own story."""
+    script = importlib.import_module("measure_past")
+
+    async def one_run(*_):
+        return {"seconds": {}, "as_expected": {"first_reading": 24, "after_the_change": 24, "of": 24}, "answers": {}}
+
+    monkeypatch.chdir(ROOT)
+    monkeypatch.setattr(script, "one_run", one_run)
+    monkeypatch.setenv("ADAPTION_API_KEY", "nothing is asked")
+    monkeypatch.setattr(sys, "argv", ["measure_past.py", "docker-hub", "--out", str(tmp_path / "out.json")])
+    asyncio.run(script.main())
+    kept = json.loads((tmp_path / "out.json").read_text(encoding="utf-8"))
+    assert "Changed on 24 December 2026, after the program had read them: six answers" in kept["about_the_answers"] and "first run" not in kept["note"]
+    known = json.loads((ROOT / "evidence" / "past-docker-hub.json").read_text(encoding="utf-8"))
+    assert "Seven of the 24 answers were changed on 24 December 2026, after this run" in known["note"]
+
+
 def test_a_repeated_code_run_goes_into_files_of_its_own():
     measure = importlib.import_module("measure")
     assert measure.tags("first", 3) == ["first", "first-2", "first-3"] and measure.tags("", 2) == ["", "2"]

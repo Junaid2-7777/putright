@@ -15,7 +15,7 @@ We also gave a strong model whole chat logs and asked it to find the outdated an
 - **00:00 to 01:52.** The sealed lab, repair by lookup, the agent with its gate, the ledger and the desk. The code was frozen, and then the held-back answers were run once.
 - **02:27.** The gate and the second model had passed the first 17 repairs for LangChain. The agent that was building Putright read them, and some were not fit to send. One kept the name of a class but sent its calls to another company. The gate got rules against test words, pretend classes and rerouted clients.
 - **05:50.** A security review proved that one visitor's answer could stop every later re-test. Mended, with tests.
-- **06:17.** The traces, which Future AGI's tracer had written to a file on our computer, showed why the second model had given no opinion on 3 of 3 code repairs: it had spent its whole reply on thinking. The desk had only said that it did not answer. Its thinking is limited since. [`traces-no-opinion.json`](../evidence/traces-no-opinion.json)
+- **06:17.** The traces, which Future AGI's tracer had written to a file on our computer, showed why the second model had given no opinion on 3 code repairs that ran together: it had spent its whole reply on thinking. The desk had only said that it did not answer. Its thinking is limited since, and it gave an opinion each time in the traces that we kept. [`traces-no-opinion.json`](../evidence/traces-no-opinion.json)
 - **08:00.** Answers without code, with the published page as the source. An hour later: an answer nobody can repair is taken back in fixed words.
 - **10:40.** Our comparison with Future AGI's `faithfulness` had run without its language model. We withdrew it.
 - **11:35.** The first run on 80 real public answers: 4 right, 6 false alarms and 70 not settled. We had demanded that the page bear out every sentence, and real answers mix facts with advice. Reading was rebuilt to take out only what a page can settle.
@@ -54,5 +54,14 @@ Our own score for answers that are taken back could not see it either: it asks w
 **A plan, and then one that counts.** On the morning of 25 December the agent for pages got a plan: it names what its answer has to settle. The AI agent that reviewed this found it mostly decoration, because every point could be "settled" with the same line. Now plain code holds each point against its line, and nothing may be called open before the closest lines were read. [How it works](details.md#the-plan)
 
 **A real case.** The review had said that no bot answer in our study of prices had gone out of date. So we looked at three public support bots, by a rule written beforehand. 2 of 56 answers are outdated now, too few for a rate. One price change had left the old figure in 16 threads. [Section 14](benchmarks.md#14-real-answers-of-support-bots)
+
+**The evening of 25 December.** More of the list was mended, part by part, and other AI agents then looked for what was still wrong. Two examples of what they found:
+
+- **Letters into Zendesk.** Our script could post a letter that a person had taken back a moment before, or one whose page had changed while Zendesk asked for a pause. Two computers could open two new tickets for one customer. Now it asks once more after every wait, and a test lets something go wrong before each single request. All of this ran against our own stand-in for Zendesk.
+- **The desk.** One click could approve letters that had not been on the screen. Now it approves only those that stood on the card.
+
+The same evening brought the page `/try`, where anybody can write a false answer and our plain code reads it in the browser.
+
+**26 December, 00:37.** The rules were frozen and published (commit `0cf2226`) before the blind sets and the answers of the real bots were run.
 
 ⟦more⟧

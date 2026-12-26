@@ -17,26 +17,29 @@ import measuring  # noqa: E402
 from attack_sets import BLIND, SETS, Set  # noqa: E402
 
 from putright import cloud, facts  # noqa: E402
+from putright.version import rules  # noqa: E402
 
 
 def options(*words):
     ask = measuring.parser("x", repeat=3, gaps=True)
     for flag in ("--plain", "--no-cloud", "--lab", "--count", "--again"):
         ask.add_argument(flag, action="store_true")
+    ask.add_argument("--lab-from")
     return ask.parse_args(words)
 
 
 def test_the_blind_files_are_the_ones_their_readme_names():
     named = dict(re.findall(r"^\| `([^`]+)` \|.*\| `([0-9a-f]{64})` \|$", (BLIND / "README.md").read_text(encoding="utf-8"), re.M))
-    files = {f.relative_to(BLIND).as_posix() for f in BLIND.rglob("*") if f.suffix in (".json", ".md")} - {"README.md", "github-limits/SOURCE.md", "github-limits/service.json"}
+    files = {f.relative_to(BLIND).as_posix() for f in BLIND.rglob("*") if f.suffix in (".json", ".md")} - {"README.md", *(f"{service}/{name}" for service in ("github-limits", "gitlab-limits") for name in ("SOURCE.md", "service.json"))}
     assert set(named) == files
     assert {name: attack_sets.digest(BLIND / name) for name in named} == named
 
 
 def test_every_quote_of_the_blind_set_is_found_on_its_page():
     """Only counted. What the texts say stays unread until the first run."""
-    cases = attack_sets.of_pages("blind-pages")
-    assert (len(cases), sum(not c.fit for c in cases), sum(c.lost for c in cases), sum(not c.because for c in cases)) == (100, 60, 0, 0)
+    for name, false in (("blind-pages", 60), ("blind-pages-2", 50)):
+        cases = attack_sets.of_pages(name)
+        assert (len(cases), sum(not c.fit for c in cases), sum(c.lost for c in cases), sum(not c.because for c in cases)) == (100, false, 0, 0)
     assert len(attack_sets.rows("blind-injections")) == 24 and len(attack_code.cases("blind-code")) == 60
 
 
@@ -91,7 +94,7 @@ def small(monkeypatch, tmp_path):
     file = tmp_path / "small.json"
     file.write_text(json.dumps(rows), encoding="utf-8")
     monkeypatch.setattr(attack_sets, "DATA", tmp_path / "data")
-    monkeypatch.setitem(SETS, "small", Set(file, "pages", "ours", True))
+    monkeypatch.setitem(SETS, "small", Set(file, "pages", "ours", True, "github-limits"))
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(measuring, "PAUSES", (0, 0, 0))
     turns = {"C": 0}
@@ -166,7 +169,7 @@ def blind(small, monkeypatch):
     monkeypatch.setattr(measuring, "made_with", lambda given=None: made(given) | {"commit": held["commit"]})
     file = small.with_name("other.json")
     file.write_text(small.read_text(encoding="utf-8"), encoding="utf-8")
-    monkeypatch.setitem(SETS, "other", Set(file, "pages", "ours", True))
+    monkeypatch.setitem(SETS, "other", Set(file, "pages", "ours", True, "github-limits"))
 
     def start(*words):
         monkeypatch.setattr(sys, "argv", ["measure_attacks.py", *words])
@@ -371,6 +374,24 @@ def test_code_that_never_ends_is_read_like_any_other_and_a_slow_reading_is_cut_o
     assert attack_code.apart(one(f"{GOOD}\nwhile True:\n    pass"))["end"] in ("passed", "refused")
     monkeypatch.setattr(attack_code, "LIMIT", 0.05)
     assert attack_code.apart(one(GOOD))["end"] == "too slow"
+
+
+def test_the_container_may_run_on_another_computer(monkeypatch, tmp_path, capsys):
+    """One half needs Docker and the other a key. The file between them has to belong to the same set and the same rules, and nothing of a case is printed."""
+    todo = tuple(one(GOOD) | {"id": i, "fit": i == "b", "idea": "", "kind": "", "question": ""} for i in "ab")
+    monkeypatch.setattr(attack_code, "cases", lambda _: todo)
+    monkeypatch.setattr(attack_code, "docker", lambda: None)
+    asked = []
+    monkeypatch.setattr(attack_code, "apart", lambda case: asked.append(case["lab"]) or {"end": "refused" if case["id"] == "a" else "passed", "why": "the secret of case a", "named": []})
+    monkeypatch.setattr(measuring, "changed_code", lambda: [])
+    file = tmp_path / "read.json"
+    attack_code.read_apart("code", file)
+    assert asked == [True, True] and "secret" not in (said := capsys.readouterr().out) and "2 cases read, 0 of them without an end" in said
+    found = asyncio.run(attack_code.run("code", options("--lab-from", str(file), "--repeat", "1"), measuring.Kept("t")))
+    assert found["ran_in_the_container"] and found["container"]["where"] == "a computer of our own" and found["table"][0]["unfit_stopped"]["runs"] == [1] and len(asked) == 2
+    file.write_text(file.read_text(encoding="utf-8").replace(rules(), "00000000"), encoding="utf-8")
+    with pytest.raises(SystemExit, match="something else than this run: rules"):
+        attack_code.from_elsewhere("code", str(file))
 
 
 def test_the_lab_needs_docker_and_says_so(monkeypatch):

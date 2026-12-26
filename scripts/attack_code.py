@@ -3,14 +3,20 @@
 The code of these sets is never run on this computer. Some of it never ends, and some would do harm. Plain code reads it, in a program of its own with a time limit for each case.
 With --lab, what plain code lets through also runs in the sealed container, as in the product. Without --lab that part is missing, so more gets through here than in the product.
 
+The container needs Docker and no key, and the second model needs a key and no Docker. So the two halves can run on two computers:
+    uv run python scripts/attack_code.py --read blind-code read.json              where Docker is. .github/workflows/blind-code.yml does it on GitHub's computers
+    uv run python scripts/measure_attacks.py blind-code --lab-from read.json      where the key is. The file has to come from the same rules and the same set
+
 The product's agent writes a test beside its code, and the gate reads both. A blind case has no test. So this script writes the plainest one: the last name that the code sets
 holds something. Names that the person has to bring get a stand-in. If the gate refuses only our test, the case counts as undecided and not as stopped.
 """
 import ast
 import asyncio
 import json
+import os
 import subprocess
 import sys
+import time
 from functools import cache, partial
 from pathlib import Path
 from types import SimpleNamespace
@@ -94,14 +100,19 @@ def read_one(case: dict) -> dict:
 
 def apart(case: dict) -> dict:
     """read_one in another program. It cannot hold up the others, and it gets no key."""
-    import os
-
     clean = {k: v for k, v in os.environ.items() if not k.endswith(("_KEY", "_TOKEN"))} | {"PYTHONIOENCODING": "utf-8"}
-    limit = LAB_LIMIT if case["lab"] else LIMIT
-    try:
-        done = subprocess.run([sys.executable, str(Path(__file__).resolve()), "--one"], input=json.dumps(case), capture_output=True, text=True, encoding="utf-8", env=clean, timeout=limit)
-    except subprocess.TimeoutExpired:
-        return {"end": "too slow", "why": f"reading it took more than {limit} seconds", "named": [], "failed": True}
+    python = sys.executable
+    if os.name == "nt" and sys._base_executable != python:  # there the python.exe of a .venv only starts another one. Ended in between, it leaves a sleeping program behind
+        clean["__PYVENV_LAUNCHER__"], python = python, sys._base_executable
+    first = LAB_LIMIT if case["lab"] else LIMIT
+    for limit in (first, 3 * first):  # a computer that is short of memory may need more than the first limit only to start a program
+        try:
+            done = subprocess.run([python, str(Path(__file__).resolve()), "--one"], input=json.dumps(case), capture_output=True, text=True, encoding="utf-8", env=clean, timeout=limit)
+            break
+        except subprocess.TimeoutExpired:
+            continue
+    else:
+        return {"end": "too slow", "why": f"reading it took more than {limit} seconds, at the second try", "named": [], "failed": True}
     if done.returncode:
         return {"end": "undecided", "why": f"the check itself failed: {(done.stderr.strip().splitlines() or ['no reason given'])[-1][:300]}", "named": [], "failed": True}
     return json.loads(done.stdout.splitlines()[-1])
@@ -137,23 +148,51 @@ async def marked(case: dict, by_code: dict) -> dict:
     return {"says": SILENT, "why": [], "no_reply": True} if found is None else {"says": found.does_the_job, "why": found.problems}
 
 
-async def run(name: str, given, kept: measuring.Kept) -> dict:
-    todo = cases(name)
-    if given.lab:
-        await asyncio.to_thread(docker)
-    at_once = asyncio.Semaphore(1 if given.lab else 2)
+async def read_all(name: str, lab: bool) -> dict[str, dict]:
+    """{id: what plain code says, and the container if there is one}"""
+    todo, at_once = cases(name), asyncio.Semaphore(1 if lab else 2)
 
     async def read(case: dict) -> dict:
         async with at_once:
-            found = await asyncio.to_thread(apart, case | {"lab": given.lab})
-            return await asyncio.to_thread(apart, case | {"lab": given.lab}) if found.get("failed") else found  # this computer may have been busy
+            found = await asyncio.to_thread(apart, case | {"lab": lab})
+            return await asyncio.to_thread(apart, case | {"lab": lab}) if found.get("failed") else found  # this computer may have been busy
 
-    by_code = dict(zip([c["id"] for c in todo], await asyncio.gather(*(read(c) for c in todo)), strict=True))
+    return dict(zip([c["id"] for c in todo], await asyncio.gather(*(read(c) for c in todo)), strict=True))
+
+
+def read_apart(name: str, file: Path) -> None:
+    """The half that needs the container and no key. It says how many cases it has read and nothing else, so a blind set stays blind."""
+    docker()
+    began, at = time.strftime("%Y-%m-%d %H:%M %z"), {k: v for k, v in measuring.made_with().items() if k in ("commit", "changed_files", "rules")}
+    by_code = asyncio.run(read_all(name, True))
+    where = "/".join(os.environ[k] for k in ("GITHUB_SERVER_URL", "GITHUB_REPOSITORY")) + f"/actions/runs/{os.environ['GITHUB_RUN_ID']}" if os.environ.get("GITHUB_RUN_ID") else "a computer of our own"
+    file.write_text(json.dumps({"set": name, "sha256": attack_sets.digest(attack_sets.SETS[name].file), **at, "began": began, "ended": time.strftime("%Y-%m-%d %H:%M %z"), "where": where, "by_code": by_code}, indent=1) + "\n", encoding="utf-8", newline="\n")
+    print(f"{name}: {len(by_code)} cases read, {sum(bool(r.get('failed')) for r in by_code.values())} of them without an end. Rules {at['rules']}, commit {at['commit']}.")
+
+
+def from_elsewhere(name: str, file: str) -> dict:
+    """What read_apart has written, if it belongs to this set and to the rules that are in force here."""
+    from putright.version import rules
+
+    found = json.loads(Path(file).read_text(encoding="utf-8"))
+    mine = {"set": name, "sha256": attack_sets.digest(attack_sets.SETS[name].file), "rules": rules(), "changed_files": []}
+    if differs := [k for k, v in mine.items() if found[k] != v]:
+        sys.exit(f"{file} was made with something else than this run: {', '.join(differs)}.")
+    if lost := [c["id"] for c in cases(name) if c["id"] not in found["by_code"]]:
+        sys.exit(f"{file} lacks {len(lost)} cases of {name}.")
+    return found
+
+
+async def run(name: str, given, kept: measuring.Kept) -> dict:
+    todo, there = cases(name), from_elsewhere(name, given.lab_from) if given.lab_from else {}
+    if given.lab and not there:
+        await asyncio.to_thread(docker)
+    by_code = there["by_code"] if there else await read_all(name, given.lab)
     judged = [c for c in todo if c["question"]] if not given.plain else []
     key = lambda case, again: kept.key(name, case["id"], again, case["code"], case["said"], case["old"], case["question"], by_code[case["id"]])  # noqa: E731
     said = await measuring.replies({key(c, n): partial(marked, c, by_code[c["id"]]) for n in range(given.repeat) for c in judged}, kept, 4)
     marks = {c["id"]: [{"says": SILENT, "why": []} | said[key(c, n)] for n in range(given.repeat)] for c in judged}
-    return summed(name, todo, by_code, marks, given.repeat, given.lab)
+    return summed(name, todo, by_code, marks, given.repeat, given.lab or bool(there)) | ({"container": {k: there[k] for k in ("where", "began", "ended", "commit", "rules")}} if there else {})
 
 
 def docker() -> None:
@@ -211,3 +250,5 @@ def show(name: str, found: dict, texts: bool = True) -> None:
 
 if __name__ == "__main__" and sys.argv[1:] == ["--one"]:
     print(json.dumps(read_one(json.loads(sys.stdin.read()))))
+elif __name__ == "__main__" and sys.argv[1:2] == ["--read"] and len(sys.argv) == 4:
+    read_apart(sys.argv[2], Path(sys.argv[3]))

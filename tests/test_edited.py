@@ -135,7 +135,20 @@ BACK = withdrawn("The limits start on 1 April 2025.", [{"page": "Limits", "under
     (TEAM, "Docker Team has", "On Docker Team, everybody has", ""),
     ("The plan is $9 a month.", "The plan is $9", "The plan costs $9", ""),
     (NEW, "is out of date, and I am sorry", "was wrong. Please excuse us", ""),
-    (NEW, "You get 200", "You used to get 200", ""),
+    (NEW, "You get 200", "You used to get 200", "You added “used to”"),  # was allowed: "get" is in no list of tenses, so the letter gave today's limit as an earlier one
+    (NEW, "The page said 40 pulls per hour. It now says", "The page used to say 40 pulls per hour. It now says", ""),
+    (NEW, "That is out of date, and I am sorry", "That used to be right, and I am sorry", ""),
+    (NEW, "You get 200 pulls per 6 hours on Free.", "You get 200 pulls per 6 hours on Free. A token can be used to sign in, and your name is only used to count them.", ""),
+    (NEW, "You get 200 pulls per 6 hours on Free.", "You get 200 pulls per 6 hours on Free. A token is often used to sign in, and gets used to count them while it is being used to pull.", ""),
+    (TELLS, "are unlimited", "used to be unlimited", "You wrote “used to” where it said “are”"),
+    (TELLS, "Pro users have no", "Only some Pro users have no", "You added “only some”"),
+    (TELLS, "no pull rate limit", "only some pull rate limit", "You took out “no”"),
+    (TELLS, "have no pull rate limit", "miss out on a pull rate limit", "You took out “no”"),
+    ("The limit is not refused.", "not refused", "refused for only some", "You took out “not”"),
+    ("There is no limit.", "is no limit", "is hardly a limit, so-called", "You added “so-called”"),
+    ("Only some users get it.", "Only some users", "All users", "You took out “only some”"),
+    (TEAM, "Docker Team has", "On Docker Team you miss out on the", "You added “miss out”"),
+    (TEAM, "with fair use", "with so-called fair use", "You added “so-called”"),
     (BACK, "I can no longer stand behind that", "I still stand behind that", "You took out “no”"),
     (BACK, " Please do not rely on it.", "", "has to stay in it"),
     (BACK, "and I am sorry", "and we are very sorry", ""),
@@ -183,11 +196,12 @@ def test_the_site_without_a_server_says_the_same_about_every_edit(tmp_path_facto
         store.write("update repairs set message=? where id=?", now, row["id"])
     store.db.execute("pragma wal_checkpoint(truncate)")
     export(here / "site", here / "demo.db", DEMO.with_name("demo-traces.jsonl"), "https://putright.example")
-    asides = ["\n\nBest wishes", "\n\nIt is 77 a day.", " Two hundred more.", " A dozen.", " 1M.", " 1,000,000", " Half of it.", " Nothing else has changed, have a good day."]
+    asides = ["\n\nBest wishes", "\n\nIt is 77 a day.", " Two hundred more.", " A dozen.", " 1M.", " 1,000,000", " Half of it.", " A token is being used to sign in, and is often used to pull.", " We used to say more.", " Nothing else has changed, have a good day."]
     for row in store.rows("select id, answer, message from repairs where approval='waiting' and status in ('repaired', 'taken back')"):
         text = row["message"]
         for new in {"", text.upper(), f"Hello Kim,\n\n{text}", f"Hello this limit is gone for Team. {text}", text.replace("I compared", "We compared"), text.replace("I told you", "we told you"), text.replace(' "', ' "By the way: ', 1), text.replace("I am sorry", "I am very sorry"), text.replace(" per 6 hours", " per hour"), text.replace("unlimited", "limited"), text.replace("unlimited", "anything but unlimited"), text.replace("unlimited", "to pay for unlimited"), text.replace("pull rate", "storage"), text.replace("pulls", "storage"), text.replace("2025", "2026"),
-                    text.replace(" GB", " MB"), text.replace("> Docker", "> The Docker"), text.replace("\n>", "\n> Team: no limit.\n>", 1), text.replace("What changed", "What is new"), text.replace("\n", "\r\n"), *(text + more for more in asides)}:  # fmt: skip
+                    text.replace(" GB", " MB"), text.replace("> Docker", "> The Docker"), text.replace("\n>", "\n> Team: no limit.\n>", 1), text.replace("What changed", "What is new"), text.replace("\n", "\r\n"),
+                    text.replace("You ", "You used to ", 1), text.replace("The page said", "The page used to say", 1), text.replace("That is out of date", "That used to be right"), text.replace("pulls", "so-called pulls"), text.replace("users", "only some users"), text.replace("no ", "only some "), text.replace(" with ", " and miss out on "), *(text + more for more in asides)}:  # fmt: skip
             if new.replace("\r\n", "\n") == text:
                 continue
             calls += [(f"/api/approve/{row['id']}", {"message": new}), (f"/api/answer/{row['answer']}", None), ("/api/start-over", {})]

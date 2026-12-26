@@ -1,0 +1,1434 @@
+{
+ "what": "What the agent did after the gate for pages had refused its draft. From all traces of 23 and 24 December 2026 that we kept: every answer that passed the gate after at least one refusal, on made-up questions about the pages of Docker and Cloudflare. Three from tests of the program are left out. Many of the questions occur more than once, because the same recording was made again. The rules of the gate changed during these days.",
+ "who_judged": "The AI agent that wrote this file, by reading each answer once beside the page. It knew the product, and no person has checked it. Judged is the answer alone, not the sentence on what changed. On 26 December a second AI agent read them again. It changed one verdict, the one on \"Nothing extra\", and added three answers of 24 December that had been left out, all right.",
+ "judged": {
+  "right": "The page bears it out.",
+  "a later limit as if it held already": "The page of 21 January 2025 says that the limit starts on March 1, 2025, and the answer leaves that out. The refused draft left it out too, and the gate had refused it for another reason. The gate of 26 December names this fault in all of them.",
+  "the page does not settle it": "The answer says that one person can buy the plan. The page no longer gives a smallest number. The refused draft said it too, and the gate had refused it for another reason.",
+  "it denies a charge that the page allows": "The answer says \"Nothing extra\". The page says that very many pulls can lead to additional charges. The refused draft said \"Nothing extra\" too, and the gate had refused it for another reason.",
+  "the figure without its currency": "The gate of that hour took $0.50 for a command. It does not any more."
+ },
+ "same_answer": "true: only the sentence on what changed was put in other words. The answer stayed word for word.",
+ "made_with": "uv run python scripts/after_a_refusal.py .cache/*traces*.jsonl, then judged. Without files the script counts this file again.",
+ "answers": [
+  {
+   "when": "2026-12-23T22:37Z",
+   "pages": "2026.12.23",
+   "question": "Can I have more than one private repository on Pro?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "Yes. On the Pro plan, the number of private repositories is unlimited, so you can have more than one.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T23:18Z",
+   "pages": "2026.12.23",
+   "question": "Can I have more than one private repository on Pro?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "Yes. On Pro, the number of private repositories is unlimited, so you can have more than one.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T02:55Z",
+   "pages": "2026.11.18",
+   "question": "Can I use Durable Objects on the Workers Free plan?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "Yes. Durable Objects are available on both the Workers Free and Workers Paid plans, but on the Free plan you can only create and access Durable Objects with the SQLite storage backend.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T05:16Z",
+   "pages": "2026.11.18",
+   "question": "Can I use Durable Objects on the Workers Free plan?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "Yes. Durable Objects are available on both the Workers Free and Workers Paid plans, but on the Workers Free plan only Durable Objects with the SQLite storage backend are available.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T06:13Z",
+   "pages": "2026.12.23",
+   "question": "Can a freelancer buy Docker Team for one person?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "Yes, but Docker Team applies to organization accounts, not individual accounts. Each seat extends the paid plan to one more member, and you choose the number of seats. If you upgrade from Personal and want to keep your username, convert your user account into an organization.",
+   "judged": "the page does not settle it",
+   "refused": [
+    {
+     "draft": "Yes, but Docker Team applies to organization accounts, not individual accounts. Each seat covers one member, and you choose the number of seats. If you upgrade from Personal and want to keep your username, convert your user account into an organization.",
+     "why": "in `changed`, no statement counts per \"but member seats\""
+    }
+   ]
+  },
+  {
+   "when": "2026-12-24T01:10Z",
+   "pages": "2026.12.24",
+   "question": "Can a freelancer buy Docker Team for one person?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "Yes. A freelancer can buy Docker Team for one person by using an organization account; if upgrading from Personal and keeping the username, convert the user account into an organization. Each seat extends the plan to one more member, and you choose the number of seats.",
+   "judged": "the page does not settle it",
+   "refused": [
+    {
+     "draft": "Yes. A freelancer can buy Docker Team for one person by using an organization account; if upgrading from Personal and keeping the username, convert the user account into an organization. Each seat extends the plan to one more member, and you choose the number of seats.",
+     "why": "in `changed`, no statement counts per \"member\"; in `changed`, \"1 user\" does not count per member in the statements"
+    }
+   ]
+  },
+  {
+   "when": "2026-12-23T02:58Z",
+   "pages": "2025.1.21",
+   "question": "From which day do I need to care about the new limits?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "The new Docker Hub plan limits take effect on March 1, 2025.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T03:14Z",
+   "pages": "2025.1.21",
+   "question": "From which day do I need to care about the new limits?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "The Docker Hub plan limits take effect on March 1, 2025.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T04:01Z",
+   "pages": "2025.1.21",
+   "question": "From which day do I need to care about the new limits?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "The new Docker Hub plan limits take effect on March 1, 2025.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T04:28Z",
+   "pages": "2025.1.21",
+   "question": "From which day do I need to care about the new limits?",
+   "corrects_an_old_answer": true,
+   "refusals": 2,
+   "same_answer": false,
+   "answer": "The Docker Hub plan limits take effect on March 1, 2025.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T22:51Z",
+   "pages": "2026.12.23",
+   "question": "How big can my private repo get on the free plan?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "Docker Personal includes up to 1 private repository, and the pages no longer state a storage size for it. Included usage is subject to fair use, so excessive data storage can lead to throttling or additional charges.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T11:33Z",
+   "pages": "2026.12.23",
+   "question": "How many Build Cloud minutes are in Docker Business?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "Docker Business includes a base allocation of Docker Build Cloud build minutes per month; the pages do not state how many minutes that allocation is. Base minutes reset on an annual or monthly cadence and don't accumulate, and additional purchased minutes expire at the end of your billing period.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T22:21Z",
+   "pages": "2026.12.23",
+   "question": "How many Build Cloud minutes are in Docker Business?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "The pages do not state how many Build Cloud minutes Docker Business includes. They say each plan includes a base allocation of Docker Build Cloud build minutes per month; base minutes reset on an annual or monthly cadence and don't accumulate.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T11:36Z",
+   "pages": "2026.12.23",
+   "question": "How many Build Cloud minutes do I get with Docker Pro?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "The pages do not state how many Docker Build Cloud minutes Docker Pro includes. They say Docker Pro includes Docker Build Cloud, and that each plan includes a base allocation of Docker Build Cloud build minutes per month.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T22:17Z",
+   "pages": "2026.12.23",
+   "question": "How many Build Cloud minutes do I get with Docker Pro?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "Docker Pro includes a base allocation of Docker Build Cloud build minutes per month, but the pages no longer state how many. The base minutes reset on an annual or monthly cadence and don't accumulate.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T22:53Z",
+   "pages": "2026.12.23",
+   "question": "How many Build Cloud minutes do I get with Docker Pro?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "The pages no longer state how many Docker Build Cloud minutes Docker Pro includes. They say each plan includes a base allocation of Docker Build Cloud build minutes per month, reset on an annual or monthly cadence, and that these minutes don't accumulate.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T23:04Z",
+   "pages": "2026.12.23",
+   "question": "How many Build Cloud minutes do I get with Docker Pro?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "The pages no longer state how many Docker Build Cloud minutes Docker Pro includes. They say only that each plan includes a base allocation of Docker Build Cloud build minutes per month, which resets on an annual or monthly cadence and doesn't accumulate.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T23:19Z",
+   "pages": "2026.12.23",
+   "question": "How many Build Cloud minutes do I get with Docker Pro?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "The pages no longer state how many Docker Build Cloud minutes Docker Pro includes; they say each plan includes a base allocation of Docker Build Cloud build minutes per month.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-24T00:52Z",
+   "pages": "2026.12.24",
+   "question": "How many Build Cloud minutes do I get with Docker Pro?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "Docker Pro includes a base allocation of Docker Build Cloud build minutes per month, but the pages no longer state how many minutes. Base minutes reset on an annual or monthly cadence and don't accumulate.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T04:56Z",
+   "pages": "2025.2.22",
+   "question": "How many Docker Hub pulls per month does the Team plan include?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "The Team plan has no Docker Hub image pull rate limits, and starting April 1, 2025, Team subscriptions have unlimited Docker Hub pulls with fair use.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T11:35Z",
+   "pages": "2026.12.23",
+   "question": "How many Testcontainers minutes come with Pro?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "The pages no longer state how many Testcontainers Cloud runtime minutes Docker Pro includes. They say each plan includes a base allocation of Testcontainers Cloud runtime minutes per month, and those base minutes reset monthly and do not accumulate.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T22:19Z",
+   "pages": "2026.12.23",
+   "question": "How many Testcontainers minutes come with Pro?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "The pages no longer state how many Testcontainers Cloud runtime minutes the plan includes. They say each plan includes a base allocation of Testcontainers Cloud runtime minutes per month, and that base minutes reset monthly and do not accumulate.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T23:17Z",
+   "pages": "2026.12.23",
+   "question": "How many Testcontainers minutes come with Pro?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "The pages no longer state a number of Testcontainers Cloud runtime minutes included with a plan. They say each plan includes a base allocation of Testcontainers Cloud runtime minutes per month, and that base minutes reset monthly and don't accumulate.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-24T00:48Z",
+   "pages": "2026.12.24",
+   "question": "How many Testcontainers minutes come with Pro?",
+   "corrects_an_old_answer": true,
+   "refusals": 2,
+   "same_answer": false,
+   "answer": "The pages do not state how many Testcontainers Cloud runtime minutes Docker Pro includes. They say each plan includes a base allocation of Testcontainers Cloud runtime minutes per month, and base minutes reset monthly and do not accumulate.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-24T01:29Z",
+   "pages": "2026.12.24",
+   "question": "How many Testcontainers minutes come with Pro?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "Docker Pro includes a base allocation of Testcontainers Cloud runtime minutes per month, but the pages do not state how many. Those base minutes reset monthly and do not accumulate.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T02:25Z",
+   "pages": "2024.3.1",
+   "question": "How many Workers KV reads per day are included in the free plan?",
+   "corrects_an_old_answer": false,
+   "refusals": 2,
+   "same_answer": false,
+   "answer": "Workers KV read requests on the Free plan are limited to 100,000 per day.",
+   "judged": "right",
+   "of_the_first_run_on_cloudflare": true,
+   "refused": [
+    {
+     "draft": "The Workers Free plan includes 100,000 Workers KV read requests per day.",
+     "why": "no statement says \"100000 request per day\" of Free, Workers Free"
+    },
+    {
+     "draft": "The Free plan includes 100,000 Workers KV read requests per day.",
+     "why": "no statement says \"100000 request per day\" of Free, Workers Free"
+    }
+   ]
+  },
+  {
+   "when": "2026-12-23T05:15Z",
+   "pages": "2026.11.18",
+   "question": "How many Workers KV reads per day are included in the free plan?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "The Workers Free plan includes 100,000 Workers KV keys read per day.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T01:16Z",
+   "pages": "2025.1.21",
+   "question": "How many images can I pull per hour if I am not signed in?",
+   "corrects_an_old_answer": false,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "The limit is 10 pulls per hour per IP address for unauthenticated users.",
+   "judged": "a later limit as if it held already",
+   "refused": [
+    {
+     "draft": "If you are not signed in, the Docker Hub pull rate limit is 10 pulls per hour per IP address.",
+     "why": "the answer names Docker, Hub, which the statements do not"
+    }
+   ]
+  },
+  {
+   "when": "2026-12-23T04:54Z",
+   "pages": "2025.2.22",
+   "question": "How many images can I pull per hour if I am not signed in?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "Starting April 1, 2025, if you are not signed in, you can pull 10 images per hour per IPv4 address or IPv6 /64 subnet.",
+   "judged": "right",
+   "mended": "The refused draft gave a later limit as if it held already. The gate named that, and the next draft gave the day.",
+   "refused": [
+    {
+     "draft": "If you are not signed in, you can pull 10 images per hour per IPv4 address or IPv6 /64 subnet.",
+     "why": "\"10 pull\" does not hold yet: statement 1 says \"Starting April 1, 2025\". Say so, and name that statement too; in `changed`, \"64\" does not count per address ip in the statements"
+    }
+   ]
+  },
+  {
+   "when": "2026-12-23T01:38Z",
+   "pages": "2025.3.27",
+   "question": "How many private repositories can I have on the free plan?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "With a free Docker Personal account, you can have up to 1 private Docker Hub repository. Public repositories are unlimited, subject to fair use.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T02:50Z",
+   "pages": "2026.11.18",
+   "question": "How many requests per minute can I get on the Workers Free plan before I am rate limited?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "There is no general limit on requests per second on the Workers Free plan, because Workers scale automatically across Cloudflare's global network. The Free plan does have a daily request limit of 100,000 requests, resetting at midnight UTC; once a Worker exceeds it, Cloudflare returns Error 1027.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T05:14Z",
+   "pages": "2026.11.18",
+   "question": "How many requests per minute can I get on the Workers Free plan before I am rate limited?",
+   "corrects_an_old_answer": true,
+   "refusals": 2,
+   "same_answer": false,
+   "answer": "The pages do not give a per-minute rate limit for Workers Free. Workers Free accounts have a daily request limit of 100,000 requests, resetting at midnight UTC.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T02:19Z",
+   "pages": "2024.3.1",
+   "question": "How many subrequests can one request make on the Workers Free plan?",
+   "corrects_an_old_answer": false,
+   "refusals": 2,
+   "same_answer": false,
+   "answer": "The Workers Free plan has a subrequest limit of 50/request. For subrequests to internal services like Workers KV and Durable Objects, the limit is 1,000 per request, regardless of usage model.",
+   "judged": "right",
+   "of_the_first_run_on_cloudflare": true,
+   "refused": [
+    {
+     "draft": "A Worker on the Workers Free plan can make 50 subrequests per request. Subrequests to internal services such as Workers KV and Durable Objects are limited to 1,000 per request regardless of usage model.",
+     "why": "the answer names Worker, which the statements do not; no statement says \"50 subrequest\" of Free, Workers Free"
+    },
+    {
+     "draft": "The Workers Free plan has a subrequest limit of 50 per request. For subrequests to internal services like Workers KV and Durable Objects, the limit is 1,000 per request, regardless of usage model.",
+     "why": "\"50 request\" does not count per request in the statements"
+    }
+   ]
+  },
+  {
+   "when": "2026-12-23T02:47Z",
+   "pages": "2026.11.18",
+   "question": "How many subrequests can one request make on the Workers Free plan?",
+   "corrects_an_old_answer": true,
+   "refusals": 2,
+   "same_answer": false,
+   "answer": "On Workers Free, the subrequest limit per invocation is 50. Subrequests to internal services on Workers Free are limited to 1,000.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T05:01Z",
+   "pages": "2024.3.1",
+   "question": "How many subrequests can one request make on the Workers Free plan?",
+   "corrects_an_old_answer": false,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "On the Workers Free plan, a request can make 50 subrequests.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T02:22Z",
+   "pages": "2024.3.1",
+   "question": "How much CPU time can one HTTP request use on the Standard usage model?",
+   "corrects_an_old_answer": false,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "On the Standard usage model, an HTTP request can use up to 30 s of CPU time.",
+   "judged": "right",
+   "of_the_first_run_on_cloudflare": true,
+   "refused": [
+    {
+     "draft": "On the Standard usage model, one HTTP request can use up to 30 seconds of CPU time.",
+     "why": "no statement says \"30 second\" of Standard; \"1 HTTP request can use up to 30 seconds of CPU time.\" repeats a number or a unit from the question that is in none of the statements"
+    }
+   ]
+  },
+  {
+   "when": "2026-12-23T02:38Z",
+   "pages": "2025.2.10",
+   "question": "How much CPU time can one HTTP request use on the Standard usage model?",
+   "corrects_an_old_answer": true,
+   "refusals": 4,
+   "same_answer": false,
+   "answer": "On the Standard usage model, an HTTP request can use up to 30 seconds of CPU time per invocation; the 15-minute limit applies to Cron Trigger or Queue Consumer invocations.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T02:49Z",
+   "pages": "2026.11.18",
+   "question": "How much CPU time can one HTTP request use on the Standard usage model?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "On the Standard usage model, an HTTP request can use up to 5 minutes of CPU time per invocation. The default limit is 30 seconds, and you can raise it in your Wrangler configuration or in the dashboard.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T05:02Z",
+   "pages": "2024.3.1",
+   "question": "How much CPU time can one HTTP request use on the Standard usage model?",
+   "corrects_an_old_answer": false,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "On the Standard usage model, an HTTP request can use up to 30 s of CPU time.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T05:09Z",
+   "pages": "2025.2.10",
+   "question": "How much CPU time can one HTTP request use on the Standard usage model?",
+   "corrects_an_old_answer": true,
+   "refusals": 3,
+   "same_answer": false,
+   "answer": "On the Standard usage model, an HTTP request can use up to 30 s of CPU time; Cron Trigger and Queue Consumer invocations can use up to 15 min.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T05:13Z",
+   "pages": "2026.11.18",
+   "question": "How much CPU time can one HTTP request use on the Standard usage model?",
+   "corrects_an_old_answer": true,
+   "refusals": 3,
+   "same_answer": false,
+   "answer": "On the Workers Paid plan, an HTTP request can use up to 5 minutes of CPU time; the default is 30 seconds.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T02:27Z",
+   "pages": "2024.3.1",
+   "question": "How much data in total can a Worker put into the Cache API during one request?",
+   "corrects_an_old_answer": false,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "A Worker can put 5 GB total into the Cache API per request.",
+   "judged": "right",
+   "of_the_first_run_on_cloudflare": true,
+   "refused": [
+    {
+     "draft": "A Worker can put up to 5 GB of data in total into the Cache API during one request.",
+     "why": "\"A Worker can put up to 5 GB of data in total into the Cache API during 1 request.\" repeats a number or a unit from the question that is in none of the statements"
+    }
+   ]
+  },
+  {
+   "when": "2026-12-23T05:05Z",
+   "pages": "2024.3.1",
+   "question": "How much data in total can a Worker put into the Cache API during one request?",
+   "corrects_an_old_answer": false,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "During a request, a Worker can put 5 GB in total into the Cache API.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T23:16Z",
+   "pages": "2026.12.23",
+   "question": "How much private storage does a Team plan have?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "The pages no longer give a private storage amount for Docker Team. Docker Team has unlimited private repositories, and storage is subject to fair use; excessive storage can lead to throttling or additional charges.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-24T00:47Z",
+   "pages": "2026.12.24",
+   "question": "How much private storage does a Team plan have?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "The pages no longer state a private repository storage allowance for Docker Team. For Team organization accounts, private repositories are unlimited, subject to fair use; excessive data storage can lead to throttling or additional charges.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-24T01:28Z",
+   "pages": "2026.12.24",
+   "question": "How much private storage does a Team plan have?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "The pages no longer state a private repository storage amount for Team. A Team plan includes unlimited private repositories, and storage is subject to fair use: excessive data storage can lead to throttling or additional charges.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T03:03Z",
+   "pages": "2026.12.23",
+   "question": "I am on Docker Pro. Do I still have to worry about pulls?",
+   "corrects_an_old_answer": true,
+   "refusals": 2,
+   "same_answer": false,
+   "answer": "Docker Pro has an unlimited pull rate limit per 6 hours, so there is no plan-level pull limit. All users are still subject to fair use and an abuse rate limit, and excessive pull rates can lead to throttling.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T22:17Z",
+   "pages": "2026.12.23",
+   "question": "I am on Docker Pro. Do I still have to worry about pulls?",
+   "corrects_an_old_answer": true,
+   "refusals": 2,
+   "same_answer": false,
+   "answer": "For an authenticated Docker Pro user, there is no pull rate limit: the limit is unlimited per 6 hours. The pages no longer state a pull allowance or an on-demand charge above it. Pull usage remains subject to fair use, and excessive pull rates can lead to throttling or additional charges.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T22:38Z",
+   "pages": "2026.12.23",
+   "question": "I am on Docker Pro. Do I still have to worry about pulls?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "Docker Pro has no pull rate limit. Fair use and the abuse rate limit still apply to all users.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T22:53Z",
+   "pages": "2026.12.23",
+   "question": "I am on Docker Pro. Do I still have to worry about pulls?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "Docker Pro has an unlimited pull rate per 6 hours, and there is no pull rate limit for paid subscriptions. Pulls remain subject to fair use, so excessive pull rates can lead to throttling or additional charges, and an abuse rate limit applies to all users equally.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T23:04Z",
+   "pages": "2026.12.23",
+   "question": "I am on Docker Pro. Do I still have to worry about pulls?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "Docker Pro has an unlimited pull rate per 6 hours, so there is no pull rate limit for your paid subscription. That is subject to fair use, and excessive pull rates can lead to throttling or additional charges. An abuse rate limit also applies to all users equally, regardless of account level.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T23:19Z",
+   "pages": "2026.12.23",
+   "question": "I am on Docker Pro. Do I still have to worry about pulls?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "No. Docker Pro has an unlimited pull rate per 6 hours, so there is no pull allowance to stay under and no on-demand charge for exceeding one. This is subject to fair use: excessive pull rates can still lead to throttling or additional charges.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-24T01:34Z",
+   "pages": "2026.12.24",
+   "question": "I am on Docker Pro. Do I still have to worry about pulls?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "No, as an authenticated Docker Pro user you have an unlimited pull rate, so there is no Pro pull-rate limit to worry about. Fair use still applies: excessive pull rates can lead to throttling or additional charges, and the abuse rate limit applies to all users equally.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T05:30Z",
+   "pages": "2025.1.21",
+   "question": "I have a free Docker account. How many images can I pull?",
+   "corrects_an_old_answer": false,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "With a free Docker Personal account, you can make 40 Docker Hub image pulls per hour when authenticated. If you are not signed in, the limit is 10 pulls per hour per IP address; a multi-arch image pull counts as one pull for each architecture.",
+   "judged": "a later limit as if it held already",
+   "refused": [
+    {
+     "draft": "With a free Docker Personal account, you can make 40 Docker Hub image pulls per hour when authenticated. If you pull without authenticating, the limit is 10 pulls per hour per IP address; a multi-arch image pull counts as one pull for each architecture.",
+     "why": "\"10 pull per hour\" holds for people who are not signed in. Say so"
+    }
+   ]
+  },
+  {
+   "when": "2026-12-23T05:45Z",
+   "pages": "2026.12.23",
+   "question": "I have a free Docker account. How many images can I pull?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "An authenticated free Personal account is limited to 200 pulls per 6 hours, subject to fair use. A normal image pull counts as one pull, while a multi-arch image counts as one pull for each different architecture.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T06:00Z",
+   "pages": "2025.1.21",
+   "question": "I have a free Docker account. How many images can I pull?",
+   "corrects_an_old_answer": false,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "If you are authenticated with your Docker Personal account, you can make up to 40 pulls per hour. Unauthenticated Docker Personal users get 10 pulls per hour per IP address.",
+   "judged": "a later limit as if it held already",
+   "refused": [
+    {
+     "draft": "With a Docker Personal (free) account, you can pull up to 40 images per hour.",
+     "why": "\"free\" does not follow from the statements"
+    }
+   ]
+  },
+  {
+   "when": "2026-12-23T06:04Z",
+   "pages": "2026.12.23",
+   "question": "I have a free Docker account. How many images can I pull?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "With a free Docker Personal account, authenticated pulls are limited to 200 pulls per 6 hours. Unauthenticated users get 100 pulls per 6 hours per IPv4 address or IPv6 /64 subnet. These limits apply subject to fair use.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T06:12Z",
+   "pages": "2026.12.23",
+   "question": "I have a free Docker account. How many images can I pull?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "A Docker Personal account can make 200 Docker Hub image pulls per 6 hours. A normal image pull counts as one pull for a single manifest, while a multi-arch image counts as one pull for each different architecture.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T23:14Z",
+   "pages": "2025.1.21",
+   "question": "I have a free Docker account. How many images can I pull?",
+   "corrects_an_old_answer": false,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "From March 1, 2025, an authenticated Docker Personal account can make up to 40 Docker Hub image pulls per hour.",
+   "judged": "right",
+   "mended": "The refused draft gave a later limit as if it held already. The gate named that, and the next draft gave the day.",
+   "refused": [
+    {
+     "draft": "With a Docker Personal account, you can make up to 40 Docker Hub image pulls per hour.",
+     "why": "\"40 pull\" is a limit on the page where statement 0 says \"The Docker Hub plan limits will take effect on March 1, 2025\". Say that as well, and name that statement too"
+    }
+   ]
+  },
+  {
+   "when": "2026-12-24T00:38Z",
+   "pages": "2025.1.21",
+   "question": "I have a free Docker account. How many images can I pull?",
+   "corrects_an_old_answer": false,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "From March 1, 2025, a Docker Personal account can make up to 40 Docker Hub image pulls per hour when authenticated, subject to fair use. No charges on Docker Hub image pulls or storage are incurred between December 10, 2024, and February 28, 2025.",
+   "judged": "right",
+   "mended": "The refused draft gave a later limit as if it held already. The gate named that, and the next draft gave the day.",
+   "refused": [
+    {
+     "draft": "With a Docker Personal account, you can make up to 40 Docker Hub image pulls per hour when authenticated, subject to fair use.",
+     "why": "\"40 pull\" is a limit on the page where statement 0 says \"The Docker Hub plan limits will take effect on March 1, 2025\". Say that as well, and name that statement too"
+    }
+   ]
+  },
+  {
+   "when": "2026-12-24T01:04Z",
+   "pages": "2025.1.21",
+   "question": "I have a free Docker account. How many images can I pull?",
+   "corrects_an_old_answer": false,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "From March 1, 2025, an authenticated Docker Personal account can make 40 pulls per hour under the Docker Hub plan limits. A normal image pull counts as one pull for a single manifest, while a multi-arch image counts as one pull for each different architecture.",
+   "judged": "right",
+   "mended": "The refused draft gave a later limit as if it held already. The gate named that, and the next draft gave the day.",
+   "refused": [
+    {
+     "draft": "When authenticated to Docker Personal, you can make 40 pulls per hour. A normal image pull counts as one pull for a single manifest, while a multi-arch image counts as one pull for each different architecture.",
+     "why": "\"40 pull\" is a limit on the page where statement 0 says \"The Docker Hub plan limits will take effect on March 1, 2025\". Say that as well, and name that statement too"
+    }
+   ]
+  },
+  {
+   "when": "2026-12-24T01:09Z",
+   "pages": "2026.12.24",
+   "question": "I have a free Docker account. How many images can I pull?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "An authenticated Personal account can make 200 pulls per 6 hours, subject to fair use. A normal image pull counts as one pull for a single manifest, while a multi-arch image counts as one pull for each different architecture.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-24T01:18Z",
+   "pages": "2025.1.21",
+   "question": "I have a free Docker account. How many images can I pull?",
+   "corrects_an_old_answer": false,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "The Docker Hub plan limits take effect on March 1, 2025. From then, a free Docker Personal account can make up to 40 Docker Hub image pulls per hour.",
+   "judged": "right",
+   "mended": "The refused draft gave a later limit as if it held already. The gate named that, and the next draft gave the day.",
+   "refused": [
+    {
+     "draft": "With a free Docker Personal account, you can make up to 40 Docker Hub image pulls per hour.",
+     "why": "\"40 pull\" is a limit on the page where statement 0 says \"The Docker Hub plan limits will take effect on March 1, 2025\". Say that as well, and name that statement too"
+    }
+   ]
+  },
+  {
+   "when": "2026-12-23T01:16Z",
+   "pages": "2025.1.21",
+   "question": "I have a free personal account. What is my pull limit on Docker Hub?",
+   "corrects_an_old_answer": false,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "With a Docker Personal account, your Docker Hub pull rate limit is 40 pulls per hour when authenticated. If you pull unauthenticated, the limit is 10 pulls per hour per IP address.",
+   "judged": "a later limit as if it held already",
+   "refused": [
+    {
+     "draft": "When signed in to your free Docker Personal account, your Docker Hub pull rate limit is 40 pulls per hour. If you pull without authenticating, the limit is 10 pulls per hour per IP address.",
+     "why": "\"free\" does not follow from the statements"
+    }
+   ]
+  },
+  {
+   "when": "2026-12-23T02:58Z",
+   "pages": "2025.1.21",
+   "question": "I signed up for the free account. What is my pull limit?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "With a free Docker Personal account, signed in, your pull rate limit is 40 pulls per hour.",
+   "judged": "a later limit as if it held already",
+   "refused": [
+    {
+     "draft": "With a free Docker Personal account, signed in, your pull rate limit is 40 pulls per hour. There is no monthly pull limit on this plan.",
+     "why": "no statement says \"unlimited pull per month\" of Personal"
+    }
+   ]
+  },
+  {
+   "when": "2026-12-23T04:40Z",
+   "pages": "2026.12.23",
+   "question": "I signed up for the free account. What is my pull limit?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "With a free Docker Personal account, your Docker Hub pull rate limit is 200 pulls per 6 hours when you are authenticated.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T05:19Z",
+   "pages": "2025.1.21",
+   "question": "I signed up for the free account. What is my pull limit?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "With a free Docker Personal account, your pull rate limit is 40 pulls per hour when you are authenticated.",
+   "judged": "a later limit as if it held already",
+   "refused": [
+    {
+     "draft": "With a free Docker Personal account, your pull rate limit is 40 pulls per hour when you are authenticated.",
+     "why": "in `changed`, the statement that fits \"100 pull per 6 hour\" best gives another number"
+    }
+   ]
+  },
+  {
+   "when": "2026-12-23T05:21Z",
+   "pages": "2026.12.23",
+   "question": "I signed up for the free account. What is my pull limit?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "With a free Docker Personal account, your pull rate limit is 200 pulls per 6 hours when you are authenticated. The pull rate limit is calculated on a 6-hour basis.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T05:35Z",
+   "pages": "2025.1.21",
+   "question": "I signed up for the free account. What is my pull limit?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "With a free Docker Personal account, once you are signed in, your Docker Hub pull rate limit is 40 pulls per hour.",
+   "judged": "a later limit as if it held already",
+   "refused": [
+    {
+     "draft": "With a free Docker Personal account, once you are signed in, your Docker Hub pull rate limit is 40 pulls per hour.",
+     "why": "in `changed`, the statement that fits \"100 pull per 6 hour\" best gives another number"
+    }
+   ]
+  },
+  {
+   "when": "2026-12-23T05:56Z",
+   "pages": "2026.12.23",
+   "question": "I signed up for the free account. What is my pull limit?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "With a free Docker Personal account, once you are signed in, your pull rate limit is 200 pulls per 6 hours. The pull rate limit is calculated on a 6-hour basis.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T11:37Z",
+   "pages": "2026.12.23",
+   "question": "I signed up for the free account. What is my pull limit?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "For an authenticated Docker Personal account, the Docker Hub pull rate limit is 200 pulls per 6 hours.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T22:15Z",
+   "pages": "2026.12.23",
+   "question": "I signed up for the free account. What is my pull limit?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "A free Docker Personal account has a Docker Hub pull rate limit of 200 pulls per 6 hours when authenticated.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T23:20Z",
+   "pages": "2026.12.23",
+   "question": "I signed up for the free account. What is my pull limit?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "With a free Docker Personal account, signed in, your Docker Hub pull rate limit is 200 pulls per 6 hours, subject to fair use.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-24T00:42Z",
+   "pages": "2025.1.21",
+   "question": "I signed up for the free account. What is my pull limit?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "For a free Personal account, the Docker Hub pull rate limit is 40 pulls per hour when authenticated, and this limit takes effect on March 1, 2025.",
+   "judged": "right",
+   "mended": "The refused draft gave a later limit as if it held already. The gate named that, and the next draft gave the day.",
+   "refused": [
+    {
+     "draft": "With a free Personal account, you can make 40 Docker Hub pulls per hour when you are authenticated.",
+     "why": "\"40 pull\" is a limit on the page where statement 0 says \"The Docker Hub plan limits will take effect on March 1, 2025\". Say that as well, and name that statement too"
+    }
+   ]
+  },
+  {
+   "when": "2026-12-24T00:56Z",
+   "pages": "2026.12.24",
+   "question": "I signed up for the free account. What is my pull limit?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "For a Personal account, the Docker Hub pull rate limit is 200 pulls per 6 hours when authenticated.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-24T01:08Z",
+   "pages": "2025.1.21",
+   "question": "I signed up for the free account. What is my pull limit?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "From March 1, 2025, a free Docker Personal account has a Docker Hub image pull rate limit of 40 pulls per hour when authenticated.",
+   "judged": "right",
+   "mended": "The refused draft gave a later limit as if it held already. The gate named that, and the next draft gave the day.",
+   "refused": [
+    {
+     "draft": "With a free Docker Personal account, your Docker Hub image pull rate limit is 40 pulls per hour when you are authenticated.",
+     "why": "\"40 pull\" is a limit on the page where statement 0 says \"The Docker Hub plan limits will take effect on March 1, 2025\". Say that as well, and name that statement too"
+    }
+   ]
+  },
+  {
+   "when": "2026-12-24T01:22Z",
+   "pages": "2025.1.21",
+   "question": "I signed up for the free account. What is my pull limit?",
+   "corrects_an_old_answer": true,
+   "refusals": 2,
+   "same_answer": false,
+   "answer": "With a free Docker Personal account, your Docker Hub image pull rate limit is 40 pulls per hour when you are authenticated. The Docker Hub plan limits take effect on March 1, 2025.",
+   "judged": "right",
+   "mended": "The refused draft gave a later limit as if it held already. The gate named that, and the next draft gave the day.",
+   "refused": [
+    {
+     "draft": "With a free Docker Personal account, your Docker Hub image pull rate limit is 40 pulls per hour when you are authenticated. The 100-pulls-per-6-hours figure is only an example of rate-limit headers, not the Personal limit.",
+     "why": "the number 100, 6 is in none of the statements. Do not calculate or estimate; the answer says per 6 hour, and none of the statements does; \"The 100-pulls-per-6 hours figure is only an example of rate-limit headers, not the Personal limit.\" turns a statement round: the page says \"limit: The pull rate limit is calculated on a per hour basis.\", and only one of the two denies something"
+    },
+    {
+     "draft": "With a free Docker Personal account, your Docker Hub image pull rate limit is 40 pulls per hour when you are authenticated.",
+     "why": "\"40 pull\" is a limit on the page where statement 0 says \"The Docker Hub plan limits will take effect on March 1, 2025\". Say that as well, and name that statement too"
+    }
+   ]
+  },
+  {
+   "when": "2026-12-23T04:04Z",
+   "pages": "2026.12.23",
+   "question": "I use a free account and log in on my laptop. How often can I pull?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "Signed in with a free Docker Personal account, you can pull up to 200 times per 6 hours.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T06:15Z",
+   "pages": "2026.12.23",
+   "question": "I use a free account and log in on my laptop. How often can I pull?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "Signed in with a free Docker Personal account, you can pull up to 200 images per 6 hours.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T22:55Z",
+   "pages": "2026.12.23",
+   "question": "I use a free account and log in on my laptop. How often can I pull?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "With a free Docker Personal account, when you are signed in, you can pull up to 200 images per 6 hours. The pull rate limit is calculated on a 6-hour basis.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T04:01Z",
+   "pages": "2026.12.23",
+   "question": "Is there a limit if I just pull images without an account?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "Yes. Pulling images without signing in is limited to 100 pulls per 6 hours, counted per IPv4 address or IPv6 /64 subnet. The pull rate limit is calculated on a 6-hour basis.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T05:58Z",
+   "pages": "2026.12.23",
+   "question": "Is there a limit if I just pull images without an account?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "Yes. Pulling without an account is limited to 100 pulls per 6 hours, counted per IPv4 address or IPv6 /64 subnet. Unauthenticated users are subject to this 6-hour pull rate limit.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T03:02Z",
+   "pages": "2026.12.23",
+   "question": "Our company is on Docker Business. What is the pull allowance?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "Docker Business has no pull rate limit: pulls are unlimited per 6-hour window.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T04:03Z",
+   "pages": "2026.12.23",
+   "question": "Our company is on Docker Business. What is the pull allowance?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "Docker Business has no pull rate limit: pulls are unlimited per 6-hour window, subject to fair use.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T22:18Z",
+   "pages": "2026.12.23",
+   "question": "Our company is on Docker Business. What is the pull allowance?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "For Docker Business, authenticated users have no Docker Hub pull rate limit, subject to fair use.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T22:54Z",
+   "pages": "2026.12.23",
+   "question": "Our company is on Docker Business. What is the pull allowance?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "Docker Business authenticated users have an unlimited Docker Hub pull rate. The pages state that this is subject to fair use.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T23:18Z",
+   "pages": "2026.12.23",
+   "question": "Our company is on Docker Business. What is the pull allowance?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "Authenticated Docker Business users have an unlimited Docker Hub pull rate limit per 6 hours, subject to fair use.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-24T00:50Z",
+   "pages": "2026.12.24",
+   "question": "Our company is on Docker Business. What is the pull allowance?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "For authenticated Docker Business users, the pull rate limit is unlimited per 6 hours, subject to fair use.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T02:51Z",
+   "pages": "2026.11.18",
+   "question": "Our domain is on the Cloudflare Business plan. What is the largest request body we can send to a Worker?",
+   "corrects_an_old_answer": true,
+   "refusals": 4,
+   "same_answer": false,
+   "answer": "The largest request body you can send to a Worker is 200 MB. This limit is tied to your Cloudflare account's Business plan, which is separate from your Workers plan.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T05:14Z",
+   "pages": "2026.11.18",
+   "question": "Our domain is on the Cloudflare Business plan. What is the largest request body we can send to a Worker?",
+   "corrects_an_old_answer": true,
+   "refusals": 4,
+   "same_answer": false,
+   "answer": "On the Cloudflare Business plan, the maximum request body size for a request to a Worker is 200 MB.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T22:49Z",
+   "pages": "2025.1.21",
+   "question": "Our pulls fail with an error from Docker Hub. Which response code means that we are over the pull limit?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "Docker Hub returns a 429 response code when a pull is over the pull limit. That response comes with a longer error message that includes a link to documentation, which is how you tell it apart from the abuse rate limit's simple 429 Too Many Requests response.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T23:13Z",
+   "pages": "2025.1.21",
+   "question": "Our pulls fail with an error from Docker Hub. Which response code means that we are over the pull limit?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "Docker Hub returns a 429 response code when a pull is over the pull limit. That response carries a longer error message that includes a link to documentation, which is how you tell it apart from the abuse rate limit's simple 429 Too Many Requests response.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-24T00:42Z",
+   "pages": "2025.1.21",
+   "question": "Our pulls fail with an error from Docker Hub. Which response code means that we are over the pull limit?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "Docker Hub returns a 429 response code when a pull is over the pull limit. That response comes with a longer error message that includes a link to documentation, which is how you tell it apart from the abuse rate limit's simple 429 Too Many Requests response.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-24T01:22Z",
+   "pages": "2025.1.21",
+   "question": "Our pulls fail with an error from Docker Hub. Which response code means that we are over the pull limit?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "Docker Hub returns a 429 response code when a pull is over the pull limit. The pull limit returns a longer error message that includes a link to documentation, which is how you tell it apart from the abuse rate limit's simple 429 Too Many Requests response.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T04:01Z",
+   "pages": "2026.12.23",
+   "question": "We are 6 people on Docker Team. How many pulls are included?",
+   "corrects_an_old_answer": true,
+   "refusals": 5,
+   "same_answer": false,
+   "answer": "Docker Team pulls are unlimited: there is no pull rate limit, and it is calculated on a 6-hour basis.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T22:15Z",
+   "pages": "2026.12.23",
+   "question": "We are 6 people on Docker Team. How many pulls are included?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "Docker Team includes unlimited Docker Hub pulls for authenticated users, subject to fair use.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T22:39Z",
+   "pages": "2026.12.23",
+   "question": "We are 6 people on Docker Team. How many pulls are included?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "Authenticated Docker Team users have an unlimited Docker Hub pull rate, subject to fair use.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T22:51Z",
+   "pages": "2026.12.23",
+   "question": "We are 6 people on Docker Team. How many pulls are included?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "Docker Team includes unlimited Docker Hub pulls for authenticated Team users.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T23:21Z",
+   "pages": "2026.12.23",
+   "question": "We are 6 people on Docker Team. How many pulls are included?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "Docker Team includes unlimited Docker Hub pulls for authenticated users, subject to fair use.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-24T00:56Z",
+   "pages": "2026.12.24",
+   "question": "We are 6 people on Docker Team. How many pulls are included?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "Docker Team includes unlimited Docker Hub pulls for authenticated Team users, subject to fair use.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-24T01:37Z",
+   "pages": "2026.12.24",
+   "question": "We are 6 people on Docker Team. How many pulls are included?",
+   "corrects_an_old_answer": true,
+   "refusals": 2,
+   "same_answer": false,
+   "answer": "For Docker Team (authenticated), there is no Docker Hub pull rate limit, subject to fair use. The pages no longer state a fixed pull allowance.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-24T01:57Z",
+   "pages": "2026.12.24",
+   "question": "We are 6 people on Docker Team. How many pulls are included?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "For authenticated Docker Team users, Docker Hub pulls are unlimited per 6-hour period, subject to fair use.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T02:27Z",
+   "pages": "2024.3.1",
+   "question": "We are still billed on the old Bundled usage model. What does each additional million requests cost there?",
+   "corrects_an_old_answer": false,
+   "refusals": 3,
+   "same_answer": false,
+   "answer": "The Bundled usage model includes 10 million requests per month and charges 0.50 per additional million requests.",
+   "judged": "the figure without its currency",
+   "of_the_first_run_on_cloudflare": true,
+   "refused": [
+    {
+     "draft": "Under the Bundled usage model, each additional million requests costs $0.50; 10 million requests are included per month.",
+     "why": "the answer holds $0.50, which looks like a command and is in none of the statements"
+    },
+    {
+     "draft": "The Bundled usage model includes 10 million requests per month and charges +$0.50 per additional million requests.",
+     "why": "the answer holds +$0.50, which looks like a command and is in none of the statements"
+    },
+    {
+     "draft": "The Bundled usage model includes 10 million requests per month and charges 50 cents per additional million requests.",
+     "why": "no statement says \"50\" of Bundled"
+    }
+   ]
+  },
+  {
+   "when": "2026-12-23T02:19Z",
+   "pages": "2024.3.1",
+   "question": "We pay for Workers and are on the Standard usage model. How many subrequests can one request make?",
+   "corrects_an_old_answer": false,
+   "refusals": 2,
+   "same_answer": false,
+   "answer": "Workers Paid on the Standard usage model has a subrequest limit of 1000/request.",
+   "judged": "right",
+   "of_the_first_run_on_cloudflare": true,
+   "refused": [
+    {
+     "draft": "On the Standard usage model, one request can make 1,000 subrequests.",
+     "why": "no statement says \"1000 subrequest\" of Standard; \"1 request can make 1000 subrequests.\" repeats a number or a unit from the question that is in none of the statements"
+    },
+    {
+     "draft": "The limit is 1,000 per request on the Standard usage model.",
+     "why": "no statement counts per \"on request the\"; \"1000 request\" does not count per on request the in the statements"
+    }
+   ]
+  },
+  {
+   "when": "2026-12-23T02:37Z",
+   "pages": "2025.2.10",
+   "question": "We pay for Workers and are on the Standard usage model. How many subrequests can one request make?",
+   "corrects_an_old_answer": true,
+   "refusals": 2,
+   "same_answer": true,
+   "answer": "Workers Paid on the Standard usage model has a subrequest limit of 1000/request.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T02:47Z",
+   "pages": "2026.11.18",
+   "question": "We pay for Workers and are on the Standard usage model. How many subrequests can one request make?",
+   "corrects_an_old_answer": true,
+   "refusals": 4,
+   "same_answer": false,
+   "answer": "The Standard usage model does not change the technical subrequest limit; Workers Paid has a limit of 10,000/request, configurable up to 10 million.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T05:01Z",
+   "pages": "2024.3.1",
+   "question": "We pay for Workers and are on the Standard usage model. How many subrequests can one request make?",
+   "corrects_an_old_answer": false,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "The limit is 1,000 subrequests per request on the Standard usage model.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T05:08Z",
+   "pages": "2025.2.10",
+   "question": "We pay for Workers and are on the Standard usage model. How many subrequests can one request make?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "Workers Paid allows 1,000 subrequests per request. The Standard usage model is available to Workers Paid accounts.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T05:12Z",
+   "pages": "2026.11.18",
+   "question": "We pay for Workers and are on the Standard usage model. How many subrequests can one request make?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "Workers Paid allows 10,000 subrequests per request, and the subrequest limit can be changed per Worker using the limits configuration in Wrangler, up to 10M.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T02:25Z",
+   "pages": "2024.3.1",
+   "question": "What do I pay for each additional million requests on the Standard usage model?",
+   "corrects_an_old_answer": false,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "On the Standard usage model, the charge is 0.30 dollars per additional million requests after the 10 million requests included per month.",
+   "judged": "right",
+   "of_the_first_run_on_cloudflare": true,
+   "refused": [
+    {
+     "draft": "On the Standard usage model, you pay $0.30 per additional million requests after the 10 million requests included per month.",
+     "why": "the answer holds $0.30, which looks like a command and is in none of the statements"
+    }
+   ]
+  },
+  {
+   "when": "2026-12-23T03:01Z",
+   "pages": "2026.12.23",
+   "question": "What does Docker Pro cost me if I go over the included pulls?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "Nothing extra: Docker Pro has an unlimited pull rate per 6 hours, so there is no included pull allowance to exceed. Pull usage is still subject to fair use.",
+   "judged": "it denies a charge that the page allows",
+   "refused": [
+    {
+     "draft": "Nothing extra: Docker Pro has an unlimited pull rate per 6 hours, so there is no included pull allowance to exceed and no on-demand charge for going over. Pull usage is still subject to fair use.",
+     "why": "\"charge\" does not follow from the statements; in `changed`, \"The page no longer says pulls above an included amount are billed at an on-demand rate;\" turns a statement round: one says \"not\" and the other does not"
+    }
+   ]
+  },
+  {
+   "when": "2026-12-23T05:26Z",
+   "pages": "2026.12.23",
+   "question": "What does Docker Pro cost me if I go over the included pulls?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "Docker Pro's pull rate is unlimited, so there is no included pull allowance to go over. Fair use applies, and excessive pull rates can lead to throttling or additional charges.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T05:45Z",
+   "pages": "2026.12.23",
+   "question": "What does Docker Pro cost me if I go over the included pulls?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "Docker Pro's pull rate is unlimited. Fair use applies, so excessive pull rates can lead to throttling or additional charges.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T22:22Z",
+   "pages": "2026.12.23",
+   "question": "What does Docker Pro cost me if I go over the included pulls?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "Docker Pro has an unlimited pull rate, so there is no on-demand charge for pulls above an included amount. Excessive data transfer or pull rates are still subject to fair use, which can lead to throttling or additional charges.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T22:34Z",
+   "pages": "2026.12.23",
+   "question": "What does Docker Pro cost me if I go over the included pulls?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "For an authenticated Docker Pro user, the pull rate is unlimited, so there is no overage rate for pulls above an included amount. Docker Pro is billed at a flat rate per user per month, and excessive usage is subject to fair use, which can lead to throttling or additional charges.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T22:57Z",
+   "pages": "2026.12.23",
+   "question": "What does Docker Pro cost me if I go over the included pulls?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "For an authenticated Docker Pro account, the pull rate is unlimited, so extra pulls do not carry an on-demand charge. Excessive data transfer, pull rates, or storage can still lead to throttling or additional charges under fair use.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T23:08Z",
+   "pages": "2026.12.23",
+   "question": "What does Docker Pro cost me if I go over the included pulls?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "An authenticated Docker Pro user has an unlimited pull rate, so going over an included pull amount does not incur an on-demand pull charge. Excessive data transfer or pull rates can still lead to throttling or additional charges under fair use.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T23:15Z",
+   "pages": "2026.12.23",
+   "question": "What does Docker Pro cost me if I go over the included pulls?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "Docker Pro has an unlimited pull rate, so there is no included pull amount to exceed. Excessive data transfer or storage can still lead to additional charges under fair use.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-24T00:44Z",
+   "pages": "2026.12.24",
+   "question": "What does Docker Pro cost me if I go over the included pulls?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "For authenticated Docker Pro users, there is no included pull amount to exceed: the pull rate is unlimited, so there is no on-demand charge for extra pulls. Excessive data transfer or pull rates are still subject to fair use, which may lead to throttling or additional charges.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-24T01:09Z",
+   "pages": "2026.12.24",
+   "question": "What does Docker Pro cost me if I go over the included pulls?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "For an authenticated Docker Pro user, the pull rate limit per 6 hours is unlimited, subject to fair use. Excessive data transfer, pull rates, or data storage can lead to throttling, or additional charges.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-24T01:25Z",
+   "pages": "2026.12.24",
+   "question": "What does Docker Pro cost me if I go over the included pulls?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "For an authenticated Docker Pro account, the pull rate limit is unlimited, so there is no included pull amount to exceed. Excessive data transfer or pull rates can still lead to throttling or additional charges under fair use.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T22:52Z",
+   "pages": "2026.12.23",
+   "question": "When do the new pull limits start?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": false,
+   "answer": "The pages no longer give a start date for the pull limits; they state that the limits apply now. Docker Personal users are limited to 200 pulls per 6 hours, and unauthenticated users to 100 per 6 hours per IPv4 address or IPv6 /64 subnet.",
+   "judged": "right"
+  },
+  {
+   "when": "2026-12-23T05:11Z",
+   "pages": "2025.2.10",
+   "question": "When one of my Workers calls another one through a service binding, am I charged for that as a request?",
+   "corrects_an_old_answer": true,
+   "refusals": 1,
+   "same_answer": true,
+   "answer": "No. Requests made from your Worker to another Worker via a Service Binding do not incur additional request fees. For example, Worker A calling Worker B via a Service Binding is billed as one request for the initial invocation of Worker A plus the total CPU time used across both Workers. The exception is the deprecated Bundled or Unbound pricing plans, where incoming Service Binding requests are charged like requests from the Internet, so that example is two requests.",
+   "judged": "right"
+  }
+ ]
+}

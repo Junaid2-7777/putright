@@ -8,6 +8,7 @@ from small_run import CODE, LAPTOP, PULLS, made
 from putright import story
 from putright.letters import answer_in, withdrawn
 from putright.libraries import LIBRARIES
+from putright.site import LEDGER
 from putright.store import Store
 
 
@@ -55,6 +56,23 @@ def test_the_numbers_of_a_day_are_those_of_the_ledger(told, ledger):
     for day in list(days.values())[:-1]:
         fresh = [r for r in told["runs"] if r["day"] == day["day"]]
         assert day["carried"] == day["answers"]["broke"] - len(fresh), "what does not hold is either looked into that day, or its correction from before still waits"
+
+
+def test_a_version_that_no_answer_was_tested_on_is_no_day_of_the_run(tmp_path):
+    """The replay would say of it that no answer broke, and nobody knows that."""
+    def days(ledger, *skipped):
+        (tmp_path / "copy.db").write_bytes(ledger.read_bytes())
+        store = Store(tmp_path / "copy.db")
+        for version in skipped:
+            store.write("delete from results where release=?", version)
+        found = story.tell(store, {}, LIBRARIES["demo"])["days"]
+        store.db.close()
+        return {d["version"]: d for d in found if not d.get("check")}
+
+    published = days(LEDGER)
+    assert published and all(sum(d["answers"].values()) for d in published.values()), "in the recording that is published"
+    found = days(made() / "demo.db", "2025.3.27")
+    assert list(found) == ["2025.1.21", "2025.2.22", "2025.4.2"] and found["2025.4.2"]["lines"]["gone"] > 1, "its lines are held against the last version that was tested"
 
 
 def test_two_pages_that_disagree_are_shown_with_both_lines(told):

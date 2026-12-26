@@ -38,6 +38,8 @@ def test_the_desk_gets_both_figures(monkeypatch, tmp_path):
     ("Docker Pro allows 100 pulls per day.", "Docker Pro and Docker Team allow 100 pulls per day, and each pull counts once.", False),
     ("An upload may take 5 minutes.", "An upload may take 300 seconds.", False),
     ("Version checks do not count.", "No. Version checks are not counted.", False),
+    ("Refunds are possible. You also get support.", "You also get support.", True),
+    ("Docker Pro and Docker Team may do that.", "Docker Team may do that.", False),  # one plan is dropped beside another. The details say that the second model decides about it
 ])  # fmt: skip
 def test_what_is_gone_from_the_answer_matters(monkeypatch, old, new, differs):
     assert another_matter(old, new, "What applies?", N) is differs

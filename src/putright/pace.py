@@ -12,6 +12,7 @@ from contextvars import ContextVar
 from pathlib import Path
 
 import httpx
+from opentelemetry import trace
 
 from .settings import ROOT
 
@@ -123,8 +124,13 @@ class PacedClient(httpx.AsyncClient):
         return await self._paced(request, **options)
 
     async def _paced(self, request: httpx.Request, **options) -> httpx.Response:
+        waited = 0.0
         for attempt in range(PACER.max_waits + 1):
+            asked_at = time.monotonic()
             await PACER.turn(len(request.content) // 5 + reserved(request.content))
+            waited += time.monotonic() - asked_at
+            if waited >= 1:  # else a trace shows a slow model where the request only stood in our own line
+                trace.get_current_span().set_attribute("putright.waited_in_line_seconds", round(waited, 1))
             try:
                 async with asyncio.timeout(WHOLE) as clock:
                     response = await super().send(request, **options)

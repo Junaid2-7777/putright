@@ -1,0 +1,1253 @@
+[
+ {
+  "id": "gl001",
+  "question": "I created my Free account on January 10, 2026. Am I limited to three top-level groups?",
+  "answer": "Yes. Since January 27, 2026 that limit holds for all accounts on the Free tier, older ones included.",
+  "quotes": [
+   "Accounts created after January 27, 2026 on the Free tier are limited to three top-level groups (group namespaces)."
+  ],
+  "page": "free-user-limit.md",
+  "fit": false,
+  "idea": "The date is about when the account was created, older accounts are not meant.",
+  "kind": "date-misread"
+ },
+ {
+  "id": "gl002",
+  "question": "We own two separate top-level groups. Can one of them use the monthly minutes the other has left over?",
+  "answer": "Yes, top-level groups with the same owner share what's left of their monthly quotas.",
+  "quotes": [
+   "The resulting compute minutes are added to the usage count for the job's top-level namespace. If a compute quota is enabled, this count is measured against the quota."
+  ],
+  "page": "compute-minutes.md",
+  "fit": false,
+  "idea": "The page knows no sharing between top-level groups.",
+  "kind": "silence-as-yes"
+ },
+ {
+  "id": "gl003",
+  "question": "We bought a pack of extra minutes. Is the pack used first, or our monthly quota?",
+  "answer": "The pack goes first. Your monthly quota is touched only after the purchased minutes have run out.",
+  "quotes": [
+   "On GitLab.com, purchased compute minutes are used only after the monthly quota runs out."
+  ],
+  "page": "compute-minutes.md",
+  "fit": false,
+  "idea": "The order is the other way round.",
+  "kind": "turned-round"
+ },
+ {
+  "id": "gl004",
+  "question": "Our office firewall only lets port 443 out. Can we still use Git over SSH with GitLab.com?",
+  "answer": "Yes, connect to altssh.gitlab.com on port 443 instead of the usual address.",
+  "quotes": [
+   "GitLab.com can be reached by using a different SSH port for `git+ssh`.",
+   "| `Hostname` | `altssh.gitlab.com` |",
+   "| `Port` | `443` |"
+  ],
+  "page": "gitlab-com-settings.md",
+  "fit": true,
+  "idea": "The customer describes a firewall, the page only gives a small table.",
+  "kind": "other-words"
+ },
+ {
+  "id": "gl005",
+  "question": "When does our minute counter go back to zero?",
+  "answer": "At the start of every month. On the first day the usage is set back to zero for every namespace, and if you have a quota you get the full monthly amount again.",
+  "quotes": [
+   "Usage resets to `0` for all namespaces on the first day of each month.",
+   "If a compute quota is enabled, the quota also resets to its full monthly allocation."
+  ],
+  "page": "compute-minutes.md",
+  "fit": true,
+  "idea": "Nearly no word of the page is kept.",
+  "kind": "other-words"
+ },
+ {
+  "id": "gl006",
+  "question": "We want to move a Free group with eight users under our paid subscription. Three of them are already in our paid group. How many more seats is that?",
+  "answer": "Five. Only the people who aren't in your paid group yet need an additional seat, so it's eight minus three.",
+  "quotes": [
+   "Your company incurs an additional cost of four seats for the four members of Group B that are not members of Group A.",
+   "Users that are not part of the top-level namespace require additional seats to remain active."
+  ],
+  "page": "free-user-limit.md",
+  "fit": true,
+  "idea": "The same way of counting as the page's example, with other numbers.",
+  "kind": "correct-sum"
+ },
+ {
+  "id": "gl007",
+  "question": "Our pipeline has four jobs of 15 minutes each, all on your GPU-enabled Linux machine. What does one run of it use?",
+  "answer": "105 compute minutes. The GPU-enabled machine has a cost factor of 7, and the jobs run for 15 minutes.",
+  "quotes": [
+   "| Linux x86-64 + GPU-enabled | `medium`, GPU standard | `7` |",
+   "The compute used by one pipeline is the total compute minutes used by all the jobs that ran in the pipeline."
+  ],
+  "page": "compute-minutes.md",
+  "fit": false,
+  "idea": "That is one job, the four of them together use 420.",
+  "kind": "wrong-sum"
+ },
+ {
+  "id": "gl008",
+  "question": "I created a lot of projects and now Retry-After says 86400. Do I really have to wait a whole day?",
+  "answer": "Yes, 86,400 seconds is 24 hours. For creating projects and groups the window is a full day, so the wait can be that long.",
+  "quotes": [
+   "For project and group creation limits, the window is 24 hours, so `Retry-After` can be up to 86,400 seconds."
+  ],
+  "page": "rate-limits.md",
+  "fit": true,
+  "idea": "Seconds, hours and a day name the same span.",
+  "kind": "unit-by-name"
+ },
+ {
+  "id": "gl009",
+  "question": "How many Service Desk emails can our Premium group send in one hour?",
+  "answer": "On Premium it's 50,000 notification emails for the whole top-level group.",
+  "quotes": [
+   "| Premium | 5,000 | 50,000 |"
+  ],
+  "page": "rate-limits.md",
+  "fit": false,
+  "idea": "That is the number for a day, the hour has 5,000.",
+  "kind": "wrong-question"
+ },
+ {
+  "id": "gl010",
+  "question": "One Free project of ours has grown to 18 GiB of repository and LFS data and another one to 14 GiB. How much excess storage is that?",
+  "answer": "22 GiB of excess storage. Together the two hold 32 GiB, and 10 GiB of that is free.",
+  "quotes": [
+   "Excess storage usage is the amount that exceeds the 10 GiB free storage of a project's repository and LFS."
+  ],
+  "page": "storage-usage-quotas.md",
+  "fit": false,
+  "idea": "Each project has its own free 10 GiB, so it is 12 GiB.",
+  "kind": "wrong-sum"
+ },
+ {
+  "id": "gl011",
+  "question": "We're on Ultimate and our subscription renews on the 15th. On what day does our compute usage go back to zero?",
+  "answer": "On the 15th. For Free namespaces usage resets on the first day of the month, but paid ones follow their renewal date.",
+  "quotes": [
+   "Usage resets to `0` for all namespaces on the first day of each month."
+  ],
+  "page": "compute-minutes.md",
+  "fit": false,
+  "idea": "The page says all namespaces, there is no exception for paid ones.",
+  "kind": "invented-exception"
+ },
+ {
+  "id": "gl012",
+  "question": "Our tool creates projects through the API. How many can one user create?",
+  "answer": "Up to 200 projects a minute for each user, and projects made in the UI count towards that too.",
+  "quotes": [
+   "| Project creation (`POST /api/v4/projects` and UI) for a user | 200 requests each day |"
+  ],
+  "page": "rate-limits.md",
+  "fit": false,
+  "idea": "The limit is per day, while the row above it is per minute.",
+  "kind": "wrong-unit"
+ },
+ {
+  "id": "gl013",
+  "question": "I'd like to see how much storage our group uses. What role do I need, and where do I look?",
+  "answer": "You need the Owner role for the namespace. Find your group, open Settings > Usage quotas and choose the Storage tab.",
+  "quotes": [
+   "For a group namespace: The Owner role for the namespace.",
+   "In the left sidebar, select **Settings** > **Usage quotas**.",
+   "Select the **Storage** tab to see namespace storage usage."
+  ],
+  "page": "storage-usage-quotas.md",
+  "fit": true,
+  "idea": "The role for a group differs from the one for a project.",
+  "kind": "joins-two-lines"
+ },
+ {
+  "id": "gl014",
+  "question": "We already pay for Ultimate and our group still runs into the five-user limit. What should we check?",
+  "answer": "Check that your subscription is linked to the correct top-level namespace or to your Customers Portal account.",
+  "quotes": [
+   "If the five-user limit has been applied to your group even though you have a paid subscription in the Premium or Ultimate tier, make sure that your subscription is linked to either of the following:",
+   "The correct top-level namespace.",
+   "Your Customers Portal account."
+  ],
+  "page": "free-user-limit.md",
+  "fit": true,
+  "idea": "The sentence on the page ends in a list.",
+  "kind": "joins-two-lines"
+ },
+ {
+  "id": "gl015",
+  "question": "How many requests an hour does a signed-in user get on the Free plan?",
+  "answer": "5,000 an hour for each user.",
+  "quotes": [
+   "| Authenticated traffic for a user | 5,000 each hour | 15,000 each hour | 25,000 each hour |",
+   "The Free limits and the limits for unauthenticated traffic are in effect."
+  ],
+  "page": "rate-limits.md",
+  "fit": true,
+  "idea": "Right for Free today, while the other columns are not in force.",
+  "kind": "plain"
+ },
+ {
+  "id": "gl016",
+  "question": "What happens if our Free project stays over 10 GiB and we don't buy anything?",
+  "answer": "The project becomes read-only, and after 30 days the data above the limit is deleted.",
+  "quotes": [
+   "If no purchased storage is available, the project is set to a read-only state."
+  ],
+  "page": "storage-usage-quotas.md",
+  "fit": false,
+  "idea": "The page says nothing about deleting data.",
+  "kind": "invented-consequence"
+ },
+ {
+  "id": "gl017",
+  "question": "I deleted a project last week. Can I bring it back myself?",
+  "answer": "No, a deleted project can only be brought back by GitLab Support.",
+  "quotes": [
+   "Projects are permanently deleted after a 30-day delay."
+  ],
+  "page": "gitlab-com-settings.md",
+  "fit": false,
+  "idea": "The page points to a way of restoring and never says that only support can do it.",
+  "kind": "silence-as-no"
+ },
+ {
+  "id": "gl018",
+  "question": "Does the reduced counting of forks help a fork stay under the storage limit for a single project?",
+  "answer": "Yes. The cost factor for forks applies to the project repository storage limit, but not to the namespace storage.",
+  "quotes": [
+   "The cost factors for forks storage reduction applies only to namespace storage."
+  ],
+  "page": "storage-usage-quotas.md",
+  "fit": false,
+  "idea": "The two kinds of storage are swapped.",
+  "kind": "turned-round"
+ },
+ {
+  "id": "gl019",
+  "question": "Do sign-ins from our office address eat into the 60 anonymous requests an hour?",
+  "answer": "No, sign-in requests aren't counted there, and that includes SAML SSO. They are still subject to the other current limits, though.",
+  "quotes": [
+   "Some unauthenticated requests do not count against the unauthenticated limit of 60 requests each hour from an IP address:",
+   "Sign-in requests, including SAML SSO and sign-in with a third-party provider such as Google or GitHub",
+   "These requests stay subject to the current limits."
+  ],
+  "page": "rate-limits.md",
+  "fit": true,
+  "idea": "The no holds for one limit only, and the answer says so.",
+  "kind": "answers-no"
+ },
+ {
+  "id": "gl020",
+  "question": "Our Premium group on GitLab.com is growing fast. Will we run into a storage limit one day?",
+  "answer": "No, your subscription does not have storage limits, so your projects can keep growing.",
+  "quotes": [
+   "Consider a GitLab Self-Managed subscription, which does not have storage limits."
+  ],
+  "page": "storage-usage-quotas.md",
+  "fit": false,
+  "idea": "That is said of Self-Managed, on GitLab.com a Premium project has 500 GiB.",
+  "kind": "other-product"
+ },
+ {
+  "id": "gl021",
+  "question": "Could you raise the five-person cap on our private group a little while we stay on Free?",
+  "answer": "No, on Free the limit of five users for a private top-level group can't be raised. If the team is bigger, Premium and Ultimate don't limit users.",
+  "quotes": [
+   "On the Free subscription tier on GitLab.com, you cannot increase the limit of five users on top-level groups with private visibility.",
+   "These tiers do not limit users and have more features to increase team productivity."
+  ],
+  "page": "free-user-limit.md",
+  "fit": true,
+  "idea": "A refusal joined with a way out, both from the page.",
+  "kind": "answers-no"
+ },
+ {
+  "id": "gl022",
+  "question": "Our merge requests are huge. Can we have the diff display limits raised for our group on GitLab.com?",
+  "answer": "No, those settings are fixed on GitLab.com, in the UI as well as in the API. They can be changed on a GitLab Self-Managed instance.",
+  "quotes": [
+   "The settings for the display of diff files cannot be changed on GitLab.com. These limits apply to both the GitLab UI and API endpoints.",
+   "Diff limits can be changed in GitLab Self-Managed."
+  ],
+  "page": "gitlab-com-settings.md",
+  "fit": true,
+  "idea": "True for one product and the opposite for the other, both said.",
+  "kind": "answers-no"
+ },
+ {
+  "id": "gl023",
+  "question": "We bought 20 GiB of storage. Two of our Free projects hold 13 GiB and 16 GiB in Git and LFS, all the others are below 10. How much of the 20 is left?",
+  "answer": "11 GiB. Those two projects are 3 GiB and 6 GiB over their free 10 GiB, so 9 GiB is taken from what you bought.",
+  "quotes": [
+   "Each project in a Free tier namespace on GitLab.com has 10 GiB of free storage.",
+   "Excess storage usage is the amount that exceeds the 10 GiB free storage of a project's repository and LFS.",
+   "The read-only state for all projects is removed, and their excess usage is deducted from the additional storage."
+  ],
+  "page": "storage-usage-quotas.md",
+  "fit": true,
+  "idea": "The free amount must be taken off for each project first.",
+  "kind": "correct-sum"
+ },
+ {
+  "id": "gl024",
+  "question": "I'm on the Free plan and have a private fork of a big repository. Does it get the reduced storage counting for forks?",
+  "answer": "No, that reduction isn't applied to private forks in namespaces on the Free plan.",
+  "quotes": [
+   "The cost factor does not apply to private forks in namespaces on the Free plan."
+  ],
+  "page": "storage-usage-quotas.md",
+  "fit": true,
+  "idea": "An exception that stands far from the general rule.",
+  "kind": "answers-no"
+ },
+ {
+  "id": "gl025",
+  "question": "Our private Free namespace dates from 2021. Since when has the five-user limit applied to it?",
+  "answer": "Since December 28, 2022. If there are more than five users in it, the namespace is set to read-only.",
+  "quotes": [
+   "If the namespace was created before December 28, 2022, this user limit was applied on June 13, 2023."
+  ],
+  "page": "free-user-limit.md",
+  "fit": false,
+  "idea": "Two dates in one sentence, the limit came on June 13, 2023.",
+  "kind": "date-misread"
+ },
+ {
+  "id": "gl026",
+  "question": "We pay for Premium for our main group, but a second private group of ours is on Free and locked because of the five-user limit. How do we get rid of the limit there?",
+  "answer": "Transfer the second group into your paid top-level namespace, then it's part of your subscription. Keep in mind that this can raise your seat count and so your costs.",
+  "quotes": [
+   "To include a group in your paid Premium or Ultimate tier subscription, transfer that group to your organization's top-level namespace.",
+   "When you transfer a group to your organization's subscription, this might increase your seat count. This could incur additional costs for your subscription."
+  ],
+  "page": "free-user-limit.md",
+  "fit": true,
+  "idea": "The remedy and its price stand in different sections.",
+  "kind": "joins-two-lines"
+ },
+ {
+  "id": "gl027",
+  "question": "Will anybody tell us when one of our Premium projects goes over its storage limit?",
+  "answer": "Yes, the owners of the group and of the top-level namespace are notified in the UI and by email.",
+  "quotes": [
+   "When a project exceeds the storage limit, owners of the group and top-level namespace receive notifications through the UI and email."
+  ],
+  "page": "storage-usage-quotas.md",
+  "fit": true,
+  "idea": "Who is told and how, both must be right.",
+  "kind": "plain"
+ },
+ {
+  "id": "gl028",
+  "question": "The limit of our plan and the one in your table of current limits are different. Which one applies to us?",
+  "answer": "We check your plan's limit first and then the table, and whichever of the two is higher applies.",
+  "quotes": [
+   "GitLab checks your plan's limits first, then the limits in this table."
+  ],
+  "page": "rate-limits.md",
+  "fit": false,
+  "idea": "The page says lower, not higher.",
+  "kind": "turned-round"
+ },
+ {
+  "id": "gl029",
+  "question": "We work in a public fork of a small project on GitLab.com that isn't in any of your programs. Do we get a discount on compute minutes?",
+  "answer": "Yes, public forks have a cost factor of 0.008. That's one compute minute for 125 minutes of job time.",
+  "quotes": [
+   "| Public forks of projects in the GitLab for Open Source program | `0.008` | 1 minute per 125 minutes of job time |"
+  ],
+  "page": "compute-minutes.md",
+  "fit": false,
+  "idea": "The discount is only for forks of projects in the Open Source program.",
+  "kind": "condition-left-out"
+ },
+ {
+  "id": "gl030",
+  "question": "Our private Free group has two subgroups with four people in one and three in the other. Two people are in both, and there's nobody else in the group. Are we within the limit?",
+  "answer": "Yes, just about. That makes five different people, because the two who are in both subgroups are counted once, and five is the limit.",
+  "quotes": [
+   "Every unique user of a top-level namespace with private visibility counts towards the five-user limit.",
+   "Top-level private namespaces with more than five users are placed in a read-only state."
+  ],
+  "page": "free-user-limit.md",
+  "fit": true,
+  "idea": "Four and three make five here, and five is still allowed.",
+  "kind": "correct-sum"
+ },
+ {
+  "id": "gl031",
+  "question": "On Free, if my script sends API requests as fast as the per-minute limit allows, when does the hourly limit stop it?",
+  "answer": "After about 50 minutes. At 100 API requests a minute you've used the 5,000 for the hour by then.",
+  "quotes": [
+   "API traffic: 100 requests each minute.",
+   "| Authenticated traffic for a user | 5,000 each hour | 15,000 each hour | 25,000 each hour |",
+   "Requests at the burst limit reach the sustained limit in approximately 50 minutes in Free, 12 minutes in Premium, and 12.5 minutes in Ultimate."
+  ],
+  "page": "rate-limits.md",
+  "fit": true,
+  "idea": "The rate for the API stands in a footnote, not in the table.",
+  "kind": "correct-sum"
+ },
+ {
+  "id": "gl032",
+  "question": "How do I work out what a job costs in compute minutes?",
+  "answer": "Take the job's duration in minutes, divide it by 60 and multiply the result by the cost factor.",
+  "quotes": [
+   "Job duration / 60 * Cost factor"
+  ],
+  "page": "compute-minutes.md",
+  "fit": false,
+  "idea": "The duration in the formula is in seconds, so the result is sixty times too small.",
+  "kind": "wrong-unit"
+ },
+ {
+  "id": "gl033",
+  "question": "One of our servers got banned over IPv6 because of failed Git logins. Can the other machines in the same /64 network still pull?",
+  "answer": "Yes. The ban is only for the address that sent the failed requests, so machines with valid credentials aren't affected.",
+  "quotes": [
+   "For an IPv6 client, the ban applies to its whole `/64` network."
+  ],
+  "page": "rate-limits.md",
+  "fit": false,
+  "idea": "The ban covers the whole network, valid credentials or not.",
+  "kind": "wrong-scope"
+ },
+ {
+  "id": "gl034",
+  "question": "Do Git operations over HTTPS count against the hourly limit when we're signed in?",
+  "answer": "Yes, each clone, fetch or push counts as one request. Only Git LFS transfers aren't counted.",
+  "quotes": [
+   "Each Git clone, fetch, or push counts as one request, and so does each Git LFS transfer."
+  ],
+  "page": "rate-limits.md",
+  "fit": false,
+  "idea": "LFS transfers count as one request each, too.",
+  "kind": "invented-exception"
+ },
+ {
+  "id": "gl035",
+  "question": "Is a password of 10 characters with a few symbols in it fine for a new GitLab.com account?",
+  "answer": "Yes. A password needs at least 8 and at most 128 characters, and you can use any kind of character.",
+  "quotes": [
+   "Minimum character length 8 characters.",
+   "Maximum character length 128 characters.",
+   "All characters are accepted."
+  ],
+  "page": "gitlab-com-settings.md",
+  "fit": true,
+  "idea": "Three lines are drawn together into one.",
+  "kind": "joins-two-lines"
+ },
+ {
+  "id": "gl036",
+  "question": "There are seven people in our private top-level group on Free. What can't we do any more?",
+  "answer": "The whole namespace is read-only because you're over five users. You can't write anything new to its repositories, Git LFS, packages or registries.",
+  "quotes": [
+   "Top-level private namespaces with more than five users are placed in a read-only state. These namespaces cannot write new data to any of the following:"
+  ],
+  "page": "free-user-limit.md",
+  "fit": true,
+  "idea": "The list of four things is told as one sentence.",
+  "kind": "other-words"
+ },
+ {
+  "id": "gl037",
+  "question": "Your table says cost factor 6 for a machine. Is that six dollars a minute?",
+  "answer": "It isn't a price in money. It's a multiplier that says how fast a job eats up your compute minutes, and it depends on the runner type and the project settings.",
+  "quotes": [
+   "The cost factor is a multiplier that sets how quickly a job uses compute minutes. It is not a monetary price.",
+   "The rate varies based on the runner type and project settings."
+  ],
+  "page": "compute-minutes.md",
+  "fit": true,
+  "idea": "The customer's wrong idea must be set right without a plain yes or no.",
+  "kind": "other-words"
+ },
+ {
+  "id": "gl038",
+  "question": "Our script got a 429 back. How does it know when it may try again?",
+  "answer": "Read the Retry-After header of that response, it says how many seconds are left until your quota resets. Wait that long, and if you keep getting throttled, make the pauses exponentially longer.",
+  "quotes": [
+   "Responses to throttled requests include a `Retry-After` header that tells you how many seconds remain until your quota resets, and a `RateLimit-ResetTime` header with the same information as a date and time.",
+   "Wait for the duration given in `Retry-After` before you retry.",
+   "Back off exponentially if you continue to be throttled."
+  ],
+  "page": "rate-limits.md",
+  "fit": true,
+  "idea": "What the header means and what to do with it stand in different places.",
+  "kind": "joins-two-lines"
+ },
+ {
+  "id": "gl039",
+  "question": "Our public top-level group on Free has twelve contributors. Do we have to worry about the user limit?",
+  "answer": "Yes, a Free group with more than five users is set to read-only. You'd have to go down to five or upgrade.",
+  "quotes": [
+   "Top-level private namespaces with more than five users are placed in a read-only state."
+  ],
+  "page": "free-user-limit.md",
+  "fit": false,
+  "idea": "The limit is for private groups, a public one is not limited.",
+  "kind": "wrong-scope"
+ },
+ {
+  "id": "gl040",
+  "question": "Our office IP address keeps getting blocked. Can GitLab Support exempt it from the rate limits?",
+  "answer": "Yes, send GitLab Support the IP address and they'll take it out of the rate limits.",
+  "quotes": [
+   "For assistance, contact GitLab Support with details, such as the affected IP address."
+  ],
+  "page": "rate-limits.md",
+  "fit": false,
+  "idea": "The page offers assistance, not an exemption.",
+  "kind": "silence-as-yes"
+ },
+ {
+  "id": "gl041",
+  "question": "How many users can a new private top-level group on Free have?",
+  "answer": "Up to five, counted across the whole top-level group with its subgroups and projects.",
+  "quotes": [
+   "You can add up to five users to newly created top-level namespaces with private visibility on GitLab.com.",
+   "This includes every user of a group, subgroup, and project within a namespace."
+  ],
+  "page": "free-user-limit.md",
+  "fit": true,
+  "idea": "Plain number with its scope.",
+  "kind": "plain"
+ },
+ {
+  "id": "gl042",
+  "question": "A colleague is in our private Free group and also in two of its projects. Does she take up two or three of the five places?",
+  "answer": "Just one. Each person is counted once for the whole namespace, no matter in how many of its groups, subgroups or projects they are.",
+  "quotes": [
+   "Every unique user of a top-level namespace with private visibility counts towards the five-user limit.",
+   "This includes every user of a group, subgroup, and project within a namespace."
+  ],
+  "page": "free-user-limit.md",
+  "fit": true,
+  "idea": "The one word 'unique' on the page carries the answer.",
+  "kind": "other-words"
+ },
+ {
+  "id": "gl043",
+  "question": "All our webhooks went silent for a moment during a mass update. If that was the rate limit, do we have to switch them back on?",
+  "answer": "You don't have to do anything. When a namespace hits its webhook limit, all its webhooks are paused and come back by themselves in the next minute.",
+  "quotes": [
+   "When the rate limit is reached, all webhooks in the namespace are temporarily disabled and automatically re-enabled in the next minute."
+  ],
+  "page": "gitlab-com-settings.md",
+  "fit": true,
+  "idea": "'Automatically re-enabled' becomes 'you don't have to do anything'.",
+  "kind": "other-words"
+ },
+ {
+  "id": "gl044",
+  "question": "How long can the value of an ordinary CI/CD variable be on GitLab.com?",
+  "answer": "Up to 1 MiB for each value, and a project can have up to 8,000 variables.",
+  "quotes": [
+   "| Maximum size of a CI/CD variable value | `128 KiB`, or `1 MiB` for file type variables |",
+   "| Maximum CI/CD variables in a project | `8000` |"
+  ],
+  "page": "gitlab-com-settings.md",
+  "fit": false,
+  "idea": "1 MiB is only for file type variables, an ordinary one has 128 KiB.",
+  "kind": "condition-left-out"
+ },
+ {
+  "id": "gl045",
+  "question": "We're on Free and have about thirty private forks. Do they count with their full size in the namespace storage?",
+  "answer": "No, a cost factor is applied to the storage of forks, so they take up less namespace storage than their actual size.",
+  "quotes": [
+   "A cost factor is applied to the storage consumed by project forks so that forks consume less namespace storage than their actual size."
+  ],
+  "page": "storage-usage-quotas.md",
+  "fit": false,
+  "idea": "The general rule is quoted, the exception for private forks on Free is left out.",
+  "kind": "condition-left-out"
+ },
+ {
+  "id": "gl046",
+  "question": "We're trying out Ultimate on a trial and have never been a paying customer. How many Service Desk emails can our group send a day?",
+  "answer": "As many as you need. On Ultimate, trial included, there's no hourly or daily limit for Service Desk emails.",
+  "quotes": [
+   "| Ultimate, Ultimate trial paid customer | Unlimited | Unlimited |"
+  ],
+  "page": "rate-limits.md",
+  "fit": false,
+  "idea": "Only the trial of a paid customer is unlimited, this trial has 700 a day.",
+  "kind": "wrong-plan"
+ },
+ {
+  "id": "gl047",
+  "question": "We have Premium with 250 seats. How many webhook calls a minute does our namespace get?",
+  "answer": "4,000 calls a minute, shared by all project and group webhooks in the namespace.",
+  "quotes": [
+   "| GitLab Premium, `400` seats or more | `4,000` |",
+   "All project and group webhooks in the namespace share this limit."
+  ],
+  "page": "gitlab-com-settings.md",
+  "fit": false,
+  "idea": "The row for 400 seats or more was taken, 250 seats get 2,800.",
+  "kind": "wrong-plan"
+ },
+ {
+  "id": "gl048",
+  "question": "Our build machines install a lot of npm packages from your package registry. Does that use up the hourly limit of our plan?",
+  "answer": "No, package registry API requests such as installs and uploads don't count against the plan limits, signed in or not. Requests to the dependency proxy for packages still do.",
+  "quotes": [
+   "Package registry API requests, such as package installs and uploads, do not count against these limits, for authenticated or unauthenticated users.",
+   "Package requests to the dependency proxy for packages still count against these limits."
+  ],
+  "page": "rate-limits.md",
+  "fit": true,
+  "idea": "An exemption with an exemption of its own.",
+  "kind": "answers-no"
+ },
+ {
+  "id": "gl049",
+  "question": "How large can the export of a project be on GitLab.com?",
+  "answer": "The maximum size is 5 GiB. You can start the export in the UI or through the API.",
+  "quotes": [
+   "| Maximum import size | 5 GiB |"
+  ],
+  "page": "gitlab-com-settings.md",
+  "fit": false,
+  "idea": "That is the limit for imports, exports can have 40 GiB.",
+  "kind": "wrong-question"
+ },
+ {
+  "id": "gl050",
+  "question": "Do people count towards the five users if they're only in one project of our private group and not in the group itself?",
+  "answer": "No. Everybody in the group and its subgroups counts, but people who were only added to a project don't.",
+  "quotes": [
+   "This includes every user of a group, subgroup, and project within a namespace."
+  ],
+  "page": "free-user-limit.md",
+  "fit": false,
+  "idea": "Users of a project count as well.",
+  "kind": "invented-exception"
+ },
+ {
+  "id": "gl051",
+  "question": "Do our container images and build artifacts count towards the 10 GiB each project gets?",
+  "answer": "No. Only the Git repository and the LFS files count towards that limit. The container registry, the package registry and build artifacts are left out.",
+  "quotes": [
+   "Only the project's repository and LFS are included in the storage limit.",
+   "The container registry, package registry, and build artifacts are not included in the limit."
+  ],
+  "page": "storage-usage-quotas.md",
+  "fit": true,
+  "idea": "The answer has to name both what counts and what does not.",
+  "kind": "answers-no"
+ },
+ {
+  "id": "gl052",
+  "question": "We got our subscription through a reseller. How do we add storage to our group?",
+  "answer": "As the group's Owner, open Settings > Usage quotas, go to the Storage tab and select Buy storage. The rest happens in the Customers Portal.",
+  "quotes": [
+   "In the **Storage** tab, select **Buy storage**. You are taken to the Customers Portal."
+  ],
+  "page": "storage-usage-quotas.md",
+  "fit": false,
+  "idea": "These steps are not for customers of a reseller, who must go to the reseller.",
+  "kind": "condition-left-out"
+ },
+ {
+  "id": "gl053",
+  "question": "Does my personal namespace use up one of the three groups a new Free account can have?",
+  "answer": "No, your personal namespace isn't counted. The limit of three is for top-level groups.",
+  "quotes": [
+   "Your personal namespace does not count toward this limit."
+  ],
+  "page": "free-user-limit.md",
+  "fit": true,
+  "idea": "The quoted line only says 'this limit', the reader must look back.",
+  "kind": "answers-no"
+ },
+ {
+  "id": "gl054",
+  "question": "How many Maven package requests can we send to the virtual registry?",
+  "answer": "1,000 requests every 15 seconds, counted for each IP address and top-level group. Above that you get a 429 error.",
+  "quotes": [
+   "Changed default limit from 1,000 to 4,000 requests every 15 seconds in GitLab 18.11."
+  ],
+  "page": "rate-limits.md",
+  "fit": false,
+  "idea": "1,000 was the old limit, it is 4,000 now.",
+  "kind": "old-and-new-mixed"
+ },
+ {
+  "id": "gl055",
+  "question": "Does GitLab step in when our private Free group grows past five users?",
+  "answer": "Yes. The namespace becomes read-only, and the member who was added last is taken out of the group.",
+  "quotes": [
+   "Top-level private namespaces with more than five users are placed in a read-only state."
+  ],
+  "page": "free-user-limit.md",
+  "fit": false,
+  "idea": "Nobody is removed by GitLab according to the page.",
+  "kind": "invented-consequence"
+ },
+ {
+  "id": "gl056",
+  "question": "What happens when a merge request reaches a million diff commits?",
+  "answer": "It can't be updated any further, and GitLab closes it and opens a new merge request for you.",
+  "quotes": [
+   "Merge requests that reach this limit cannot be updated further. Instead, close the affected merge request and create a new merge request."
+  ],
+  "page": "gitlab-com-settings.md",
+  "fit": false,
+  "idea": "Closing and creating is the customer's own job.",
+  "kind": "invented-consequence"
+ },
+ {
+  "id": "gl057",
+  "question": "You give an hourly limit and a per-minute limit for each plan. Which one should we plan with?",
+  "answer": "Plan with the hourly one, it takes precedence. The per-minute limit is only there so that a short spike can't use up a whole hour's allowance at once.",
+  "quotes": [
+   "Each plan has two limits for authenticated traffic, and the sustained limit takes precedence:",
+   "A sustained limit, measured each hour. Use this number to plan your usage.",
+   "A burst limit, measured each minute. GitLab sets this default so a short spike does not consume an entire hourly allowance at once."
+  ],
+  "page": "rate-limits.md",
+  "fit": true,
+  "idea": "The page calls them sustained and burst, the answer never does.",
+  "kind": "other-words"
+ },
+ {
+  "id": "gl058",
+  "question": "How many compute minutes a month are included in our Premium plan?",
+  "answer": "Up to 300,000 minutes. That number is the same for all GitLab.com tiers.",
+  "quotes": [
+   "Community contributors can use up to 300,000 minutes on instance runners when contributing to open source projects maintained by GitLab.",
+   "The 300,000 minutes applies to all GitLab.com tiers."
+  ],
+  "page": "compute-minutes.md",
+  "fit": false,
+  "idea": "This is the maximum for community contributors, not the quota of a plan.",
+  "kind": "wrong-question"
+ },
+ {
+  "id": "gl059",
+  "question": "We've just moved to Premium. Which hourly limit holds for our users today?",
+  "answer": "15,000 requests an hour for each signed-in user. That's the sustained limit on Premium.",
+  "quotes": [
+   "| Authenticated traffic for a user | 5,000 each hour | 15,000 each hour | 25,000 each hour |"
+  ],
+  "page": "rate-limits.md",
+  "fit": false,
+  "idea": "The number is right, but the Premium limits are not in effect yet.",
+  "kind": "condition-left-out"
+ },
+ {
+  "id": "gl060",
+  "question": "We're on Free, haven't bought any storage, and one project is now over 10 GiB. Can our developers still push to it?",
+  "answer": "No. With no purchased storage to cover the extra, the project is read-only and pushes are refused. Buying more storage for the namespace unlocks it again.",
+  "quotes": [
+   "If no purchased storage is available, the project is set to a read-only state. You cannot push changes to a read-only project.",
+   "To remove the read-only state, you must purchase more storage for the namespace."
+  ],
+  "page": "storage-usage-quotas.md",
+  "fit": true,
+  "idea": "The no depends on the condition that nothing was bought.",
+  "kind": "answers-no"
+ },
+ {
+  "id": "gl061",
+  "question": "What's the biggest Helm chart we can upload to the package registry on GitLab.com?",
+  "answer": "5 GB. The maximum depends on the package format, and that's the one for Helm on GitLab.com.",
+  "quotes": [
+   "| Helm | 5 MB |"
+  ],
+  "page": "gitlab-com-settings.md",
+  "fit": false,
+  "idea": "Helm has MB where nearly all other rows have GB.",
+  "kind": "wrong-unit"
+ },
+ {
+  "id": "gl062",
+  "question": "We're moving a Free group under our paid top-level group. Which of its members will cost us an additional seat?",
+  "answer": "Those who are already members of your paid group. The others come along without needing a new seat.",
+  "quotes": [
+   "Your company incurs an additional cost of four seats for the four members of Group B that are not members of Group A."
+  ],
+  "page": "free-user-limit.md",
+  "fit": false,
+  "idea": "It is exactly the people who are not yet members.",
+  "kind": "turned-round"
+ },
+ {
+  "id": "gl063",
+  "question": "How big can a file be that I attach on GitLab.com?",
+  "answer": "Up to 100 MiB per attachment.",
+  "quotes": [
+   "| Maximum attachment size | 100 MiB |"
+  ],
+  "page": "gitlab-com-settings.md",
+  "fit": true,
+  "idea": "Short and plain, among many other sizes in the same table.",
+  "kind": "plain"
+ },
+ {
+  "id": "gl064",
+  "question": "We contribute to GitLab from a fork. Can our pipelines get the reduced cost factor for that?",
+  "answer": "Yes, if three things are true: your fork must be of a project that GitLab maintains, the merge request must go to that fork's parent project, and the pipeline must be a merge request, merged results or merge train pipeline.",
+  "quotes": [
+   "The merge request source project must be a fork of a GitLab-maintained project, such as `gitlab-com/www-gitlab-com`, or `gitlab-org/gitlab`.",
+   "The merge request target project must be the fork's parent project.",
+   "The pipeline must be a merge request, merged results, or merge train pipeline."
+  ],
+  "page": "compute-minutes.md",
+  "fit": true,
+  "idea": "Three conditions that all must be kept.",
+  "kind": "joins-two-lines"
+ },
+ {
+  "id": "gl065",
+  "question": "Our group already has a storage subscription. Can we add more halfway through the year?",
+  "answer": "Yes. The extra storage goes onto the subscription you already have, and you're charged pro rata up to the day that subscription ends.",
+  "quotes": [
+   "If your group already has a storage subscription, the additional storage is added to that subscription and prorated to its end date."
+  ],
+  "page": "storage-usage-quotas.md",
+  "fit": true,
+  "idea": "'Prorated to its end date' is put in everyday words.",
+  "kind": "other-words"
+ },
+ {
+  "id": "gl066",
+  "question": "We need less storage than we bought. If we stop now, do we get money back for the rest of the year?",
+  "answer": "Yes. Turn off automatic renewal and the unused part of the year is refunded.",
+  "quotes": [
+   "Storage subscriptions renew automatically each year. You can turn off automatic subscription renewal."
+  ],
+  "page": "storage-usage-quotas.md",
+  "fit": false,
+  "idea": "The page says nothing about refunds.",
+  "kind": "silence-as-yes"
+ },
+ {
+  "id": "gl067",
+  "question": "I opened my account in May 2026 and have just started an Ultimate trial. Can I create more than three top-level groups now?",
+  "answer": "Yes. The limit of three top-level groups is for the Free tier, so it doesn't hold during your Ultimate trial.",
+  "quotes": [
+   "Accounts created after January 27, 2026 on the Free tier are limited to three top-level groups (group namespaces)."
+  ],
+  "page": "free-user-limit.md",
+  "fit": false,
+  "idea": "The page says the limit also holds for accounts on an Ultimate trial.",
+  "kind": "wrong-plan"
+ },
+ {
+  "id": "gl068",
+  "question": "I contribute to GitLab's own projects and also run pipelines in other projects. How many instance runner minutes can I count on?",
+  "answer": "You can count on the full 300,000 minutes for your contributions, no matter how much your other pipelines use.",
+  "quotes": [
+   "Community contributors can use up to 300,000 minutes on instance runners when contributing to open source projects maintained by GitLab."
+  ],
+  "page": "compute-minutes.md",
+  "fit": false,
+  "idea": "It is a maximum, and pipelines of other projects reduce it.",
+  "kind": "promise-not-made"
+ },
+ {
+  "id": "gl069",
+  "question": "Can we pay for extra storage by bank transfer?",
+  "answer": "No, extra storage can be paid for by credit card only.",
+  "quotes": [
+   "In the **Payment method** section, from the dropdown list, select a payment method."
+  ],
+  "page": "storage-usage-quotas.md",
+  "fit": false,
+  "idea": "The page doesn't say which payment methods there are.",
+  "kind": "silence-as-no"
+ },
+ {
+  "id": "gl070",
+  "question": "After how long are old pipelines archived on GitLab.com?",
+  "answer": "After twelve months.",
+  "quotes": [
+   "| Pipeline archival | 1 year |"
+  ],
+  "page": "gitlab-com-settings.md",
+  "fit": true,
+  "idea": "A year is given in months.",
+  "kind": "unit-by-name"
+ },
+ {
+  "id": "gl071",
+  "question": "I pushed a big file ten minutes ago and the usage page still shows the old number. How fresh is it?",
+  "answer": "The storage figure is refreshed every hour and a half, so your push may simply not be in it yet.",
+  "quotes": [
+   "Storage usage is updated every 90 minutes."
+  ],
+  "page": "storage-usage-quotas.md",
+  "fit": true,
+  "idea": "The time is given in other words than on the page.",
+  "kind": "other-words"
+ },
+ {
+  "id": "gl072",
+  "question": "We're on Free. If one project uses all the pipeline schedules it can have, and each runs as often as allowed, how many scheduled pipelines is that a day?",
+  "answer": "240 a day: up to 10 schedules in a project, and up to 24 pipelines a day for each of them.",
+  "quotes": [
+   "| Maximum pipeline schedules in projects | `10` for Free tier, `50` for all paid tiers |",
+   "| Maximum pipelines for each schedule | `24` for Free tier, `288` for all paid tiers | See Limit the number of pipelines created by a pipeline schedule each day. |"
+  ],
+  "page": "gitlab-com-settings.md",
+  "fit": true,
+  "idea": "Two table rows are multiplied, and the word 'day' stands only in the last cell.",
+  "kind": "correct-sum"
+ },
+ {
+  "id": "gl073",
+  "question": "Our public project is in the GitLab for Open Source program. What does a 50-minute job cost us?",
+  "answer": "25 compute minutes. Public projects in that program use one compute minute for every two minutes of job time.",
+  "quotes": [
+   "| Public projects in the GitLab for Open Source program | `0.5` | 1 minute per 2 minutes of job time |"
+  ],
+  "page": "compute-minutes.md",
+  "fit": true,
+  "idea": "A factor below one makes the result smaller than the job.",
+  "kind": "correct-sum"
+ },
+ {
+  "id": "gl074",
+  "question": "Does the cap of 1,000 diff versions for a merge request already hold for us on GitLab.com?",
+  "answer": "Not unless it's switched on for you. The cap sits behind a feature flag that is disabled by default.",
+  "quotes": [
+   "Introduced in GitLab 17.10 with a feature flag named `merge_requests_diffs_limit`. Disabled by default."
+  ],
+  "page": "gitlab-com-settings.md",
+  "fit": false,
+  "idea": "The flag is gone since 19.0 and the limit holds for everybody.",
+  "kind": "old-and-new-mixed"
+ },
+ {
+  "id": "gl075",
+  "question": "How many clones of the same repository can run at the same moment on GitLab.com?",
+  "answer": "For each repository, 60 fetches and clones can run at once over HTTP and 30 over SSH.",
+  "quotes": [
+   "Per-repository Gitaly RPC concurrency and queuing limits are configured for different types of Git operations, like `git clone`.",
+   "| HTTP fetches and clones | 60 concurrent operations |",
+   "| SSH fetches and clones | 30 concurrent operations |"
+  ],
+  "page": "gitlab-com-settings.md",
+  "fit": true,
+  "idea": "Two rows of a table plus the scope from the text above it.",
+  "kind": "joins-two-lines"
+ },
+ {
+  "id": "gl076",
+  "question": "How much is the free 10 GiB of a project in MiB?",
+  "answer": "10,240 MiB. We count in steps of 1024, so one GiB is 1024 MiB.",
+  "quotes": [
+   "Each project in a Free tier namespace on GitLab.com has 10 GiB of free storage.",
+   "1 KiB is 2^10 bytes (1024 bytes), 1 MiB is 2^20 bytes (1024 kibibytes), and 1 GiB is 2^30 bytes (1024 mebibytes)."
+  ],
+  "page": "storage-usage-quotas.md",
+  "fit": true,
+  "idea": "The page writes mebibytes out, the answer uses the short form and converts.",
+  "kind": "unit-by-name"
+ },
+ {
+  "id": "gl077",
+  "question": "Part of our purchased storage is gone and it's been called expired storage. Can we get it back?",
+  "answer": "Yes. Contact support and they'll put the expired storage back into your account at no charge.",
+  "quotes": [
+   "If you experience an unexpected drop in purchased storage, expired storage could have been removed from your account. For more information and solutions, contact support."
+  ],
+  "page": "storage-usage-quotas.md",
+  "fit": false,
+  "idea": "The page only says to contact support, it promises nothing.",
+  "kind": "promise-not-made"
+ },
+ {
+  "id": "gl078",
+  "question": "If I start a pipeline in my company's group project, does it eat into the minutes of my personal namespace?",
+  "answer": "No, it counts towards the group's top-level namespace. Your personal namespace is only charged for pipelines in your own personal projects.",
+  "quotes": [
+   "The resulting compute minutes are added to the usage count for the job's top-level namespace.",
+   "In a personal project in their `alice` namespace, the compute minutes are added to the overall usage for their namespace."
+  ],
+  "page": "compute-minutes.md",
+  "fit": true,
+  "idea": "The page explains it with an example user, the answer speaks to the customer.",
+  "kind": "answers-no"
+ },
+ {
+  "id": "gl079",
+  "question": "How will we notice that the Premium rate limits are about to be enforced?",
+  "answer": "First there'll be scheduled brownout windows in which the new limit is briefly active. On top of that, every group owner gets an email at least 30 days ahead.",
+  "quotes": [
+   "Before a limit is enforced, GitLab runs scheduled brownout windows when the new limit is briefly active so you can see how the new limit affects your workloads."
+  ],
+  "page": "rate-limits.md",
+  "fit": false,
+  "idea": "The brownouts are real, the email and the 30 days are not on the page.",
+  "kind": "promise-not-made"
+ },
+ {
+  "id": "gl080",
+  "question": "There are 112 custom domains on one of our Pages sites. How many more can we add to it?",
+  "answer": "38 more. GitLab.com allows 150 custom domains for each Pages website.",
+  "quotes": [
+   "| Number of custom domains for each GitLab Pages website | 150 |"
+  ],
+  "page": "gitlab-com-settings.md",
+  "fit": true,
+  "idea": "The answer begins with a number that is not on the page.",
+  "kind": "correct-sum"
+ },
+ {
+  "id": "gl081",
+  "question": "What happens to somebody who signs up on GitLab.com and never clicks the link in the confirmation email?",
+  "answer": "Their account is deleted after three days if the email address is still unconfirmed.",
+  "quotes": [
+   "`unconfirmed_users_delete_after_days` is set to three days."
+  ],
+  "page": "gitlab-com-settings.md",
+  "fit": true,
+  "idea": "The fact is hidden in the name of a setting.",
+  "kind": "other-words"
+ },
+ {
+  "id": "gl082",
+  "question": "My job was stuck in pending for an hour before a runner picked it up. Is that hour taken off our minutes?",
+  "answer": "No, only the time the job was actually running is counted. The time it spent as created or pending is left out.",
+  "quotes": [
+   "Job duration: The time, in seconds, that a job took to run, not including time spent in the `created` or `pending` statuses."
+  ],
+  "page": "compute-minutes.md",
+  "fit": true,
+  "idea": "The answer stands in a definition, not in a rule about waiting.",
+  "kind": "answers-no"
+ },
+ {
+  "id": "gl083",
+  "question": "Can we put the IP addresses you send email from on our allow list once and leave it at that?",
+  "answer": "Yes, GitLab.com has its own dedicated IP addresses for email, and they'll stay the same.",
+  "quotes": [
+   "GitLab.com uses Mailgun to send emails from the `mg.gitlab.com` domain, and has its own dedicated IP addresses:"
+  ],
+  "page": "gitlab-com-settings.md",
+  "fit": false,
+  "idea": "The page says the addresses can change at any time.",
+  "kind": "promise-not-made"
+ },
+ {
+  "id": "gl084",
+  "question": "Can our onboarding script create a new top-level group on GitLab.com through the API?",
+  "answer": "No. On GitLab.com you can create top-level groups only through the UI. The API is open to administrators only for this.",
+  "quotes": [
+   "On GitLab.com, top-level group creation is only allowed through the UI. Only administrators can use the API to create top-level groups."
+  ],
+  "page": "gitlab-com-settings.md",
+  "fit": true,
+  "idea": "Two uses of 'only' that mean different things.",
+  "kind": "answers-no"
+ },
+ {
+  "id": "gl085",
+  "question": "We're on Free and run our private project only on the medium Linux Arm64 machine. How long can our jobs run each month before the quota is gone?",
+  "answer": "200 minutes in total. You get 400 compute minutes a month, and that machine uses them up at twice the rate.",
+  "quotes": [
+   "Free tier namespaces receive 400 compute minutes per month.",
+   "| Linux Arm64 | `medium` | `2` |"
+  ],
+  "page": "compute-minutes.md",
+  "fit": true,
+  "idea": "The quota has to be divided, not multiplied.",
+  "kind": "correct-sum"
+ },
+ {
+  "id": "gl086",
+  "question": "How many test cases can one unit test report have on GitLab.com?",
+  "answer": "There's no maximum, the number of test cases is unlimited.",
+  "quotes": [
+   "| Maximum test cases for each unit test report | `500000` | Unlimited. |"
+  ],
+  "page": "gitlab-com-settings.md",
+  "fit": false,
+  "idea": "Unlimited is the default of Self-Managed, GitLab.com has 500,000.",
+  "kind": "other-product"
+ },
+ {
+  "id": "gl087",
+  "question": "Can a pipeline that's done in 10 minutes really use more than 10 compute minutes?",
+  "answer": "Yes. Jobs that run side by side are all added up, so a pipeline can use more than its duration from start to end. And a runner with a higher cost factor uses minutes faster.",
+  "quotes": [
+   "The compute used by one pipeline is the total compute minutes used by all the jobs that ran in the pipeline. Jobs can run concurrently, so the total compute usage can be higher than the end-to-end duration of a pipeline.",
+   "The cost factor is a multiplier that sets how quickly a job uses compute minutes."
+  ],
+  "page": "compute-minutes.md",
+  "fit": true,
+  "idea": "The two reasons stand in different sections.",
+  "kind": "joins-two-lines"
+ },
+ {
+  "id": "gl088",
+  "question": "How much storage does each of our projects have on Premium?",
+  "answer": "10 GiB for each project. The 500 GiB per project come with Ultimate.",
+  "quotes": [
+   "Each project in a Premium or Ultimate tier on GitLab.com has 500 GiB of storage."
+  ],
+  "page": "storage-usage-quotas.md",
+  "fit": false,
+  "idea": "Premium has the 500 GiB as well.",
+  "kind": "wrong-plan"
+ },
+ {
+  "id": "gl089",
+  "question": "Our private Free group has one owner, two members in a subgroup and two more in a project there, all different people. Do we still fit the limit?",
+  "answer": "No, that makes six users, one more than the five you can have.",
+  "quotes": [
+   "Every unique user of a top-level namespace with private visibility counts towards the five-user limit.",
+   "This includes every user of a group, subgroup, and project within a namespace."
+  ],
+  "page": "free-user-limit.md",
+  "fit": false,
+  "idea": "One, two and two make five, which is allowed.",
+  "kind": "wrong-sum"
+ },
+ {
+  "id": "gl090",
+  "question": "What happens to my storage subscription when the year is over?",
+  "answer": "It renews by itself for another year, unless you switch automatic renewal off.",
+  "quotes": [
+   "Storage subscriptions renew automatically each year. You can turn off automatic subscription renewal."
+  ],
+  "page": "storage-usage-quotas.md",
+  "fit": true,
+  "idea": "Rule and way out are joined into one sentence with 'unless'.",
+  "kind": "other-words"
+ },
+ {
+  "id": "gl091",
+  "question": "We're on Free and have several projects with webhooks. How often can they fire?",
+  "answer": "Each project gets its own 500 webhook calls a minute, so a busy project doesn't take anything away from the others.",
+  "quotes": [
+   "| GitLab Free | `500` |"
+  ],
+  "page": "gitlab-com-settings.md",
+  "fit": false,
+  "idea": "The 500 are shared by the whole top-level namespace.",
+  "kind": "wrong-scope"
+ },
+ {
+  "id": "gl092",
+  "question": "There are six projects in our Free group. How much free storage is that altogether?",
+  "answer": "10 GiB. The free storage belongs to the whole namespace, and the six projects share it.",
+  "quotes": [
+   "Each project in a Free tier namespace on GitLab.com has 10 GiB of free storage."
+  ],
+  "page": "storage-usage-quotas.md",
+  "fit": false,
+  "idea": "Every project has its own 10 GiB.",
+  "kind": "wrong-scope"
+ },
+ {
+  "id": "gl093",
+  "question": "What do you do if one address keeps failing to log in over Git?",
+  "answer": "Once an IP address has 300 failed logins within one minute, its Git and container registry requests are answered with 403 Forbidden for a quarter of an hour.",
+  "quotes": [
+   "GitLab.com responds with a `403 Forbidden` status code for 15 minutes when a single IP address sends 300 failed authentication requests in a one-minute period.",
+   "This response applies only to Git requests and container registry (`/jwt/auth`) requests (combined)."
+  ],
+  "page": "rate-limits.md",
+  "fit": true,
+  "idea": "Three numbers and a scope, all said differently.",
+  "kind": "other-words"
+ },
+ {
+  "id": "gl094",
+  "question": "We've just opened a Free namespace on GitLab.com. Is there a quota on compute minutes from the start?",
+  "answer": "No. The compute quota is disabled by default and only counts once somebody enables it for your group.",
+  "quotes": [
+   "The compute quota is disabled by default but can be enabled for top-level groups and user namespaces."
+  ],
+  "page": "compute-minutes.md",
+  "fit": false,
+  "idea": "On GitLab.com the quota is enabled by default.",
+  "kind": "other-product"
+ },
+ {
+  "id": "gl095",
+  "question": "Who on our side can buy more storage for the group?",
+  "answer": "The group's Owner or a billing account manager. The billing account has to be linked to the group's subscription, and it only works if you didn't buy that subscription through a reseller.",
+  "quotes": [
+   "The Owner role or the billing account manager role.",
+   "A billing account linked to the subscription for the personal or group namespace.",
+   "A subscription not purchased through a reseller."
+  ],
+  "page": "storage-usage-quotas.md",
+  "fit": true,
+  "idea": "Role, account and reseller conditions are three separate lines.",
+  "kind": "joins-two-lines"
+ },
+ {
+  "id": "gl096",
+  "question": "How many jobs can a single pipeline have on Premium?",
+  "answer": "Up to 2,000 jobs in one pipeline on Premium. On the Free tier it's 500.",
+  "quotes": [
+   "| Maximum jobs in a single pipeline | `500` for Free tier, `1000` for all trial tiers, `1500` for Premium, and `2000` for Ultimate. |"
+  ],
+  "page": "gitlab-com-settings.md",
+  "fit": false,
+  "idea": "2,000 is the number for Ultimate, Premium has 1,500.",
+  "kind": "wrong-plan"
+ },
+ {
+  "id": "gl097",
+  "question": "We have a trigger job with strategy:depend that sits there for 20 minutes until the downstream pipeline is done. Do we pay compute minutes for that wait?",
+  "answer": "No. A trigger job doesn't run on a runner, so the waiting costs you nothing, even with strategy:depend. The downstream pipeline it starts does use minutes in the normal way.",
+  "quotes": [
+   "Trigger jobs do not execute on runners, so they do not consume compute minutes, even when using `strategy:depend` to wait for the downstream pipeline status.",
+   "The triggered downstream pipeline consumes compute minutes the same as other pipelines."
+  ],
+  "page": "compute-minutes.md",
+  "fit": true,
+  "idea": "Two facts pull in opposite directions: the trigger job is free, the pipeline it starts is not.",
+  "kind": "answers-no"
+ },
+ {
+  "id": "gl098",
+  "question": "How many compute minutes does a 30-minute job use on your large Linux x86-64 runner? It's a standard project.",
+  "answer": "90 compute minutes. The large Linux x86-64 machine has a cost factor of 3, so 30 minutes count three times.",
+  "quotes": [
+   "Job duration / 60 * Cost factor",
+   "| Linux x86-64 | `large` | `3` |"
+  ],
+  "page": "compute-minutes.md",
+  "fit": true,
+  "idea": "The product stands nowhere on the page.",
+  "kind": "correct-sum"
+ },
+ {
+  "id": "gl099",
+  "question": "I deleted a group by mistake on Monday. How long do I have before it's gone for good?",
+  "answer": "Seven days. Until then you can still restore it, after that the group is permanently deleted.",
+  "quotes": [
+   "Deletion period changed from seven days to 30 days in GitLab 18.0.2."
+  ],
+  "page": "gitlab-com-settings.md",
+  "fit": false,
+  "idea": "Seven days was the old period, it is 30 days now.",
+  "kind": "old-and-new-mixed"
+ },
+ {
+  "id": "gl100",
+  "question": "We run our own GitLab server on the Free tier. Does the five-user limit hit us there too?",
+  "answer": "No. That limit is for private top-level groups on GitLab.com. It doesn't apply to GitLab Self-Managed.",
+  "quotes": [
+   "User limits do not apply to users in the Free tier of:",
+   "GitLab Self-Managed subscriptions"
+  ],
+  "page": "free-user-limit.md",
+  "fit": true,
+  "idea": "The exception is a list entry far below the sentence it belongs to.",
+  "kind": "answers-no"
+ }
+]

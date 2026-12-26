@@ -184,7 +184,7 @@ def test_it_is_done_again_every_day_and_not_in_the_middle_of_work(desk, on, monk
         assert people(client) == {"ann"}
         on("2026-03-10", 30)
         for _ in range(200):
-            if not people(client):
+            if not people(client) and log(client):  # the note comes a moment after the answers have gone
                 break
             client.portal.call(asyncio.sleep, 0.02)
         assert not people(client) and len(log(client)) == 1

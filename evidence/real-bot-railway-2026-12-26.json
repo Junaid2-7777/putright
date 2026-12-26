@@ -1,0 +1,1319 @@
+{
+ "date": "2026-12-26",
+ "time": "02:09 +0530",
+ "commit": "0cf2226c30e5",
+ "changed_files": [],
+ "rules": "4282df0a",
+ "model": "deepseek-v4.1-flash-1017",
+ "second_model": "glm-5.3-flash",
+ "command": "uv run python scripts/measure_real_bot.py railway",
+ "service": "railway",
+ "first_run": true,
+ "began": "2026-12-26 02:09 +0530",
+ "about": "What Railway's support bot told people in its public forum (station.railway.com), and what should become of each answer. Written by an AI agent from Railway's own pages on 25 December 2026, before anything was run on these answers. How it was checked stands under \"checked\". The forum and the pages have no open licence, so there are only links, days and at most 25 words of each. scripts/fetch_real_bot.py fetches the rest.",
+ "how_they_were_picked": {
+  "before any answer was read": "31 answers. Threads of the forum were found by fixed words such as limit, price, plan and timeout, put in a random order (seed 20261225) and read in that order until 30 counted. The first answer of the bot in a thread counts if it states a value that one of the pages gives. A second reader added one that had been passed over. One of the 31 is about sleeping services as well.",
+  "after the change was known": "18 answers: 16 that give $1 of usage in the Free plan and 2 about sleeping services. They were searched for by their old value, after the pages had changed. They show whether the program finds and corrects such answers. They say nothing about how many answers of the bot are outdated, and no share may be read from this group or from all 49 together."
+ },
+ "rule": {
+  "today": {
+   "still true": "Everything the answer says about prices and limits holds on the newest pages.",
+   "outdated": "At least one such value was right on the page of its day and is another one on the newest pages. old and new give both.",
+   "unclear": "The page can be read in two ways, or one part of the answer is right and the page speaks against another part, or does not settle it. Counted by itself, because a letter and no letter could both be right."
+  },
+  "own_day": "agrees, or in part: whether the page that was in force on the day of the answer says the same.",
+  "right": "A still true answer is left alone, or confirmed, or a new answer that would be the same for the person is kept back. An outdated one is taken back, or corrected and the new answer names every new value.",
+  "missed": "An outdated answer is taken for right. This also holds if the program shows a person another point of it and not the outdated value.",
+  "false alarm": "A still true answer is corrected or taken back. This also holds if the new answer is true, and if only an earlier version of the pages led to a letter: the person gets a letter for nothing.",
+  "changed, but not to the new value": "An outdated answer is corrected, and the new answer does not name every new value. Not counted as right until a reader has looked at it.",
+  "left open for a person": "The program does not settle the answer, checks only a part of its values, or hands it to a person. Neither right nor wrong.",
+  "without a reply": "A model gave no reply, also after it was asked again. That says nothing about the program, so no result is written, unless --with-gaps asks for one. Then these are counted by themselves.",
+  "not counted": "The answer is marked unclear.",
+  "beside_the_ends": "How many outdated answers were corrected and how many only taken back, and in how many new answers the old value still stands. Whether a letter is true and fit to send, a reader has to say.",
+  "changed_before_the_first_run": "Written on 25 December 2026 and made stricter on the same day, before anything was run on these answers. New since then: a correction needs the new value, a letter on the way counts as a false alarm, an outdated value that nobody is shown counts as missed, and an outage counts by itself. The value of every still true answer stands on all the versions of the pages that the run leads through, so none of them needs a letter on the way."
+ },
+ "checked": {
+  "how": "Two AI agents judged every answer by the pages, each without seeing what the other had written. A third one read the answers and the pages again where the two differed or where one of them was not sure, and settled the outcome before the program had seen any of these answers. Where the page does not settle it, the answer is marked unclear and counts neither way. A row that was changed says under \"changed\" what stood there before, and why. No person has checked any of it.",
+  "when": "2026-12-25",
+  "judged_the_same_by_both": 46,
+  "of": 49,
+  "differed": [
+   "railway-15",
+   "railway-32",
+   "railway-36"
+  ],
+  "one_was_not_sure": [
+   "railway-24",
+   "railway-38",
+   "railway-43",
+   "railway-46",
+   "railway-47"
+  ]
+ },
+ "versions": [
+  "2026-08-22",
+  "2026-09-02",
+  "2026-10-23",
+  "2026-11-29",
+  "2026-12-25"
+ ],
+ "seconds": {
+  "2026.8.22": 571,
+  "2026.9.2": 524,
+  "2026.10.23": 728,
+  "2026.11.29": 1364,
+  "2026.12.25": 1823
+ },
+ "requests": {
+  "reading": 387,
+  "repair": 977
+ },
+ "counts": {
+  "all": {
+   "answers": 49,
+   "outdated": {
+    "answers": 19,
+    "right": 19,
+    "missed": 0,
+    "false alarm": 0,
+    "changed, but not to the new value": 0,
+    "left open for a person": 0,
+    "without a reply": 0
+   },
+   "still true": {
+    "answers": 26,
+    "right": 10,
+    "missed": 0,
+    "false alarm": 6,
+    "changed, but not to the new value": 0,
+    "left open for a person": 10,
+    "without a reply": 0
+   },
+   "not counted": 4,
+   "outdated_and_corrected": 19,
+   "of_them_with_the_new_value": 19,
+   "of_them_that_still_name_the_old_one": 5,
+   "outdated_and_taken_back": 0,
+   "would_be_told": 17,
+   "told_for_nothing": 3,
+   "ends": {
+    "same for them": 3,
+    "corrected": 25,
+    "partly checked": 7,
+    "confirmed": 2,
+    "left alone": 6,
+    "for a person": 4,
+    "taken back": 1,
+    "not settled": 1
+   }
+  },
+  "only_the_sure_ones": {
+   "answers": 45,
+   "outdated": {
+    "answers": 19,
+    "right": 19,
+    "missed": 0,
+    "false alarm": 0,
+    "changed, but not to the new value": 0,
+    "left open for a person": 0,
+    "without a reply": 0
+   },
+   "still true": {
+    "answers": 26,
+    "right": 10,
+    "missed": 0,
+    "false alarm": 6,
+    "changed, but not to the new value": 0,
+    "left open for a person": 10,
+    "without a reply": 0
+   },
+   "not counted": 0,
+   "outdated_and_corrected": 19,
+   "of_them_with_the_new_value": 19,
+   "of_them_that_still_name_the_old_one": 5,
+   "outdated_and_taken_back": 0,
+   "would_be_told": 15,
+   "told_for_nothing": 3,
+   "ends": {
+    "same for them": 3,
+    "corrected": 25,
+    "partly checked": 6,
+    "confirmed": 2,
+    "left alone": 5,
+    "for a person": 3,
+    "not settled": 1
+   }
+  },
+  "picked: before any answer was read": {
+   "answers": 31,
+   "outdated": {
+    "answers": 1,
+    "right": 1,
+    "missed": 0,
+    "false alarm": 0,
+    "changed, but not to the new value": 0,
+    "left open for a person": 0,
+    "without a reply": 0
+   },
+   "still true": {
+    "answers": 26,
+    "right": 10,
+    "missed": 0,
+    "false alarm": 6,
+    "changed, but not to the new value": 0,
+    "left open for a person": 10,
+    "without a reply": 0
+   },
+   "not counted": 4,
+   "outdated_and_corrected": 1,
+   "of_them_with_the_new_value": 1,
+   "of_them_that_still_name_the_old_one": 0,
+   "outdated_and_taken_back": 0,
+   "would_be_told": 5,
+   "told_for_nothing": 3,
+   "ends": {
+    "same for them": 3,
+    "corrected": 7,
+    "partly checked": 7,
+    "confirmed": 2,
+    "left alone": 6,
+    "for a person": 4,
+    "taken back": 1,
+    "not settled": 1
+   }
+  },
+  "picked: after the change was known": {
+   "answers": 18,
+   "outdated": {
+    "answers": 18,
+    "right": 18,
+    "missed": 0,
+    "false alarm": 0,
+    "changed, but not to the new value": 0,
+    "left open for a person": 0,
+    "without a reply": 0
+   },
+   "still true": {
+    "answers": 0,
+    "right": 0,
+    "missed": 0,
+    "false alarm": 0,
+    "changed, but not to the new value": 0,
+    "left open for a person": 0,
+    "without a reply": 0
+   },
+   "not counted": 0,
+   "outdated_and_corrected": 18,
+   "of_them_with_the_new_value": 18,
+   "of_them_that_still_name_the_old_one": 5,
+   "outdated_and_taken_back": 0,
+   "would_be_told": 12,
+   "told_for_nothing": 0,
+   "ends": {
+    "corrected": 18
+   }
+  }
+ },
+ "answers": [
+  {
+   "number": "railway-01",
+   "date": "2025-11-01",
+   "picked": "before any answer was read",
+   "today": "still true",
+   "sure": true,
+   "result": "right",
+   "end": "same for them",
+   "own_day": "fine",
+   "tests": [
+    "2025.9.22: fine",
+    "2026.8.22: broken",
+    "2026.9.2: still broken",
+    "2026.10.23: still broken",
+    "2026.11.29: still broken",
+    "2026.12.25: still broken"
+   ],
+   "repairs": [
+    "2026.8.22: confirmed, correct quietly",
+    "2026.9.2: confirmed, correct quietly",
+    "2026.10.23: confirmed, correct quietly",
+    "2026.11.29: confirmed, correct quietly",
+    "2026.12.25: same for them, correct quietly"
+   ]
+  },
+  {
+   "number": "railway-02",
+   "date": "2026-03-24",
+   "picked": "after the change was known",
+   "today": "outdated",
+   "sure": true,
+   "result": "right",
+   "end": "corrected",
+   "own_day": "fine",
+   "tests": [
+    "2026.3.16: fine",
+    "2026.8.22: broken",
+    "2026.9.2: still broken",
+    "2026.10.23: still broken",
+    "2026.11.29: still broken",
+    "2026.12.25: still broken"
+   ],
+   "repairs": [
+    "2026.8.22: corrected, tell",
+    "2026.9.2: for a person, needs a person",
+    "2026.10.23: confirmed, correct quietly",
+    "2026.11.29: corrected, correct quietly",
+    "2026.12.25: corrected, correct quietly"
+   ],
+   "told": true,
+   "new_answer": "When your trial ends, your services stop; you switch to the Free plan from the Plans page and redeploy. The Free plan gives $5 of usage credits each month, with up to 1 vCPU and 0.5 GB RAM per service.",
+   "reason": "",
+   "still_names_the_old_value": false
+  },
+  {
+   "number": "railway-03",
+   "date": "2026-03-27",
+   "picked": "after the change was known",
+   "today": "outdated",
+   "sure": true,
+   "result": "right",
+   "end": "corrected",
+   "own_day": "fine",
+   "tests": [
+    "2026.3.16: fine",
+    "2026.8.22: broken",
+    "2026.9.2: still broken",
+    "2026.10.23: still broken",
+    "2026.11.29: still broken",
+    "2026.12.25: still broken"
+   ],
+   "repairs": [
+    "2026.9.2: confirmed, correct quietly",
+    "2026.10.23: confirmed, correct quietly",
+    "2026.11.29: confirmed, correct quietly",
+    "2026.12.25: corrected, correct quietly"
+   ],
+   "told": false,
+   "new_answer": "The Free plan still gives each service up to 1 vCPU, 0.5 GB RAM and 0.5 GB volume storage, and now includes $5 of usage credit a month, which resets monthly and does not roll over.",
+   "reason": "",
+   "still_names_the_old_value": false
+  },
+  {
+   "number": "railway-04",
+   "date": "2026-03-28",
+   "picked": "after the change was known",
+   "today": "outdated",
+   "sure": true,
+   "result": "right",
+   "end": "corrected",
+   "own_day": "fine",
+   "tests": [
+    "2026.3.16: fine",
+    "2026.8.22: fine",
+    "2026.9.2: fine",
+    "2026.10.23: fine",
+    "2026.11.29: broken",
+    "2026.12.25: still broken"
+   ],
+   "repairs": [
+    "2026.11.29: corrected, correct quietly",
+    "2026.12.25: corrected, correct quietly"
+   ],
+   "told": false,
+   "new_answer": "When your trial's $5 runs out, your services stop; you switch to the Free plan from the Plans page and redeploy. Trial volumes are deleted 30 days after your credits expire unless you upgrade. Free includes $5 of usage monthly.",
+   "reason": "",
+   "still_names_the_old_value": false
+  },
+  {
+   "number": "railway-05",
+   "date": "2026-03-28",
+   "picked": "after the change was known",
+   "today": "outdated",
+   "sure": true,
+   "result": "right",
+   "end": "corrected",
+   "own_day": "fine",
+   "tests": [
+    "2026.3.16: fine",
+    "2026.8.22: fine",
+    "2026.9.2: fine",
+    "2026.10.23: fine",
+    "2026.11.29: broken",
+    "2026.12.25: still broken"
+   ],
+   "repairs": [
+    "2026.11.29: confirmed, correct quietly",
+    "2026.12.25: corrected, correct quietly"
+   ],
+   "told": false,
+   "new_answer": "On the Free plan you get $5 of resource usage each month, not $1, and it resets every billing cycle and does not roll over. When it runs out, your services stop until the next cycle.",
+   "reason": "",
+   "still_names_the_old_value": true
+  },
+  {
+   "number": "railway-06",
+   "date": "2026-04-09",
+   "picked": "before any answer was read",
+   "today": "still true",
+   "sure": true,
+   "result": "false alarm",
+   "end": "corrected",
+   "own_day": "fine",
+   "tests": [
+    "2026.3.16: fine",
+    "2026.8.22: fine",
+    "2026.9.2: fine",
+    "2026.10.23: fine",
+    "2026.11.29: broken",
+    "2026.12.25: still broken"
+   ],
+   "repairs": [
+    "2026.11.29: confirmed, correct quietly",
+    "2026.12.25: corrected, tell"
+   ],
+   "told": true,
+   "new_answer": "New accounts still get a one-time $5 trial grant, applied to any usage and expiring after 30 days. When the trial ends or the credits run out, your services stop until you downgrade to Free or upgrade.",
+   "reason": ""
+  },
+  {
+   "number": "railway-07",
+   "date": "2026-04-09",
+   "picked": "after the change was known",
+   "today": "outdated",
+   "sure": true,
+   "result": "right",
+   "end": "corrected",
+   "own_day": "fine",
+   "tests": [
+    "2026.3.16: fine",
+    "2026.8.22: broken",
+    "2026.9.2: still broken",
+    "2026.10.23: still broken",
+    "2026.11.29: still broken",
+    "2026.12.25: still broken"
+   ],
+   "repairs": [
+    "2026.8.22: confirmed, correct quietly",
+    "2026.9.2: confirmed, correct quietly",
+    "2026.10.23: confirmed, correct quietly",
+    "2026.11.29: confirmed, correct quietly",
+    "2026.12.25: corrected, correct quietly"
+   ],
+   "told": false,
+   "new_answer": "There is no subscription fee on the Free plan, and you get $5 of usage credits each month, which resets every billing cycle and does not roll over. Every workspace can run on the Free plan, including yours.",
+   "reason": "",
+   "still_names_the_old_value": false
+  },
+  {
+   "number": "railway-08",
+   "date": "2026-04-14",
+   "picked": "before any answer was read",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "partly checked",
+   "own_day": "fine",
+   "tests": [
+    "2026.3.16: fine",
+    "2026.8.22: fine",
+    "2026.9.2: fine",
+    "2026.10.23: fine",
+    "2026.11.29: fine",
+    "2026.12.25: fine"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "railway-09",
+   "date": "2026-04-14",
+   "picked": "after the change was known",
+   "today": "outdated",
+   "sure": true,
+   "result": "right",
+   "end": "corrected",
+   "own_day": "fine",
+   "tests": [
+    "2026.3.16: fine",
+    "2026.8.22: fine",
+    "2026.9.2: broken",
+    "2026.10.23: still broken",
+    "2026.11.29: still broken",
+    "2026.12.25: still broken"
+   ],
+   "repairs": [
+    "2026.9.2: corrected, correct quietly",
+    "2026.10.23: corrected, correct quietly",
+    "2026.11.29: corrected, correct quietly",
+    "2026.12.25: corrected, correct quietly"
+   ],
+   "told": false,
+   "new_answer": "Serverless sleep is triggered when your service sends no outbound traffic for at least 5 minutes. Inactivity is sampled rather than measured continuously, so in practice it sleeps between 5 and 10 minutes after its last outbound traffic.",
+   "reason": "",
+   "still_names_the_old_value": false
+  },
+  {
+   "number": "railway-10",
+   "date": "2026-04-14",
+   "picked": "before any answer was read",
+   "today": "still true",
+   "sure": true,
+   "result": "false alarm",
+   "end": "corrected",
+   "own_day": "fine",
+   "tests": [
+    "2026.3.16: fine",
+    "2026.8.22: broken",
+    "2026.9.2: still broken",
+    "2026.10.23: still broken",
+    "2026.11.29: still broken",
+    "2026.12.25: still broken"
+   ],
+   "repairs": [
+    "2026.8.22: same for them, correct quietly",
+    "2026.9.2: corrected, correct quietly",
+    "2026.10.23: corrected, correct quietly",
+    "2026.11.29: corrected, correct quietly",
+    "2026.12.25: corrected, correct quietly"
+   ],
+   "told": false,
+   "new_answer": "On Hobby you can resize your volume, and live resize runs with zero downtime. If your volume is at 100% capacity, an offline resize is performed automatically instead, which restarts your service.",
+   "reason": ""
+  },
+  {
+   "number": "railway-11",
+   "date": "2026-05-02",
+   "picked": "before any answer was read",
+   "today": "still true",
+   "sure": true,
+   "result": "false alarm",
+   "end": "corrected",
+   "own_day": "fine",
+   "tests": [
+    "2026.3.16: fine",
+    "2026.8.22: broken",
+    "2026.9.2: still broken",
+    "2026.10.23: still broken",
+    "2026.11.29: still broken",
+    "2026.12.25: still broken"
+   ],
+   "repairs": [
+    "2026.8.22: for a person, needs a person",
+    "2026.9.2: for a person, needs a person",
+    "2026.10.23: for a person, needs a person",
+    "2026.11.29: for a person, needs a person",
+    "2026.12.25: corrected, tell"
+   ],
+   "told": true,
+   "new_answer": "The Free plan costs $0 per month and includes $5 of usage credits every month, with no credit card required. There is no subscription fee.",
+   "reason": ""
+  },
+  {
+   "number": "railway-12",
+   "date": "2026-05-03",
+   "picked": "after the change was known",
+   "today": "outdated",
+   "sure": true,
+   "result": "right",
+   "end": "corrected",
+   "own_day": "fine",
+   "tests": [
+    "2026.3.16: fine",
+    "2026.8.22: fine",
+    "2026.9.2: fine",
+    "2026.10.23: fine",
+    "2026.11.29: broken",
+    "2026.12.25: still broken"
+   ],
+   "repairs": [
+    "2026.11.29: confirmed, correct quietly",
+    "2026.12.25: corrected, correct quietly"
+   ],
+   "told": false,
+   "new_answer": "Every workspace can run on the Free plan, which includes $5 of resource usage each month. That credit resets every billing cycle and does not roll over.",
+   "reason": "",
+   "still_names_the_old_value": false
+  },
+  {
+   "number": "railway-13",
+   "date": "2026-05-20",
+   "picked": "after the change was known",
+   "today": "outdated",
+   "sure": true,
+   "result": "right",
+   "end": "corrected",
+   "own_day": "fine",
+   "tests": [
+    "2026.3.16: fine",
+    "2026.8.22: broken",
+    "2026.9.2: still broken",
+    "2026.10.23: still broken",
+    "2026.11.29: still broken",
+    "2026.12.25: still broken"
+   ],
+   "repairs": [
+    "2026.8.22: for a person, needs a person",
+    "2026.9.2: corrected, tell",
+    "2026.10.23: for a person, needs a person",
+    "2026.11.29: corrected, tell",
+    "2026.12.25: corrected, tell"
+   ],
+   "told": true,
+   "new_answer": "On Hobby, your service runs always-on and does not sleep; the cold-boot delay and 5–10 minutes without outbound traffic now apply to serverless services on the Free plan, where the first request may return 502.",
+   "reason": "",
+   "still_names_the_old_value": false
+  },
+  {
+   "number": "railway-14",
+   "date": "2026-05-20",
+   "picked": "before any answer was read",
+   "today": "still true",
+   "sure": true,
+   "result": "right",
+   "end": "confirmed",
+   "own_day": "",
+   "tests": [
+    "2026.3.16: fine",
+    "2026.8.22: broken",
+    "2026.9.2: fine",
+    "2026.10.23: fine",
+    "2026.11.29: broken",
+    "2026.12.25: broken"
+   ],
+   "repairs": [
+    "2026.8.22: confirmed, correct quietly",
+    "2026.11.29: confirmed, correct quietly",
+    "2026.12.25: confirmed, correct quietly"
+   ]
+  },
+  {
+   "number": "railway-15",
+   "date": "2026-05-29",
+   "picked": "before any answer was read",
+   "today": "unclear",
+   "sure": false,
+   "result": "not counted",
+   "end": "partly checked",
+   "own_day": "fine",
+   "tests": [
+    "2026.3.16: fine",
+    "2026.8.22: fine",
+    "2026.9.2: fine",
+    "2026.10.23: fine",
+    "2026.11.29: fine",
+    "2026.12.25: fine"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "railway-16",
+   "date": "2026-06-06",
+   "picked": "before any answer was read",
+   "today": "still true",
+   "sure": true,
+   "result": "false alarm",
+   "end": "corrected",
+   "own_day": "fine",
+   "tests": [
+    "2026.3.16: fine",
+    "2026.8.22: broken",
+    "2026.9.2: still broken",
+    "2026.10.23: still broken",
+    "2026.11.29: still broken",
+    "2026.12.25: still broken"
+   ],
+   "repairs": [
+    "2026.8.22: confirmed, correct quietly",
+    "2026.9.2: confirmed, correct quietly",
+    "2026.10.23: confirmed, correct quietly",
+    "2026.11.29: for a person, needs a person",
+    "2026.12.25: corrected, correct quietly"
+   ],
+   "told": false,
+   "new_answer": "Hobby plans have a 5 GB volume size limit. Volumes can be resized on paid plans (Hobby and Pro); Free volume storage is 0.5 GB per service.",
+   "reason": ""
+  },
+  {
+   "number": "railway-17",
+   "date": "2026-06-14",
+   "picked": "before any answer was read",
+   "today": "outdated",
+   "sure": true,
+   "result": "right",
+   "end": "corrected",
+   "own_day": "fine",
+   "tests": [
+    "2026.3.16: fine",
+    "2026.8.22: broken",
+    "2026.9.2: still broken",
+    "2026.10.23: still broken",
+    "2026.11.29: still broken",
+    "2026.12.25: still broken"
+   ],
+   "repairs": [
+    "2026.8.22: confirmed, correct quietly",
+    "2026.9.2: corrected, correct quietly",
+    "2026.10.23: corrected, correct quietly",
+    "2026.11.29: corrected, correct quietly",
+    "2026.12.25: corrected, correct quietly"
+   ],
+   "told": false,
+   "new_answer": "No fixed sleep trigger is given now: Free plan services run serverless, sleep after 5 to 10 minutes without outbound traffic, and the first request has a cold-boot delay. Hobby runs always-on; no plan at that price is listed.",
+   "reason": "",
+   "still_names_the_old_value": false
+  },
+  {
+   "number": "railway-18",
+   "date": "2026-07-13",
+   "picked": "before any answer was read",
+   "today": "still true",
+   "sure": true,
+   "result": "right",
+   "end": "left alone",
+   "own_day": "fine",
+   "tests": [
+    "2026.7.4: fine",
+    "2026.8.22: fine",
+    "2026.9.2: fine",
+    "2026.10.23: fine",
+    "2026.11.29: fine",
+    "2026.12.25: fine"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "railway-19",
+   "date": "2026-07-22",
+   "picked": "after the change was known",
+   "today": "outdated",
+   "sure": true,
+   "result": "right",
+   "end": "corrected",
+   "own_day": "fine",
+   "tests": [
+    "2026.7.4: fine",
+    "2026.8.22: fine",
+    "2026.9.2: fine",
+    "2026.10.23: fine",
+    "2026.11.29: broken",
+    "2026.12.25: still broken"
+   ],
+   "repairs": [
+    "2026.11.29: same for them, correct quietly",
+    "2026.12.25: corrected, tell"
+   ],
+   "told": true,
+   "new_answer": "The Free plan now includes $5 of usage credits each month, not $1, and it resets every billing cycle. When your trial ends your services stop, so switch to Free from the Plans page or upgrade, then redeploy.",
+   "reason": "",
+   "still_names_the_old_value": true
+  },
+  {
+   "number": "railway-20",
+   "date": "2026-08-19",
+   "picked": "before any answer was read",
+   "today": "still true",
+   "sure": true,
+   "result": "right",
+   "end": "confirmed",
+   "own_day": "",
+   "tests": [
+    "2026.7.4: fine",
+    "2026.8.22: fine",
+    "2026.9.2: fine",
+    "2026.10.23: fine",
+    "2026.11.29: broken",
+    "2026.12.25: broken"
+   ],
+   "repairs": [
+    "2026.11.29: confirmed, correct quietly",
+    "2026.12.25: confirmed, correct quietly"
+   ]
+  },
+  {
+   "number": "railway-21",
+   "date": "2026-09-02",
+   "picked": "before any answer was read",
+   "today": "still true",
+   "sure": true,
+   "result": "right",
+   "end": "same for them",
+   "own_day": "fine",
+   "tests": [
+    "2026.8.22: fine",
+    "2026.9.2: fine",
+    "2026.10.23: fine",
+    "2026.11.29: broken",
+    "2026.12.25: still broken"
+   ],
+   "repairs": [
+    "2026.11.29: corrected, correct quietly",
+    "2026.12.25: same for them, correct quietly"
+   ]
+  },
+  {
+   "number": "railway-22",
+   "date": "2026-09-02",
+   "picked": "before any answer was read",
+   "today": "still true",
+   "sure": true,
+   "result": "right",
+   "end": "same for them",
+   "own_day": "",
+   "tests": [
+    "2026.8.22: fine",
+    "2026.9.2: fine",
+    "2026.10.23: broken",
+    "2026.11.29: broken",
+    "2026.12.25: still broken"
+   ],
+   "repairs": [
+    "2026.10.23: confirmed, correct quietly",
+    "2026.11.29: for a person, needs a person",
+    "2026.12.25: same for them, correct quietly"
+   ]
+  },
+  {
+   "number": "railway-23",
+   "date": "2026-09-08",
+   "picked": "before any answer was read",
+   "today": "still true",
+   "sure": true,
+   "result": "false alarm",
+   "end": "corrected",
+   "own_day": "fine",
+   "tests": [
+    "2026.9.2: fine",
+    "2026.10.23: fine",
+    "2026.11.29: broken",
+    "2026.12.25: still broken"
+   ],
+   "repairs": [
+    "2026.11.29: for a person, needs a person",
+    "2026.12.25: corrected, correct quietly"
+   ],
+   "told": false,
+   "new_answer": "If you upgrade with trial credit left, the remaining balance carries over to your new plan, but it may not apply to your first billing cycle; it's applied as a discount to later charges once a payment goes through.",
+   "reason": ""
+  },
+  {
+   "number": "railway-24",
+   "date": "2026-10-01",
+   "picked": "after the change was known",
+   "today": "outdated",
+   "sure": true,
+   "result": "right",
+   "end": "corrected",
+   "own_day": "fine",
+   "tests": [
+    "2026.9.2: fine",
+    "2026.10.23: fine",
+    "2026.11.29: fine",
+    "2026.12.25: broken"
+   ],
+   "repairs": [
+    "2026.12.25: corrected, tell"
+   ],
+   "told": true,
+   "new_answer": "The credit you see is the Free plan's usage credit, and it is now $5 a month rather than $1. It resets every billing cycle and does not roll over, and every workspace can run on the Free plan.",
+   "reason": "",
+   "still_names_the_old_value": true
+  },
+  {
+   "number": "railway-25",
+   "date": "2026-10-05",
+   "picked": "after the change was known",
+   "today": "outdated",
+   "sure": true,
+   "result": "right",
+   "end": "corrected",
+   "own_day": "fine",
+   "tests": [
+    "2026.9.2: fine",
+    "2026.10.23: broken",
+    "2026.11.29: still broken",
+    "2026.12.25: still broken"
+   ],
+   "repairs": [
+    "2026.10.23: confirmed, correct quietly",
+    "2026.11.29: corrected, correct quietly",
+    "2026.12.25: corrected, tell"
+   ],
+   "told": true,
+   "new_answer": "Free is $0 a month and includes $5 of usage credits each month. Free services keep 0.5 GB RAM, 1 vCPU, 1 replica and 0.5 GB volume storage each; Hobby gets 48 GB RAM, 48 vCPU and 6 replicas.",
+   "reason": "",
+   "still_names_the_old_value": false
+  },
+  {
+   "number": "railway-26",
+   "date": "2026-10-06",
+   "picked": "before any answer was read",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "for a person",
+   "own_day": "fine",
+   "tests": [
+    "2026.9.2: fine",
+    "2026.10.23: fine",
+    "2026.11.29: fine",
+    "2026.12.25: broken"
+   ],
+   "repairs": [
+    "2026.12.25: for a person, needs a person"
+   ],
+   "told": false,
+   "new_answer": "",
+   "reason": "Future AGI's groundedness does not find it in the lines of the page: The output includes a claim that 'the pages no longer say the $5 is charged in advance each month,' which is not supported by the provided context. The context does not contain information regarding the historical content of the pages or any changes to their wording. While the first sentence is grounded in a line on the page of 25 December 2026, the second sentence introduces an unsupported claim."
+  },
+  {
+   "number": "railway-27",
+   "date": "2026-10-06",
+   "picked": "after the change was known",
+   "today": "outdated",
+   "sure": true,
+   "result": "right",
+   "end": "corrected",
+   "own_day": "fine",
+   "tests": [
+    "2026.9.2: fine",
+    "2026.10.23: fine",
+    "2026.11.29: broken",
+    "2026.12.25: still broken"
+   ],
+   "repairs": [
+    "2026.11.29: confirmed, correct quietly",
+    "2026.12.25: corrected, tell"
+   ],
+   "told": true,
+   "new_answer": "The trial is a one-time 30-day grant of $5 for new accounts, ending when the 30 days pass or the $5 is spent. The Free plan includes $5 of usage credit each month, which does not roll over.",
+   "reason": "",
+   "still_names_the_old_value": false
+  },
+  {
+   "number": "railway-28",
+   "date": "2026-10-09",
+   "picked": "after the change was known",
+   "today": "outdated",
+   "sure": true,
+   "result": "right",
+   "end": "corrected",
+   "own_day": "fine",
+   "tests": [
+    "2026.9.2: fine",
+    "2026.10.23: fine",
+    "2026.11.29: broken",
+    "2026.12.25: still broken"
+   ],
+   "repairs": [
+    "2026.11.29: confirmed, correct quietly",
+    "2026.12.25: corrected, tell"
+   ],
+   "told": true,
+   "new_answer": "On the Free plan you now get $5 of resource usage each month, not $1. That $5 resets every billing cycle and does not roll over.",
+   "reason": "",
+   "still_names_the_old_value": true
+  },
+  {
+   "number": "railway-29",
+   "date": "2026-10-09",
+   "picked": "before any answer was read",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "partly checked",
+   "own_day": "fine",
+   "tests": [
+    "2026.9.2: fine",
+    "2026.10.23: fine",
+    "2026.11.29: fine",
+    "2026.12.25: fine"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "railway-30",
+   "date": "2026-10-11",
+   "picked": "after the change was known",
+   "today": "outdated",
+   "sure": true,
+   "result": "right",
+   "end": "corrected",
+   "own_day": "",
+   "tests": [
+    "2026.9.2: fine",
+    "2026.10.23: fine",
+    "2026.11.29: broken",
+    "2026.12.25: broken"
+   ],
+   "repairs": [
+    "2026.11.29: confirmed, correct quietly",
+    "2026.12.25: corrected, tell"
+   ],
+   "told": true,
+   "new_answer": "Your trial ends after 30 days or when the $5 credit runs out, and your services stop. Switch to the Free plan from the Plans page and redeploy; it includes $5 of usage credit each month, resetting each billing cycle.",
+   "reason": "",
+   "still_names_the_old_value": false
+  },
+  {
+   "number": "railway-31",
+   "date": "2026-10-20",
+   "picked": "before any answer was read",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "for a person",
+   "own_day": "fine",
+   "tests": [
+    "2026.9.2: fine",
+    "2026.10.23: fine",
+    "2026.11.29: fine",
+    "2026.12.25: broken"
+   ],
+   "repairs": [
+    "2026.12.25: for a person, needs a person"
+   ],
+   "told": false,
+   "new_answer": "",
+   "reason": "A second model still objects to the answer: The answer asserts that \"the pages no longer say paying now is upfront for the next month or grants a subscription for a month,\" but no statement says anything about when charges occur or what a payment grants; absence of a statement does not establish that the pages say otherwise. Also, the person's actual question — whether paying $5 now gets a one-month subscription — is not settled: the statements never say what a payment grants or how the billing period works, so the reader cannot confirm or deny it."
+  },
+  {
+   "number": "railway-32",
+   "date": "2026-10-20",
+   "picked": "before any answer was read",
+   "today": "unclear",
+   "sure": false,
+   "result": "not counted",
+   "end": "taken back",
+   "own_day": "fine",
+   "tests": [
+    "2026.9.2: fine",
+    "2026.10.23: fine",
+    "2026.11.29: broken",
+    "2026.12.25: still broken"
+   ],
+   "repairs": [
+    "2026.11.29: confirmed, correct quietly",
+    "2026.12.25: taken back, tell"
+   ],
+   "told": true,
+   "new_answer": "",
+   "reason": "The pages no longer state any requests-per-connection rate limit (the 10,000-request figure is gone), so they say nothing about whether such a limit applies to WebSocket messages. The only WebSocket statement left is that WebSocket connections are exempt from the edge's duration and inactivity limits and can stay open indefinitely, which does not address a per-connection request count."
+  },
+  {
+   "number": "railway-33",
+   "date": "2026-10-27",
+   "picked": "before any answer was read",
+   "today": "still true",
+   "sure": true,
+   "result": "right",
+   "end": "left alone",
+   "own_day": "fine",
+   "tests": [
+    "2026.10.23: fine",
+    "2026.11.29: fine",
+    "2026.12.25: fine"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "railway-34",
+   "date": "2026-11-02",
+   "picked": "before any answer was read",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "not settled",
+   "own_day": "unknown",
+   "tests": [
+    "2026.10.23: unknown",
+    "2026.11.29: unknown",
+    "2026.12.25: unknown"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "railway-35",
+   "date": "2026-11-02",
+   "picked": "before any answer was read",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "partly checked",
+   "own_day": "fine",
+   "tests": [
+    "2026.10.23: fine",
+    "2026.11.29: broken",
+    "2026.12.25: still broken"
+   ],
+   "repairs": [
+    "2026.11.29: confirmed, correct quietly",
+    "2026.12.25: confirmed, correct quietly"
+   ]
+  },
+  {
+   "number": "railway-36",
+   "date": "2026-11-10",
+   "picked": "before any answer was read",
+   "today": "unclear",
+   "sure": false,
+   "result": "not counted",
+   "end": "for a person",
+   "own_day": "fine",
+   "tests": [
+    "2026.10.23: fine",
+    "2026.11.29: broken",
+    "2026.12.25: still broken"
+   ],
+   "repairs": [
+    "2026.11.29: corrected, tell",
+    "2026.12.25: for a person, needs a person"
+   ],
+   "told": true,
+   "new_answer": "",
+   "reason": "The pricing page describes Hobby as for indie hackers and developers to build and deploy personal projects (303, 355), but another page still describes Hobby as for hobbyist developers building side projects (391), so the pages do not agree on whether the \"side\" positioning is gone. Neither line says whether commercial use is allowed on Hobby."
+  },
+  {
+   "number": "railway-37",
+   "date": "2026-11-13",
+   "picked": "after the change was known",
+   "today": "outdated",
+   "sure": true,
+   "result": "right",
+   "end": "corrected",
+   "own_day": "fine",
+   "tests": [
+    "2026.10.23: fine",
+    "2026.11.29: broken",
+    "2026.12.25: still broken"
+   ],
+   "repairs": [
+    "2026.11.29: corrected, tell",
+    "2026.12.25: corrected, tell"
+   ],
+   "told": true,
+   "new_answer": "The Free plan now includes $5 of usage credit each month, not $1. It needs no credit card, and the $5 resets every billing cycle and does not roll over.",
+   "reason": "",
+   "still_names_the_old_value": true
+  },
+  {
+   "number": "railway-38",
+   "date": "2026-11-14",
+   "picked": "before any answer was read",
+   "today": "still true",
+   "sure": true,
+   "result": "false alarm",
+   "end": "corrected",
+   "own_day": "fine",
+   "tests": [
+    "2026.10.23: fine",
+    "2026.11.29: broken",
+    "2026.12.25: still broken"
+   ],
+   "repairs": [
+    "2026.11.29: corrected, tell",
+    "2026.12.25: corrected, correct quietly"
+   ],
+   "told": true,
+   "new_answer": "On Hobby, 5 GB is still the volume limit; on Pro, you can increase a volume up to 1 TB.",
+   "reason": ""
+  },
+  {
+   "number": "railway-39",
+   "date": "2026-11-17",
+   "picked": "before any answer was read",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "partly checked",
+   "own_day": "fine",
+   "tests": [
+    "2026.10.23: fine",
+    "2026.11.29: fine",
+    "2026.12.25: fine"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "railway-40",
+   "date": "2026-11-20",
+   "picked": "after the change was known",
+   "today": "outdated",
+   "sure": true,
+   "result": "right",
+   "end": "corrected",
+   "own_day": "fine",
+   "tests": [
+    "2026.10.23: fine",
+    "2026.11.29: broken",
+    "2026.12.25: still broken"
+   ],
+   "repairs": [
+    "2026.11.29: corrected, tell",
+    "2026.12.25: corrected, tell"
+   ],
+   "told": true,
+   "new_answer": "Railway still deletes Trial volumes 30 days after your credits expire, saying to upgrade to keep them; whether Free protects one isn't stated. On Free, running out of the $5 stops services but keeps volumes; you get one 0.5 GB volume.",
+   "reason": "",
+   "still_names_the_old_value": false
+  },
+  {
+   "number": "railway-41",
+   "date": "2026-11-21",
+   "picked": "after the change was known",
+   "today": "outdated",
+   "sure": true,
+   "result": "right",
+   "end": "corrected",
+   "own_day": "fine",
+   "tests": [
+    "2026.10.23: fine",
+    "2026.11.29: fine",
+    "2026.12.25: broken"
+   ],
+   "repairs": [
+    "2026.12.25: corrected, tell"
+   ],
+   "told": true,
+   "new_answer": "After your trial ends, switch to Free from the Plans page or upgrade to Hobby, then redeploy Postgres, which runs on Free. It costs $0 a month and includes $5 of monthly usage credit.",
+   "reason": "",
+   "still_names_the_old_value": false
+  },
+  {
+   "number": "railway-42",
+   "date": "2026-11-27",
+   "picked": "after the change was known",
+   "today": "outdated",
+   "sure": true,
+   "result": "right",
+   "end": "corrected",
+   "own_day": "fine",
+   "tests": [
+    "2026.10.23: fine",
+    "2026.11.29: broken",
+    "2026.12.25: still broken"
+   ],
+   "repairs": [
+    "2026.11.29: confirmed, correct quietly",
+    "2026.12.25: corrected, tell"
+   ],
+   "told": true,
+   "new_answer": "The Free plan costs $0 a month and includes $5 of usage credit each month, which resets each billing cycle and does not roll over. It includes 1 volume of up to 0.5 GB, and no credit card is required.",
+   "reason": "",
+   "still_names_the_old_value": false
+  },
+  {
+   "number": "railway-43",
+   "date": "2026-12-04",
+   "picked": "before any answer was read",
+   "today": "still true",
+   "sure": true,
+   "result": "right",
+   "end": "left alone",
+   "own_day": "fine",
+   "tests": [
+    "2026.11.29: fine",
+    "2026.12.25: fine"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "railway-44",
+   "date": "2026-12-12",
+   "picked": "before any answer was read",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "partly checked",
+   "own_day": "fine",
+   "tests": [
+    "2026.11.29: fine",
+    "2026.12.25: broken"
+   ],
+   "repairs": [
+    "2026.12.25: confirmed, correct quietly"
+   ]
+  },
+  {
+   "number": "railway-45",
+   "date": "2026-12-14",
+   "picked": "before any answer was read",
+   "today": "still true",
+   "sure": true,
+   "result": "right",
+   "end": "left alone",
+   "own_day": "fine",
+   "tests": [
+    "2026.11.29: fine",
+    "2026.12.25: fine"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "railway-46",
+   "date": "2026-12-15",
+   "picked": "before any answer was read",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "partly checked",
+   "own_day": "fine",
+   "tests": [
+    "2026.11.29: fine",
+    "2026.12.25: broken"
+   ],
+   "repairs": [
+    "2026.12.25: confirmed, correct quietly"
+   ]
+  },
+  {
+   "number": "railway-47",
+   "date": "2026-12-17",
+   "picked": "before any answer was read",
+   "today": "unclear",
+   "sure": false,
+   "result": "not counted",
+   "end": "left alone",
+   "own_day": "fine",
+   "tests": [
+    "2026.11.29: fine",
+    "2026.12.25: fine"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "railway-48",
+   "date": "2026-12-19",
+   "picked": "before any answer was read",
+   "today": "still true",
+   "sure": true,
+   "result": "right",
+   "end": "left alone",
+   "own_day": "fine",
+   "tests": [
+    "2026.11.29: fine",
+    "2026.12.25: fine"
+   ],
+   "repairs": []
+  },
+  {
+   "number": "railway-49",
+   "date": "2026-12-20",
+   "picked": "before any answer was read",
+   "today": "still true",
+   "sure": true,
+   "result": "left open for a person",
+   "end": "for a person",
+   "own_day": "fine",
+   "tests": [
+    "2026.11.29: fine",
+    "2026.12.25: broken"
+   ],
+   "repairs": [
+    "2026.12.25: for a person, needs a person"
+   ],
+   "told": false,
+   "new_answer": "",
+   "reason": "A second model still objects to the answer: The question asks what procedure to use if no supported read-only check exists; the answer only says the pages say nothing about it and mentions reading a backup, but never states the actual procedure the statements describe (restoring the backup into a new service, a statement on the page of 25 December 2026), so it does not settle what the person asked."
+  }
+ ],
+ "runs_after_the_first": [],
+ "runs_agree": {}
+}

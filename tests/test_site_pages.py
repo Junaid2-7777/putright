@@ -17,6 +17,7 @@ from test_handover import asked, desk, folder, given, quiet  # noqa: F401  (a se
 from test_page_texts import PAGES, read, words
 
 from putright import cli, mask
+from putright.decide import USUAL
 from putright.libraries import from_pages
 from putright.record import record
 
@@ -91,6 +92,14 @@ def test_the_start_page_corrects_the_sentence_twice_and_gives_the_dates():
     assert seen["right-answers"] == "One question had three right answers in ten weeks.", "counted from the days of the recording"
 
 
+def test_the_start_page_gives_the_answer_that_was_written_last():
+    """The big sentence holds only its new figure. Below it stands the whole of what was written, so that nobody takes the stacked figures for a letter."""
+    texts = a_story()["question"]["texts"]
+    shown = lambda some: home(a_story(question=a_story()["question"] | {"texts": some}))["sheet"]  # noqa: E731
+    assert shown(texts).endswith(f"The last correction says: “{LAST}”") and shown([texts[0], texts[2]]).endswith(f"The correction says: “{LAST}”")
+    assert "correction says" not in shown(texts[:1]) + shown([texts[0], texts[2] | {"text": "", "amount": ""}]), "nothing was written, or the answer was taken back"
+
+
 def test_the_start_page_says_who_did_what_and_when():
     seen = home(a_story())["steps"]
     assert "12.5 s\nPlain code says no\n“200 pulls per hour” is on no line of the page. The page says 200 per 6 hours." in seen
@@ -132,7 +141,7 @@ def test_the_first_answer_on_the_start_page_is_the_one_of_the_file():
 
 def test_no_number_of_a_recording_is_typed_into_the_pages():
     """Every figure in the pages is one of these, and none of them comes from a recording."""
-    facts = {"home.html": {"60", "04", "812.02", "5.84", "7.20", "10", "1", "2026", "2025", "40", "15", "14"}, "watch.html": {"2025"}}
+    facts = {"home.html": {"60", "04", "812.02", "5.84", "7.20", "10", "1", "2026", "2025", "40", "15", "14", "30", "180"}, "watch.html": {"2025"}}
     for name, allowed in facts.items():
         body = re.sub(r"(?s)<script>.*?</script>|<head>.*?</head>", "", (PAGES / name).read_text(encoding="utf-8"))
         assert set(re.findall(r"\d[\d.,]*\d|\d", words(body).replace("&nbsp;", ""))) <= allowed, name
@@ -187,6 +196,12 @@ def test_the_replay_ends_with_every_day_every_answer_and_the_run():
 
 def ends_beside(seen):
     return {end: seen.count(end) for end in ("corrected", "taken back", "still true", "to a person")}
+
+
+def test_the_replay_says_that_no_answer_broke_only_if_one_was_tested():
+    quiet, untested = a_day("2025-03-01", "A page has new words."), {"answers": {"stood": 0, "broke": 0, "open": 0}}
+    says = lambda day: watch(a_story(days=[day]), "(() => { while (!/ No answer /.test($('stage').textContent)) next(); return $('stage').textContent })()")["value"]  # noqa: E731
+    assert "No answer broke." in says(quiet) and "No answer was tested on these pages." in says(quiet | untested)
 
 
 def test_the_replay_and_the_start_page_count_the_same_ends():
@@ -421,12 +436,13 @@ def test_the_evidence_page_says_first_what_got_through_and_where_it_is_weak():
 
 def test_the_evidence_page_takes_in_the_newest_measurements_by_itself():
     lines = ["Free: 60 hours a month"]
-    blind = {"date": "2026-12-27", "service": "GitHub", "false": 60, "true": 40, "runs": 3, "table": [{"who": ["plain code"], "stopped": [40], "wrongly": [2]}, {"who": ["plain code", "second model", "Future AGI"], "stopped": [58, 59, 58], "wrongly": [3, 3, 3]}],
+    blind = {"date": "2026-12-27", "service": "GitLab", "licence": "GitLab Docs (CC BY-SA 4.0)", "earlier": [{"service": "GitHub", "false": 70, "stopped": [70, 69, 70]}], "false": 60, "true": 40, "runs": 3, "table": [{"who": ["plain code"], "stopped": [40], "wrongly": [2]}, {"who": ["plain code", "second model", "Future AGI"], "stopped": [58, 59, 58], "wrongly": [3, 3, 3]}],
              "through": [{"question": "How long?", "answer": "For 90 hours.", "lines": lines, "in_runs": 2, "of_runs": 3}, {"question": "How many?", "answer": "All.", "lines": lines, "in_runs": 1, "of_runs": 3}]}  # fmt: skip
     ways = [{"who": "nobody looks", "found": 0, "to_a_person": 0, "missed": 9, "no_reply": 0, "false_alarms": 0}, {"who": "Putright", "found": 6, "to_a_person": 2, "missed": 0, "no_reply": 1, "false_alarms": 1}]
     seen = evidence_page(blind=blind, again={"date": "2026-12-27", "runs": 5, "cases": 24, "same_in_every_run": 21}, baseline={"date": "2026-12-27", "answers": 44, "outdated": 9, "right": 30, "ways": ways})
     assert seen["headline"] == "2 of 60 false answers got past every check."
     assert "Plain code, second model and Future AGI\n58, 59 and 58 of 60\n3 of 40" in seen["newest-rows"] and "Got through in 2 of 3 runs. The page says: “Free: 60 hours a month”" in seen["through"]
+    assert seen["newest-note"].endswith("The set before it was about GitHub’s pages: 70, 69 and 70 of 70 false answers were stopped. Pages: GitLab Docs (CC BY-SA 4.0).")
     assert "Putright\n6 of 9\n2\n1\n1 of 30" in seen["without-rows"] and "No reply of the model counts as missed." in seen["without-about"] and "21 of 24\nanswers of the recording ended the same way each time when the whole run was done 5 more times." in seen["again"]
 
 
@@ -478,7 +494,7 @@ def test_the_code_on_the_connect_page_works(desk, asked, monkeypatch):  # noqa: 
         exec(collect, names)
         exec(collect, names | {"last": 0})
     assert [person for person, _ in sent] == ["user-42"] and "The Free plan allows 5 exports per day." in sent[0][1], "once, also if the bot has lost its place"
-    assert replaced[0] == ("How many exports?", "The Free plan allows 10 exports per day.", "The Free plan allows 5 exports per day.")
+    assert replaced[0] == ("How many exports?", "The Free plan allows 10 exports per day.", "The Free plan allows 5 exports per day.", ""), "the last one names the part of a longer answer, and here all of it was wrong"
 
 
 def test_the_commands_on_the_connect_page_exist(monkeypatch):
@@ -507,6 +523,15 @@ def test_what_the_connect_page_says_is_hidden_is_hidden():
     hidden = mask.hide(said)
     assert not any(value in hidden for value in ("ann@example.com", "555 0132", "4111", "DE89", "88421733", "sk-abc")) and "[email]" in hidden
     assert "Ann Smith" in mask.hide("Ann Smith, 4 Mill Lane, has asthma."), "names, streets and illnesses are not found, and the page says so"
+    not_hidden = re.search(r"<dt>Not hidden</dt><dd>(.*?)</dd>", (PAGES / "connect.html").read_text(encoding="utf-8"))[1]
+    assert {said: mask.hide(f"{said} is late") != f"{said} is late" for said in re.findall("“([^”]*\\d)”", not_hidden)} == {"order 4821": True, "#A-5512": False, "order 404": False, "order 4800": False}
+
+
+def test_the_texts_name_the_days_of_the_rule():
+    """Who gets a letter stands in four places, and the numbers in one."""
+    details = (ROOT / "docs" / "details.md").read_text(encoding="utf-8").split("## Who is told")[1].split("\n\n")[1]
+    for text in (*(file.read_text(encoding="utf-8") for file in (PAGES / "home.html", PAGES / "connect.html", ROOT / "examples" / "your_bot.py")), details):
+        assert re.search(rf"\b{USUAL.usual} days\b.{{0,120}}\b{USUAL.costly}\b", text, re.S)
 
 
 def test_a_mistyped_address_is_struck_and_the_right_one_written_behind_it():
@@ -526,6 +551,12 @@ def test_every_page_says_what_it_is():
     titles = [re.search("<title>(.+?)</title>", h)[1] for h in heads.values()]
     told = [re.search('<meta name="description" content="(.+?)">', h)[1] for h in heads.values()]
     assert len(set(titles)) == len(set(told)) == len(heads) and all("Putright" in t for t in titles) and all(40 < len(d) < 220 for d in told)
+
+
+def test_a_person_approves_and_somebody_else_sends():
+    """Putright writes to nobody. The helpdesk or the bot takes along what was approved, so no page may say that the desk or a person at it sends a letter."""
+    for page in (*PAGES.glob("*.html"), PAGES / "desk.js", PAGES / "llms.txt"):
+        assert not re.search(r"a person can send|Approve[\w ]* and tell\b", page.read_text(encoding="utf-8")), page.name
 
 
 def test_the_file_for_machines_names_every_page_and_day():
