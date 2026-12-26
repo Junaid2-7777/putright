@@ -211,3 +211,9 @@ def test_you_can_not_do_what_the_line_says_you_can_not(answer, line, question, f
     """ "You can pause a plan" passed beside "you can cancel, but you can't pause a plan": the line says "you can" too, and has every word of the answer."""
     assert any("a statement denies" in why or "turns a statement round" in why for why in loose(answer, [line], question, N)) is not fine
     assert fine or not bears(answer, [line], question, N), "and it bears nothing out"
+
+
+def test_a_reason_quotes_the_words_of_the_page():
+    """It said "you ca not pause or delay a plan", which nobody wrote."""
+    why = " ".join(loose("You can pause a plan.", [CANCEL], "Can I pause my plan?", N) + loose("You will see an error.", ["You won't see an error."], "Is there an error?", N))
+    assert "you can't pause or delay a plan" in why and "You won't see an error" in why and "ca not" not in why and "wo not" not in why

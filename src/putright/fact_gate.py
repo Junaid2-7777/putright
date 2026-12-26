@@ -1044,7 +1044,7 @@ def _as_written(reasons: list[str], answer: str) -> list[str]:
         for clause in (*clauses, *(re.sub(r"^(?:yes|no)[,.] ", "", clause, flags=re.I) for clause in clauses)):  # the rules leave out a yes or a no before it
             if (read := wording(clause).strip()) != clause:
                 reasons = [reason.replace(f'"{read}"', f'"{clause}"') for reason in reasons]
-    return reasons
+    return [re.sub(r"\bwo not\b", "won't", re.sub(r"\bca not\b", "can't", reason)) for reason in reasons]  # in the words of the page too
 
 
 def _loose(answer: str, lines: list[str], question: str) -> list[str]:
