@@ -89,7 +89,7 @@
     <h2>Every run is one trace at Future AGI.</h2>
     <p id="cloud-about"></p>
     <div class="run" id="trace"></div>
-    <figure id="dashboard" hidden><img alt="The same trace in Future AGI’s dashboard, with each step and its score" loading="lazy"><figcaption class="note">The same trace in Future AGI’s own dashboard.</figcaption></figure>
+    <figure id="dashboard" hidden><img alt="A run in Future AGI’s dashboard. On the left its steps, on the right two scores of 100%: the numbers stand on the page, and the answer is grounded, with the reason" loading="lazy"><figcaption class="note">An earlier run in Future AGI’s own dashboard.</figcaption></figure>
     <p>It has stopped what our own checks let through. In another run, which is not part of this recording, one draft let some free accounts use a storage type that Cloudflare gives only to paid ones. Plain code and the second model had passed it, and groundedness refused it. <a href="https://github.com/Junaid2-7777/putright/blob/main/evidence/trace-future-agi-objected.json">That run, step by step</a>.</p>
   </section>
 
@@ -122,11 +122,11 @@ function first(story) {
     return li
   }))
 }
-/* The video is only asked for if the site has one */
+/* The video is only asked for if the site has one. Its words stand in the picture already, so the captions are there but switched off */
 function film() {
   const video = el('video'), source = el('source'), track = el('track')
-  Object.assign(video, {controls: true, preload: 'none', poster: '/pages/putright.jpg', width: 1920, height: 1080}); video.setAttribute('aria-label', 'Putright at work, a film of about two minutes')
-  Object.assign(source, {src: '/pages/putright.mp4', type: 'video/mp4'}); Object.assign(track, {kind: 'captions', src: '/pages/putright.vtt', srclang: 'en', label: 'English', default: true})
+  Object.assign(video, {controls: true, preload: 'none', poster: '/pages/putright.jpg', width: 1920, height: 1080}); video.setAttribute('aria-label', 'Putright at work, a film of about two and a half minutes')
+  Object.assign(source, {src: '/pages/putright.mp4', type: 'video/mp4'}); Object.assign(track, {kind: 'captions', src: '/pages/putright.vtt', srclang: 'en', label: 'English'})
   video.append(source, track); $('film').append(video); $('film').hidden = false
 }
 async function oneRun(story, run) {
