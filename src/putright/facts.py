@@ -827,7 +827,7 @@ async def _still_by_part(question: str, lost: list[dict], after: Pages, together
 def _advice_that_turned(old: str, check: dict, after: Pages, was_wrong: bool = False) -> list[str]:
     """Sentences of an old answer beside its checked parts that a page of today contradicts: "there is no way back to Free", where it now tells how,
     or a setting that nothing reads any more. They belong into the same letter. Each name counts once, and a letter has room for a few only."""
-    known, today, older = [_flat(p["said"]) for p in check.get("parts") or []], lines_of(after), ever_before(after)
+    known, today, older = [_flat(x) for x in (*(p["said"] for p in check.get("parts") or []), *check.get("taken_back", ()))], lines_of(after), ever_before(after)
     out, seen = [], set()
     for x in points(old):
         if any(_flat(x) in y or y in _flat(x) for y in known):

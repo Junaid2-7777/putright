@@ -393,10 +393,11 @@ def other_defaults(text: str, today: Sequence[str]) -> list[tuple[str, str, str]
 
 
 def defaults_changed(text: str, then: Sequence[str], today: Sequence[str]) -> list[tuple[str, str, str]]:
-    """Those of them that an older page gave as the answer did, with the number of that page."""
+    """Those of them that an older page gave as the answer did, with the number of that page: the newest, and one that is written like the number of today, because nobody compares 20 minutes with 3600."""
     other = other_defaults(text, today)
     was = _given_defaults(then, {name for name, *_ in other})
-    return [(name, same[0], now) for name, said, now in other if (same := [x for x in was.get(name, []) if _same_value(said, x)])]
+    alike = lambda x, now: x.partition(" ")[2] == now.partition(" ")[2]  # noqa: E731
+    return [(name, max(same, key=lambda x: alike(x, now)), now) for name, said, now in other if (same := [x for x in reversed(was.get(name, [])) if _same_value(said, x)])]
 
 
 def _row_of(name: str, value: str, pages: Pages) -> list[dict]:

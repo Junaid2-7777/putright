@@ -72,6 +72,11 @@ def test_two_defaults_are_the_same_in_whatever_unit(told, page, same):
     assert bool(then_and_now.other_defaults(f"KILN_X (default {told})", [f"Variable: KILN_X. Default: {page}."])) is not same
 
 
+def test_the_older_default_is_given_in_the_unit_of_today():
+    older = [f"Variable: KILN_X. Default: {x}." for x in ("20 minutes", "1200", "900")]
+    assert then_and_now.defaults_changed("KILN_X (default 1200s)", older, ["Variable: KILN_X. Default: 3600."]) == [("KILN_X", "1200", "3600")]
+
+
 def test_a_default_belongs_to_the_setting_of_its_own_paragraph():
     row_of = ["Variable: KILN_X. Default: 7."]
     assert then_and_now.other_defaults("Set KILN_X. It counts pots. The default is 5.", row_of) and not then_and_now.other_defaults("Set KILN_X.\n\nThe oven has a default of 5 shelves.", row_of)

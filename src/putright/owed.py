@@ -47,6 +47,12 @@ def part_of(store: Store, answer: str) -> str:
     return json.loads(last["proof"]).get("part", "") if last else ""
 
 
+def taken_back(store: Store, answer: str) -> list[str]:
+    """The passages of a longer answer that were taken back already. The customer knows of them, so the letter about another part leaves them out."""
+    rows = store.rows("select proof from repairs where answer=? and approval='approved' and status='taken back'", answer)
+    return [part for r in rows if (part := json.loads(r["proof"]).get("part"))]
+
+
 def mark(store: Store, same: list[dict], done: bool, by: str = "") -> None:
     """A person says that nothing more is to do about it, or takes that back. same: a repair and its twins."""
     for r in same:
