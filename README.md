@@ -97,7 +97,7 @@ A run of 25 December 2026, on a made-up question about real Cloudflare pages: "C
 - **A check that counts.** If it says no, the agent gets the reason and one more try. If it has had that try already, a person decides. On [two blind sets](docs/benchmarks.md#1-false-answers-about-pages) it stopped 93 of 96 false answers and passed 64 of 64 true ones. Our second model stopped 95 and passed 59 to 61.
 - **Traces** of every model call, lookup and refusal, through `traceai-openai` and `fi-instrumentation-otel`.
 - **Scores** for every correction from a page, on the desk and in the trace.
-- **It found a bug.** On 3 repairs of code in a row our second model gave no opinion. [The traces](evidence/traces-no-opinion.json), written by Future AGI's tracer to a file here, showed why: it had spent its whole reply on thinking. We limited that.
+- **It found a bug.** On 3 repairs of code that ran together our second model gave no opinion. [The traces](evidence/traces-no-opinion.json), written by Future AGI's tracer to a file here, showed why: it had spent its whole reply on thinking. We limited that.
 
 ## Who needs this
 
