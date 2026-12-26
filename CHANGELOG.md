@@ -9,7 +9,7 @@ The newest version stands first. Results are in [docs/benchmarks.md](docs/benchm
 - The checks in plain code know many more ways to be wrong: a figure with the wrong plan, unit, period, condition or day, a "no" that the page does not say, a promise nobody made, an answer in another language. [docs/gate.md](docs/gate.md) lists the rules, most of them with an example.
 - The agent first writes down what the question asks for. A point that the pages leave open is named in the answer.
 - When a draft is refused or a reader objects, the agent may look things up again, up to four times.
-- Plain code now sees if two pages give two figures for the same thing. The agent looks once more, and if the answer still needs one of them, a person gets both lines.
+- Plain code now sees if two pages, or two sections of one page, give two figures for the same thing. The agent looks once more, and if the answer still needs one of them, a person gets both lines.
 - Future AGI's `groundedness` can read every answer from a page before it leaves (optional). It can stop one and never approves one.
 - Text in a question, an old answer or a page that wants to steer the agent is refused.
 - Anybody can try to fool the first check on the page `/try`. It runs the program's own files in the browser, without a server.
