@@ -615,6 +615,33 @@
    ]
   },
   {
+   "name": "real_bot_railway_free_credit_corrected",
+   "value": "16",
+   "file": "evidence/real-bot-railway-2026-12-26.json",
+   "field": "answers, those of the case 'free credit' in data/real-bot/railway/expected.json",
+   "said": [
+    "[Aa]ll # got the \\$5"
+   ]
+  },
+  {
+   "name": "real_bot_railway_free_credit_letters",
+   "value": "11",
+   "file": "evidence/real-bot-railway-2026-12-26.json",
+   "field": "the same, told",
+   "said": [
+    "# would lead to a letter, and \\d+ are corrected"
+   ]
+  },
+  {
+   "name": "real_bot_railway_free_credit_quietly",
+   "value": "5",
+   "file": "evidence/real-bot-railway-2026-12-26.json",
+   "field": "the same, not told",
+   "said": [
+    "would lead to a letter, and # are corrected"
+   ]
+  },
+  {
    "name": "real_bot_corrected_without_need",
    "value": "14 of 75",
    "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26.json",

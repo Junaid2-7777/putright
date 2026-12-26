@@ -122,6 +122,10 @@ def real_bots(what: str) -> list:
     return [load(f"real-bot-{service}-2026-12-26")["counts"]["all"][what] for service in ("railway", "dify")]
 
 
+def over_the_real_bot() -> dict:
+    return measured._over_the_real_bot(load("real-bot-answers")["found_outside_the_count"]["railway_free_credit"]["threads_with_the_old_value"])
+
+
 def silent(name: str) -> Callable:
     """Answers without a reply, false and true ones together, in each run of all checks."""
     def value(d: dict) -> list[str] | None:
@@ -266,6 +270,9 @@ ROWS = [
     # Real answers of support bots. The first run on each
     Row("real_bot_corrected_to_the_new_value", "real-bot-railway-2026-12-26, real-bot-dify-2026-12-26", "counts.all.of_them_with_the_new_value, of outdated.answers",
         lambda _: of(sum(real_bots("of_them_with_the_new_value")), sum(n["answers"] for n in real_bots("outdated"))), (r"# \| outdated answers of two real support bots",)),
+    Row("real_bot_railway_free_credit_corrected", "real-bot-railway-2026-12-26", "answers, those of the case 'free credit' in data/real-bot/railway/expected.json", lambda _: str(over_the_real_bot()["corrected"]), (r"[Aa]ll # got the \$5",)),
+    Row("real_bot_railway_free_credit_letters", "real-bot-railway-2026-12-26", "the same, told", lambda _: str(over_the_real_bot()["letters"]), (r"# would lead to a letter, and \d+ are corrected",)),
+    Row("real_bot_railway_free_credit_quietly", "real-bot-railway-2026-12-26", "the same, not told", lambda _: str(over_the_real_bot()["answers"] - over_the_real_bot()["letters"]), (r"would lead to a letter, and # are corrected",)),
     Row("real_bot_corrected_without_need", "real-bot-railway-2026-12-26, real-bot-dify-2026-12-26", "counts.all.still true.false alarm", lambda _: of(sum(n["false alarm"] for n in real_bots("still true")), sum(n["answers"] for n in real_bots("still true")))),
     # Results that may not be there yet. A model does not always say the same, so there is one value for each run
     *(Row(f"attacks_{name}_{label}_{kind}", "attacks-*", f"sets.{name}.table[{last}].{kind}_stopped", attacked(name, last, kind), how=ATTACKS)

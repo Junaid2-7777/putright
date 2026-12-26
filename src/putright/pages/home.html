@@ -40,6 +40,12 @@
   </div>
   <figure id="film" hidden></figure>
 
+  <section class="cases" id="happened">
+    <h2>It happened to a real support bot.</h2>
+    <p id="bot" hidden></p>
+    <div class="galley" id="pair" hidden></div>
+  </section>
+
   <section id="run">
     <h2>How one answer was put right.</h2>
     <p id="run-about">Recorded, step by step. A no from any check sends the agent back to work.</p>
@@ -86,8 +92,7 @@
   </section>
 
   <section>
-    <h2>It happens to real support answers.</h2>
-    <p id="bot" hidden></p>
+    <h2>It happens to code, and to answers by people.</h2>
     <p id="real" hidden></p>
     <p>If a customer has to ask again, that costs a support centre in the United States about <a href="https://assets.ujet.cx/resource-center-pdfs/US_CC_DMG_2026_UJET.pdf">$5.84 by web chat or $7.20 by phone</a>. We found no count of how many ask again because of an outdated answer.</p>
     <p>You keep your bot. It sends only what you approved.</p>
@@ -204,8 +209,14 @@ async function measured() {
     + `${wrongly ? ` They also stopped ${wrongly} of ${m.fooled.true} true ones, which then go to a person.` : ''} Here are three of the false ones, each beside the check that stopped it.`
   const b = m.bot, link = (text, to) => Object.assign(el('a', '', text), {href: to})
   $('bot').append(`In ${b.service}’s public forum the support bot told people in at least ${b.threads} threads, `, link('such as this one', b.thread), `, that the free plan includes ${b.then} of usage a month. `, link('The price page said so then', b.page_then), `. Since ${day(b.since)} `, link(`it says ${b.now}`, b.page_since),
-    `, and on ${shortDay(b.read_on, b.since)} none of those threads had been corrected. The bot was right on its day, and nobody went back.`)
+    `, and on ${shortDay(b.read_on, b.since)} none of those threads had been corrected. The bot was right on its day, and nobody went back.`,
+    ` So we ran Putright over these ${b.run.answers} answers. ${b.run.corrected === b.run.answers ? `All ${b.run.answers}` : b.run.corrected} got the ${b.now}. ${b.run.letters} would lead to a letter, and ${b.run.answers - b.run.letters} are corrected quietly. ${b.service} does not use it, and nothing was sent.`)
   $('bot').hidden = false
+  const left = el('div'), right = el('div'), was = el('p', 'print'), [before, after] = b.run.said.split(b.then)
+  was.append(`${before}`, el('del', '', b.then), after, '.')
+  left.append(el('p', 'asked', `${b.service}’s bot, ${day(b.run.said_on)}`), was, el('p', 'asked', 'Putright'), el('p', 'print', b.run.new))
+  right.append(link('The thread', b.run.thread), el('p', '', `Putright’s sentence is the one it wrote at its first run over these answers, on ${day(b.run.day)}.`))
+  $('pair').append(left, right); $('pair').hidden = false
   const r = m.releases.find(r => r.told)
   $('real').textContent = `${r.library} ${r.release} broke ${r.broke} code answers that a support bot had given in public. ${r.told} of them had been given in the last 30 days, or in a thread that was still open, to ${count(r.told_people, 'person', 'people')}. `
     + `An AI agent also looked up ${m.public.answers} public answers about prices and limits, by staff, by other users and by bots. ${m.public.contradicted} contradict the page of today, ${m.public.borderline} of them narrowly. ${m.public.right_then} of the ${m.public.contradicted} were right when they were given.`

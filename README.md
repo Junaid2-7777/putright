@@ -10,7 +10,15 @@ For teams whose bot answers from pages that change: prices, limits, plans. Putri
 
 In Railway's public forum the support bot told people in at least 16 threads that the free plan includes $1 of usage a month ([one of them](https://station.railway.com/questions/free-plan-availability-after-trial-and-p-1f1c243e)). The price page [said so then](https://web.archive.org/web/20261201202342/https://railway.com/pricing). Since 2 December 2026 it [says $5](https://web.archive.org/web/20261202191712/https://railway.com/pricing), and on 25 December none of those threads had been corrected.
 
-The bot was right on its day, and on 15 December it [told somebody else $5](https://station.railway.com/questions/trial-volume-preservation-and-reversible-f4a1e043). The people from before still read $1. Putright is made to go back to them. Railway does not use it. We only read the forum, and [all 16 threads](evidence/real-bot-answers.json) are listed.
+The bot was right on its day, and on 15 December it [told somebody else $5](https://station.railway.com/questions/trial-volume-preservation-and-reversible-f4a1e043). The people from before still read $1. Whoever left because that was too little does not know that it is five times as much now. The same bot told three others that an idle service falls asleep after 10 minutes, and since about the end of August the page says 5 to 10.
+
+**We ran Putright over these 16 answers, and all 16 got the $5.** 11 would lead to a letter, and 5 are corrected quietly. One of the letters begins like this:
+
+> On 9 October 2026 I told you, in part: "You get $1 of usage credit each month" That is out of date, and I am sorry.
+>
+> On the Free plan you now get $5 of resource usage each month, not $1. That $5 resets every billing cycle and does not roll over.
+
+Railway does not use Putright, and nothing was sent. We only read the forum. [All 16 threads](evidence/real-bot-answers.json) are listed, with [what became of each](docs/benchmarks.md#14-real-answers-of-support-bots).
 
 ![⟦alt⟧](docs/loop.gif)
 
@@ -81,7 +89,9 @@ Whoever runs customer support for a bot that states prices, limits, deadlines or
 
 Answers with code go out of date too: later releases broke 733 of 1,777 answers with code that one support bot had given on GitHub about LlamaIndex and LangChain. Of these, 75 were recent or open enough for a letter. The rest are corrected quietly, so the bot stops repeating them. So do answers by people: an AI agent found that today's pages [contradict 112 of 280](docs/benchmarks.md#13-how-often-answers-go-out-of-date) public ones about prices and limits, nearly all by staff and other users. Of the 112, 68 were right on their day.
 
-On 20 pages of prices and limits a number changes 4 to 55 times a year, by [our estimate](docs/benchmarks.md#13-how-often-answers-go-out-of-date) from Docker's and Cloudflare's pages. We found no figure for what an outdated answer costs, only [cases that come close](docs/details.md#cost).
+**How many there are.** We drew 488 threads about prices and limits at random from Railway's forum. In 31 the bot had stated such a value, so there should be [about 260](docs/benchmarks.md#13-how-often-answers-go-out-of-date) in all. A person cannot go back over them after every change of a page. What an outdated answer costs nobody has measured. We found [cases that come close](docs/details.md#cost).
+
+**Why not simply announce the change?** An announcement reaches everybody and tells nobody that their own answer was wrong. Putright writes only to those whose answer broke and who may still act on it. It corrects the others quietly, because an apology for something that nobody had noticed [can cost trust](https://doi.org/10.1093/jcr/ucaf064).
 
 ## What we measured
 
