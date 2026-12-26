@@ -1441,6 +1441,18 @@
    "value": "34,348",
    "file": "evidence/cost-*.json",
    "field": "each.repair.all_tokens"
+  },
+  {
+   "name": "loops_on_the_final_code",
+   "value": "3 of 3",
+   "file": "evidence/loops-*.json",
+   "field": "ran_to_the_end, of of"
+  },
+  {
+   "name": "loops_on_the_final_code_without_an_error",
+   "value": "3 of 3",
+   "file": "evidence/loops-*.json",
+   "field": "without_an_error, of of"
   }
  ],
  "not_measured": [
@@ -1507,20 +1519,12 @@
   {
    "name": "recording_runs",
    "how": "uv run python scripts/measure_recording.py --repeat 5"
-  },
-  {
-   "name": "loops_on_the_final_code",
-   "how": "uv run python scripts/loops.py 3"
-  },
-  {
-   "name": "loops_on_the_final_code_without_an_error",
-   "how": "uv run python scripts/loops.py 3"
   }
  ],
  "size": {
   "python_modules": 74,
   "scripts": 57,
-  "evidence_files": 77,
+  "evidence_files": 78,
   "tests": 5338
  }
 }

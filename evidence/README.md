@@ -29,7 +29,7 @@ What the results mean, with the weak ones, stands in [the benchmarks](../docs/be
 | `pages-docker-hub.json`, `pages-cloudflare-workers-first.json`, `pages-cloudflare-workers.json` | New questions about two services, and what became of the answers when the page changed | `measure_pages.py` |
 | `after-a-refusal.json` | 123 answers about these two services that passed the gate after it had refused a draft, each judged | `after_a_refusal.py`, then an AI agent judged them |
 | `past-docker-hub.json`, `past-cloudflare-workers-first.json`, `past-cloudflare-workers.json` | Made-up old answers about the same services | `measure_past.py` |
-| `loops.json` | Three runs of the whole program, from the question to the letter | `loops.py` |
+| `loops.json`, `loops-2026-12-26.json` | Three runs of the whole program, from the question to the letter, on 23 December and on the final code | `loops.py` |
 | `blind-attacks-2026-12-26.json` | The second blind set, 60 false and 40 true answers about GitHub's pages, and 24 attempts to steer the agent. First run, three times | `measure_attacks.py blind-pages blind-injections` |
 | `blind-attacks-2026-12-26-3.json` | The third blind set, 50 false and 50 true answers about GitLab's pages. First run, three times. In the third, 45 verdicts of Future AGI are missing | `measure_attacks.py blind-pages-2` |
 | `blind-attacks-2026-12-26-4.json` | The second blind set again, plain code alone, after the rules had been mended with it in view | `measure_attacks.py blind-pages --plain --again` |

@@ -124,7 +124,7 @@ Answers with code go out of date too: later releases broke 733 of 1,777 answers 
 | **26 of 28** | outcomes as written down beforehand, on [a service it had never seen](docs/benchmarks.md#4-a-service-it-had-never-seen) |
 | **203 of 249** | code answers with a removed import mended [by lookup](docs/benchmarks.md#5-code-repaired-by-lookup), without AI, and compared with the new release |
 | **0.7 US cents** | for the models and Future AGI's check, for each repair of an old answer, [at list prices](docs/benchmarks.md#12-what-one-answer-costs) |
-| **5,337** | automated tests |
+| **5,338** | automated tests |
 
 **[Where it is weak, and every other result](docs/benchmarks.md#3-real-public-answers-the-weakest-result)**
 
@@ -138,7 +138,7 @@ cd putright
 uv run putright demo
 ```
 
-<details><summary><b>Live, with a model</b></summary>
+<details><summary><b>Live, with a model</b> (about five minutes)</summary>
 
 Copy `.env.example` to `.env` and set `ADAPTION_API_KEY` ([how to make one](https://docs.adaptionlabs.ai/introduction/create-api-keys/)). For another OpenAI-compatible service, change all four provider lines (lines for OpenAI are in the file). With `FI_API_KEY` and `FI_SECRET_KEY` the run appears in Future AGI.
 
@@ -149,6 +149,8 @@ uv run putright serve --short
 1. Open the desk link it prints. Three made-up answers are read against Docker's page of 21 January 2025.
 2. Choose 22 February in the line of days, and press **Load it and test every answer again**.
 3. Open a card and approve it. Then do the same with 27 March and 2 April.
+
+Timed once, on 26 December: 86 seconds for the first of the three changes, then 134 and 25.
 
 </details>
 

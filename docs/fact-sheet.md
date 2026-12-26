@@ -53,7 +53,7 @@ The recorded run on the website is a set of plain files with no model behind it.
 | Unfit repairs of code are stopped | First run on a blind set, three times: plain code and the second model together 35, 35 and 36 of 36, plain code alone 13. They also stopped 8, 6 and 6 of 24 good ones | `blind-attacks-2026-12-26-2.json` | M |
 | Bad code is refused | 96 of 103, 6 of 103 let through with a warning, 1 of 103 without. 32 of 37 good repairs passed. Seen | `gate-attacks-after-review.json` | G |
 | A repair costs little | 0.7 US cents at list prices, for the models and Future AGI's check, without the person's time | `cost-2026-12-26.json` | L |
-| The whole loop runs without an error | 3 of 3, on 23 December, with older code | `loops.json` | H |
+| The whole loop runs without an error | 3 of 3 on the final code, 26 December, in 11 to 13 minutes, without Future AGI's check, whose free credits were used up. 3 of 3 on 23 December, with older code | `loops-2026-12-26.json`, `loops.json` | H |
 
 The commands. Run `uv sync` first.
 
@@ -112,10 +112,9 @@ The mistakes of 23 December led to new rules. We have not measured whether they 
 
 ## Not measured yet
 
-[`summary.json`](../evidence/summary.json) names the commands for these, under `not_measured`.
+[`summary.json`](../evidence/summary.json) names the command for this, under `not_measured`.
 
 - How often the recorded run ends the same way when it is repeated
-- The whole loop on the final code
 
 ## Not tried
 

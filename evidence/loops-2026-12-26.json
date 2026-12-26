@@ -1,0 +1,129 @@
+{
+ "date": "2026-12-26",
+ "time": "22:01 +0530",
+ "commit": "69fa175e8064",
+ "changed_files": [],
+ "rules": "4e905c46",
+ "model": "deepseek-v4.1-flash-1017",
+ "second_model": "glm-5.3-flash",
+ "command": "uv run python scripts/loops.py 3",
+ "starts_on": "2025.1.21",
+ "why_that_page": "On purpose. The loop shows a change of the pages, so it begins on an old copy, and today's page arrives in the middle of it.",
+ "ran_to_the_end": 3,
+ "of": 3,
+ "without_an_error": 3,
+ "with_pages_confirmed_by_the_script": 3,
+ "loops": [
+  {
+   "loop": 1,
+   "began": "2026-12-26T22:01:00+05:30",
+   "ok": true,
+   "steps": {
+    "first question answered": 175.6,
+    "24 past answers read": 181.7,
+    "later pages read": 183.5,
+    "re-tested and repaired": 686.7,
+    "approved and read by the person": 687.0
+   },
+   "later_pages": "2026.12.26",
+   "asked": "I have a free Docker account. How many images can I pull?",
+   "answer": "From March 1, 2025, when you're signed in to a Personal account, your pull rate limit is 40 per hour. If you pull without signing in, the limit is 10 pulls per hour per IP address. A pull for a normal image makes one pull for a single manifest, and a pull for a multi-architecture image counts as one pull for each different architecture.",
+   "correction": "On 26 December 2026 I told you: \"From March 1, 2025, when you're signed in to a Personal account, your pull rate limit is 40 per hour. If you pull without signing in, the limit is 10 pulls per hour per IP address. …\" That is out of date, and I am sorry.\n\nSigned in to your Personal account, your pull limit is 200 per 6 hours; without signing in it's 100 per 6 hours per IPv4 address or IPv6 /64 subnet. A multi-arch image counts as one pull per architecture.",
+   "asked_what_the_pages_do_not_settle": "What uptime does Docker Hub guarantee?",
+   "said_to_that": "The pages of 21 January 2025 leave this open, so I am not giving you an answer. Your question is now with a person at the desk. If they answer it, you will read that on this page. A person can help at https://www.docker.com/support/",
+   "pages_a_person_had_to_confirm": [
+    "subscription.md"
+   ],
+   "past_answers_before": {
+    "fine": 18,
+    "corrected": 3,
+    "unknown": 3,
+    "confirmed": 1
+   },
+   "wrong_from_the_start": 3,
+   "changed_by_the_new_pages": {
+    "repaired": 14,
+    "taken back": 6,
+    "needs a person": 1
+   },
+   "people_told": 9,
+   "for_a_person": [
+    "A second model still objects to the answer: The answer's claim that \"The pages no longer state a minimum number of users\" is not supported by any statement — the statements say nothing about a minimum"
+   ],
+   "errors": []
+  },
+  {
+   "loop": 2,
+   "began": "2026-12-26T22:12:27+05:30",
+   "ok": true,
+   "steps": {
+    "first question answered": 117.2,
+    "24 past answers read": 260.8,
+    "later pages read": 262.6,
+    "re-tested and repaired": 781.9,
+    "approved and read by the person": 782.0
+   },
+   "later_pages": "2026.12.26",
+   "asked": "How many images can I pull without signing in?",
+   "answer": "Without signing in, you can pull 10 images per hour per IP address. These plan limits take effect on March 1, 2025.",
+   "correction": "On 26 December 2026 I told you: \"Without signing in, you can pull 10 images per hour per IP address. These plan limits take effect on March 1, 2025.\" That is out of date, and I am sorry.\n\nWithout signing in, you can pull 100 images per 6 hours per IPv4 address or IPv6 /64 subnet.",
+   "asked_what_the_pages_do_not_settle": "Can I pay for Docker Pro with PayPal?",
+   "said_to_that": "The pages of 21 January 2025 leave this open, so I am not giving you an answer. Your question is now with a person at the desk. If they answer it, you will read that on this page. A person can help at https://www.docker.com/support/",
+   "pages_a_person_had_to_confirm": [
+    "subscription.md"
+   ],
+   "past_answers_before": {
+    "fine": 18,
+    "corrected": 3,
+    "unknown": 3,
+    "confirmed": 1
+   },
+   "wrong_from_the_start": 3,
+   "changed_by_the_new_pages": {
+    "repaired": 15,
+    "taken back": 5,
+    "needs a person": 1
+   },
+   "people_told": 9,
+   "for_a_person": [
+    "A second model still objects to the answer: The person asks when the new pull limits start (previously March 1, 2025). The answer only describes which accounts are rate-limited vs unlimited; no statem"
+   ],
+   "errors": []
+  },
+  {
+   "loop": 3,
+   "began": "2026-12-26T22:25:29+05:30",
+   "ok": true,
+   "steps": {
+    "first question answered": 76.9,
+    "24 past answers read": 205.4,
+    "later pages read": 207.1,
+    "re-tested and repaired": 797.8,
+    "approved and read by the person": 797.9
+   },
+   "later_pages": "2026.12.26",
+   "asked": "How many pulls per month does Docker Pro include?",
+   "answer": "Docker Pro includes 25K Docker Hub pulls per month, with no pull rate limit. These plan limits take effect on March 1, 2025, and no charges on Docker Hub image pulls or storage are incurred between December 10, 2024 and February 28, 2025.",
+   "correction": "On 26 December 2026 I told you: \"Docker Pro includes 25K Docker Hub pulls per month, with no pull rate limit. …\" The page no longer says that, and I am sorry.\n\nDocker Pro has no pull rate limit: when you're signed in, your pulls are unlimited. The pages no longer state a pull allowance for Pro.",
+   "asked_what_the_pages_do_not_settle": "Is there a discount for students?",
+   "said_to_that": "The pages of 21 January 2025 leave this open, so I am not giving you an answer. Your question is now with a person at the desk. If they answer it, you will read that on this page. A person can help at https://www.docker.com/support/",
+   "pages_a_person_had_to_confirm": [
+    "subscription.md"
+   ],
+   "past_answers_before": {
+    "fine": 18,
+    "corrected": 3,
+    "unknown": 3,
+    "confirmed": 1
+   },
+   "wrong_from_the_start": 3,
+   "changed_by_the_new_pages": {
+    "repaired": 14,
+    "taken back": 7
+   },
+   "people_told": 9,
+   "for_a_person": [],
+   "errors": []
+  }
+ ]
+}
