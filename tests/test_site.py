@@ -264,6 +264,35 @@ def test_a_question_of_today_looks_like_the_cards_around_it(built, tmp_path):
 
 
 @NODE
+def test_nothing_is_learnt_from_a_reply_that_was_taken_back(built):
+    """The answer that a visitor had withdrawn still stood among what the desk had taught the agent, and a closed question that was opened again was called a reply."""
+    asked = next(q for q in json.loads((built / "data" / "asked.json").read_text(encoding="utf-8")) if q["desk"])
+    reply = [("/api/reply/{0.id}", {"text": "It costs 21 dollars.", "anyway": True, "by": "Sam"}), ("/api/lessons", None), ("/api/undo/{0.id}", {"by": "Sam"}), ("/api/lessons", None), ("/api/desk", None)]
+    said = in_the_browser(built, [("/api/ask", {"question": asked["question"]}), *reply, ("/api/close/{0.id}", {"by": "Sam"}), ("/api/undo/{0.id}", {"by": "Sam"}), ("/api/desk", None), *reply])
+    lessons, desks = [said[n] for n in (2, 4, 10, 12)], [said[n] for n in (5, 8, 13)]
+    assert [[x["said"] for x in some] for some in lessons] == [["It costs 21 dollars."], []] * 2
+    assert [len(d["questions"]) for d in desks] == [1, 1, 1], "it waits on the desk again"
+    assert [d["events"][0]["text"] for d in desks] == ["Sam took a reply back.", "Sam took this decision back.", "Sam took a reply back."]
+
+
+@NODE
+def test_the_log_names_who_took_a_decision_back(built, program):
+    card, read_ = card_of(built, FREE), program.get("/api/desk").json()["to_read"][0]["answer"]
+    calls = [(f"/api/approve/{card['id']}", {"by": "Sam"}), (f"/api/undo/{card['id']}", {"by": "Kim"}), (f"/api/by-hand/{read_}", {"right": True, "by": "Sam"}), (f"/api/by-hand/{read_}/undo", {"by": "Kim"}), ("/api/log", None)]
+    compare(built, program, calls)
+    assert [e["text"].split()[0] for e in in_the_browser(built, calls)[-1][:4]] == ["Kim", "Sam", "Kim", "Sam"]
+
+
+@NODE
+def test_the_letters_of_one_file_were_collected_in_one_moment(built):
+    """Each had a second of its own, so one file could have been collected at 09:12 and at 09:13."""
+    waits = [r for r in in_the_browser(built, [("/api/desk", None)])[0]["repairs"] if r["approval"] == "waiting" and r["status"] == "repaired" and r["action"] == "tell"]
+    desk = in_the_browser(built, [*((f"/api/approve/{r['id']}", {}) for r in waits), ("the file", None), ("/api/desk", None)])[-1]
+    times = [r["collected"] for r in desk["repairs"] if r["id"] in [w["id"] for w in waits]]
+    assert len(times) == len(waits) > 1 and len(set(times)) == 1 and times[0].startswith(desk["day"])
+
+
+@NODE
 def test_a_colleague_reads_how_long_ago_it_really_was(built):
     """The clock of the recording stands still between two clicks, and three hours may lie between them."""
     card, all_ = card_of(built, FREE), json.loads((built / "data" / "desk.json").read_text(encoding="utf-8"))

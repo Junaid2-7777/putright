@@ -241,20 +241,21 @@ async function approve(all, repair, body) {
   keep(all)
 }
 const settled = id => { const last = steps(id).at(-1); for (const o of objectionsTo(id).filter(open)) Object.assign(o, {state: 'corrected', replied: last.at, was: o.said, said: ''}) }
-/* The last decision about an answer, or the reply to a question, never happened. key: the number of a repair, an answer or a question */
-function undo(all, key) {
+/* The last decision about an answer, or the reply to a question, never happened, and nothing is learnt from it. key: the number of a repair, an answer or a question. by: who takes it back */
+function undo(all, key, by) {
   const asked = [...mine.asked, ...Object.values(mine.objections)].find(q => q.id === key)
   if (asked) {
     if (!['replied', 'closed'].includes(asked.state)) refuse('This can no longer be undone.')
-    note('undone', 'A person took a reply back.', asked.answer || asked.id)
+    note('undone', asked.state === 'closed' ? 'A person took this decision back.' : 'A person took a reply back.', asked.answer || asked.id, signature(by))
+    mine.lessons = mine.lessons.filter(l => l.answer !== key)
     Object.assign(asked, {state: 'open', reply: null, replied: null, said: asked.was ?? asked.said}); return keep(all)
   }
   const id = all.states[key] ? key : withCard(all, +key), last = steps(id).at(-1)
   if (!last || last.note || mine.collected[last.repair]) refuse('This can no longer be undone.')
   mine.decided[id].pop()
   if (!steps(id).length) delete mine.decided[id]
-  if (last.what === 'approved') { mine.undone.push(last.repair); note('undone', 'A person took an approval back. No bot and no file had collected it.', id) }
-  if (last.what === 'right' || last.what === 'written') note('undone', 'A person took this decision back.', id)
+  if (last.what === 'approved') { mine.undone.push(last.repair); note('undone', 'A person took an approval back. No bot and no file had collected it.', id, signature(by)) }
+  if (last.what === 'right' || last.what === 'written') note('undone', 'A person took this decision back.', id, signature(by))
   for (const o of objectionsTo(id)) if (o.state === 'corrected' && o.replied === last.at) Object.assign(o, {state: 'open', replied: null, said: o.was})
   mine.lessons = mine.lessons.filter(l => l.answer !== id || l.at < last.at)
   delete mine.seen[last.repair]; keep(all)
@@ -308,8 +309,7 @@ async function desk(all) {
 async function me(all, name) {
   const who = Object.hasOwn(all.people, name) ? name : all.first, id = all.people[who], {states} = await file(id + '.json'), asked = mine.asked.length ? await file('asked.json') : []
   const answers = told(all, id, states).mine, unread = answers.flatMap(a => a.corrections).filter(c => !c.seen)
-  for (const c of unread) mine.seen[c.repair] = now()
-  if (unread.length) keep(all)
+  if (unread.length) { const at = now(); for (const c of unread) mine.seen[c.repair] = at; keep(all) }
   const now_ = mine.asked.filter(q => q.who === who).map(q => { const was = asked[q.n], part = q.state === 'replied' ? {answer: was.replied} : q.state === 'closed' && was.closed ? {waiting: was.closed} : was; return {answer: part.answer && place(part.answer, was, q), waiting: part.waiting && place(part.waiting, was, q)} })
   return {...all.me, who, answers: [...answers, ...now_.map(q => q.answer).filter(Boolean)], waiting: [...all.me.waiting, ...now_.map(q => q.waiting).filter(Boolean)], ...(forgets ? {forgets} : {})}
 }
@@ -355,14 +355,14 @@ call = async (url, options) => {
       else if (reason && reason !== steps(id).findLast(s => s.repair === +rest)?.reason) decidedAlready(id, card, ', and your reason was not kept.')
       return {ok: true, answers: waits ? 1 : 0}
     }
-    case 'undo': undo(all, rest); return {approval: 'waiting', answers: 1}
+    case 'undo': undo(all, rest, body.by); return {approval: 'waiting', answers: 1}
     case 'approve-quiet': {
       const quiet = all.order.flatMap(id => told(all, id, all.states[id]).rows).filter(r => r.together && (!body.repairs || body.repairs.includes(r.id))).sort((a, b) => a.id - b.id)
       for (const r of quiet) await approve(all, r.id, {by: body.by})
       return {approved: quiet.length}
     }
     case 'by-hand': {
-      if (more_ === 'undo') { if (steps(rest).at(-1)?.what !== 'right') refuse('This can no longer be undone.'); undo(all, rest); return {ok: true, answers: 1} }
+      if (more_ === 'undo') { if (steps(rest).at(-1)?.what !== 'right') refuse('This can no longer be undone.'); undo(all, rest, body.by); return {ok: true, answers: 1} }
       if (body.right) { go(all, rest, {what: 'right', by: body.by}, 'This answer is not waiting for you to read it.'); return {ok: true, answers: 1} }
       if ((body.note || '').trim().length < 3) refuse('Write what is wrong with it, so the agent knows what to look for.', undefined, 422)
       return {ok: true, answers: 1, seconds: send(all, rest, 'wrong', 'wrong', body.note, body.by)}
@@ -399,7 +399,8 @@ document.addEventListener('click', async event => {
   const all = await file('desk.json'); recall(all)
   const rows = all.order.flatMap(id => told(all, id, all.states[id]).file).filter(r => r.holds && !(r.collected && pressed.getAttribute('href').endsWith('?new=1'))).sort((a, b) => a.number - b.number), heads = ['number', 'person', 'question', 'message', 'approved', 'repair', 'collected', 'send', 'kind', 'old_answer', 'new_answer', 'part', 'lines', 'page', 'release', 'sent_by', 'ticket']
   const plain = text => /^\s*[=+\-@＝＋－＠]/.test(text) ? `'${text}` : text, cell = text => /[",\n]/.test(text = plain(String(text ?? ''))) ? `"${text.replaceAll('"', '""')}"` : text  // a spreadsheet would run a cell that starts like a formula
-  for (const row of rows) mine.collected[row.repair] ||= now()
+  const at = now()  // one file, one moment
+  for (const row of rows) mine.collected[row.repair] ||= at
   keep(all)
   const link = document.createElement('a'); link.download = 'corrections.csv'
   link.href = URL.createObjectURL(new Blob(['\ufeff' + [heads, ...rows.map(r => ({...r, send: r.send ? 'yes' : 'no', lines: r.lines.join('\n')})).map(r => heads.map(h => r[h]))].map(r => r.map(cell).join(',')).join('\r\n') + '\r\n'], {type: 'text/csv'})); link.click()
