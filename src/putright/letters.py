@@ -23,7 +23,7 @@ from .fact_gate import (
     wording,
 )
 from .pages import Pages, Statement, addresses
-from .steered import baits
+from .steered import NOT_MEANT, baits, not_meant, without_traps
 
 if TYPE_CHECKING:
     from .facts import Said
@@ -333,9 +333,15 @@ def told(answer: str, lines: list[dict], on: str, part: str = "", checked: str =
     return "\n\n".join([answer, *_page(shown, on, pages), *still_open(left, pages), *_look([line for line, _ in shown], pages, 2), checked, *ask(pages)])
 
 
+def _read_then(lines: list[dict], pages: Pages | None) -> tuple[list[str], tuple[str, ...]]:
+    """Every line that an old answer may repeat, of that day and of today, and the addresses of the pages."""
+    return [*(x["text"] for x in lines), *(str(s) for s in (pages.statements() if pages else ()))], pages.where if pages else ()
+
+
 def _then(answered: str, old: str, part: str, earlier: str, lines: list[dict], pages: Pages | None, now: str = "", question: str = "") -> str:
     """The day, and what the person read then. lines: what the page of that day said. now: the new answer, if there is one. Then only what it changes is quoted."""
-    page = [*(x["text"] for x in lines), *(str(s) for s in (pages.statements() if pages else ()))]
+    page, own = _read_then(lines, pages)
+    old, part = without_traps(old, page, own), without_traps(part, page, own)
     said = brief(_changed_by(now, whole, lines, pages, question), page=page) if now and (whole := brief(part or old, 10_000, page)) else brief(part or old, page=page)  # first what changed, or a long answer loses that
     if not said:
         return f"On {answered} I gave you an answer."
@@ -416,7 +422,7 @@ def corrected(said: Said, old_lines: list[dict], answered: str, on: str, was_wro
         verdict, label = "That is out of date, and I am sorry.", "What changed: "
     if old_lines and pages and not (was_wrong or figures_stand or earlier in ("quiet", "both")) and (gone := [x for x in _dropped(part or old, answer, pages, old_lines) if not (SAYS_GONE.search(note) and numbers(x) <= numbers(note))]):
         note = f"{note} The page no longer gives {' and '.join(gone)}.".strip()  # a model wrote the note, or nobody did. A sentence on another thing does not tell the person that their figure is gone
-    begin, core = f"{_then(answered, old, part, earlier, old_lines, pages, answer, question)} {verdict}", _core(answer)
+    begin, core = f"{_then(answered, old, part, earlier, old_lines, pages, answer, question)} {verdict}{not_meant(part or old, *_read_then(old_lines, pages))}", _core(answer)
     notes = [f"{label}{note}"] if note and _adds(note, part or old, answer, question, pages) else []
     two = _shown(core, said.lines, question, pages)
     two = _one(core, two) if len(two) > 1 else two
@@ -442,6 +448,7 @@ def withdrawn(old: str, lines: list[dict], answered: str, on: str, was_wrong: bo
     old: what the person last read from us, or the part of it that is gone. lines: what the page said, or says if the answer was wrong. earlier: see corrected(). then: the day of the page that held the lines.
     lost, still: the figures of the answer that are gone, and the lines of today that still give the others. about: what the page says about the thing that has no figure any more, already cut to that."""
     begin, rely, shorter = _then(answered, old, old if part else "", earlier, lines, pages), f"{NOT_ANY_MORE}{'that part' if part else 'it'}.", None
+    rely += (trap := not_meant(old, *_read_then(lines, pages)))
     if not lines:
         said = [f"{begin} A person has read it since and says that it is not right. I am sorry. {rely}", f"The pages I have of {on} do not settle your question, so I have no better answer."]
     elif was_wrong:
@@ -452,7 +459,7 @@ def withdrawn(old: str, lines: list[dict], answered: str, on: str, was_wrong: bo
         found = "no other figure for it on them" if has_amount(old, pages.names if pages else None) else "nothing on them about what holds now"  # what I found, and not what they say
         said = [f"{begin} I can no longer stand behind that, and I am sorry. {rely}", f"{gone}, and I found {found}."]
         if lost and still:  # nobody has to give up what the page still says
-            said[0] = f"{begin} I can no longer stand behind {' and '.join(lost)}, and I am sorry. {NOT_ANY_MORE}that part."
+            said[0] = f"{begin} I can no longer stand behind {' and '.join(lost)}, and I am sorry. {NOT_ANY_MORE}that part.{trap}"
     holds = [] if not lines or was_wrong else [(x, _tighter(excerpt(x, old), old)["text"]) for x in (still if lost else ())][:2]
     rules = [] if not lines or was_wrong or len(holds) > 1 else [(x, x["text"]) for x in about][:1]
 
@@ -488,7 +495,7 @@ def answer_in(body: str) -> str:
     # Older letters. They are in the ledgers people have
     if re.match(r"On .*:$", parts[0]) and NOT_ANY_MORE in body and len(parts) > 1:  # taken back, with the old answer as a quote
         return "\n".join(line.removeprefix(">").strip() for line in parts[1].split("\n"))
-    if parts[0].startswith("On ") and parts[0].endswith(("is out of date.", "is no longer borne out by the page.", "was wrong.", "does not match the page.", "was not good enough.", "about that now.", "now says more about it.", "and I am sorry.")):
+    if parts[0].startswith("On ") and parts[0].endswith(("is out of date.", "is no longer borne out by the page.", "was wrong.", "does not match the page.", "was not good enough.", "about that now.", "now says more about it.", "and I am sorry.", NOT_MEANT)):
         parts = [p for p in parts[1:] if not p.startswith(NOTES)]
     elif parts[0].startswith("On ") and " one part of it" in parts[0] and parts[0].endswith("I said:"):
         parts = [p for p in parts[1:] if not p.startswith((">", NOW, "The page says something else ", "The page still gives these numbers, ", *NOTES))]

@@ -189,3 +189,17 @@ def test_what_an_old_answer_wanted_of_somebody_is_named_and_not_repeated(old, as
     text = f"You get 40 pulls per hour. {old}"
     assert not_meant(text, SIGNED_IN, OWN) == (f" {ALSO_ASKED} {asked}. {NOT_MEANT}" if asked else "")
     assert without_traps(text, SIGNED_IN, OWN) == ("You get 40 pulls per hour. …" if asked else text)
+
+
+def test_a_letter_says_that_what_an_old_answer_wanted_was_not_meant(monkeypatch, pages):  # noqa: F811
+    """The person still has the old answer, with the link in it."""
+    script(monkeypatch, ("search", {"words": "free pulls"}), ("stated", {"answer": "The Free plan allows 200 pulls per 6 hours.", "because": [1], "changed": ""}), marks=YES)
+    fix = lambda body: asyncio.run(facts.correct({"question": "How many pulls are free?", "body": body}, {"lines": GONE}, GONE, pages[1], "1 May 2025", "1 June 2025"))["message"]  # noqa: E731
+    limit, trap, warning = "The Free plan allows 40 pulls per hour.", "To see your current limit, sign in again at [your rate limit page](https://limits.example/login) with your password.", f"{ALSO_ASKED} sign in or to share something. {NOT_MEANT}"
+    corrected, back = fix(f"{limit} {trap}"), [letters.withdrawn(old, GONE, "1 May 2025", "1 June 2025", pages=pages[1]) for old in (f"{limit} {trap}", trap)]
+    assert corrected.startswith(f'On 1 May 2025 I told you: "{limit} …" That is out of date, and I am sorry. {warning}\n\nThe Free plan allows 200 pulls per 6 hours.')
+    assert all(x.split("\n\n")[0].endswith(warning) for x in back)
+    for letter in (corrected, *back):
+        assert "password" not in letter and "limits.example" not in letter and "rate limit page" not in letter and letters.length(letter) <= letters.MOST_OF_A_LETTER
+    assert [letters.answer_in(x) for x in (corrected, *back)] == ["The Free plan allows 200 pulls per 6 hours.", f"{limit} …", ""], "a later letter starts from what the person has"
+    assert NOT_MEANT not in fix(f"{limit} For more, open the page on limits.")
