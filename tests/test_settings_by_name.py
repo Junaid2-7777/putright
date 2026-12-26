@@ -127,6 +127,13 @@ def test_a_name_that_is_gone_is_found(settings, name, line):
     assert not then_and_now.dropped("Set `KILN_NEVER_THERE` and KILN_STOP_AFTER.", older, today, KILN), "no page ever had the first, and the second replaces another"
 
 
+def test_a_letter_that_said_it_is_not_put_right_again(settings):
+    """A letter is the answer that the next release is tested on. It named the setting as gone, and would have been called out of date for that name."""
+    older, today = now_and_then(settings)
+    said = "KILN_STOP_AFTER replaces KILN_RUN_TIMEOUT, which is no longer read. The pages no longer name KILN_POTS and KILN_HOT_PLATES."
+    assert not then_and_now.dropped(said, older, today, KILN) and then_and_now.dropped(f"{said} Set KILN_HOT_PLATES to 3.", older, today, KILN)
+
+
 @pytest.mark.parametrize(("says", "is_gone"), [
     ("KILN_OLD is deprecated.", True), ("KILN_OLD was removed in May.", True), ("KILN_OLD has been replaced by KILN_NEW.", True), ("KILN_NEW replaces KILN_OLD.", True),
     ("KILN_OLD replaces the former KILN_NEW.", False), ("KILN_OLD is deprecated but still read.", False), ("KILN_OLD sets how long removed pots are kept.", False),

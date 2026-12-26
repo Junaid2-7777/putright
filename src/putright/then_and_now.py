@@ -321,19 +321,20 @@ def _names_in(text: str, names: Names | None) -> list[str]:
 
 def dropped(text: str, then: Sequence[str], today: Sequence[str], names: Names | None = None) -> list[tuple[str, str]]:
     """The names in an old answer that stand on no page any more, and those that a page calls replaced or no longer in use, each with the sentence that says so.
-    Whoever goes by such an answer sets something that nothing reads."""
+    Whoever goes by such an answer sets something that nothing reads. Not if the answer says so itself, as our own letters do."""
     out = []
     for name in _names_in(text, names):
         here = re.compile(rf"(?<![\w-]){re.escape(name)}(?![\w-])")
         says = [(line, x) for line in today if here.search(line) for x in SENTENCE.split(line) if here.search(x)]
-        if not says:
-            out += [(name, "")] if any(here.search(line) for line in then) else []
-            continue
         gap = rf"\W+(?:(?!replaces\b|{SETTING})\w+\W+|(?:and|or) {SETTING}\W+)"
         before = rf"\b(?:replac(?:es|ed(?! by| with)|ing)|supersed(?:es|ing)|renamed from|formerly|former)\W+(?:\w+\W+){{0,3}}?{here.pattern}"
         after = rf"{here.pattern}(?:{gap}{{0,3}}?(?:is|are|was|were|been|now) {OFF}|{gap}?(?:no longer|has no effect)|\W*\({OFF})\b"
-        off = re.compile(f"{before}|{after}", re.I if name.islower() else 0)
-        if all(off.search(x) and not re.search(r"\bstill\b", x) for _, x in says):
+        off = re.compile(rf"{before}|{after}|\bno longer names? [^.;]*?{here.pattern}", re.I if name.islower() else 0)
+        if all(off.search(x) for x in points(text) if here.search(x)):
+            continue
+        if not says:
+            out += [(name, "")] if any(here.search(line) for line in then) else []
+        elif all(off.search(x) and not re.search(r"\bstill\b", x) for _, x in says):
             out.append((name, says[0][0]))
     return out
 
