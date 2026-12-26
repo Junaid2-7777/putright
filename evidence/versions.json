@@ -998,7 +998,7 @@
    "commit": null,
    "date": "2026-12-26",
    "what": "The files as they are now",
-   "rules": "b25f201d",
+   "rules": "4e905c46",
    "sets": {
     "fact-attacks-fresh": {
      "false_answers": 36,
