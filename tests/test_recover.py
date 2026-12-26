@@ -90,6 +90,9 @@ def test_three_tries_and_then_it_asks_for_the_button(desk, model, monkeypatch): 
         assert [text.split(". ")[1][:16] for text in log(client)] == ["Trying again by "] * 3 + ["The program has "]
         assert log(client)[-1].endswith("has tried again by itself 3 times on this version, so it waits for you now. Press Carry on.")
         assert ["Press Carry on" in text for text in log(client, "error")] == [False, False, False, True]
+        client.post("/api/carry-on").raise_for_status()
+        until(lambda: len(log(client)) == 5)
+        assert log(client)[-1] == log(client)[-2] and len(asked_for) == 5, "whoever pressed in vain reads that it still waits for them"
         model.down = None
         client.post("/api/carry-on").raise_for_status()
         assert [r["status"] for r in idle(client)["repairs"]] == ["repaired"]
@@ -121,6 +124,31 @@ def test_a_newer_version_has_its_own_three_tries(desk, model, folder, monkeypatc
         waits(monkeypatch, LATER, LATER, LATER)
         load(client, "2026.9.1")
         assert until(lambda: client.get("/api/desk").json()["next_try"]) and (limits.tries(client.store, "2026.6.1"), limits.tries(client.store, "2026.9.1")) == (3, 0)
+
+
+def test_a_retest_has_the_tries_of_the_version_that_is_coming(desk, model, folder, monkeypatch):  # noqa: F811
+    """All three are used up on the version in use. Then the lab stops the re-test on a newer one, and that has three of its own."""
+    more_versions(folder, ("2026-09-01", page(4)))
+    waits(monkeypatch, SOON, SOON, SOON)
+    ready, down = Pages.ready, [True]
+
+    def down_at_first(self):
+        if self.version == "2026.9.1" and down:
+            raise LabDown("daemon")
+        return ready(self)
+
+    with desk() as client:
+        broke_in_an_outage(client, model)
+        until(lambda: len(log(client)) == 4)
+        idle(client)
+        waits(monkeypatch, 0.4, LATER, LATER)
+        monkeypatch.setattr(Pages, "ready", down_at_first)
+        client.post("/api/release", json={"version": "2026.9.1"}).raise_for_status()
+        until(lambda: client.get("/api/desk").json()["next_try"])
+        down.clear()
+        model.down = None
+        until(lambda: client.store.get("release") == "2026.9.1" and client.store.one("select 1 from repairs where status='repaired'"))
+        assert (limits.tries(client.store, "2026.6.1"), limits.tries(client.store, "2026.9.1")) == (3, 1)
 
 
 def test_without_a_key_nothing_is_tried(desk, model, monkeypatch):  # noqa: F811
@@ -490,6 +518,22 @@ def test_a_look_at_the_package_index_is_not_overtaken(desk, model, monkeypatch):
         assert limits.tries(client.store, "2026.6.1") == 0
         here.loading, model.down = False, None
         until(lambda: client.store.one("select 1 from repairs where status='repaired'"))
+
+
+@pytest.mark.parametrize("fails", [False, True])
+def test_a_look_is_marked_from_its_first_moment_to_its_last(desk, monkeypatch, fails):  # noqa: F811
+    seen = []
+
+    async def look(here):
+        seen.append(here.loading)
+        if fails:
+            raise work.NoPage("It is down.")
+
+    monkeypatch.setattr(work, "look_now", look)
+    with desk() as client:
+        here = here_of(client)
+        client.portal.call(work.look_and_load, here)
+        assert seen == [True] and here.loading is False
 
 
 # Whom the program calls
