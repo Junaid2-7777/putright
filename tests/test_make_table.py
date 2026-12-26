@@ -3,6 +3,7 @@ import hashlib
 import json
 import re
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -81,6 +82,12 @@ def test_the_section_names_the_answers_it_speaks_of():
     assert named(r"Another 5 of Dify's answers \((.*?)\)") == [n for n, a in answers.items() if a["today"] == "not on the page"]
     ends = [(a["end"], "GRAPH_ENGINE_MIN_WORKERS" in a.get("new_answer", "")) for a in answers.values() if a["today"] == "not on the page"]
     assert "none was taken back, 4 were left to a person, and 1 got a new answer that does not name the setting" in said and sorted(ends) == [("corrected", False), ("for a person", False), ("not settled", False), ("not settled", False), ("partly checked", False)]
+
+
+def test_the_fact_sheet_is_not_older_than_the_results_it_names():
+    sheet = (ROOT / "docs" / "fact-sheet.md").read_text(encoding="utf-8")
+    state = time.strptime(re.search(r"State: (\d+ \w+ \d{4})\.", sheet)[1], "%d %B %Y")
+    assert state >= max(time.strptime(day, "%Y-%m-%d") for day in re.findall(r"(\d{4}-\d{2}-\d{2})\.json", sheet))
 
 
 def test_in_the_first_blind_set_each_false_answer_stands_beside_its_line(table):

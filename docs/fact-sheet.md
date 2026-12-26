@@ -1,6 +1,6 @@
 # Fact sheet
 
-One page for a judge, or for an AI agent that reviews this project. It says what Putright claims, where each number comes from, what is weak, and how to check it. State: 25 December 2026.
+One page for a judge, or for an AI agent that reviews this project. It says what Putright claims, where each number comes from, what is weak, and how to check it. State: 26 December 2026.
 
 ## What it is
 
