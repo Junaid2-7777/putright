@@ -118,7 +118,7 @@ uv run putright demo
 
 <details><summary><b>Live, with a model</b> (⟦minutes⟧)</summary>
 
-Copy `.env.example` to `.env` and set `ADAPTION_API_KEY` ([how to make one](https://docs.adaptionlabs.ai/introduction/create-api-keys/)). For another OpenAI-compatible service, change all four provider lines. With `FI_API_KEY` and `FI_SECRET_KEY` the run appears in Future AGI.
+Copy `.env.example` to `.env` and set `ADAPTION_API_KEY` ([how to make one](https://docs.adaptionlabs.ai/introduction/create-api-keys/)). For another OpenAI-compatible service, change all four provider lines (lines for OpenAI are in the file). With `FI_API_KEY` and `FI_SECRET_KEY` the run appears in Future AGI.
 
 ```
 uv run putright serve --short

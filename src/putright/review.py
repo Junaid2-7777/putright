@@ -18,7 +18,7 @@ from pydantic_ai import Agent, ToolOutput
 from pydantic_ai.exceptions import ModelAPIError, UnexpectedModelBehavior
 
 from .claims import had_already
-from .settings import REVIEWER, model
+from .settings import OUR_REVIEWER, REVIEWER, model
 from .snippets import code_blocks
 from .tracing import span
 
@@ -175,9 +175,15 @@ def facts(answer: dict, removed: list[str]) -> str:
     return "\n".join(f"- {x}" for x in out)
 
 
+def how_it_is_asked(model_name: str) -> dict:
+    """Left alone, our second model can think past any limit and say nothing. Any other one gets the library's own word for a little thinking, which the library puts in the terms of that model, or leaves out if it knows none."""
+    return {"temperature": 0} | ({"openai_reasoning_effort": "low"} if model_name == OUR_REVIEWER else {"thinking": "low"})
+
+
 async def _ask(name: str, rules: str, prompt: str, kind: type[BaseModel], model_name: str, read: Callable = lambda found: found):
     """None means no opinion could be had. That is shown as such and changes nothing. read turns the reply into what is kept of it."""
-    agent = Agent(model(model_name or REVIEWER), instructions=rules, output_type=ToolOutput(kind, name="result"), retries=2, model_settings={"temperature": 0, "openai_reasoning_effort": "low"})  # left alone, this model can think past any limit and say nothing
+    asked = model_name or REVIEWER
+    agent = Agent(model(asked), instructions=rules, output_type=ToolOutput(kind, name="result"), retries=2, model_settings=how_it_is_asked(asked))
     with span(name, "EVALUATOR", prompt) as s:
         for room in (3500, 12000):  # its replies are short, and what is reserved counts against the limit. One that ran out of room gets one more try with plenty
             try:
