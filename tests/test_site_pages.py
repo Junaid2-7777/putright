@@ -436,12 +436,13 @@ def test_the_evidence_page_says_first_what_got_through_and_where_it_is_weak():
 
 def test_the_evidence_page_takes_in_the_newest_measurements_by_itself():
     lines = ["Free: 60 hours a month"]
-    blind = {"date": "2026-12-27", "service": "GitHub", "false": 60, "true": 40, "runs": 3, "table": [{"who": ["plain code"], "stopped": [40], "wrongly": [2]}, {"who": ["plain code", "second model", "Future AGI"], "stopped": [58, 59, 58], "wrongly": [3, 3, 3]}],
+    blind = {"date": "2026-12-27", "service": "GitLab", "licence": "GitLab Docs (CC BY-SA 4.0)", "earlier": [{"service": "GitHub", "false": 70, "stopped": [70, 69, 70]}], "false": 60, "true": 40, "runs": 3, "table": [{"who": ["plain code"], "stopped": [40], "wrongly": [2]}, {"who": ["plain code", "second model", "Future AGI"], "stopped": [58, 59, 58], "wrongly": [3, 3, 3]}],
              "through": [{"question": "How long?", "answer": "For 90 hours.", "lines": lines, "in_runs": 2, "of_runs": 3}, {"question": "How many?", "answer": "All.", "lines": lines, "in_runs": 1, "of_runs": 3}]}  # fmt: skip
     ways = [{"who": "nobody looks", "found": 0, "to_a_person": 0, "missed": 9, "no_reply": 0, "false_alarms": 0}, {"who": "Putright", "found": 6, "to_a_person": 2, "missed": 0, "no_reply": 1, "false_alarms": 1}]
     seen = evidence_page(blind=blind, again={"date": "2026-12-27", "runs": 5, "cases": 24, "same_in_every_run": 21}, baseline={"date": "2026-12-27", "answers": 44, "outdated": 9, "right": 30, "ways": ways})
     assert seen["headline"] == "2 of 60 false answers got past every check."
     assert "Plain code, second model and Future AGI\n58, 59 and 58 of 60\n3 of 40" in seen["newest-rows"] and "Got through in 2 of 3 runs. The page says: “Free: 60 hours a month”" in seen["through"]
+    assert seen["newest-note"].endswith("The set before it was about GitHub’s pages: 70, 69 and 70 of 70 false answers were stopped. Pages: GitLab Docs (CC BY-SA 4.0).")
     assert "Putright\n6 of 9\n2\n1\n1 of 30" in seen["without-rows"] and "No reply of the model counts as missed." in seen["without-about"] and "21 of 24\nanswers of the recording ended the same way each time when the whole run was done 5 more times." in seen["again"]
 
 

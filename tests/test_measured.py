@@ -103,6 +103,9 @@ def test_a_later_measurement_is_read_from_its_first_run(monkeypatch, tmp_path):
     seen = measured._blind()
     assert seen["date"] == "2026-12-27" and seen["false"] == 60 and seen["table"][1] == {"who": ["plain code", "second model"], "stopped": [59, 60], "wrongly": [3, 3], "no_reply": [1, 0]}
     assert seen["through"] == [{"question": "How long?", "answer": "For ever.", "lines": ["One hour"], "in_runs": 1, "of_runs": 2}]
+    put("blind-attacks-2026-12-28", date="2026-12-28", sets={"blind-pages-2": row | {"false_answers": 50}, "blind-pages": row | {"false_answers": 1}})
+    seen = measured._blind()
+    assert seen["service"] == "GitLab" and seen["false"] == 50 and seen["date"] == "2026-12-28" and seen["earlier"] == [{"service": "GitHub", "false": 60, "stopped": [59, 60]}], "each set counts from its own first run"
     (tmp_path / "data").mkdir()
     again = lambda day, same, of: put(f"recording-again-{day}", date=day, recording_file=hashlib.sha256(of).hexdigest(), compared={"ends": {"runs": 5, "cases": 24, "same_in_every_run": same, "differ": {}}})  # noqa: E731
     again("2026-12-26", 24, b"an older recording")

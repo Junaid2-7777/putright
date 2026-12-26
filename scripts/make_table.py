@@ -49,6 +49,8 @@ def load(name: str) -> dict | list | None:
     """An evidence file. With a * in its name: the first one that counts, by day and number. None if there is none."""
     if "*" not in name:
         return json.loads((EVIDENCE / f"{name}.json").read_text(encoding="utf-8"))
+    if name.startswith("blind-attacks"):  # each set counts from its own first run, and they may stand in several files
+        return {"sets": sets} if (sets := measured.blind_sets(EVIDENCE.parent)) else None
     return measured.first_result(name.partition("*")[0].removesuffix("-"), EVIDENCE.parent)
 
 
@@ -261,9 +263,9 @@ ROWS = [
     *(Row(f"attacks_{name}_{label}_{kind}", "attacks-*", f"sets.{name}.table[{last}].{kind}_stopped", attacked(name, last, kind), how=ATTACKS)
       for name in ("first", "fresh", "reviewer") for label, last in (("code", 0), ("all_checks", -1)) for kind in ("false", "true")),
     *(Row(f"{name.replace('-', '_')}_{label}_{kind}", "blind-attacks-*", f"sets.{name}.table[{last}].{kind}_stopped", attacked(name, last, kind), how=BLIND)
-      for name in ("blind-pages",) for label, last in (("code", 0), ("all_checks", -1)) for kind in ("false", "true")),
+      for name in ("blind-pages", "blind-pages-2") for label, last in (("code", 0), ("all_checks", -1)) for kind in ("false", "true")),
     *(Row(f"{'' if file.startswith('blind') else 'attacks_'}{name.replace('-', '_')}_without_a_reply", file, f"sets.{name}.table[-1].false_no_reply + true_no_reply", silent(name), how=how)
-      for name, file, how in (("fresh", "attacks-*", ATTACKS), ("reviewer", "attacks-*", ATTACKS), ("blind-pages", "blind-attacks-*", BLIND))),
+      for name, file, how in (("fresh", "attacks-*", ATTACKS), ("reviewer", "attacks-*", ATTACKS), ("blind-pages", "blind-attacks-*", BLIND), ("blind-pages-2", "blind-attacks-*", BLIND))),
     *(Row(f"baseline_{label}_{part}_{what}", "baseline-*", f"ways.{name}.runs[].all.{part}.{what}", way(name, part, what), how=BASELINE)
       for label, name in (("plain", PLAIN), ("putright", OURS)) for part, what in (("outdated", "found"), ("outdated", "missed"), ("outdated", "to_a_person"), ("right", "false_alarms"))),
     Row("recording_ends_the_same_way", "recording-again-*", "compared.ends.same_in_every_run, of compared.ends.cases", lambda d: of(d["compared"]["ends"]["same_in_every_run"], d["compared"]["ends"]["cases"]), how="uv run python scripts/measure_recording.py --repeat 5"),
