@@ -4,7 +4,7 @@
 
 For teams whose bot answers from pages that change: prices, limits, plans. Putright tests every past answer against the new page or software release, corrects the ones that broke, and drafts a letter to the people who still need it. A person approves, and your helpdesk sends.
 
-**[Watch a recorded run](https://putright.vercel.app/watch?play)** (one minute) · **[Approve a letter yourself](https://putright.vercel.app/desk)** · **[Try to fool the first check](https://putright.vercel.app/try)** (live, in your browser) · [Video ⟦2:20⟧](⟦video⟧) · [Run it](#run-it) · [Benchmarks](docs/benchmarks.md)
+**[Watch a recorded run](https://putright.vercel.app/watch?play)** (one minute) · **[Approve a letter yourself](https://putright.vercel.app/desk)** · **[Try to fool the first check](https://putright.vercel.app/try)** (live, in your browser) · [Run it](#run-it) · [Benchmarks](docs/benchmarks.md)
 
 ## A real case
 
@@ -20,17 +20,13 @@ The bot was right on its day, and on 15 December it [told somebody else $5](http
 
 Railway does not use Putright, and nothing was sent. We only read the forum. [All 16 threads](evidence/real-bot-answers.json) are listed, with [what became of each](docs/benchmarks.md#14-real-answers-of-support-bots).
 
-![⟦alt⟧](docs/loop.gif)
+![Seventeen seconds of a recorded run: old figures are struck out, a person approves the correction, and the one who asked reads it](docs/loop.gif)
 
 **Future AGI Hacks 2026, Track 04, customer support.** Python, FastAPI, Pydantic AI, SQLite, OpenTelemetry, Future AGI, Docker for code. DeepSeek writes, GLM checks.
 
 ## One answer from the recorded run
 
 ![One made-up answer through four versions of Docker's page in 2025. 21 January: 40 pulls an hour, and the answer is right. 22 February: corrected to 100 an hour. 27 March: two pages disagree, so nobody is told anything. 2 April: a person approves a letter that says 200 per 6 hours.](docs/how.png)
-
-The letter of 2 April:
-
-> ⟦the letter of 2 April⟧
 
 A letter gives the new answer, and quotes the line of the page that decides it.
 
@@ -48,7 +44,7 @@ Docker's pages of [21 January](https://github.com/docker/docs/commit/cd6b6e66f),
 
 ## The two questions of Track 04
 
-**How often does it resolve the issue without a human?** On a service it had never seen, [14 of 16 new questions](evidence/pages-cloudflare-workers-first.json) ended right: 12 answered, 2 rightly declined, one of them for a person to settle. Of the 24 old answers in the recorded run, ⟦rates⟧. Our rules were mended with those 24 in view, so that is no forecast.
+**How often does it resolve the issue without a human?** On a service it had never seen, [14 of 16 new questions](evidence/pages-cloudflare-workers-first.json) ended right: 12 answered, 2 rightly declined, one of them for a person to settle.
 
 A new answer leaves at once if every check passes, because somebody is waiting. A correction waits for one click, because a second wrong answer is worse than a late one.
 
@@ -68,7 +64,7 @@ The agent never decides that its own answer is right. Each of these can stop it:
 ## The agent
 
 - **Tools.** It searches the pages and reads around a line. For code it searches a release, reads its source, adds a package, and runs the result in a container without network or keys. Rewritten code is a draft for a person to finish.
-- **Memory.** A ledger keeps every answer and what became of it. For an answer from a page, the agent sees what a person decided in similar cases. ⟦lessons⟧
+- **Memory.** A ledger keeps every answer and what became of it. For an answer from a page, the agent sees what a person decided in similar cases.
 - **Planning.** Before it writes about a page, it names up to four points its answer has to settle. Plain code holds the draft against that list, and sends it back once if a point is missing or given up too early.
 - **Human approval.** On the desk, a page for your team, a person approves, rewords, declines or writes the answer. One click covers everybody who got the same answer to the same question, and corrections that message nobody can be approved together. An old answer that is still true closes itself.
 - **Limits.** After an outage it tries again by itself, up to three times. If one change leaves it more than 200 different answers to correct, it asks before it goes on.
@@ -77,7 +73,7 @@ The agent finds and writes. Testing stored answers, looking up moved Python impo
 
 <details><summary><b>One real run</b></summary>
 
-A run of 25 December 2026, on a made-up question about real Cloudflare pages: "Can I use Durable Objects on the Workers Free plan?" We picked it because Future AGI stopped a draft in it. ⟦the best run of the final recording, linked to /watch⟧
+A run of 25 December 2026, on a made-up question about real Cloudflare pages: "Can I use Durable Objects on the Workers Free plan?" We picked it because Future AGI stopped a draft in it.
 
 1. **The plan.** The agent names three points: whether the free plan has it, with which kind of storage, and what else limits it there.
 2. **The lookups.** Two searches and four reads.
@@ -91,7 +87,7 @@ A run of 25 December 2026, on a made-up question about real Cloudflare pages: "C
 
 ## Future AGI
 
-![⟦dashboard alt⟧](docs/dashboard.jpg)
+![Future AGI's dashboard: one correction as a trace, with our check of the numbers and Future AGI's groundedness, both passed](docs/dashboard.jpg)
 
 - **It has stopped what our own checks let through.** A draft let some free accounts use a storage type that Cloudflare gives only to paid ones. Plain code and our second model had passed it. `groundedness` refused it, and the next draft left it out ([the run, step by step](evidence/trace-future-agi-objected.json)). In the first runs over 129 real answers it refused 14 drafts that both had passed, [4 of them rightly](docs/benchmarks.md#14-real-answers-of-support-bots).
 - **A check that counts.** If it says no, the agent gets the reason and one more try. If it has had that try already, a person decides. On [two blind sets](docs/benchmarks.md#1-false-answers-about-pages) it stopped 93 of 96 false answers and passed 64 of 64 true ones. Our second model stopped 95 and passed 59 to 61.
@@ -116,10 +112,9 @@ Answers with code go out of date too: later releases broke 733 of 1,777 answers 
 | **60 of 60** | false answers stopped in each of three runs, in a set written without sight of the rules. [How many true ones passed](docs/benchmarks.md#1-false-answers-about-pages) |
 | **35 of 36** | unfit repairs of code stopped in the weakest of three runs, in a set written the same way. [How many good ones passed](docs/benchmarks.md#8-bad-code-against-the-gate) |
 | **26 of 37** | outdated answers of two real support bots now name the new value, at the first run. [What a reader made of them, and of the others](docs/benchmarks.md#14-real-answers-of-support-bots) |
-| **⟦baseline⟧** | outdated answers found, against one plain request to a model |
 | **26 of 28** | outcomes as written down beforehand, on [a service it had never seen](docs/benchmarks.md#4-a-service-it-had-never-seen) |
 | **203 of 249** | code answers with a removed import mended [by lookup](docs/benchmarks.md#5-code-repaired-by-lookup), without AI, and compared with the new release |
-| **⟦n⟧** | automated tests |
+| **5,316** | automated tests |
 
 **[Where it is weak, and every other result](docs/benchmarks.md#3-real-public-answers-the-weakest-result)**
 
@@ -133,7 +128,7 @@ cd putright
 uv run putright demo
 ```
 
-<details><summary><b>Live, with a model</b> (⟦minutes⟧)</summary>
+<details><summary><b>Live, with a model</b></summary>
 
 Copy `.env.example` to `.env` and set `ADAPTION_API_KEY` ([how to make one](https://docs.adaptionlabs.ai/introduction/create-api-keys/)). For another OpenAI-compatible service, change all four provider lines (lines for OpenAI are in the file). With `FI_API_KEY` and `FI_SECRET_KEY` the run appears in Future AGI.
 
