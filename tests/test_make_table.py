@@ -64,6 +64,8 @@ def test_the_section_on_two_real_bots_says_what_the_files_hold(table):
         assert not patterns or re.search(patterns[0].replace("#", make_table.NUMBER), make_table.plain(said)), f"{name} is not said there any more, so nothing guards it"
     for right, wrong in (("found 3 of these 26 untrue", "found 2 of these 26 untrue"), ("untrue and 7 misleading, the 3", "untrue and 6 misleading, the 3"), ("At Dify 14 of the 20", "At Dify 13 of the 20"), ("rewrote 7 of them, 6 without", "rewrote 7 of them, 5 without"), ("none of the 5", "none of the 4")):
         assert make_table.complaints(said.replace(right, wrong), table), wrong
+    held = make_table.load("real-bot-letters")["what"]
+    assert "each service judged by a fresh AI agent" in held and "Two fresh AI agents that did not know the product, one for each service," in said and "The same reader" not in said, "nobody read the letters of both"
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert "now name the new value, at the first run. [What a reader made of them, and of the others](docs/benchmarks.md#14-" in readme, "26 of 37 is a count of values, and the way to the reader's opinion stands beside it"
     assert (rows["real_bot_corrected_to_the_new_value"]["value"], rows["real_bot_new_value_and_untrue"]["value"], rows["real_bot_new_value_and_misleading"]["value"]) == ("26 of 37", "3 of 26", "7 of 26")

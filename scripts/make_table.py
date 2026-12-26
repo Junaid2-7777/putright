@@ -128,7 +128,7 @@ def over_the_real_bot() -> dict:
 
 @cache
 def two_real_bots() -> dict[str, str]:
-    """The first run over the answers of both bots, by how they were picked, and joined with what an AI reader made of its letters and of its quiet corrections."""
+    """The first run over the answers of both bots, by how they were picked, and joined with what two AI readers, one for each service, made of its letters and of its quiet corrections."""
     railway, dify = (load(f"real-bot-{service}-2026-12-26")["answers"] for service in ("railway", "dify"))
     read = load("real-bot-letters")
     letters, quiet = ({r["number"]: r for r in read[kind]} for kind in ("letters", "stored"))
@@ -222,9 +222,9 @@ OF_TWO_BOTS = {
     "outdated_picked_for_their_change": ("today outdated and picked after the change was known, or because the setting changed", (r"[Oo]f the \d+ outdated answers # were picked because",)),
     "new_value_and_untrue": ("untrue, of the corrections that name the new value", (r"found # untrue and \d+ misleading",)),
     "new_value_and_misleading": ("misleads, of the corrections that name the new value", (r"untrue and # misleading",)),
-    "letters_unchanged": ("send unchanged, of all letters", (r"all \d+ letters\. It would send # unchanged", r"reader would send # letters unchanged")),
-    "letters_with_small_edits": ("send with small edits, of all letters", (r"all \d+ letters\. It would send \d+ unchanged, # with", r"letters unchanged, # with")),
-    "letters_no": ("send no, of all letters", (r"all \d+ letters\. It would send \d+ unchanged, \d+ with small edits and # not", r"letters unchanged, \d+ with small edits and # not")),
+    "letters_unchanged": ("send unchanged, of all letters", (r"all \d+ letters\. They would send # unchanged", r"[Tt]hey would send # letters unchanged")),
+    "letters_with_small_edits": ("send with small edits, of all letters", (r"all \d+ letters\. They would send \d+ unchanged, # with", r"letters unchanged, # with")),
+    "letters_no": ("send no, of all letters", (r"all \d+ letters\. They would send \d+ unchanged, \d+ with small edits and # not", r"letters unchanged, \d+ with small edits and # not")),
     "letters_untrue": ("untrue, of all letters", (r"# say something that the pages do not bear out",)),
     "letters_misleading": ("misleads, of all letters", (r"do not bear out, and # can mislead",)),
     "free_credit_letters_unchanged": ("case free credit in data/real-bot/railway/expected.json, send unchanged", (r"the reader would send # unchanged",)),

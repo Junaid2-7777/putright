@@ -752,8 +752,8 @@
    "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26, real-bot-letters.json",
    "field": "send unchanged, of all letters",
    "said": [
-    "all \\d+ letters\\. It would send # unchanged",
-    "reader would send # letters unchanged"
+    "all \\d+ letters\\. They would send # unchanged",
+    "[Tt]hey would send # letters unchanged"
    ]
   },
   {
@@ -762,7 +762,7 @@
    "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26, real-bot-letters.json",
    "field": "send with small edits, of all letters",
    "said": [
-    "all \\d+ letters\\. It would send \\d+ unchanged, # with",
+    "all \\d+ letters\\. They would send \\d+ unchanged, # with",
     "letters unchanged, # with"
    ]
   },
@@ -772,7 +772,7 @@
    "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26, real-bot-letters.json",
    "field": "send no, of all letters",
    "said": [
-    "all \\d+ letters\\. It would send \\d+ unchanged, \\d+ with small edits and # not",
+    "all \\d+ letters\\. They would send \\d+ unchanged, \\d+ with small edits and # not",
     "letters unchanged, \\d+ with small edits and # not"
    ]
   },

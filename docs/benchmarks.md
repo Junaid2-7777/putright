@@ -23,7 +23,7 @@ Every measurement we quote, with its set, who judged it, its result and its file
 | [11](#11-does-it-learn) | Does an earlier decision change the next repair? | ⟦lessons⟧ |
 | [12](#12-what-one-answer-costs) | What does one answer cost? | ⟦cost⟧ |
 | [13](#13-how-often-answers-go-out-of-date) | How often do answers go out of date? | One release of LlamaIndex broke 203 past answers, and 62 of them, to 44 people, would lead to a letter. One release of LangChain broke 462 of the 598 with code that imports it, and none of those would. Today's pages contradict 112 of 280 about prices and limits |
-| [14](#14-real-answers-of-support-bots) | Does it find what real support bots said and a page has overtaken? | 26 of 37 outdated answers got the new value and 1 was missed. A reader found 3 of these 26 untrue and 7 misleading. 14 of 75 true ones were corrected without need |
+| [14](#14-real-answers-of-support-bots) | Does it find what real support bots said and a page has overtaken? | 26 of 37 outdated answers got the new value and 1 was missed. AI readers found 3 of these 26 untrue and 7 misleading. 14 of 75 true ones were corrected without need |
 
 ## 1. False answers about pages
 
@@ -333,15 +333,15 @@ The study of 280 holds only 11 answers by bots, so we looked for more.
 
 Railway's bot writes a few sentences about a price. Dify's bot writes long technical answers with many claims, and there most answers end with a person, as in [section 3](#3-real-public-answers-the-weakest-result). 16 of Railway's 19 outdated answers go back to the same change, from $1 to $5.
 
-**By how they were picked.** Of Railway's 49 answers 31 were drawn by a fixed rule before anybody had read one, and 18 were searched for by their old value. Of the 31 only 1 was outdated and 26 were still true. Putright rewrote 7 of them, 6 without need, and drafted 5 letters. The AI reader of the letters, see below, would have sent none of the 5. Of the 37 outdated answers 35 were picked because their value had changed. So 26 of 37 says how Putright handles answers that a change has hit, and not how it does on an ordinary day.
+**By how they were picked.** Of Railway's 49 answers 31 were drawn by a fixed rule before anybody had read one, and 18 were searched for by their old value. Of the 31 only 1 was outdated and 26 were still true. Putright rewrote 7 of them, 6 without need, and drafted 5 letters. The AI agent that read them, see below, would have sent none of the 5. Of the 37 outdated answers 35 were picked because their value had changed. So 26 of 37 says how Putright handles answers that a change has hit, and not how it does on an ordinary day.
 
-**What a reader made of the 26.** They name the new value, and that is all a program can count. A fresh AI agent that did not know the product read each letter and each quiet correction beside the pages. The reader found 3 of these 26 untrue and 7 misleading, the 3 among them.
+**What the readers made of the 26.** They name the new value, and that is all a program can count. Two fresh AI agents that did not know the product, one for each service, read each letter and each quiet correction beside the pages. They found 3 of these 26 untrue and 7 misleading, the 3 among them.
 
 **What became of the 16.** Of the 16 that named $1 all got the $5. 11 would lead to a letter: the reader would send 2 unchanged, 7 with small edits and 2 not at all. The other 5 would be corrected quietly, and the reader would keep 2 as they are and 3 with edits.
 
-**The letters were not good enough.** The same reader read all 23 letters. It would send 3 unchanged, 11 with small edits and 9 not at all. 6 say something that the pages do not bear out, and 11 can mislead. Most of the untrue sentences stand in the line on what has changed: it spoke of an older page, and no check compared it with that page. ⟦letters mended⟧
+**The letters were not good enough.** The same two read all 23 letters. They would send 3 unchanged, 11 with small edits and 9 not at all. 6 say something that the pages do not bear out, and 11 can mislead. Most of the untrue sentences stand in the line on what has changed: it spoke of an older page, and no check compared it with that page. ⟦letters mended⟧
 
-For 3 of the 6 Dify letters (dify-29, 35 and 49) the reader found, against our label, that it was right to write, and we left the first count as it is.
+For 3 of the 6 Dify letters (dify-29, 35 and 49) their reader found, against our label, that it was right to write, and we left the first count as it is.
 
 **Future AGI had no part in many of Dify's corrections.** At Dify 14 of the 20 new answers passed without a verdict of its `groundedness`, because the hourly limit of the plan was used up. Plain code and the second model had read them, and the desk says on the card that this verdict is missing. At Railway each of the 25 new answers got one. Both files hold the number as `left_without_future_agi`, counted afterwards from the ledger of the same run.
 
