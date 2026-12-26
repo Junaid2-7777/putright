@@ -2,10 +2,11 @@
 import pytest
 from test_handover import asked, desk, folder, given, load, more_versions, page, quiet  # noqa: F401
 from test_outage import idle, model  # noqa: F401
+from test_owed import SILENT, nothing, taken  # noqa: F401
 from test_page_texts import on_the_desk
 from test_recover import DOWN
 
-from putright import engine, tie
+from putright import engine, facts, tie
 from putright.store import NEVER_SENT
 
 V, NEWER = "2026.6.1", "2026.9.1"
@@ -121,3 +122,11 @@ def test_a_card_that_waits_for_the_agent_does_not_show_an_older_decision_as_what
             panel = on_the_desk(client, cell["id"])["panel"]
             assert "The work on this answer stopped" in panel and "What the page no longer says" in panel and ("What is stored now, corrected with the pages of 1 June 2026" in panel) is not quietly
             assert not any(said in panel for said in ("What the page says now", "still says this", "The line that decides it", "Our code", "Undo"))
+
+
+def test_an_answer_that_was_taken_back_is_not_called_corrected_in_an_outage(taken, monkeypatch):  # noqa: F811
+    client = taken(then=[("2026-09-01", SILENT.replace("$12", "$15"))])
+    monkeypatch.setattr(facts, "state", nothing("no model", "The AI model could not be reached."))
+    (waits,) = load(client, NEWER)["pending"]
+    panel = on_the_desk(client, waits["id"])["panel"]
+    assert "Still owed an answer" in panel and "What is stored now, taken back with the pages of 2 June 2026" in panel and "stored now, corrected" not in panel
