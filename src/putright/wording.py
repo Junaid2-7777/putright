@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import ast
 import re
+from collections.abc import Callable
 
 from .claims import NOT_A_SETTING
 from .lab import Lab
@@ -53,6 +54,31 @@ def _from_a_package(tree: ast.Module) -> set[str]:
     return known
 
 
+def _settings_of(tree: ast.Module) -> list[tuple[ast.expr, ast.keyword]]:
+    """Every setting with a name, and what it belongs to: Splitter(chunk_size=500), Splitter(**{"chunk_size": 500}), the same with a dict that has a name, and `Settings.chunk_size = 500` in a line of its own.
+    A name, a sum or a negative number counts there too, as it does in a call, but not in "self.size = size": that is how a class of their own keeps what it was given."""
+    dicts, found = {t.id: n.value for n in ast.walk(tree) if isinstance(n, ast.Assign) and isinstance(n.value, ast.Dict) for t in n.targets if isinstance(t, ast.Name)}, []
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Call):
+            for k in n.keywords:
+                many = dicts.get(k.value.id) if isinstance(k.value, ast.Name) else k.value
+                inside = zip(many.keys, many.values, strict=True) if not k.arg and isinstance(many, ast.Dict) else ()
+                found += [(n.func, k)] if k.arg else [(n.func, ast.keyword(name.value, value)) for name, value in inside if isinstance(name, ast.Constant) and isinstance(name.value, str)]
+        elif isinstance(n, ast.Assign):
+            found += [(t, ast.keyword(t.attr, n.value)) for t in n.targets if isinstance(t, ast.Attribute) and (isinstance(n.value, ast.Constant) or isinstance(n.value, (ast.Name, ast.BinOp, ast.UnaryOp)) and _root(t) != "self")]
+    return found
+
+
+def _by_place(tree: ast.Module, packaged: set[str], has: Callable[[str], object]) -> list[str]:
+    """Numbers that a class of a package got without a name, "Splitter(500, 50)", and that the new answer does not give. The call is named with them: nobody can tell what they set."""
+    made = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and _root(n.func) in packaged and (name := ast.unparse(n.func).split(".")[-1])[:1].isupper() and name.isidentifier()]
+    out = []
+    for n in made:
+        gone = [ast.unparse(x) for x in n.args if isinstance(x, ast.Constant) and type(x.value) in (int, float) and not has(ast.unparse(x))]
+        out += [f"{ast.unparse(n.func).split('.')[-1]}({', '.join(gone)})"] if gone else []
+    return out
+
+
 def gone_arguments(old: str, new: str) -> tuple[list[str], list[str]]:
     """Every argument and provider in the person's own code or the old answer that the new answer neither uses nor mentions, in two lists.
 
@@ -66,15 +92,15 @@ def gone_arguments(old: str, new: str) -> tuple[list[str], list[str]]:
         called = {n.func.id for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
         first |= dict.fromkeys(name for name in homes if name in called and not has(name))
         packaged = _from_a_package(tree)
-        for call in (n for n in ast.walk(tree) if isinstance(n, ast.Call)):
-            for k in (k for k in call.keywords if k.arg):
-                value = getattr(k.value, "value", k.value)
-                if k.arg in WATCHED and not has(k.arg):
-                    first[k.arg] = None
-                elif k.arg in ("model", "model_name"):
-                    first |= {value: None} if isinstance(value, str) and not has(value) else {}
-                elif k.arg not in NOT_A_SETTING and value is not None and not has(k.arg) and not _still_there(k, new, settings):
-                    (then if isinstance(value, (int, float, str)) and _root(call.func) in packaged else rest)[k.arg] = None
+        for owner, k in _settings_of(tree):
+            value = getattr(k.value, "value", k.value)
+            if k.arg in WATCHED and not has(k.arg):
+                first[k.arg] = None
+            elif k.arg in ("model", "model_name"):
+                first |= {value: None} if isinstance(value, str) and not has(value) else {}
+            elif k.arg not in NOT_A_SETTING and value is not None and not has(k.arg) and not _still_there(k, new, settings):
+                (then if isinstance(value, (int, float, str)) and _root(owner) in packaged else rest)[k.arg] = None
+        then |= dict.fromkeys(_by_place(tree, packaged, has))
     told = first | then
     return list(told), [name for name in rest if name not in told]
 
