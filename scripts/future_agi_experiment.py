@@ -10,11 +10,13 @@
 
 `scores` asks no model of ours. It compares the scores with evidence/cloud-evals.json, where each answer was sent by itself. The free plan allows 300 evaluations an hour. If the
 limit is reached, it says so and stops. Started again, it goes on with the same dataset (.cache/future-agi-dataset.json) and asks only for what is missing.
+Delete that file to begin with a new one.
 
 What Future AGI calls an experiment runs a prompt on a model of its own list. Our second model is not on it, and a result on another model would say nothing about ours.
-So we ask our model, and Future AGI's side is the dataset: one row per answer, one column per version, and an evaluation of each column. `send` was written from the
-documentation (docs.futureagi.com/docs/sdk/reference/datasets, 24 December 2026) and tried against a stand-in only. If a step is refused, it prints the reason: the .csv
-can then be uploaded by hand under Datasets.
+So we ask our model, and Future AGI's side is the dataset: one row per answer, one column per version, and an evaluation of each column.
+
+The addresses come from the documentation (docs.futureagi.com/docs/sdk/reference/datasets, 24 December 2026). `scores` ran against the real cloud on 26 December. `send`, and
+going on after a limit, were tried against a stand-in only. If a step of `send` is refused, it prints the reason: the .csv can then be uploaded by hand under Datasets.
 """
 import ast
 import asyncio
@@ -217,6 +219,7 @@ def scores() -> None:
         cloud.judge(kept["dataset"], columns)
     elif None in scored(cloud, kept["dataset"], rows).values():
         cloud.judge_the_rest(kept["dataset"])
+        time.sleep(20)  # until then the old errors may still stand in the cells
     cloud.wait(kept["dataset"], [JUDGE], len(rows))
     found = scored(cloud, kept["dataset"], rows)
     print(f'The dataset "{kept["name"]}" holds {len(rows)} answers. In the dashboard: Datasets.')

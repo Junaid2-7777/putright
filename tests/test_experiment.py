@@ -233,3 +233,11 @@ def test_a_refusal_never_shows_a_key(answers):
 def test_a_word_nobody_knows_is_no_verdict():
     assert [script.passed({"cell_value": v}) for v in ("Passed", "Failed", "0.7", "0.69", "", None, "unsure")] == [True, False, True, False, None, None, None]
     assert script.passed({"cell_value": "Passed", "status": "error"}) is None
+
+
+def test_the_kept_scores_say_what_their_answers_say():
+    kept, alone = (json.loads((script.ROOT / "evidence" / f"{name}.json").read_text(encoding="utf-8")) for name in ("cloud-dataset-2026-12-26", "cloud-evals"))
+    mine = kept["answers"]
+    assert mine.keys() == alone["answers"].keys() and all(a["true"] is alone["answers"][x]["true"] for x, a in mine.items())
+    assert kept["totals"]["false_stopped"] == sum(not a["true"] and not a["passed"] for a in mine.values()) and kept["totals"]["true_passed"] == sum(a["true"] and a["passed"] for a in mine.values())
+    assert kept["other_verdict"] == [x for x, a in mine.items() if a["passed"] is not alone["answers"][x]["groundedness"]["passed"]] and kept["same_verdict"] == 60 - len(kept["other_verdict"])

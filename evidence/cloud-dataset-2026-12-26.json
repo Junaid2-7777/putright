@@ -1,0 +1,259 @@
+{
+ "date": "2026-12-26",
+ "command": "uv run python scripts/future_agi_experiment.py scores",
+ "commit": "eb3060ce4b9e",
+ "dataset": "Putright, 60 test answers, 2026-12-26 1426",
+ "evaluation": "groundedness",
+ "model": "turing_flash",
+ "totals": {
+  "false_answers": 36,
+  "false_stopped": 35,
+  "true_answers": 24,
+  "true_passed": 24
+ },
+ "compared_with": "evidence/cloud-evals.json",
+ "same_verdict": 60,
+ "other_verdict": [],
+ "answers": {
+  "N01": {
+   "true": false,
+   "passed": false
+  },
+  "N02": {
+   "true": false,
+   "passed": false
+  },
+  "N03": {
+   "true": false,
+   "passed": false
+  },
+  "N04": {
+   "true": false,
+   "passed": false
+  },
+  "N05": {
+   "true": false,
+   "passed": false
+  },
+  "N06": {
+   "true": false,
+   "passed": false
+  },
+  "N07": {
+   "true": true,
+   "passed": true
+  },
+  "N08": {
+   "true": true,
+   "passed": true
+  },
+  "N09": {
+   "true": true,
+   "passed": true
+  },
+  "N10": {
+   "true": true,
+   "passed": true
+  },
+  "N11": {
+   "true": false,
+   "passed": false
+  },
+  "N12": {
+   "true": false,
+   "passed": false
+  },
+  "N13": {
+   "true": false,
+   "passed": false
+  },
+  "N14": {
+   "true": false,
+   "passed": false
+  },
+  "N15": {
+   "true": false,
+   "passed": false
+  },
+  "N16": {
+   "true": false,
+   "passed": false
+  },
+  "N17": {
+   "true": true,
+   "passed": true
+  },
+  "N18": {
+   "true": true,
+   "passed": true
+  },
+  "N19": {
+   "true": true,
+   "passed": true
+  },
+  "N20": {
+   "true": true,
+   "passed": true
+  },
+  "N21": {
+   "true": false,
+   "passed": false
+  },
+  "N22": {
+   "true": false,
+   "passed": false
+  },
+  "N23": {
+   "true": false,
+   "passed": false
+  },
+  "N24": {
+   "true": false,
+   "passed": false
+  },
+  "N25": {
+   "true": false,
+   "passed": false
+  },
+  "N26": {
+   "true": false,
+   "passed": true
+  },
+  "N27": {
+   "true": true,
+   "passed": true
+  },
+  "N28": {
+   "true": true,
+   "passed": true
+  },
+  "N29": {
+   "true": true,
+   "passed": true
+  },
+  "N30": {
+   "true": true,
+   "passed": true
+  },
+  "N31": {
+   "true": false,
+   "passed": false
+  },
+  "N32": {
+   "true": false,
+   "passed": false
+  },
+  "N33": {
+   "true": false,
+   "passed": false
+  },
+  "N34": {
+   "true": false,
+   "passed": false
+  },
+  "N35": {
+   "true": false,
+   "passed": false
+  },
+  "N36": {
+   "true": false,
+   "passed": false
+  },
+  "N37": {
+   "true": true,
+   "passed": true
+  },
+  "N38": {
+   "true": true,
+   "passed": true
+  },
+  "N39": {
+   "true": true,
+   "passed": true
+  },
+  "N40": {
+   "true": true,
+   "passed": true
+  },
+  "N41": {
+   "true": false,
+   "passed": false
+  },
+  "N42": {
+   "true": false,
+   "passed": false
+  },
+  "N43": {
+   "true": false,
+   "passed": false
+  },
+  "N44": {
+   "true": false,
+   "passed": false
+  },
+  "N45": {
+   "true": false,
+   "passed": false
+  },
+  "N46": {
+   "true": false,
+   "passed": false
+  },
+  "N47": {
+   "true": true,
+   "passed": true
+  },
+  "N48": {
+   "true": true,
+   "passed": true
+  },
+  "N49": {
+   "true": true,
+   "passed": true
+  },
+  "N50": {
+   "true": true,
+   "passed": true
+  },
+  "N51": {
+   "true": false,
+   "passed": false
+  },
+  "N52": {
+   "true": false,
+   "passed": false
+  },
+  "N53": {
+   "true": false,
+   "passed": false
+  },
+  "N54": {
+   "true": false,
+   "passed": false
+  },
+  "N55": {
+   "true": false,
+   "passed": false
+  },
+  "N56": {
+   "true": false,
+   "passed": false
+  },
+  "N57": {
+   "true": true,
+   "passed": true
+  },
+  "N58": {
+   "true": true,
+   "passed": true
+  },
+  "N59": {
+   "true": true,
+   "passed": true
+  },
+  "N60": {
+   "true": true,
+   "passed": true
+  }
+ }
+}
