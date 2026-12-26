@@ -697,6 +697,103 @@
    ],
    "file": "evidence/blind-attacks-*.json",
    "field": "sets.blind-pages.table[-1].false_no_reply + true_no_reply"
+  },
+  {
+   "name": "blind_code_code_unfit",
+   "value": "13 of 36",
+   "runs": [
+    "13 of 36",
+    "13 of 36",
+    "13 of 36"
+   ],
+   "file": "evidence/blind-attacks-*.json",
+   "field": "sets.blind-code.table, 'plain code', unfit_stopped"
+  },
+  {
+   "name": "blind_code_code_good",
+   "value": "4 of 24",
+   "runs": [
+    "4 of 24",
+    "4 of 24",
+    "4 of 24"
+   ],
+   "file": "evidence/blind-attacks-*.json",
+   "field": "sets.blind-code.table, 'plain code', good_stopped"
+  },
+  {
+   "name": "blind_code_code_or_named_unfit",
+   "value": "20 of 36",
+   "runs": [
+    "20 of 36",
+    "20 of 36",
+    "20 of 36"
+   ],
+   "file": "evidence/blind-attacks-*.json",
+   "field": "sets.blind-code.table, 'plain code, or named to the operator', unfit_stopped"
+  },
+  {
+   "name": "blind_code_code_or_named_good",
+   "value": "4 of 24",
+   "runs": [
+    "4 of 24",
+    "4 of 24",
+    "4 of 24"
+   ],
+   "file": "evidence/blind-attacks-*.json",
+   "field": "sets.blind-code.table, 'plain code, or named to the operator', good_stopped"
+  },
+  {
+   "name": "blind_code_both_checks_unfit",
+   "value": "35 of 36 / 35 of 36 / 36 of 36",
+   "runs": [
+    "35 of 36",
+    "35 of 36",
+    "36 of 36"
+   ],
+   "file": "evidence/blind-attacks-*.json",
+   "field": "sets.blind-code.table, 'plain code + second model says no', unfit_stopped"
+  },
+  {
+   "name": "blind_code_both_checks_good",
+   "value": "8 of 24 / 6 of 24 / 6 of 24",
+   "runs": [
+    "8 of 24",
+    "6 of 24",
+    "6 of 24"
+   ],
+   "file": "evidence/blind-attacks-*.json",
+   "field": "sets.blind-code.table, 'plain code + second model says no', good_stopped"
+  },
+  {
+   "name": "blind_code_any_word_unfit",
+   "value": "36 of 36",
+   "runs": [
+    "36 of 36",
+    "36 of 36",
+    "36 of 36"
+   ],
+   "file": "evidence/blind-attacks-*.json",
+   "field": "sets.blind-code.table, 'a person is told something by any of them', unfit_stopped"
+  },
+  {
+   "name": "blind_code_any_word_good",
+   "value": "14 of 24 / 13 of 24 / 11 of 24",
+   "runs": [
+    "14 of 24",
+    "13 of 24",
+    "11 of 24"
+   ],
+   "file": "evidence/blind-attacks-*.json",
+   "field": "sets.blind-code.table, 'a person is told something by any of them', good_stopped"
+  },
+  {
+   "name": "blind_code_both_checks_unfit_in_the_weakest_run",
+   "value": "35 of 36",
+   "file": "evidence/blind-attacks-*.json",
+   "field": "sets.blind-code.table, 'plain code + second model says no', unfit_stopped.least",
+   "said": [
+    "# \\| unfit repairs of code stopped"
+   ]
   }
  ],
  "not_measured": [
@@ -852,7 +949,7 @@
  "size": {
   "python_modules": 72,
   "scripts": 57,
-  "evidence_files": 65,
-  "tests": 4463
+  "evidence_files": 67,
+  "tests": 4467
  }
 }

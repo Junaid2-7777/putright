@@ -98,6 +98,7 @@ Answers with code go out of date too: later releases broke 733 of 1,777 answers 
 | | |
 |---:|---|
 | **60 of 60** | false answers stopped in each of three runs, in a set written without sight of the rules. [How many true ones passed](docs/benchmarks.md#1-false-answers-about-pages) |
+| **35 of 36** | unfit repairs of code stopped in the weakest of three runs, in a set written the same way. [How many good ones passed](docs/benchmarks.md#8-bad-code-against-the-gate) |
 | **26 of 37** | outdated answers of two real support bots corrected to the new value, at the first run. [What became of the others](docs/benchmarks.md#14-real-answers-of-support-bots) |
 | **⟦baseline⟧** | outdated answers found, against one plain request to a model |
 | **26 of 28** | outcomes as written down beforehand, on [a service it had never seen](docs/benchmarks.md#4-a-service-it-had-never-seen) |

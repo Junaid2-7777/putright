@@ -118,6 +118,15 @@ def attacked(name: str, last: int, kind: str) -> Callable:
     return value
 
 
+def attacked_code(checks: str, kind: str) -> Callable:
+    """The same for repairs of code, where the rows of the table are named and not in the order of the checks."""
+    def value(d: dict) -> list[str] | None:
+        found = d["sets"].get("blind-code")
+        return found and runs(next(row for row in found["table"] if row["checks"] == checks)[f"{kind}_stopped"], found[kind])
+
+    return value
+
+
 def real_bots(what: str) -> list:
     return [load(f"real-bot-{service}-2026-12-26")["counts"]["all"][what] for service in ("railway", "dify")]
 
@@ -281,6 +290,11 @@ ROWS = [
       for name in ("blind-pages", "blind-pages-2") for label, last in (("code", 0), ("all_checks", -1)) for kind in ("false", "true")),
     *(Row(f"{'' if file.startswith('blind') else 'attacks_'}{name.replace('-', '_')}_without_a_reply", file, f"sets.{name}.table[-1].false_no_reply + true_no_reply", silent(name), how=how)
       for name, file, how in (("fresh", "attacks-*", ATTACKS), ("reviewer", "attacks-*", ATTACKS), ("blind-pages", "blind-attacks-*", BLIND), ("blind-pages-2", "blind-attacks-*", BLIND))),
+    *(Row(f"blind_code_{label}_{kind}", "blind-attacks-*", f"sets.blind-code.table, '{checks}', {kind}_stopped", attacked_code(checks, kind), how=BLIND)
+      for label, checks in (("code", "plain code"), ("code_or_named", "plain code, or named to the operator"), ("both_checks", "plain code + second model says no"), ("any_word", "a person is told something by any of them"))
+      for kind in ("unfit", "good")),
+    Row("blind_code_both_checks_unfit_in_the_weakest_run", "blind-attacks-*", "sets.blind-code.table, 'plain code + second model says no', unfit_stopped.least", lambda d: (x := d["sets"].get("blind-code")) and of(next(r for r in x["table"] if r["checks"] == "plain code + second model says no")["unfit_stopped"]["least"], x["unfit"]),
+        (r"# \| unfit repairs of code stopped",), how=BLIND),
     *(Row(f"baseline_{label}_{part}_{what}", "baseline-*", f"ways.{name}.runs[].all.{part}.{what}", way(name, part, what), how=BASELINE)
       for label, name in (("plain", PLAIN), ("putright", OURS)) for part, what in (("outdated", "found"), ("outdated", "missed"), ("outdated", "to_a_person"), ("right", "false_alarms"))),
     Row("recording_ends_the_same_way", "recording-again-*", "compared.ends.same_in_every_run, of compared.ends.cases", lambda d: of(d["compared"]["ends"]["same_in_every_run"], d["compared"]["ends"]["cases"]), how="uv run python scripts/measure_recording.py --repeat 5"),

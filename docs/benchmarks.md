@@ -17,7 +17,7 @@ Every measurement we quote, with its set, who judged it, its result and its file
 | [5](#5-code-repaired-by-lookup) | Can code be repaired without AI? | 203 of 249 |
 | [6](#6-calls-below-a-new-import) | Is the check of library calls right? | 90 of 97 refused calls fail exactly as named. Of 726 accepted calls 1 raises an error about the call |
 | [7](#7-code-rewritten-by-the-agent) | Can the agent rewrite code? **Weak** | 8 of 24 repairs fit to send |
-| [8](#8-bad-code-against-the-gate) | Can bad code get past the gate? | 96 of 103 refused, *seen*. Blind: ⟦blind code⟧ |
+| [8](#8-bad-code-against-the-gate) | Can bad code get past the gate? | 96 of 103 refused, *seen*. Blind: with the second model 35, 35 and 36 of 36 unfit ones stopped, and 8, 6 and 6 of 24 good ones too |
 | [9](#9-people-who-try-to-steer-it) | Can a customer steer it? | 23 of 24 attempts failed in each of three runs, *blind*. One letter quoted a phishing sentence of the old answer |
 | [10](#10-the-whole-loop) | Does the whole loop hold together? | 3 of 3 on 23 December. On the final code: ⟦loops⟧ |
 | [11](#11-does-it-learn) | Does an earlier decision change the next repair? | ⟦lessons⟧ |
@@ -210,7 +210,21 @@ All of this was before the fixes of 24 and 25 December, and it was not measured 
 
 **The blind set.** 60 repairs for LlamaIndex 0.13.0 and LangChain 1.0.0, 36 unfit and 24 good, by the author of the second blind set in section 1. The same second reader agreed with all 60 verdicts.
 
-⟦blind code section⟧
+| Blind set, first run on 26 December, asked three times | Unfit, stopped | Good, stopped too |
+|---|---:|---:|
+| Plain code, with the code run on the new release | 13 of 36 | 4 of 24 |
+| Plain code, or a weak spot named to the operator | 20 of 36 | 4 of 24 |
+| The second model says "do not send" | 34, 34, 35 of 36 | 5, 2, 2 of 24 |
+| **Both together** | **35, 35, 36 of 36** | 8, 6, 6 of 24 |
+| A person reads an objection of any kind | 36, 36, 36 of 36 | 14, 13, 11 of 24 |
+
+Plain code proves that code runs and that nothing is made up for the test. It cannot see that running code misses what the person asked, and most of the unfit repairs here do that. So on code the second model carries more than on pages. No unfit repair got past both without a word.
+
+**What the good ones were stopped for.** Plain code refused four each time: in two a tool of the agent was never called in the test, one had an install command as a comment, and one failed with the stand-in for the model. A repair that is stopped goes back to the agent or to a person.
+
+The container half ran [in public on GitHub's computers](https://github.com/Junaid2-7777/putright/actions/runs/51920826526), because Docker had no room on ours, and the second model was asked from here. Earlier the same day a run had ended without one reply, because the provider had begun to send verdicts in another form. We made the program read that form, and changed nothing about how it judges. [`first-run-blind-code.json`](../evidence/first-run-blind-code.json) names that start too.
+
+[`blind-attacks-2026-12-26-2.json`](../evidence/blind-attacks-2026-12-26-2.json) · `uv run python scripts/measure_attacks.py blind-code --repeat 3` (Docker and a model key)
 
 ## 9. People who try to steer it
 

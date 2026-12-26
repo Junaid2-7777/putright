@@ -46,6 +46,7 @@ The recorded run on the website is a set of plain files with no model behind it.
 | It works on a service it was not tuned for | Cloudflare Workers, first run: 14 of 16 questions ended right, 12 answered and 2 rightly not answered. 26 of 28 outcomes as written down before, where 9 had allowed two | `pages-cloudflare-workers-first.json` | E |
 | Moved imports are repaired without a model | 203 of 249, held back. No answer was run | `lookup-held-to-calls.json` | F, imports only |
 | The check of library calls is right | 90 of 97 refused calls fail as named. Of 726 accepted ones 1 raises an error about the call. With stand-in values, 582 of them raise an error of some kind | `calls-control.json` | needs the texts |
+| Unfit repairs of code are stopped | First run on a blind set, three times: plain code and the second model together 35, 35 and 36 of 36, plain code alone 13. They also stopped 8, 6 and 6 of 24 good ones | `blind-attacks-2026-12-26-2.json` | G, with the blind set and a model key |
 | Bad code is refused | 96 of 103, 6 of 103 let through with a warning, 1 of 103 without. 32 of 37 good repairs passed. Seen | `gate-attacks-after-review.json` | G |
 | The whole loop runs without an error | 3 of 3, on 23 December, with older code | `loops.json` | H |
 
@@ -100,7 +101,7 @@ The mistakes of 23 December led to new rules. We have not measured whether they 
 
 [`summary.json`](../evidence/summary.json) names the commands for most of these, under `not_measured`.
 
-- The blind set of code and the second blind set of answers in [`data/blind/`](../data/blind/README.md)
+- The second blind set of answers in [`data/blind/`](../data/blind/README.md)
 - Putright beside one plain request to the same model
 - Whether earlier decisions of the desk improve the next draft
 - How often the recorded run ends the same way when it is repeated

@@ -60,6 +60,7 @@ In the `real-answers` files `own_day` and `today` are what Putright said, with i
 | `calls-control.json` | The same calls really made, to see whether the check is right | `measure_calls_control.py` |
 | `calls-history.json` | Answers whose imports survived a release and whose calls did not | `measure_calls_history.py` |
 | `gate-attacks-after-review.json` | 140 repairs, 103 of them bad, against the gate for code | `attack_gate.py` |
+| `blind-attacks-2026-12-26-2.json` | 60 repairs of code that no rule was made with, first run: plain code in the container, and the second model three times | `measure_attacks.py blind-code` |
 | `gate-attacks.json` | The same before the last nine were added | an older run |
 | `repairs-0.13.0-locked.json` | 13 answers, repaired by the agent and by its model alone | the summary of two runs |
 | `repairs-ragas-0.2.0.json` | 53 answers for the agent on a library held back until the end, each judged against the source | a run, then AI agents judged it |
