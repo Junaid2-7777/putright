@@ -354,6 +354,19 @@ def test_a_person_who_presses_first_takes_the_place_of_the_try(desk, model, monk
         assert len(rounds) == 1 and limits.tries(client.store, "2026.6.1") == 0, "the try that was planned is off"
 
 
+def test_a_person_who_presses_too_early_begins_a_new_wait(desk, model, monkeypatch):  # noqa: F811
+    """The model is still down, so there is a new plan. The one before it may not come in between."""
+    waits(monkeypatch, 0.4, LATER, LATER)
+    with desk() as client:
+        broke_in_an_outage(client, model)
+        first = until(lambda: here_of(client).next_try)
+        waits(monkeypatch, LATER, LATER, LATER)
+        client.post("/api/carry-on").raise_for_status()
+        second = until(lambda: here_of(client).next_try)
+        time.sleep(0.8)
+        assert second is not first and here_of(client).next_try is second and limits.tries(client.store, "2026.6.1") == 0
+
+
 def test_with_look_every_a_change_that_comes_during_the_wait_is_one_round(desk, model, folder, monkeypatch):  # noqa: F811
     waits(monkeypatch, 0.6, LATER, LATER)
     most, at_once, real = [0], [0], work.run_release

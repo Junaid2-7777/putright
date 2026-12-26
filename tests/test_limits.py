@@ -229,6 +229,14 @@ def test_a_repair_by_lookup_never_asks(monkeypatch):
     assert store.rows("select answer from repairs") == [{"answer": "a"}], "nothing is written down about the other one"
 
 
+def test_a_lookup_that_was_not_enough_asks_as_well(desk, two, begun, monkeypatch):  # noqa: F811
+    """Every name was found under a new one, so it could begin. Then the code still fails, and the agent is needed after all."""
+    monkeypatch.setattr(work, "found_by_lookup", lambda *_: True)
+    with desk() as client:
+        seen = five_broke(client)
+        assert len(begun) == 2 and len(seen["repairs"]) == 2 and seen["asks_first"] == {"done": 2, "left": 3, "next": 2}
+
+
 # What the desk says
 
 
