@@ -28,6 +28,8 @@ from .then_and_now import (
     lines_of,
     out_of_date,
     said_so,
+    turned_round,
+    ways,
     what_is_new,
 )
 
@@ -154,7 +156,7 @@ def deciding(answer: str, lines: list[dict], question: str = "", pages: Pages | 
 HEDGED = re.compile(r"\b(?:if|only|unless|except\w*|until|without|not)\b", re.I)
 IF = re.compile(r"\b(?:if|only|unless|except\w*|until|without)\b", re.I)
 WHOSE = r"\b(?:requires?|required|must|subject to|exclud\w*|before|after)\b|\b(?:existing|earlier|older|old|legacy|current|new) (?:\w+ )?(?:customers?|accounts?|users?|subscribers?|subscriptions?|teams?|workspaces?|plans?)\b"  # for whom or from when something holds
-LIMITS = re.compile(rf"{HEDGED.pattern}|{WHOSE}|\b(?:but|when|while|per|for|no|never|provided|as long as|up to|at most|at least)\b", re.I)  # a clause with one of these may limit the one beside it
+LIMITS = re.compile(rf"{HEDGED.pattern}|{WHOSE}|\b(?:but|when|while|per|for|no|never|provided|as long as|up to|at most|at least|then)\b", re.I)  # a clause with one of these may limit the one beside it, or be the next step
 LEANS = re.compile(rf"{HEDGED.pattern}|{WHOSE}", re.I)  # and so may a sentence that begins with "It" or "This"
 OLD_TERMS = re.compile(r"\b(?:existing|earlier|older|legacy) (?:customers?|accounts?|users?|subscribers?)\b|\b(?:customers?|accounts?|users?|subscribers?) (?:\w+ ){0,4}before\b|\bkeeps? (?:the|their|your) (?:old|earlier|current|existing)\b", re.I)  # the reader may be one of them
 NOT_FROM_THAT_DAY = re.compile(r"\b(?:already|always|since|still|today|currently|unchanged|(?:remain|stay|continue)s?)\b", re.I)  # "Pro still has 100 pulls": right behind the day of another sentence that would read as if it began then
@@ -359,7 +361,7 @@ def _then(answered: str, old: str, part: str, earlier: str, lines: list[dict], p
     checked: the same passages if they are all of the answer that matters. Then they are quoted by themselves only if one of them still holds."""
     page = [*(x["text"] for x in lines), *lines_of(pages)]
     passages = [x for line in (part or checked).split("\n") for x in SENTENCE.split(line) if x.strip()]
-    outdated = _outdated_of(passages, lines, pages, question)
+    outdated = _outdated_of(passages, lines, pages, question, now)
     if part or len(outdated) < len(passages):
         part, said = part or checked, in_pieces(outdated, whole or part or old, page)
     else:
@@ -376,12 +378,16 @@ def _plain(lines: list[dict]) -> list[str]:
     return [str(Statement(x["page"], x["under"], x["text"])) for x in lines]
 
 
-def _outdated_of(passages: list[str], gone: list[dict], pages: Pages | None, question: str) -> list[str]:
-    """Those of the passages that the pages of today do not bear out. All of them if that cannot be read off the pages."""
+def _outdated_of(passages: list[str], gone: list[dict], pages: Pages | None, question: str, now: str = "") -> list[str]:
+    """Those of the passages that the pages of today do not bear out. All of them if that cannot be read off the pages.
+    A way that the pages have opened or closed since then counts only if the new answer says so too. Else the letter would leave the person without one."""
     today = lines_of(pages)
     if not today or len(passages) < 2:
         return passages
-    return [passages[i] for i in out_of_date(passages, _plain(gone), today, question, pages.names)] or passages
+    told = ways(now, pages.names)
+    out = set(out_of_date(passages, _plain(gone), today, question, pages.names))
+    out |= {i for i, x in enumerate(passages) if any(plan in told for plan in ways(x, pages.names)) and turned_round(x, today, pages.names)}
+    return [x for i, x in enumerate(passages) if i in out] or passages
 
 
 def _ended(passage: str, mark: str) -> str:
@@ -416,7 +422,7 @@ def _changed_by(now: str, old: str, gone: list[dict], pages: Pages | None, quest
     Without pages, those with a figure, a day, a rate or a limit that the new answer does not give."""
     every = SENTENCE.split(old)
     if lines_of(pages):
-        some = _outdated_of(every, gone, pages, question)
+        some = _outdated_of(every, gone, pages, question, now)
         out = [i for i, x in enumerate(every) if x in some] if len(some) < len(every) else []
     else:
         out = [i for i, x in enumerate(every) if _given(x) - _given(now)]

@@ -95,7 +95,7 @@ It takes an answer apart, clause by clause.
 
 The sentence "What changed: the page said 100 pulls per hour. It now says 200 pulls per 6 hours." is written by code from the two versions of the page wherever the two figures belong together. Elsewhere the agent writes it, and it passes the same gate. A letter leaves it out if the old answer and the new one say it already. It also leaves it out if the stored pages do not show the change: what the sentence says of before has to stand on the page of the day of the old answer and on no page today, and what it says of now on a page of today.
 
-**What a letter quotes.** Of the old answer it quotes only the passages that the pages of today do not bear out, and " … " stands between two that were apart. Of the page it shows the line that holds the new figure. Plain code compares these passages, so it sees figures, days, plans and denials, and not every change in meaning.
+**What a letter quotes.** Of the old answer it quotes only the passages that the pages of today do not bear out, and " … " stands between two that were apart. Of the page it shows the line that holds the new figure. If the old answer also said that there is a way to another plan, or that there is none, and a page says otherwise today, the same letter puts that right. Plain code compares these passages, so it sees figures, days, plans and denials, and not every change in meaning.
 
 ## The gate for code
 

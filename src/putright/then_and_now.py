@@ -331,6 +331,46 @@ def only_more(passages: Sequence[str], new: str, now: Sequence[str], gone: Seque
         return not conditions(about) - conditions([told, *(x for x in then if len(words & _content(x)) > 1)])
 
 
+MOVE = re.compile(
+    r"\b(?:switch|mov|chang|downgrad|upgrad|subscrib|go|goes|return)\w*(?: \w+){0,2}? (?:to|onto|on|for)"
+    r"(?: (?:the|a|an|your|our))?(?: free)? $", re.I)  # fmt: skip
+A_CHOICE = re.compile(r"(?: plan)? (?:option|choice|button)s?\b", re.I)
+SHUT = re.compile(rf"{NEGATES.pattern}|\b(?:missing|removed|disabled|hidden|gr[ae]yed out)\b", re.I)
+BY_ITSELF = re.compile(r"\b(?:by itself|on its own|automatically)\b", re.I)
+
+
+def ways(text: str, names: Names | None = None) -> dict[str, bool]:
+    """The plans that a text says one can move to, and those of which it says that one cannot: {"Free": False} for "There is no Free option"."""
+    out: dict[str, bool] = {}
+    with _in_the_words_of(names):
+        for piece in (x for sentence in SENTENCE.split(text) for x in re.split(r"; |, ", wording(sentence))):
+            for start, end, kinds in who(piece):
+                if len(kinds) == 1 and (MOVE.search(piece[:start]) or A_CHOICE.match(piece[end:])) and not BY_ITSELF.search(piece):
+                    plan, is_open = next(iter(kinds)), not SHUT.search(piece[:start])
+                    out[plan] = is_open or out.get(plan, False)
+    return out
+
+
+def turned_round(passage: str, today: Sequence[str], names: Names | None = None) -> str:
+    """The line of today that opens a way which this passage calls closed, or closes one that it calls open, unless another line agrees with the passage."""
+    said = ways(passage, names)
+    there = [(line, found) for line in today if said and (found := ways(line, names))]
+    turned = [plan for plan, is_open in said.items() if not any(found.get(plan) is is_open for _, found in there)]
+    return next((line for plan in turned for line, found in there if plan in found), "")
+
+
+def step_left_out(answer: str, lines: Sequence[str], today: Sequence[str], names: Names | None = None) -> str:
+    """The sentence of a cited line that names a later step, if the answer gives the step before it alone: "switch to the Free plan, then redeploy".
+    What a page puts after "then" is a step, and so is the same word after an "and"."""
+    steps = {m[1] for line in today for m in re.finditer(r"(?:,|\band) then ([a-z]{4,})\b", line)} - {"they", "this", "that", "your", "there", "have", "will"}
+    mine, said = ways(answer, names), stems(answer)
+    for sentence in (x for line in lines for x in SENTENCE.split(line)) if steps and mine else ():
+        later = re.search(rf"(?:, then|\band then|\band) ({'|'.join(sorted(steps))})\b", sentence)
+        if later and not stems(later[1]) <= said and any(is_open and mine.get(plan) for plan, is_open in ways(sentence[: later.start()], names).items()):
+            return sentence.strip()
+    return ""
+
+
 def what_is_new(answer: str, told: str, names: Names | None = None) -> str:
     """The part of the new answer that gives a figure which the old one did not: best one of the kind and for the time that the old one gave.
     "$5 each month" is new to somebody who was told of $1 each month and of a grant of $5.

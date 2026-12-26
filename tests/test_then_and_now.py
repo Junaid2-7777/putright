@@ -259,3 +259,41 @@ def test_whatever_may_matter_is_not_decided_by_code(monkeypatch, kiln, parts, an
     cited = [x for x in today if x.startswith(cites)]
     gone = [x for x in then if x not in today]
     assert not then_and_now.only_more(parts, answer, cited, gone, then, today, "", KILN)
+
+
+CLOSED = "There is no Free option once your grant is used up"
+
+
+def test_advice_that_the_page_contradicts_belongs_into_the_same_letter(monkeypatch, kiln):
+    """The letter put a figure right and kept silent about the advice beside it, "there is no Free option", so the customer took that for still true."""
+    body = f"{OLD} {CLOSED}, so take Hobby for $7. Your pots are safe, and nobody will touch any of them while you make up your mind about it."
+    both = f"{NEW} When the grant is used up, switch to the Free plan on the billing page, then restart your jobs."
+    row = correct(monkeypatch, kiln, OLD, answer=both, cites=("The Free plan", "When the grant"), body=body)
+    assert quote(row["message"]) == f"{OLD} {CLOSED}, so take Hobby for $7." and row["proof"]["part"].endswith("so take Hobby for $7.")
+    asked = script(monkeypatch, ("search", {"words": "plan"}), ("stated", {"answer": NEW, "because": [0], "changed": ""}), marks=YES)
+    alone = facts.Asked("What do I get?", kiln[1], old=f"{OLD}\n{CLOSED}", old_lines=lines(kiln[0], "The Free plan"), before=kiln[0])
+    wrong = lambda text, because: facts.objections(alone, facts.Stated(answer=text, because=because, changed="x"))[0]  # noqa: E731
+    says = lambda text, *because: [x for x in wrong(text, list(because)) if "a page says otherwise" in x]  # noqa: E731
+    assert says(NEW, 0) and says(both, 0) and not says(both, 0, 2) and asked == [], "the way has to be in the answer, and its line in the proof"
+
+
+def test_a_way_is_open_or_closed():
+    ways = lambda text: then_and_now.ways(text, KILN)  # noqa: E731
+    assert ways("Switch to the Free plan on the billing page or upgrade to Hobby, then restart.") == {"Free": True, "Hobby": True}
+    assert ways("There is no self-serve Free option from here.") == {"Free": False} and ways("You cannot downgrade to Free.") == {"Free": False}
+    assert ways("Your studio does not move to Free by itself.") == {} and ways("The Free plan costs $0.") == {}
+
+
+def test_a_step_is_not_named_without_the_next_one(kiln):
+    then, today = kiln
+    case = facts.Asked("What now?", today, old=OLD, old_lines=lines(then, "The Free plan"), before=then)
+    says = lambda text: [x for x in facts.objections(case, facts.Stated(answer=text, because=[2], changed="x"))[0] if "without the next one" in x]  # noqa: E731
+    assert says("When the grant is used up, your jobs stop until you switch to the Free plan.")
+    assert not says("When the grant is used up, switch to the Free plan and restart your jobs.") and not says("When the grant is used up, your jobs stop.")
+
+
+def test_a_cut_keeps_the_next_step():
+    first = "Switch to the Free plan on the billing page of the studio that you want to keep, which every member of that studio can open from the menu"
+    then = "and then restart each of the jobs that you want to run there."
+    line = {"page": "", "under": "", "text": f"{first}, {then}"}
+    assert letters._tighter(line, "Switch to the Free plan on the billing page.")["text"].endswith(then)

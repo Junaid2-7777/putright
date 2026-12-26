@@ -85,6 +85,9 @@ from .then_and_now import (
     on_the_day,
     only_more,
     out_of_date,
+    step_left_out,
+    turned_round,
+    ways,
 )
 from .tracing import span
 
@@ -311,7 +314,7 @@ def objections(case: Asked, out: Stated) -> tuple[list[str], list[str]]:
     if corrects and case.before and (known := called_new(out.answer, case.before)):
         wrong.append(f'"{known}" is called new, and the page said so before it changed. Say it without "now"')
     if corrects and not case.was_wrong and case.before:
-        wrong += _left_standing(case, out.answer)
+        wrong += _left_standing(case, out.answer, given)
     wrong += loose(out.answer, given, case.question, names) or too_early(out.answer, list(every), case.pages.day, case.question, names)
     if corrects and (known := changed_by_code(case, out)):  # nothing to check: it holds amounts of the page and no word of a model
         out.changed, case.changed_by = known, "code"
@@ -320,12 +323,23 @@ def objections(case: Asked, out: Stated) -> tuple[list[str], list[str]]:
     return wrong, _slips(case, out, given) if corrects else []
 
 
-def _left_standing(case: Asked, answer: str) -> list[str]:
-    """What would mislead somebody who goes by the old answer and by this one: words called gone that no older page had."""
+def _left_standing(case: Asked, answer: str, given: list[str]) -> list[str]:
+    """What would mislead somebody who goes by the old answer and by this one: words called gone that no older page had,
+    a way that the old answer called closed and the pages open, and a step without the next one."""
     today, names, wrong = lines_of(case.pages), case.pages.names, []
     older = [*ever_before(case.pages), *(str(Statement("", x["under"], x["text"])) for x in case.old_lines)] if ONCE.search(answer) else []
     if untrue := never_so(answer, older, today, names):
         wrong.append(f'"{untrue}" calls something gone that no older page said, or that a page still says. Leave that out')
+    for x in SENTENCE.split(" ".join(case.old.split())):
+        if not (line := turned_round(x, today, names)):
+            continue
+        now = {(plan, is_open) for plan, is_open in ways(line, names).items() if plan in ways(x, names)}
+        if not now & ways(answer, names).items() or not any(now & ways(line, names).items() for line in given):
+            otherwise = f'the old answer said "{cut_short(x)}", and a page says otherwise: "{cut_short(line, 300)}"'
+            wrong.append(f"{otherwise} Put that right as well, and list that statement")
+            break
+    if step := step_left_out(answer, given, today, names):
+        wrong.append(f'the page says "{cut_short(step, 300)}" Your answer names the first step without the next one. Name both')
     return wrong
 
 
@@ -774,6 +788,14 @@ async def _still_by_part(question: str, lost: list[dict], after: Pages, together
     return ([], None, []) if objected else (list({x["text"]: x for p in again for x in p["lines"]}.values()), each[0][1], [])
 
 
+def _advice_that_turned(old: str, check: dict, after: Pages) -> list[str]:
+    """Sentences of an old answer beside its checked parts that a page of today contradicts: "there is no way back to Free", where it now tells how.
+    They belong into the same letter."""
+    known, today = [_flat(p["said"]) for p in check.get("parts") or []], lines_of(after)
+    beside = [x for x in SENTENCE.split(" ".join(old.split())) if not any(_flat(x) in y or y in _flat(x) for y in known)]
+    return [x for x in beside if turned_round(x, today, after.names)]
+
+
 def _on_their_day(answer: dict, old: str, before: Pages | None, after: Pages) -> list[str]:
     """The lines of the pages on the day of the answer that the person holds. A correction of ours is as old as the version it was written for.
     If no copy is as old as the answer, the lines of the version that it was tested on."""
@@ -810,7 +832,7 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
     then = day_they_stood(gone, after, answer.get("release"), before and before.version)
     if before and answer.get("release") and before.missing(gone) and not (kept := replace(after, version=answer["release"])).missing(gone):
         before = kept  # it is the last version that this answer was tested on and fine. A correction stood on a later one, for which it was written
-    part = "\n".join(p["said"] for p in lost)
+    part = "\n".join([*(p["said"] for p in lost), *(_advice_that_turned(old, check, after) if lost and gone and not was_wrong else ())])
     if lost and not any(p.get("corrected") or _flat(p["said"]) in _flat(old) for p in lost):  # this part has never been corrected, whatever happened to another one
         earlier = received = ""
     others = [*(p for p in check.get("parts") or [] if p not in lost and p["said"] not in [x["said"] for x in again]), *again]  # they still hold, and somebody has to go on watching them
@@ -866,7 +888,7 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
     figures_stand = figures_stand or bool(gone) and not was_wrong and in_doubt(old, now, answer["question"], after.names)
     passages = [x for line in (received or (old if part else checked or " ".join(old.split()))).split("\n") for x in SENTENCE.split(line) if x.strip()]
     if gone and not (was_wrong or figures_stand):  # nothing is called out of date that every page still bears out
-        stale = out_of_date(passages, plain(gone), today, answer["question"], after.names)
+        stale = out_of_date(passages, plain(gone), today, answer["question"], after.names) or any(turned_round(x, today, after.names) for x in passages)
         figures_stand = not stale and not clash(received or old, [*now, said.result.answer], answer["question"], after.names)
     letter = lambda: corrected(said, gone, on, published, was_wrong, bool(check.get("before_the_pages")), earlier, "" if received else part, figures_stand, received or old, after, answer["question"], whole, "" if received else checked)  # noqa: E731
     if not said.result.still_true and not was_wrong and not owed:
