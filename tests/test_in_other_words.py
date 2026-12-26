@@ -186,3 +186,95 @@ WHO_PAYS = "I have write access to somebody else's repository. If I push files t
 ])  # fmt: skip
 def test_a_denial_may_be_said_in_another_way(answer, line, question, fine):
     check(answer, line, question, fine)
+
+
+# What the first reading of other words let through. Each false answer here was refused before there was any, and each true one shows that the class is read and not the case.
+EXTRA = "Plan: Svc Pro. Storage: 10 GB included. Each extra GB: $0.10 per month."
+WARNED = "We warn you when you have used 8 GB of your storage limit."
+RAISED = "Limit: Requests per call. Svc Free: 50. Svc Pro: 10,000 (up to 10M)."
+DAILY = "Accounts on the Svc Free plan have a daily request limit of 100,000 requests."
+
+
+@pytest.mark.parametrize(("line", "question", "answer", "fine"), [
+    ("Svc Free: storage limit 10 GB.", "How much can I store on Free?", "On Free your storage stops at 10 GB.", True), (RAISED, "How many requests per call on Free?", "On Svc Free you can't go over 50 requests per call.", True), (DAILY, "How many requests on Free?", "Svc Free can't go over 100,000 requests a day.", True),
+    ("A trial lasts 14 days.", "How long is the trial?", "The trial stops at 14 days.", True), ("Uploads stop at 100 MB. Downloads stop at 1 GB.", "How big can an upload be?", "Uploads can't go over 100 MB.", True),
+    # a price, what is included, where it starts, what is usual, and when a warning comes are no upper ends
+    ("Plan: Svc Pro. Price: $9 per month.", "Will Pro get dearer?", "The price won't rise above $9 a month.", False), (EXTRA, "How much can I store on Pro?", "On Pro your storage stops at 10 GB.", False), (EXTRA, "How much can I store on Pro?", "On Pro storage never goes over 10 GB.", False),
+    ("Storage starts at 10 GB.", "How much can I store?", "Your storage tops out at 10 GB.", False), ("On average, a project uses 10 GB.", "How big can a project get?", "A project tops out at 10 GB.", False), (WARNED, "How much can I store?", "Your storage can't go beyond 8 GB.", False),
+    ("Extra storage costs $0.10 per GB beyond 10 GB.", "How much can I store?", "Your storage can't go beyond 10 GB.", False), (RAISED, "How many requests per call on Pro?", "On Svc Pro you can't go over 10,000 requests per call.", False),
+    # nor does an upper end say where it starts, or that it will never be another one
+    ("The rate limit cannot increase beyond 12,500 requests per hour.", "What do I get?", "It starts at 12,500 requests an hour.", False), ("The rate limit cannot increase beyond 12,500 requests per hour.", "What do I get?", "The minimum is 12,500 requests an hour.", False),
+    (DAILY, "Will that change?", "The daily limit on Svc Free will never rise above 100,000 requests.", False),
+])  # fmt: skip
+def test_not_every_figure_is_an_upper_end(line, question, answer, fine):
+    check(answer, line, question, fine)
+
+
+NO_CARD = "If you have no card on file, builds are stopped when you reach your limit."
+STOPPED = "Builds are stopped when you reach your limit."
+FAILS = "If your payment fails: uploads are blocked for the rest of the month."
+NO_UPLOADS = "You can't use uploads for the rest of the month."
+OPEN = "Builds usage is not blocked for the rest of the month."
+TOTAL = "The daily total is not recalculated when a build is cancelled."
+HEADERS = "Open connections: Once the headers arrive for a connection, it no longer counts toward your connection limit."
+
+
+@pytest.mark.parametrize(("line", "question", "answer", "fine"), [
+    # the case in which it is blocked has to be the one of whoever asks
+    (REST, "Our budget is $50 and we are over the quota. What now?", "You can't use builds for the rest of the calendar month.", False), (REST, "Our budget is $0 and we are within the quota. What now?", "You can't use builds for the rest of the calendar month.", False),
+    (FAILS, "My payment fails. Can I use uploads?", NO_UPLOADS, True), (FAILS, "Can I use uploads?", NO_UPLOADS, False), (FAILS, "My payment went through. Can I use uploads?", NO_UPLOADS, False),
+    (OPEN, "Can I use builds?", "You can use builds for the rest of the month.", True), (OPEN, "Can I use builds?", "You can't use builds for the rest of the month.", False), ("Logins are disabled for suspended members.", "Can members log in?", "You can't use logins for members.", False),
+    # a "not" in the question need not say that they have none
+    (NO_CARD, "We have no card on file. What happens at the limit?", STOPPED, True), (NO_CARD, "I haven't added a card on file yet. What happens at the limit?", STOPPED, True), (NO_CARD, "I can't remove my card on file. What happens at the limit?", STOPPED, False),
+    (NO_CARD, "Isn't our card on file enough? What happens at the limit?", STOPPED, False), (NO_CARD, "I pay without delay by the card on file. What happens at the limit?", STOPPED, False), (NO_CARD, "My friend has no card on file, but I do. What happens at the limit?", STOPPED, False),
+    (NO_CARD, "We had no card on file, but now we have a card on file. What happens at the limit?", STOPPED, False),
+    # which sum stays, and when
+    (TOTAL, "I cancelled a build. What of the total?", "The daily total isn't worked out again.", True), (TOTAL, "What of my limit?", "Your limit isn't worked out again.", False), (TOTAL, "I cancelled a build. What of the price?", "The price isn't calculated anew when a build is cancelled.", False),
+    (MONTH, "I deleted files. What about next month?", "The following month isn't worked out again.", False), (MONTH, "I added files. What about this month?", "The storage usage isn't worked out again when you add files.", False), (MONTH, "I deleted files. What about this month?", "Storage usage is never worked out again.", False),
+    # which limit it does not count against, and when
+    (CHECK, POLL, "Your rate limit isn't affected by it.", False), (CHECK, POLL, "Your quota isn't used up by it.", False), (HEADERS, "Does a connection still count once the headers arrive?", "Your connection limit isn't touched by it.", True), (HEADERS, "Does an open connection count?", "Your connection limit isn't touched by it.", False),
+    # free for now, but only for some, in part, or on a condition
+    ("Daily backups are currently free.", "Do you charge for daily backups?", "Not at the moment.", True), ("Daily backups are currently free.", "Do you charge for backups?", "Not at the moment.", False), ("Pro: backups are currently free.", "Do you charge for backups?", "Not at the moment.", False),
+    ("For students, extra seats are currently free.", "Do you charge for extra seats?", "Not at the moment.", False), ("If your project is public, backups are currently free.", "Do you charge for backups?", "Not at the moment.", False), ("The first 5 GB of storage are currently free.", "Do you charge for storage?", "Not at the moment.", False),
+    # taken away from some, or replaced by more of the same
+    ("The hourly plan has been discontinued on March 1, 2026.", "Is there an hourly plan?", "The hourly plan no longer exists.", True), ("The free trial of seats has been withdrawn. Seats cost $5.", "Is there a trial?", "The free trial of seats no longer exists.", True),
+    ("The free trial of seats has been withdrawn. Seats cost $5.", "Can I buy seats?", "Seats no longer exist.", False), ("Data packs have been removed for new customers.", "Can I still buy a data pack?", "Data packs no longer exist.", False),
+    ("Data packs have been replaced with bigger ones.", "Can I still buy a data pack?", "Data packs no longer exist.", False), ("Data packs were removed by mistake and are back.", "Can I still buy a data pack?", "Data packs no longer exist.", False),
+    ("Support for PHP 5 has been removed.", "Can I use PHP?", "Support for PHP no longer exists.", False), ("Data packs have been retired. You can still use the ones you have.", "Can I still buy a data pack?", "Data packs no longer exist.", False),
+    # whoever asks may be the owner
+    ("The upload is counted for the sender.", "I receive files. Is the upload counted for me?", "No. The upload is counted for the sender, not for you.", True), ("The upload is counted for the sender.", "I send a file. Is the upload counted for me?", "No. The upload is counted for the sender, not for you.", False),
+    ("The upload is counted for the sender.", "I receive files. Is the download counted for me?", "No. The download is counted for the sender, not for you.", False), ("The upload is counted for the owner and for you.", "Is the upload counted for me?", "The upload is counted for the owner, not for you.", False),
+    (OWNER, "I own the repository. If somebody pushes files, does it use up my quota?", "No. The storage is counted for the owner of the repository, not for you.", False), (OWNER, "Somebody pushes files to my repository. Does it use up my storage?", "No. The storage is counted for the owner of the repository, not for you.", False),
+    # and their machine may be running
+    (WHILE, "I have not stopped my machine. Does it use anything up?", "Compute time, no: that only runs while the machine is active.", False), (WHILE, "My second machine is idle but the first one is busy. Do I use up compute time?", "Compute time, no: that only runs while the machine is active.", False),
+])  # fmt: skip
+def test_a_denial_holds_in_the_case_that_the_page_names(line, question, answer, fine):
+    check(answer, line, question, fine)
+
+
+ONE_ADDRESS = "Unauthenticated: 60 requests per hour per IP address. | Free: 200 requests per hour."
+SIGNED = "The limit is 300 requests per minute for unauthenticated requests and 3,000 requests per minute for authenticated requests"
+YES_DEAR = "Yes: $2.88 an hour against $0.18."
+
+
+@pytest.mark.parametrize(("line", "question", "answer", "fine"), [
+    # who shares a limit
+    (ONE_ADDRESS, "How many requests can I make without signing in?", "60 requests an hour. Everyone behind the same address shares them.", True), (ONE_ADDRESS, "I'm on Free. How many requests can I make?", "200 requests an hour. Everyone behind the same address shares them.", False),
+    (ONE_ADDRESS, "How many requests can I make without signing in?", "60 requests an hour. Everyone in the same company shares them.", False), (PLANS, "I'm on Pro. How many requests do we have?", "500 requests per hour. Anyone on the same network shares them.", False),
+    # somebody who is signed in, and the figure of some who are
+    (f"{SIGNED}.", "We are signed in. How many requests a minute?", "Up to 3,000 requests a minute.", True), (f"Upload limits: {SIGNED}.", "I'm signed in. How many upload requests a minute?", "3,000 requests a minute.", True),
+    (f"{SIGNED}.", "My colleague is signed in and I am not. How many requests a minute?", "3,000 requests a minute.", False), (f"{SIGNED}.", "I forgot to log in. How many requests a minute?", "3,000 requests a minute.", False), (f"{SIGNED}.", "Do I have to be signed in? How many requests a minute?", "3,000 requests a minute.", False),
+    (f"{SIGNED} of verified publishers.", "I'm signed in. How many requests a minute?", "3,000 requests a minute.", False), (f"{SIGNED} from the EU.", "I'm signed in. How many requests a minute?", "3,000 requests a minute.", False), (f"{SIGNED} on weekends.", "I'm signed in. How many requests a minute?", "3,000 requests a minute.", False),
+    (f"Upload limits: {SIGNED}.", "I'm signed in. How many search requests a minute?", "3,000 requests a minute.", False), ("Unauthenticated users get 60 requests per hour and authenticated enterprise users get 15,000 requests per hour.", "I'm signed in. How many requests an hour?", "15,000 requests an hour.", False),
+    # two sorts of account in one question
+    (FREE, "My personal account has Svc Free. How much storage do I get?", "700 MB of storage.", True), (FREE, "I have a personal account and am a member of an organization on Svc Free. How much storage do I get myself?", "500 MB of storage.", False),
+    (FREE, "I moved my free personal account into an organization. How much storage has the organization?", "700 MB of storage.", False),
+    # "Free limits" are those of the plan
+    ("Free limits: 60 requests per hour.", "I'm on Free. How many requests an hour?", "60 requests an hour.", True), ("Free limits: 60 requests per hour.", "I'm on Pro. How many requests an hour?", "60 requests an hour.", False), ("Limits / Free quota: 500 MB of storage.", "I'm on Team. How much storage do we have?", "500 MB of storage.", False),
+    ("Limits / Free features: You cannot buy more seats.", "I'm on Pro. Can I buy more seats?", "You cannot buy more seats.", False), ("Free and trial accounts: 60 requests per hour.", "I'm on Pro. How many requests an hour?", "60 requests an hour.", False),
+    # a yes to more than the two prices say
+    (PRICES, "Is a 32-core machine twice as expensive as a 2-core one?", "No: $2.88 an hour against $0.18.", True), (PRICES, "Is a 32-core machine only slightly more expensive than a 2-core one?", YES_DEAR, False), (PRICES, "Is a 32-core machine 50% more expensive than a 2-core one?", YES_DEAR, False),
+    (PRICES, "Is a 32-core machine as expensive as a 2-core one?", YES_DEAR, False), (PRICES, "Is a 32-core machine more than 16 times as expensive as a 2-core one?", YES_DEAR, False), (PRICES, "Does a 32-core machine cost more than a 2-core one, also when it is stopped?", YES_DEAR, False),
+])  # fmt: skip
+def test_a_figure_stays_with_the_people_and_the_case_it_was_given_for(line, question, answer, fine):
+    check(answer, line, question, fine)
