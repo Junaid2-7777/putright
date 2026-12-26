@@ -304,8 +304,9 @@ def points(text: str) -> list[str]:
 
 
 def _names_in(text: str, names: Names | None) -> list[str]:
-    """What a text calls by a name that a page can drop: a setting, a command or a file between backticks, and a plan of this service."""
-    code = [x for x in re.findall(r"`([^`\n]{3,60})`", CODE_BLOCK.sub(" ", text)) if re.search(r"[a-z]{2}[\w.]*[ ./-]\w", x, re.I) and not re.search(r"[=<>{}()+*×]|^\W", x)]
+    """What a text calls by a name that a page can drop: a setting, a command between backticks, and a plan of this service.
+    Not a file: many a file is there although no page speaks of it any more."""
+    code = [x for x in re.findall(r"`([^`\n]{3,60})`", CODE_BLOCK.sub(" ", text)) if re.fullmatch(r"[a-z][\w.-]+(?: [\w./:@-]+)+", x)]
     plans = [x for x in (*names.plans, *names.paid) if re.search(rf"(?<![\w-]){re.escape(x)}(?![\w-])", text)] if names else []
     return list(dict.fromkeys([*re.findall(SETTING, text), *code, *plans]))
 
@@ -381,12 +382,17 @@ def defaults_changed(text: str, then: Sequence[str], today: Sequence[str]) -> li
     return out
 
 
+def _row_of(name: str, number: str, pages: Pages) -> list[dict]:
+    return [s.line() for s in pages.statements() if name in s.text and number in _given_defaults([str(s)]).get(name, [])][:1]
+
+
 def rows_that_gave(changed: Sequence[tuple[str, str, str]], pages: Pages) -> list[dict]:
     """The newest older lines that gave these defaults."""
-    out = []
-    for name, was, _ in changed:
-        out += [s.line() for older in reversed(_older(pages)) for s in older.statements() if name in s.text and was in _given_defaults([str(s)]).get(name, [])][:1]
-    return out
+    return [next(row[0] for older in reversed(_older(pages)) if (row := _row_of(name, was, older))) for name, was, _ in changed]
+
+
+def rows_that_give(changed: Sequence[tuple[str, str, str]], pages: Pages) -> list[dict]:
+    return [x for name, _, now in changed for x in _row_of(name, now, pages)]
 
 
 def by_default(changed: Sequence[tuple[str, str, str]]) -> str:
@@ -406,15 +412,27 @@ def without_held_defaults(text: str, today: Sequence[str]) -> str:
     return text
 
 
-def only_for_some(text: str, then: Sequence[str], today: Sequence[str], names: Names | None = None) -> str:
-    """For whom a rule of the old answer holds today, if it once held for everybody: "sync workers", because the page says "For sync workers, use ..." now. Not if the text says so itself."""
+def only_for_some(text: str, then: Sequence[str], today: Sequence[str], names: Names | None = None) -> tuple[str, str]:
+    """For whom a rule of the old answer holds today, if it once held for everybody, and the sentence that says so: "sync workers", because the page says "For sync workers, use ..." now.
+    Nothing if the text says so itself."""
     with _in_the_words_of(names):
         figures, words = numbers(text), _content(text)
         gives = lambda lines: [x for line in lines if all(n in line for n in figures) for x in SENTENCE.split(line) if figures <= numbers(x) and len(words & _content(x)) > 1]  # noqa: E731
         has = [(x, FOR_SOME.search(x)) for x in gives(today)] if figures else []
         if not has or not all(m for _, m in has) or all(_content(m[1]) <= stems(text) for _, m in has):
-            return ""
-        return has[0][1][1] if any(not FOR_SOME.search(x) for x in gives(then)) else ""
+            return "", ""
+        return (has[0][1][1], has[0][0][has[0][1].start() :].strip()) if any(not FOR_SOME.search(x) for x in gives(then)) else ("", "")
+
+
+def left_unsaid(told: str, answer: str, then: Sequence[str], today: Sequence[str], names: Names | None = None) -> str:
+    """What the new answer does not put right by itself, in sentences that need no model: another default, and a rule that holds for some only.
+    A letter that quotes the old words and goes on about something else leaves the customer alone with them."""
+    out = [by_default([x for x in defaults_changed(told, then, today) if x[0] not in answer])]
+    for x in points(told):
+        some, says = only_for_some(x, then, today, names)
+        if some and not stems(some) - stems(x) <= stems(answer):
+            out.append(f'The page says today: "{says.rstrip(".")}."')
+    return " ".join(filter(None, dict.fromkeys(out)))
 
 
 def as_sentence(passage: str) -> str:
@@ -425,7 +443,7 @@ def as_sentence(passage: str) -> str:
 
 def by_name(passage: str, then: Sequence[str], today: Sequence[str], names: Names | None = None) -> bool:
     """Does it hold a name that is gone, another default than the pages give for that setting today, or a rule that holds for some only now?"""
-    return bool(dropped(passage, then, today, names) or other_defaults(passage, today) or only_for_some(passage, then, today, names))
+    return bool(dropped(passage, then, today, names) or other_defaults(passage, today) or only_for_some(passage, then, today, names)[0])
 
 
 def out_of_date(passages: Sequence[str], gone: Sequence[str], today: Sequence[str], question: str = "", names: Names | None = None, older: Sequence[str] = ()) -> list[int]:

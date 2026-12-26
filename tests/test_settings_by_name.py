@@ -125,12 +125,7 @@ def test_the_new_answer_has_to_name_a_setting_that_nothing_reads(monkeypatch, se
 
 
 def test_without_that_name_a_person_gets_the_case(monkeypatch, settings):
-    async def silent(*_, **__):
-        answer = facts.Stated(answer="The default of KILN_MAX_BAKE_TIME is 3600 now.", because=[2], changed="")
-        return facts.Said(answer, lines(settings[1], row("KILN_MAX_BAKE")), facts.Marks(supported=True, answers_it=True), [], 1.0, 1)
-
-    monkeypatch.setattr(facts, "state", silent)
-    row_of = correct(monkeypatch, settings, BAKE, answer="x", cites=(row("KILN_MAX_BAKE"),), body=f"{BAKE}. {OVEN}.", stood=(row("KILN_MAX_BAKE"),))
+    row_of = told_by(monkeypatch, settings, "The default of KILN_MAX_BAKE_TIME is 3600 now.", (row("KILN_MAX_BAKE"),), BAKE, body=f"{BAKE}. {OVEN}.")
     assert row_of["status"] == "needs a person" and "KILN_RUN_TIMEOUT" in row_of["reason"] and "no longer read" in row_of["reason"] and not row_of["message"]
 
 
@@ -170,3 +165,22 @@ def test_a_letter_says_at_least_what_it_is_about(settings):
     assert "I gave you an answer about KILN_MAX_BAKE_TIME." in text, text
     kept = letters.brief("A firing ends after KILN_MAX_BAKE_TIME, 20 minutes, because `kiln.queue.listen()` stops.", page=then_and_now.lines_of(settings[1]))
     assert kept == "A firing ends after KILN_MAX_BAKE_TIME, 20 minutes, because … stops."
+
+
+def told_by(monkeypatch, settings, answer, cites, *parts, body=""):
+    """The letter, if the agent got away with an answer that leaves something out."""
+    async def silent(*_, **__):
+        return facts.Said(facts.Stated(answer=answer, because=[2], changed=""), lines(settings[1], *cites), facts.Marks(supported=True, answers_it=True), [], 1.0, 1)
+
+    monkeypatch.setattr(facts, "state", silent)
+    return correct(monkeypatch, settings, *parts, answer="x", cites=cites, body=body, stood=(row("KILN_MAX_BAKE"),))
+
+
+def test_what_the_answer_leaves_out_is_said_by_code(monkeypatch, settings):
+    """The old words on a default were quoted as out of date, and the new answer went on about another setting."""
+    idle = "KILN_IDLE_TIME counts the seconds until a cold kiln sleeps, and Pro may set more."
+    said = told_by(monkeypatch, settings, idle, (row("KILN_IDLE"),), BAKE)
+    assert f"The page gave 1200 as the default of KILN_MAX_BAKE_TIME. It now gives 3600. {idle}" in said["message"], said["message"]
+    assert "> KILN_MAX_BAKE_TIME: default 3600." in said["message"] and [x["text"] for x in said["proof"]["lines"]][-1].startswith(row("KILN_MAX_BAKE"))
+    said = told_by(monkeypatch, settings, "The default of KILN_MAX_BAKE_TIME is 3600 now.", (row("KILN_MAX_BAKE"),), f"{BAKE}.", f"{FORMULA}.")
+    assert 'The page says today: "For gas kilns, use (2 x CPU cores) + 1." The default of' in said["message"], said["message"]

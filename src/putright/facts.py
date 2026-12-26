@@ -86,6 +86,7 @@ from .then_and_now import (
     dropped,
     ever_before,
     first_that_says,
+    left_unsaid,
     lines_of,
     never_so,
     on_the_day,
@@ -95,6 +96,7 @@ from .then_and_now import (
     out_of_date,
     points,
     rows_that_gave,
+    rows_that_give,
     step_left_out,
     turned_round,
     ways,
@@ -370,7 +372,7 @@ def _named_wrongly(case: Asked, answer: str, given: list[str]) -> list[str]:
                 for name, line in dropped(x, older, today, names) if line and (name not in answer or not any(name in y for y in given))]  # fmt: skip
         out += [f"the old answer gives {said} as the default of {name}, and a page gives {now} today. Say that as well, and list that statement"
                 for name, said, now in other_defaults(x, today) if name not in answer or now not in {y.replace(",", "") for y in re.findall(r"\d[\d,]*(?:\.\d+)?", answer)}]  # fmt: skip
-        if (some := only_for_some(x, older, today, names)) and not _stems(some) - _stems(x) & _stems(answer):
+        if (some := only_for_some(x, older, today, names)[0]) and not _stems(some) - _stems(x) <= _stems(answer):
             out.append(f'the old answer said "{cut_short(x)}", and a page says that only "for {some}" today. Say for whom it holds, and list that statement')
     return list(dict.fromkeys(out))[:MOST_TO_NAME]
 
@@ -830,7 +832,7 @@ def _advice_that_turned(old: str, check: dict, after: Pages, was_wrong: bool = F
     for x in points(old):
         if any(_flat(x) in y or y in _flat(x) for y in known):
             continue
-        found = {name for name, _ in dropped(x, older, today, after.names)} | {name for name, *_ in other_defaults(x, today)} | ({x} if only_for_some(x, older, today, after.names) else set())
+        found = {name for name, _ in dropped(x, older, today, after.names)} | {name for name, *_ in other_defaults(x, today)} | ({x} if only_for_some(x, older, today, after.names)[0] else set())
         new = {name for name in found - seen if not any(_flat(name) in y for y in known)}
         if new or not was_wrong and turned_round(x, today, after.names):
             out, seen = [*out, x], seen | found
@@ -922,6 +924,10 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
         row["proof"]["why"] = "stopped"
         return row
     unnamed = no_longer_named([name for name, line in named if not line and name not in said.result.answer])
+    unsaid = left_unsaid(received or old, said.result.answer, older, today, after.names) if gone and not (said.result.still_true or owed) else ""
+    if unsaid:  # the line that gives the other default belongs into the proof, and is watched from now on
+        rows = rows_that_give([x for x in defaults_changed(received or old, older, today) if x[0] in unsaid], after)
+        said = replace(said, lines=[*said.lines, *(x for x in rows if x not in said.lines)])
     passages = [x for line in (received or (old if part else checked or " ".join(old.split()))).split("\n") for x in SENTENCE.split(line) if x.strip()]
     turned_later = was_wrong and bool(gone) and [defaults_changed(x, older, today) for x in passages]
     turned_later = [x for some in turned_later for x in some] if turned_later and all(turned_later) else []  # an older page gave these numbers, so nobody may call them wrong from the start
@@ -944,8 +950,8 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
     if gone and not (was_wrong or figures_stand):  # nothing is called out of date that every page still bears out
         stale = out_of_date(passages, plain(gone), today, answer["question"], after.names, older) or any(turned_round(x, today, after.names) for x in passages)
         figures_stand = not stale and not clash(without_held_defaults(received or old, today), [*now, said.result.answer], answer["question"], after.names)
-    letter = lambda: corrected(said, rows_that_gave(turned_later, after) or gone, on, published, was_wrong and not turned_later, bool(check.get("before_the_pages")), earlier, "" if received else part, figures_stand, received or old, after, answer["question"], whole, "" if received else checked, unnamed)  # noqa: E731
-    if not (said.result.still_true or was_wrong or owed or unnamed):
+    letter = lambda: corrected(said, rows_that_gave(turned_later, after) or gone, on, published, was_wrong and not turned_later, bool(check.get("before_the_pages")), earlier, "" if received else part, figures_stand, received or old, after, answer["question"], whole, "" if received else checked, unnamed, unsaid)  # noqa: E731
+    if not (said.result.still_true or was_wrong or owed or unnamed or unsaid):
         same = STILL_RIGHT if received and stands(received, now, said.result.answer, answer["question"], after.names) else ""  # corrected twice, and back where it was
         if not same and gone and not note and figures_stand:
             adds = only_more(passages, said.result.answer, now, plain(gone), [*told_then, *plain(gone)], today, answer["question"], after.names)
@@ -955,7 +961,7 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
         if same := same or await nothing_changes(answer["question"], received or old, said.result.answer, said.lines, after):
             row["proof"]["same_for_them"] = same
             row["proof"]["letter"] = letter()  # nobody gets it, unless the person at the desk wants to tell them all the same
-            return row | {"status": "repaired", "code": quoted(said.lines), "message": told(said.result.answer.strip(), said.lines, published, checked=CONFIRMED, pages=after, question=answer["question"], unnamed=unnamed)}
+            return row | {"status": "repaired", "code": quoted(said.lines), "message": told(said.result.answer.strip(), said.lines, published, checked=CONFIRMED, pages=after, question=answer["question"], unnamed=unnamed, unsaid=unsaid)}
     if said.result.still_true:
         message = told(old, said.lines, published, checked=CONFIRMED, pages=after, question=answer["question"])
     else:
