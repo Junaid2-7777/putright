@@ -163,6 +163,13 @@ def test_a_letter_does_not_deny_the_new_default(monkeypatch, settings):
     assert said["status"] == "repaired" and "no other figure" not in said["message"]
 
 
+def test_a_name_that_is_missing_does_not_make_the_answer_out_of_date(monkeypatch, settings):
+    """That no page names it any more does not prove that it is gone."""
+    kept = "KILN_POOL_SIZE is the number of connections to the store of glazes."
+    said = told_by(monkeypatch, settings, kept, (row("KILN_POOL"),), "Keep `KILN_HOT_PLATES` at 2.")
+    assert "The page no longer says that" in said["message"] and f"{kept} The pages no longer name KILN_HOT_PLATES." in said["message"], said["message"]
+
+
 @pytest.mark.parametrize(("line", "shown"), [
     ("Variable: KILN_WORKER_AMOUNT. Default: 1. Description: The number of workers. More need more wood.", "KILN_WORKER_AMOUNT: default 1. The number of workers. More need more wood."),
     ("Setting: Retries. Free: 3. Pro: 10.", "Retries: Free 3, Pro 10."),
