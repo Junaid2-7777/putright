@@ -238,7 +238,7 @@ class Asked:
         return "\n".join(filter(None, [shown(self.pages, new) or nothing, f"You have these already: {', '.join(map(str, had))}." if had else ""]))
 
     def look_again(self) -> str:
-        """For a draft that comes back. Most runs have used all their lookups by then, and the line that puts it right is often one the agent has not read."""
+        """For a draft that comes back. Some runs have used all their lookups by then, and could not go and find the line that puts it right."""
         self.lookups = min(self.lookups, LOOKUPS - BACK)
         return f" You may look things up again, up to {BACK} times."
 

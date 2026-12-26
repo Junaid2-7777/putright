@@ -433,7 +433,7 @@ WRONG = ("stated", FREE | {"answer": "The Free plan allows 50 pulls per hour."})
 
 def looks(monkeypatch, pages, *turns, marks=YES, **more):
     """The page agent makes these calls, a list for each turn. Returns what came of it, how many searches were made, and what the agent was told after each of its turns."""
-    told, first = [], [[LOOK] * 5, [LOOK] * 5]  # all ten are used before the first draft, as in most runs
+    told, first = [], [[LOOK] * 5, [LOOK] * 5]  # all ten are used before the first draft
 
     def respond(messages, info):
         told.append(" ".join(str(getattr(p, "content", "")) for p in messages[-1].parts))
