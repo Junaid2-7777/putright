@@ -279,13 +279,14 @@ def _texts(answer: dict, repairs: list[dict], sent: set[int], releases: dict[str
 
 
 def _pair(repair: dict, run: Run, pages: Pages) -> list[dict]:
-    """The two lines that disagree about what this person asked. Code finds them again from the last draft of the agent, because the reason names them in one long sentence."""
-    every = pages.statements()
+    """The two lines that disagree about what this person asked. Code finds them again from the last draft of the agent, because the reason names them in one long sentence.
+    Of the lines that the draft names, the one with most of its figures is shown: a sentence that only says how the limit is counted does not show what the pages disagree about."""
+    every, words = pages.statements(), lambda text: set(re.findall(r"\w+", text))
     for draft in reversed(run.drafts()):
         if not draft.get("answer") or not (named := [i for i in draft.get("because") or [] if 0 <= i < len(every)]):
             continue
         if others := rival(draft["answer"], [str(every[i]) for i in named], [str(s) for s in every], repair["question"], pages.names, [s.page for s in every]):
-            mine = max(named, key=lambda i: len(set(re.findall(r"\w+", every[i].text)) & set(re.findall(r"\w+", every[others[0]].text))))
+            mine = max(named, key=lambda i: (len(numbers(every[i].text) & numbers(draft["answer"])), len(words(every[i].text) & words(every[others[0]].text))))
             return [s.line() for s in (every[mine], every[others[0]])]
     return []
 

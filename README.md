@@ -93,7 +93,7 @@ A run of 25 December 2026, on a made-up question about real Cloudflare pages: "C
 
 ## Future AGI
 
-![⟦dashboard alt⟧](docs/dashboard.jpg)
+![One run of 24 December 2026 in Future AGI's dashboard. On the left its steps, with the lines looked up and the agent's searches. On the right two scores of 100%: the numbers stand on the page, and the answer is grounded, with the reason.](docs/dashboard.jpg)
 
 - **It has stopped what our own checks let through.** A draft let some free accounts use a storage type that Cloudflare gives only to paid ones. Plain code and our second model had passed it. `groundedness` refused it, and the next draft left it out ([the run, step by step](evidence/trace-future-agi-objected.json)). In the first runs over 129 real answers it refused 14 drafts that both had passed, [4 of them rightly](docs/benchmarks.md#14-real-answers-of-support-bots).
 - **A check that counts.** If it says no, the agent gets the reason and one more try. If it has had that try already, a person decides. On [two blind sets](docs/benchmarks.md#1-false-answers-about-pages) it stopped 93 of 96 false answers and passed 64 of 64 true ones. Our second model stopped 95 and passed 59 to 61.

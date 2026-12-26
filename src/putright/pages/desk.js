@@ -778,8 +778,15 @@ function stuck({r, a}) {
   if (two.length) box.append(quoted(two))
   return box
 }
-/* The two lines that do not agree, as the step of plain code names them */
-const disagree = r => r.steps.filter(s => s.step === 'by rule' && !s.ok).flatMap(s => [...s.about.matchAll(/the page "([^"]+)" says "([^"]+)"/g)].map(([, page, text]) => ({page, text}))).slice(0, 2)
+/* The two lines that do not agree, as the step of plain code names them. If the first holds no figure that the second lacks, nobody sees what they disagree about. Then the line that the agent was sent back to stands between them, if it has one */
+function disagree(r) {
+  const said = r.steps.filter(s => s.step === 'by rule' && !s.ok).map(s => s.about), figures = text => text.match(/\d+(?:[.,]\d+)*/g) || []
+  const two = said.flatMap(text => [...text.matchAll(/the page "([^"]+)" says "([^"]+)"/g)].map(([, page, text]) => ({page, text}))).slice(0, 2)
+  const another = text => figures(text).some(n => !figures(two[1].text).includes(n))
+  if (two.length < 2 || another(two[0].text)) return two
+  const line = said.map(text => /^the page gives another figure for the same thing[^"]*"(.+)"$/.exec(text)?.[1]).find(text => text && another(text))
+  return line ? [two[0], {page: 'Also on these pages', text: line}, two[1]] : two
+}
 function stopped({a}) {
   const last = a.repairs.findLast(x => x.reason)?.reason, box = el('section', 'why'), ask = data.asks_first
   if (ask) box.append(el('h3', '', 'The agent asks you before it goes on'), el('p', '', `It has worked on ${count(ask.done, 'different answer')} for this version, and this one is not done yet. Nobody was messaged.`))

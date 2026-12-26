@@ -1,6 +1,7 @@
 """story.json tells what is in the ledger and the traces of a recording, and nothing else. It is held against a small recording: see small_run.py."""
 import json
 import re
+from types import SimpleNamespace
 
 import pytest
 from small_run import CODE, LAPTOP, PULLS, made
@@ -81,6 +82,15 @@ def test_two_pages_that_disagree_are_shown_with_both_lines(told):
     for found in day["disputed"]:
         assert sorted(re.search(r"\b[12]00\b", x["text"])[0] for x in found["lines"]) == ["100", "200"] and len({x["page"] for x in found["lines"]}) == 2
     assert not told["days"][0]["disputed"], "what a judge held against an answer is no dispute between two pages"
+
+
+def test_of_the_lines_a_draft_names_the_one_with_the_figure_is_shown():
+    pages = LIBRARIES["demo"].lab("2025.3.27")
+    every = pages.statements()
+    counted, figure = (next(i for i, s in enumerate(every) if s.text.startswith(start) and s.page == "Docker Hub pull usage and limits") for start in ("The pull rate limit is calculated on a 6-hour basis", "User type: Personal (authenticated)"))
+    run = SimpleNamespace(drafts=lambda: [{"answer": "Signed in with a free Docker Personal account, you can pull 200 images per 6 hours.", "because": [counted, figure]}])
+    first, second = story._pair({"question": "I use a free account and log in on my laptop. How often can I pull?"}, run, pages)
+    assert "200" in first["text"] and "100 pulls per 6 hours" in second["text"] and first["page"] != second["page"]
 
 
 def test_the_last_check_asks_no_model_and_says_so(told):

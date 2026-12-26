@@ -177,6 +177,19 @@ def test_an_answer_that_needs_a_person_can_be_written_or_left(card):
     assert seen["under"] == "1 needs a person." and "Needs a person" in seen["queue"]
 
 
+def test_a_dispute_shows_the_figure_that_the_pages_disagree_about(card):
+    """In the recording the first line only said that the limit counts by six hours, and the 200 stood in none of the two."""
+    card.store.write("update repairs set status='needs a person', code='', message='', action='needs a person', reason='Two lines do not agree.'")
+    proof(card, why="disputed")
+    first, second = "The limit is calculated on a 6-hour basis.", "100 pulls per 6 hours for authenticated users"
+    pair, sent_back = f'the page "Pulls" says "{{}}", and the page "Plans" says "{second}"', "the page gives another figure for the same thing, so the agent has to look again: "
+    for line_one, looked, shown in ((first, "Personal. Per 6 hours: 200.", True), (first, "Personal. Per 6 hours: 100.", False), ("200 pulls per 6 hours", "Personal. Per 6 hours: 300.", False)):
+        steps = [{"step": "by rule", "about": about, "ok": False} for about in (pair.format(line_one), f'{sent_back}"{looked}"')]
+        card.store.write("update repairs set steps=?", json.dumps(steps))
+        quotes = on_the_desk(card, then=do(f"await pick('{key(card)}'); return every('blockquote').filter(q => q.parentNode.className === 'pair').map(q => q.querySelector('p').textContent)"))["value"]
+        assert quotes == [f"“{x}”" for x in ((line_one, looked, second) if shown else (line_one, second))]
+
+
 def test_an_answer_that_is_taken_back_is_struck_as_a_whole(card):
     text = "On 6 January 2026 I told you something. I can no longer stand behind that, and I am sorry. Please do not rely on it."
     card.store.write("update repairs set status='taken back', code='', message=?, reason='No page says it.'", text)
