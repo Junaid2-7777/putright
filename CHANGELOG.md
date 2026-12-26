@@ -44,6 +44,7 @@ The newest version stands first. Results are in [docs/benchmarks.md](docs/benchm
 - `uv run putright serve` starts with Docker's pages if no library is named, and `--short` shows the whole loop with three old answers.
 - At the start it asks both models one tiny question, and says why one of them does not answer: a wrong key, no credit, an unknown model or no connection. The desk names the same reason.
 - Models of OpenAI are asked in the form they need. These requests are tested, but nobody has made a live run with them yet.
+- After an outage it tries again by itself, up to three times for each version. If one change leaves the agent more than 200 different answers to correct, it asks before it goes on (`PUTRIGHT_MOST_REPAIRS`).
 - Every trace says which version, which rules and which commit made it.
 
 **Measuring**

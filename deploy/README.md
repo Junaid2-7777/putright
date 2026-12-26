@@ -32,6 +32,7 @@ docker run -p 8080:8080 -v putright:/keep -e ADAPTION_API_KEY=... -e PUTRIGHT_DE
 - `PUTRIGHT_SERVICE` names a folder of `data/pages`, or one of your own under `/keep`. The default is `docker-hub`.
 - Past answers are loaded at each start if the folder of the service holds `past-answers.csv` or `past-answers.json`. Without either, the desk begins empty. Those that come with `docker-hub` are made up.
 - `PUTRIGHT_KEEP_DAYS` deletes closed answers after that many days. Without it they are kept for ever. [`.env.example`](../.env.example) says what it reaches.
+- `PUTRIGHT_MOST_REPAIRS` is the number of different answers that the agent corrects for one change before it asks a person whether to go on. Empty means 200.
 - **The first look at Docker's live pages waits for a person once,** because its page about plans is much shorter today than in the stored copy of April 2025. The desk says so, and "Use what is there now" accepts the page.
 - `PUTRIGHT_COMMIT` names the version in every trace. The image holds no Git history, so without it that field stays empty.
 - `--open-desk` lets anyone look at the desk. Only the key can decide. Use it for made-up answers and public data only.

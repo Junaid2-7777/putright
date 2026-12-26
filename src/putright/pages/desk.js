@@ -8,6 +8,7 @@ const QUESTION = 'q-'  // a card is an answer, or a question that nobody answere
 
 /* Words */
 const num = n => n.toLocaleString('en')
+const clock = at => new Date(at).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'})  // where the reader is
 const be = (n, one, many) => n === 1 ? one : many
 const total = rows => rows.reduce((n, r) => n + (r.answers || 1), 0)  // one card may stand for the same answer to many people
 const people = rows => new Set(rows.map(r => r.who)).size + rows.reduce((n, r) => n + Math.max(0, (r.letters || 1) - 1), 0)  // one person may have several answers
@@ -92,26 +93,31 @@ function drawTop() {
 }
 /* Each notice says what is the matter and what to do about it */
 function drawNotices(busy) {
+  const ask = data.asks_first, waits = total(data.pending)
+  const itself = (some, all) => data.next_try && some && !busy ? ` The program tries ${some < all ? `${num(some)} of them ` : ''}again by itself at ${clock(data.next_try)}.` : ''  // some: how many of all it takes up. The others wait for a person
   const key = data.no_key ? 'no key for an AI model is set. Copy .env.example to .env, put the key there and start again.' : `${data.why_unread}.`
   const list = [
     data.looking_only && ['You can look at everything here. Deciding, sending back and loading a new version need the key of the operator.'],
     data.forgets && ['This browser keeps no data for this site, so your decisions last only until you leave this page.'],
     data.why_empty && !busy && [data.why_empty],
     !data.why_empty && !busy && !data.cells.length && ['Past answers come from your bot, from a file, or from visitors who ask on this site.', '', 'How to give them to Putright', '/connect'],
-    data.unread && !busy && [`${count(data.unread, 'past answer')} could not be read, because ${key}`, 'Read them now'],
-    data.can_carry_on && !data.unread && [data.pending.length ? `${count(total(data.pending), 'answer')} ${be(total(data.pending), 'has', 'have')} no correction yet, because the work stopped.` : 'Some work stopped before it was done.', 'Carry on'],
+    data.unread && !busy && [`${count(data.unread, 'past answer')} could not be read, because ${key}${itself(data.unread_by_itself, data.unread)}`, 'Read them now'],
+    ask && !busy && [`${count(ask.done + ask.left, 'different answer')} need the agent on this version. ${num(ask.done)} ${be(ask.done, 'is', 'are')} done, and the agent does not go on without you.`, onward(ask), '', '', true],
+    data.can_carry_on && !data.unread && [ask ? 'Some other work stopped before it was done.' + itself(1, 1) : waits ? `${count(waits, 'answer')} ${be(waits, 'has', 'have')} no correction yet, because the work stopped.${itself(total(data.pending.filter(p => p.by_itself)), waits)}` : 'Some work stopped before it was done.' + itself(1, 1), 'Carry on'],
     data.no_key && !data.unread && !data.why_empty && !data.looking_only && ['No key for an AI model is set, so the agent cannot work here. You can still decide and write.'],
   ].filter(Boolean)
-  only($('notices'), list, () => list.map(([text, act, words, to]) => {
+  only($('notices'), list, () => list.map(([text, act, words, to, more]) => {
     const p = el('p', 'notice', text + ' ')
     if (to) { const a = el('a', '', words); a.href = to; p.append(a) }
-    if (act && !data.looking_only) p.append(button(act, 'link', event => carryOn(event.target)))
+    if (act && !data.looking_only) p.append(button(act, 'link', event => carryOn(event.target, more)))
     return p
   }))
 }
-async function carryOn(pressed) {
+/* The agent has worked on as many different answers as it may alone. Pressing this is the yes to the next ones, and no other button is. */
+const onward = ask => ask.next < ask.left ? `Carry on with the next ${num(ask.next)}` : ask.left === 1 ? 'Carry on with the last one' : `Carry on with the other ${num(ask.left)}`
+async function carryOn(pressed, more) {
   pressed.disabled = true; $('problem').textContent = ''
-  try { await send('/api/carry-on'); shown = ''; await refresh() } catch (e) { $('problem').textContent = e.message }
+  try { await send('/api/carry-on', more ? {more} : undefined); shown = ''; await refresh() } catch (e) { $('problem').textContent = e.message }
   pressed.disabled = false
 }
 
@@ -428,7 +434,7 @@ const leave = () => { document.body.classList.remove('reading'); $('queue').scro
 const toTop = () => { if (small() || $('panel').getBoundingClientRect().top < 0) $(!small() ? 'split' : $('said').textContent ? 'said' : 'panel').scrollIntoView() }  // on a phone the line about the last decision would be out of sight
 const reason = e => e.message.replace(' Please check what you typed and try again.', '')  // nobody typed anything here
 /* What a card looks like depends on this. If it is another one, somebody has decided something. */
-const stamp = id => JSON.stringify(id.startsWith(QUESTION) ? [id, piles.questions.rows.some(x => x.id === id)] : [id, byAnswer.get(id), (data.work.steps[id] || []).length, going(id) && !byAnswer.has(id), data.pending.some(x => x.id === id), data.to_read.some(x => x.answer === id), data.questions.some(q => q.answer === id), data.owed.find(o => o.answer === id)])
+const stamp = id => JSON.stringify(id.startsWith(QUESTION) ? [id, piles.questions.rows.some(x => x.id === id)] : [id, byAnswer.get(id), (data.work.steps[id] || []).length, going(id) && !byAnswer.has(id), data.pending.some(x => x.id === id) && [data.asks_first], data.to_read.some(x => x.answer === id), data.questions.some(q => q.answer === id), data.owed.find(o => o.answer === id)])
 async function show() {
   const id = chosen, steps = data.work.steps[id] || [], ask = id.startsWith(QUESTION)
   if (playing) return
@@ -546,7 +552,7 @@ function top({a, r, fixed, again, waits, check, pending, active, letters, sent, 
   if (!r && !active && a.check_data?.by_hand === data.release && a.check_data.before_by_hand && !data.looking_only) { const problem = alarm(), row = el('div', 'actions acts'); row.append(undo(`/api/by-hand/${a.id}/undo`, a.id, problem)); box.append(row, problem) }
   return box
 }
-const when = at => { const d = new Date(at); return `on ${day(at.slice(0, 10))} at ${d.toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'})}` }
+const when = at => `on ${day(at.slice(0, 10))} at ${clock(at)}`
 /* A colleague decided while somebody was typing here. What they typed is still theirs. */
 function unused(card) {
   const left = draftsOf(card).map(k => drafts[k]); if (!left.length) return []
@@ -770,8 +776,9 @@ function stuck({r, a}) {
 /* The two lines that do not agree, as the step of plain code names them */
 const disagree = r => r.steps.filter(s => s.step === 'by rule' && !s.ok).flatMap(s => [...s.about.matchAll(/the page "([^"]+)" says "([^"]+)"/g)].map(([, page, text]) => ({page, text}))).slice(0, 2)
 function stopped({a}) {
-  const last = a.repairs.findLast(x => x.reason)?.reason, box = el('section', 'why')
-  box.append(el('h3', '', 'The work on this answer stopped'), el('p', '', last ? plain(last) : 'It stopped before a correction was done. Nobody was messaged.'))
+  const last = a.repairs.findLast(x => x.reason)?.reason, box = el('section', 'why'), ask = data.asks_first
+  if (ask) box.append(el('h3', '', 'The agent asks you before it goes on'), el('p', '', `It has worked on ${count(ask.done, 'different answer')} for this version, and this one is not done yet. Nobody was messaged.`))
+  else box.append(el('h3', '', 'The work on this answer stopped'), el('p', '', last ? plain(last) : 'It stopped before a correction was done. Nobody was messaged.'))
   return box
 }
 
@@ -818,7 +825,7 @@ function settle(c) {
   const wrote = objects && button('Read what the customer wrote', 'link', () => pick(QUESTION + objects.id))
   if (owes && !pending) put(mine(c, boxes, 'first'), markDone(c, boxes), ...(wrote ? [wrote] : []))
   else if (objects && !waits && !pending && !byHand) put(mine(c, boxes, 'first'), wrote)
-  else if (pending && !waits) put(...(data.can_carry_on ? [button('Carry on', '', e => carryOn(e.target))] : []), mine(c, boxes))
+  else if (pending && !waits) put(...(data.asks_first ? [button(onward(data.asks_first), '', e => carryOn(e.target, true))] : data.can_carry_on ? [button('Carry on', '', e => carryOn(e.target))] : []), mine(c, boxes))
   else if (byHand && !waits) put(...judged(c, boxes))
   else if (ready(r)) {
     if (!r.blocked) put(approve(c, boxes))
@@ -1209,6 +1216,7 @@ function sentence(e) {
   if (e.kind === 'checked' && (m = e.text.match(/^(.+?): ([\d].*)$/))) return `${dates(m[1])}. ${full(counted(m[2]))}`
   if (e.kind === 'release' && (m = e.text.match(/^Release (\S+) arrived/))) return data.pages ? `The pages of ${dated(m[1])} were loaded.` : e.text
   if (e.kind === 'overtaken' && (m = e.text.match(/^(\d+) .* when (\S+) came/))) return `${count(+m[1], 'correction')} still waited for a decision, and ${on(m[2])} did not agree with ${be(+m[1], 'it', 'them')}. ${be(+m[1], 'Its answer was', 'Their answers were')} tested once more.`
+  if (e.kind === 'tries') return e.text.replace(/\b(\d\d):(\d\d) UTC/, (_, h, min) => clock(new Date(e.at).setUTCHours(h, min)))
   if (e.kind === 'tracing') return /nowhere/.test(e.text) ? 'No trace is sent or kept.' : e.text
   return dates(e.text.replace(/\brepair(s?)\b/g, 'correction$1').replace(/\bThe operator\b/g, 'A person at the desk'))
 }

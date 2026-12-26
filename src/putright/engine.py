@@ -9,6 +9,7 @@ import re
 import secrets
 import time
 from collections.abc import Awaitable, Callable
+from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from datetime import date
 
@@ -47,6 +48,7 @@ ALREADY = "already broken"
 CALLS_FIT, SOME_READ, NOT_READ = "imports exist and calls fit", "imports exist, some calls not checked", "imports exist, calls not checked"
 READY = ("repaired", "taken back")  # these wait for a person's decision. Taken back: it broke, no repair passed the test, and the message says just that
 STILL = "still broken"  # an earlier release broke it, and it has no repair yet
+BEGINS: ContextVar[Callable[[], None]] = ContextVar("begins", default=lambda: None)  # called just before the agent is asked for a repair, so never for one by lookup. If it raises an error, nothing is asked or written down
 
 
 # The longest that the models may take to read or to repair one answer, in seconds, with the waits for the provider's limit. From pages either takes about a minute.
@@ -345,9 +347,10 @@ def hand_over(store: Store, rows: list[dict], releases: dict[str, str], roots: t
     return counts
 
 
-async def first_reading(store: Store, lab: Callable[[str], Pages], releases: dict[str, str], current: str, watch: Callable[[dict, str], None] | None = None) -> tuple[dict[str, int], list[str]]:
+async def first_reading(store: Store, lab: Callable[[str], Pages], releases: dict[str, str], current: str, watch: Callable[[dict, str], None] | None = None) -> tuple[dict[str, int], dict[str, bool]]:
     """Find the lines each past answer stands on, in the pages of the day it was given, and see whether today's pages still hold them. The same answer to many people is read once.
-    An answer that contradicted its own page counts as wrong only if today's page contradicts it too, and one that its own page did not settle is held against today's. Returns what it found, and the answers it could not read."""
+    An answer that contradicted its own page counts as wrong only if today's page contradicts it too, and one that its own page did not settle is held against today's.
+    Returns what it found, and the answers it could not read: True if the model gave no reply, False if something else went wrong."""
     counts: dict[str, int] = {}
     turns, declined, gone_silent = asyncio.Semaphore(8), _declined(store), []
 
@@ -388,7 +391,7 @@ async def first_reading(store: Store, lab: Callable[[str], Pages], releases: dic
     for problem in {f"{type(e).__name__}: {str(e)[:200]}" for e in ended if isinstance(e, Exception) and not isinstance(e, NoReply)}:
         store.event("error", f"A past answer could not be read. {problem}")
     left = {a["id"] for a in store.rows("select id from answers where status='unchecked'")}
-    return counts, [a["id"] for same, e in zip(groups, ended, strict=True) if e is not None for a in same if a["id"] in left]
+    return counts, {a["id"]: isinstance(e, NoReply) for same, e in zip(groups, ended, strict=True) if e is not None for a in same if a["id"] in left}
 
 
 def _too_soon(answer: dict, pages: Pages) -> str:
@@ -478,6 +481,7 @@ async def _mend(store: Store, answer: dict, detail: dict, release: Release, know
         lines = detail.get("lines") or []
         detail = detail | {"lines": lines if check.get("standing") == WRONG else release.after.missing(lines)}  # an answer that no line settles comes with all of its lines, and most may still be there
         given = closest(store, answer["question"], answer["id"], note)
+        BEGINS.get()()
         work = correct(answer | {"body": plain(answer["body"])}, check, detail["lines"], release.after, on, published, watch, note, _last_told(store, answer, release), release.before, **({"lessons": for_the_agent(given)} if given else {}))
         row = await in_time(work, FROM_PAGES) or {"method": "agent", "status": "needs a person", "code": "", "message": "", "steps": []} | silent(FROM_PAGES)
         if given and row["proof"].get("tokens") != 0:  # else no agent wrote it, because the page only says the same in other words
@@ -582,6 +586,7 @@ async def _mend_code(store: Store, answer: dict, detail: dict, release: Release,
             row["steps"] = [{"step": "look up", "about": f"moving the imports was not enough: {str(why)[-250:]}", "ok": False}]
 
     if row["status"] != "repaired" and use_agent:
+        BEGINS.get()()
         case = Case(answer["question"], answer["body"], gone, release.before, after, watch=watch, released=release.published, fails=fails, about=about, proven_before=proven_repairs(store, version, gone, answer["id"]))
         if note:
             last = store.one("select code from repairs where answer=? and after_release=?", answer["id"], version)

@@ -7,7 +7,7 @@ import os
 import httpx
 
 from .shared import Shared
-from .work import new_ones
+from .work import held_up, new_ones
 
 EVERY = 30  # seconds between two looks at the desk
 
@@ -20,9 +20,12 @@ def address() -> str:
 
 
 def waiting(here: Shared) -> dict[str, int]:
-    """decisions: cards on the desk that a person can decide on, and answers whose repair stopped, until somebody lets it go on. questions: customers who wait for a person. unreadable_pages: the last look at the live pages could not read them."""
+    """decisions: cards on the desk that a person can decide on, and answers whose repair stopped, until somebody lets it go on. questions: customers who wait for a person. unreadable_pages: the last look at the live pages could not read them.
+    Repairs that an outage stopped are not counted while the program is still going to try again by itself. A customer who waits is: they read that a person has their question."""
     cards, _ = here.one_of_each(here.repairs_shown())
-    return {"decisions": sum(r["approval"] == "waiting" and not r["blocked"] for r in cards) + len(here.read_together()) + len(here.broken_together()), "questions": len(here.open_questions(guest=True)), "unreadable_pages": here.unreadable_pages}
+    itself = held_up(here) if here.next_try else set()
+    stopped = [same for same in here.broken_together() if any(a["id"] not in itself for a in same)]
+    return {"decisions": sum(r["approval"] == "waiting" and not r["blocked"] for r in cards) + len(here.read_together()) + len(stopped), "questions": len(here.open_questions(guest=True)), "unreadable_pages": here.unreadable_pages}
 
 
 async def tell(here: Shared, to: str, told: dict[str, int]) -> dict[str, int]:

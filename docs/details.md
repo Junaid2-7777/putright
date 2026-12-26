@@ -111,7 +111,8 @@ Code from models and from the internet runs only in a container with no network,
 - **Two pages disagree, a check still objects, or the second model gave no reply.** A person decides. Nobody is told anything until then.
 - **A new question cannot be answered.** The visitor reads why, in a fixed sentence. The question goes to the desk with what was read, and the reply reaches the visitor on the same page. A question about something else goes to nobody.
 - **A figure on the page is suddenly five times as large or as small.** A new question about it waits until a person says that the page is right.
-- **The model or the lab is down.** The answers wait, the log says so once, and "Carry on" or a restart takes them up.
+- **The model or the lab is down.** The answers wait, and the log says when the program tries again by itself: after 5, 15 and 60 minutes, at most three times for each version of the pages or the library. After that it waits for "Carry on" or a restart. It takes up only what the outage stopped, never what waits for a person. Without a model key it tries nothing.
+- **One change breaks very many answers.** The agent works on the first 200 different answers of a version, visitors who are here now first. Then the desk asks whether to carry on with the next 200, and only that button lets it go on, not a restart. The same answer to many people counts once. A repair by lookup, a report from a visitor and a correction that you send back are not counted. `PUTRIGHT_MOST_REPAIRS` sets another number.
 
 A customer can object to a correction. The objection lands on the desk beside the letter.
 

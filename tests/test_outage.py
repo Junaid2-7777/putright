@@ -50,7 +50,7 @@ def test_answers_that_broke_while_the_model_was_down_wait_for_carry_on(desk, mod
         seen = load(client, "2026.6.1")
         assert [p["answers"] for p in seen["pending"]] == [2] and not seen["repairs"], "it is not a finished card that needs a person"
         said = next(e["text"] for e in seen["events"] if e["kind"] == "error")
-        assert said.startswith("2 answers have no repair yet.") and why in said and "Carry on" in said
+        assert said.startswith("2 answers have no repair yet.") and why in said and "Carry on" not in said, "the program tries again by itself first, see test_recover.py"
         model.down = None
         client.post("/api/carry-on").raise_for_status()
         seen = idle(client)

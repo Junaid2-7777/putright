@@ -10,7 +10,7 @@ import pytest
 
 os.environ["ADAPTION_API_KEY"] = "no-key-in-tests"
 os.environ["FI_API_KEY"] = os.environ["FI_SECRET_KEY"] = ""  # and no trace or evaluation of a test goes to Future AGI
-os.environ["PUTRIGHT_CLOUD_CHECK"] = os.environ["PUTRIGHT_COMMIT"] = os.environ["PUTRIGHT_KEEP_DAYS"] = os.environ["PUTRIGHT_CONTACT"] = ""  # what an operator chose for their own computer
+os.environ["PUTRIGHT_CLOUD_CHECK"] = os.environ["PUTRIGHT_COMMIT"] = os.environ["PUTRIGHT_KEEP_DAYS"] = os.environ["PUTRIGHT_CONTACT"] = os.environ["PUTRIGHT_MOST_REPAIRS"] = ""  # what an operator chose for their own computer
 
 
 def nobody_at_home() -> str:
