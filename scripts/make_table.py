@@ -153,6 +153,7 @@ def two_real_bots() -> dict[str, str]:
         "dify_letters_right_against_our_label": of(len(against), len(theirs)), "dify_not_on_the_page": how_many(dify, today="not on the page"),
         "dify_new_answers_without_future_agi": of(sum(a.get("without_future_agi", False) for a in dify), sum(a["end"] == "corrected" for a in dify)),
         "railway_new_answers_without_future_agi": of(sum(a.get("without_future_agi", False) for a in railway), sum(a["end"] == "corrected" for a in railway)),
+        "railway_new_answers": str(sum(a["end"] == "corrected" for a in railway)),
     }  # fmt: skip
 
 
@@ -236,6 +237,7 @@ OF_TWO_BOTS = {
     "dify_not_on_the_page": ("dify: today not on the page, of all", (r"Another # of Dify's answers",)),
     "dify_new_answers_without_future_agi": ("dify: counts.all.left_without_future_agi, of ends.corrected", (r"At Dify # new answers",)),
     "railway_new_answers_without_future_agi": ("railway: counts.all.left_without_future_agi, of ends.corrected", ()),
+    "railway_new_answers": ("railway: counts.all.ends.corrected", (r"At Railway each of the # new answers",)),
 }
 FIRST, FRESH, REVIEWER = "fact-attacks", "fact-attacks-fresh", "fact-attacks-reviewer"
 ATTACKS, BLIND = "uv run python scripts/measure_attacks.py", "uv run python scripts/measure_attacks.py blind-pages blind-injections blind-code"
@@ -328,10 +330,12 @@ ROWS = [
     *(Row(f"people_told_{n.lower().replace(' ', '_')}", REPLAYS[n][0], "the same, each person once", lambda _, n=n: f"{told(n)[1]}", (rf"{re.escape(n)} \| \d+ \| \d+ answers, # people",)) for n in REPLAYS),
     # Real answers of support bots. The first run on each
     Row("real_bot_corrected_to_the_new_value", "real-bot-railway-2026-12-26, real-bot-dify-2026-12-26", "counts.all.of_them_with_the_new_value, of outdated.answers",
-        lambda _: of(sum(real_bots("of_them_with_the_new_value")), sum(n["answers"] for n in real_bots("outdated"))), (r"# \| outdated answers of two real support bots",)),
-    Row("real_bot_railway_free_credit_corrected", "real-bot-railway-2026-12-26", "answers, those of the case 'free credit' in data/real-bot/railway/expected.json", lambda _: str(over_the_real_bot()["corrected"]), (r"[Aa]ll # got the \$5",)),
-    Row("real_bot_railway_free_credit_letters", "real-bot-railway-2026-12-26", "the same, told", lambda _: str(over_the_real_bot()["letters"]), (r"# would lead to a letter, and \d+ are corrected",)),
-    Row("real_bot_railway_free_credit_quietly", "real-bot-railway-2026-12-26", "the same, not told", lambda _: str(over_the_real_bot()["answers"] - over_the_real_bot()["letters"]), (r"would lead to a letter, and # are corrected",)),
+        lambda _: of(sum(real_bots("of_them_with_the_new_value")), sum(n["answers"] for n in real_bots("outdated"))), (r"# \| outdated answers of two real support bots", r"[Rr]ailway and Dify: # got the new value")),
+    *(Row(f"real_bot_outdated_{name}", "real-bot-railway-2026-12-26, real-bot-dify-2026-12-26", f"counts.all.outdated.{end}", lambda _, end=end: of(sum(n[end] for n in real_bots("outdated")), sum(n["answers"] for n in real_bots("outdated"))), said)
+      for name, end, said in (("without_the_new_value", "changed, but not to the new value", (r"# were corrected without it",)), ("left_to_a_person", "left open for a person", (r"corrected without it, # were left to a person",)), ("missed", "missed", (r"left to a person and # was missed", r"got the new value and # was missed")))),
+    Row("real_bot_railway_free_credit_corrected", "real-bot-railway-2026-12-26", "answers, those of the case 'free credit' in data/real-bot/railway/expected.json", lambda _: str(over_the_real_bot()["corrected"]), (r"[Aa]ll # got the \$5", r"Of the # that named \$1", r"all # that name \$1")),
+    Row("real_bot_railway_free_credit_letters", "real-bot-railway-2026-12-26", "the same, told", lambda _: str(over_the_real_bot()["letters"]), (r"# would lead to a letter, and \d+ are corrected", r"the \$5\. # would lead to a letter")),
+    Row("real_bot_railway_free_credit_quietly", "real-bot-railway-2026-12-26", "the same, not told", lambda _: str(over_the_real_bot()["answers"] - over_the_real_bot()["letters"]), (r"would lead to a letter, and # are corrected", r"The other # would be corrected quietly")),
     Row("real_bot_corrected_without_need", "real-bot-railway-2026-12-26, real-bot-dify-2026-12-26", "counts.all.still true.false alarm", lambda _: of(sum(n["false alarm"] for n in real_bots("still true")), sum(n["answers"] for n in real_bots("still true")))),
     *(Row(f"real_bot_{name}", "real-bot-railway-2026-12-26, real-bot-dify-2026-12-26, real-bot-letters", field, lambda _, name=name: two_real_bots()[name], said) for name, (field, said) in OF_TWO_BOTS.items()),
     *(Row(f"real_bot_{service}_judged_the_same_by_both", f"real-bot-{service}-2026-12-26", "checked.judged_the_same_by_both, of checked.of", lambda d: of(d["checked"]["judged_the_same_by_both"], d["checked"]["of"])) for service in ("railway", "dify")),

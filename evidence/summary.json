@@ -611,7 +611,36 @@
    "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26.json",
    "field": "counts.all.of_them_with_the_new_value, of outdated.answers",
    "said": [
-    "# \\| outdated answers of two real support bots"
+    "# \\| outdated answers of two real support bots",
+    "[Rr]ailway and Dify: # got the new value"
+   ]
+  },
+  {
+   "name": "real_bot_outdated_without_the_new_value",
+   "value": "4 of 37",
+   "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26.json",
+   "field": "counts.all.outdated.changed, but not to the new value",
+   "said": [
+    "# were corrected without it"
+   ]
+  },
+  {
+   "name": "real_bot_outdated_left_to_a_person",
+   "value": "6 of 37",
+   "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26.json",
+   "field": "counts.all.outdated.left open for a person",
+   "said": [
+    "corrected without it, # were left to a person"
+   ]
+  },
+  {
+   "name": "real_bot_outdated_missed",
+   "value": "1 of 37",
+   "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26.json",
+   "field": "counts.all.outdated.missed",
+   "said": [
+    "left to a person and # was missed",
+    "got the new value and # was missed"
    ]
   },
   {
@@ -620,7 +649,9 @@
    "file": "evidence/real-bot-railway-2026-12-26.json",
    "field": "answers, those of the case 'free credit' in data/real-bot/railway/expected.json",
    "said": [
-    "[Aa]ll # got the \\$5"
+    "[Aa]ll # got the \\$5",
+    "Of the # that named \\$1",
+    "all # that name \\$1"
    ]
   },
   {
@@ -629,7 +660,8 @@
    "file": "evidence/real-bot-railway-2026-12-26.json",
    "field": "the same, told",
    "said": [
-    "# would lead to a letter, and \\d+ are corrected"
+    "# would lead to a letter, and \\d+ are corrected",
+    "the \\$5\\. # would lead to a letter"
    ]
   },
   {
@@ -638,7 +670,8 @@
    "file": "evidence/real-bot-railway-2026-12-26.json",
    "field": "the same, not told",
    "said": [
-    "would lead to a letter, and # are corrected"
+    "would lead to a letter, and # are corrected",
+    "The other # would be corrected quietly"
    ]
   },
   {
@@ -871,6 +904,15 @@
    "value": "0 of 25",
    "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26, real-bot-letters.json",
    "field": "railway: counts.all.left_without_future_agi, of ends.corrected"
+  },
+  {
+   "name": "real_bot_railway_new_answers",
+   "value": "25",
+   "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26, real-bot-letters.json",
+   "field": "railway: counts.all.ends.corrected",
+   "said": [
+    "At Railway each of the # new answers"
+   ]
   },
   {
    "name": "real_bot_railway_judged_the_same_by_both",
