@@ -98,7 +98,8 @@ SAME = [(re.compile(pattern, re.I), put) for pattern, put in [
 ]]  # fmt: skip
 
 
-_SOME_OF_THEM = "behind|at|in|inside|within|outside|from|using|sharing|else|whose|you"  # "everyone behind the same address" and "everybody in your office" are a few people, whatever their plan
+# "Everyone behind the same address shares them" is about a few people, whatever their plan. "Everyone behind the same address gets 500" gives a figure, and then it has to be asked for whom
+_SOME_OF_THEM = r"(?:behind|at|in|within|on) (?:the same|one|a single) [\w-]+(?: [\w-]+)? shares? (?:it|them|that|this|these|those)\b(?![^.!?]*\d)"
 
 
 @dataclass(frozen=True)
@@ -137,7 +138,7 @@ class Names:
         for plan, base, users in ((plan, *plan.split(" for ", 1)) for plan in self.plans if " for " in plan):
             one = re.escape(users.removesuffix("s"))
             if base in self.plans:
-                out += [(rf"\b({one}s?(?: (?!(?:not|and|or|but|if|for|to|of|no|never)\b)[\w'’]+)?(?: on| with| using| has| have) (?:the )?{self.branded}){re.escape(base)}\b(?! for\b)", rf"\g<1>{plan}")]
+                out += [(rf"\b({one}s?(?: (?!(?:not|and|or|but|if|for|to|of|no|never)\b)[\w'’]+)?(?: on| with| using| has| have) (?:the )?{self.branded})(?-i:{re.escape(base)})\b(?! for\b)", rf"\g<1>{plan}")]
                 out += [(rf"\bfree (?={one}s?\b)", f"{plan} ")] if base == self.free else []
         return out
 
@@ -167,7 +168,7 @@ class Names:
         found = [*((rf"(?<!\w){re.escape(plan)}(?!\w)", frozenset({plan})) for plan in sorted(every)), (r"(?i)\bunauthenticated\b", frozenset({"unauthenticated"}))]
         if every:
             found += [(rf"(?i)\bpaid {self.branded}(?:plan|subscription|account|tier|user|customer|one)s?\b", paid), (r"(?i)(?<!\bnot )\b(?:all|every|any|each) (?:plan|subscription|account)s?\b", every)]  # "not all plans" says nothing of each of them
-            found += [(rf"(?i)\b(?:all users|every user|everyone|everybody|anyone)\b(?! (?:with|on|who|{_SOME_OF_THEM})\b)", every | {"unauthenticated"})]
+            found += [(rf"(?i)\b(?:all users|every user|everyone|everybody|anyone)\b(?! (?:with|on|who)\b| {_SOME_OF_THEM})", every | {"unauthenticated"})]
         return [(re.compile(pattern), kinds) for pattern, kinds in found]
 
     @cached_property
@@ -898,7 +899,7 @@ def _under_that_condition(half: str, text: str, around: str) -> bool:
     if not (m := _IF_NOT.search(text)) or not NEGATES.search(m[1]) or NEGATES.search(half) or NEGATES.search(rest := text[m.end() :]):
         return False
     needs, blocked = stems(m[1][NEGATES.search(m[1]).end() :]), re.search(rf"\b{_BLOCKED}", half, re.I) and re.search(rf"\b{_BLOCKED}", rest, re.I)
-    told = [part[no.end() :] for part in re.split(r"[.,;:?!] | (?:and|but) ", around) if (no := NEGATES.search(part))]
+    told = [" ".join(part[no.end() :].split()[:6]) for part in re.split(r"[.,;:?!] | (?:and|but) ", around) if (no := NEGATES.search(part)) and not re.search(r"\b(?:missing|lack\w*|expired|problem|idea)\b", part, re.I)]
     return bool(blocked and needs) and stems(half) - _POINT <= stems(rest) and any(len(needs & stems(part)) >= 0.6 * len(needs) for part in told)
 
 
@@ -1022,7 +1023,7 @@ def _free_for_now(clause: str, question: str, statements: list[list[Cell]]) -> b
     if not (m := _NOT_NOW.match(clause)) or not (asked := _DO_YOU_CHARGE.match(question)):
         return False
     things = stems(" ".join(filter(None, (asked[1], *m.groups()))))
-    return any(re.search(r"\b(?:is|are) currently free\b", c.text, re.I) and things <= stems(c.text) and not _one_kind_is_free(c, " ".join(stems(c.text)), f"{question} {clause}") for row in statements for c in row)
+    return any(re.search(r"\b(?:is|are) currently free(?=\W*$)", c.text, re.I) and things <= stems(c.text) and not _one_kind_is_free(c, " ".join(stems(c.text)), f"{question} {clause}") for row in statements for c in row)
 
 
 _AT_REST = re.compile(r"\b(?:stopped|paused|suspended|idle|inactive|shut down|turned off|not (?:active|running))\b", re.I)
@@ -1319,7 +1320,7 @@ def _loose(answer: str, lines: list[str], question: str) -> list[str]:
     rows = [cells(line) for line in lines]
     alone = said
     for clause in CLAUSE.split(said):
-        if _two_prices(clause, answer, question, rows):
+        if _two_prices(clause, answer, figures(question), rows):
             alone = alone.replace(clause, "", 1)
     if other := answers_the_other_way(said, wording(question)):
         out.append(f'"{other}" is the wrong word before this sentence: it says the opposite of what follows')

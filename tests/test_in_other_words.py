@@ -53,6 +53,8 @@ IMAGES = "Free use of Svc Packages: Container image storage and bandwidth for th
     ("60. They are counted by address, so everyone behind the same address shares them.", f"{GUESTS} | They are associated with the address, not with the user.", "How many requests can I make in an hour without signing in?", True),
     ("Everyone gets 60 requests per hour.", GUESTS, "How many requests can I make in an hour?", False), ("Everyone behind the same address gets 500 requests per hour.", PLANS, "I am on Free. How many requests can we make in an hour?", False),
     ("Anyone with an account gets 500 requests per hour.", "Pro: 500 requests per hour.", "How many requests can I make in an hour?", False),
+    ("Everyone behind the same address gets 500 requests per hour.", PLANS, "How many requests do I get on Pro?", False), ("Everyone behind the same address shares 500 requests per hour.", PLANS, "How many requests do I get on Free?", False),
+    ("Everybody in your office gets 500 requests per hour.", PLANS, "How many requests do I get on Pro?", False), ("Everyone else gets 500 requests per hour.", PLANS, "How many requests do I get on Pro?", False),
     # one line with the figure for guests and the one for people who are signed in
     ("If you're signed in, you can make 3,000 requests a minute.", BOTH, "How many requests can I make in a minute?", True), ("You can make 3,000 requests a minute.", BOTH, "I am signed in. How many requests can I make in a minute?", True),
     ("You can make 300 requests a minute without signing in, and 3,000 a minute when you are signed in.", BOTH, "How many requests can I make in a minute?", True),
@@ -64,6 +66,7 @@ IMAGES = "Free use of Svc Packages: Container image storage and bandwidth for th
     ("500 MB of storage, and 1 GB of traffic a month.", FREE, "What does an organization on Svc Free get?", True), ("700 MB of storage, and 3 GB of traffic a month.", FREE, "What does an organization on Svc Free get?", False),
     ("700 MB of storage, and 3 GB of traffic a month.", FREE, "I have a free personal account. How much do I get?", True), ("500 MB of storage, and 1 GB of traffic a month.", FREE, "I have a free personal account. How much do I get?", False),
     ("500 MB of storage.", FREE, "How much storage does Svc Free have?", False), ("500 MB of storage.", FREE, "I'm not in an organization. How much storage does Svc Free have?", False), ("500 MB of storage.", FREE, "What does an organization on Svc Pro get?", False),
+    ("Your organization has free storage.", "Storage costs $5 per month.", "What does storage cost us?", False), ("Every organization with free builds gets 500 MB.", "Plan: Svc Free for organizations. Storage: 500 MB.", "What do we get?", False),
     # a heading that begins with the ordinary word
     ("No. Only personal accounts have a free quota for builds.", f"{QUOTA} | {HAVE_IT}", "We're on Svc Team. Is any build use included for our organization?", True), ("Your organization has a free quota for builds.", f"{QUOTA} | {HAVE_IT}", "We're on Svc Team. Is any use included?", False),
     ("Only organizations have a free quota for builds.", f"{QUOTA} | {HAVE_IT}", "Who has a free quota?", False), ("Only guests have a free quota for builds.", f"{QUOTA} | {HAVE_IT}", "Who has a free quota?", False),
@@ -132,6 +135,8 @@ WHO_PAYS = "I have write access to somebody else's repository. If I push files t
     ("If you have a valid payment method, usage is blocked once you use up your quota.", PAY, AT_THE_END, False),
     ("Usage isn't blocked once you use up your quota.", PAY, "We have no payment method on file. What happens at the end of the quota?", False),
     ("With a valid payment method on file usage is blocked.", PAY, "We have no payment method on file. What happens at the end of the quota?", False),
+    ("Usage is blocked once you use up your quota.", PAY, "We have a card on file, so there is no missing payment method on file. What happens?", False),
+    ("You can use uploads if you go over the quota.", "Uploads are blocked if you go over the quota.", "What happens?", False), ("You can use uploads until you go over the quota.", "Uploads are blocked if you go over the quota.", "What happens?", True),
     # worked out again
     ("Not for this month. The month isn't worked out again after a deletion.", MONTH, "I deleted our big files in the middle of the month. Does this month's storage go down?", True),
     ("Yes. This month's storage usage is worked out again after a deletion.", MONTH, "I deleted our big files in the middle of the month. Does this month's storage go down?", False),
@@ -156,6 +161,7 @@ WHO_PAYS = "I have write access to somebody else's repository. If I push files t
     ("Not at the moment, neither for storage nor for compute.", IMAGE, CHARGE, False),
     ("Not at the moment.", "Container image storage is billed by the GB.", "Do you charge for container image storage?", False),
     ("Not at the moment.", "Container image storage is currently not free.", "Do you charge for container image storage?", False),
+    ("Not right now.", "Copilot seats are currently free for students.", "Do you charge for Copilot seats?", False),
     # no longer exist
     ("No, data packs no longer exist.", PACK, "Can I still buy a data pack?", True),
     ("Metered billing no longer exists.", PACK, "How does billing work?", False),
