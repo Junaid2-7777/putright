@@ -186,7 +186,7 @@ def test_a_name_that_is_missing_does_not_make_the_answer_out_of_date(monkeypatch
     ("Variable: KILN_WORKER_AMOUNT. Default: 1. Description: The number of workers. More need more wood.", "KILN_WORKER_AMOUNT: default 1. The number of workers. More need more wood."),
     ("Setting: Retries. Free: 3. Pro: 10.", "Retries: Free 3, Pro 10."),
     ("Plan: Free. Pulls per 6 hours: 200.", "Free. Pulls per 6 hours: 200."), ("Plan: Free. Pulls per hour: 40.", "Free. Pulls per hour: 40."),
-    ("Plan: Free. … Shelves: 3. …", "Free. … Shelves: 3. …"),
+    ("Plan: Free. … Shelves: 3. …", "Free. … Shelves: 3. …"), ("Variable: KILN_X. … It bakes pots.", "KILN_X. … It bakes pots."),
     ("Status: 429. Description: Too many requests.", "Status: 429. Description: Too many requests."),  # "429." alone would not say what it is
     ("Guests. Free: No. Pro: Yes.", "Guests. Free: No. Pro: Yes."), ("Hobby: For small studios.", "Hobby: For small studios."), ("Pro: $12 per month. …", "Pro: $12 per month. …"),
 ])  # fmt: skip

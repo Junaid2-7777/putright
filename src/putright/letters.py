@@ -83,7 +83,7 @@ def cells(row: str) -> str:
     The first cell names the row, and the name of its column says nothing more. A column with a longer name keeps it apart: "Pulls per 6 hours: 200"."""
     first, *others = re.split(r"(?<=[.…]) (?=[A-Z][^.:;…]{0,60}: |…(?: |$))", row)
     name = re.fullmatch(r"[^:.;…]{1,40}: ((?:(?!: ).)*[^\W\d_](?:(?!: ).)*)\.", first)  # a figure alone does not say what it is
-    if not name or not any(": " in x for x in others):  # "Hobby: For small studios" is all there is, and "Hobby" may be the name of the row
+    if not name or not (re.fullmatch(SETTING, name[1]) or any(": " in x for x in others)):  # "Hobby: For small studios" is all there is, and "Hobby" may be the name of the row
         return row
     pairs = []
     while others and (pair := re.fullmatch(r"([^\s:.;…\d]+(?: [^\s:.;…\d]+)?): (\S+(?: \S+){0,5})\.", others[0])) and (pair[1] == "Default" or re.search(r"\d", pair[2])):
