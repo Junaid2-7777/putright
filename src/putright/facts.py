@@ -74,7 +74,7 @@ from .outbox import clean
 from .pages import Pages, Statement, carried, folder_of
 from .plan import MOST, SHAPE, Accounts, Anything, Plan, sent, shares
 from .review import Reply, _ask
-from .settings import NoKey, model
+from .settings import NoKey, failure, model
 from .steered import steered
 from .then_and_now import (
     ONCE,
@@ -221,6 +221,9 @@ Other wording, another order, a name the page no longer uses for the same thing,
 to it, it does not matter. If you are unsure, it matters."""
 
 
+LOOKUPS, BACK = 10, 4  # how often the page agent may search or read, and how many of these it gets back when a draft returns to it
+
+
 @dataclass
 class Asked:
     question: str
@@ -234,6 +237,7 @@ class Asked:
     log: list[dict] = field(default_factory=list)
     began: float = field(default_factory=time.time)
     lookups: int = 0
+    given_back: bool = False  # the gate gives lookups back once in each run of the agent
     refused: int = 0
     notes_refused: int = 0  # how often only the sentence on what changed was wrong
     changed_by: str = ""  # who wrote that sentence: "code" from the two versions of the page, or "model"
@@ -260,6 +264,11 @@ class Asked:
             had = [i for i in found[:most] if i in self.seen]
             self.seen.update(new)
         return "\n".join(filter(None, [shown(self.pages, new) or nothing, f"You have these already: {', '.join(map(str, had))}." if had else ""]))
+
+    def look_again(self) -> str:
+        """For a draft that comes back. Some runs have used all their lookups by then, and could not go and find the line that puts it right."""
+        self.lookups = min(self.lookups, LOOKUPS - BACK)
+        return f" You may look things up again, up to {BACK} times."
 
     def unseen(self, point: str) -> list[int]:
         """Of the three statements closest to a point, those that the agent has not had. Without them nobody can say that the pages leave it open."""
@@ -432,7 +441,7 @@ def _agent() -> Agent:
 
     def spend(ctx: RunContext[Asked]) -> None:
         ctx.deps.lookups += 1
-        if ctx.deps.lookups > 10:
+        if ctx.deps.lookups > LOOKUPS:
             raise ModelRetry("You have no lookups left. Answer from what you have read, or return CannotSay.")
 
     async def as_told(_: RunContext[Asked], tool: ToolDefinition) -> ToolDefinition:
@@ -501,7 +510,8 @@ def _agent() -> Agent:
             case.refused += 1
             case.note("proof", "refused: " + "; ".join(wrong), False)
             closer = case.give(list(dict.fromkeys(i for x in case.plan.called_open() for i in case.unseen(x))), 10, "")
-            raise ModelRetry("Refused: " + "; ".join(wrong) + "." + (" If the answer does not need a point, take it out with plan in the same turn as your next draft." if unplanned else "")
+            again, case.given_back = "" if case.given_back else case.look_again(), True
+            raise ModelRetry("Refused: " + "; ".join(wrong) + "." + again + (" If the answer does not need a point, take it out with plan in the same turn as your next draft." if unplanned else "")
                              + (f"\nThese statements are closest to what you call open, and you have not seen them:\n{closer}" if closer else ""))  # fmt: skip
         case.note("proof", f"every number, unit and name was compared with {len(out.because)} statement{'s' if len(out.because) > 1 else ''} and the question, without an objection")
         return out
@@ -533,14 +543,6 @@ LEFT = "\n(Below the answer this program itself says that it found no answer on 
 
 
 DOWN = (ModelAPIError, NoKey, OSError, httpx.HTTPError)  # the provider failed, which says nothing about the pages
-
-
-def failure(problem: BaseException) -> str:
-    """What the provider did, in plain words for the operator. Its own text is left out: it may repeat a part of the key."""
-    code = getattr(problem, "status_code", None)
-    known = {401: "it does not accept the key", 402: "the account has no credit left", 403: "it does not allow this", 404: "it does not know this model", 408: "it took too long", 429: "its limit is used up"}
-    said = "no key is set" if isinstance(problem, NoKey) else known.get(code) or ("its server failed" if code and code >= 500 else "it refused the request" if code else "there is no connection to it")
-    return f"{said} ({f'status {code}' if code else type(problem).__name__})"
 
 
 PAUSE = 2.0  # seconds before a second model that said nothing is asked once more
@@ -604,7 +606,7 @@ async def state(question: str, pages: Pages, watch: Callable[[dict], None] | Non
     tokens, marks, result, history, disputed, objection, theirs, why, told_open = 0, None, None, None, "", "", "", "", ()
     texts = [s.text for s in pages.statements()]
     for left in (1, 0):
-        case.turn = len(case.log)
+        case.turn, case.given_back = len(case.log), False
         if not history:
             case.seen = set(near)  # whoever begins, or starts over, has only these in front of it
         try:
@@ -638,7 +640,7 @@ async def state(question: str, pages: Pages, watch: Callable[[dict], None] | Non
                 why, result = "disputed", CannotSay(off_topic=False, reason=f"The pages disagree with each other: {disputed}")
                 break
             objection = disputed
-            history, prompt = run.all_messages(), f"The pages disagree: {disputed}\nIf that figure is not what the person asked about, leave it out of the answer. If the two lines are about two different things, say in the answer which one its figure is for, in the words of its page. If they are about the same thing, return CannotSay and name both lines."
+            history, prompt = run.all_messages(), f"The pages disagree: {disputed}\nIf that figure is not what the person asked about, leave it out of the answer. If the two lines are about two different things, say in the answer which one its figure is for, in the words of its page. If they are about the same thing, return CannotSay and name both lines." + case.look_again()
             continue
         gone = gone_amounts(old, [str(s) for s in pages.statements()], pages.names) if replaced and LEFT_OUT.search(result.answer) else []
         told_open = () if only_part or result.still_true else case.plan.left_of(question)
@@ -653,7 +655,7 @@ async def state(question: str, pages: Pages, watch: Callable[[dict], None] | Non
                 why, result = "disputed", CannotSay(off_topic=False, reason=f"The pages disagree with each other: {disputed}")
                 break
             objection = disputed
-            history, prompt = run.all_messages(), f"Another reader sees lines that disagree: {disputed}\nIf that is about something the person did not ask, leave it out of the answer. If it is about what they asked, return CannotSay and name both lines."
+            history, prompt = run.all_messages(), f"Another reader sees lines that disagree: {disputed}\nIf that is about something the person did not ask, leave it out of the answer. If it is about what they asked, return CannotSay and name both lines." + case.look_again()
             continue
         passed = marks.supported and marks.answers_it and not marks.problem
         if passed and not (theirs := await stopped(question, result.answer, result.because, pages, case.note, theirs, UNSEEN.format(" and ".join(gone)) if gone else "")):
@@ -665,7 +667,7 @@ async def state(question: str, pages: Pages, watch: Callable[[dict], None] | Non
             break
         history, prompt = run.all_messages(), f"Another reader objects: {objection}\n" + (
             "Put it right from the pages. If the objection is only that the pages no longer give something the old answer said, keep what they do say and add in plain words that they no longer state the rest. Return CannotSay only if the pages say nothing any more about any of it."
-            if replaced else "Put it right from the pages, or return CannotSay.")
+            if replaced else "Put it right from the pages, or return CannotSay.") + case.look_again()
     result = result.model_copy(update={"reason": in_the_open(result.reason, pages)}) if isinstance(result, CannotSay) else result
     marks = marks and marks.model_copy(update={k: in_the_open(getattr(marks, k), pages) for k in ("problem", "contradiction")})
     every = pages.statements()

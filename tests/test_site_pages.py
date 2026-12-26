@@ -118,6 +118,12 @@ def test_the_four_ends_have_the_numbers_of_the_recording():
     assert "Searches and reads, 2 times" in seen["trace"] and "Future AGI: groundedness" in seen["trace"]
 
 
+def test_the_run_that_future_agi_stopped_is_not_taken_for_the_one_that_is_drawn():
+    """The sentence above the drawing says "is drawn here". A word about another run between the two would make the reader look for it in the wrong trace."""
+    cloud = re.search(r'<section id="cloud".*?</section>', (PAGES / "home.html").read_text(encoding="utf-8"), re.S)[0]
+    assert cloud.index('id="cloud-about"') < cloud.index('id="trace"') < cloud.index("In another run, which is not part of this recording") and "trace-future-agi-objected.json" in cloud
+
+
 def test_the_start_page_fits_the_smallest_recording():
     seen = home(smallest())
     assert "from any of them would have sent the agent back" in seen["run-about"] and "says no" not in seen["steps"]

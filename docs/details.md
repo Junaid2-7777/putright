@@ -42,7 +42,7 @@ An answer that is still true, only on other lines, closes itself and sends nothi
 
 ### The plan
 
-Before the agent writes about a page, it names one to four points that its answer has to settle, together with its first lookups. For each point the draft has to cite the line that settles it, or say that the pages leave it open.
+Before the agent writes about a page, it names one to four points that its answer has to settle, together with its first lookups. For each point the draft has to cite the line that settles it, or say that the pages leave it open. If a draft is refused or a reader objects, it may look things up again, up to four times.
 
 Plain code holds the draft against that list. It sends the draft back once if a point is missing, if a point asks for a number or a day and its line has none, or if a point is called open before the agent has seen the lines closest to it, which it then gets. After that the plan stops nothing, and the desk shows what is still wrong about a point. The agent can change its list when it finds something new, and the desk shows the change and the reason.
 

@@ -101,7 +101,7 @@ def test_a_release_that_the_lab_cannot_run_is_not_used(desk, monkeypatch, why):
 
 def test_the_command_starts_a_ledger_that_stands_on_a_found_release(desk, tmp_path, monkeypatch, capsys):
     desk(lambda d: d["release"] == "0.14.30", look_every=1)
-    for name in ("free", "run"):
+    for name in ("free", "run", "do_both_answer"):
         monkeypatch.setattr(cli, name, lambda *_, **__: None)
     monkeypatch.setattr("sys.argv", ["putright", "serve", "--library", "llama-index", "--db", str(tmp_path / "a.db"), "--no-history", "--from", "0.13.0"])
     cli.main()

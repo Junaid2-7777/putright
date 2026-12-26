@@ -43,7 +43,8 @@ The recorded run on the website is a set of plain files with no model behind it.
 | Few of them would lead to a letter | 75 of 733 | `replay-*.json`, `langchain-1.0.0.json` | B, once for each release |
 | Public answers about prices go out of date too | Today's page contradicts 112 of 280. Of these 68 were right on their day, none of them from a bot, and 48 of 112 are borderline | `public-answers.json`, `real-answers*.json` | needs the texts |
 | The checks stop false answers about pages | First run on 60 fresh answers: 36 of 36 false ones stopped, 17 of 24 true ones passed at the first try | `chain-attacks.json` | C |
-| Future AGI's `groundedness` is as good as our second model | 35 of 36 false ones stopped and 24 of 24 true ones passed, on these 60 | `cloud-evals.json` | D |
+| Future AGI's `groundedness` stops false answers too | On two blind sets 93 of 96 false ones stopped and 64 of 64 true ones passed. Our second model: 95 of 96, and 59 to 61 of 64 | `cloud-evals.json`, `chain-attacks.json`, `blind-attacks-2026-12-26.json` | D, the first set only |
+| It has stopped a draft that our own checks had passed | One example from a run over known questions. In the first runs over 129 real answers it refused 14 such drafts, 4 of them rightly | `trace-future-agi-objected.json` | read the file |
 | It works on a service it was not tuned for | Cloudflare Workers, first run: 14 of 16 questions ended right, 12 answered and 2 rightly not answered. 26 of 28 outcomes as written down before, where 9 had allowed two | `pages-cloudflare-workers-first.json` | E |
 | Moved imports are repaired without a model | 203 of 249, held back. No answer was run | `lookup-held-to-calls.json` | F, imports only |
 | The check of library calls is right | 90 of 97 refused calls fail as named. Of 726 accepted ones 1 raises an error about the call. With stand-in values, 582 of them raise an error of some kind | `calls-control.json` | needs the texts |

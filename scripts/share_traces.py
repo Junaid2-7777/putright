@@ -3,7 +3,7 @@
     uv run python scripts/share_traces.py .cache/traces.jsonl --trace 0f1bc29f...          prints these traces
     uv run python scripts/share_traces.py .cache/traces*.jsonl --step "mark the repair"    prints how each step of that name ended, and how long the model thought in it
 
-evidence/traces-no-opinion.json was made with it.
+evidence/traces-no-opinion.json was made with it, and the steps in evidence/trace-future-agi-objected.json.
 """
 import argparse
 import json
