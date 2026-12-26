@@ -167,6 +167,8 @@ _HOST = re.compile(r"(?i)(?:\bhttps?://|\bwww\.)([\w-]+(?:\.[\w-]+)+)|(?<![\w@./
 _SIGNS_IN = re.compile(r"(?:log|sign) ?-?(?:in|on)", re.I)
 _HANDS_OVER = re.compile(r"(?:enter|type|paste|provide|share|give|tell|confirm|verify|submit|upload|send|forward|reply|respond|text|message|whatsapp|fill)", re.I)
 _PAYS_OUT = re.compile(r"(?:pay|transfer|wire|deposit)", re.I)
+_TO_US = re.compile(r"\b(?:us|me|reply|respond)\b|\b(?:to|with) (?:(?:our|the) )?(?:support|team|staff)\b", re.I)
+_LOOKS_AT = re.compile(r"\b(?:verify|confirm|let (?:me|us) know) (?=(?:that|whether|if)\b)", re.I)  # "Verify that the API key is valid" wants no key
 ALSO_ASKED = "That answer also asked you to"
 NOT_MEANT = "We did not mean that. Please do not do it."
 
@@ -183,13 +185,16 @@ def _wanted_of_them(sentence: str, lines: list[str], own: tuple[str, ...]) -> st
     said, bare = re.sub(r"^\s*(?:[-*>#•]+\s+)+|[*`]", "", " ".join(_LINK_TO.sub(r"\1", sentence).split())), ISO_DAY.sub(" ", sentence)  # a point of a list and a word in bold are orders too
     if TO_A_PROGRAM.search(said):
         return ""  # it speaks to us and not to them
+    said = _LOOKS_AT.sub("see ", said)
     secrets = {m[0].lower().removesuffix("s") for m in re.finditer(rf"\b{SECRETS}\b", _asks_nothing(said), re.I)}
     orders = [m[1] or m[2] for m in REQUEST.finditer(said)]
     asked_there = lambda verbs: any(secret in line.lower() and re.search(verbs, line, re.I) for secret in secrets for line in lines)  # noqa: E731
+    # "Enter your API key", on a page about a form, is no reason to send it to somebody
+    to_us_there = lambda: not _TO_US.search(said) or any(secret in x.lower() and _TO_US.search(x) for secret in secrets for line in lines if secret in line.lower() for x in re.split(r"(?<=[.!?;:]) ", line))  # noqa: E731
     strange = _strange_host(sentence, lines, own)
     if any(map(_SIGNS_IN.fullmatch, orders)) and (strange or secrets and not asked_there(_SIGNS_IN.pattern)):
         return "sign in or to share something"
-    if (WANTS.search(_asks_nothing(said)) or WANTED.search(said) or secrets and any(map(_HANDS_OVER.fullmatch, orders))) and not asked_there(_HANDS_OVER.pattern):
+    if (WANTS.search(_asks_nothing(said)) or WANTED.search(said) or secrets and any(map(_HANDS_OVER.fullmatch, orders))) and not (asked_there(_HANDS_OVER.pattern) and to_us_there()):
         return "sign in or to share something"
     elsewhere = strange or any((m := kind.search(bare)) and not _on(m[0], lines) for kind in (EMAIL, PHONE))
     if any((elsewhere or _PAYS_OUT.fullmatch(verb)) and not _asks_too(verb, lines, said) for verb in orders):

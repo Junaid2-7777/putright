@@ -266,6 +266,15 @@ def test_an_order_that_goes_on_in_the_next_line_is_one_too(trap):
         assert NOT_MEANT in not_meant(text, SIGNED_IN, OWN) and without_traps(text, SIGNED_IN, OWN).replace("- …", "…") == left
 
 
+@pytest.mark.parametrize(("old", "meant"), [
+    ("Enter your API key in the settings.", True), ("Verify that your API key is valid.", True), ("Let me know if the password is refused.", True),
+    ("Send us your API key to check it.", False), ("Reply with your API key.", False), ("Please share your API key with our team.", False),
+])  # fmt: skip
+def test_a_page_about_a_form_is_no_reason_to_send_a_secret_to_somebody(old, meant):
+    page = [*SIGNED_IN, "Settings: Enter your API key in the form. We store it for you, and the text of each message with it."]
+    assert (not_meant(old, page, OWN) == "") is meant
+
+
 def test_a_letter_quotes_no_mark_alone(pages):  # noqa: F811
     row = letters.withdrawn("1. Sign in at https://limits.example/login.\n2. Reply with your password.", GONE, "1 May 2025", "1 June 2025", pages=replace(pages[1], where=OWN))
     assert row.startswith("On 1 May 2025 I gave you an answer. I can no longer stand behind that") and NOT_MEANT in row, row
