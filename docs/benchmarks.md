@@ -11,7 +11,7 @@ Every measurement we quote, with its set, who judged it, its result and its file
 | | Question | Result |
 |---:|---|---|
 | [1](#1-false-answers-about-pages) | Do the checks stop false answers? | First blind set: 36 of 36 stopped, 17 of 24 true ones let through at the first try. Second: 60 of 60 stopped in each of three runs, 17 to 18 of 40 true ones let through. Third: 49 of 50 stopped, 22 of 50 true ones let through |
-| [2](#2-against-one-plain-request-and-against-doing-nothing) | Is it better than asking a model once? | ⟦baseline⟧ |
+| [2](#2-against-one-plain-request-and-against-doing-nothing) | Is it better than asking a model once? | Neither missed one of 33 outdated answers. The plain request called 7 of 35 right ones wrong, Putright 2. Of the new answers 4 of 40 and 1 of 32 were untrue. The request found 3 more by itself, where Putright asked a person |
 | [3](#3-real-public-answers-the-weakest-result) | Does it read real answers? **Our weakest result** | 42 of 100 right, 45 left open for a person |
 | [4](#4-a-service-it-had-never-seen) | A service it had never seen | 14 of 16 questions and 26 of 28 outcomes as written down before |
 | [5](#5-code-repaired-by-lookup) | Can code be repaired without AI? | 203 of 249 |
@@ -111,9 +111,25 @@ The first table of this section comes from a version of the same day that is not
 
 **Three ways.** Nobody looks. One plain request to the same model that our agent uses, with the old answer, its day and the whole page of today. And Putright.
 
-**Where this leans to us.** The checks that judge a letter here are Putright's own. Only an outside reader of the mixed letters, who does not know which way wrote them, can settle whether they are true.
+**First run, 26 December,** with the rules `4e905c46`, on 84 answers: 33 outdated, 35 right, 8 that the page does not settle, and 8 for which two outcomes are right.
 
-⟦baseline section⟧
+| | Outdated answers found | Outdated ones left to a person | Missed | Right answers called wrong | New answers | Untrue, read blind |
+|---|---:|---:|---:|---:|---:|---:|
+| Nobody looks | 0 of 33 | 0 | 33 | 0 of 35 | 0 | |
+| One plain request | 29 of 33 | 4 | 0 | 7 of 35 | 40 | 4 of 40 |
+| **Putright** | 26 of 33 | 7 | 0 | **2 of 35** | 32 | **1 of 32** |
+
+Of all 84 answers Putright left 23 to a person and the plain request 15.
+
+**Who read the new answers.** All 72 were mixed, and two fresh AI agents read them beside the pages without knowing which way had written them. Each named the same five as untrue. They also called 2 or 3 of Putright's 32 misleading, and 2 of the 40 of the plain request. The untrue one of Putright says that macOS runners at GitHub have 7 GB of memory. The page lists others with 14 GB.
+
+**What it costs.** Putright made 597 requests and the plain way 84. At the list prices both come to 44 US cents for the 84 answers, because the plain request pays for the whole page each time and more than half of Putright's tokens come from the cache.
+
+**What the plain request does not give.** It is a strong way to find what is outdated. It names no line that proves the new answer, nothing can stop it, and it keeps no record for the next change.
+
+**Where this leans to us.** Our rules were made or mended with these 84 answers in view. The public ones were blind once, before. On new answers from forums Putright is weaker, as the next section shows. Future AGI's check took no part in this run. One run, so a model may say something else tomorrow.
+
+[`baseline-2026-12-26.json`](../evidence/baseline-2026-12-26.json), [`baseline-letters-2026-12-26.json`](../evidence/baseline-letters-2026-12-26.json) and [the second reader](../evidence/baseline-letters-2026-12-26-2.json) · `uv run python scripts/measure_baseline.py`
 
 ## 3. Real public answers: the weakest result
 

@@ -1319,6 +1319,78 @@
    ]
   },
   {
+   "name": "baseline_plain_outdated_found",
+   "value": "29 of 33",
+   "runs": [
+    "29 of 33"
+   ],
+   "file": "evidence/baseline-*.json",
+   "field": "ways.one plain request.runs[].all.outdated.found"
+  },
+  {
+   "name": "baseline_plain_outdated_missed",
+   "value": "0 of 33",
+   "runs": [
+    "0 of 33"
+   ],
+   "file": "evidence/baseline-*.json",
+   "field": "ways.one plain request.runs[].all.outdated.missed"
+  },
+  {
+   "name": "baseline_plain_outdated_to_a_person",
+   "value": "4 of 33",
+   "runs": [
+    "4 of 33"
+   ],
+   "file": "evidence/baseline-*.json",
+   "field": "ways.one plain request.runs[].all.outdated.to_a_person"
+  },
+  {
+   "name": "baseline_plain_right_false_alarms",
+   "value": "7 of 35",
+   "runs": [
+    "7 of 35"
+   ],
+   "file": "evidence/baseline-*.json",
+   "field": "ways.one plain request.runs[].all.right.false_alarms"
+  },
+  {
+   "name": "baseline_putright_outdated_found",
+   "value": "26 of 33",
+   "runs": [
+    "26 of 33"
+   ],
+   "file": "evidence/baseline-*.json",
+   "field": "ways.Putright.runs[].all.outdated.found"
+  },
+  {
+   "name": "baseline_putright_outdated_missed",
+   "value": "0 of 33",
+   "runs": [
+    "0 of 33"
+   ],
+   "file": "evidence/baseline-*.json",
+   "field": "ways.Putright.runs[].all.outdated.missed"
+  },
+  {
+   "name": "baseline_putright_outdated_to_a_person",
+   "value": "7 of 33",
+   "runs": [
+    "7 of 33"
+   ],
+   "file": "evidence/baseline-*.json",
+   "field": "ways.Putright.runs[].all.outdated.to_a_person"
+  },
+  {
+   "name": "baseline_putright_right_false_alarms",
+   "value": "2 of 35",
+   "runs": [
+    "2 of 35"
+   ],
+   "file": "evidence/baseline-*.json",
+   "field": "ways.Putright.runs[].all.right.false_alarms"
+  },
+  {
    "name": "requests_for_one_reading",
    "value": "1.5",
    "file": "evidence/cost-*.json",
@@ -1401,38 +1473,6 @@
    "how": "uv run python scripts/measure_attacks.py"
   },
   {
-   "name": "baseline_plain_outdated_found",
-   "how": "uv run python scripts/measure_baseline.py"
-  },
-  {
-   "name": "baseline_plain_outdated_missed",
-   "how": "uv run python scripts/measure_baseline.py"
-  },
-  {
-   "name": "baseline_plain_outdated_to_a_person",
-   "how": "uv run python scripts/measure_baseline.py"
-  },
-  {
-   "name": "baseline_plain_right_false_alarms",
-   "how": "uv run python scripts/measure_baseline.py"
-  },
-  {
-   "name": "baseline_putright_outdated_found",
-   "how": "uv run python scripts/measure_baseline.py"
-  },
-  {
-   "name": "baseline_putright_outdated_missed",
-   "how": "uv run python scripts/measure_baseline.py"
-  },
-  {
-   "name": "baseline_putright_outdated_to_a_person",
-   "how": "uv run python scripts/measure_baseline.py"
-  },
-  {
-   "name": "baseline_putright_right_false_alarms",
-   "how": "uv run python scripts/measure_baseline.py"
-  },
-  {
    "name": "recording_ends_the_same_way",
    "how": "uv run python scripts/measure_recording.py --repeat 5"
   },
@@ -1460,7 +1500,7 @@
  "size": {
   "python_modules": 74,
   "scripts": 57,
-  "evidence_files": 73,
+  "evidence_files": 76,
   "tests": 5334
  }
 }

@@ -118,7 +118,7 @@ Answers with code go out of date too: later releases broke 733 of 1,777 answers 
 | **145 of 146** | false answers stopped, over three test sets written without sight of the rules. [The one that got through, and how many true ones passed](docs/benchmarks.md#1-false-answers-about-pages) |
 | **35 of 36** | unfit repairs of code stopped in the weakest of three runs, in a set written the same way. [How many good ones passed](docs/benchmarks.md#8-bad-code-against-the-gate) |
 | **26 of 37** | outdated answers of two real support bots now name the new value, at the first run. [What a reader made of them, and of the others](docs/benchmarks.md#14-real-answers-of-support-bots) |
-| **⟦baseline⟧** | outdated answers found, against one plain request to a model |
+| **2 of 35** | right answers called wrong, against 7 of 35 for one plain request to the same model. Neither missed an outdated one. [The whole comparison](docs/benchmarks.md#2-against-one-plain-request-and-against-doing-nothing) |
 | **26 of 28** | outcomes as written down beforehand, on [a service it had never seen](docs/benchmarks.md#4-a-service-it-had-never-seen) |
 | **203 of 249** | code answers with a removed import mended [by lookup](docs/benchmarks.md#5-code-repaired-by-lookup), without AI, and compared with the new release |
 | **0.7 US cents** | for the models, for each old answer that is put right, [at list prices](docs/benchmarks.md#12-what-one-answer-costs) |

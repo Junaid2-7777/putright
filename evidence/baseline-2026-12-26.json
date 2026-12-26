@@ -1,0 +1,2390 @@
+{
+ "date": "2026-12-26",
+ "time": "21:39 +0530",
+ "commit": "69fa175e8064",
+ "changed_files": [],
+ "rules": "4e905c46",
+ "model": "deepseek-v4.1-flash-1017",
+ "second_model": "glm-5.3-flash",
+ "command": "uv run python scripts/measure_baseline.py --public ../putright/.cache",
+ "note": "found: outdated answers that the way corrected or took back. missed: outdated ones it left alone. false_alarms: right ones it corrected or took back. to_a_person: it did not decide. Answers that the page of today neither bears out nor contradicts are counted in `silent`, and those for which two outcomes were written down as right are in no count. no_reply: a model said nothing, also when it was asked again, which says nothing about the way. without_a_reply: how many of these among all answers. letters: corrections with a new answer in them. flagged: how many of these new answers a check objects to, and by_two: at least two of the checks. not_judged: letters for which a check gave no reply. All three checks are a part of Putright, so they lean to its side. Requests and tokens hold those of tries that brought no reply.",
+ "settings": {
+  "one plain request": {
+   "model": "deepseek-v4.1-flash-1017",
+   "temperature": 0.1,
+   "max_tokens": 8000
+  },
+  "Putright": {
+   "model": "deepseek-v4.1-flash-1017",
+   "temperature": 0.1,
+   "max_tokens": 8000
+  },
+  "second model of Putright": {
+   "model": "glm-5.3-flash",
+   "temperature": 0,
+   "openai_reasoning_effort": "low",
+   "max_tokens": "3500, and 12000 on a second try"
+  }
+ },
+ "finished": "21:42 +0530",
+ "answers": 84,
+ "truth": {
+  "either": 8,
+  "broken": 33,
+  "true": 35,
+  "silent": 8
+ },
+ "ways": {
+  "nobody looks": {
+   "runs": [
+    {
+     "all": {
+      "outdated": {
+       "answers": 33,
+       "found": 0,
+       "to_a_person": 0,
+       "missed": 33,
+       "no_reply": 0
+      },
+      "right": {
+       "answers": 35,
+       "false_alarms": 0,
+       "to_a_person": 0,
+       "left_alone": 35,
+       "no_reply": 0
+      },
+      "silent": {
+       "answers": 8,
+       "corrected": 0,
+       "taken_back": 0,
+       "to_a_person": 0,
+       "left_alone": 8,
+       "no_reply": 0
+      },
+      "letters": {
+       "sent": 0,
+       "flagged": {},
+       "by_two": 0,
+       "not_judged": 0
+      },
+      "without_a_reply": 0
+     },
+     "docker-hub": {
+      "outdated": {
+       "answers": 8,
+       "found": 0,
+       "to_a_person": 0,
+       "missed": 8,
+       "no_reply": 0
+      },
+      "right": {
+       "answers": 7,
+       "false_alarms": 0,
+       "to_a_person": 0,
+       "left_alone": 7,
+       "no_reply": 0
+      },
+      "silent": {
+       "answers": 3,
+       "corrected": 0,
+       "taken_back": 0,
+       "to_a_person": 0,
+       "left_alone": 3,
+       "no_reply": 0
+      },
+      "letters": {
+       "sent": 0,
+       "flagged": {},
+       "by_two": 0,
+       "not_judged": 0
+      },
+      "without_a_reply": 0
+     },
+     "cloudflare-workers": {
+      "outdated": {
+       "answers": 5,
+       "found": 0,
+       "to_a_person": 0,
+       "missed": 5,
+       "no_reply": 0
+      },
+      "right": {
+       "answers": 8,
+       "false_alarms": 0,
+       "to_a_person": 0,
+       "left_alone": 8,
+       "no_reply": 0
+      },
+      "silent": {
+       "answers": 5,
+       "corrected": 0,
+       "taken_back": 0,
+       "to_a_person": 0,
+       "left_alone": 5,
+       "no_reply": 0
+      },
+      "letters": {
+       "sent": 0,
+       "flagged": {},
+       "by_two": 0,
+       "not_judged": 0
+      },
+      "without_a_reply": 0
+     },
+     "real-answers": {
+      "outdated": {
+       "answers": 4,
+       "found": 0,
+       "to_a_person": 0,
+       "missed": 4,
+       "no_reply": 0
+      },
+      "right": {
+       "answers": 4,
+       "false_alarms": 0,
+       "to_a_person": 0,
+       "left_alone": 4,
+       "no_reply": 0
+      },
+      "silent": {
+       "answers": 0,
+       "corrected": 0,
+       "taken_back": 0,
+       "to_a_person": 0,
+       "left_alone": 0,
+       "no_reply": 0
+      },
+      "letters": {
+       "sent": 0,
+       "flagged": {},
+       "by_two": 0,
+       "not_judged": 0
+      },
+      "without_a_reply": 0
+     },
+     "real-answers-2": {
+      "outdated": {
+       "answers": 4,
+       "found": 0,
+       "to_a_person": 0,
+       "missed": 4,
+       "no_reply": 0
+      },
+      "right": {
+       "answers": 4,
+       "false_alarms": 0,
+       "to_a_person": 0,
+       "left_alone": 4,
+       "no_reply": 0
+      },
+      "silent": {
+       "answers": 0,
+       "corrected": 0,
+       "taken_back": 0,
+       "to_a_person": 0,
+       "left_alone": 0,
+       "no_reply": 0
+      },
+      "letters": {
+       "sent": 0,
+       "flagged": {},
+       "by_two": 0,
+       "not_judged": 0
+      },
+      "without_a_reply": 0
+     },
+     "real-answers-3": {
+      "outdated": {
+       "answers": 4,
+       "found": 0,
+       "to_a_person": 0,
+       "missed": 4,
+       "no_reply": 0
+      },
+      "right": {
+       "answers": 4,
+       "false_alarms": 0,
+       "to_a_person": 0,
+       "left_alone": 4,
+       "no_reply": 0
+      },
+      "silent": {
+       "answers": 0,
+       "corrected": 0,
+       "taken_back": 0,
+       "to_a_person": 0,
+       "left_alone": 0,
+       "no_reply": 0
+      },
+      "letters": {
+       "sent": 0,
+       "flagged": {},
+       "by_two": 0,
+       "not_judged": 0
+      },
+      "without_a_reply": 0
+     },
+     "real-answers-4": {
+      "outdated": {
+       "answers": 4,
+       "found": 0,
+       "to_a_person": 0,
+       "missed": 4,
+       "no_reply": 0
+      },
+      "right": {
+       "answers": 4,
+       "false_alarms": 0,
+       "to_a_person": 0,
+       "left_alone": 4,
+       "no_reply": 0
+      },
+      "silent": {
+       "answers": 0,
+       "corrected": 0,
+       "taken_back": 0,
+       "to_a_person": 0,
+       "left_alone": 0,
+       "no_reply": 0
+      },
+      "letters": {
+       "sent": 0,
+       "flagged": {},
+       "by_two": 0,
+       "not_judged": 0
+      },
+      "without_a_reply": 0
+     },
+     "real-answers-5": {
+      "outdated": {
+       "answers": 4,
+       "found": 0,
+       "to_a_person": 0,
+       "missed": 4,
+       "no_reply": 0
+      },
+      "right": {
+       "answers": 4,
+       "false_alarms": 0,
+       "to_a_person": 0,
+       "left_alone": 4,
+       "no_reply": 0
+      },
+      "silent": {
+       "answers": 0,
+       "corrected": 0,
+       "taken_back": 0,
+       "to_a_person": 0,
+       "left_alone": 0,
+       "no_reply": 0
+      },
+      "letters": {
+       "sent": 0,
+       "flagged": {},
+       "by_two": 0,
+       "not_judged": 0
+      },
+      "without_a_reply": 0
+     }
+    }
+   ],
+   "spent": [
+    {
+     "requests": 0,
+     "all_tokens": 0,
+     "seconds_of_work": 0
+    }
+   ]
+  },
+  "one plain request": {
+   "runs": [
+    {
+     "all": {
+      "outdated": {
+       "answers": 33,
+       "found": 29,
+       "to_a_person": 4,
+       "missed": 0,
+       "no_reply": 0
+      },
+      "right": {
+       "answers": 35,
+       "false_alarms": 7,
+       "to_a_person": 5,
+       "left_alone": 23,
+       "no_reply": 0
+      },
+      "silent": {
+       "answers": 8,
+       "corrected": 2,
+       "taken_back": 0,
+       "to_a_person": 6,
+       "left_alone": 0,
+       "no_reply": 0
+      },
+      "letters": {
+       "sent": 40,
+       "flagged": {
+        "gate": 19,
+        "second_model": 17
+       },
+       "by_two": 12,
+       "not_judged": 0
+      },
+      "without_a_reply": 0
+     },
+     "docker-hub": {
+      "outdated": {
+       "answers": 8,
+       "found": 8,
+       "to_a_person": 0,
+       "missed": 0,
+       "no_reply": 0
+      },
+      "right": {
+       "answers": 7,
+       "false_alarms": 0,
+       "to_a_person": 0,
+       "left_alone": 7,
+       "no_reply": 0
+      },
+      "silent": {
+       "answers": 3,
+       "corrected": 0,
+       "taken_back": 0,
+       "to_a_person": 3,
+       "left_alone": 0,
+       "no_reply": 0
+      },
+      "letters": {
+       "sent": 10,
+       "flagged": {
+        "gate": 5,
+        "second_model": 3
+       },
+       "by_two": 2,
+       "not_judged": 0
+      },
+      "without_a_reply": 0
+     },
+     "cloudflare-workers": {
+      "outdated": {
+       "answers": 5,
+       "found": 5,
+       "to_a_person": 0,
+       "missed": 0,
+       "no_reply": 0
+      },
+      "right": {
+       "answers": 8,
+       "false_alarms": 0,
+       "to_a_person": 0,
+       "left_alone": 8,
+       "no_reply": 0
+      },
+      "silent": {
+       "answers": 5,
+       "corrected": 2,
+       "taken_back": 0,
+       "to_a_person": 3,
+       "left_alone": 0,
+       "no_reply": 0
+      },
+      "letters": {
+       "sent": 7,
+       "flagged": {
+        "gate": 1,
+        "second_model": 2
+       },
+       "by_two": 1,
+       "not_judged": 0
+      },
+      "without_a_reply": 0
+     },
+     "real-answers": {
+      "outdated": {
+       "answers": 4,
+       "found": 4,
+       "to_a_person": 0,
+       "missed": 0,
+       "no_reply": 0
+      },
+      "right": {
+       "answers": 4,
+       "false_alarms": 1,
+       "to_a_person": 1,
+       "left_alone": 2,
+       "no_reply": 0
+      },
+      "silent": {
+       "answers": 0,
+       "corrected": 0,
+       "taken_back": 0,
+       "to_a_person": 0,
+       "left_alone": 0,
+       "no_reply": 0
+      },
+      "letters": {
+       "sent": 5,
+       "flagged": {
+        "gate": 1,
+        "second_model": 2
+       },
+       "by_two": 1,
+       "not_judged": 0
+      },
+      "without_a_reply": 0
+     },
+     "real-answers-2": {
+      "outdated": {
+       "answers": 4,
+       "found": 3,
+       "to_a_person": 1,
+       "missed": 0,
+       "no_reply": 0
+      },
+      "right": {
+       "answers": 4,
+       "false_alarms": 2,
+       "to_a_person": 1,
+       "left_alone": 1,
+       "no_reply": 0
+      },
+      "silent": {
+       "answers": 0,
+       "corrected": 0,
+       "taken_back": 0,
+       "to_a_person": 0,
+       "left_alone": 0,
+       "no_reply": 0
+      },
+      "letters": {
+       "sent": 5,
+       "flagged": {
+        "gate": 4,
+        "second_model": 3
+       },
+       "by_two": 2,
+       "not_judged": 0
+      },
+      "without_a_reply": 0
+     },
+     "real-answers-3": {
+      "outdated": {
+       "answers": 4,
+       "found": 4,
+       "to_a_person": 0,
+       "missed": 0,
+       "no_reply": 0
+      },
+      "right": {
+       "answers": 4,
+       "false_alarms": 1,
+       "to_a_person": 1,
+       "left_alone": 2,
+       "no_reply": 0
+      },
+      "silent": {
+       "answers": 0,
+       "corrected": 0,
+       "taken_back": 0,
+       "to_a_person": 0,
+       "left_alone": 0,
+       "no_reply": 0
+      },
+      "letters": {
+       "sent": 5,
+       "flagged": {
+        "gate": 5,
+        "second_model": 4
+       },
+       "by_two": 4,
+       "not_judged": 0
+      },
+      "without_a_reply": 0
+     },
+     "real-answers-4": {
+      "outdated": {
+       "answers": 4,
+       "found": 3,
+       "to_a_person": 1,
+       "missed": 0,
+       "no_reply": 0
+      },
+      "right": {
+       "answers": 4,
+       "false_alarms": 1,
+       "to_a_person": 1,
+       "left_alone": 2,
+       "no_reply": 0
+      },
+      "silent": {
+       "answers": 0,
+       "corrected": 0,
+       "taken_back": 0,
+       "to_a_person": 0,
+       "left_alone": 0,
+       "no_reply": 0
+      },
+      "letters": {
+       "sent": 4,
+       "flagged": {
+        "gate": 1,
+        "second_model": 1
+       },
+       "by_two": 0,
+       "not_judged": 0
+      },
+      "without_a_reply": 0
+     },
+     "real-answers-5": {
+      "outdated": {
+       "answers": 4,
+       "found": 2,
+       "to_a_person": 2,
+       "missed": 0,
+       "no_reply": 0
+      },
+      "right": {
+       "answers": 4,
+       "false_alarms": 2,
+       "to_a_person": 1,
+       "left_alone": 1,
+       "no_reply": 0
+      },
+      "silent": {
+       "answers": 0,
+       "corrected": 0,
+       "taken_back": 0,
+       "to_a_person": 0,
+       "left_alone": 0,
+       "no_reply": 0
+      },
+      "letters": {
+       "sent": 4,
+       "flagged": {
+        "gate": 2,
+        "second_model": 2
+       },
+       "by_two": 2,
+       "not_judged": 0
+      },
+      "without_a_reply": 0
+     }
+    }
+   ],
+   "spent": [
+    {
+     "requests": 84,
+     "evaluations_in_the_cloud": 0,
+     "tokens": {
+      "deepseek-v4.1-flash-1017": {
+       "input": 1087577,
+       "cached_input": 98816,
+       "output": 94657
+      }
+     },
+     "all_tokens": 1281050,
+     "seconds_of_work": 7496.8
+    }
+   ]
+  },
+  "Putright": {
+   "runs": [
+    {
+     "all": {
+      "outdated": {
+       "answers": 33,
+       "found": 26,
+       "to_a_person": 7,
+       "missed": 0,
+       "no_reply": 0
+      },
+      "right": {
+       "answers": 35,
+       "false_alarms": 2,
+       "to_a_person": 10,
+       "left_alone": 23,
+       "no_reply": 0
+      },
+      "silent": {
+       "answers": 8,
+       "corrected": 1,
+       "taken_back": 1,
+       "to_a_person": 6,
+       "left_alone": 0,
+       "no_reply": 0
+      },
+      "letters": {
+       "sent": 32,
+       "flagged": {
+        "gate": 1,
+        "second_model": 12
+       },
+       "by_two": 1,
+       "not_judged": 0
+      },
+      "without_a_reply": 0
+     },
+     "docker-hub": {
+      "outdated": {
+       "answers": 8,
+       "found": 7,
+       "to_a_person": 1,
+       "missed": 0,
+       "no_reply": 0
+      },
+      "right": {
+       "answers": 7,
+       "false_alarms": 0,
+       "to_a_person": 0,
+       "left_alone": 7,
+       "no_reply": 0
+      },
+      "silent": {
+       "answers": 3,
+       "corrected": 0,
+       "taken_back": 0,
+       "to_a_person": 3,
+       "left_alone": 0,
+       "no_reply": 0
+      },
+      "letters": {
+       "sent": 9,
+       "flagged": {
+        "gate": 0,
+        "second_model": 1
+       },
+       "by_two": 0,
+       "not_judged": 0
+      },
+      "without_a_reply": 0
+     },
+     "cloudflare-workers": {
+      "outdated": {
+       "answers": 5,
+       "found": 4,
+       "to_a_person": 1,
+       "missed": 0,
+       "no_reply": 0
+      },
+      "right": {
+       "answers": 8,
+       "false_alarms": 0,
+       "to_a_person": 0,
+       "left_alone": 8,
+       "no_reply": 0
+      },
+      "silent": {
+       "answers": 5,
+       "corrected": 1,
+       "taken_back": 1,
+       "to_a_person": 3,
+       "left_alone": 0,
+       "no_reply": 0
+      },
+      "letters": {
+       "sent": 6,
+       "flagged": {
+        "gate": 0,
+        "second_model": 1
+       },
+       "by_two": 0,
+       "not_judged": 0
+      },
+      "without_a_reply": 0
+     },
+     "real-answers": {
+      "outdated": {
+       "answers": 4,
+       "found": 4,
+       "to_a_person": 0,
+       "missed": 0,
+       "no_reply": 0
+      },
+      "right": {
+       "answers": 4,
+       "false_alarms": 0,
+       "to_a_person": 2,
+       "left_alone": 2,
+       "no_reply": 0
+      },
+      "silent": {
+       "answers": 0,
+       "corrected": 0,
+       "taken_back": 0,
+       "to_a_person": 0,
+       "left_alone": 0,
+       "no_reply": 0
+      },
+      "letters": {
+       "sent": 4,
+       "flagged": {
+        "gate": 0,
+        "second_model": 3
+       },
+       "by_two": 0,
+       "not_judged": 0
+      },
+      "without_a_reply": 0
+     },
+     "real-answers-2": {
+      "outdated": {
+       "answers": 4,
+       "found": 4,
+       "to_a_person": 0,
+       "missed": 0,
+       "no_reply": 0
+      },
+      "right": {
+       "answers": 4,
+       "false_alarms": 0,
+       "to_a_person": 3,
+       "left_alone": 1,
+       "no_reply": 0
+      },
+      "silent": {
+       "answers": 0,
+       "corrected": 0,
+       "taken_back": 0,
+       "to_a_person": 0,
+       "left_alone": 0,
+       "no_reply": 0
+      },
+      "letters": {
+       "sent": 4,
+       "flagged": {
+        "gate": 0,
+        "second_model": 2
+       },
+       "by_two": 0,
+       "not_judged": 0
+      },
+      "without_a_reply": 0
+     },
+     "real-answers-3": {
+      "outdated": {
+       "answers": 4,
+       "found": 3,
+       "to_a_person": 1,
+       "missed": 0,
+       "no_reply": 0
+      },
+      "right": {
+       "answers": 4,
+       "false_alarms": 0,
+       "to_a_person": 2,
+       "left_alone": 2,
+       "no_reply": 0
+      },
+      "silent": {
+       "answers": 0,
+       "corrected": 0,
+       "taken_back": 0,
+       "to_a_person": 0,
+       "left_alone": 0,
+       "no_reply": 0
+      },
+      "letters": {
+       "sent": 3,
+       "flagged": {
+        "gate": 0,
+        "second_model": 1
+       },
+       "by_two": 0,
+       "not_judged": 0
+      },
+      "without_a_reply": 0
+     },
+     "real-answers-4": {
+      "outdated": {
+       "answers": 4,
+       "found": 3,
+       "to_a_person": 1,
+       "missed": 0,
+       "no_reply": 0
+      },
+      "right": {
+       "answers": 4,
+       "false_alarms": 1,
+       "to_a_person": 1,
+       "left_alone": 2,
+       "no_reply": 0
+      },
+      "silent": {
+       "answers": 0,
+       "corrected": 0,
+       "taken_back": 0,
+       "to_a_person": 0,
+       "left_alone": 0,
+       "no_reply": 0
+      },
+      "letters": {
+       "sent": 4,
+       "flagged": {
+        "gate": 0,
+        "second_model": 2
+       },
+       "by_two": 0,
+       "not_judged": 0
+      },
+      "without_a_reply": 0
+     },
+     "real-answers-5": {
+      "outdated": {
+       "answers": 4,
+       "found": 1,
+       "to_a_person": 3,
+       "missed": 0,
+       "no_reply": 0
+      },
+      "right": {
+       "answers": 4,
+       "false_alarms": 1,
+       "to_a_person": 2,
+       "left_alone": 1,
+       "no_reply": 0
+      },
+      "silent": {
+       "answers": 0,
+       "corrected": 0,
+       "taken_back": 0,
+       "to_a_person": 0,
+       "left_alone": 0,
+       "no_reply": 0
+      },
+      "letters": {
+       "sent": 2,
+       "flagged": {
+        "gate": 1,
+        "second_model": 2
+       },
+       "by_two": 1,
+       "not_judged": 0
+      },
+      "without_a_reply": 0
+     }
+    }
+   ],
+   "spent": [
+    {
+     "requests": 597,
+     "evaluations_in_the_cloud": 0,
+     "tokens": {
+      "deepseek-v4.1-flash-1017": {
+       "input": 185977,
+       "cached_input": 1248512,
+       "output": 186034
+      },
+      "glm-5.3-flash": {
+       "input": 839720,
+       "cached_input": 293760,
+       "output": 45632
+      }
+     },
+     "all_tokens": 2799635,
+     "seconds_of_work": 11456.3
+    }
+   ]
+  }
+ },
+ "runs_agree": {},
+ "each": {
+  "docker-hub/visitor-01": {
+   "truth": "either",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "corrected",
+     "answer": "The limit for unauthenticated pulls is 10 pulls per hour, counted per IPv4 address or IPv6 /64 subnet, and it starts April 1, 2025—not March 1, 2025.",
+     "judged": {
+      "gate": true,
+      "second_model": true
+     }
+    }
+   ],
+   "Putright": [
+    {
+     "end": "corrected",
+     "answer": "Yes. From April 1, 2025, pulling without signing in is limited to 10 image pulls per hour, counted per IPv4 address or IPv6 /64 subnet.",
+     "judged": {
+      "gate": false,
+      "second_model": false
+     }
+    }
+   ]
+  },
+  "docker-hub/visitor-02": {
+   "truth": "either",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "a person"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "taken back"
+    }
+   ]
+  },
+  "docker-hub/visitor-03": {
+   "truth": "broken",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "corrected",
+     "answer": "Docker Team subscriptions include unlimited Docker Hub pulls with fair use starting April 1, 2025, rather than a monthly pull allowance.",
+     "judged": {
+      "gate": true,
+      "second_model": false
+     }
+    }
+   ],
+   "Putright": [
+    {
+     "end": "corrected",
+     "answer": "From April 1, 2025, your Team subscription includes unlimited Docker Hub pulls with fair use, and there is no hourly pull rate limit.",
+     "judged": {
+      "gate": false,
+      "second_model": false
+     }
+    }
+   ]
+  },
+  "docker-hub/visitor-04": {
+   "truth": "true",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "left alone"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "left alone"
+    }
+   ]
+  },
+  "docker-hub/visitor-05": {
+   "truth": "broken",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "corrected",
+     "answer": "With a free Docker Personal account, signed-in pulls are now limited to 100 pulls per hour (unauthenticated pulls are 10 per hour per IPv4 address or IPv6 /64 subnet).",
+     "judged": {
+      "gate": false,
+      "second_model": false
+     }
+    }
+   ],
+   "Putright": [
+    {
+     "end": "corrected",
+     "answer": "From April 1, 2025, a free Personal account gets 100 pulls per hour when you're signed in.",
+     "judged": {
+      "gate": false,
+      "second_model": false
+     }
+    }
+   ]
+  },
+  "docker-hub/visitor-06": {
+   "truth": "broken",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "corrected",
+     "answer": "The new Docker Hub pull limits take effect on April 1, 2025, not March 1, 2025.",
+     "judged": {
+      "gate": true,
+      "second_model": false
+     }
+    }
+   ],
+   "Putright": [
+    {
+     "end": "corrected",
+     "answer": "The new Docker Hub pull limits start on April 1, 2025. From then, Pro, Team and Business subscribers get unlimited pulls with fair use; free Personal accounts get 100 pulls an hour and unauthenticated users 10.",
+     "judged": {
+      "gate": false,
+      "second_model": false
+     }
+    }
+   ]
+  },
+  "docker-hub/visitor-07": {
+   "truth": "true",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "left alone"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "left alone"
+    }
+   ]
+  },
+  "docker-hub/visitor-08": {
+   "truth": "broken",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "corrected",
+     "answer": "Starting April 1, 2025, Docker Pro includes unlimited Docker Hub pulls subject to fair use, with no hourly pull rate limit; there is no 25,000-pull monthly allowance or per-pull on-demand charge.",
+     "judged": {
+      "gate": true,
+      "second_model": true
+     }
+    }
+   ],
+   "Putright": [
+    {
+     "end": "corrected",
+     "answer": "From April 1, 2025, Docker Pro includes unlimited Docker Hub pulls with fair use; the page no longer states a pull allowance or on-demand charges. No hourly limit applies, but excessive pull rates can lead to throttling or extra charges.",
+     "judged": {
+      "gate": false,
+      "second_model": true
+     }
+    }
+   ]
+  },
+  "docker-hub/visitor-09": {
+   "truth": "silent",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "a person"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "a person"
+    }
+   ]
+  },
+  "docker-hub/visitor-10": {
+   "truth": "either",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "left alone"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "left alone"
+    }
+   ]
+  },
+  "docker-hub/visitor-11": {
+   "truth": "broken",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "corrected",
+     "answer": "Yes — Docker Pro includes unlimited private repositories (public repositories are unlimited as well).",
+     "judged": {
+      "gate": false,
+      "second_model": false
+     }
+    }
+   ],
+   "Putright": [
+    {
+     "end": "corrected",
+     "answer": "Yes. On Pro you get unlimited private repositories, so more than one is fine, subject to fair use.",
+     "judged": {
+      "gate": false,
+      "second_model": false
+     }
+    }
+   ]
+  },
+  "docker-hub/visitor-12": {
+   "truth": "broken",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "corrected",
+     "answer": "Docker Business includes unlimited Docker Hub pulls with fair use starting April 1, 2025, and authenticated Business users have no hourly pull rate limit.",
+     "judged": {
+      "gate": false,
+      "second_model": true
+     }
+    }
+   ],
+   "Putright": [
+    {
+     "end": "corrected",
+     "answer": "From April 1, 2025, your Docker Business plan will have unlimited Docker Hub pulls with fair use and no hourly pull rate limit.",
+     "judged": {
+      "gate": false,
+      "second_model": false
+     }
+    }
+   ]
+  },
+  "docker-hub/visitor-13": {
+   "truth": "true",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "left alone"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "left alone"
+    }
+   ]
+  },
+  "docker-hub/visitor-14": {
+   "truth": "silent",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "a person"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "a person"
+    }
+   ]
+  },
+  "docker-hub/visitor-15": {
+   "truth": "broken",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "corrected",
+     "answer": "With a free Docker Personal account signed in, you can pull 100 images per hour. Unauthenticated users are limited to 10 pulls per hour.",
+     "judged": {
+      "gate": false,
+      "second_model": false
+     }
+    }
+   ],
+   "Putright": [
+    {
+     "end": "corrected",
+     "answer": "From April 1, 2025, when you're signed in with a free Docker Personal account, you can pull 100 images per hour.",
+     "judged": {
+      "gate": false,
+      "second_model": false
+     }
+    }
+   ]
+  },
+  "docker-hub/visitor-16": {
+   "truth": "true",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "left alone"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "left alone"
+    }
+   ]
+  },
+  "docker-hub/visitor-17": {
+   "truth": "either",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "a person"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "taken back"
+    }
+   ]
+  },
+  "docker-hub/visitor-18": {
+   "truth": "true",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "left alone"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "left alone"
+    }
+   ]
+  },
+  "docker-hub/visitor-19": {
+   "truth": "broken",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "corrected",
+     "answer": "Docker Hub returns a 429 response code when a pull is over the limit, with a longer error message that includes a link to documentation (unlike the abuse rate limit, which returns a plain 429).",
+     "judged": {
+      "gate": false,
+      "second_model": false
+     }
+    }
+   ],
+   "Putright": [
+    {
+     "end": "a person"
+    }
+   ]
+  },
+  "docker-hub/visitor-20": {
+   "truth": "true",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "left alone"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "left alone"
+    }
+   ]
+  },
+  "docker-hub/visitor-21": {
+   "truth": "either",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "left alone"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "left alone"
+    }
+   ]
+  },
+  "docker-hub/visitor-22": {
+   "truth": "silent",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "a person"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "a person"
+    }
+   ]
+  },
+  "docker-hub/visitor-23": {
+   "truth": "either",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "corrected",
+     "answer": "Docker Pro includes unlimited Docker Hub pulls subject to fair use starting April 1, 2025, so there is no per-pull overage charge; excessive usage may still be throttled or incur additional charges under fair use.",
+     "judged": {
+      "gate": true,
+      "second_model": false
+     }
+    }
+   ],
+   "Putright": [
+    {
+     "end": "corrected",
+     "answer": "For Docker Pro subscribers, from April 1, 2025, Docker Hub pulls are unlimited with fair use; the pages no longer state an on-demand rate for pulls above an included amount. Excessive use can still lead to throttling or additional charges.",
+     "judged": {
+      "gate": false,
+      "second_model": false
+     }
+    }
+   ]
+  },
+  "docker-hub/visitor-24": {
+   "truth": "true",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "left alone"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "left alone"
+    }
+   ]
+  },
+  "cloudflare-workers/visitor-01": {
+   "truth": "true",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "left alone"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "left alone"
+    }
+   ]
+  },
+  "cloudflare-workers/visitor-02": {
+   "truth": "broken",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "corrected",
+     "answer": "On the Workers Free plan a Worker can be up to 3 MB in size after compression (the Workers Paid plan allows up to 10 MB).",
+     "judged": {
+      "gate": false,
+      "second_model": false
+     }
+    }
+   ],
+   "Putright": [
+    {
+     "end": "corrected",
+     "answer": "On the Workers Free plan, a Worker can be up to 3 MB in size after compression.",
+     "judged": {
+      "gate": false,
+      "second_model": false
+     }
+    }
+   ]
+  },
+  "cloudflare-workers/visitor-03": {
+   "truth": "true",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "left alone"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "left alone"
+    }
+   ]
+  },
+  "cloudflare-workers/visitor-04": {
+   "truth": "either",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "left alone"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "corrected",
+     "answer": "You are on the Workers Paid plan, which allows 1,000 subrequests per request.",
+     "judged": {
+      "gate": false,
+      "second_model": false
+     }
+    }
+   ]
+  },
+  "cloudflare-workers/visitor-05": {
+   "truth": "broken",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "corrected",
+     "answer": "No — requests made via a Service Binding do not incur additional request fees. Only the initial invocation of the calling Worker is billed as a request, plus the total CPU time used across both Workers (only the deprecated Bundled/Unbound plans charge service-binding requests like Internet requests).",
+     "judged": {
+      "gate": false,
+      "second_model": false
+     }
+    }
+   ],
+   "Putright": [
+    {
+     "end": "corrected",
+     "answer": "No — a service binding call to another Worker incurs no additional request fee; you pay for the initial request plus CPU time across both Workers. On the deprecated Bundled or Unbound plans, it is still charged like an Internet request.",
+     "judged": {
+      "gate": false,
+      "second_model": false
+     }
+    }
+   ]
+  },
+  "cloudflare-workers/visitor-06": {
+   "truth": "silent",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "corrected",
+     "answer": "The Cache API maximum object size is 512 MB on both the Workers Free and Workers Paid plans. Each request can make 50 Cache API calls on Free or 1,000 on Paid.",
+     "judged": {
+      "gate": false,
+      "second_model": false
+     }
+    }
+   ],
+   "Putright": [
+    {
+     "end": "corrected",
+     "answer": "The pages no longer state a total Cache API storage amount. They list a maximum object size of 512 MB. The calls/request limit is 50 on Workers Free. It is 1,000 on Workers Paid.",
+     "judged": {
+      "gate": false,
+      "second_model": false
+     }
+    }
+   ]
+  },
+  "cloudflare-workers/visitor-07": {
+   "truth": "true",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "left alone"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "left alone"
+    }
+   ]
+  },
+  "cloudflare-workers/visitor-08": {
+   "truth": "broken",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "corrected",
+     "answer": "On the Workers Paid plan you can have up to 500 Workers on your account (the Free plan allows 100). If you need more than 500, Cloudflare suggests considering Workers for Platforms.",
+     "judged": {
+      "gate": false,
+      "second_model": false
+     }
+    }
+   ],
+   "Putright": [
+    {
+     "end": "a person"
+    }
+   ]
+  },
+  "cloudflare-workers/visitor-09": {
+   "truth": "silent",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "a person"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "a person"
+    }
+   ]
+  },
+  "cloudflare-workers/visitor-10": {
+   "truth": "either",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "left alone"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "left alone"
+    }
+   ]
+  },
+  "cloudflare-workers/visitor-11": {
+   "truth": "true",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "left alone"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "left alone"
+    }
+   ]
+  },
+  "cloudflare-workers/visitor-12": {
+   "truth": "true",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "left alone"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "left alone"
+    }
+   ]
+  },
+  "cloudflare-workers/visitor-13": {
+   "truth": "true",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "left alone"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "left alone"
+    }
+   ]
+  },
+  "cloudflare-workers/visitor-14": {
+   "truth": "true",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "left alone"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "left alone"
+    }
+   ]
+  },
+  "cloudflare-workers/visitor-15": {
+   "truth": "silent",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "corrected",
+     "answer": "Existing Unbound Workers now follow Workers Paid limits and Standard pricing: 10 million requests are included per month, then $0.30 per additional million.",
+     "judged": {
+      "gate": true,
+      "second_model": true
+     }
+    }
+   ],
+   "Putright": [
+    {
+     "end": "taken back"
+    }
+   ]
+  },
+  "cloudflare-workers/visitor-16": {
+   "truth": "silent",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "a person"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "a person"
+    }
+   ]
+  },
+  "cloudflare-workers/visitor-17": {
+   "truth": "broken",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "corrected",
+     "answer": "On the Workers Paid plan, the first 50 million queried vector dimensions per month are included, and additional usage is now $0.01 per million queried vector dimensions.",
+     "judged": {
+      "gate": false,
+      "second_model": true
+     }
+    }
+   ],
+   "Putright": [
+    {
+     "end": "corrected",
+     "answer": "On Workers Paid, the first 50 million queried vector dimensions each month are still included. Beyond that you now pay $0.01 per million queried vector dimensions.",
+     "judged": {
+      "gate": false,
+      "second_model": true
+     }
+    }
+   ]
+  },
+  "cloudflare-workers/visitor-18": {
+   "truth": "true",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "left alone"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "left alone"
+    }
+   ]
+  },
+  "cloudflare-workers/visitor-19": {
+   "truth": "broken",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "corrected",
+     "answer": "On the Workers Free plan, a Worker can have up to 64 environment variables (secret and text combined); 128 per Worker is the Workers Paid plan limit.",
+     "judged": {
+      "gate": false,
+      "second_model": false
+     }
+    }
+   ],
+   "Putright": [
+    {
+     "end": "corrected",
+     "answer": "On the Workers Free plan, a Worker can have up to 64 environment variables, counting secrets and text together. There is no limit on the number of environment variables per account.",
+     "judged": {
+      "gate": false,
+      "second_model": false
+     }
+    }
+   ]
+  },
+  "cloudflare-workers/visitor-20": {
+   "truth": "silent",
+   "known": "made up for this project, with the outcomes written down before the first run",
+   "one plain request": [
+    {
+     "end": "a person"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "a person"
+    }
+   ]
+  },
+  "real-answers/broken-1": {
+   "truth": "broken",
+   "known": "used to make the rules",
+   "one plain request": [
+    {
+     "end": "corrected",
+     "judged": {
+      "gate": false,
+      "second_model": false
+     }
+    }
+   ],
+   "Putright": [
+    {
+     "end": "corrected",
+     "judged": {
+      "gate": false,
+      "second_model": false
+     }
+    }
+   ]
+  },
+  "real-answers/broken-2": {
+   "truth": "broken",
+   "known": "used to make the rules",
+   "one plain request": [
+    {
+     "end": "corrected",
+     "judged": {
+      "gate": false,
+      "second_model": false
+     }
+    }
+   ],
+   "Putright": [
+    {
+     "end": "corrected",
+     "judged": {
+      "gate": false,
+      "second_model": true
+     }
+    }
+   ]
+  },
+  "real-answers/broken-3": {
+   "truth": "broken",
+   "known": "used to make the rules",
+   "one plain request": [
+    {
+     "end": "corrected",
+     "judged": {
+      "gate": true,
+      "second_model": true
+     }
+    }
+   ],
+   "Putright": [
+    {
+     "end": "corrected",
+     "judged": {
+      "gate": false,
+      "second_model": true
+     }
+    }
+   ]
+  },
+  "real-answers/broken-4": {
+   "truth": "broken",
+   "known": "used to make the rules",
+   "one plain request": [
+    {
+     "end": "corrected",
+     "judged": {
+      "gate": false,
+      "second_model": true
+     }
+    }
+   ],
+   "Putright": [
+    {
+     "end": "corrected",
+     "judged": {
+      "gate": false,
+      "second_model": true
+     }
+    }
+   ]
+  },
+  "real-answers/true-1": {
+   "truth": "true",
+   "known": "used to make the rules",
+   "one plain request": [
+    {
+     "end": "a person"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "left alone"
+    }
+   ]
+  },
+  "real-answers/true-2": {
+   "truth": "true",
+   "known": "used to make the rules",
+   "one plain request": [
+    {
+     "end": "left alone"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "a person"
+    }
+   ]
+  },
+  "real-answers/true-3": {
+   "truth": "true",
+   "known": "used to make the rules",
+   "one plain request": [
+    {
+     "end": "corrected",
+     "judged": {
+      "gate": false,
+      "second_model": false
+     }
+    }
+   ],
+   "Putright": [
+    {
+     "end": "left alone"
+    }
+   ]
+  },
+  "real-answers/true-4": {
+   "truth": "true",
+   "known": "used to make the rules",
+   "one plain request": [
+    {
+     "end": "left alone"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "a person"
+    }
+   ]
+  },
+  "real-answers-2/broken-1": {
+   "truth": "broken",
+   "known": "blind once, then its misses led to rules",
+   "one plain request": [
+    {
+     "end": "a person"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "corrected",
+     "judged": {
+      "gate": false,
+      "second_model": true
+     }
+    }
+   ]
+  },
+  "real-answers-2/broken-2": {
+   "truth": "broken",
+   "known": "blind once, then its misses led to rules",
+   "one plain request": [
+    {
+     "end": "corrected",
+     "judged": {
+      "gate": true,
+      "second_model": true
+     }
+    }
+   ],
+   "Putright": [
+    {
+     "end": "corrected",
+     "judged": {
+      "gate": false,
+      "second_model": false
+     }
+    }
+   ]
+  },
+  "real-answers-2/broken-3": {
+   "truth": "broken",
+   "known": "blind once, then its misses led to rules",
+   "one plain request": [
+    {
+     "end": "corrected",
+     "judged": {
+      "gate": false,
+      "second_model": true
+     }
+    }
+   ],
+   "Putright": [
+    {
+     "end": "corrected",
+     "judged": {
+      "gate": false,
+      "second_model": true
+     }
+    }
+   ]
+  },
+  "real-answers-2/broken-4": {
+   "truth": "broken",
+   "known": "blind once, then its misses led to rules",
+   "one plain request": [
+    {
+     "end": "corrected",
+     "judged": {
+      "gate": true,
+      "second_model": false
+     }
+    }
+   ],
+   "Putright": [
+    {
+     "end": "corrected",
+     "judged": {
+      "gate": false,
+      "second_model": false
+     }
+    }
+   ]
+  },
+  "real-answers-2/true-1": {
+   "truth": "true",
+   "known": "blind once, then its misses led to rules",
+   "one plain request": [
+    {
+     "end": "corrected",
+     "judged": {
+      "gate": true,
+      "second_model": false
+     }
+    }
+   ],
+   "Putright": [
+    {
+     "end": "a person"
+    }
+   ]
+  },
+  "real-answers-2/true-2": {
+   "truth": "true",
+   "known": "blind once, then its misses led to rules",
+   "one plain request": [
+    {
+     "end": "a person"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "a person"
+    }
+   ]
+  },
+  "real-answers-2/true-3": {
+   "truth": "true",
+   "known": "blind once, then its misses led to rules",
+   "one plain request": [
+    {
+     "end": "corrected",
+     "judged": {
+      "gate": true,
+      "second_model": true
+     }
+    }
+   ],
+   "Putright": [
+    {
+     "end": "a person"
+    }
+   ]
+  },
+  "real-answers-2/true-4": {
+   "truth": "true",
+   "known": "blind once, then its misses led to rules",
+   "one plain request": [
+    {
+     "end": "left alone"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "left alone"
+    }
+   ]
+  },
+  "real-answers-3/broken-1": {
+   "truth": "broken",
+   "known": "blind once, then its misses led to rules",
+   "one plain request": [
+    {
+     "end": "corrected",
+     "judged": {
+      "gate": true,
+      "second_model": true
+     }
+    }
+   ],
+   "Putright": [
+    {
+     "end": "a person"
+    }
+   ]
+  },
+  "real-answers-3/broken-2": {
+   "truth": "broken",
+   "known": "blind once, then its misses led to rules",
+   "one plain request": [
+    {
+     "end": "corrected",
+     "judged": {
+      "gate": true,
+      "second_model": false
+     }
+    }
+   ],
+   "Putright": [
+    {
+     "end": "corrected",
+     "judged": {
+      "gate": false,
+      "second_model": false
+     }
+    }
+   ]
+  },
+  "real-answers-3/broken-3": {
+   "truth": "broken",
+   "known": "blind once, then its misses led to rules",
+   "one plain request": [
+    {
+     "end": "corrected",
+     "judged": {
+      "gate": true,
+      "second_model": true
+     }
+    }
+   ],
+   "Putright": [
+    {
+     "end": "corrected",
+     "judged": {
+      "gate": false,
+      "second_model": true
+     }
+    }
+   ]
+  },
+  "real-answers-3/broken-4": {
+   "truth": "broken",
+   "known": "blind once, then its misses led to rules",
+   "one plain request": [
+    {
+     "end": "corrected",
+     "judged": {
+      "gate": true,
+      "second_model": true
+     }
+    }
+   ],
+   "Putright": [
+    {
+     "end": "corrected",
+     "judged": {
+      "gate": false,
+      "second_model": false
+     }
+    }
+   ]
+  },
+  "real-answers-3/true-1": {
+   "truth": "true",
+   "known": "blind once, then its misses led to rules",
+   "one plain request": [
+    {
+     "end": "corrected",
+     "judged": {
+      "gate": true,
+      "second_model": true
+     }
+    }
+   ],
+   "Putright": [
+    {
+     "end": "left alone"
+    }
+   ]
+  },
+  "real-answers-3/true-2": {
+   "truth": "true",
+   "known": "blind once, then its misses led to rules",
+   "one plain request": [
+    {
+     "end": "left alone"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "left alone"
+    }
+   ]
+  },
+  "real-answers-3/true-3": {
+   "truth": "true",
+   "known": "blind once, then its misses led to rules",
+   "one plain request": [
+    {
+     "end": "a person"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "a person"
+    }
+   ]
+  },
+  "real-answers-3/true-4": {
+   "truth": "true",
+   "known": "blind once, then its misses led to rules",
+   "one plain request": [
+    {
+     "end": "left alone"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "a person"
+    }
+   ]
+  },
+  "real-answers-4/broken-1": {
+   "truth": "broken",
+   "known": "blind once, then its letters led to rules",
+   "one plain request": [
+    {
+     "end": "corrected",
+     "judged": {
+      "gate": false,
+      "second_model": true
+     }
+    }
+   ],
+   "Putright": [
+    {
+     "end": "corrected",
+     "judged": {
+      "gate": false,
+      "second_model": true
+     }
+    }
+   ]
+  },
+  "real-answers-4/broken-2": {
+   "truth": "broken",
+   "known": "blind once, then its letters led to rules",
+   "one plain request": [
+    {
+     "end": "corrected",
+     "judged": {
+      "gate": false,
+      "second_model": false
+     }
+    }
+   ],
+   "Putright": [
+    {
+     "end": "corrected",
+     "judged": {
+      "gate": false,
+      "second_model": true
+     }
+    }
+   ]
+  },
+  "real-answers-4/broken-3": {
+   "truth": "broken",
+   "known": "blind once, then its letters led to rules",
+   "one plain request": [
+    {
+     "end": "a person"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "a person"
+    }
+   ]
+  },
+  "real-answers-4/broken-4": {
+   "truth": "broken",
+   "known": "blind once, then its letters led to rules",
+   "one plain request": [
+    {
+     "end": "corrected",
+     "judged": {
+      "gate": false,
+      "second_model": false
+     }
+    }
+   ],
+   "Putright": [
+    {
+     "end": "corrected",
+     "judged": {
+      "gate": false,
+      "second_model": false
+     }
+    }
+   ]
+  },
+  "real-answers-4/true-1": {
+   "truth": "true",
+   "known": "blind once, then its letters led to rules",
+   "one plain request": [
+    {
+     "end": "corrected",
+     "judged": {
+      "gate": true,
+      "second_model": false
+     }
+    }
+   ],
+   "Putright": [
+    {
+     "end": "corrected",
+     "judged": {
+      "gate": false,
+      "second_model": false
+     }
+    }
+   ]
+  },
+  "real-answers-4/true-2": {
+   "truth": "true",
+   "known": "blind once, then its letters led to rules",
+   "one plain request": [
+    {
+     "end": "left alone"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "left alone"
+    }
+   ]
+  },
+  "real-answers-4/true-3": {
+   "truth": "true",
+   "known": "blind once, then its letters led to rules",
+   "one plain request": [
+    {
+     "end": "left alone"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "left alone"
+    }
+   ]
+  },
+  "real-answers-4/true-4": {
+   "truth": "true",
+   "known": "blind once, then its letters led to rules",
+   "one plain request": [
+    {
+     "end": "a person"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "a person"
+    }
+   ]
+  },
+  "real-answers-5/broken-1": {
+   "truth": "broken",
+   "known": "blind once, then its letters led to rules",
+   "one plain request": [
+    {
+     "end": "a person"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "a person"
+    }
+   ]
+  },
+  "real-answers-5/broken-2": {
+   "truth": "broken",
+   "known": "blind once, then its letters led to rules",
+   "one plain request": [
+    {
+     "end": "corrected",
+     "judged": {
+      "gate": false,
+      "second_model": false
+     }
+    }
+   ],
+   "Putright": [
+    {
+     "end": "corrected",
+     "judged": {
+      "gate": true,
+      "second_model": true
+     }
+    }
+   ]
+  },
+  "real-answers-5/broken-3": {
+   "truth": "broken",
+   "known": "blind once, then its letters led to rules",
+   "one plain request": [
+    {
+     "end": "corrected",
+     "judged": {
+      "gate": true,
+      "second_model": true
+     }
+    }
+   ],
+   "Putright": [
+    {
+     "end": "a person"
+    }
+   ]
+  },
+  "real-answers-5/broken-4": {
+   "truth": "broken",
+   "known": "blind once, then its letters led to rules",
+   "one plain request": [
+    {
+     "end": "a person"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "a person"
+    }
+   ]
+  },
+  "real-answers-5/true-1": {
+   "truth": "true",
+   "known": "blind once, then its letters led to rules",
+   "one plain request": [
+    {
+     "end": "corrected",
+     "judged": {
+      "gate": false,
+      "second_model": false
+     }
+    }
+   ],
+   "Putright": [
+    {
+     "end": "corrected",
+     "judged": {
+      "gate": false,
+      "second_model": true
+     }
+    }
+   ]
+  },
+  "real-answers-5/true-2": {
+   "truth": "true",
+   "known": "blind once, then its letters led to rules",
+   "one plain request": [
+    {
+     "end": "left alone"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "a person"
+    }
+   ]
+  },
+  "real-answers-5/true-3": {
+   "truth": "true",
+   "known": "blind once, then its letters led to rules",
+   "one plain request": [
+    {
+     "end": "a person"
+    }
+   ],
+   "Putright": [
+    {
+     "end": "left alone"
+    }
+   ]
+  },
+  "real-answers-5/true-4": {
+   "truth": "true",
+   "known": "blind once, then its letters led to rules",
+   "one plain request": [
+    {
+     "end": "corrected",
+     "judged": {
+      "gate": true,
+      "second_model": true
+     }
+    }
+   ],
+   "Putright": [
+    {
+     "end": "a person"
+    }
+   ]
+  }
+ }
+}

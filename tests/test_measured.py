@@ -143,3 +143,22 @@ def test_a_later_measurement_is_read_from_its_first_run(monkeypatch, tmp_path):
     put("baseline-2026-12-27", date="2026-12-27", answers=44, ways={"nobody looks": way(0), "Putright": way(8)})
     put("baseline-letters-2026-12-27", date="2026-12-27")
     assert measured._baseline() == {"date": "2026-12-27", "answers": 44, "outdated": 9, "right": 30, "ways": [{"who": "nobody looks", "found": 0, "to_a_person": 0, "missed": 9, "no_reply": 0, "false_alarms": 1}, {"who": "Putright", "found": 8, "to_a_person": 0, "missed": 1, "no_reply": 0, "false_alarms": 1}]}
+
+
+def test_the_comparison_with_one_plain_request_has_the_figures_of_its_files():
+    kept = lambda name: json.loads((ROOT / "evidence" / f"{name}.json").read_text(encoding="utf-8"))  # noqa: E731
+    found, readers, said = kept("baseline-2026-12-26"), [kept(f"baseline-letters-2026-12-26{n}") for n in ("", "-2")], plain(BENCHMARKS)
+    assert readers[0]["letters"] == readers[1]["letters"] and readers[0]["untrue"] == readers[1]["untrue"] and len(readers[0]["untrue"]) == 5 and "Each named the same five as untrue." in said
+    for way, label in (("one plain request", "One plain request"), ("Putright", "Putright")):
+        run, read = found["ways"][way]["runs"][0]["all"], readers[0]["letters"][way]
+        late, right = run["outdated"], run["right"]
+        assert late["missed"] == 0 and read["letters"] == run["letters"]["sent"] and not read["not_read"]
+        assert f"| {label} | {late['found']} of {late['answers']} | {late['to_a_person']} | 0 | {right['false_alarms']} of {right['answers']} | {read['letters']} | {read['untrue']} of {read['letters']} |" in said
+    left = {way: sum(found["ways"][way]["runs"][0]["all"][part]["to_a_person"] for part in ("outdated", "right", "silent")) for way in ("Putright", "one plain request")}
+    assert f"Of all {found['answers']} answers Putright left {left['Putright']} to a person and the plain request {left['one plain request']}." in said
+    prices = json.loads((ROOT / "data" / "prices.json").read_text(encoding="utf-8"))["per_million_tokens"]
+    spent = {way: found["ways"][way]["spent"][0] for way in left}
+    cents = {round(sum(n * prices[model][kind] for model, used in s["tokens"].items() for kind, n in used.items()) / 10_000) for s in spent.values()}
+    assert cents == {44} and "both come to 44 US cents for the 84 answers" in said and f"Putright made {spent['Putright']['requests']} requests and the plain way {spent['one plain request']['requests']}." in said
+    cached = sum(used["cached_input"] for used in spent["Putright"]["tokens"].values())
+    assert cached > spent["Putright"]["all_tokens"] / 2

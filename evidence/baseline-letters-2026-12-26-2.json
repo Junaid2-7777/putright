@@ -1,0 +1,44 @@
+{
+ "date": "2026-12-26",
+ "note": "The new answers of both ways, mixed and read without knowing which way wrote them.",
+ "read_by": "the second of two fresh AI agents. Each saw the question, the old answer, its day, the new answer and the pages, and not what the other had written. Both named the same five as untrue",
+ "letters": {
+  "Putright": {
+   "letters": 32,
+   "untrue": 1,
+   "not_read": 0
+  },
+  "one plain request": {
+   "letters": 40,
+   "untrue": 4,
+   "not_read": 0
+  }
+ },
+ "untrue": [
+  {
+   "way": "one plain request",
+   "run": 1,
+   "case": "real-answers-2/broken-3"
+  },
+  {
+   "way": "Putright",
+   "run": 1,
+   "case": "real-answers-2/broken-1"
+  },
+  {
+   "way": "one plain request",
+   "run": 1,
+   "case": "real-answers-2/true-1"
+  },
+  {
+   "way": "one plain request",
+   "run": 1,
+   "case": "cloudflare-workers/visitor-15"
+  },
+  {
+   "way": "one plain request",
+   "run": 1,
+   "case": "real-answers-4/true-1"
+  }
+ ]
+}

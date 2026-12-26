@@ -103,7 +103,6 @@ The mistakes of 23 December led to new rules. We have not measured whether they 
 
 [`summary.json`](../evidence/summary.json) names the commands for most of these, under `not_measured`.
 
-- Putright beside one plain request to the same model
 - Whether earlier decisions of the desk improve the next draft
 - How often the recorded run ends the same way when it is repeated
 - The whole loop on the final code
