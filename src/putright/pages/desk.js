@@ -269,7 +269,7 @@ function sort() {
     tell: [['', fixed.filter(told).sort((a, b) => urgent(b) - urgent(a) || same(a).localeCompare(same(b))).map(r => of(r, kindOf(r)))]],
     read: [
       ['The page seems to contradict these.', [...reads.filter(r => r.harm), ...reads.filter(r => r.against && !r.harm)].map(r => ({...wrote(r), text: r.harm ? 'About money, a refund, data or security' : ''}))],
-      ['No correction passed the test for these.', [...wait.filter(r => !ready(r)).map(r => of(r, r.method === 'none' ? 'The customer says that it is wrong' : 'Needs a person'))]],
+      ['No correction passed the test for these.', [...wait.filter(r => !ready(r)).map(r => of(r, r.method === 'none' ? `${saysSo(r)} that it is wrong` : 'Needs a person'))]],
       ['The work on these stopped before a correction was done.', work.filter(r => !going(r.answer)).map(r => ({...wrote(r), text: ''}))],
       ['No line of the page settles these.', reads.filter(r => !r.harm && !r.against && !r.partly).map(r => ({...wrote(r), text: 'Putright could not settle it'}))],
       ['The page settles only a part of these.', reads.filter(r => !r.harm && !r.against && r.partly).map(r => ({...wrote(r), text: 'Names an amount that no line settles'}))]],
@@ -494,8 +494,9 @@ function letter(r, was, family, waits, sent) {
 /* The repair that this card is about. One from an earlier version that never got a decision is history. */
 const about = a => a.repairs.find(x => x.id === byAnswer.get(a.id)?.id) || a.repairs.findLast(x => x.approval !== 'waiting' && x.approval !== 'overtaken')
 function draw(a, live) {
-  const r = about(a), fixed = ready(r), again = data.work.again.includes(a.id), waits = r?.approval === 'waiting' && !again, p = r?.proof || {}, there = a.results.filter(x => x.release === r?.after_release)
-  const check = (fixed && there.filter(x => x.verdict === 'broken').at(-1)) || there.at(-1) || a.results.at(-1), detail = JSON.parse(check?.detail || '{}'), pending = data.pending.some(x => x.id === a.id), active = again || (pending && going(a.id))
+  const speaks = data.cells.find(c => c.id === a.id)?.same_as || a.id, pending = data.pending.some(x => x.id === speaks), last = about(a), r = pending && last?.approval !== 'waiting' ? undefined : last  // what was decided on an earlier version speaks of a page that is gone. It is told as what is stored now
+  const fixed = ready(r), again = data.work.again.includes(a.id), waits = r?.approval === 'waiting' && !again, p = r?.proof || {}, there = a.results.filter(x => x.release === r?.after_release)
+  const check = (fixed && there.filter(x => x.verdict === 'broken').at(-1)) || there.at(-1) || a.results.at(-1), detail = JSON.parse(check?.detail || '{}'), active = again || (pending && going(a.id))
   const card = byAnswer.get(a.id), letters = card?.letters || 1, sent = r && (r.approval === 'approved' ? !!r.sent : told({...r, source: a.source})), byHand = data.to_read.find(x => x.answer === a.id), owes = !waits && data.owed.find(x => x.answer === a.id)
   titles.set(a.id, a.question)
   const c = {a, r, p, fixed, taken: r?.status === 'taken back', again, waits, check, detail, pending, active, letters, sent, card, byHand, owes, run: story?.runs.find(x => x.repair === r?.id && x.answer === a.id && (!p.trace || !x.trace || x.trace === p.trace)), family: data.package.split('-')[0], pages: a.check_kind === 'pages'}
@@ -532,7 +533,7 @@ function top({a, r, fixed, again, waits, check, pending, active, letters, sent, 
   if (n > 1) box.append(everybody(r, n, letters, sent && waits))
   if (a.question.trim().includes('\n')) box.append(fold('', 'Read the whole question', el('p', 'whole', a.question)))
   const say = active ? again ? 'The agent is trying again with your note. Nobody hears anything until you approve.' : check?.verdict === 'already broken' ? unlike ? 'It does not match the page. The agent will correct it soon.' : 'Wrong from the start. The agent will correct it soon.' : 'The agent is correcting this answer now. Nobody hears anything until you approve.'
-    : pending ? '' : !r ? byHand ? '' : {fine: a.check_data?.by_hand ? 'Putright could not settle this. You read it and said it is right.' : data.pages ? `The page of ${version} still says this.` : `Still passes its check on ${check?.release}.`, broken: data.pages ? `No longer on the page of ${version}.` : `Stopped working on ${check?.release}.`,
+    : pending ? '' : !r ? byHand ? '' : {fine: a.check_data?.by_hand ? 'Putright could not settle this. You read it and said it is right.' : data.pages ? `The page of ${version} still says this.` : `Still passes its check on ${check?.release}.`, broken: data.pages ? `No longer on the page of ${version}.` : `Stopped working on ${check?.release}.`, 'still broken': 'It does not hold any more, and is not corrected yet.',
       'already broken': data.pages ? unlike ? 'It does not match the page, and is not corrected yet.' : 'Wrong from the start, and not corrected yet.' : 'Already failing before this release, so it is not repaired here.', unknown: data.pages ? 'Putright could not settle this. A person should read it.' : 'Could not be checked.'}[check?.verdict] || 'Not tested yet.'
     : !waits ? outcome({...r, source: a.source}) + '.' : r.blocked ? `${r.blocked} This one can only be declined.` : ''
   if (say) box.append(el('p', 'verdict', say))
@@ -543,7 +544,7 @@ function top({a, r, fixed, again, waits, check, pending, active, letters, sent, 
     if (r.approval === 'declined' && r.method !== 'none') box.append(el('p', 'note', `${a.source === 'live' ? 'The visitor' : a.person} still has the old answer${/broken/.test(a.status) ? ', and it stays marked as broken' : ''}.${r.proof?.declined_because ? ` The reason that was given: “${r.proof.declined_because}”` : ''}`))
     const can = r.approval === 'declined' ? r.method !== 'none' && a.repairs.at(-1).id === r.id && !r.blocked && a.check_data?.by_hand !== data.release : r.undo && !r.collected
     if (can && !data.work.running.startsWith('Re-testing')) row.append(undo('/api/undo/' + r.id, a.id, problem, r.proof?.by_person))
-    if (r.approval === 'approved' && r.collected) box.append(el('p', 'note', r.unsent ? 'The new answer was collected, so this can no longer be undone.' : `The file with this letter was collected ${when(r.collected)}, so it may have been sent, and this can no longer be undone.`))
+    if (r.approval === 'approved' && r.collected) box.append(el('p', 'note', r.unsent || !r.sent ? 'The new answer was collected, so this can no longer be undone.' : `The file with this letter was collected ${when(r.collected)}, so it may have been sent, and this can no longer be undone.`))
     box.append(...unused(a.id))
     if (data.recorded && !data.forgets && sent && r.approval === 'approved') { const see = el('a', '', `Read it as ${a.person}`); see.href = '/read?as=' + encodeURIComponent(a.person); row.append(see) }
     if (r.proof?.owed_done && !data.looking_only) { box.append(el('p', 'note', `Marked as done ${when(r.proof.owed_done)}: nobody waits for a better answer here.`)); const b = undo(...reopened(r.id, a.id, problem)); b.textContent = 'Put it back on the list'; row.append(b) }
@@ -602,7 +603,7 @@ function oldText(c) {
   margin.push(...before(texts))
   if (!shows && check?.verdict === 'unknown' && detail.error && !stood.against?.length) { const why = el('p'); why.append(el('b', '', 'Why it is open. '), plain(detail.error)); margin.push(why) }
   if (check?.verdict === 'fine' && detail.checked) margin.push(el('p', '', detail.checked))
-  const head = last.first ? texts.length || r ? `What the bot said on ${day(last.at)}` : 'What the bot said' : r?.approval === 'approved' ? 'What was stored before' : `What is stored now, corrected ${datedBy(last)}`
+  const head = last.first ? texts.length || r ? `What the bot said on ${day(last.at)}` : 'What the bot said' : r?.approval === 'approved' ? 'What was stored before' : `What is stored now, ${last.taken ? 'taken back' : 'corrected'} ${datedBy(last)}`
   const out = [galley([el('h3', '', head), text], margin)]
   if (!r && stood.against?.length > 1) { const box = el('div', 'against'); box.append(el('h3', '', 'More lines that point the other way'), quoted(stood.against.slice(1))); out.push(box) }  // the first one stands above the buttons
   return out
@@ -766,10 +767,12 @@ function nowDoing(live) {
   const box = el('section', 'how'); box.append(el('h3', '', live.length ? 'What the agent is doing' : 'The agent has not started yet'), walkOf(stepsOf({steps: live})))
   const li = el('li', 'going'); li.append(el('span', 'time', ''), el('span', 'who', 'The agent'), el('span', '', live.length ? 'is working on the next step.' : 'waits for its turn.')); box.querySelector('ol').append(li); return box
 }
+/* Who called an answer wrong: the person at the desk, or the customer who reported it */
+const saysSo = r => r.action_reason === 'You said that this answer is wrong.' ? 'You say' : 'The customer says'
 /* No correction: why, and what a person can do now */
 function stuck({r, a}) {
   const box = el('section', 'why'), two = r.proof?.why === 'disputed' ? disagree(r) : []
-  box.append(el('h3', '', r.method === 'none' ? 'The customer says that this answer is wrong' : r.proof?.why === 'disputed' ? 'The pages disagree, so the agent did not choose' : 'No correction passed the test'), el('p', '', plain(r.reason || 'No reason was kept.')))
+  box.append(el('h3', '', r.method === 'none' ? `${saysSo(r)} that this answer is wrong` : r.proof?.why === 'disputed' ? 'The pages disagree, so the agent did not choose' : 'No correction passed the test'), el('p', '', plain(r.reason || 'No reason was kept.')))
   if (a.url) { const p = el('p', 'note', 'You can also answer in the '); p.append(link('public thread', a.url), '. Putright never posts there.'); box.append(p) }
   if (two.length) box.append(quoted(two))
   return box
