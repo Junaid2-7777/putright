@@ -1,12 +1,17 @@
 """An outage, a newer page, a limit and a person at the desk, all at once. No model and no network."""
+import time
+
 import pytest
 from test_handover import asked, desk, folder, given, load, more_versions, page, quiet  # noqa: F401
 from test_outage import idle, model  # noqa: F401
 from test_owed import SILENT, nothing, taken  # noqa: F401
 from test_page_texts import on_the_desk
-from test_recover import DOWN
+from test_races import Ready, client, stored, visitor
+from test_recover import DOWN, until
 
-from putright import engine, facts, tie
+from putright import engine, facts, tie, web, work
+from putright.lab import LabDown
+from putright.libraries import Library
 from putright.store import NEVER_SENT
 
 V, NEWER = "2026.6.1", "2026.9.1"
@@ -130,3 +135,25 @@ def test_an_answer_that_was_taken_back_is_not_called_corrected_in_an_outage(take
     (waits,) = load(client, NEWER)["pending"]
     panel = on_the_desk(client, waits["id"])["panel"]
     assert "Still owed an answer" in panel and "What is stored now, taken back with the pages of 2 June 2026" in panel and "stored now, corrected" not in panel
+
+
+def test_a_report_outlives_a_lab_that_is_down(monkeypatch, tmp_path):
+    """A customer said that the code does not work, in the minutes in which no code could be run. Nobody heard of it any more."""
+    monkeypatch.setattr(web, "start_tracing", lambda: "nowhere")
+    notes = []
+
+    async def reported(store, row, note, *_, **__):
+        notes.append(note)
+        if len(notes) == 1:
+            raise LabDown("daemon")
+
+    monkeypatch.setattr(work, "reported", reported)
+    monkeypatch.setattr(Library, "lab", lambda self, version: Ready(version))
+    with client(tmp_path / "x.db") as c:
+        stored(c.app.state.store, person=visitor(c))
+        c.post("/api/failed/mine", json={"note": "it broke", "version": "0.13.0"}).raise_for_status()
+        assert until(lambda: c.app.state.store.one("select text from events where kind='error' and answer='mine'"))["text"].endswith("It is taken up at the next start, or when a newer version comes.")
+    for _ in range(2):  # and only once
+        with client(tmp_path / "x.db"):
+            time.sleep(0.4)
+    assert notes == ["it broke"] * 2
