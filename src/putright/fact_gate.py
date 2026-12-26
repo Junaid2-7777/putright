@@ -1057,6 +1057,44 @@ _TO_YOU = re.compile(r"\b(?:you|yours?)\b", re.I)
 _OFFERS = re.compile(r"\b(?:upgrad|switch|mov|chang|choos|subscrib|buy|if|with|when|once|then)\w*|^\W*(?:on|under|get|take|use|try)\b", re.I)
 
 
+_A_PRICE = rf"(\d+(?:\.\d+)?) ({CODES})(?: ({RATE.pattern}))?"
+_TWO_PRICES = re.compile(rf"\W*(?:(?:yes|no), )?(?:(?:it|that|this|which) (?:is|costs?) )?{_A_PRICE},? (?:against|versus|vs\.?|and not) (?:only |just )?{_A_PRICE}\W*", re.I)
+
+
+def _the_right_way_round(yes: str, question: str, first: float, second: float) -> bool:
+    """Does a yes or a no fit two prices? Only questions of three plain kinds can be judged: "16 times as expensive as", "more expensive than" and "cheaper than"."""
+    less, more = re.search(r"\b(?:cheaper|less)\b", question, re.I), re.search(r"\b(?:expensive|dearer|more|as much|the price)\b", question, re.I)
+    if NEGATES.search(question) or bool(less) is bool(more) or not first or not second:
+        return False
+    ratio, times = second / first if less else first / second, re.search(r"\b(\d+(?:\.\d+)?) times\b", question, re.I)
+    if not times and re.search(r"\b(?:times|twice|thrice|half|double|triple|third|quarter|much (?:more|less|cheaper))\b", question, re.I):
+        return False
+    fits = abs(ratio / float(times[1]) - 1) < 0.01 if times else ratio > 1
+    return fits is (yes.lower() == "yes")
+
+
+def _two_prices(clause: str, answer: str, question: str, statements: list[list[Cell]]) -> bool:
+    """ "Yes: $2.88 an hour against $0.18", after a question that names two things. Neither price says whose it is, and the order does. So the first price has to stand in the row of the first thing and the second in that
+    of the second, in two rows that say the same but for their numbers, and a unit has to be in the row, if only in its column for the unit of measure."""
+    if not (m := _TWO_PRICES.fullmatch(clause)):
+        return False
+    things = [c for part in CLAUSE.split(question) for c in claims(part) if c.unit and c.unit not in SECONDS and c.unit not in MONEY.values() and c.value != "unlimited"]
+    if len(things) != 2 or things[0].unit != things[1].unit or things[0].value == things[1].value:
+        return False
+    rows = []
+    for thing, (value, unit) in zip(things, ((m[1], m[2]), (m[m.lastindex and 6], m[7])), strict=True):
+        mine = [row for row in statements if {c.value for cell in row for c in claims(cell.text) if c.unit == thing.unit} == {thing.value}]
+        prices = [{(c.value, c.unit) for cell in row for c in claims(cell.text) if c.unit in MONEY.values()} for row in mine]
+        if len(mine) != 1 or prices[0] != {(value, unit)}:
+            return False
+        rows.append(mine[0])
+    plain = [re.sub(r"\d+(?:\.\d+)?", "", " ".join(cell.text for cell in row)) for row in rows]
+    often = [{x for cell in row for x in rates(cell.text) | (times(cell.text) if re.match(r"(?:billing )?unit\b", cell.text, re.I) else set())} for row in rows]
+    yes, about, asked = re.match(r"\W*(yes|no)\b", answer, re.I), [frozenset().union(*(cell.about for cell in row)) for row in rows], frozenset().union(*(kinds for *_, kinds in who(f"{question} {answer}")))
+    same = plain[0] == plain[1] and about[0] == about[1] and (not about[0] or bool(asked) and asked <= about[0])
+    return same and all(rates(clause) <= x for x in often) and (not yes or _the_right_way_round(yes[1], question, float(m[1]), float(m[6])))
+
+
 def unsaid(answer: str, given: str, statements: list[list[Cell]], question: str) -> list[str]:
     """Clause by clause: does each number stand in a statement about the same plan, in the same unit, under the same conditions?"""
     asker = [kinds for *_, kinds in who(question)]
@@ -1163,9 +1201,13 @@ def _loose(answer: str, lines: list[str], question: str) -> list[str]:
     if len(answer.split()) > 110:
         out.append("the answer is longer than 110 words")
     rows = [cells(line) for line in lines]
+    alone = said
+    for clause in CLAUSE.split(said):
+        if _two_prices(clause, answer, question, rows):
+            alone = alone.replace(clause, "", 1)
     if other := answers_the_other_way(said, wording(question)):
         out.append(f'"{other}" is the wrong word before this sentence: it says the opposite of what follows')
-    return out + unsaid(said, given, rows, wording(question)) + misjudged(said, rows, question) + denies_alone(said, rows, wording(question)) + promises_alone(said, rows, wording(question))
+    return out + unsaid(alone, given, rows, wording(question)) + misjudged(said, rows, question) + denies_alone(said, rows, wording(question)) + promises_alone(said, rows, wording(question))
 
 
 def loosely(text: str) -> str:

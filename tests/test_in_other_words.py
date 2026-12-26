@@ -72,3 +72,30 @@ IMAGES = "Free use of Svc Packages: Container image storage and bandwidth for th
 ])  # fmt: skip
 def test_whom_a_figure_is_about_can_be_said_in_another_way(answer, line, question, fine):
     check(answer, line, question, fine)
+
+
+def row(cores, price, of="compute", heading="Pricing"):
+    return f"{heading}: Component: {of}. Machine type: {cores} core. Unit of measure: 1 hour. Included usage multiplier: {cores}. Price: ${price}."
+
+
+PRICES = " | ".join([row(2, "0.18"), row(8, "0.72"), row(32, "2.88")])
+ON_PRO = " | ".join([row(2, "0.18", heading="Pricing on Svc Pro"), row(32, "2.88", heading="Pricing on Svc Pro")])
+OF_TWO = " | ".join([row(2, "0.18", heading="Pricing on Svc Pro"), row(32, "2.88", heading="Pricing on Svc Team")])
+DEAR = "Is a 32-core machine more expensive than a 2-core one?"
+
+
+@pytest.mark.parametrize(("answer", "line", "question", "fine"), [
+    ("Yes: $2.88 an hour against $0.18.", PRICES, "Is a 32-core machine really 16 times as expensive as a 2-core one?", True), ("No: $2.88 an hour against $0.18.", PRICES, "Is a 32-core machine 20 times as expensive as a 2-core one?", True),
+    ("Yes: $2.88 an hour against $0.18.", PRICES, DEAR, True), ("Yes, $0.18 an hour against $2.88.", PRICES, "Is a 2-core machine cheaper than a 32-core one?", True), ("You aren't charged for it, but $2.88 an hour against $0.18.", PRICES, DEAR, False),
+    # a yes or a no that the two prices do not bear out
+    ("Yes: $2.88 an hour against $0.18.", PRICES, "Is a 32-core machine 20 times as expensive as a 2-core one?", False), ("Yes: $2.88 an hour against $0.18.", PRICES, "Is a 32-core machine twenty times as expensive as a 2-core one?", False),
+    ("Yes: $2.88 an hour against $0.18.", PRICES, "Is a 32-core machine cheaper than a 2-core one?", False), ("No: $2.88 an hour against $0.18.", PRICES, DEAR, False),
+    # the wrong way round, in another unit, of another row, or of nothing that was asked
+    ("Yes: $0.18 an hour against $2.88.", PRICES, DEAR, False), ("Yes: $2.88 a minute against $0.18.", PRICES, DEAR, False), ("Yes: $0.72 an hour against $0.18.", PRICES, DEAR, False), ("Yes: $2.88 an hour against $0.18.", PRICES, "Is that more expensive?", False),
+    ("Yes: $2.88 an hour against $0.07.", f"{row(2, '0.07', 'storage')} | {row(32, '2.88')}", DEAR, False), ("Yes: $2.88 an hour against $0.18.", OF_TWO, DEAR, False),
+    ("Yes: $2.88 an hour against $0.18.", ON_PRO, "Is a 32-core machine more expensive than a 2-core one on Svc Pro?", True), ("Yes: $2.88 an hour against $0.18.", ON_PRO, "Is a 32-core machine more expensive than a 2-core one on Svc Team?", False),
+    # the unit of measure bears out two prices side by side, and nothing else
+    ("Yes: $2.88 an hour against $0.18, whether it runs or not.", PRICES, DEAR, False), ("$0.18 for every hour the machine exists, whether it runs or not.", PRICES, "What does it cost to keep a stopped 2-core machine?", False),
+])  # fmt: skip
+def test_two_prices_held_against_each_other_belong_to_the_two_things_asked_about(answer, line, question, fine):
+    check(answer, line, question, fine)
