@@ -406,6 +406,8 @@ ROWS = [
     Row("recording_runs", "recording-again-*", "compared.ends.runs", lambda d: str(d["compared"]["ends"]["runs"]), how="uv run python scripts/measure_recording.py --repeat 5"),
     *(Row(f"first_try_{label}_earlier_decisions", "lessons-*", f"result.repairs.{label}.as_the_desk_wants_it", lambda d, label=label: (x := d["result"].get("repairs")) and runs(x[label]["as_the_desk_wants_it"], x[label]["as_the_desk_wants_it"]["of"]), how=LESSONS)
       for label in ("without", "with")),
+    *(Row(f"first_try_{label}_earlier_decisions_repairs_and_questions", "lessons-*", f"result.repairs + result.questions, {label}.runs[0].as_the_desk_wants_it", lambda d, label=label: (x := [runs(found, found["of"])[0].split(" of ") for kind in d["result"].values() if kind and (found := kind[label]["as_the_desk_wants_it"])]) and of(*(sum(map(int, n)) for n in zip(*x, strict=True))), how=LESSONS)
+      for label in ("without", "with")),
     *(Row(f"{field}_for_one_{kind}", "cost-*", f"each.{kind}.{field}", lambda d, kind=kind, field=field: (x := d["each"][kind]).get(field) and f"{x[field]['mean'] if field == 'requests' else x[field]:,}", how="uv run python scripts/measure_cost.py")
       for kind in ("reading", "repair") for field in ("requests", "all_tokens")),
     Row("loops_on_the_final_code", "loops-*", "ran_to_the_end, of of", lambda d: of(d["ran_to_the_end"], d["of"]), how="uv run python scripts/loops.py 3"),

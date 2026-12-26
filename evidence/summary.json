@@ -1391,6 +1391,36 @@
    "field": "ways.Putright.runs[].all.right.false_alarms"
   },
   {
+   "name": "first_try_without_earlier_decisions",
+   "value": "7 of 12",
+   "runs": [
+    "7 of 12"
+   ],
+   "file": "evidence/lessons-*.json",
+   "field": "result.repairs.without.as_the_desk_wants_it"
+  },
+  {
+   "name": "first_try_with_earlier_decisions",
+   "value": "11 of 12",
+   "runs": [
+    "11 of 12"
+   ],
+   "file": "evidence/lessons-*.json",
+   "field": "result.repairs.with.as_the_desk_wants_it"
+  },
+  {
+   "name": "first_try_without_earlier_decisions_repairs_and_questions",
+   "value": "11 of 18",
+   "file": "evidence/lessons-*.json",
+   "field": "result.repairs + result.questions, without.runs[0].as_the_desk_wants_it"
+  },
+  {
+   "name": "first_try_with_earlier_decisions_repairs_and_questions",
+   "value": "17 of 18",
+   "file": "evidence/lessons-*.json",
+   "field": "result.repairs + result.questions, with.runs[0].as_the_desk_wants_it"
+  },
+  {
    "name": "requests_for_one_reading",
    "value": "1.5",
    "file": "evidence/cost-*.json",
@@ -1481,14 +1511,6 @@
    "how": "uv run python scripts/measure_recording.py --repeat 5"
   },
   {
-   "name": "first_try_without_earlier_decisions",
-   "how": "uv run python scripts/measure_lessons.py"
-  },
-  {
-   "name": "first_try_with_earlier_decisions",
-   "how": "uv run python scripts/measure_lessons.py"
-  },
-  {
    "name": "loops_on_the_final_code",
    "how": "uv run python scripts/loops.py 3"
   },
@@ -1500,7 +1522,7 @@
  "size": {
   "python_modules": 74,
   "scripts": 57,
-  "evidence_files": 76,
-  "tests": 5334
+  "evidence_files": 77,
+  "tests": 5336
  }
 }

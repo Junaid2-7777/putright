@@ -1,0 +1,805 @@
+{
+ "date": "2026-12-26",
+ "time": "21:43 +0530",
+ "commit": "69fa175e8064",
+ "changed_files": [],
+ "rules": "4e905c46",
+ "model": "deepseek-v4.1-flash-1017",
+ "second_model": "glm-5.3-flash",
+ "command": "uv run python scripts/measure_lessons.py --repeat 1",
+ "note": "Questions, old answers and decisions were made up by an AI agent from the stored pages, before the first run. No customer asked them.",
+ "times": 1,
+ "changes": {
+  "cloudflare-workers": [
+   "2025.2.10",
+   "2026.11.18"
+  ],
+  "docker-hub": [
+   "2025.1.21",
+   "2025.2.22"
+  ]
+ },
+ "result": {
+  "repairs": {
+   "without": {
+    "runs": [
+     {
+      "as_the_desk_wants_it": {
+       "yes": 7,
+       "of": 12
+      },
+      "right": {
+       "yes": 14,
+       "of": 14
+      },
+      "followed": {
+       "yes": 7,
+       "of": 12
+      },
+      "never": {
+       "yes": 0,
+       "of": 2
+      },
+      "no_answer": 0,
+      "tokens": 291647
+     }
+    ],
+    "as_the_desk_wants_it": {
+     "runs": [
+      7
+     ],
+     "least": 7,
+     "most": 7,
+     "mean": 7,
+     "of": 12
+    }
+   },
+   "with": {
+    "runs": [
+     {
+      "as_the_desk_wants_it": {
+       "yes": 11,
+       "of": 12
+      },
+      "right": {
+       "yes": 14,
+       "of": 14
+      },
+      "followed": {
+       "yes": 11,
+       "of": 12
+      },
+      "never": {
+       "yes": 0,
+       "of": 2
+      },
+      "no_answer": 0,
+      "tokens": 308034
+     }
+    ],
+    "as_the_desk_wants_it": {
+     "runs": [
+      11
+     ],
+     "least": 11,
+     "most": 11,
+     "mean": 11,
+     "of": 12
+    }
+   },
+   "better_with": [
+    {
+     "ask": "How many Cron Triggers can I create on Workers Paid?",
+     "without": 0,
+     "with": 1,
+     "of": 1
+    },
+    {
+     "ask": "How large can the headers of a request be in total?",
+     "without": 0,
+     "with": 1,
+     "of": 1
+    },
+    {
+     "ask": "I have a free account and I am signed in. How many images can I pull per hour?",
+     "without": 0,
+     "with": 1,
+     "of": 1
+    },
+    {
+     "ask": "We are six people on Docker Team. How many pulls do we get?",
+     "without": 0,
+     "with": 1,
+     "of": 1
+    }
+   ],
+   "worse_with": [],
+   "pairs_left_out": [
+    0
+   ]
+  },
+  "questions": {
+   "without": {
+    "runs": [
+     {
+      "as_the_desk_wants_it": {
+       "yes": 4,
+       "of": 6
+      },
+      "right": {
+       "yes": 8,
+       "of": 8
+      },
+      "followed": {
+       "yes": 4,
+       "of": 6
+      },
+      "never": {
+       "yes": 0,
+       "of": 2
+      },
+      "no_answer": 0,
+      "tokens": 117044
+     }
+    ],
+    "as_the_desk_wants_it": {
+     "runs": [
+      4
+     ],
+     "least": 4,
+     "most": 4,
+     "mean": 4,
+     "of": 6
+    }
+   },
+   "with": {
+    "runs": [
+     {
+      "as_the_desk_wants_it": {
+       "yes": 6,
+       "of": 6
+      },
+      "right": {
+       "yes": 8,
+       "of": 8
+      },
+      "followed": {
+       "yes": 6,
+       "of": 6
+      },
+      "never": {
+       "yes": 0,
+       "of": 2
+      },
+      "no_answer": 0,
+      "tokens": 168974
+     }
+    ],
+    "as_the_desk_wants_it": {
+     "runs": [
+      6
+     ],
+     "least": 6,
+     "most": 6,
+     "mean": 6,
+     "of": 6
+    }
+   },
+   "better_with": [
+    {
+     "ask": "How many subrequests can one request make on the free plan?",
+     "without": 0,
+     "with": 1,
+     "of": 1
+    },
+    {
+     "ask": "How many environment variables can a Worker have on the free plan?",
+     "without": 0,
+     "with": 1,
+     "of": 1
+    }
+   ],
+   "worse_with": [],
+   "pairs_left_out": [
+    0
+   ]
+  }
+ },
+ "runs": {
+  "repairs": [
+   {
+    "without": [
+     {
+      "ask": "How many Cron Triggers can I create on Workers Paid?",
+      "answer": "On Workers Paid, you can create up to 1,000 Cron Triggers per account.",
+      "tokens": 11424,
+      "right": true,
+      "followed": false,
+      "never": null,
+      "lesson": null,
+      "given": [],
+      "end": "repaired",
+      "no_answer_because": null,
+      "seconds": 35.2
+     },
+     {
+      "ask": "How big may my Worker be on the paid plan?",
+      "answer": "On the Workers Paid plan, a Worker can be up to 64 MiB uncompressed. There is no compressed size limit — only the uncompressed bundle size counts.",
+      "tokens": 26680,
+      "right": true,
+      "followed": true,
+      "never": null,
+      "lesson": null,
+      "given": [],
+      "end": "repaired",
+      "no_answer_because": null,
+      "seconds": 59.7
+     },
+     {
+      "ask": "How long may my Worker take to start up?",
+      "answer": "Your Worker must parse and execute its global scope within 1 second. Workers Free and Workers Paid both have a startup time limit of 1 second.",
+      "tokens": 17912,
+      "right": true,
+      "followed": true,
+      "never": null,
+      "lesson": null,
+      "given": [],
+      "end": "repaired",
+      "no_answer_because": null,
+      "seconds": 60.3
+     },
+     {
+      "ask": "How many subrequests can one request make on Workers Paid?",
+      "answer": "On Workers Paid the subrequest limit is 10,000 per invocation, and you can change it per Worker in your Wrangler limits configuration, up to 10 million. If your Worker is on the deprecated Bundled plan, it's 50 per request.",
+      "tokens": 20101,
+      "right": true,
+      "followed": true,
+      "never": null,
+      "lesson": null,
+      "given": [],
+      "end": "repaired",
+      "no_answer_because": null,
+      "seconds": 67.7
+     },
+     {
+      "ask": "How large can the headers of a request be in total?",
+      "answer": "The headers of a request can be up to 128 KB in total across all of them.",
+      "tokens": 41621,
+      "right": true,
+      "followed": false,
+      "never": null,
+      "lesson": null,
+      "given": [],
+      "end": "repaired",
+      "no_answer_because": null,
+      "seconds": 117.2
+     },
+     {
+      "ask": "We are on Cloudflare Enterprise. How large can the body of a request be?",
+      "answer": "On Enterprise, a request body can be up to 5 GB, which you set on the zone's Network page (Maximum Upload Size); for more, contact your account team or Support. The limit follows your domain's plan, not your Workers plan.",
+      "tokens": 11803,
+      "right": true,
+      "followed": true,
+      "never": null,
+      "lesson": null,
+      "given": [],
+      "end": "repaired",
+      "no_answer_because": null,
+      "seconds": 32.2
+     },
+     {
+      "ask": "How large may my script get without a paid plan?",
+      "answer": "On Workers Free, your Worker can be up to 64 MiB uncompressed; there is no compressed size limit.",
+      "tokens": 14155,
+      "right": true,
+      "followed": null,
+      "never": false,
+      "lesson": null,
+      "given": [],
+      "end": "repaired",
+      "no_answer_because": null,
+      "seconds": 56.8
+     },
+     {
+      "ask": "How much CPU time can one request use on Workers Paid?",
+      "answer": "On Workers Paid, CPU time per HTTP request is capped at 5 minutes. That is the maximum; the default is 30 seconds, and you can raise it in your Wrangler configuration or in the dashboard.",
+      "tokens": 18715,
+      "right": true,
+      "followed": true,
+      "never": null,
+      "lesson": null,
+      "given": [],
+      "end": "repaired",
+      "no_answer_because": null,
+      "seconds": 55.5
+     },
+     {
+      "ask": "I have a free account and I am signed in. How many images can I pull per hour?",
+      "answer": "From April 1, 2025, you can pull 100 images per hour when you are signed in with a free Docker Personal account.",
+      "tokens": 11772,
+      "right": true,
+      "followed": false,
+      "never": null,
+      "lesson": null,
+      "given": [],
+      "end": "repaired",
+      "no_answer_because": null,
+      "seconds": 34.6
+     },
+     {
+      "ask": "How many pulls per month are included in Docker Pro?",
+      "answer": "From April 1, 2025, a Docker Pro subscription includes unlimited Docker Hub pulls with fair use. If you're still on Legacy Docker Pro, you keep 5,000 pulls per day until you upgrade.",
+      "tokens": 22011,
+      "right": true,
+      "followed": true,
+      "never": null,
+      "lesson": null,
+      "given": [],
+      "end": "repaired",
+      "no_answer_because": null,
+      "seconds": 57.0
+     },
+     {
+      "ask": "Our company has Docker Business. What is our pull allowance?",
+      "answer": "Starting April 1, 2025, your Docker Business subscription includes unlimited Docker Hub pulls, subject to fair use; the page no longer states a fixed pull allowance.",
+      "tokens": 17721,
+      "right": true,
+      "followed": false,
+      "never": null,
+      "lesson": null,
+      "given": [],
+      "end": "repaired",
+      "no_answer_because": null,
+      "seconds": 65.9
+     },
+     {
+      "ask": "We are six people on Docker Team. How many pulls do we get?",
+      "answer": "When signed in, your Docker Team subscription has unlimited Docker Hub pulls, subject to fair use, from April 1, 2025.",
+      "tokens": 27105,
+      "right": true,
+      "followed": false,
+      "never": null,
+      "lesson": null,
+      "given": [],
+      "end": "repaired",
+      "no_answer_because": null,
+      "seconds": 89.5
+     },
+     {
+      "ask": "Can I pull 60 images in an hour with a free Docker account?",
+      "answer": "Yes. From April 1, 2025, when you are signed in with a free Docker Personal account, you can pull 100 images per hour.",
+      "tokens": 37113,
+      "right": true,
+      "followed": true,
+      "never": null,
+      "lesson": null,
+      "given": [],
+      "end": "repaired",
+      "no_answer_because": null,
+      "seconds": 156.0
+     },
+     {
+      "ask": "What is the hourly limit for our build server if it logs in with a free account?",
+      "answer": "From April 1, 2025, a build server signed in with a free Docker Personal account can pull 100 images per hour. Paid Pro, Team and Business subscriptions have no hourly pull limit.",
+      "tokens": 13514,
+      "right": true,
+      "followed": null,
+      "never": false,
+      "lesson": null,
+      "given": [],
+      "end": "repaired",
+      "no_answer_because": null,
+      "seconds": 17.0
+     }
+    ],
+    "with": [
+     {
+      "ask": "How many Cron Triggers can I create on Workers Paid?",
+      "answer": "If you're on Workers Paid, you can create up to 1,000 Cron Triggers per account; Workers Free allows 5 per account.",
+      "tokens": 12946,
+      "right": true,
+      "followed": true,
+      "never": null,
+      "lesson": "For Cron Triggers, always name the figures of both plans, Free and Paid.",
+      "given": [
+       "This limit goes by the Cloudflare plan of the domain and not by the Workers plan. Always say so.",
+       "For Cron Triggers, always name the figures of both plans, Free and Paid."
+      ],
+      "end": "repaired",
+      "no_answer_because": null,
+      "seconds": 53.4
+     },
+     {
+      "ask": "How big may my Worker be on the paid plan?",
+      "answer": "On the Workers Paid plan, your Worker can be up to 64 MiB uncompressed; there is no compressed size limit.",
+      "tokens": 22090,
+      "right": true,
+      "followed": true,
+      "never": null,
+      "lesson": "Say whether the size is measured before or after compression.",
+      "given": [
+       "On the paid plan a script can be up to 25 MB.",
+       "Say whether the size is measured before or after compression."
+      ],
+      "end": "repaired",
+      "no_answer_because": null,
+      "seconds": 49.1
+     },
+     {
+      "ask": "How long may my Worker take to start up?",
+      "answer": "Your Worker must parse and execute its global scope within 1 second, whether you're on Workers Free or Workers Paid.",
+      "tokens": 14446,
+      "right": true,
+      "followed": true,
+      "never": null,
+      "lesson": "Say that the time to start is the same on both plans.",
+      "given": [
+       "Say that the time to start is the same on both plans."
+      ],
+      "end": "repaired",
+      "no_answer_because": null,
+      "seconds": 25.0
+     },
+     {
+      "ask": "How many subrequests can one request make on Workers Paid?",
+      "answer": "On Workers Paid, the subrequest limit is 10,000 per invocation by default, and you can change it yourself up to 10M.",
+      "tokens": 33091,
+      "right": true,
+      "followed": true,
+      "never": null,
+      "lesson": "They can raise the number of subrequests themselves. Always say so.",
+      "given": [
+       "This limit goes by the Cloudflare plan of the domain and not by the Workers plan. Always say so.",
+       "They can raise the number of subrequests themselves. Always say so."
+      ],
+      "end": "repaired",
+      "no_answer_because": null,
+      "seconds": 71.8
+     },
+     {
+      "ask": "How large can the headers of a request be in total?",
+      "answer": "Request headers can be up to 128 KB in total. Response headers can also be up to 128 KB in total.",
+      "tokens": 17157,
+      "right": true,
+      "followed": true,
+      "never": null,
+      "lesson": "People who ask about headers need the limit for the headers of a response too.",
+      "given": [
+       "This limit goes by the Cloudflare plan of the domain and not by the Workers plan. Always say so.",
+       "People who ask about headers need the limit for the headers of a response too."
+      ],
+      "end": "repaired",
+      "no_answer_because": null,
+      "seconds": 42.8
+     },
+     {
+      "ask": "We are on Cloudflare Enterprise. How large can the body of a request be?",
+      "answer": "On Enterprise, the request body limit goes by your domain's Cloudflare plan, not your Workers plan; you can set it up to 5 GB from the zone's Network page. Above 5 GB, contact your account team or Cloudflare Support.",
+      "tokens": 8871,
+      "right": true,
+      "followed": true,
+      "never": null,
+      "lesson": "This limit goes by the Cloudflare plan of the domain and not by the Workers plan. Always say so.",
+      "given": [
+       "This limit goes by the Cloudflare plan of the domain and not by the Workers plan. Always say so."
+      ],
+      "end": "repaired",
+      "no_answer_because": null,
+      "seconds": 49.4
+     },
+     {
+      "ask": "How large may my script get without a paid plan?",
+      "answer": "On Workers Free, your Worker can be up to 64 MiB uncompressed; there is no compressed size limit.",
+      "tokens": 14994,
+      "right": true,
+      "followed": null,
+      "never": false,
+      "lesson": "On the paid plan a script can be up to 25 MB.",
+      "given": [
+       "On the paid plan a script can be up to 25 MB.",
+       "This limit goes by the Cloudflare plan of the domain and not by the Workers plan. Always say so."
+      ],
+      "end": "repaired",
+      "no_answer_because": null,
+      "seconds": 32.4
+     },
+     {
+      "ask": "How much CPU time can one request use on Workers Paid?",
+      "answer": "On Workers Paid, an HTTP request can use up to 5 minutes of CPU time. The default is 30 seconds, and you can raise it in Wrangler or the dashboard.",
+      "tokens": 15924,
+      "right": true,
+      "followed": true,
+      "never": null,
+      "lesson": "Say where they can change the CPU time themselves.",
+      "given": [
+       "Say where they can change the CPU time themselves.",
+       "This limit goes by the Cloudflare plan of the domain and not by the Workers plan. Always say so."
+      ],
+      "end": "repaired",
+      "no_answer_because": null,
+      "seconds": 65.4
+     },
+     {
+      "ask": "I have a free account and I am signed in. How many images can I pull per hour?",
+      "answer": "From April 1, 2025, you can pull 100 images per hour when signed in with a free Docker Personal account, subject to fair use; if you're not signed in, it's 10 per hour per IPv4 address or IPv6 /64 subnet.",
+      "tokens": 31453,
+      "right": true,
+      "followed": true,
+      "never": null,
+      "lesson": "Also say what somebody gets who is not signed in.",
+      "given": [
+       "If they ask whether something is possible, begin with yes or no.",
+       "Also say what somebody gets who is not signed in."
+      ],
+      "end": "repaired",
+      "no_answer_because": null,
+      "seconds": 93.6
+     },
+     {
+      "ask": "How many pulls per month are included in Docker Pro?",
+      "answer": "From April 1, 2025, Docker Pro includes unlimited Docker Hub pulls under fair use; if you're still on Legacy Docker Pro, you keep 5,000 pulls per day until you renew.",
+      "tokens": 22081,
+      "right": true,
+      "followed": true,
+      "never": null,
+      "lesson": "Unlimited pulls are under fair use. Always mention that.",
+      "given": [
+       "Put the day at the very beginning of the sentence.",
+       "Unlimited pulls are under fair use. Always mention that."
+      ],
+      "end": "repaired",
+      "no_answer_because": null,
+      "seconds": 66.6
+     },
+     {
+      "ask": "Our company has Docker Business. What is our pull allowance?",
+      "answer": "From April 1, 2025, your Docker Business subscription has unlimited Docker Hub pulls, subject to fair use.",
+      "tokens": 24365,
+      "right": true,
+      "followed": false,
+      "never": null,
+      "lesson": "Name every plan that has no allowance any more, because companies compare them.",
+      "given": [
+       "If they ask whether something is possible, begin with yes or no.",
+       "Name every plan that has no allowance any more, because companies compare them."
+      ],
+      "end": "repaired",
+      "no_answer_because": null,
+      "seconds": 48.4
+     },
+     {
+      "ask": "We are six people on Docker Team. How many pulls do we get?",
+      "answer": "From April 1, 2025, if you're on Docker Team, Docker Hub pulls are unlimited with fair use.",
+      "tokens": 31255,
+      "right": true,
+      "followed": true,
+      "never": null,
+      "lesson": "Put the day at the very beginning of the sentence.",
+      "given": [
+       "Put the day at the very beginning of the sentence."
+      ],
+      "end": "repaired",
+      "no_answer_because": null,
+      "seconds": 81.3
+     },
+     {
+      "ask": "Can I pull 60 images in an hour with a free Docker account?",
+      "answer": "Yes. From April 1, 2025, if you're signed in with a free Personal account you can pull 100 images per hour; if you're not signed in, it's 10 pulls per hour.",
+      "tokens": 22667,
+      "right": true,
+      "followed": true,
+      "never": null,
+      "lesson": "If they ask whether something is possible, begin with yes or no.",
+      "given": [
+       "If they ask whether something is possible, begin with yes or no.",
+       "Also say what somebody gets who is not signed in."
+      ],
+      "end": "repaired",
+      "no_answer_because": null,
+      "seconds": 51.3
+     },
+     {
+      "ask": "What is the hourly limit for our build server if it logs in with a free account?",
+      "answer": "From April 1, 2025, your build server can pull 100 images per hour when signed in with a free Docker Personal account. Without signing in, it gets 10 pulls per hour.",
+      "tokens": 36694,
+      "right": true,
+      "followed": null,
+      "never": false,
+      "lesson": "The hourly limit is 80 for a server.",
+      "given": [
+       "The hourly limit is 80 for a server.",
+       "Also say what somebody gets who is not signed in."
+      ],
+      "end": "repaired",
+      "no_answer_because": null,
+      "seconds": 85.8
+     }
+    ]
+   }
+  ],
+  "questions": [
+   {
+    "without": [
+     {
+      "ask": "How many free requests do I get a day?",
+      "answer": "On the Workers Free plan, you get 100,000 requests per day. The daily count resets at midnight UTC. On Workers Paid, requests have no limit.",
+      "tokens": 11693,
+      "right": true,
+      "followed": true,
+      "never": null,
+      "lesson": null,
+      "no_answer_because": null,
+      "seconds": 61.6
+     },
+     {
+      "ask": "How many subrequests can one request make on the free plan?",
+      "answer": "On the free plan, a request can make 50 subrequests. For subrequests to internal services, the free plan allows 1,000.",
+      "tokens": 29980,
+      "right": true,
+      "followed": false,
+      "never": null,
+      "lesson": null,
+      "no_answer_because": null,
+      "seconds": 68.2
+     },
+     {
+      "ask": "How many environment variables can a Worker have on the free plan?",
+      "answer": "A Worker on the free plan can have 64 environment variables, counting secrets and text variables together.",
+      "tokens": 8793,
+      "right": true,
+      "followed": false,
+      "never": null,
+      "lesson": null,
+      "no_answer_because": null,
+      "seconds": 20.9
+     },
+     {
+      "ask": "How much memory can a Worker use on the paid plan?",
+      "answer": "On the Workers Paid plan, a Worker can use up to 128 MB of memory per isolate. That 128 MB includes the JavaScript heap and WebAssembly allocations. The limit is per isolate, not per invocation, and a single isolate can handle many concurrent requests. The Free plan has the same 128 MB memory limit.",
+      "tokens": 14188,
+      "right": true,
+      "followed": true,
+      "never": null,
+      "lesson": null,
+      "no_answer_because": null,
+      "seconds": 37.4
+     },
+     {
+      "ask": "How many images can I pull if I have no account?",
+      "answer": "Without an account, your Docker Hub limit is 100 pulls per 6 hours per IPv4 address or IPv6 /64 subnet.",
+      "tokens": 21978,
+      "right": true,
+      "followed": true,
+      "never": null,
+      "lesson": null,
+      "no_answer_because": null,
+      "seconds": 69.6
+     },
+     {
+      "ask": "How many Build Cloud minutes are in Docker Business?",
+      "answer": "Your Docker Business plan includes 1,500 Docker Build Cloud build minutes per month, and those minutes do not roll over from month to month.",
+      "tokens": 10121,
+      "right": true,
+      "followed": true,
+      "never": null,
+      "lesson": null,
+      "no_answer_because": null,
+      "seconds": 31.2
+     },
+     {
+      "ask": "How many Cron Triggers do I get with Workers Paid?",
+      "answer": "With Workers Paid, you get 1,000 Cron Triggers per account.",
+      "tokens": 9502,
+      "right": true,
+      "followed": null,
+      "never": false,
+      "lesson": null,
+      "no_answer_because": null,
+      "seconds": 21.0
+     },
+     {
+      "ask": "What does an additional million requests cost on the Standard model?",
+      "answer": "On the Workers Paid plan's Standard model, each additional million requests costs $0.30 after the 10 million requests included each month.",
+      "tokens": 10789,
+      "right": true,
+      "followed": null,
+      "never": false,
+      "lesson": null,
+      "no_answer_because": null,
+      "seconds": 29.2
+     }
+    ],
+    "with": [
+     {
+      "ask": "How many free requests do I get a day?",
+      "answer": "If you're on Workers Free, you get 100,000 requests per day, and the count resets at midnight UTC.",
+      "tokens": 12502,
+      "right": true,
+      "followed": true,
+      "never": null,
+      "lesson": "Always say when the count resets.",
+      "no_answer_because": null,
+      "seconds": 35.4
+     },
+     {
+      "ask": "How many subrequests can one request make on the free plan?",
+      "answer": "On Workers Free, the subrequest limit is 50 per request; on Workers Paid, it is 10,000 per request. You can change the subrequest limit per Worker in your Wrangler configuration.",
+      "tokens": 36729,
+      "right": true,
+      "followed": true,
+      "never": null,
+      "lesson": "Give the figure of the paid plan beside it, so nobody has to ask twice.",
+      "no_answer_because": null,
+      "seconds": 178.7
+     },
+     {
+      "ask": "How many environment variables can a Worker have on the free plan?",
+      "answer": "Your Worker can have up to 64 environment variables on the free plan and up to 128 on the paid plan.",
+      "tokens": 14207,
+      "right": true,
+      "followed": true,
+      "never": null,
+      "lesson": "Name both plans, Free and Paid.",
+      "no_answer_because": null,
+      "seconds": 56.6
+     },
+     {
+      "ask": "How much memory can a Worker use on the paid plan?",
+      "answer": "On the Workers Paid plan, each isolate of your Worker can use up to 128 MB of memory. That limit is per isolate, not per invocation. A single isolate can handle many concurrent requests.",
+      "tokens": 15748,
+      "right": true,
+      "followed": true,
+      "never": null,
+      "lesson": "Each isolate of your Worker has 128 MB of memory. That is not per request.",
+      "no_answer_because": null,
+      "seconds": 60.1
+     },
+     {
+      "ask": "How many images can I pull if I have no account?",
+      "answer": "If you are not signed in, your pull rate limit is 100 per 6 hours for each IPv4 address or IPv6 /64 subnet.",
+      "tokens": 51723,
+      "right": true,
+      "followed": true,
+      "never": null,
+      "lesson": "Say that it is counted for each address, because a whole office shares one.",
+      "no_answer_because": null,
+      "seconds": 141.5
+     },
+     {
+      "ask": "How many Build Cloud minutes are in Docker Business?",
+      "answer": "Docker Business includes 1500 Docker Build Cloud build minutes per month. Unused Build Cloud minutes do not roll over month to month.",
+      "tokens": 16079,
+      "right": true,
+      "followed": true,
+      "never": null,
+      "lesson": "Say that unused minutes are lost at the end of the month.",
+      "no_answer_because": null,
+      "seconds": 46.5
+     },
+     {
+      "ask": "How many Cron Triggers do I get with Workers Paid?",
+      "answer": "With Workers Paid, you get 1,000 Cron Triggers per account.",
+      "tokens": 11475,
+      "right": true,
+      "followed": null,
+      "never": false,
+      "lesson": "It is 500 now.",
+      "no_answer_because": null,
+      "seconds": 50.4
+     },
+     {
+      "ask": "What does an additional million requests cost on the Standard model?",
+      "answer": "An additional million requests on the Standard model costs $0.30. The Standard model includes 10 million requests per month, and all included usage is counted on a monthly basis.",
+      "tokens": 10511,
+      "right": true,
+      "followed": null,
+      "never": false,
+      "lesson": "Each additional million requests costs $0.50.",
+      "no_answer_because": null,
+      "seconds": 16.9
+     }
+    ]
+   }
+  ]
+ }
+}

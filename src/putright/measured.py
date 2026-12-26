@@ -38,7 +38,7 @@ def would_be_told(broke: list[dict], day: str) -> dict:
 def from_pages(steps: dict[str, list[dict]]) -> dict:
     """steps: the releases of each library as record() gives them."""
     return {"library": "pages", "name": "Answers from pages", "libraries": {name.lower().replace("llamaindex", "llama-index"): name for name in steps}, "fooled": _fooled(), "alone": _alone(), "real": _real(), "elsewhere": _elsewhere(), "changes": _changes(), "public": _public(), "bot": _real_bot(), "releases": _releases(steps),
-            "code": _held_back_code(), "blind": _blind(), "again": _again(), "baseline": _baseline()}  # fmt: skip
+            "code": _held_back_code(), "blind": _blind(), "again": _again(), "baseline": _baseline(), "lessons": _lessons()}  # fmt: skip
 
 
 OF_THE_RECORDING = ("recording-again", "cost")  # these say something about data/demo.db, so with a new recording they are out of date
@@ -122,6 +122,16 @@ def _baseline() -> dict | None:
     ways = [{"who": who, **{k: way["runs"][0]["all"][part][k] for part, k in (("outdated", "found"), ("outdated", "to_a_person"), ("outdated", "missed"), ("outdated", "no_reply"), ("right", "false_alarms"))}} for who, way in found["ways"].items()]
     first = next(iter(found["ways"].values()))["runs"][0]["all"]
     return {"date": found["date"], "answers": found["answers"], "outdated": first["outdated"]["answers"], "right": first["right"]["answers"], "ways": ways}
+
+
+def _lessons() -> dict | None:
+    """The first try with and without the earlier decisions of the desk (scripts/measure_lessons.py), repairs and new questions together. The first run."""
+    if not (found := first_result("lessons")):
+        return None
+    kinds = [kind for kind in found["result"].values() if kind]
+    first = lambda way, what: sum(kind[way]["runs"][0][what]["yes"] for kind in kinds)  # noqa: E731
+    total = lambda what: sum(kind["with"]["runs"][0][what]["of"] for kind in kinds)  # noqa: E731
+    return {"date": found["date"], "cases": total("as_the_desk_wants_it"), "without": first("without", "as_the_desk_wants_it"), "with": first("with", "as_the_desk_wants_it"), "wrong_notes": total("never"), "wrong_taken": first("with", "never")}
 
 
 def _held_back_code() -> dict:

@@ -441,7 +441,7 @@ def evidence_page(library="pages", then="", **more):
 
 
 def test_the_evidence_page_says_first_what_got_through_and_where_it_is_weak():
-    m, seen = record("pages"), evidence_page(blind=None, again=None, baseline=None)
+    m, seen = record("pages"), evidence_page(blind=None, again=None, baseline=None, lessons=None)
     real, read_ = m["real"], m["alone"]["sets"]["fact-attacks-reviewer"]
     assert seen["headline"] == "None of 36 false answers got past both checks." and "The price: the checks also stopped 7 of 24 true ones, which then go back to the agent." in seen["under"]
     assert f"On {real['answers']} public answers Putright was right about {real['right']} and left {real['open']} to a person." in seen["beside"] and f"{real['untrue']} said something untrue" in seen["beside"]
@@ -452,7 +452,7 @@ def test_the_evidence_page_says_first_what_got_through_and_where_it_is_weak():
     assert seen["still-passes"] == f"“{m['alone']['example'].rstrip('.')}”" and seen["versions"].startswith("23 December 2026\nAnswers without code: the published page is the source\n97 of 158\n58 of 78")
     assert "19 times\nin 2 years Docker edited an amount" in seen["often"] and "68 of 112\nwere right when they were given. Half of them are more than 3 years old, and 3 of them less than a year." in seen["often"]
     assert "None of the 68 came from a bot." in seen["often"] and "14 of 16\nquestions handled right. 12 were answered, and 2 rightly not." in seen["elsewhere"]
-    assert not seen["newest"] and not seen["without"] and "undefined" not in json.dumps(seen) and "NaN" not in json.dumps(seen)
+    assert not seen["newest"] and not seen["without"] and not seen["learned"] and "undefined" not in json.dumps(seen) and "NaN" not in json.dumps(seen)
 
 
 def test_the_evidence_page_takes_in_the_newest_measurements_by_itself():
@@ -501,7 +501,9 @@ def test_a_real_case_holds_no_name_and_no_folder_of_this_computer():
 
 
 def test_the_evidence_page_does_not_say_unmeasured_once_it_is_measured():
-    """scripts/measure_lessons.py writes evidence/lessons... Then the sentence has to go."""
+    """scripts/measure_lessons.py writes evidence/lessons... Then the sentence has to go, and the result stands there instead."""
+    seen = evidence_page()["learns"]
+    assert "17 of 18\nfirst tries were what the desk wanted when the agent had seen an earlier decision" in seen and "Without one it was 11 of 18." in seen and "0 of 4\nwrong figures in such a decision got into the next answer." in seen
     assert ("is not measured" in (PAGES / "record.html").read_text(encoding="utf-8")) == (not list((ROOT / "evidence").glob("lessons*.json")))
 
 

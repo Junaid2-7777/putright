@@ -70,7 +70,7 @@ The agent never decides that its own answer is right. Each of these can stop it:
 ## The agent
 
 - **Tools.** It searches the pages and reads around a line. For code it searches a release, reads its source, adds a package, and runs the result in a container without network or keys. Rewritten code is a draft for a person to finish.
-- **Memory.** A ledger keeps every answer and what became of it. For an answer from a page, the agent sees what a person decided in similar cases. ⟦lessons⟧
+- **Memory.** A ledger keeps every answer and what became of it. For an answer from a page, the agent sees what a person decided in similar cases. With that in view its first try was what the desk wanted in **17 of 18** test cases, and without it in 11 ([every case](docs/benchmarks.md#11-does-it-learn)).
 - **Planning.** Before it writes about a page, it names up to four points its answer has to settle. Plain code holds the draft against that list, and sends it back once if a point is missing or given up too early.
 - **Human approval.** On the desk, a page for your team, a person approves, rewords, declines or writes the answer. One click covers everybody who got the same answer to the same question, and corrections that message nobody can be approved together. An old answer that is still true closes itself.
 - **Limits.** After an outage it tries again by itself, up to three times. If one change leaves it more than 200 different answers to correct, it asks before it goes on.
@@ -119,6 +119,7 @@ Answers with code go out of date too: later releases broke 733 of 1,777 answers 
 | **35 of 36** | unfit repairs of code stopped in the weakest of three runs, in a set written the same way. [How many good ones passed](docs/benchmarks.md#8-bad-code-against-the-gate) |
 | **26 of 37** | outdated answers of two real support bots now name the new value, at the first run. [What a reader made of them, and of the others](docs/benchmarks.md#14-real-answers-of-support-bots) |
 | **2 of 35** | right answers called wrong, against 7 of 35 for one plain request to the same model. Neither missed an outdated one. [The whole comparison](docs/benchmarks.md#2-against-one-plain-request-and-against-doing-nothing) |
+| **17 of 18** | first tries as the desk wanted them, once the agent had seen an earlier decision, against 11 of 18 without one. [An example](docs/benchmarks.md#11-does-it-learn) |
 | **26 of 28** | outcomes as written down beforehand, on [a service it had never seen](docs/benchmarks.md#4-a-service-it-had-never-seen) |
 | **203 of 249** | code answers with a removed import mended [by lookup](docs/benchmarks.md#5-code-repaired-by-lookup), without AI, and compared with the new release |
 | **0.7 US cents** | for the models, for each old answer that is put right, [at list prices](docs/benchmarks.md#12-what-one-answer-costs) |

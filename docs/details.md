@@ -174,7 +174,7 @@ They say how to answer. They are no source for a fact: the gate checks the next 
 
 **New questions start from old answers.** For a question about code, the agent gets the code of up to two stored answers to similar questions that still work on this release, with the note whether it ran or only its imports were checked. For a question about a page, it is told on which lines up to two corrected answers to similar questions stand, if a person had approved them. In both cases it does not see what the other person had asked.
 
-⟦lessons result⟧
+**Does it help?** In a test with 18 cases the agent's first try was what the desk wanted in 17 with an earlier decision in view, and in 11 without. In 4 more cases the decision held a wrong figure, and it was never taken over. [Every case](benchmarks.md#11-does-it-learn)
 
 ## Future AGI
 

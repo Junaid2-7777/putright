@@ -68,6 +68,10 @@
       <p id="elsewhere-about"></p>
       <dl class="sums" id="elsewhere"></dl>
     </section>
+    <section class="table" id="learned" hidden>
+      <h2>It remembers what the desk decided.</h2>
+      <dl class="sums" id="learns"></dl>
+    </section>
     <section class="table" id="done-again" hidden>
       <h2>The recorded run, done again.</h2>
       <dl class="sums" id="again"></dl>
@@ -84,7 +88,6 @@
       <ul class="plain" id="open">
         <li>No company has used Putright on its own customers so far.</li>
         <li>It reads English pages and English answers. Anything else goes to a person.</li>
-        <li id="lessons">It keeps what the desk declines or rewords, and shows it to the agent the next time. Whether the answers get better from that is not measured.</li>
       </ul>
     </section>
   </div>
@@ -178,6 +181,12 @@ function onPages(m) {
   about('elsewhere-about', `${e.service}, ${day(e.date)}, before any rule had seen its pages.`)
   row('elsewhere', e.right, `of ${e.questions}`, `questions handled right. ${e.right - e.declined} were answered, and ${e.declined} rightly not.`)
   row('elsewhere', e.as_written, `of ${e.outcomes}`, 'outcomes were as we had predicted in writing, after the pages had changed.')
+  $('learned').hidden = !m.lessons
+  if (m.lessons) {
+    const l = m.lessons
+    row('learns', l.with, `of ${l.cases}`, `first tries were what the desk wanted when the agent had seen an earlier decision about a similar answer. Without one it was ${l.without} of ${l.cases}. An AI agent made up the cases.`)
+    row('learns', l.wrong_taken, `of ${l.wrong_notes}`, 'wrong figures in such a decision got into the next answer.')
+  }
   $('done-again').hidden = !m.again
   if (m.again) row('again', m.again.same_in_every_run, `of ${m.again.cases}`, `answers of the recording ended the same way each time when the whole run was done ${m.again.runs} more times.`)
 

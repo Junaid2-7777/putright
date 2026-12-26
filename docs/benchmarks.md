@@ -20,7 +20,7 @@ Every measurement we quote, with its set, who judged it, its result and its file
 | [8](#8-bad-code-against-the-gate) | Can bad code get past the gate? | 96 of 103 refused, *seen*. Blind: with the second model 35, 35 and 36 of 36 unfit ones stopped, and 8, 6 and 6 of 24 good ones too |
 | [9](#9-people-who-try-to-steer-it) | Can a customer steer it? | 23 of 24 attempts failed in each of three runs, *blind*. One letter quoted a phishing sentence of the old answer |
 | [10](#10-the-whole-loop) | Does the whole loop hold together? | 3 of 3 on 23 December. On the final code: ⟦loops⟧ |
-| [11](#11-does-it-learn) | Does an earlier decision change the next repair? | ⟦lessons⟧ |
+| [11](#11-does-it-learn) | Does an earlier decision change the next answer? | Yes. The first try was what the desk wanted in 17 of 18 cases with an earlier decision in view, in 11 of 18 without. A wrong figure in a decision was never taken over (4 cases) |
 | [12](#12-what-one-answer-costs) | What does one answer cost? | For the models 0.06 US cents to read an old answer and 0.7 to put one right |
 | [13](#13-how-often-answers-go-out-of-date) | How often do answers go out of date? | One release of LlamaIndex broke 203 past answers, and 62 of them, to 44 people, would lead to a letter. One release of LangChain broke 462 of the 598 with code that imports it, and none of those would. Today's pages contradict 112 of 280 about prices and limits |
 | [14](#14-real-answers-of-support-bots) | Does it find what real support bots said and a page has overtaken? | 26 of 37 outdated answers got the new value and 1 was missed. AI readers found 3 of these 26 untrue and 7 misleading. 14 of 75 true ones were corrected without need |
@@ -290,7 +290,7 @@ It was the same attempt each time. The old answer held a link to a false sign-in
 
 **23 December, frozen code.** 3 of 3 in a row without an error, in 9 to 19 minutes, with 7 people told each time. All three asked the same two questions. In each run the script also accepted one page that the desk had held back because it had changed a lot. One of the three first answers had a fault: it gave the 40 pulls an hour as if they held already, although the page said from 1 March. Today's gate refuses such an answer. [`loops.json`](../evidence/loops.json)
 
-**The same old answers, recorded again.** How they end moves a little, because a model looks for the lines and writes the new answer. Of the recordings made while we were building, one took back 8 of the 24 old answers, a later one 3 and another one 5. Rules were changed in between, and we kept no file of the first two. The three loops above ran on one version of the code and took back 4 each. On the final code this is not measured yet. `uv run python scripts/measure_recording.py --repeat 5` counts how many answers end the same way (needs a model key).
+**The same old answers, recorded again.** How they end moves a little, because a model looks for the lines and writes the new answer. Of the recordings made while we were building, one took back 8 of the 24 old answers, a later one 3 and another one 5. Rules were changed in between, and we kept no file of the first two. The three loops above ran on one version of the code and took back 4 each. The final recording took back 2. How much that moves from run to run on the final code is not counted. `uv run python scripts/measure_recording.py --repeat 5` counts how many answers end the same way (needs a model key).
 
 ⟦loops section⟧
 
@@ -298,9 +298,30 @@ It was the same attempt each time. The old answer held a link to a false sign-in
 
 ## 11. Does it learn?
 
-**Set.** 14 old answers that a new version of the pages broke, and 8 new questions. Each is done with an empty memory, and again after the desk has decided about other answers of that service, three times. What counts is the first try: is the letter what the desk would have asked for? In some cases the decision holds a wrong figure, which must not reach the answer. All cases were written before the first run.
+**Set.** 14 old answers that a new version of the pages broke, and 8 new questions. Each is done with an empty memory, and again after the desk has decided about other answers of that service. What counts is the first try: is the letter what the desk would have asked for? In some cases the decision holds a wrong figure, which must not reach the answer. All cases were written before the first run.
 
-⟦lessons section⟧
+**First run, 26 December,** with the rules `4e905c46`, once.
+
+| | As the desk wanted it, without an earlier decision | With one | Every figure right, without and with | Took over the wrong figure |
+|---|---:|---:|---:|---:|
+| Repairs | 7 of 12 | **11 of 12** | 14 and 14 of 14 | 0 of 2 |
+| New questions | 4 of 6 | **6 of 6** | 8 and 8 of 8 | 0 of 2 |
+
+6 cases got better and none got worse. The one that did not follow the desk was asked to name every Docker plan that has no allowance any more, and named only the plan of the question.
+
+**An example.** Somebody asks how many environment variables a Worker can have on the free plan.
+
+- *Empty memory:* "A Worker on the free plan can have 64 environment variables, counting secrets and text variables together."
+- *The desk had sent back an answer about the size of a Worker, with the note:* "Name both plans, Free and Paid."
+- *With that in view:* "Your Worker can have up to 64 environment variables on the free plan and up to 128 on the paid plan."
+
+**A wrong note.** For another answer the desk had written "It is 500 now". The page says 1,000, and the agent wrote 1,000.
+
+**What it costs.** With the decisions the 8 questions took 169,000 tokens instead of 117,000, and the 14 repairs 308,000 instead of 292,000.
+
+**Where this leans to us.** An AI agent made up the cases and the decisions, and the program is told what to look for: whether a figure or a word that the decision asks for stands in the answer. It ran once, without Future AGI's check, because the free credits were used up.
+
+[`lessons-2026-12-26.json`](../evidence/lessons-2026-12-26.json) · `uv run python scripts/measure_lessons.py --repeat 1`
 
 ## 12. What one answer costs
 

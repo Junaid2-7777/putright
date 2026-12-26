@@ -111,7 +111,7 @@ def test_a_later_measurement_is_read_from_its_first_run(monkeypatch, tmp_path):
     """The scripts write a new file each time. A blind set is blind once, so the first file counts, and a rehearsal never does."""
     monkeypatch.setattr(measured, "ROOT", tmp_path)
     (tmp_path / "evidence").mkdir()
-    assert measured._blind() is None and measured._again() is None and measured._baseline() is None
+    assert measured._blind() is None and measured._again() is None and measured._baseline() is None and measured._lessons() is None
 
     def put(name, **found):
         (tmp_path / "evidence" / f"{name}.json").write_text(json.dumps(found), encoding="utf-8")
@@ -143,6 +143,18 @@ def test_a_later_measurement_is_read_from_its_first_run(monkeypatch, tmp_path):
     put("baseline-2026-12-27", date="2026-12-27", answers=44, ways={"nobody looks": way(0), "Putright": way(8)})
     put("baseline-letters-2026-12-27", date="2026-12-27")
     assert measured._baseline() == {"date": "2026-12-27", "answers": 44, "outdated": 9, "right": 30, "ways": [{"who": "nobody looks", "found": 0, "to_a_person": 0, "missed": 9, "no_reply": 0, "false_alarms": 1}, {"who": "Putright", "found": 8, "to_a_person": 0, "missed": 1, "no_reply": 0, "false_alarms": 1}]}
+
+
+def test_what_the_test_of_the_memory_found_is_told_as_it_was():
+    found, said = json.loads((ROOT / "evidence" / "lessons-2026-12-26.json").read_text(encoding="utf-8")), plain(BENCHMARKS)
+    assert measured._lessons() == {"date": "2026-12-26", "cases": 18, "without": 11, "with": 17, "wrong_notes": 4, "wrong_taken": 0}
+    for name, kind in (("Repairs", "repairs"), ("New questions", "questions")):
+        x, y = (found["result"][kind][way]["runs"][0] for way in ("without", "with"))
+        assert f"| {name} | {x['followed']['yes']} of {x['followed']['of']} | {y['followed']['yes']} of {y['followed']['of']} | {x['right']['yes']} and {y['right']['yes']} of {y['right']['of']} | {y['never']['yes']} of {y['never']['of']} |" in said
+    better, worse = (sum(len(found["result"][kind][which]) for kind in found["result"]) for which in ("better_with", "worse_with"))
+    assert f"{better} cases got better and none got worse." in said and not worse
+    texts = [case["answer"] for way in ("without", "with") for case in found["runs"]["questions"][0][way]]
+    assert sum(f'"{text}"' in said for text in texts) == 2, "the example is quoted word for word"
 
 
 def test_the_comparison_with_one_plain_request_has_the_figures_of_its_files():
