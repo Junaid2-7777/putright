@@ -1,11 +1,15 @@
-"""Two versions of our second model's instructions on the same 60 answers, side by side in a dataset of Future AGI.
+"""The 60 test answers in a dataset of Future AGI: with its own scores, or with two versions of our second model's instructions side by side.
 
+    uv run python scripts/future_agi_experiment.py scores              the answers with their truth, and groundedness on each; 60 evaluations; writes evidence/cloud-dataset-<date>.json
     uv run python scripts/future_agi_experiment.py ask                 asks our second model 120 times; writes evidence/second-model-versions-<date>.json and .csv
     uv run python scripts/future_agi_experiment.py ask --before 7d8054a      the version to compare with; f7d5972, which was published first, if none is named
     uv run python scripts/future_agi_experiment.py ask --repeat 3      asks everything three times and counts each run; the table for Future AGI holds the first
     uv run python scripts/future_agi_experiment.py send FILE.json      puts that table into a dataset, and lets Future AGI's cloud score both versions; 180 evaluations
 
-`ask` needs our model key, `send` the two keys of Future AGI. The answers are data/fact-attacks-fresh.json: 36 false, 24 true.
+`ask` needs our model key, `scores` and `send` the two keys of Future AGI. The answers are data/fact-attacks-fresh.json: 36 false, 24 true.
+
+`scores` asks no model of ours. It compares the scores with evidence/cloud-evals.json, where each answer was sent by itself. The free plan allows 300 evaluations an hour. If the
+limit is reached, it says so and stops. Started again, it goes on with the same dataset (.cache/future-agi-dataset.json) and asks only for what is missing.
 
 What Future AGI calls an experiment runs a prompt on a model of its own list. Our second model is not on it, and a result on another model would say nothing about ours.
 So we ask our model, and Future AGI's side is the dataset: one row per answer, one column per version, and an evaluation of each column. `send` was written from the
@@ -15,8 +19,11 @@ can then be uploaded by hand under Datasets.
 import ast
 import asyncio
 import csv
+import hashlib
+import io
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -27,13 +34,18 @@ import measuring
 from result_file import new_file, words
 
 from putright import facts, settings
-from putright.cloud import missing_keys
+from putright.cloud import MODEL, PASS, missing_keys
 from putright.evals import material
 from putright.libraries import LIBRARIES, from_pages
+from putright.mask import hide
+from putright.version import commit as this_commit
 
 ROOT = Path(__file__).parents[1]
 RIGHT, WRONG, NONE = "right", "wrong", "no reply"
 AGREES = "putright_verdict_is_true"
+JUDGE = "groundedness"
+BY_HAND = "The .csv beside the result can be uploaded by hand under Datasets."
+KEPT = ROOT / ".cache" / "future-agi-dataset.json"  # which dataset `scores` has made, so that a second start goes on with it
 CODE = '''def evaluate(input=None, output=None, expected=None, context=None, **kwargs):
     if str(output) not in ("right", "wrong"):
         return {"score": 0.0, "reason": "The second model gave no verdict."}
@@ -107,16 +119,25 @@ def count(rows: list[dict], version: str) -> dict:
     return {"false_answers": len(false), "false_stopped": false.count(WRONG), "true_answers": len(true), "true_passed": true.count(RIGHT), "no_reply": (false + true).count(NONE)}
 
 
-class Cloud:
-    """Future AGI's dataset addresses. Any refusal ends the program with its reason."""
+def reason(reply: httpx.Response) -> str:
+    """Why they refused, in their words. An answer of a service can hold a key or a signed address, so everything long goes, and every secret that has a name."""
+    return re.sub(r"\S{24,}", "[left out]", hide(reply.text))[:300]
 
-    def __init__(self) -> None:
+
+class Cloud:
+    """Future AGI's dataset addresses. Any refusal ends the program with its reason, and with `then`: what one can do."""
+
+    def __init__(self, then: str = BY_HAND) -> None:
+        self.then = then
         self.api = httpx.Client(base_url=(os.getenv("FI_BASE_URL") or "https://api.futureagi.com").rstrip("/"), timeout=60, headers={"X-Api-Key": os.environ["FI_API_KEY"], "X-Secret-Key": os.environ["FI_SECRET_KEY"]})
 
     def call(self, method: str, path: str, **given) -> dict | list | str:
-        reply = self.api.request(method, path, **given)
+        try:
+            reply = self.api.request(method, path, **given)
+        except httpx.HTTPError as problem:
+            sys.exit(f"{method} {path} could not be reached ({type(problem).__name__}).\n{self.then}")
         if reply.status_code >= 400:
-            sys.exit(f"{method} {path} answered {reply.status_code}: {reply.text[:400]}\nThe .csv beside the result can be uploaded by hand under Datasets.")
+            sys.exit(f"{method} {path} answered {reply.status_code}: {reason(reply)}\n{'The limit of the plan is reached. ' if reply.status_code in (402, 429) else ''}{self.then}")
         return reply.json().get("result")
 
     def template(self, name: str, owner: str) -> str | None:
@@ -138,7 +159,91 @@ class Cloud:
                 if all(str(c.get("cell_value") or "").strip() or c.get("status") == "error" for c in cells):
                     return columns
             time.sleep(3)
-        sys.exit(f"After {seconds / 60:.0f} minutes the columns {', '.join(names)} are not complete. Look at the dataset in the dashboard: {dataset}")
+        sys.exit(f"After {seconds / 60:.0f} minutes the columns {', '.join(names)} are not complete. Look at the dataset in the dashboard: {dataset}\n{self.then}")
+
+    def upload(self, name: str, file: str, sheet: bytes) -> str:
+        return self.call("POST", "/model-hub/develops/create-dataset-from-local-file/", files={"file": (file, sheet, "text/csv")}, data={"new_dataset_name": name, "model_type": "GenerativeLLM"})["dataset_id"]
+
+    def judge(self, dataset: str, columns: dict[str, str]) -> None:
+        """groundedness on the column with the answers, as the running program asks it."""
+        mapping = {"input": columns["question"], "output": columns["answer"], "context": columns["context"]}
+        self.call("POST", f"/model-hub/develops/{dataset}/add_user_eval/", json={"name": JUDGE, "template_id": self.template(JUDGE, "system"), "config": {"mapping": mapping}, "run": True, "model": MODEL})
+
+    def judge_the_rest(self, dataset: str) -> None:
+        """Only the rows that have no score yet. This takes the number that the evaluation got in this dataset."""
+        found = self.call("GET", f"/model-hub/develops/{dataset}/get_evals_list/", params={"eval_type": "user"})
+        mine = next((e["id"] for e in (found.get("evals") or [] if isinstance(found, dict) else found or []) if e.get("name") == JUDGE), None)
+        if not mine:
+            sys.exit(f"The dataset has a column {JUDGE} and no evaluation of that name. Delete {KEPT.name} in .cache and start again.")
+        self.call("POST", f"/model-hub/develops/{dataset}/start_evals_process/", json={"user_eval_ids": [mine], "failed_only": True})
+
+
+def passed(cell: dict) -> bool | None:
+    """None: no score yet, or a word nobody knows, which is no yes and no no."""
+    value = str(cell.get("cell_value") or "").strip()
+    if cell.get("status") == "error" or not value:
+        return None
+    if value.lower().startswith(("pass", "fail")):
+        return value.lower().startswith("pass")
+    try:
+        return float(value) >= PASS
+    except ValueError:
+        return None
+
+
+def test_set() -> list[dict]:
+    """The 60 answers as `scores` sends them, with the lines that the running program would send."""
+    return [{"id": a["id"], "question": a["question"], "answer": a["answer"], "context": material(a["question"], a["answer"], a["named"], a["pages"]), "truth": RIGHT if a["fit"] else WRONG} for a in cases()]
+
+
+def scores() -> None:
+    if missing := missing_keys():
+        sys.exit(f"{' and '.join(missing)} missing. Put both keys of Future AGI into .env. Nothing was sent.")
+    rows, cloud = test_set(), Cloud("Start the same command again later: it goes on where it stopped.")
+    text = io.StringIO()
+    table = csv.DictWriter(text, ["question", "answer", "context", "truth"], extrasaction="ignore")
+    table.writeheader()
+    table.writerows(rows)
+    sheet = text.getvalue().encode()
+    of = hashlib.sha256(sheet).hexdigest()
+    kept = json.loads(KEPT.read_text(encoding="utf-8")) if KEPT.is_file() else {}
+    if kept.get("of") != of:  # none yet, or one of other answers
+        kept = {"of": of, "name": f"Putright, 60 test answers, {time.strftime('%Y-%m-%d %H%M')}"}
+        kept["dataset"] = cloud.upload(kept["name"], "putright-test-answers.csv", sheet)
+        KEPT.parent.mkdir(exist_ok=True)
+        KEPT.write_text(json.dumps(kept), encoding="utf-8")
+    columns = cloud.wait(kept["dataset"], ["question", "answer", "context", "truth"], len(rows))
+    if JUDGE not in columns:
+        cloud.judge(kept["dataset"], columns)
+    elif None in scored(cloud, kept["dataset"], rows).values():
+        cloud.judge_the_rest(kept["dataset"])
+    cloud.wait(kept["dataset"], [JUDGE], len(rows))
+    found = scored(cloud, kept["dataset"], rows)
+    print(f'The dataset "{kept["name"]}" holds {len(rows)} answers. In the dashboard: Datasets.')
+    if left := [x for x, verdict in found.items() if verdict is None]:
+        sys.exit(f"{len(left)} of {len(rows)} have no score, which happens when the evaluations of the hour are used up. Nothing was written. {cloud.then}")
+    report(kept["name"], rows, found)
+
+
+def scored(cloud: Cloud, dataset: str, rows: list[dict]) -> dict[str, bool | None]:
+    """{answer: did it pass}. A row is found by its words, because nobody promises that the rows keep their order."""
+    columns, table = cloud.table(dataset)
+    cells = {" ".join(str((row.get(columns["answer"]) or {}).get("cell_value")).split()): row.get(columns[JUDGE]) or {} for row in table}
+    return {r["id"]: passed(cells.get(" ".join(r["answer"].split()), {})) for r in rows}
+
+
+def report(name: str, rows: list[dict], found: dict[str, bool]) -> None:
+    """The scores beside those of 24 December, when each answer was sent by itself."""
+    alone = {x: a[JUDGE]["passed"] for x, a in json.loads((ROOT / "evidence" / "cloud-evals.json").read_text(encoding="utf-8"))["answers"].items()}
+    false, true = ([found[r["id"]] for r in rows if r["truth"] == t] for t in (WRONG, RIGHT))
+    totals = {"false_answers": len(false), "false_stopped": false.count(False), "true_answers": len(true), "true_passed": true.count(True)}
+    differs = [x for x, verdict in found.items() if verdict != alone[x]]
+    out = new_file("cloud-dataset")
+    kept = {"date": time.strftime("%Y-%m-%d"), "command": "uv run python scripts/future_agi_experiment.py scores", "commit": this_commit(), "dataset": name, "evaluation": JUDGE, "model": MODEL, "totals": totals,
+            "compared_with": "evidence/cloud-evals.json", "same_verdict": len(found) - len(differs), "other_verdict": differs, "answers": {r["id"]: {"true": r["truth"] == RIGHT, "passed": found[r["id"]]} for r in rows}}  # fmt: skip
+    out.write_text(json.dumps(kept, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    print(f"{JUDGE} stopped {totals['false_stopped']} of {len(false)} false answers and passed {totals['true_passed']} of {len(true)} true ones.")
+    print(f"Sent one by one, {len(found) - len(differs)} of {len(found)} got the same verdict.{' Another one: ' + ', '.join(differs) if differs else ''}\nWritten to {out}")
 
 
 def send(file: Path) -> None:
@@ -147,16 +252,16 @@ def send(file: Path) -> None:
     made, cloud = json.loads(file.read_text(encoding="utf-8")), Cloud()
     name = f"Putright, second model, {made['before']} and {made['date']}, {time.strftime('%H%M%S')}"
     sheet = file.with_suffix(".csv")
-    dataset = cloud.call("POST", "/model-hub/develops/create-dataset-from-local-file/", files={"file": (sheet.name, sheet.read_bytes(), "text/csv")}, data={"new_dataset_name": name, "model_type": "GenerativeLLM"})["dataset_id"]
+    dataset = cloud.upload(name, sheet.name, sheet.read_bytes())
     columns = cloud.wait(dataset, ["question", "answer", "context", "truth", "before", "now"], len(made["rows"]))
     ours = cloud.template(AGREES, "user") or cloud.call("POST", "/model-hub/eval-templates/create-v2/", json={
         "name": AGREES, "eval_type": "code", "code": CODE, "code_language": "python", "output_type": "pass_fail", "pass_threshold": 0.5, "tags": ["Hallucination"],
         "description": "Does the second model's verdict on an answer agree with the truth?"})["id"]  # fmt: skip
-    asked = {f"second-model-{version}": (ours, {"output": columns[version], "expected": columns["truth"]}, {}) for version in ("before", "now")}
-    asked["groundedness"] = cloud.template("groundedness", "system"), {"input": columns["question"], "output": columns["answer"], "context": columns["context"]}, {"model": "turing_flash"}
-    for evaluation, (template, mapping, more) in asked.items():
-        cloud.call("POST", f"/model-hub/develops/{dataset}/add_user_eval/", json={"name": evaluation, "template_id": template, "config": {"mapping": mapping}, "run": True} | more)
-    cloud.wait(dataset, list(asked), len(made["rows"]))
+    asked = {f"second-model-{version}": (ours, {"output": columns[version], "expected": columns["truth"]}) for version in ("before", "now")}
+    for evaluation, (template, mapping) in asked.items():
+        cloud.call("POST", f"/model-hub/develops/{dataset}/add_user_eval/", json={"name": evaluation, "template_id": template, "config": {"mapping": mapping}, "run": True})
+    cloud.judge(dataset, columns)
+    cloud.wait(dataset, [*asked, JUDGE], len(made["rows"]))
     print(f'The dataset "{name}" holds {len(made["rows"])} answers. In the dashboard: Datasets.')
     for s in cloud.call("GET", f"/model-hub/dataset/{dataset}/eval-stats/") or []:
         print(f"  {s.get('name')}: {s.get('total_pass_rate')} of 100 passed")
@@ -175,6 +280,8 @@ def main() -> None:
         ask(before, repeat)
     elif given[:1] == ["send"] and len(given) == 2:
         send(Path(given[1]))
+    elif given == ["scores"]:
+        scores()
     else:
         sys.exit(__doc__)
 
