@@ -64,8 +64,26 @@ def test_the_run_that_future_agi_stopped_is_told_as_its_trace_has_it():
 def test_the_refusals_about_real_answers_are_counted_and_hold_no_words():
     found = json.loads((ROOT / "evidence" / "trace-future-agi-objected.json").read_text(encoding="utf-8"))["first_runs_on_real_answers"]
     each = found["each"]
-    assert all(set(e) == {"trace_id", "service", "verdict"} and re.fullmatch("[0-9a-f]{32}", e["trace_id"]) and e["service"] in found["answers"] and e["verdict"] in ("right", "too strict") for e in each)
+    assert all(set(e) == {"trace_id", "service", "verdict", "why", "another_try", "end"} and re.fullmatch("[0-9a-f]{32}", e["trace_id"]) and e["service"] in found["answers"] and e["verdict"] in ("right", "too strict") for e in each)
     assert (found["refused"], found["refused_rightly"], found["too_strict"]) == (len(each), sum(e["verdict"] == "right" for e in each), sum(e["verdict"] == "too strict" for e in each)) and found["verdicts"] == found["passed"] + found["refused"]
     assert found["answers_with_a_refused_draft"] == len({e["trace_id"] for e in each})
+    assert len({(e["verdict"], e["why"]) for e in each}) == len({e["why"] for e in each}) == 6, "a few reasons in our own words, and none from a thread"
+    ended = {e["trace_id"]: e["end"] for e in each}
+    left = {t for t, end in ended.items() if end == "left to a person"}
+    assert found["of_them_left_to_a_person"] == len(left) and set(ended.values()) == {"left to a person", "a later draft passed"}
+    count = lambda reason: sum(reason in e["why"] for e in each)  # noqa: E731
+    in_words = ["none", "one", "two", "three", "four", "five", "six"]
+    about = (ROOT / "docs" / "benchmarks.md").read_text(encoding="utf-8").split("**What Future AGI's check added.**")[1].split("[`trace-future-agi-objected.json`]")[0]
+    for said in (
+        f"judged {found['verdicts']} drafts and refused {len(each)}, {sum(e['service'] == 'railway' for e in each)} about Railway and {sum(e['service'] == 'dify' for e in each)} about Dify",
+        f"{in_words[count('no stored page')]} of these drafts spoke of a change that no stored page bears out",
+        f"{in_words[count('an older page')].capitalize()} objected to a true sentence about an older page",
+        f"{in_words[count('wants more')].capitalize()} wanted more than the draft had set out to say, and {in_words[count('misreads')]} misread it",
+        f"The {len(each)} drafts belong to {len(ended)} answers. For {len(ended) - len(left)} of these a later draft passed. The other {len(left)} were left to a person, {len(left & {e['trace_id'] for e in each if e['verdict'] == 'too strict'})} of them without need",
+        f"At {sum(not e['another_try'] for e in each)} of the {len(each)} the agent had no try left",
+        f"Another {found['no_verdict']} drafts, all for Dify",
+    ):
+        assert said in about, said
     told = re.sub(r"\]\([^)]*\)|\[", "", (ROOT / "README.md").read_text(encoding="utf-8"))
+    assert "the agent gets the reason and one more try. If it has had that try already, a person decides." in told, "it is not true of every refusal that the agent gets one more try"
     assert f"first runs over {sum(found['answers'].values())} real answers it refused {found['refused']} drafts that both had passed, {found['refused_rightly']} of them rightly" in told

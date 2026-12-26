@@ -382,7 +382,7 @@
   ]
  },
  "first_runs_on_real_answers": {
-  "what": "The first runs over 129 real answers of the support bots of Railway (49) and Dify (80), 26 December 2026, commit 0cf2226. groundedness is asked only about a draft that plain code and the second model have passed. verdicts: the different drafts it judged. no_verdict: drafts it was not asked about, because its hourly limit was used up. An AI agent that had not worked on these drafts read each refused one beside the stored pages. right: something in the draft is not borne out by any stored page, or it leaves out a condition that changes what the reader does. too strict: the pages bear out what it objected to, or it only wanted more than the draft set out to say. In doubt it was called too strict. The drafts answer public threads, so their words are not here, only the number of each trace.",
+  "what": "The first runs over 129 real answers of the support bots of Railway (49) and Dify (80), 26 December 2026, commit 0cf2226. groundedness is asked only about a draft that plain code and the second model have passed. verdicts: the different drafts it judged. no_verdict: drafts it was not asked about, because its hourly limit was used up. An AI agent that had not worked on these drafts read each refused one beside the stored pages. right: something in the draft is not borne out by any stored page, or it leaves out a condition that changes what the reader does. too strict: the pages bear out what it objected to, or it only wanted more than the draft set out to say. In doubt it was called too strict. why: the reason for that verdict, in our words. another_try: whether the agent had a try left. The second model and groundedness share one, and a reply that nobody could read uses it up too. end: what became of the answer. The drafts answer public threads, so their words are not here, only the number of each trace.",
   "commit": "0cf2226",
   "answers": {
    "railway": 49,
@@ -400,72 +400,114 @@
    {
     "trace_id": "b14a8e8c8ec649cdb927a298f49dc974",
     "service": "railway",
-    "verdict": "right"
+    "verdict": "right",
+    "why": "the draft speaks of a change that no stored page bears out",
+    "another_try": false,
+    "end": "left to a person"
    },
    {
     "trace_id": "aff1cf7fb8a140e785e5b93de6bb7d59",
     "service": "railway",
-    "verdict": "right"
+    "verdict": "right",
+    "why": "the draft gives 5 minutes where the page says 5 to 10",
+    "another_try": false,
+    "end": "left to a person"
    },
    {
     "trace_id": "ddee0550b6a64fa697325d85c1c6d03b",
     "service": "railway",
-    "verdict": "too strict"
+    "verdict": "too strict",
+    "why": "misreads the draft or the question",
+    "another_try": false,
+    "end": "left to a person"
    },
    {
     "trace_id": "5e6db0318fc04f00b55927b64c097190",
     "service": "railway",
-    "verdict": "right"
+    "verdict": "right",
+    "why": "the draft leaves out that people have to change the plan themselves",
+    "another_try": true,
+    "end": "a later draft passed"
    },
    {
     "trace_id": "8433c5b8fed742e4b26e6631ab7ab942",
     "service": "railway",
-    "verdict": "right"
+    "verdict": "right",
+    "why": "the draft speaks of a change that no stored page bears out",
+    "another_try": false,
+    "end": "left to a person"
    },
    {
     "trace_id": "f88b7d32f75a47e496a67defde7e846e",
     "service": "dify",
-    "verdict": "too strict"
+    "verdict": "too strict",
+    "why": "objects to a true sentence about an older page",
+    "another_try": true,
+    "end": "a later draft passed"
    },
    {
     "trace_id": "28712640889149d6aaf41fbd331e2308",
     "service": "dify",
-    "verdict": "too strict"
+    "verdict": "too strict",
+    "why": "wants more than the draft set out to say",
+    "another_try": true,
+    "end": "left to a person"
    },
    {
     "trace_id": "39ba0b86a8594f87bb38be3051c4faba",
     "service": "dify",
-    "verdict": "too strict"
+    "verdict": "too strict",
+    "why": "objects to a true sentence about an older page",
+    "another_try": true,
+    "end": "left to a person"
    },
    {
     "trace_id": "39ba0b86a8594f87bb38be3051c4faba",
     "service": "dify",
-    "verdict": "too strict"
+    "verdict": "too strict",
+    "why": "objects to a true sentence about an older page",
+    "another_try": false,
+    "end": "left to a person"
    },
    {
     "trace_id": "c3f5f39215ab4cf8aefa7ffb458d0043",
     "service": "dify",
-    "verdict": "too strict"
+    "verdict": "too strict",
+    "why": "wants more than the draft set out to say",
+    "another_try": true,
+    "end": "a later draft passed"
    },
    {
     "trace_id": "f9eadab32abe44d39eda6d3697412070",
     "service": "dify",
-    "verdict": "too strict"
+    "verdict": "too strict",
+    "why": "misreads the draft or the question",
+    "another_try": false,
+    "end": "left to a person"
    },
    {
     "trace_id": "0b1d5ad0280b4b6eab423475f410d6b2",
     "service": "dify",
-    "verdict": "too strict"
+    "verdict": "too strict",
+    "why": "wants more than the draft set out to say",
+    "another_try": true,
+    "end": "a later draft passed"
    },
    {
     "trace_id": "fd06cc289bba430a982f7ea82cc22f9a",
     "service": "dify",
-    "verdict": "too strict"
+    "verdict": "too strict",
+    "why": "misreads the draft or the question",
+    "another_try": false,
+    "end": "left to a person"
    },
    {
     "trace_id": "f0fe922d70024036b46841ebe3ef7ae8",
     "service": "dify",
-    "verdict": "too strict"
+    "verdict": "too strict",
+    "why": "wants more than the draft set out to say",
+    "another_try": true,
+    "end": "a later draft passed"
    }
   ]
  }

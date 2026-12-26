@@ -337,7 +337,7 @@ Railway's bot writes a few sentences about a price. Dify's bot writes long techn
 
 **What Future AGI's check added.** `groundedness` is asked only about a draft that plain code and the second model have passed. In this run it judged 110 drafts and refused 14, 5 about Railway and 9 about Dify. An AI agent that had not worked on these drafts read the 14 beside the stored pages. It found 4 refusals right, all about Railway: two of these drafts spoke of a change that no stored page bears out, one gave 5 minutes where the page says 5 to 10, and one left out that people have to change the plan themselves. The other 10 were too strict. Three objected to a true sentence about an older page, because the check sees only the lines of today. Four wanted more than the draft had set out to say, and three misread it.
 
-The 14 drafts belong to 13 answers. For 5 of these a later draft passed. The other 8 were left to a person, 5 of them without need. About 15 more drafts, all for Dify, it was not asked, because its limit for the hour was used up. [`trace-future-agi-objected.json`](../evidence/trace-future-agi-objected.json)
+The 14 drafts belong to 13 answers. For 5 of these a later draft passed. The other 8 were left to a person, 5 of them without need. At 7 of the 14 the agent had no try left, mostly because the second model had already sent a draft back. Another 15 drafts, all for Dify, went without it, because its limit for the hour was used up. [`trace-future-agi-objected.json`](../evidence/trace-future-agi-objected.json)
 
 [`real-bot-railway-2026-12-26.json`](../evidence/real-bot-railway-2026-12-26.json), [`real-bot-dify-2026-12-26.json`](../evidence/real-bot-dify-2026-12-26.json), [`real-bot-letters.json`](../evidence/real-bot-letters.json)
 
