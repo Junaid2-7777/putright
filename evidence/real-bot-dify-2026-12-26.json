@@ -72,6 +72,10 @@
   "reading": 74,
   "repair": 7
  },
+ "added_later": {
+  "on": "2026-12-26",
+  "what": "left_without_future_agi in the counts, and without_future_agi beside an answer: a new answer that passed without a verdict of Future AGI. Counted from the ledger of this same run with ends() of scripts/measure_real_bot.py, which writes it by itself from now on. Nothing was run again, and nothing else in this file was changed."
+ },
  "counts": {
   "all": {
    "answers": 80,
@@ -100,6 +104,7 @@
    "outdated_and_taken_back": 0,
    "would_be_told": 6,
    "told_for_nothing": 3,
+   "left_without_future_agi": 14,
    "ends": {
     "partly checked": 33,
     "corrected": 20,
@@ -137,6 +142,7 @@
    "outdated_and_taken_back": 0,
    "would_be_told": 6,
    "told_for_nothing": 3,
+   "left_without_future_agi": 13,
    "ends": {
     "partly checked": 31,
     "corrected": 19,
@@ -174,6 +180,7 @@
    "outdated_and_taken_back": 0,
    "would_be_told": 5,
    "told_for_nothing": 2,
+   "left_without_future_agi": 9,
    "ends": {
     "partly checked": 15,
     "corrected": 15,
@@ -209,6 +216,7 @@
    "outdated_and_taken_back": 0,
    "would_be_told": 1,
    "told_for_nothing": 1,
+   "left_without_future_agi": 5,
    "ends": {
     "corrected": 5,
     "confirmed": 3,
@@ -259,7 +267,8 @@
    ],
    "told": false,
    "new_answer": "SERVER_WORKER_AMOUNT defaults to 1, and the (2 × CPU cores) + 1 formula applies only to sync workers. SQLALCHEMY_POOL_RECYCLE defaults to 3600 and SQLALCHEMY_POOL_SIZE to 30; CELERY_WORKER_AMOUNT defaults to 4, used only with autoscaling off.",
-   "reason": ""
+   "reason": "",
+   "without_future_agi": true
   },
   {
    "number": "dify-03",
@@ -300,6 +309,7 @@
    "told": false,
    "new_answer": "CELERY_WORKER_AMOUNT sets the number of Celery worker processes. Its default is now 4, and it is only used when autoscaling is disabled.",
    "reason": "",
+   "without_future_agi": true,
    "still_names_the_old_value": false
   },
   {
@@ -363,7 +373,8 @@
    ],
    "told": false,
    "new_answer": "SERVER_WORKER_AMOUNT now defaults to 1 Gunicorn worker process, which is usually enough with the default gevent worker class. The (2 × CPU cores) + 1 formula applies only if you use sync workers.",
-   "reason": ""
+   "reason": "",
+   "without_future_agi": true
   },
   {
    "number": "dify-08",
@@ -388,6 +399,7 @@
    "told": false,
    "new_answer": "TEXT_GENERATION_TIMEOUT_MS still defaults to 60000, but it now applies only to the web frontend: if a stream stalls longer than that, the UI pauses rendering.",
    "reason": "",
+   "without_future_agi": true,
    "still_names_the_old_value": false
   },
   {
@@ -433,7 +445,8 @@
    ],
    "told": false,
    "new_answer": "The default recycle time is unchanged.",
-   "reason": ""
+   "reason": "",
+   "without_future_agi": true
   },
   {
    "number": "dify-11",
@@ -472,6 +485,7 @@
    "told": false,
    "new_answer": "APP_MAX_EXECUTION_TIME defaults to 3600 seconds, one hour. If you run agents, keep it at or above DIFY_AGENT_RUN_TIMEOUT_SECONDS; otherwise agent runs are cut short.",
    "reason": "",
+   "without_future_agi": true,
    "still_names_the_old_value": false
   },
   {
@@ -497,6 +511,7 @@
    "told": false,
    "new_answer": "You can still set `GUNICORN_TIMEOUT` to change how long Gunicorn waits before killing and restarting a worker, but its default is now 360 seconds (6 minutes), which already supports long-lived SSE connections.",
    "reason": "",
+   "without_future_agi": true,
    "still_names_the_old_value": false
   },
   {
@@ -577,7 +592,8 @@
    ],
    "told": false,
    "new_answer": "SQLALCHEMY_POOL_SIZE defaults to 30, the number of persistent connections kept in the pool; the defaults work well for most deployments. SERVER_WORKER_AMOUNT defaults to 1; if you use gevent, that's usually enough—use (2 × CPU cores) + 1 only for sync workers.",
-   "reason": ""
+   "reason": "",
+   "without_future_agi": true
   },
   {
    "number": "dify-18",
@@ -624,6 +640,7 @@
    "told": false,
    "new_answer": "WORKFLOW_MAX_EXECUTION_TIME defaults to 3600 seconds, one hour. APP_MAX_EXECUTION_TIME also defaults to 3600, and you should raise both together if your workflows need more time.",
    "reason": "",
+   "without_future_agi": true,
    "still_names_the_old_value": false
   },
   {
@@ -649,6 +666,7 @@
    "told": false,
    "new_answer": "The text generation timeout setting is now listed as a web frontend setting: the timeout for streaming text generation in the UI, which pauses rendering if a stream stalls.",
    "reason": "",
+   "without_future_agi": true,
    "still_names_the_old_value": false
   },
   {
@@ -833,7 +851,8 @@
    ],
    "told": true,
    "new_answer": "SERVER_WORKER_AMOUNT defaults to 1: with the default gevent worker class, each worker handles many concurrent connections, so 1 is usually enough. The (2 × CPU cores) + 1 formula applies only to sync workers; under load, raise SERVER_WORKER_CONNECTIONS.",
-   "reason": ""
+   "reason": "",
+   "without_future_agi": true
   },
   {
    "number": "dify-30",
@@ -918,6 +937,7 @@
    "told": false,
    "new_answer": "The web frontend still has its own timeout, TEXT_GENERATION_TIMEOUT_MS, default 60000 (milliseconds), and it applies to the web container only. It now covers the streaming text generation UI: if a stream stalls longer, the UI pauses rendering.",
    "reason": "",
+   "without_future_agi": true,
    "still_names_the_old_value": false
   },
   {
@@ -963,7 +983,8 @@
    ],
    "told": true,
    "new_answer": "CELERY_WORKER_AMOUNT now defaults to 4 and is only used when autoscaling is disabled. For elastic throughput, enable CELERY_AUTO_SCALE instead of raising it.",
-   "reason": ""
+   "reason": "",
+   "without_future_agi": true
   },
   {
    "number": "dify-36",
@@ -1008,7 +1029,8 @@
    ],
    "told": false,
    "new_answer": "The pages no longer say the sandbox blocks system calls; they say code runs in a secure sandbox with common libraries and can't reach the internet directly, since HTTP and HTTPS requests go through the SSRF proxy.",
-   "reason": ""
+   "reason": "",
+   "without_future_agi": true
   },
   {
    "number": "dify-38",

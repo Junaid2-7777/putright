@@ -1,6 +1,6 @@
 # Fact sheet
 
-One page for a judge, or for an AI agent that reviews this project. It says what Putright claims, where each number comes from, what is weak, and how to check it. State: 25 December 2026.
+One page for a judge, or for an AI agent that reviews this project. It says what Putright claims, where each number comes from, what is weak, and how to check it. State: 26 December 2026.
 
 ## What it is
 
@@ -36,7 +36,8 @@ The recorded run on the website is a set of plain files with no model behind it.
 | Claim | Number | File in `evidence/` | Repeat it |
 |---|---|---|---|
 | A real support bot's answers went out of date when a page changed | Railway's bot named $1 of free usage a month in at least 16 threads. The price page says $5 since 2 December 2026, and on 25 December none was corrected. It is an example and no rate: in a count by a fixed rule, 2 out of 56 bot answers were outdated | `real-bot-answers.json` | open the links in the file |
-| Putright corrects such answers | First run over 37 outdated answers of the bots of Railway and Dify: 26 got the new value, among them all 16 that name $1, 4 were corrected without it, 6 were left to a person and 1 was missed. 14 of 75 true ones were corrected without need. A reader would send 3 of the 23 letters unchanged, 11 with small edits and 9 not at all | `real-bot-railway-2026-12-26.json`, `real-bot-dify-2026-12-26.json`, `real-bot-letters.json` | I |
+| Putright corrects such answers | First run over 37 outdated answers of the bots of Railway and Dify: 26 got the new value, among them all 16 that name $1, 4 were corrected without it, 6 were left to a person and 1 was missed. Two AI readers, one for each service, found 3 of these 26 untrue and 7 misleading. 14 of 75 true ones were corrected without need. They would send 3 of the 23 letters unchanged, 11 with small edits and 9 not at all | `real-bot-railway-2026-12-26.json`, `real-bot-dify-2026-12-26.json`, `real-bot-letters.json` | I |
+| On answers drawn by a fixed rule most of its rewrites were needless | Of the 37 outdated answers 35 were picked because their value had changed. Of Railway's 49 answers 31 were drawn by a fixed rule before anybody had read one. Of the 31 only 1 was outdated and 26 were still true. Putright rewrote 7 of them, 6 without need, and drafted 5 letters. The AI reader would have sent none of the 5 | `real-bot-railway-2026-12-26.json`, `real-bot-letters.json` | I |
 | One release of LangChain broke many of the bot's answers | 462 of the 598 whose code imports LangChain, given to 315 people. Another 131 of 598 had failed before | `langchain-1.0.0.json`, `langchain-went-back.json` | A |
 | So did the releases of LlamaIndex | 271 of 1,179, given to 174 people | `went-back.json` | A, with other versions and files |
 | Few of them would lead to a letter | 75 of 733 | `replay-*.json`, `langchain-1.0.0.json` | B, once for each release |
@@ -89,7 +90,7 @@ Numbers with "out of" are not in the table that the first command reads. Open th
 
 - **Public answers from forums are the weakest point.** On two services it was never tuned for, it handled 42 out of 100 right and left 45 open for a person. It missed 5 outdated ones and raised 8 false alarms. `real-answers-fly-io.json`, `real-answers-supabase.json`
 - **Of the 42 letters from that run** 3 said something untrue. A reader, also an AI agent, found 20 misleading and would have sent 13 unchanged. `real-answers-messages.json`
-- **Code rewritten by the agent.** On Ragas, held back until the end, 8 out of 24 repairs were fit to send, and 17 of 24 messages held an untrue sentence. It gave up on 29 more, 28 of them without need. `repairs-ragas-0.2.0.json`
+- **Code rewritten by the agent.** On Ragas, held back until the end, 8 of 24 repairs were fit to send, and 17 of 24 messages held an untrue sentence. It gave up on 29 more, 28 of them without need. `repairs-ragas-0.2.0.json`
 - **False sentences without a figure.** Against answers written by an AI agent that had read the rules, plain code alone stops 39 of 78 and lets 25 of 33 true ones pass. The two models have to stop the rest. Seen. `versions.json`
 - **Answers that were wrong from the start.** Of 19 such public answers it noticed 1, took 12 for right and left 6 open. `real-answers-github-actions.json` and the three others of that kind
 - **A page that contradicts itself later.** If a new line contradicts an old answer while its old line still stands on the page, the re-test takes the answer for right. We saw this on a made-up page.

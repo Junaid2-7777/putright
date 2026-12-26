@@ -505,6 +505,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
   .galley>*{padding:20px 0}
   .galley>:nth-child(odd){border:0;padding-right:0}
   .galley>:nth-child(even){padding:0 0 22px;font-size:16px}
+  .top nav .wide{display:none}.top nav .narrow{display:inline}  /* the long names of the six entries leave no room for the logo */
   .lede{grid-template-columns:minmax(0,1fr)}
   .lede .act{max-width:none;justify-self:start}
   .home .cases .galley>:nth-child(odd){padding-bottom:8px}
@@ -587,4 +588,5 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
   .run .used{display:none}
   .actions{gap:8px}.actions button:not(.link){flex:1 1 auto;padding-inline:12px;font-size:15.5px;text-align:center}
 }
+@media(max-width:350px){.top nav{font-size:14.5px}}
 @media(prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}

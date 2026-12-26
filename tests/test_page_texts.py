@@ -20,7 +20,7 @@ HERE, PAGES = Path(__file__).parent, Path(web.__file__).parent / "pages"
 pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js")
 
 
-NAV = "<nav>" + "".join(f'<a href="{to}"></a>' for to in ("/", "/watch", "/desk", "/record", "/connect")) + "</nav>"  # what web.py writes there
+NAV = "<nav>" + "".join(f'<a href="{to}"></a>' for to in ("/", "/watch", "/desk", "/try", "/record", "/connect")) + "</nav>"  # what web.py writes there
 
 
 def read(name, replies, then="", search="", more=(), path="/", fails=False):

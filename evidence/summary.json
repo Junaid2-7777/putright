@@ -611,7 +611,36 @@
    "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26.json",
    "field": "counts.all.of_them_with_the_new_value, of outdated.answers",
    "said": [
-    "# \\| outdated answers of two real support bots"
+    "# \\| outdated answers of two real support bots",
+    "[Rr]ailway and Dify: # got the new value"
+   ]
+  },
+  {
+   "name": "real_bot_outdated_without_the_new_value",
+   "value": "4 of 37",
+   "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26.json",
+   "field": "counts.all.outdated.changed, but not to the new value",
+   "said": [
+    "# were corrected without it"
+   ]
+  },
+  {
+   "name": "real_bot_outdated_left_to_a_person",
+   "value": "6 of 37",
+   "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26.json",
+   "field": "counts.all.outdated.left open for a person",
+   "said": [
+    "corrected without it, # were left to a person"
+   ]
+  },
+  {
+   "name": "real_bot_outdated_missed",
+   "value": "1 of 37",
+   "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26.json",
+   "field": "counts.all.outdated.missed",
+   "said": [
+    "left to a person and # was missed",
+    "got the new value and # was missed"
    ]
   },
   {
@@ -620,7 +649,9 @@
    "file": "evidence/real-bot-railway-2026-12-26.json",
    "field": "answers, those of the case 'free credit' in data/real-bot/railway/expected.json",
    "said": [
-    "[Aa]ll # got the \\$5"
+    "[Aa]ll # got the \\$5",
+    "Of the # that named \\$1",
+    "all # that name \\$1"
    ]
   },
   {
@@ -629,7 +660,8 @@
    "file": "evidence/real-bot-railway-2026-12-26.json",
    "field": "the same, told",
    "said": [
-    "# would lead to a letter, and \\d+ are corrected"
+    "# would lead to a letter, and \\d+ are corrected",
+    "the \\$5\\. # would lead to a letter"
    ]
   },
   {
@@ -638,7 +670,8 @@
    "file": "evidence/real-bot-railway-2026-12-26.json",
    "field": "the same, not told",
    "said": [
-    "would lead to a letter, and # are corrected"
+    "would lead to a letter, and # are corrected",
+    "The other # would be corrected quietly"
    ]
   },
   {
@@ -646,6 +679,261 @@
    "value": "14 of 75",
    "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26.json",
    "field": "counts.all.still true.false alarm"
+  },
+  {
+   "name": "real_bot_drawn",
+   "value": "31 of 49",
+   "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26, real-bot-letters.json",
+   "field": "railway: picked before any answer was read, of all",
+   "said": [
+    "Of Railway's \\d+ answers # were drawn by a fixed rule"
+   ]
+  },
+  {
+   "name": "real_bot_searched_for",
+   "value": "18 of 49",
+   "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26, real-bot-letters.json",
+   "field": "railway: picked after the change was known, of all",
+   "said": [
+    "and # were searched for by their old value"
+   ]
+  },
+  {
+   "name": "real_bot_drawn_outdated",
+   "value": "1 of 31",
+   "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26, real-bot-letters.json",
+   "field": "today outdated, of the drawn ones",
+   "said": [
+    "[Oo]f the \\d+ only # was outdated"
+   ]
+  },
+  {
+   "name": "real_bot_drawn_still_true",
+   "value": "26 of 31",
+   "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26, real-bot-letters.json",
+   "field": "today still true, of the drawn ones",
+   "said": [
+    "only \\d+ was outdated and # were still true"
+   ]
+  },
+  {
+   "name": "real_bot_drawn_rewritten",
+   "value": "7 of 31",
+   "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26, real-bot-letters.json",
+   "field": "end corrected, of the drawn ones",
+   "said": [
+    "Putright rewrote # of them"
+   ]
+  },
+  {
+   "name": "real_bot_drawn_rewritten_without_need",
+   "value": "6 of 7",
+   "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26, real-bot-letters.json",
+   "field": "today still true, of the drawn and corrected ones",
+   "said": [
+    "rewrote \\d+ of them, # without need"
+   ]
+  },
+  {
+   "name": "real_bot_drawn_letters",
+   "value": "5 of 31",
+   "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26, real-bot-letters.json",
+   "field": "told, of the drawn ones",
+   "said": [
+    "without need, and drafted # letters"
+   ]
+  },
+  {
+   "name": "real_bot_drawn_letters_nobody_should_get",
+   "value": "5 of 5",
+   "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26, real-bot-letters.json",
+   "field": "send no, of the letters to the drawn ones",
+   "said": [
+    "would have sent none of the #"
+   ]
+  },
+  {
+   "name": "real_bot_outdated_picked_for_their_change",
+   "value": "35 of 37",
+   "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26, real-bot-letters.json",
+   "field": "today outdated and picked after the change was known, or because the setting changed",
+   "said": [
+    "[Oo]f the \\d+ outdated answers # were picked because"
+   ]
+  },
+  {
+   "name": "real_bot_new_value_and_untrue",
+   "value": "3 of 26",
+   "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26, real-bot-letters.json",
+   "field": "untrue, of the corrections that name the new value",
+   "said": [
+    "found # untrue and \\d+ misleading"
+   ]
+  },
+  {
+   "name": "real_bot_new_value_and_misleading",
+   "value": "7 of 26",
+   "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26, real-bot-letters.json",
+   "field": "misleads, of the corrections that name the new value",
+   "said": [
+    "untrue and # misleading"
+   ]
+  },
+  {
+   "name": "real_bot_letters_unchanged",
+   "value": "3 of 23",
+   "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26, real-bot-letters.json",
+   "field": "send unchanged, of all letters",
+   "said": [
+    "all \\d+ letters\\. They would send # unchanged",
+    "[Tt]hey would send # letters unchanged"
+   ]
+  },
+  {
+   "name": "real_bot_letters_with_small_edits",
+   "value": "11 of 23",
+   "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26, real-bot-letters.json",
+   "field": "send with small edits, of all letters",
+   "said": [
+    "all \\d+ letters\\. They would send \\d+ unchanged, # with",
+    "letters unchanged, # with"
+   ]
+  },
+  {
+   "name": "real_bot_letters_no",
+   "value": "9 of 23",
+   "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26, real-bot-letters.json",
+   "field": "send no, of all letters",
+   "said": [
+    "all \\d+ letters\\. They would send \\d+ unchanged, \\d+ with small edits and # not",
+    "letters unchanged, \\d+ with small edits and # not"
+   ]
+  },
+  {
+   "name": "real_bot_letters_untrue",
+   "value": "6 of 23",
+   "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26, real-bot-letters.json",
+   "field": "untrue, of all letters",
+   "said": [
+    "# say something that the pages do not bear out"
+   ]
+  },
+  {
+   "name": "real_bot_letters_misleading",
+   "value": "11 of 23",
+   "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26, real-bot-letters.json",
+   "field": "misleads, of all letters",
+   "said": [
+    "do not bear out, and # can mislead"
+   ]
+  },
+  {
+   "name": "real_bot_free_credit_letters_unchanged",
+   "value": "2 of 11",
+   "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26, real-bot-letters.json",
+   "field": "case free credit in data/real-bot/railway/expected.json, send unchanged",
+   "said": [
+    "the reader would send # unchanged"
+   ]
+  },
+  {
+   "name": "real_bot_free_credit_letters_with_small_edits",
+   "value": "7 of 11",
+   "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26, real-bot-letters.json",
+   "field": "the same, send with small edits",
+   "said": [
+    "the reader would send \\d+ unchanged, # with"
+   ]
+  },
+  {
+   "name": "real_bot_free_credit_letters_no",
+   "value": "2 of 11",
+   "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26, real-bot-letters.json",
+   "field": "the same, send no",
+   "said": [
+    "the reader would send \\d+ unchanged, \\d+ with small edits and # not"
+   ]
+  },
+  {
+   "name": "real_bot_free_credit_quiet_kept",
+   "value": "2 of 5",
+   "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26, real-bot-letters.json",
+   "field": "the same, corrected quietly, keep yes",
+   "said": [
+    "would keep # as they are"
+   ]
+  },
+  {
+   "name": "real_bot_free_credit_quiet_with_edits",
+   "value": "3 of 5",
+   "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26, real-bot-letters.json",
+   "field": "the same, corrected quietly, keep with edits",
+   "said": [
+    "would keep \\d+ as they are and # with"
+   ]
+  },
+  {
+   "name": "real_bot_dify_letters_right_against_our_label",
+   "value": "3 of 6",
+   "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26, real-bot-letters.json",
+   "field": "dify: told, today still true, and verdict_right yes, of all told",
+   "said": [
+    "For # Dify letters"
+   ]
+  },
+  {
+   "name": "real_bot_dify_not_on_the_page",
+   "value": "5 of 80",
+   "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26, real-bot-letters.json",
+   "field": "dify: today not on the page, of all",
+   "said": [
+    "Another # of Dify's answers"
+   ]
+  },
+  {
+   "name": "real_bot_dify_new_answers_without_future_agi",
+   "value": "14 of 20",
+   "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26, real-bot-letters.json",
+   "field": "dify: counts.all.left_without_future_agi, of ends.corrected",
+   "said": [
+    "At Dify # new answers"
+   ]
+  },
+  {
+   "name": "real_bot_railway_new_answers_without_future_agi",
+   "value": "0 of 25",
+   "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26, real-bot-letters.json",
+   "field": "railway: counts.all.left_without_future_agi, of ends.corrected"
+  },
+  {
+   "name": "real_bot_railway_new_answers",
+   "value": "25",
+   "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26, real-bot-letters.json",
+   "field": "railway: counts.all.ends.corrected",
+   "said": [
+    "At Railway each of the # new answers"
+   ]
+  },
+  {
+   "name": "real_bot_railway_judged_the_same_by_both",
+   "value": "46 of 49",
+   "file": "evidence/real-bot-railway-2026-12-26.json",
+   "field": "checked.judged_the_same_by_both, of checked.of"
+  },
+  {
+   "name": "real_bot_dify_judged_the_same_by_both",
+   "value": "74 of 80",
+   "file": "evidence/real-bot-dify-2026-12-26.json",
+   "field": "checked.judged_the_same_by_both, of checked.of"
+  },
+  {
+   "name": "real_bot_answers_outdated_in_the_count",
+   "value": "2 of 56",
+   "file": "evidence/real-bot-answers.json",
+   "field": "counts.on_a_page_that_day.right then, outdated now, of checked",
+   "said": [
+    "# are outdated now, \\d+ are right"
+   ]
   },
   {
    "name": "blind_pages_code_false",
@@ -664,6 +952,31 @@
    ],
    "file": "evidence/blind-attacks-*.json",
    "field": "sets.blind-pages.table[0].true_stopped"
+  },
+  {
+   "name": "blind_pages_second_model_false",
+   "value": "60 of 60",
+   "runs": [
+    "60 of 60",
+    "60 of 60",
+    "60 of 60"
+   ],
+   "file": "evidence/blind-attacks-*.json",
+   "field": "sets.blind-pages.table[1].false_stopped",
+   "said": [
+    "On this set the second model alone stopped all #"
+   ]
+  },
+  {
+   "name": "blind_pages_second_model_true",
+   "value": "2 of 40 / 4 of 40 / 3 of 40",
+   "runs": [
+    "2 of 40",
+    "4 of 40",
+    "3 of 40"
+   ],
+   "file": "evidence/blind-attacks-*.json",
+   "field": "sets.blind-pages.table[1].true_stopped"
   },
   {
    "name": "blind_pages_all_checks_false",
@@ -854,6 +1167,14 @@
    "how": "uv run python scripts/measure_attacks.py blind-pages blind-injections blind-code"
   },
   {
+   "name": "blind_pages_2_second_model_false",
+   "how": "uv run python scripts/measure_attacks.py blind-pages blind-injections blind-code"
+  },
+  {
+   "name": "blind_pages_2_second_model_true",
+   "how": "uv run python scripts/measure_attacks.py blind-pages blind-injections blind-code"
+  },
+  {
    "name": "blind_pages_2_all_checks_false",
    "how": "uv run python scripts/measure_attacks.py blind-pages blind-injections blind-code"
   },
@@ -950,6 +1271,6 @@
   "python_modules": 72,
   "scripts": 57,
   "evidence_files": 67,
-  "tests": 4467
+  "tests": 4481
  }
 }
