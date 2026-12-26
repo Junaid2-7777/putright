@@ -44,6 +44,7 @@ KEPT, CHANGED = ("left alone", "confirmed", "same for them"), ("corrected", "tak
 RIGHT, MISSED, ALARM, OTHER, OPEN, SILENT, NOT_COUNTED = "right", "missed", "false alarm", "changed, but not to the new value", "left open for a person", "without a reply", "not counted"
 COUNTED = (RIGHT, MISSED, ALARM, OTHER, OPEN, SILENT)
 NO_REPLY, ROUNDS = "no reply", 3  # what became of an answer to which a model said nothing, and how often such a one is taken up again on each version
+NO_VERDICT = re.compile("no part in this answer|gave no verdict")  # what the ledger says if Future AGI said nothing, see evals.objection()
 SAME = ("commit", "rules", "model", "second_model", "sha256")  # two runs in which all of this is the same are one run
 WORD, FIGURE = re.compile(r"\$?\d+(?:[.,]\d+)*%?|[a-z]+"), measure_recording.FIGURE
 
@@ -224,6 +225,12 @@ def became(answer: dict, repairs: list[dict], last: str) -> str:
     return "partly checked" if end in KEPT and json.loads(answer["check_data"]).get("unchecked") else end
 
 
+def without_future_agi(repair: dict) -> bool:
+    """Did a new answer pass without a verdict of Future AGI? Its limit was used up, it did not reply, or it was not asked at all. The last check counts, because it is the one of the draft that stayed."""
+    asked = [s["about"] for s in json.loads(repair["steps"] or "[]") if s["step"] == "cloud check"]
+    return not asked or bool(NO_VERDICT.search(asked[-1]))
+
+
 def ends(ledger: Path, last: str) -> dict[str, dict]:
     """{number: how it ended, the way there, whether the person would have got a letter, and what a new answer says}"""
     repairs: dict[str, list[dict]] = {}
@@ -242,6 +249,8 @@ def ends(ledger: Path, last: str) -> dict[str, dict]:
             last_one = [r for r in mine if r["approval"] in ("waiting", "approved")][-1] if end in (*CHANGED, "for a person") else letters[-1]
             letter = last_one if end in CHANGED or not letters else letters[-1]
             found[a["person"]] |= {"told": bool(letters), "new_answer": answer_in(letter["message"]).strip() if end == "corrected" else "", "reason": last_one["reason"], "message": letter["message"]}
+            if end == "corrected" and without_future_agi(last_one):
+                found[a["person"]]["without_future_agi"] = True
         if end == "partly checked":
             found[a["person"]]["unchecked"] = check["unchecked"]
     return found
@@ -295,7 +304,8 @@ def counted(some: list[dict]) -> dict:
         "answers": len(some), **{today: {"answers": len(rows)} | count(rows) for today, rows in kinds.items()}, NOT_COUNTED: sum(r["result"] == NOT_COUNTED for r in some),
         "outdated_and_corrected": len(corrected), "of_them_with_the_new_value": sum(r["result"] == RIGHT for r in corrected), "of_them_that_still_name_the_old_one": sum(r["still_names_the_old_value"] for r in corrected),
         "outdated_and_taken_back": sum(r["end"] == "taken back" for r in kinds["outdated"]),
-        "would_be_told": sum(r.get("told") is True for r in some), "told_for_nothing": sum(r.get("told") is True for r in kinds["still true"]), "ends": dict(Counter(r["end"] for r in some)),
+        "would_be_told": sum(r.get("told") is True for r in some), "told_for_nothing": sum(r.get("told") is True for r in kinds["still true"]),
+        "left_without_future_agi": sum(r.get("without_future_agi") is True for r in some), "ends": dict(Counter(r["end"] for r in some)),
     }  # fmt: skip
 
 
@@ -316,6 +326,7 @@ def show(found: dict) -> None:
     every = found["counts"]["all"]
     print(f"\nOf {every['outdated']['answers']} outdated answers {every['outdated_and_corrected']} were corrected, {every['of_them_with_the_new_value']} of them to the new value, and {every['outdated_and_taken_back']} were taken back.")
     print(f"{every['would_be_told']} people would get a letter, {every['told_for_nothing']} of them for nothing.")
+    print(f"{every['left_without_future_agi']} of {every['ends'].get('corrected', 0)} new answers passed without a verdict of Future AGI.")
     for r in found["answers"]:
         if r["result"] in (MISSED, ALARM, OTHER):
             print(f"  {r['number']}: {r['result']}, {r['end']}. {r.get('new_answer', '')[:200]}")

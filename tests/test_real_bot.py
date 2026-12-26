@@ -192,6 +192,34 @@ def test_a_letter_on_the_way_is_remembered(tmp_path):
     assert "It is $7" in measure_real_bot.letters(found) and "x-2" not in measure_real_bot.letters(found)
 
 
+def test_a_new_answer_without_a_verdict_of_future_agi_is_counted(tmp_path):
+    """Its hourly limit was used up during the run on Dify's bot, and the result did not say so."""
+    db = sqlite3.connect(tmp_path / "ledger.db")
+    db.executescript("create table answers(id, person, status, check_data); create table results(id, answer, release, verdict);"
+                     "create table repairs(id, answer, after_release, status, approval, action, proof, steps, reason, message)")  # fmt: skip
+    about = lambda *said: [{"step": "proof", "about": "fine", "ok": True}, *({"step": "cloud check", "about": f"Future AGI{words}", "ok": True} for words in said)]  # noqa: E731
+    limit, no, yes = " has no part in this answer: the limit of the plan is reached", "'s groundedness objects: The page says 5.", "'s groundedness finds the answer in the lines of the page"
+    for n, (said, status) in enumerate([((limit,), "repaired"), ((yes,), "repaired"), ((no, yes), "repaired"), ((no, limit), "repaired"), ((), "repaired"), ((limit,), "taken back"), ((limit,), "needs a person")]):
+        db.execute("insert into answers values(?,?,'broken','{}')", (n, f"x-{n}"))
+        db.execute("insert into repairs values(?,?,'2',?,'waiting','correct quietly','{}',?,'','It is $5.')", (n, n, status, json.dumps(about(*said))))
+    db.commit()
+    db.close()
+    found = measure_real_bot.ends(tmp_path / "ledger.db", "2")
+    assert [n for n, got in found.items() if got.get("without_future_agi")] == ["x-0", "x-3", "x-4"], "only a new answer counts, and the check of the draft that stayed"
+    rows = [{"number": n, "date": "2026-03-02", "today": "outdated", "old": "$1", "new": ["$5"], "sure": True, "picked": "made up"} for n in found]
+    summed = measure_real_bot.summed(rows, {"seconds": {}, "requests": {}, "ends": found})
+    assert summed["counts"]["all"]["left_without_future_agi"] == summed["counts"]["picked: made up"]["left_without_future_agi"] == 3
+    assert [a["number"] for a in summed["answers"] if a.get("without_future_agi")] == ["x-0", "x-3", "x-4"]
+
+
+@pytest.mark.parametrize(("service", "without"), [("railway", 0), ("dify", 14)])
+def test_the_number_added_to_the_first_run_is_marked_as_added(service, without):
+    held = json.loads((ROOT / "evidence" / f"real-bot-{service}-2026-12-26.json").read_text(encoding="utf-8"))
+    assert held["counts"]["all"]["left_without_future_agi"] == without == sum(a.get("without_future_agi", False) for a in held["answers"])
+    assert all(a["end"] == "corrected" for a in held["answers"] if "without_future_agi" in a)
+    assert "Nothing was run again, and nothing else in this file was changed." in held["added_later"]["what"] and held["added_later"]["on"] == "2026-12-26"
+
+
 def test_new_and_old_values_are_found_in_the_words_of_an_answer():
     names, still = measure_real_bot.names_the_new_value, measure_real_bot.names_the_old_value
     assert names("It includes **$5** of usage.", ["$5"]) and not names("It includes $50 of usage, or $5.50.", ["$5"]) and names("After 5 to 10 minutes it sleeps.", ["5 minutes | 5 to 10 minutes"])

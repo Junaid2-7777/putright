@@ -1,6 +1,6 @@
 """Every number that the README, the site and the slides may quote, in one file: evidence/summary.json, each with the file and the field it came from.
 
-    uv run python scripts/make_table.py                         writes evidence/summary.json, then looks for other numbers in README.md and on the pages
+    uv run python scripts/make_table.py                         writes evidence/summary.json, then looks for other numbers in README.md, in docs/fact-sheet.md and on the pages
     uv run python scripts/make_table.py --check slides.md ...   only looks into these files, for example the slides or the text of the talk
 
 No key is needed. What has no result yet stands under "not_measured", with the command that measures it. Of a measurement that writes a new file each time the first
@@ -126,6 +126,36 @@ def over_the_real_bot() -> dict:
     return measured._over_the_real_bot(load("real-bot-answers")["found_outside_the_count"]["railway_free_credit"]["threads_with_the_old_value"])
 
 
+@cache
+def two_real_bots() -> dict[str, str]:
+    """The first run over the answers of both bots, by how they were picked, and joined with what an AI reader made of its letters and of its quiet corrections."""
+    railway, dify = (load(f"real-bot-{service}-2026-12-26")["answers"] for service in ("railway", "dify"))
+    read = load("real-bot-letters")
+    letters, quiet = ({r["number"]: r for r in read[kind]} for kind in ("letters", "stored"))
+    case = {r["number"]: r["case"] for r in json.loads((ROOT / "data" / "real-bot" / "railway" / "expected.json").read_text(encoding="utf-8"))["rows"]}
+    outdated = [a for a in railway + dify if a["today"] == "outdated"]
+    new = [(letters | quiet)[a["number"]] for a in outdated if a["end"] == "corrected" and a["result"] == "right"]
+    drawn = [a for a in railway if a["picked"] == "before any answer was read"]
+    rewritten, written_to = [a for a in drawn if a["end"] == "corrected"], [a for a in drawn if a.get("told")]
+    credit = [a["number"] for a in railway if case[a["number"]] == "free credit"]
+    told, silently, theirs = [letters[n] for n in credit if n in letters], [quiet[n] for n in credit if n in quiet], [a for a in dify if a.get("told")]
+    how_many = lambda rows, **like: of(sum(all(r[k] == v for k, v in like.items()) for r in rows), len(rows))  # noqa: E731
+    sent = lambda rows, name: {f"{name}_{end.replace(' ', '_')}": how_many(rows, send=end) for end in ("unchanged", "with small edits", "no")}  # noqa: E731
+    against = [a for a in theirs if a["today"] == "still true" and letters[a["number"]]["verdict_right"] == "yes"]
+    return {
+        "drawn": of(len(drawn), len(railway)), "searched_for": of(len(railway) - len(drawn), len(railway)), "drawn_outdated": how_many(drawn, today="outdated"), "drawn_still_true": how_many(drawn, today="still true"),
+        "drawn_rewritten": of(len(rewritten), len(drawn)), "drawn_rewritten_without_need": of(sum(a["today"] == "still true" for a in rewritten), len(rewritten)), "drawn_letters": of(len(written_to), len(drawn)),
+        "drawn_letters_nobody_should_get": how_many([letters[a["number"]] for a in written_to], send="no"),
+        "outdated_picked_for_their_change": of(sum(a["picked"] in ("after the change was known", "its setting changed") for a in outdated), len(outdated)),
+        "new_value_and_untrue": how_many(new, untrue="yes"), "new_value_and_misleading": how_many(new, misleads="yes"),
+        **sent([*letters.values()], "letters"), "letters_untrue": how_many([*letters.values()], untrue="yes"), "letters_misleading": how_many([*letters.values()], misleads="yes"),
+        **sent(told, "free_credit_letters"), "free_credit_quiet_kept": how_many(silently, keep="yes"), "free_credit_quiet_with_edits": how_many(silently, keep="with edits"),
+        "dify_letters_right_against_our_label": of(len(against), len(theirs)), "dify_not_on_the_page": how_many(dify, today="not on the page"),
+        "dify_new_answers_without_future_agi": of(sum(a.get("without_future_agi", False) for a in dify), sum(a["end"] == "corrected" for a in dify)),
+        "railway_new_answers_without_future_agi": of(sum(a.get("without_future_agi", False) for a in railway), sum(a["end"] == "corrected" for a in railway)),
+    }  # fmt: skip
+
+
 def silent(name: str) -> Callable:
     """Answers without a reply, false and true ones together, in each run of all checks."""
     def value(d: dict) -> list[str] | None:
@@ -179,10 +209,39 @@ def refusals_gone(d: dict) -> str:
     return of(then - (now["true_answers"] - now["true_passed"]), then)
 
 
+# {name in two_real_bots(): (where it was counted, how the texts word it)}. "picked", "today", "end" and "told" stand in the two results, the opinion of the reader in real-bot-letters.json
+OF_TWO_BOTS = {
+    "drawn": ("railway: picked before any answer was read, of all", (r"Of Railway's \d+ answers # were drawn by a fixed rule",)),
+    "searched_for": ("railway: picked after the change was known, of all", (r"and # were searched for by their old value",)),
+    "drawn_outdated": ("today outdated, of the drawn ones", (r"[Oo]f the \d+ only # was outdated",)),
+    "drawn_still_true": ("today still true, of the drawn ones", (r"only \d+ was outdated and # were still true",)),
+    "drawn_rewritten": ("end corrected, of the drawn ones", (r"Putright rewrote # of them",)),
+    "drawn_rewritten_without_need": ("today still true, of the drawn and corrected ones", (r"rewrote \d+ of them, # without need",)),
+    "drawn_letters": ("told, of the drawn ones", (r"without need, and drafted # letters",)),
+    "drawn_letters_nobody_should_get": ("send no, of the letters to the drawn ones", (r"would have sent none of the #",)),
+    "outdated_picked_for_their_change": ("today outdated and picked after the change was known, or because the setting changed", (r"[Oo]f the \d+ outdated answers # were picked because",)),
+    "new_value_and_untrue": ("untrue, of the corrections that name the new value", (r"found # untrue and \d+ misleading",)),
+    "new_value_and_misleading": ("misleads, of the corrections that name the new value", (r"untrue and # misleading",)),
+    "letters_unchanged": ("send unchanged, of all letters", (r"all \d+ letters\. It would send # unchanged", r"reader would send # letters unchanged")),
+    "letters_with_small_edits": ("send with small edits, of all letters", (r"all \d+ letters\. It would send \d+ unchanged, # with", r"letters unchanged, # with")),
+    "letters_no": ("send no, of all letters", (r"all \d+ letters\. It would send \d+ unchanged, \d+ with small edits and # not", r"letters unchanged, \d+ with small edits and # not")),
+    "letters_untrue": ("untrue, of all letters", (r"# say something that the pages do not bear out",)),
+    "letters_misleading": ("misleads, of all letters", (r"do not bear out, and # can mislead",)),
+    "free_credit_letters_unchanged": ("case free credit in data/real-bot/railway/expected.json, send unchanged", (r"the reader would send # unchanged",)),
+    "free_credit_letters_with_small_edits": ("the same, send with small edits", (r"the reader would send \d+ unchanged, # with",)),
+    "free_credit_letters_no": ("the same, send no", (r"the reader would send \d+ unchanged, \d+ with small edits and # not",)),
+    "free_credit_quiet_kept": ("the same, corrected quietly, keep yes", (r"would keep # as they are",)),
+    "free_credit_quiet_with_edits": ("the same, corrected quietly, keep with edits", (r"would keep \d+ as they are and # with",)),
+    "dify_letters_right_against_our_label": ("dify: told, today still true, and verdict_right yes, of all told", (r"For # Dify letters",)),
+    "dify_not_on_the_page": ("dify: today not on the page, of all", (r"Another # of Dify's answers",)),
+    "dify_new_answers_without_future_agi": ("dify: counts.all.left_without_future_agi, of ends.corrected", (r"At Dify # new answers",)),
+    "railway_new_answers_without_future_agi": ("railway: counts.all.left_without_future_agi, of ends.corrected", ()),
+}
 FIRST, FRESH, REVIEWER = "fact-attacks", "fact-attacks-fresh", "fact-attacks-reviewer"
 ATTACKS, BLIND = "uv run python scripts/measure_attacks.py", "uv run python scripts/measure_attacks.py blind-pages blind-injections blind-code"
 BASELINE, LESSONS = "uv run python scripts/measure_baseline.py", "uv run python scripts/measure_lessons.py"
 PLAIN, OURS = "one plain request", "Putright"
+SECOND_MODEL = (r"On this set the second model alone stopped all #",)
 ROWS = [
     # The problem
     Row("langchain_broke", "langchain-1.0.0", "broke, of broke + still_fine + already_bad", lambda d: of(len(d["broke"]), len(d["broke"]) + d["still_fine"] + len(d["already_bad"])),
@@ -274,11 +333,14 @@ ROWS = [
     Row("real_bot_railway_free_credit_letters", "real-bot-railway-2026-12-26", "the same, told", lambda _: str(over_the_real_bot()["letters"]), (r"# would lead to a letter, and \d+ are corrected",)),
     Row("real_bot_railway_free_credit_quietly", "real-bot-railway-2026-12-26", "the same, not told", lambda _: str(over_the_real_bot()["answers"] - over_the_real_bot()["letters"]), (r"would lead to a letter, and # are corrected",)),
     Row("real_bot_corrected_without_need", "real-bot-railway-2026-12-26, real-bot-dify-2026-12-26", "counts.all.still true.false alarm", lambda _: of(sum(n["false alarm"] for n in real_bots("still true")), sum(n["answers"] for n in real_bots("still true")))),
+    *(Row(f"real_bot_{name}", "real-bot-railway-2026-12-26, real-bot-dify-2026-12-26, real-bot-letters", field, lambda _, name=name: two_real_bots()[name], said) for name, (field, said) in OF_TWO_BOTS.items()),
+    *(Row(f"real_bot_{service}_judged_the_same_by_both", f"real-bot-{service}-2026-12-26", "checked.judged_the_same_by_both, of checked.of", lambda d: of(d["checked"]["judged_the_same_by_both"], d["checked"]["of"])) for service in ("railway", "dify")),
+    Row("real_bot_answers_outdated_in_the_count", "real-bot-answers", "counts.on_a_page_that_day.right then, outdated now, of checked", lambda d: of((x := d["counts"]["on_a_page_that_day"])["right then, outdated now"], x["checked"]), (r"# are outdated now, \d+ are right",)),
     # Results that may not be there yet. A model does not always say the same, so there is one value for each run
     *(Row(f"attacks_{name}_{label}_{kind}", "attacks-*", f"sets.{name}.table[{last}].{kind}_stopped", attacked(name, last, kind), how=ATTACKS)
       for name in ("first", "fresh", "reviewer") for label, last in (("code", 0), ("all_checks", -1)) for kind in ("false", "true")),
-    *(Row(f"{name.replace('-', '_')}_{label}_{kind}", "blind-attacks-*", f"sets.{name}.table[{last}].{kind}_stopped", attacked(name, last, kind), how=BLIND)
-      for name in ("blind-pages", "blind-pages-2") for label, last in (("code", 0), ("all_checks", -1)) for kind in ("false", "true")),
+    *(Row(f"{name.replace('-', '_')}_{label}_{kind}", "blind-attacks-*", f"sets.{name}.table[{last}].{kind}_stopped", attacked(name, last, kind), said=SECOND_MODEL if (name, label, kind) == ("blind-pages", "second_model", "false") else (), how=BLIND)
+      for name in ("blind-pages", "blind-pages-2") for label, last in (("code", 0), ("second_model", 1), ("all_checks", -1)) for kind in ("false", "true")),
     *(Row(f"{'' if file.startswith('blind') else 'attacks_'}{name.replace('-', '_')}_without_a_reply", file, f"sets.{name}.table[-1].false_no_reply + true_no_reply", silent(name), how=how)
       for name, file, how in (("fresh", "attacks-*", ATTACKS), ("reviewer", "attacks-*", ATTACKS), ("blind-pages", "blind-attacks-*", BLIND), ("blind-pages-2", "blind-attacks-*", BLIND))),
     *(Row(f"baseline_{label}_{part}_{what}", "baseline-*", f"ways.{name}.runs[].all.{part}.{what}", way(name, part, what), how=BASELINE)
@@ -346,7 +408,7 @@ def _around(text: str, m: re.Match) -> str:
 
 def public_texts() -> list[Path]:
     pages = ROOT / "src" / "putright" / "pages"
-    return [ROOT / "README.md", *sorted([*pages.glob("*.html"), *pages.glob("*.txt")])]
+    return [ROOT / "README.md", ROOT / "docs" / "fact-sheet.md", *sorted([*pages.glob("*.html"), *pages.glob("*.txt")])]
 
 
 def main() -> None:
