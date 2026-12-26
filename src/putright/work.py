@@ -51,22 +51,22 @@ def new_ones(here: Shared) -> list[dict]:
     return [a for a in unread(here.store, here.releases, here.store.get("release")) if a["id"] not in here.unreadable]
 
 
-def next_job(here: Shared) -> None:
-    """One job at a time. Each ends with this, so what came in meanwhile is not forgotten, and the desk never looks idle in between."""
+def next_job(here: Shared, by_itself: bool = False) -> None:
+    """One job at a time. Each ends with this, so what came in meanwhile is not forgotten, and the desk never looks idle in between. by_itself: see run_first_check()."""
     if new_ones(here):
         here.work["running"] = f"Testing past answers on {here.store.get('release')}"
-        here.background(run_first_check(here))
+        here.background(run_first_check(here, by_itself))
     else:
         here.work["running"] = ""
 
 
-def read_new_ones(here: Shared) -> None:
+def read_new_ones(here: Shared, by_itself: bool = False) -> None:
     if not here.work["running"]:
-        next_job(here)
+        next_job(here, by_itself)
 
 
-async def run_first_check(here: Shared) -> None:
-    """Test past answers nobody has tested yet, then repair those that were wrong or broke since."""
+async def run_first_check(here: Shared, by_itself: bool = False) -> None:
+    """Test past answers nobody has tested yet, then repair those that were wrong or broke since. by_itself: the program goes on after an outage, so what else stands still is left to a person."""
     store, lab, version = here.store, here.lab, here.store.get("release")
     mine = {a["id"] for a in unread(store, here.releases, version)}
     here.unreadable -= mine  # those that were left over are read again as well
@@ -85,7 +85,7 @@ async def run_first_check(here: Shared) -> None:
             here.down |= {a["id"] for a in new_ones(here)}
         here.unreadable.update(a["id"] for a in new_ones(here))
         store.event("error", f"The first check stopped: {type(error).__name__}: {str(error)[:200]}")
-    only = mine if limits.reached(store, version) else None  # what waits for a yes goes on waiting. One that was just read may need no agent
+    only = mine if by_itself or limits.reached(store, version) else None  # what waits for a person goes on waiting. One that was just read may need no agent
     if any(b["tested_on"] == version and not b["held_up"] and (only is None or b["id"] in only) for b in here.unfinished()):
         return await run_release(here, here.before_this(version), version, retested=True, stopped=False, only=only)
     next_job(here)
@@ -232,7 +232,7 @@ async def run_release(here: Shared, old: str, new: str, retested: bool = False, 
             here.down |= {"retesting"} if store.get("retesting") == new else {b["id"] for b in here.unfinished() if b["tested_on"] == new and (only is None or b["id"] in only)}
         store.event("error", f"The re-test stopped: {type(error).__name__}: {str(error)[:200]}")
     finally:
-        next_job(here)
+        next_job(here, only is not None)
 
 
 def say_what_was_down(here: Shared, version: str, not_begun: bool = False) -> None:
@@ -319,7 +319,7 @@ def go_on(here: Shared, held: set[str] | None = None, more: bool = False) -> boo
     here.unreadable -= here.unreadable.copy() if held is None else held
     here.down -= here.down.copy() if held is None else held
     carry_on(here, held)
-    read_new_ones(here)
+    read_new_ones(here, held is not None)
     return True
 
 

@@ -250,6 +250,33 @@ def test_nothing_that_waits_for_a_person_is_begun(desk, model, monkeypatch):  # 
         assert found == {"refused": ("needs a person", "waiting"), "second model": ("needs a person", "waiting"), "declined": ("repaired", "declined"), "outage": ("repaired", "waiting")}
 
 
+@pytest.mark.parametrize("broke_as_well", [False, True])
+def test_an_answer_that_is_read_later_brings_no_other_one_along(desk, asked, model, monkeypatch, broke_as_well):  # noqa: F811
+    """A fault of ours stopped one repair, and that waits for a person. Then an outage leaves another answer unread, and in one case a repair as well."""
+    begun, write = [], engine.correct
+
+    async def correct(answer, *given, **more):
+        begun.append(answer["person"])
+        if answer["person"] == "fault":
+            raise RuntimeError("a fault of ours")
+        return await write(answer, *given, **more)
+
+    monkeypatch.setattr(engine, "correct", correct)
+    waits(monkeypatch, 2.0, LATER, LATER)
+    with desk() as client:
+        client.post("/api/answers", json=[given(10, person, question=f"How many, asks {person}?") for person in ("fault", *(["ann"] if broke_as_well else []))]).raise_for_status()
+        quiet(client)
+        asked.silent, model.down = True, DOWN
+        load(client, "2026.6.1")
+        client.post("/api/answers", json=[given(77, "late", question="How many now?")]).raise_for_status()
+        assert quiet(client)["next_try"] and limits.tries(client.store, "2026.6.1") == 0
+        asked.silent, model.down, before = False, None, begun.count("fault")
+        until(lambda: client.store.one("select 1 from repairs r join answers a on a.id=r.answer where a.person='late' and r.status='repaired'"))
+        idle(client)
+        assert begun.count("fault") == before and len(client.store.rows("select 1 from repairs where status='repaired'")) == 1 + broke_as_well
+        assert limits.tries(client.store, "2026.6.1") == 1 and client.get("/api/desk").json()["can_carry_on"], "a person may still press"
+
+
 def test_a_repair_that_was_sent_back_is_tried_again_with_its_note(desk, model, monkeypatch):  # noqa: F811
     waits(monkeypatch, 0.4, LATER, LATER)
     with desk() as client:
