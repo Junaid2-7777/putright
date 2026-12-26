@@ -44,6 +44,7 @@ from .tracing import current, span
 
 BROKEN, FINE, UNKNOWN = "broken", "fine", "unknown"
 ALREADY = "already broken"
+CALLED_WRONG = "You said that this answer is wrong."  # on the card of an answer that no line settles, once a person has read it. The desk goes by these words
 # What a "fine" rests on, for an answer that was not run.
 CALLS_FIT, SOME_READ, NOT_READ = "imports exist and calls fit", "imports exist, some calls not checked", "imports exist, calls not checked"
 READY = ("repaired", "taken back")  # these wait for a person's decision. Taken back: it broke, no repair passed the test, and the message says just that
@@ -686,8 +687,11 @@ def _keep(store: Store, answer: dict, release: Release, row: dict, lines_gone: b
     """Write the result down for the operator, with who will hear about it. alike and same_as: see store.py."""
     version = release.after.version
     before = store.one("select proof from repairs where answer=? and after_release=? and round=? and approval='waiting'", answer["id"], version, round)
-    if before and (chosen := json.loads(before["proof"]).get("chosen")) and row["status"] in ("repaired", "taken back") and "chosen" not in row["proof"]:
-        row["proof"], row["message"] = who.with_choice(row["proof"], row["message"], chosen["action"], answer["answered"])  # the agent wrote it anew, and who hears of it was decided
+    if before and (chosen := json.loads(before["proof"]).get("chosen")) and "chosen" not in row["proof"]:
+        if row["status"] in ("repaired", "taken back"):
+            row["proof"], row["message"] = who.with_choice(row["proof"], row["message"], chosen["action"], answer["answered"])  # the agent wrote it anew, and who hears of it was decided
+        elif row["proof"].get("why") in DOWN:
+            row["proof"]["chosen"] = chosen  # it is written after the outage, and the choice has to be there then
     choice = who_hears(store, answer, row, version, release.published, release.today, lines_gone, round, release.after.days)
     if lines_gone:
         row["proof"]["lines_gone"] = True  # the rules may be asked again, and they name what happened
@@ -732,8 +736,8 @@ def doubted_by_hand(store: Store, same: list[dict], version: str, note: str, by:
     """The person says it is wrong. The agent gets the note, and what it writes passes the same gate and waits for approval like every other correction. Returns the repair that the agent works on."""
     first = None
     for answer in same:
-        store.write("insert into repairs(answer,before_release,after_release,method,status,reason,action,action_reason,at,same_as) values(?,?,?,'none','needs a person',?,'needs a person','You said that this answer is wrong.',?,?) "
-                    "on conflict(answer,after_release,round) do update set reason=excluded.reason, approval='waiting', at=excluded.at, same_as=excluded.same_as where approval='declined'", answer["id"], answer["release"], version, f"You wrote: {note}", now(), first)  # fmt: skip
+        store.write("insert into repairs(answer,before_release,after_release,method,status,reason,action,action_reason,at,same_as) values(?,?,?,'none','needs a person',?,'needs a person',?,?,?) "
+                    "on conflict(answer,after_release,round) do update set reason=excluded.reason, approval='waiting', at=excluded.at, same_as=excluded.same_as where approval='declined'", answer["id"], answer["release"], version, f"You wrote: {note}", CALLED_WRONG, now(), first)  # fmt: skip
         store.write("update answers set check_data=json_set(check_data, '$.doubted', ?) where id=?", note, answer["id"])
         first = first or store.one("select id from repairs where answer=? and after_release=?", answer["id"], version)["id"]
     store.event("read", f"The operator says an answer is wrong: {note}", same[0]["id"], by)

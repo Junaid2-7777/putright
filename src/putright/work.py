@@ -213,7 +213,7 @@ async def run_release(here: Shared, old: str, new: str, retested: bool = False, 
                     for r, (last, _) in zip(same, notes, strict=True):
                         here.mind_who_stays(r["id"])
                         if last:
-                            store.put(f"again {last}", "")
+                            here.note_went_along(r["id"], last)
                 except limits.Enough:
                     not_begun.extend(r["id"] for r in same)
                 finally:
@@ -460,12 +460,15 @@ async def run_report(here: Shared, row: dict, body: Report) -> None:
         say_what_was_down(here, body.version)
     except HeldUp as why:
         here.store.event("error", f"A report could not be looked into. {why}", row["id"])
+    except LabDown:  # the report stays, see take_up()
+        here.store.event("error", "A report could not be looked into, because the test lab could not be reached. It is taken up at the next start, or when a newer version comes.", row["id"])
+        return
     except Exception as error:
         here.store.event("error", f"A report could not be handled: {type(error).__name__}: {str(error)[:200]}", row["id"])
     finally:
         here.work["steps"].pop(row["id"], None)
         here.reporting.discard(row["id"])
-    here.store.put(f"report {row['id']}", "")  # not reached if the program is being stopped. The next start then takes the report up again
+    here.store.put(f"report {row['id']}", "")  # not reached if the program is being stopped, or the lab was down. The next start then takes the report up again
 
 
 def start_again(here: Shared, found: dict, note: str) -> None:
