@@ -249,6 +249,10 @@ def test_a_refusal_never_shows_a_key(answers):
         script.main()
     said = str(end.value)
     assert "The file could not be stored." in said and not any(x in said for x in ("AKIA", "fe5f80f7", "q8Zt4LmW0x"))
+    answers.refuses = "create-dataset-from-local-file/", 403, "X-Api-Key: a-stand-in is not allowed to do this"
+    with pytest.raises(SystemExit) as end:
+        script.main()
+    assert "a-stand-in" not in str(end.value) and "is not allowed to do this" in str(end.value), "a key that is short and stands behind no known name"
 
 
 def test_a_word_nobody_knows_is_no_verdict():

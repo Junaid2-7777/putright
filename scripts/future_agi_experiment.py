@@ -122,8 +122,11 @@ def count(rows: list[dict], version: str) -> dict:
 
 
 def reason(reply: httpx.Response) -> str:
-    """Why they refused, in their words. An answer of a service can hold a key or a signed address, so everything long goes, and every secret that has a name."""
-    return re.sub(r"\S{24,}", "[left out]", hide(reply.text))[:300]
+    """Why they refused, in their words. An answer of a service can hold a key or a signed address, so our own two keys go, however short, everything long, and every secret that has a name."""
+    text = reply.text
+    for key in filter(None, map(os.getenv, ("FI_API_KEY", "FI_SECRET_KEY"))):
+        text = text.replace(key, "[key]")
+    return re.sub(r"\S{24,}", "[left out]", hide(text))[:300]
 
 
 class Cloud:
