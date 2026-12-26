@@ -495,15 +495,18 @@ def test_a_look_at_the_package_index_is_not_overtaken(desk, model, monkeypatch):
 # Whom the program calls
 
 
-def test_the_webhook_calls_nobody_while_a_try_is_still_to_come(desk, model, nobody_knows):  # noqa: F811
+def test_the_webhook_calls_nobody_about_repairs_while_a_try_is_still_to_come(desk, model, nobody_knows):  # noqa: F811
+    """The tries may take 80 minutes. A customer has read that a person at the desk has their question, so somebody hears of that at once."""
     from putright import webhook
 
     with desk() as client:
         broke_in_an_outage(client, model)
         until(lambda: log(client))
-        nobody_knows.why = "no model"
-        ask(client)
         here = here_of(client)
         assert webhook.waiting(here) == {"decisions": 0, "questions": 0, "unreadable_pages": 0}
+        nobody_knows.why = "no model"
+        ask(client)
+        assert "Your question is now with a person at the desk." in client.store.one("select said from questions")["said"]
+        assert here.next_try and webhook.waiting(here) == {"decisions": 0, "questions": 1, "unreadable_pages": 0}
         here.next_try = None
         assert webhook.waiting(here) == {"decisions": 1, "questions": 1, "unreadable_pages": 0}, "and once the tries are over it does"
