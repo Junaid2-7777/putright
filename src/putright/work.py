@@ -73,11 +73,13 @@ async def run_first_check(here: Shared) -> None:
             _, left = await first_reading(store, lambda v: lab(v).ready(), here.releases, version, lambda a, v: here.work["checked"].__setitem__(a["id"], v))
             here.unreadable.update(left)
             if left:
-                store.event("error", f"{how_many(len(left), 'past answer')} could not be read, because {why_no_reply() if os.getenv('ADAPTION_API_KEY') else 'no model key is set'}.")
+                here.why_unread = why_no_reply() if os.getenv("ADAPTION_API_KEY") else "no model key is set"
+                store.event("error", f"{how_many(len(left), 'past answer')} could not be read, because {here.why_unread}.")
         else:
             await asyncio.to_thread(first_check, store, lab, here.releases, version)
     except Exception as error:
         here.unreadable.update(a["id"] for a in new_ones(here))
+        here.why_unread = "the check stopped early. The log says why"
         store.event("error", f"The first check stopped: {type(error).__name__}: {str(error)[:200]}")
     if any(b["tested_on"] == version and not b["held_up"] for b in here.unfinished()):
         return await run_release(here, here.before_this(version), version, retested=True, stopped=False)

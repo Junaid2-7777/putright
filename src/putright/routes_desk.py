@@ -29,7 +29,6 @@ from .owed import DONE, is_owed, mark, still_owed
 from .pace import pause
 from .pages import Statement
 from .questions import CLOSED, REPLACED, STAYS_AS_IT_IS, WITH_A_PERSON
-from .review import why_no_reply
 from .routes_visitor import Typed
 from .shared import Number, Shared, Text, nameless, with_jump
 from .store import OVERTAKEN, PROGRAM, SCRIPT, how_many, now, told
@@ -191,7 +190,7 @@ def routes(here: Shared) -> APIRouter:
         if guest:
             repairs, read, pending = ([r | {"person": "Somebody"} if r["source"] == "file" else r for r in rows] for rows in (repairs, read, pending))
             repairs = [r | {"decided_by": signed_for_all(r["decided_by"])} for r in repairs]
-        return {"package": about.package, "pages": bool(about.pages), "live": about.live and not recorded, "recorded": recorded, "own_copy": getattr(here.app.state, "own_copy", False), "looking_only": guest, "unread": len(here.unreadable), "why_unread": why_no_reply(), "can_carry_on": not guest and not recorded and (something_is_left(here) or bool(to_ask_again(here))), "no_key": not recorded and not os.getenv("ADAPTION_API_KEY"), "why_empty": here.why_empty(), "release": release, "releases": list(here.releases), "tested": [r["release"] for r in store.rows("select distinct release from results")], "addresses": here.where_to_read(release), "work": doing, "repairs": repairs,
+        return {"package": about.package, "pages": bool(about.pages), "live": about.live and not recorded, "recorded": recorded, "own_copy": getattr(here.app.state, "own_copy", False), "looking_only": guest, "unread": len(here.unreadable), "why_unread": here.why_unread, "can_carry_on": not guest and not recorded and (something_is_left(here) or bool(to_ask_again(here))), "no_key": not recorded and not os.getenv("ADAPTION_API_KEY"), "why_empty": here.why_empty(), "release": release, "releases": list(here.releases), "tested": [r["release"] for r in store.rows("select distinct release from results")], "addresses": here.where_to_read(release), "work": doing, "repairs": repairs,
                 "pending": [{k: b[k] for k in ("id", "person", "source", "answered", "verdict", "tested_on", "answers", "people")} | {"question": b["question"][:140]} for b in pending],
                 "to_read": [{"answer": a["id"], "partly": a["status"] == "fine", "against": bool(other_way[a["id"]].get("against")), "harm": bool(other_way[a["id"]].get("harm"))} | {k: a[k] for k in ("person", "source", "answered", "answers", "people")} | {"question": a["question"][:140]} for a in read],
                 "file": len(file), "file_new": sum(row["collected"] is None for row in file), "files": [] if recorded else store.files(), "questions": here.open_questions(guest), "owed": [] if recorded else here.owed(guest), "held_back": len(approved) - len(file),  # approved, but the newest pages say something else

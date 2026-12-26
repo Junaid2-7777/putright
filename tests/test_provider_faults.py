@@ -16,7 +16,7 @@ from test_handover import asked, desk, folder, given, quiet, statuses  # noqa: F
 from test_other_providers import OPENAI, body, completion, response, settings_in, use
 from test_page_texts import on_the_desk
 
-from putright import cli, facts, pace, review, settings, tie
+from putright import cli, facts, pace, review, settings, tie, work
 
 AT_THE_START = cli.do_both_answer  # the fixture `putright` puts a stand-in in its place
 FIRST, SECOND = settings.MODEL, settings.REVIEWER
@@ -138,6 +138,34 @@ def test_past_answers_that_nobody_could_read_say_why(desk, does, monkeypatch, ac
         monkeypatch.delenv("ADAPTION_API_KEY")
         if shutil.which("node"):
             assert "because no key for an AI model is set. Copy .env.example" in on_the_desk(client)["notices"]
+
+
+def test_the_desk_keeps_the_reason_that_the_log_gave(desk, does, monkeypatch):  # noqa: F811
+    """The provider answers again, or fails in another way, while the past answers still wait. Neither is why they were not read."""
+    does(503)
+    monkeypatch.setattr(tie, "_ask", review._ask)
+    with desk() as client:
+        client.post("/api/answers", json=[given(10)]).raise_for_status()
+        assert quiet(client)["why_unread"] == "the AI provider's server failed"
+        for later in (("result", {"wants": "x", "must": ["y"]}), 401):
+            does(later)
+            asyncio.run(review.set_exam("How?", "So."))
+            seen = quiet(client)
+            assert seen["unread"] == 1 and seen["why_unread"] == "the AI provider's server failed"
+
+
+def test_a_check_that_stopped_is_not_blamed_on_the_model(desk, does, monkeypatch):  # noqa: F811
+    async def stops(*_):
+        raise OSError("a file is gone")
+
+    monkeypatch.setattr(work, "first_reading", stops)
+    with desk() as client:
+        client.post("/api/answers", json=[given(10)]).raise_for_status()
+        seen = quiet(client)
+        assert seen["unread"] == 1 and seen["why_unread"] == "the check stopped early. The log says why"
+        assert any("The first check stopped: OSError" in e["text"] for e in seen["events"])
+        if shutil.which("node"):
+            assert "1 past answer could not be read, because the check stopped early. The log says why." in on_the_desk(client)["notices"]
 
 
 def test_a_fault_that_is_over_is_not_named_any_more(does):
