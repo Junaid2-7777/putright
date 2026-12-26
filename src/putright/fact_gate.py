@@ -92,6 +92,8 @@ SAME = [(re.compile(pattern, re.I), put) for pattern, put in [
     (r"\s?(?:%|\bper ?cent\b)", "%"),
     (r"\bIPs?\b(?! address)", "IP address"),
     (r"\b(?:rolls?|carry|carries|carried)[ -]?over\b", "rollover"),
+    (r"\b(?:worked out|calculated|computed) (?:again|anew)\b", "recalculated"),
+    (r"\b((?:your|the) (?:[\w-]+ ){0,3}?(?:limit|quota|allowance|budget)) (?:is|are) not (?:touched|affected|reduced|used up) by (it|this|that|them|these)\b", r"\2 does not count against \1"),
     (rf"{_NOT_EVER} {RISES} {_PAST} (?={A_SIZE})|\b(?:stops?|tops? out|peaks?|max(?:es)? out) at (?={A_SIZE})", "reaches at most "), (rf"{_NOT_EVER} {FALLS} {_BELOW} (?={A_SIZE})", "reaches at least "),
 ]]  # fmt: skip
 
@@ -861,7 +863,61 @@ def _only_these(half: str, text: str, page: list[tuple]) -> bool:
     return bool(these and no) and not these & stems(text[: no.start()].split(": ")[-1]) and any(these <= stems(other.split(": ")[-1]) and denied is False for _, denied, other in page)
 
 
-def turned(clause: str, statements: list[list[Cell]]) -> str:
+_BLOCKED = r"(?:is|are|be|gets?) (?:blocked|disabled|suspended|stopped)\b"
+_BLOCK_WORDS = stems("blocked disabled suspended stopped use uses used using usage work works") | {"us"}
+_IF_NOT = re.compile(r"(?:^|: )(?:if|when|while|as long as) ([^,]*), ", re.I)
+
+
+def _blocked_either_way(half: str, text: str) -> bool:
+    """ "You cannot use Git LFS for the rest of the month" and "Git LFS usage is blocked for the rest of the month" are one denial. Everything else has to be the same, so that no condition and no time gets lost."""
+    for one, other in ((half, text), (text, half)):
+        if re.search(r"\b(?:can?|could|may) not (?:be )?used?\b", one, re.I) and re.search(rf"\b{_BLOCKED}", other, re.I) and not NEGATES.search(other):
+            return stems(one) - _BLOCK_WORDS == stems(other) - _BLOCK_WORDS
+    return False
+
+
+def _open_or_shut(text: str) -> str:
+    """Can it be used, or is it blocked? Only where the words say so plainly. "If you have no card, usage is blocked" says it of its second part."""
+    rest = text[m.end() :] if (m := _IF_NOT.search(text)) else text
+    shut = re.search(rf"\b(not )?(?:be )?(?:{_BLOCKED}|(?<=not )(?:blocked|disabled|suspended|stopped)\b)", rest, re.I)
+    use = re.search(r"\b(?:can?|could|may) (not )?(?:be )?used?\b", rest, re.I)
+    if bool(shut) is bool(use):
+        return ""
+    denied = NEGATES.search(rest)
+    return ("open" if denied else "shut") if shut else "shut" if denied else "open"
+
+
+def _lets_in(half: str, text: str) -> bool:
+    """ "You can use builds for the rest of the month" beside "builds usage is blocked for the rest of the month". Neither has a "not", and still they say the opposite."""
+    rest = text[m.end() :] if (m := _IF_NOT.search(text)) else text
+    return {_open_or_shut(half), _open_or_shut(text)} == {"open", "shut"} and stems(half) - _BLOCK_WORDS == stems(rest) - _BLOCK_WORDS
+
+
+def _under_that_condition(half: str, text: str, around: str) -> bool:
+    """ "If your account has no payment method, usage is blocked" has its "not" in the condition. An answer that says "usage is blocked" turns nothing round, if it or the question says the condition, and with a "not" too."""
+    if not (m := _IF_NOT.search(text)) or not NEGATES.search(m[1]) or NEGATES.search(half) or NEGATES.search(rest := text[m.end() :]):
+        return False
+    needs, blocked = stems(m[1][NEGATES.search(m[1]).end() :]), re.search(rf"\b{_BLOCKED}", half, re.I) and re.search(rf"\b{_BLOCKED}", rest, re.I)
+    told = [part[no.end() :] for part in re.split(r"[.,;:?!] | (?:and|but) ", around) if (no := NEGATES.search(part))]
+    return bool(blocked and needs) and stems(half) - _POINT <= stems(rest) and any(len(needs & stems(part)) >= 0.6 * len(needs) for part in told)
+
+
+_POINT = stems("at that this point then moment")
+_ANOTHER = r"\b(?:owner|sender|author|creator|publisher|administrator|admin|organization)\b"
+
+
+def _for_the_other(clause: str, page: list[tuple]) -> str:
+    """ "It counts for the owner, not for you" without its last words, if a line says that it is the owner's and speaks of nobody else. "It counts for you, not for the owner" stays as it is."""
+    m = re.search(r",? (?:and )?not (?:for |to |on |against )?(?:you|yours?)\W*$", clause, re.I)
+    whose = m and re.search(_ANOTHER, clause[: m.start()], re.I)
+    of_them = whose and any(re.search(rf"\b{whose[0]}(?:'s|s'|s)?\b", text, re.I) and not NEGATES.search(text) and not _TO_YOU.search(text) for *_, text in page)
+    return clause[: m.start()] if of_them and not _TO_YOU.search(clause[: m.start()]) else clause
+
+
+_HELPERS = stems("do does did will would can could may might be is are was were it this that")
+
+
+def turned(clause: str, statements: list[list[Cell]], around: str = "") -> str:
     """The words on the page nearest to the clause, if one of the two says "not" and the other does not."""
     if end := _past_the_end(clause, statements):
         return end
@@ -871,13 +927,18 @@ def turned(clause: str, statements: list[list[Cell]]) -> str:
     mixed = [stems(c.text) for row in statements for c in row if any(goes_on.match(half) and denies(half) for half in halves(c.text)[1:])]
     clause = re.sub(rf",? not (?=(?:the |an? )?(?:\d|(?:{MONTHS})\b))[^,;]*", "", clause)  # "April 1, not March 1" denies the old day
     page = [(stems(half), None if re.search(r"\bonly\b", half, re.I) else denies(half), half) for row in statements for c in row for half in halves(c.text)]
-    for half in halves(nameless(clause)):
+    for half in halves(nameless(_for_the_other(clause, page))):
         words = stems(half)
         most = max((len(words & there) for there, *_ in page), default=0)
         near = [(no, text) for there, no, text in page if len(words & there) == most]
+        if len({no for no, _ in near}) > 1:  # "do" is no word to be near by: "it does not count against your secondary limit" is about "it can count against your secondary limit"
+            closest = max(len((words - _HELPERS) & stems(text)) for _, text in near)
+            near = [(no, text) for no, text in near if len((words - _HELPERS) & stems(text)) == closest]
+        if shut := next((text for *_, text in page if _lets_in(half, text)), ""):
+            return shut.strip()
         if any(len(words & there) > most for there in mixed):
             continue  # "Unused minutes are lost and do not roll over": what the second half denies is said of the first one's subject
-        if len(words) > 2 and most >= 0.6 * len(words) and all(no is not None and no != denies(half) and not _free_either_way(half, text) and not _only_these(half, text, page) for no, text in near):
+        if len(words) > 2 and most >= 0.6 * len(words) and all(no is not None and no != denies(half) and not _free_either_way(half, text) and not _only_these(half, text, page) and not _blocked_either_way(half, text) and not _under_that_condition(half, text, around) for no, text in near):
             return near[0][1].strip()
     return ""
 
@@ -924,6 +985,57 @@ def _called_free(cell: Cell, about: set[str], kinds: frozenset[str]) -> bool:
     return False
 
 
+_OVER = r"(?:removed|discontinued|retired|withdrawn|abolished|replaced)"
+_NO_LONGER_THERE = re.compile(r"^\W*(?:the |these |those )?([\w -]+?) (?:no longer exists?|(?:do|does) not exist any ?more)\W*$", re.I)
+
+
+_COUNTS_AGAINST = re.compile(r"\bcounts? (?:against|towards?) (?:your|the|this|a|any) ((?:[\w-]+ ){0,4}?)(?:limit|quota|allowance|budget)s?\b", re.I)
+
+
+def _another_limit(clause: str, statements: list[list[Cell]]) -> bool:
+    """ "It does not count against your storage limit" beside "it does not count against your primary rate limit": the page names the limit, and it is another one."""
+    if not (mine := _COUNTS_AGAINST.search(clause)) or not (which := stems(mine[1]) - stems("rate usage")):
+        return False
+    halves = [half for row in statements for c in row for half in re.split(r",? (?:and|but|while|although) ", c.text) if NEGATES.search(half)]
+    theirs = [stems(m[1]) - stems("rate usage") for half in halves if (m := _COUNTS_AGAINST.search(half))]
+    return bool(theirs) and all(x and which - x for x in theirs)
+
+
+def _taken_away(clause: str, statements: list[list[Cell]]) -> bool:
+    """ "Data packs no longer exist" beside "Data packs have been removed". A line that says "These have been removed" means what the sentence before it ends with."""
+    if not (m := _NO_LONGER_THERE.match(clause)) or not (thing := stems(m[1])):
+        return False
+    for row in statements:
+        for before, cell in zip([None, *row], row, strict=False):
+            gone = re.search(rf"(?:^|: )([^:,;]*?) (?:have|has|were|was|are|is)(?: been)? {_OVER}\b(?! from\b)", cell.text, re.I)
+            if gone and (thing == stems(gone[1]) or re.fullmatch(r"\W*(?:these|they|it|this)", gone[1], re.I) and before and thing <= stems(" ".join(before.text.split()[-len(m[1].split()) :]))):
+                return True
+    return False
+
+
+_NOT_NOW = re.compile(r"^\W*not (?:at the moment|right now|currently|at present|for now)(?:, (?:neither )?for ([\w -]+?)(?: n?or (?:for )?([\w -]+?))?)?\W*$", re.I)
+_DO_YOU_CHARGE = re.compile(r"^\W*(?:do|will|would|does) (?:you|it|they|\w+) (?:charge|bill)(?: me| us| anything| money)* (?:for|to) ([^?.]+)\?\W*$", re.I)
+
+
+def _free_for_now(clause: str, question: str, statements: list[list[Cell]]) -> bool:
+    """ "Not at the moment" has its verb in the question: "do you charge for images in the registry?". It is borne out by a line that says that just this thing is currently free, with every word of the question."""
+    if not (m := _NOT_NOW.match(clause)) or not (asked := _DO_YOU_CHARGE.match(question)):
+        return False
+    things = stems(" ".join(filter(None, (asked[1], *m.groups()))))
+    return any(re.search(r"\b(?:is|are) currently free\b", c.text, re.I) and things <= stems(c.text) and not _one_kind_is_free(c, " ".join(stems(c.text)), f"{question} {clause}") for row in statements for c in row)
+
+
+_AT_REST = re.compile(r"\b(?:stopped|paused|suspended|idle|inactive|shut down|turned off|not (?:active|running))\b", re.I)
+
+
+def _only_then(clause: str, answer: str, question: str, statements: list[list[Cell]]) -> bool:
+    """ "Compute time, no: that only runs while the machine is active", asked about a machine that is stopped. A line has to give the same thing with the same "while"."""
+    if not (m := re.match(r"\W*([\w -]+), no[:,;.]?\W*$", clause, re.I)) or not _AT_REST.search(question):
+        return False
+    then = re.search(rf"{re.escape(clause.strip())} (?:that|it|this) (?:is )?only [^.,;:]*?\b(while [^.,;:]+)", answer, re.I)
+    return bool(then) and any(stems(m[1]) <= stems(c.text) and (held := re.search(r"\b(while [^.,;:]+)", c.text, re.I)) and stems(held[1]) == stems(then[1]) and not NEGATES.search(c.text) for row in statements for c in row)
+
+
 def denies_alone(answer: str, statements: list[list[Cell]], question: str = "") -> list[str]:
     """What the answer denies although no statement does. "The page no longer mentions a charge" does not mean that there is no charge: another page, or the invoice, may say otherwise."""
     holds = lambda text: HOLDS_BACK.search(text if _AVOIDS.search(answer) else _AVOIDS.sub(" ", text))  # noqa: E731
@@ -942,13 +1054,15 @@ def denies_alone(answer: str, statements: list[list[Cell]], question: str = "") 
             continue  # "no more than 5" is a limit, "not March 1" names the old day, and numbers and days are compared elsewhere
         what, thing = _denied(m[0]) | _denied(said[m.end():]), _denied(said[: m.start()])
         what = (what - POSSIBLE or thing or what) if len(said.split()) > 2 or undone else set()  # "Sorry, no." answers, and the next sentence says what
+        if re.fullmatch(r"\W*[\w-]+, no\W*", clause, re.I) and any(thing & _denied(c.whole) for row in statements for c in row):
+            what = thing  # "Storage, no:" denies the storage. "Sorry, no:" denies nothing by itself
         if not what and m[0].lower() in ("none", "nothing"):  # "On-demand charges: none."
             what = _denied(before)
         about = what | thing
         if not what:
             continue
         enough = 1 if len(what) < 4 else 2
-        if any(len(what & there) >= enough or len(what & there) and len(about & there) > 1 for _, there in held):
+        if not _another_limit(clause, statements) and any(len(what & there) >= enough or len(what & there) and len(about & there) > 1 for _, there in held):
             continue
         there = lambda c, word: not what - {word} or len(about & (_denied(c.whole) | {word})) > 1  # noqa: E731, B023
         kinds, every = plans(clause) or earlier | asked, [c for row in statements for c in row]
@@ -956,6 +1070,8 @@ def denies_alone(answer: str, statements: list[list[Cell]], question: str = "") 
             continue  # what is free costs nothing
         if "limit" in what and any(there(c, "limit") and re.search(r"\bunlimited\b", c.text, re.I) for c in every):
             continue  # what is unlimited has no cap. Whose cap it is, unproven() asks: "Personal is not unlimited" is true beside "Pro: unlimited"
+        if _taken_away(clause, statements) or _free_for_now(clause, question, statements) or _only_then(clause, answer, question, statements):
+            continue
         out.append(f'"{clause.strip()}" {ALONE}. That a page says nothing about it does not mean that it is so. If the pages have dropped it, write "the page no longer states ...", or else leave it out')
     return out
 
@@ -1134,7 +1250,7 @@ def unsaid(answer: str, given: str, statements: list[list[Cell]], question: str)
                     out.append(f'the statements say "{other} {m[1]}", not "{m[0]}"')
         if re.search(r"\b(?:is|are) (?:\w+ )?(?:available|supported|included|offered)\b", clause, re.I) and all(re.search(r"\bin the future|\bcoming soon|\bis planned|\bnot yet\b", c.whole, re.I) for row in statements for c in row):
             out.append("the statements say that this is still to come")
-        if near := turned(clause, statements):
+        if near := turned(clause, statements, f"{answer} {question}"):
             out.append(f'"{clause.strip()}" turns a statement round: the page says "{near}", and only one of the two denies something')
         before = named
     return list(dict.fromkeys(out))

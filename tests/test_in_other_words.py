@@ -99,3 +99,84 @@ DEAR = "Is a 32-core machine more expensive than a 2-core one?"
 ])  # fmt: skip
 def test_two_prices_held_against_each_other_belong_to_the_two_things_asked_about(answer, line, question, fine):
     check(answer, line, question, fine)
+
+
+REST = "If you exceed this quota, what happens next depends on your budget setting: Budget set to $0: You are not charged for overages, but builds usage is blocked for the rest of the calendar month. Usage resets on the first of the next month."
+PAY = "Using more than your included quota: If your account does not have a valid payment method on file, usage is blocked once you use up your quota."
+MONTH = "If you delete files partway through a calendar month, the storage usage for that month is not recalculated. Storage resets on the first of the following month."
+CHECK = "Calling this endpoint does not count against your primary rate limit, but it can count against your secondary rate limit."
+IMAGE = "Billing for container image storage: Container image storage and bandwidth for the Container registry is currently free. You'll be informed at least one month in advance of any change to this policy."
+PACK = "Previously, billing used pre-paid data packs. These have been removed and replaced with metered billing and you only pay for what you actually use."
+OWNER = "Anyone with write access to a repository can push files without increasing their personal bandwidth and storage use. | When you commit and push a change to a file, a new version of the entire file is pushed and the total file size is included in the repository owner's storage use."
+WHILE = "Compute time: processing time and power, while the machine is active. | Storage: amount of disk space the machine or prebuild occupies, while it exists."
+OVER = "Our budget is $0 and we've gone over the quota. What happens now?"
+AT_THE_END = "What happens at the end of the quota?"
+POLL = "Can I poll the endpoint without using up my quota?"
+CHARGE = "Do you charge for images in the Container registry?"
+AT_REST = "My machine is stopped but not deleted. Does it still use anything up?"
+WHO_PAYS = "I have write access to somebody else's repository. If I push files there, who pays?"
+
+
+@pytest.mark.parametrize(("answer", "line", "question", "fine"), [
+    # is blocked, and cannot be used
+    ("You aren't charged, but you can't use builds for the rest of the calendar month.", REST, OVER, True),
+    ("You can't use builds for the rest of the year.", REST, OVER, False),
+    ("You are charged, but you can use builds for the rest of the calendar month.", REST, OVER, False),
+    ("Builds usage isn't blocked for the rest of the calendar month.", REST, OVER, False),
+    ("You can't use builds.", "Builds usage is not blocked.", "Can I use builds?", False),
+    ("You can't use uploads for the rest of the calendar month.", REST, "Our budget is $0. What happens now?", False),
+    ("No. Without a valid payment method you can't go over the quota: usage is blocked at that point.", PAY, "We have no payment method on file and our quota is used up. Will we be charged for going over?", True),
+    ("Usage is blocked once you use up your quota.", PAY, "We have no payment method on file. What happens at the end of the quota?", True),
+    ("Usage is blocked once you use up your quota.", PAY, "We have a payment method on file. What happens at the end of the quota?", False),
+    ("Usage is blocked once you use up your quota.", PAY, AT_THE_END, False),
+    ("If you have a valid payment method, usage is blocked once you use up your quota.", PAY, AT_THE_END, False),
+    ("Usage isn't blocked once you use up your quota.", PAY, "We have no payment method on file. What happens at the end of the quota?", False),
+    ("With a valid payment method on file usage is blocked.", PAY, "We have no payment method on file. What happens at the end of the quota?", False),
+    # worked out again
+    ("Not for this month. The month isn't worked out again after a deletion.", MONTH, "I deleted our big files in the middle of the month. Does this month's storage go down?", True),
+    ("Yes. This month's storage usage is worked out again after a deletion.", MONTH, "I deleted our big files in the middle of the month. Does this month's storage go down?", False),
+    ("The storage usage for that month is worked out again.", MONTH, "I deleted files. What happens to the month?", False),
+    ("Storage isn't reset on the first of the following month.", MONTH, "I deleted files. What happens to the month?", False),
+    # is not touched by it
+    ("Your primary limit isn't touched by it. It may still count towards the secondary limit.", CHECK, POLL, True),
+    ("Your secondary limit isn't touched by it.", CHECK, POLL, False),
+    ("Your secondary rate limit isn't touched by it.", CHECK, POLL, False),
+    ("It does not count against your secondary rate limit.", CHECK, POLL, False),
+    ("It doesn't count against your secondary limit.", CHECK, POLL, False),
+    ("It does not count against your primary rate limit.", CHECK, POLL, True),
+    ("It counts against your primary rate limit.", CHECK, POLL, False),
+    ("Your storage limit isn't touched by it.", CHECK, POLL, False),
+    # not at the moment
+    ("Not at the moment, neither for storage nor for bandwidth.", IMAGE, CHARGE, True),
+    ("Not at the moment.", IMAGE, CHARGE, True),
+    ("Not at the moment, neither for storage nor for bandwidth.", IMAGE, "Do you charge for npm packages?", False),
+    ("Not at the moment, neither for storage nor for bandwidth.", IMAGE, "Do you charge for npm packages in the Container registry?", False),
+    ("Not at the moment.", IMAGE, "Do you charge for storage?", False),
+    ("Not at the moment.", IMAGE, "Do you charge for bandwidth?", False),
+    ("Not at the moment, neither for storage nor for compute.", IMAGE, CHARGE, False),
+    ("Not at the moment.", "Container image storage is billed by the GB.", "Do you charge for container image storage?", False),
+    ("Not at the moment.", "Container image storage is currently not free.", "Do you charge for container image storage?", False),
+    # no longer exist
+    ("No, data packs no longer exist.", PACK, "Can I still buy a data pack?", True),
+    ("Metered billing no longer exists.", PACK, "How does billing work?", False),
+    ("Billing no longer exists.", PACK, "How does billing work?", False),
+    ("Data packs no longer exist.", "Data packs have been discontinued.", "Can I still buy a data pack?", True),
+    ("Seats no longer exist.", "Data packs have been discontinued.", "Can I still buy seats?", False),
+    ("Data packs no longer exist.", "Limits on data packs have been removed.", "Can I still buy a data pack?", False),
+    ("Data packs no longer exist.", "Data packs hold 50 GB. Seats have been removed.", "Can I still buy a data pack?", False),
+    ("Files no longer exist.", "You can delete files. These have been removed from the free quota.", "Where are my files?", False),
+    # not for you
+    ("No. The storage is counted for the owner of the repository, not for you.", OWNER, "I have write access to somebody else's repository. If I push files there, does it use up my own quota?", True),
+    ("The storage is counted for you, not for the owner of the repository.", OWNER, WHO_PAYS, False),
+    ("The file size is included in your storage use, not in the repository owner's.", OWNER, WHO_PAYS, False),
+    ("The total file size is not included in the repository owner's storage use.", OWNER, WHO_PAYS, False),
+    # no: that only runs while
+    ("Storage, yes, for as long as it exists. Compute time, no: that only runs while the machine is active.", WHILE, AT_REST, True),
+    ("Compute time, yes. Storage, no: that only runs while the machine is active.", WHILE, AT_REST, False),
+    ("Storage, no: that only runs while the machine is active.", WHILE, AT_REST, False),
+    ("Compute time, no: that only runs while the machine is active.", WHILE, "My machine is running all day. Does it use anything up?", False),
+    ("Compute time, no: that only runs while the machine exists.", WHILE, AT_REST, False),
+    ("Compute time, no.", WHILE, AT_REST, False),
+])  # fmt: skip
+def test_a_denial_may_be_said_in_another_way(answer, line, question, fine):
+    check(answer, line, question, fine)
