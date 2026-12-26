@@ -106,7 +106,19 @@ def test_what_is_probably_still_there_is_left_out(typed, tmp_path):
     fresh = recorded(tmp_path / "fresh.jsonl", datetime.now(UTC) - timedelta(days=13), runs=1)
     said, arrived = typed(fresh, "--send")
     assert not arrived and "1 run is left out: Future AGI probably still has it" in said and "nothing to send" in said
-    assert len(typed(fresh, "--send", "--anyway")[1]) == 2
+    with pytest.raises(SystemExit, match="cannot open a run whose number came with two"):
+        typed(fresh, "--send", "--anyway")
+    assert len(typed(fresh, "--send", "--anyway", "--same-times")[1]) == 2 and len(typed(fresh, "--send", "--new-numbers")[1]) == 2
+
+
+def test_no_number_is_sent_with_two_times(typed, tmp_path):
+    """Tried on 26 December 2026: Future AGI answers 503 for a run whose number arrived a second time with other times, and for good."""
+    file = recorded(tmp_path / "traces.jsonl", runs=1)
+    assert len(typed(file, "--send")[1]) == 2 and len(typed(file, "--send", "--anyway")[1]) == 2, "the same times once more do no harm"
+    kept = json.loads(send_again.SENT.read_text(encoding="utf-8"))
+    send_again.SENT.write_text(json.dumps([line | {"began": (send_again.moment(line["began"]) - timedelta(days=3)).isoformat()} for line in kept]), encoding="utf-8")
+    with pytest.raises(SystemExit, match="--new-numbers gives each copy a number of its own"):
+        typed(file, "--send", "--anyway")
 
 
 def test_starting_it_twice_sends_nothing_twice(typed, tmp_path, monkeypatch):
@@ -175,7 +187,7 @@ def test_a_long_run_goes_in_pieces_and_counts_once(typed, tmp_path, monkeypatch)
 def test_the_recording_can_be_sent(typed):
     """Every step in data/ has the form that this script reads."""
     some, _ = send_again.runs([send_again.TRACES])
-    said, arrived = typed("--anyway", "--send")
+    said, arrived = typed("--new-numbers", "--send")
     assert len(arrived) == sum(len(r.steps) for r in some) and "Their long texts are cut" in said
 
 
