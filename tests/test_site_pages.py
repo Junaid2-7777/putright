@@ -92,6 +92,10 @@ def test_the_start_page_corrects_the_sentence_twice_and_gives_the_dates():
     assert seen["right-answers"] == "One question had three right answers in ten weeks.", "counted from the days of the recording"
 
 
+def test_the_start_page_says_what_the_memory_brought():
+    assert home(a_story())["learnt"] == "It also remembers what you decide. When it had seen what a person said about a similar answer, its first try was what they wanted in 17 of 18 test cases. Without that it was 11."
+
+
 def test_the_start_page_gives_the_answer_that_was_written_last():
     """The big sentence holds only its new figure. Below it stands the whole of what was written, so that nobody takes the stacked figures for a letter."""
     texts = a_story()["question"]["texts"]

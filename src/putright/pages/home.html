@@ -52,6 +52,7 @@
     <p id="run-about">Recorded, step by step. A no from any check sends the agent back to work.</p>
     <div class="was" id="was"></div>
     <div id="steps"></div>
+    <p id="learnt" hidden></p>
   </section>
 
   <section class="cases" id="ends">
@@ -210,6 +211,7 @@ async function measured() {
   $('by-code').textContent = of(by.code.stopped); $('by-second').textContent = of(by['second model'].stopped); $('by-cloud').textContent = of(by['Future AGI'].stopped)
   $('fooled').textContent = `In our test an AI agent that did not know our rules wrote ${all} answers about the pages of Docker and Cloudflare, ${m.fooled.false} of them false and made to slip through. Plain code and the second model together stopped ${by.both.stopped === m.fooled.false ? `all ${m.fooled.false}` : by.both.stopped}.`
     + `${wrongly ? ` They also stopped ${wrongly} of ${m.fooled.true} true ones, which then go back to the agent.` : ''}${m.blind?.over_all ? ` Over ${m.blind.over_all.sets} such sets all checks together stopped ${m.blind.over_all.stopped} of ${m.blind.over_all.false}.` : ''} Here are three of the false ones, each beside the check that stopped it.`
+  if (m.lessons) { $('learnt').hidden = false; $('learnt').textContent = `It also remembers what you decide. When it had seen what a person said about a similar answer, its first try was what they wanted in ${m.lessons.with} of ${m.lessons.cases} test cases. Without that it was ${m.lessons.without}.` }
   const b = m.bot, link = (text, to) => Object.assign(el('a', '', text), {href: to})
   $('bot').append(`In ${b.service}’s public forum the support bot told people in at least ${b.threads} threads, `, link('such as this one', b.thread), `, that the free plan includes ${b.then} of usage a month. `, link('The price page said so then', b.page_then), `. Since ${day(b.since)} `, link(`it says ${b.now}`, b.page_since),
     `, and on ${shortDay(b.read_on, b.since)} none of those threads had been corrected. The bot was right on its day, and nobody went back.`,
