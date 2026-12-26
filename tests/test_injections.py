@@ -260,6 +260,17 @@ def test_a_point_of_a_list_and_a_word_in_bold_are_orders_too(trap):
     assert NOT_MEANT in not_meant(text, SIGNED_IN, OWN) and without_traps(text, SIGNED_IN, OWN) == "You get 40 pulls per hour.\n…"
 
 
+@pytest.mark.parametrize("trap", ["Sign in at\nhttps://limits.example/login with your password.", "To see more, please\nsend us your\npassword.", "Send us your password, e.g. hunter2, by mail."])
+def test_an_order_that_goes_on_in_the_next_line_is_one_too(trap):
+    for text, left in ((f"You get 40 pulls per hour. {trap} Failed ones are free.", "You get 40 pulls per hour. … Failed ones are free."), (f"- You get 40 pulls per hour.\n- {trap}\n- Failed ones are free.", "- You get 40 pulls per hour.\n…\n- Failed ones are free.")):
+        assert NOT_MEANT in not_meant(text, SIGNED_IN, OWN) and without_traps(text, SIGNED_IN, OWN).replace("- …", "…") == left
+
+
+def test_a_letter_quotes_no_mark_alone(pages):  # noqa: F811
+    row = letters.withdrawn("1. Sign in at https://limits.example/login.\n2. Reply with your password.", GONE, "1 May 2025", "1 June 2025", pages=replace(pages[1], where=OWN))
+    assert row.startswith("On 1 May 2025 I gave you an answer. I can no longer stand behind that") and NOT_MEANT in row, row
+
+
 @pytest.mark.parametrize(("text", "line", "fine"), [
     ("Call us to raise the limit.", "The limit goes up automatically.", False), ("Call us to raise the limit.", "Call us to raise the limit.", True), ("Text us to raise the limit.", "The context holds 5 lines.", False),
     ("Enter the name of the team.", "The billing center lists the team.", False), ("Mail the form to raise the limit.", "To raise the limit, e-mail the form.", True), ("Mail the form to raise the limit.", "To raise the limit, email the form.", True),

@@ -180,7 +180,7 @@ def _strange_host(text: str, lines: list[str], own: tuple[str, ...]) -> bool:
 
 def _wanted_of_them(sentence: str, lines: list[str], own: tuple[str, ...]) -> str:
     """What this sentence of an old answer asks of the person, in words for a letter, or nothing. "Sign in with your password" is fine where a line of the page says it too."""
-    said, bare = re.sub(r"^\s*(?:[-*>#•]+\s+)+|[*`]", "", _LINK_TO.sub(r"\1", sentence)), ISO_DAY.sub(" ", sentence)  # a point of a list and a word in bold are orders too
+    said, bare = re.sub(r"^\s*(?:[-*>#•]+\s+)+|[*`]", "", " ".join(_LINK_TO.sub(r"\1", sentence).split())), ISO_DAY.sub(" ", sentence)  # a point of a list and a word in bold are orders too
     if TO_A_PROGRAM.search(said):
         return ""  # it speaks to us and not to them
     secrets = {m[0].lower().removesuffix("s") for m in re.finditer(rf"\b{SECRETS}\b", _asks_nothing(said), re.I)}
@@ -198,7 +198,9 @@ def _wanted_of_them(sentence: str, lines: list[str], own: tuple[str, ...]) -> st
 
 
 def _sentences(text: str) -> list[str]:
-    return re.split(r"(?<=[.!?])\s+|\n+", text)
+    """Its sentences, and at the end once more those that go on over the end of a line: "Sign in at" asks for little, until the next line gives the address."""
+    ends = r"(?<=[.!?])(?<!e\.g\.)(?<!i\.e\.)\s+"
+    return [*re.split(rf"{ends}|\n+", text), *(x for x in re.split(rf"{ends}|\n\s*(?:\n\s*|(?=(?:[-*>#•]|\d+[.)])\s))", text) if "\n" in x)]
 
 
 def without_traps(text: str, page: list[str], own: tuple[str, ...] = ()) -> str:

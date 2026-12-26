@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 from .fact_gate import (
     DATE,
     LEFT_OUT,
+    clash,
     dates,
     has_amount,
     loose,
@@ -427,7 +428,7 @@ def _then(answered: str, old: str, part: str, earlier: str, lines: list[dict], p
     else:
         every = brief(old, 10_000, page)
         said = brief(_changed_by(now, every, lines, pages, question), page=page) if now and every else brief(old, page=page)  # first what changed, or a long answer loses that
-    if not said:  # it held something that nobody should repeat. The name of a setting says at least what this is about
+    if not re.search(r"\w", said):  # it held something that nobody should repeat. The name of a setting says at least what this is about
         about = list(dict.fromkeys(re.findall(SETTING, part or old)))[:2]
         return f"On {answered} I gave you an answer{f' about {" and ".join(about)}' if about else ''}."
     again = earlier in ("told", "both", TAKEN_AFTER_ALL)
@@ -440,7 +441,7 @@ def _plain(lines: list[dict]) -> list[str]:
 
 
 def _outdated_of(passages: list[str], gone: list[dict], pages: Pages | None, question: str, now: str = "") -> list[str]:
-    """Those of the passages that the pages of today do not bear out. All of them if that cannot be read off the pages.
+    """Those of the passages that the pages of today do not bear out, or that the new answer speaks against. All of them if that cannot be read off the pages.
     A way that the pages have opened or closed since then counts only if the new answer says so too. Else the letter would leave the person without one."""
     today = lines_of(pages)
     if not today or len(passages) < 2:
@@ -448,6 +449,7 @@ def _outdated_of(passages: list[str], gone: list[dict], pages: Pages | None, que
     told = ways(now, pages.names)
     out = set(out_of_date(passages, _plain(gone), today, question, pages.names, ever_before(pages)))
     out |= {i for i, x in enumerate(passages) if any(plan in told for plan in ways(x, pages.names)) and turned_round(x, today, pages.names)}
+    out |= {i for i, x in enumerate(passages) if now and clash(without_held_defaults(x, today), [now], question, pages.names, today)}  # "100 pulls" on the free plan, beside a new answer with 200, because the page has a 100 for others
     return [x for i, x in enumerate(passages) if i in out] or passages
 
 

@@ -354,6 +354,9 @@ def test_of_the_old_answer_the_letter_quotes_what_changed(old, now, quoted):
     # the same figure stands there for another plan, or for another thing
     ("Pro costs $9 per month. It includes 25,000 pulls per month.", "Pro includes 25,000 pulls per month.", "Pro costs $9 per month.\n\nPro has unlimited pulls.\n\nTeam includes 25,000 pulls per month.", "Pro has unlimited pulls.", "… It includes 25,000 pulls per month."),
     ("Pro costs $9 per month. Storage on Pro is 5 GB.", "Storage on Pro is 5 GB.", "Pro costs $9 per month.\n\nOn Pro an image may have 5 GB.\n\nStorage on Pro is 8 GB.", "Storage on Pro is 8 GB.", "… Storage on Pro is 5 GB."),
+    # the same figure stands there for people without an account, and the new answer gives another one. The letter quoted the storage alone
+    ("Personal allows 100 pulls per 6 hours when you are signed in. Storage on Personal is 2 GB. Failed pulls are free.", "Storage on Personal is 2 GB.", "Personal allows 200 pulls per 6 hours when you are signed in.\n\nAll unauthenticated users, including unauthenticated Personal users, get 100 pulls per 6 hours per IPv4 address.\n\nStorage on Personal is 5 GB.\n\nFailed pulls are free.",
+     "Personal allows 200 pulls per 6 hours when you are signed in.", "Personal allows 100 pulls per 6 hours when you are signed in. Storage on Personal is 2 GB. …"),
     # a long answer, whose sentence without a figure is the one that changed
     ("On Pro, the refund goes to the card that you paid with, and our team sends it on the day that you ask. A build may run for up to 30 minutes if it is started by hand. A build may run for up to 15 minutes if it is started by a schedule.",
      "On Pro, the refund goes to the card that you paid with, and our team sends it on the day that you ask. A build may run for up to 30 minutes if it is started by hand. A build may run for up to 15 minutes if it is started by a schedule.",
