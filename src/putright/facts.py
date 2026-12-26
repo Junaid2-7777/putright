@@ -24,7 +24,7 @@ from pydantic_ai.exceptions import ModelAPIError, UnexpectedModelBehavior, Usage
 from pydantic_ai.tools import ToolDefinition
 from pydantic_ai.usage import UsageLimits
 
-from .decide import STILL_RIGHT
+from .decide import STILL_HOLDS, STILL_RIGHT
 from .fact_gate import (
     DATE,
     LEFT_OUT,
@@ -83,6 +83,7 @@ from .then_and_now import (
     lines_of,
     never_so,
     on_the_day,
+    only_more,
     out_of_date,
 )
 from .tracing import span
@@ -870,6 +871,11 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
     letter = lambda: corrected(said, gone, on, published, was_wrong, bool(check.get("before_the_pages")), earlier, "" if received else part, figures_stand, received or old, after, answer["question"], whole, "" if received else checked)  # noqa: E731
     if not said.result.still_true and not was_wrong and not owed:
         same = STILL_RIGHT if received and stands(received, now, said.result.answer, answer["question"], after.names) else ""  # corrected twice, and back where it was
+        if not same and gone and not note and figures_stand:
+            adds = only_more(passages, said.result.answer, now, plain(gone), [*told_then, *plain(gone)], today, answer["question"], after.names)
+            same = STILL_HOLDS if adds else ""
+        if same in (STILL_RIGHT, STILL_HOLDS):
+            row["proof"]["same_by"] = "code"  # the desk says who compared the two answers
         if same := same or await nothing_changes(answer["question"], received or old, said.result.answer, said.lines, after):
             row["proof"]["same_for_them"] = same
             row["proof"]["letter"] = letter()  # nobody gets it, unless the person at the desk wants to tell them all the same

@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from test_facts import YES, script
 
-from putright import facts, letters, then_and_now
+from putright import decide, facts, letters, then_and_now
 from putright.fact_gate import Names
 from putright.pages import Pages
 
@@ -232,3 +232,30 @@ def test_a_withdrawal_shows_no_line_that_cannot_stand_alone(kiln, rule):
     about = lambda text: [{"page": "Plans", "under": "", "text": text}]  # noqa: E731
     say = lambda text: letters.withdrawn(said, lines(kiln[0], "Each key"), *days, pages=kiln[1], about=about(text))  # noqa: E731
     assert "What they say about it now" not in say(rule) and "What they say about it now" in say("Requests are subject to fair use.")
+
+
+def test_nobody_gets_a_letter_about_what_still_holds(monkeypatch, kiln):
+    """Each passage still stood on the page, and the new answer added something. A model said that it matters, and four such letters went out."""
+    more = "A new account still gets a one-time grant of $7, good for any job. Unused credit is lost."
+    row = correct(monkeypatch, kiln, GRANT, SHELF, answer=more, cites=("A new account",), stood=("A new account",))
+    assert row["proof"]["same_for_them"] == decide.STILL_HOLDS and row["proof"]["same_by"] == "code" and "sorry" not in row["message"]
+    said, now = "Hobby is meant for small studios and evening classes", "Hobby is made for students and small studios."
+    made_up = correct(monkeypatch, kiln, said, answer=now, cites=("Hobby is made",), stood=("The Hobby plan",))
+    assert made_up["proof"]["same_for_them"] == decide.STILL_HOLDS, "the page says as much of it as it did"
+    days = {"answered": facts.date(2026, 3, 5), "today": facts.date(2026, 12, 1)}
+    choice = decide.decide(status="broken", repaired=True, **days, thread_open=True, same_for_them=row["proof"]["same_for_them"])
+    assert choice.action == decide.QUIET and not choice.final and "model" not in choice.reason, "a person at the desk can still tell them"
+
+
+@pytest.mark.parametrize(("parts", "answer", "cites"), [
+    ((OLD,), NEW, "The Free plan"),
+    ((IDLE,), "An idle job stops after 5 to 15 minutes without a visitor.", "An idle job"),
+    ((SHELF, OLD), NEW, "The Free plan"),
+    ((SHELF,), "On Hobby, a shelf holds up to 8 GB only if you pay by the year.", "On Hobby"),
+    ((SHELF,), "On Hobby, a shelf holds up to 8 GB, and on Pro up to 90 GB.", "On Hobby"),  # no older page gave the 90 GB
+])  # fmt: skip
+def test_whatever_may_matter_is_not_decided_by_code(monkeypatch, kiln, parts, answer, cites):
+    then, today = map(then_and_now.lines_of, kiln)
+    cited = [x for x in today if x.startswith(cites)]
+    gone = [x for x in then if x not in today]
+    assert not then_and_now.only_more(parts, answer, cited, gone, then, today, "", KILN)

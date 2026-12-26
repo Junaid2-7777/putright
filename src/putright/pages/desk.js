@@ -629,8 +629,9 @@ function checks(c) {
     add('Our code.', p.level_says || (p.kind === 'ran' ? `Tested on ${p.release} with test data.` : `Checked, not run: the imports exist on ${p.release || r.after_release}.`))
     if (r.method === 'agent') add('A second model', ...opinion(p))
   } else {
-    add('Our code', p.same_for_them ? 'compared every number, unit and name with the page and the question.' : p.still_true ? 'compared every amount in it with the page. The words stay as they were, on new lines.' : 'compared every number, unit and name with the page and the question.')
-    if (p.same_for_them) add('A second model', 'says that the change does not matter to this person.')
+    const by_code = p.same_for_them && p.same_by === 'code'  // then no model was asked whether the change matters
+    add('Our code', by_code ? 'saw that the pages still say what this person was told, so nobody needs a letter.' : p.same_for_them ? 'compared every number, unit and name with the page and the question.' : p.still_true ? 'compared every amount in it with the page. The words stay as they were, on new lines.' : 'compared every number, unit and name with the page and the question.')
+    if (p.same_for_them && !by_code) add('A second model', 'says that the change does not matter to this person.')
     else if (m) add('A second model', m.supported && m.answers_it !== false ? 'had no objection.' : `objects: ${plain(m.problem || m.contradiction || 'it did not say why')}`)
     else add('A second model', p.still_true ? 'left no opinion here.' : 'gave no reply, so read this one closely.')
   }

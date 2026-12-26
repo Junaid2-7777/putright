@@ -17,6 +17,7 @@ The newest version stands first. Results are in [docs/benchmarks.md](docs/benchm
 **Old answers**
 
 - If the old figure is gone and the new answer brings nothing in its place, plain code takes the old answer back. Before, a letter could say only that a number is no longer given.
+- A letter says that something changed only if the stored pages show it. It quotes the outdated passage by itself, shows the line with the new figure, and does not leave if all that was said still holds.
 - The same answer given to several people is mended once. Each of them gets a letter of their own.
 - Somebody who gets a correction can object to it. A disputed correction is marked, and it is not approved together with others.
 

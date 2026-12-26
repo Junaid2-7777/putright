@@ -361,8 +361,8 @@ def test_a_number_said_of_another_thing_carries_nothing():
 
 @pytest.mark.parametrize("quiet", [True, False])
 def test_a_second_model_decides_whether_a_change_without_a_number_matters(monkeypatch, tmp_path, quiet):
-    """Without its yes the person is told, also if every amount stood on the old page as well: the gate does not see what an amount means."""
-    then, now = pages(tmp_path, "- A job may run for 6 hours. An owner can raise it to 12 hours. It has a shared CPU.", "- A job may run for 6 hours. An owner can raise it to 12 hours.")
+    """Without its yes the person is told, because the page has an amount that it did not have before. The gate does not see what such an amount means."""
+    then, now = pages(tmp_path, "- A job may run for 6 hours. It has a shared CPU.", "- A job may run for 6 hours. An owner can raise it to 12 hours.")
     old, new = kept(then, 0), kept(now, 0)
     models(monkeypatch, supported=False)
 

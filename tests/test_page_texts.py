@@ -203,6 +203,15 @@ def test_the_letter_of_today_links_the_page_and_the_contact_and_nothing_else(dem
     assert "Open it before you approve" not in on_the_desk(demo, r["answer"])["panel"]
 
 
+def test_the_desk_names_who_saw_that_nothing_matters_to_this_person(demo):
+    """Plain code had compared the two answers, and the desk said that a second model did."""
+    r, model, code = waits(demo), "says that the change does not matter to this person.", "saw that the pages still say what this person was told"
+    for by, says, never in (("", model, code), ("code", code, model)):
+        demo.app.state.store.write("update repairs set proof=json_set(proof, '$.same_for_them', 'It still holds.', '$.same_by', ?) where id=?", by, r["id"])
+        card = every_word(demo, r["answer"])
+        assert says in card and never not in card
+
+
 def test_our_own_addresses_can_be_clicked_and_no_others(demo):
     r = waits(demo, "taken back")
     approve(demo, r)

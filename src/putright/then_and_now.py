@@ -21,10 +21,12 @@ from .fact_gate import (
     Names,
     bears,
     claims,
+    clash,
     dates,
     gone_amounts,
     loosely,
     nameless,
+    narrower,
     numbers,
     outdated,
     stems,
@@ -66,6 +68,7 @@ WORDING = re.compile(r"\b(?:pages?|lines?|wording|words?|phrases?|text|headings?
 COMPARED = re.compile(
     r"\b(?:larger|bigger|higher|greater|smaller|lower|fewer|less|cheaper|shorter|stricter|looser|up|down"
     r"|rose|fell|raised|lowered|increased|decreased|reduced|doubled|halved)\b", re.I)  # fmt: skip
+CONDITION = re.compile(r"\b(?:if|only|unless|except\w*|until|without|requires?|must)\b", re.I)
 
 
 @contextmanager
@@ -291,6 +294,41 @@ def out_of_date(passages: Sequence[str], gone: Sequence[str], today: Sequence[st
     found = set(outdated(" ".join(alone), list(today), list(gone), question, names))
     with _in_the_words_of(names):
         return [i for i, x in enumerate(alone) if i in found or without_another(x, "", list(today), names, list(gone)) or _only_an_end(x, gone, today)]
+
+
+def _still_says(passage: str, then: Sequence[str], today: Sequence[str]) -> bool:
+    """A passage without an amount: does a page of today say as much of it as the older pages did? Words that the bot had from elsewhere stand on neither."""
+    words, denies = _content(passage), lambda text: bool(NEGATES.search(text))
+    then, today = ([x for x in lines if numbers(passage) <= numbers(x)] for lines in (then, today))
+    line = max(then, key=lambda x: len(words & _content(x)), default="")
+    held = words & _content(line)
+    return len(held) > 1 and denies(line) == denies(passage) and any(held <= _content(x) and denies(x) == denies(line) for x in today)
+
+
+def only_more(passages: Sequence[str], new: str, now: Sequence[str], gone: Sequence[str], then: Sequence[str], today: Sequence[str],
+              question: str = "", names: Names | None = None) -> bool:  # fmt: skip
+    """Does all that this person was told still hold, and does the new answer only add to it or word it anew? Then there is nothing to write to them about.
+    now: the lines of the new answer. A figure or a day that the older pages did not give may matter, and so may a new condition on what they were told.
+    Then this says no, and a model is asked."""
+    told = " ".join(map(as_sentence, passages))
+    if not told or out_of_date(passages, gone, today, question, names) or clash(told, [*now, new], question, names):
+        return False
+    with _in_the_words_of(names):
+        for x in passages:
+            if not _has_figure(x):
+                if not _still_says(x, then, today):
+                    return False
+                continue
+            was, now_is = (_closest(_content(x), _with_its_figures(x, lines, _plans(x), names)) or list(lines) for lines in (then, today))
+            if not bears(x, list(today), question, names) or narrower(x, was, now_is, question, names):
+                return False
+        if gone_amounts(new, list(then), names) or set(dates(new)) - {day for line in then for day in dates(line)}:
+            return False
+        words = _content(told)
+        their_figure = lambda x: set(gone_amounts(x, [], names)) - set(gone_amounts(x, [told], names))  # noqa: E731
+        conditions = lambda texts: {x.lower() for text in texts for x in CONDITION.findall(text)}  # noqa: E731
+        about = [x for x in SENTENCE.split(new) if len(words & _content(x)) > 1 or their_figure(x)]
+        return not conditions(about) - conditions([told, *(x for x in then if len(words & _content(x)) > 1)])
 
 
 def what_is_new(answer: str, told: str, names: Names | None = None) -> str:
