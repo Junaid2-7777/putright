@@ -196,6 +196,9 @@ REGION = "You can't change the region of an existing project."
     ("You can pause your plan at any time.", CANCEL, "Can I pause my plan?", False), ("You can delay a plan.", CANCEL, "Can I delay it?", False), ("Yes, you can pause it at any time.", CANCEL, "Can I pause my plan?", False),
     ("Yes, a plan can be paused.", CANCEL, "Can I pause my plan?", False), ("You are able to pause your subscription.", CANCEL, "Can I pause my plan?", False), ("You can cancel or pause a plan at any time.", CANCEL, "Can I pause my plan?", False),
     ("No, you can't pause a plan. You can cancel at any time before the next payment.", CANCEL, "Can I pause my plan?", True), ("You can cancel at any time before the next payment.", CANCEL, "Can I stop my plan?", True),
+    ("You can pause and restart your plan whenever you like.", CANCEL, "Can I pause my plan?", False), ("You can pause a plan with no extra charge.", CANCEL, "Can I pause my plan?", False),
+    ("You can remove a seat that is not in use.", "You can't remove seats that are in use.", "Can I remove a seat?", True), ("You can delete a project that has no members.", "You can't delete a project that has members.", "Can I delete a project?", True),
+    ("You can delete a project without members.", "You can't delete a project with members.", "Can I delete a project?", True), ("You can remove a member who has projects.", "You can't remove a member who has projects.", "Can I remove a member?", False),
     ("Yes, you can change it at any time.", REGION, "Can I change the region of an existing project?", False), ("No, you cannot change it.", REGION, "Can I change the region of an existing project?", True),
     # the line forbids less, or something else, or another line allows it
     ("You can delete a project in its settings.", "You can't delete a project with members. Open the settings to delete a project.", "Can I delete a project?", True),

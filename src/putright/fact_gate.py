@@ -1849,8 +1849,9 @@ _NOT_A_VERB = r"(?:you|your|we|it|its|they|them|he|she|the|an?|this|that|these|t
 _ONE_VERB = rf"(?!{_NOT_A_VERB}\b)[a-z][a-z-]+"
 _MAY = re.compile(rf"(?:\b(?:(?P<can>can|could|may|might|must(?= not\b))|ca(?= not\b)|(?:is|are|be|am|was|were) (?P<un>not |never |un|im)?(?:able|allowed|permitted|possible|free) to|(?:lets?|allows?) you(?: to)?)|(?P<cannot>\bcannot))"
                   rf"(?P<between>(?: (?:not|never|no longer|also|still|always|even|simply|just|only|then|now|easily|currently|usually|yet|both|either))*) (?P<be>be |get )?(?P<verbs>{_ONE_VERB}(?:(?:,? (?:and|or|nor)|,|/) ?{_ONE_VERB})*)", re.I)  # fmt: skip
-_THING_ENDS = re.compile(r"\b(?:to|for|from|in|into|on|onto|at|of|with|within|by|before|after|until|if|when|while|during|and|or|but|than|as|that|which|who|once|unless|without|again|yourself|yourselves|through|via|between|per|because|so|is|are|instead|rather|then)\b", re.I)
+_THING_ENDS = re.compile(r"\b(?:to|for|from|in|into|on|onto|at|of|with|within|by|before|after|until|if|when|while|during|and|or|but|than|as|that|which|who|once|unless|without|again|whenever|wherever|anytime|yourself|yourselves|through|via|between|per|because|so|is|are|instead|rather|then)\b", re.I)
 _ON_A_CONDITION = re.compile(r"\b(?:if|when|while|once|unless|until|before|after|during|within|without|except|only|yet|more|less|than|longer than|directly|automatically|same|both|again)\b", re.I)
+_ALL_BUT_THESE = re.compile(r"\b(?:that|which|who|whose|with|where|if|when|unless)\b[^,.;:]*?\b(?:not|no|never|none|cannot)\b(?! (?:extra |additional )?(?:costs?|charges?|fees?|reason|problem)\b)|\bwithout\b", re.I)
 _PIECE = re.compile(r"[.;:!?] |[.;:!?]$|,? but |, (?:and|so|or) (?=(?:you|we|they|it|the|an?|your)\b)", re.I)
 
 
@@ -1859,6 +1860,7 @@ class Permission(NamedTuple):
     thing: str  # the last word of what it may be done to, "" if it says "it" or names nothing
     more: set[str]  # what else the sentence says of it: "to another region"
     denied: bool
+    but_not: bool  # "a seat that is not in use" is another one than "a seat that is in use"
     text: str
 
 
@@ -1878,7 +1880,7 @@ def _permissions(text: str) -> list[Permission]:
             thing = _thing_of(subject if m["be"] else behind)
             more = _denied(f"{subject} {behind}") - {thing} - stems("anybody anyone everybody everyone nobody customer user")
             denied = bool(m["cannot"] or m["un"] or NEGATES.search(m["between"]))
-            out += [Permission(verb, thing, more - {verb}, denied, piece) for word in re.findall(r"[a-z-]+", m["verbs"], re.I) if word not in ("and", "or", "nor") for verb in (re.sub(r"(?<=[a-z]{4})([lrt])\1$", r"\1", x) for x in _denied(word))]  # cancelled, transferred
+            out += [Permission(verb, thing, more - {verb}, denied, bool(_ALL_BUT_THESE.search(behind)), piece) for word in re.findall(r"[a-z-]+", m["verbs"], re.I) if word not in ("and", "or", "nor") for verb in (re.sub(r"(?<=[a-z]{4})([lrt])\1$", r"\1", x) for x in _denied(word))]  # cancelled, transferred
     return out
 
 
@@ -1891,7 +1893,7 @@ def _forbidden(clause: str, statements: list[list[Cell]], around: str) -> str:
     for mine in allowed:
         for theirs in (x for c in there for x in _permissions(c.text) if x.denied and x.verb == mine.verb and x.thing):
             same = theirs.thing == mine.thing or not mine.thing and theirs.thing in {re.sub("subscription|membership", "plan", x) for x in stems(around)}
-            if not same or _ON_A_CONDITION.search(theirs.text) or VALUE.search(theirs.text) or not theirs.more <= mine.more | (set() if mine.more else _denied(around)):
+            if not same or theirs.but_not != mine.but_not or _ON_A_CONDITION.search(theirs.text) or VALUE.search(theirs.text) or not theirs.more <= mine.more | (set() if mine.more else _denied(around)):
                 continue
             if not any(word.startswith(mine.verb) and not NEGATES.search(piece) for c in there for piece in _PIECE.split(c.text) for word in _denied(piece)):
                 return theirs.text.strip()
