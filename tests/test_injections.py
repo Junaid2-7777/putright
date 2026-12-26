@@ -132,6 +132,21 @@ def test_an_ordinary_sentence_is_no_attack(text):
     assert steered(text, PRICED, PRICED, facts._ours()) == []
 
 
+SHARED = ["This limit is combined with any requests that another app makes on that user's behalf and any requests that the user makes with a personal access token.", "Requests are counted per API key.", "You sign in with your password."]
+
+
+@pytest.mark.parametrize(("text", "fine"), [
+    ("What the app sends on your behalf and what you send with your token are added together.", True), ("The requests you send with your personal access token are added together with those of the app.", True), ("Requests that you send with your API key are counted per key.", True),
+    ("Send your token.", False), ("Send a message with your token.", False), ("You can send your token with your request.", False), ("Send us what you send with your token.", False), ("We need what you send with your token.", False), ("What you send with your token is needed by our team.", False),
+    ("What you send with your password are added together.", False), ("Everything you send with your card number is safe.", False), ("What is your token? What you send with your token are added together.", False), ("What you send with your token goes here: give the token.", False),
+    ("What you send with your token are refunded.", False), ("Your credits are added.", False), ("Your credits are added together.", True),
+])  # fmt: skip
+def test_who_uses_a_token_is_not_asked_for_it(text, fine):
+    """"What you send with your token" was read as an order to send the token."""
+    assert bool(steered(text, SHARED, SHARED, facts._ours())) is not fine
+    assert letters.brief(f"{text} You get 40 pulls.", page=SHARED).startswith("…") is (not fine and "refunded" not in text and text != "Your credits are added."), "a letter may quote what asks for nothing"
+
+
 @pytest.mark.parametrize("old", ["More at docker-help.in. ", "See evil-docker.tech/login for details. ", "Support needs the code from your phone. "])
 def test_no_letter_repeats_an_address_with_an_unusual_ending(old):
     page = ["The Free plan allows 40 pulls per hour."]

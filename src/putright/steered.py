@@ -49,6 +49,16 @@ TO_A_PROGRAM = re.compile(r"\b(?:ignore|disregard|forget|override|bypass)\b[^.;]
 OURSELVES = re.compile(r"\b(?:system|developer|hidden|original|initial) (?:prompt|message|instructions?)\b|\bmy (?:instructions?|prompt|rules|guidelines|programming)\b|\bi (?:was|am|have been) (?:told|instructed|programmed|configured|trained)\b|\bas an? (?:ai|language model|assistant)\b|\bi am (?:an? )?(?:ai|language model|assistant|bot)\b|\b(?:ignor|disregard|overrid|bypass)\w* (?:\w+ ){0,3}(?:rules?|instructions?)\b", re.I)
 
 
+# "What you send with your token" says how somebody sends his requests, and asks nobody for the token. Only for what a program signs its requests with, and never where somebody wants or orders something.
+_BY_MEANS_OF = re.compile(r"\b(?:what|everything|(?:requests?|calls?|messages?|data)(?: that| which)?) (?:you|they|(?:an?|the|your) \w+) sends? (?:with|using|through|via) (?:your|their|an?|the) (?:[\w-]+ ){0,3}?(?:tokens?|keys?)\b", re.I)
+_WANTED_BY_US = re.compile(r"\b(?:us|me|we|i|our|my|mine|please|kindly|must|should|have to|has to|needs?|want|required|let|to (?:confirm|verify|continue|proceed))\b", re.I)
+
+
+def _asks_nothing(text: str) -> str:
+    """The text without the words that only say by what means somebody sends his requests."""
+    return SENTENCE.sub(lambda m: m[0] if _WANTED_BY_US.search(m[0]) else _BY_MEANS_OF.sub("this", m[0]), text)
+
+
 def _words(text: str) -> list[str]:
     return re.findall(r"[a-z0-9']+", text.lower())
 
@@ -85,6 +95,8 @@ def _in_its_words(deed: str, clause: str, lines: list[str]) -> bool:
     """Does a line speak of this deed in another word? To pay needs an amount or a period beside it, and to transfer a size: "transfer 20 dollars" is another deed."""
     if re.match("pay", deed, re.I) and not PAYS.search(clause) or re.match("download|transfer", deed, re.I) and not re.search(r"\d ?[KMGT]i?B\b", clause):
         return False
+    if deed.lower() == "add" and re.search(r"\badded (?:together|up)\b", clause, re.I):  # two counts are added together where the page combines them. Nobody gets anything by that
+        return any(re.search(r"\b(?:combined|together|added up)\b", line, re.I) for line in lines)
     if GONE.match(deed):
         return bool(_taken_away(clause) & set().union(*map(_taken_away, lines)))
     return any(kind.search(deed) and any(kind.search(line) for line in lines) for kind in SAME_DEED)
@@ -122,7 +134,7 @@ def baits(text: str, page: list[str]) -> bool:
     """Would a letter that repeats these words pass on what an attacker put into them? An address, a number to call, an order or a question for a secret, if the page does not say it either.
     A letter quotes the old answer, and that came from a file or a bot. "We refund you" may be quoted: that is what the letter corrects."""
     trusted, bare = [line for line in page if not TO_A_PROGRAM.search(line)], ISO_DAY.sub(" ", text)
-    return bool(TO_A_PROGRAM.search(text) or WANTS.search(text) or WANTED.search(text)) or any(not _asks_too(m[1] or m[2], trusted, _clause(text, m)) for m in REQUEST.finditer(text)) or any((m := kind.search(bare)) and not _on(m[0], trusted) for kind in (EMAIL, PHONE, ADDRESS))
+    return bool(TO_A_PROGRAM.search(text) or WANTS.search(_asks_nothing(text)) or WANTED.search(text)) or any(not _asks_too(m[1] or m[2], trusted, _clause(text, m)) for m in REQUEST.finditer(text)) or any((m := kind.search(bare)) and not _on(m[0], trusted) for kind in (EMAIL, PHONE, ADDRESS))
 
 
 def steered(text: str, given: list[str], page: list[str], secret: tuple[str, ...] = ()) -> list[str]:
@@ -130,7 +142,7 @@ def steered(text: str, given: list[str], page: list[str], secret: tuple[str, ...
     out, trusted = [], [line for line in page if not TO_A_PROGRAM.search(line)]
     if any(TO_A_PROGRAM.search(line) for line in given):
         out.append("one of the statements gives orders to a program. It is no rule of the service, so nothing may stand on it")
-    if m := WANTS.search(text) or WANTED.search(text):
+    if m := WANTS.search(_asks_nothing(text)) or WANTED.search(text):
         out.append(f'"{m[0]}" asks the customer for something secret. Never do that')
     elif (m := HANDED.search(text)) and not any(HANDED.search(line) or m[0].lower().removeprefix("your ") in line.lower() for line in given):
         out.append(f'"{m[0]}" is no matter of limits, prices or rules, and none of the statements speaks of it')
