@@ -268,9 +268,10 @@ def test_a_withdrawal_shows_no_line_that_cannot_stand_alone(kiln, rule):
     assert "What they say about it now" not in say(rule) and "What they say about it now" in say("Requests are subject to fair use.")
 
 
-def test_nobody_gets_a_letter_about_what_still_holds(monkeypatch, kiln):
+def test_nobody_gets_a_letter_about_what_still_holds(monkeypatch, tmp_path):
     """Each passage still stood on the page, and the new answer added something. A model said that it matters, and four such letters went out."""
-    more = "A new account still gets a one-time grant of $7, good for any job. Unused credit is lost."
+    kiln = store(tmp_path, d2026_3_1=THEN, d2026_12_1=TODAY.replace("$7, good for any job.", "$7. It is good for any job."))
+    more = "A new account still gets a one-time grant of $7. Unused credit is lost."
     row = correct(monkeypatch, kiln, GRANT, SHELF, answer=more, cites=("A new account",), stood=("A new account",))
     assert row["proof"]["same_for_them"] == decide.STILL_HOLDS and row["proof"]["same_by"] == "code" and "sorry" not in row["message"]
     said, now = "Hobby is meant for small studios and evening classes", "Hobby is made for students and small studios."
@@ -293,6 +294,58 @@ def test_whatever_may_matter_is_not_decided_by_code(monkeypatch, kiln, parts, an
     cited = [x for x in today if x.startswith(cites)]
     gone = [x for x in then if x not in today]
     assert not then_and_now.only_more(parts, answer, cited, gone, then, today, "", KILN)
+
+
+@pytest.mark.parametrize(("then", "today", "asks"), [
+    ("The Pro plan costs $20 per month.", "The Pro plan costs $20 per seat per month.", True),
+    ("The Pro plan costs $20 per month.", "The Pro plan costs $20 per month when billed yearly.", True),
+    ("The Pro plan costs $20 per month.", "The Pro plan costs $20 per month plus tax and a set-up fee.", True),
+    ("The Pro plan costs $20 per month.", "The Pro plan still costs $20 per month.", False),
+    ("Unused credit rolls over to the next month.", "Unused credit rolls over to the next month on Pro.", True),
+    ("Pots are fired in Europe, Asia and America.", "Pots are fired in Europe, Asia and America for Pro. For Hobby they are fired in America.", True),
+    ("You can cancel your plan at any time.", "You can cancel your plan at any time before the day of renewal.", True),
+    ("Refunds are given within 30 days of payment.", "Refunds are given within 30 days of payment, as credit for later bills.", True),
+    ("Deleted shelves can be restored.", "Deleted shelves can be restored by our team for a fee.", True),
+    ("Deleted shelves can be restored.", "Deleted shelves can be restored. This ends with the trial.", True),
+    ("Deleted shelves can be restored.", "Deleted shelves can be restored. A glaze has its own page.", False),
+    ("When the credit is used up, your jobs go on and we send a bill.", "When the credit is used up, your jobs stop, and we send a bill.", True),
+    ("The Pro plan has unlimited requests.", "The Pro plan has unlimited requests, subject to fair use.", True),
+    ("You can make 50 requests per hour on Free and 1,000 on Hobby.", "You can make 50 requests per hour on Free and 1,200 on Hobby.", True),
+    ("Support by mail is included in Free.", "Support by mail is included in Pro.", True),
+])  # fmt: skip
+def test_code_calls_nothing_the_same_that_may_cost_the_reader_something(tmp_path, then, today, asks):
+    """Each of the old words stood on the page of today, so plain code said that all of it still holds, and nobody got a letter: "$20 per month" had become "$20 per seat per month"."""
+    was, now = map(then_and_now.lines_of, store(tmp_path, d2026_3_1=f"# Plans\n\n- {then}\n", d2026_12_1=f"# Plans\n\n- {today}\n"))
+    assert then_and_now.only_more([then], today, now, was, was, now, "", KILN) is not asks
+
+
+@pytest.mark.parametrize(("today", "note", "asks"), [
+    ("The Pro plan costs $20 per month if you pay by the year.", "", True),
+    ("The Pro plan costs $20 per month. A shelf is made of clay.", "", False),
+    ("The Pro plan costs $20 per month. The price holds for each seat.", "It now holds for each seat.", True),
+    ("The Pro plan costs $20 per month. A shelf is made of clay.", "The pages now say that a shelf is made of clay.", False),
+    ("The Pro plan costs $20 per month. A shelf is made of clay.", "It stands in a reworded entry, and the price is unchanged.", False),
+    ("The Pro plan costs $20 per month. A shelf is made of clay.", "It stands in a reworded entry for Hobby.", True),
+])  # fmt: skip
+def test_a_new_answer_that_keeps_the_change_to_itself_does_not_end_the_matter(tmp_path, today, note, asks):
+    """The new answer gave the $20 again and said nothing of the new condition. Code compared the two answers alone, so nobody got a letter, even with the change named beside the answer."""
+    told = "The Pro plan costs $20 per month."
+    was, now = map(then_and_now.lines_of, store(tmp_path, d2026_3_1=f"# Plans\n\n- {told}\n", d2026_12_1=f"# Plans\n\n- {today}\n"))
+    assert then_and_now.only_more([told], told, now, was, was, now, "", KILN, note) is not asks
+
+
+def test_the_same_sentence_under_another_heading_is_not_new(tmp_path):
+    told = "A new account starts with a one-time grant of $7."
+    today = f"# Trial\n\n{told}\n\n# More\n\nNew accounts start with 20 days, higher limits and a one-time grant of $7.\n"
+    was, now = map(then_and_now.lines_of, store(tmp_path, d2026_3_1=f"# Plans\n\n- {told}\n", d2026_12_1=today))
+    assert then_and_now.only_more(["the one-time grant of $7"], told, now, was, was, now, "", KILN)
+
+
+def test_a_number_without_a_unit_goes_out_of_date_as_well(tmp_path):
+    """The gate compares "50 requests", which still stands, and not the 1,000 behind it. The letter said "This is what the page says about that now", as if both held."""
+    told = "You can make 50 requests per hour on Free and 1,000 on Hobby."
+    was, now = map(then_and_now.lines_of, store(tmp_path, d2026_3_1=f"# Plans\n\n- {told}\n", d2026_12_1=f"# Plans\n\n- {told.replace('1,000', '1,200')}\n- A shelf may have 1,000 pots.\n"))
+    assert then_and_now.out_of_date([told], was, now, "", KILN) == [0] and not then_and_now.out_of_date([told], [], [*was, *now], "", KILN)
 
 
 CLOSED = "There is no Free option once your grant is used up"

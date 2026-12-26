@@ -967,7 +967,7 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
     if not (said.result.still_true or was_wrong or owed or unnamed or unsaid):
         same = STILL_RIGHT if received and stands(received, now, said.result.answer, answer["question"], after.names) else ""  # corrected twice, and back where it was
         if not same and gone and not note and figures_stand:
-            adds = only_more(passages, said.result.answer, now, plain(gone), [*told_then, *plain(gone)], today, answer["question"], after.names)
+            adds = only_more(passages, said.result.answer, now, plain(gone), [*told_then, *plain(gone)], today, answer["question"], after.names, note_on_it)
             same = STILL_HOLDS if adds else ""
         if same in (STILL_RIGHT, STILL_HOLDS):
             row["proof"]["same_by"] = "code"  # the desk says who compared the two answers

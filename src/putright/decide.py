@@ -9,7 +9,7 @@ from datetime import date
 TELL, QUIET, PERSON, NOTHING = "tell", "correct quietly", "needs a person", "nothing"
 MONEY, LOWER = "money", "lowered"  # what a correction may cost the person, see fact_gate.weighs
 STILL_RIGHT = "What this person read last stands on the page again, so there is nothing to tell them."
-STILL_HOLDS = "All that was checked in the old answer still stands on the pages, and the new answer only adds to it, so there is nothing to tell this person."
+STILL_HOLDS = "All that was checked in the old answer still stands on the pages, and the new answer says nothing new about it, so there is nothing to tell this person."
 
 
 @dataclass(frozen=True)

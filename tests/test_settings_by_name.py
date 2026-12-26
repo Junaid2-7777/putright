@@ -284,6 +284,15 @@ def test_a_default_may_be_given_twice(settings):
     assert "90 minutes" in then_and_now.without_held_defaults(said.format("90 minutes"), today), "another figure is no repetition"
 
 
+def test_a_row_with_the_same_default_needs_no_letter(settings):
+    """The row has moved and has a sentence more. The default was compared by the name of the setting, so the new words of the row alone are no reason to write."""
+    then, today = now_and_then(settings)
+    gone, cited = [x for x in then if x not in today], [x for x in today if "KILN_POOL_SIZE" in x]
+    more = lambda new, note="": then_and_now.only_more([POOL], new, cited, gone, then, today, "", KILN, note)  # noqa: E731
+    assert more("The default of KILN_POOL_SIZE is still 30.", "The row was reworded, and the default is unchanged.")
+    assert not more("The default of KILN_POOL_SIZE is still 30.", "It now holds for Pro only.")
+
+
 @pytest.mark.parametrize(("figure", "answer", "same"), [("1 minute", "`KILN_WAIT` defaults to 60000.", True), ("1 minute", "The default of KILN_WAIT is 90 now.", False), ("1 hour", "KILN_WAIT is an hour.", False),
                                                         ("30 connections", "KILN_POOL_SIZE has a default of 30.", True), ("$5 per month", "KILN_WAIT defaults to 5.", False)])  # fmt: skip
 def test_a_default_in_another_unit_is_not_gone(figure, answer, same):

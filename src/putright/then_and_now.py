@@ -72,7 +72,16 @@ SAID_ONCE = re.compile(r"\bpages? (?:no longer|used to|once) (?:say|state|name|m
 COMPARED = re.compile(
     r"\b(?:larger|bigger|higher|greater|smaller|lower|fewer|less|cheaper|shorter|stricter|looser|up|down"
     r"|rose|fell|raised|lowered|increased|decreased|reduced|doubled|halved)\b", re.I)  # fmt: skip
-CONDITION = re.compile(r"\b(?:if|only|unless|except\w*|until|without|requires?|must)\b", re.I)
+# Words that may limit what was said before, turn it round or put an end to it
+MAY_LIMIT = re.compile(
+    rf"{NEGATES.pattern}|\b(?:if|only|unless|except\w*|until|when|while|once|before|after|requires?|required|must|instead|rather|gone|removed|dropped|replaced|former\w*"
+    r"|previous\w*|used to|longer|subject|different)\b", re.I)  # fmt: skip
+GOES_ON = re.compile(r"(?:It|This|That|These|Those|They|Both|Then|There)\b")
+SAYS_NOTHING = stems("get gets getting receive receives offer offers provide provides describe describes described")  # verbs that only carry what comes after them
+MEASURES = stems("""per millisecond milliseconds second seconds minute minutes hour hours day days week weeks month months monthly year years yearly
+    dollar dollars percent""")
+SAME_AS_BEFORE = re.compile(r"\b(?:unchanged|reworded|rephrased)\b", re.I)
+NOTHING_ASKED = re.compile(r"\bno (?:[\w-]+ ){1,3}(?:is |are )?(?:required|needed|necessary)\b", re.I)
 
 
 @contextmanager
@@ -286,6 +295,14 @@ def _only_an_end(text: str, gone: Sequence[str], today: Sequence[str]) -> bool:
         if any(had) and has and not any(has):
             return True
     return False
+
+
+def _a_bare_number_left(text: str, gone: Sequence[str], today: Sequence[str]) -> bool:
+    """Has a number without a unit gone, as the 1,000 in "50 requests on Free and 1,000 on Hobby"? The gate compares only the 50.
+    It counts as gone if a line that is gone gave it with two words of the text beside it, and the lines of today that have two of them give other numbers."""
+    own, counted = _content(text) - MEASURES, {claim.value for claim in _claims(text)}
+    beside = lambda n, lines: max((len(own & _content(x)) for x in lines if n in numbers(x)), default=0)  # noqa: E731
+    return _shared(own, today) > 1 and any(beside(n, gone) > 1 and beside(n, today) < 2 for n in numbers(DATE.sub(" ", text)) - counted)
 
 
 # A setting, as the pages and the answers write it: SERVER_WORKER_AMOUNT
@@ -511,30 +528,53 @@ def out_of_date(passages: Sequence[str], gone: Sequence[str], today: Sequence[st
     found = set(outdated(" ".join(alone), list(today), list(gone), question, names))
     found -= {i for i, x in enumerate(alone) if x != as_sentence(passages[i].replace("`", "")) and not numbers(x)}  # all it had to compare was a default, and that still stands
     with _in_the_words_of(names):
-        found |= {i for i, x in enumerate(alone) if without_another(x, "", list(today), names, list(gone)) or _only_an_end(x, gone, today)}
+        found |= {i for i, x in enumerate(alone) if without_another(x, "", list(today), names, list(gone)) or _only_an_end(x, gone, today) or _a_bare_number_left(x, gone, today)}
     return [i for i, x in enumerate(passages) if i in found or by_name(x, [*older, *gone], today, names)]
 
 
 def _still_says(passage: str, then: Sequence[str], today: Sequence[str]) -> bool:
-    """A passage without an amount: does a page of today say as much of it as the older pages did? Words that the bot had from elsewhere stand on neither."""
+    """A passage without an amount: does a page of today say as much of it as the older pages did, and for the same plans? Words that the bot had from elsewhere stand on neither."""
     words, denies = _content(passage), lambda text: bool(NEGATES.search(text))
     then, today = ([x for x in lines if numbers(passage) <= numbers(x)] for lines in (then, today))
     line = max(then, key=lambda x: len(words & _content(x)), default="")
-    held = words & _content(line)
-    return len(held) > 1 and denies(line) == denies(passage) and any(held <= _content(x) and denies(x) == denies(line) for x in today)
+    held, plans = words & _content(line), (frozenset(), _plans(line))
+    return len(held) > 1 and denies(line) == denies(passage) and any(held <= _content(x) and denies(x) == denies(line) and _plans(x) in plans for x in today)
+
+
+def _says_more(told: str, new: str, then: Sequence[str], question: str, names: Names | None) -> bool:
+    """Does the new answer say anything of the thing they were told about that neither they nor the older pages had: another word, number or plan, or a word that may limit it?
+    Such a word may be harmless, as in "for guests and friends", or cost them money, as in "$20 per seat". Plain code cannot tell the two apart."""
+    words, theirs = _content(told), lambda x: set(gone_amounts(x, [], names)) - set(gone_amounts(x, [told], names))
+    on_it = lambda x: len(words & _content(x)) >= min(2, len(words))  # noqa: E731
+    limits = lambda x: MAY_LIMIT.search(x) or _plans(x) or numbers(x)  # noqa: E731
+    # "The wording is gone" and "a reworded description": what they were told holds all the same, or nobody would ask here
+    of_the_page = lambda x: LEFT_OUT.search(x) or WORDING.search(x) and ONCE.search(x) or SAME_AS_BEFORE.search(x) and not limits(x)  # noqa: E731
+    about: list[str] = []
+    for x in SENTENCE.split(new):
+        if on_it(x) or theirs(x) or about and GOES_ON.match(x):
+            about += [NOTHING_ASKED.sub(" ", y) for y in PIECE.split(x) if not of_the_page(y)]
+    kinds = (lambda x: _content(x) - SAYS_NOTHING, _plans, numbers, lambda x: {w.lower() for w in MAY_LIMIT.findall(x)})
+    return any(set().union(*map(found, about)) - set().union(*map(found, [told, question, *filter(on_it, then)])) for found in kinds)
+
+
+def _reworded(passage: str, then: Sequence[str], today: Sequence[str]) -> list[str]:
+    """The sentences of today that say this passage, if the pages have lost the sentence that said it. The new answer may have left out what is new in them: "for a fee"."""
+    had, has = (_closest(_content(passage), [x for line in lines for x in SENTENCE.split(line) if numbers(passage) <= numbers(x)]) for lines in (then, today))
+    bare = lambda lines: {x.split(": ", 1)[-1] for x in lines}  # noqa: E731  the same sentence under another heading
+    return [] if bare(had) & bare(has) else has
 
 
 def only_more(passages: Sequence[str], new: str, now: Sequence[str], gone: Sequence[str], then: Sequence[str], today: Sequence[str],
-              question: str = "", names: Names | None = None) -> bool:  # fmt: skip
-    """Does all that this person was told still hold, and does the new answer only add to it or word it anew? Then there is nothing to write to them about.
-    now: the lines of the new answer. A figure or a day that the older pages did not give may matter, and so may a new condition on what they were told.
-    Then this says no, and a model is asked."""
+              question: str = "", names: Names | None = None, note: str = "") -> bool:  # fmt: skip
+    """Does all that this person was told still hold, and does the new answer word it anew or add something about another thing? Then there is nothing to write to them about.
+    now: the lines of the new answer. A figure or a day that the older pages did not give may matter, and so may any new word about what they were told.
+    Then this says no, and a model is asked. note: what the agent says has changed. If it tells of more than the answer does, that counts as well."""
     told = " ".join(map(as_sentence, passages))
     if not told or out_of_date(passages, gone, today, question, names, then) or clash(without_held_defaults(told, today), [*now, new], question, names):
         return False
-    passages = [without_held_defaults(x, today) for x in passages]
+    defaults_apart = [without_held_defaults(x, today) for x in passages]
     with _in_the_words_of(names):
-        for x in passages:
+        for x in defaults_apart:
             if not _has_figure(x):
                 if not _still_says(x, then, today):
                     return False
@@ -544,11 +584,9 @@ def only_more(passages: Sequence[str], new: str, now: Sequence[str], gone: Seque
                 return False
         if gone_amounts(new, list(then), names) or set(dates(new)) - {day for line in then for day in dates(line)}:
             return False
-        words = _content(told)
-        their_figure = lambda x: set(gone_amounts(x, [], names)) - set(gone_amounts(x, [told], names))  # noqa: E731
-        conditions = lambda texts: {x.lower() for text in texts for x in CONDITION.findall(text)}  # noqa: E731
-        about = [x for x in SENTENCE.split(new) if len(words & _content(x)) > 1 or their_figure(x)]
-        return not conditions(about) - conditions([told, *(x for x in then if len(words & _content(x)) > 1)])
+        new = f"{new.rstrip()} {note}"
+        others = [x for x, rest in zip(passages, defaults_apart, strict=True) if numbers(x) == numbers(rest)]  # the row of a setting was compared by its name
+        return not (_says_more(told, new, then, question, names) or any(_says_more(x, line, then, question, names) for x in others for line in _reworded(x, then, today)))
 
 
 MOVE = re.compile(
