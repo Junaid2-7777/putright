@@ -628,6 +628,15 @@ def test_not_every_number_and_every_later_line_is_a_setting():
     assert gone_arguments(old, "start(tools)") == ([], ["count"])
 
 
+@pytest.mark.parametrize(("line", "gone"), [
+    ("Settings.chunk_size = size", ([], ["chunk_size"])), ("Settings.chunk_size = 2 * 256", ([], ["chunk_size"])), ("Settings.temperature = heat", (["temperature"], [])),
+    ("class Mine:\n    def __init__(self, k):\n        self.k = k", ([], [])),
+])  # fmt: skip
+def test_a_value_from_a_variable_in_a_later_line_is_noted_as_in_a_call(line, gone):
+    """Splitter(chunk_size=size) was in the stored proof, and `Settings.chunk_size = size` was in no list at all."""
+    assert gone_arguments(f"```python\nfrom lib.agents import Settings\n{line}\n```", "start(tools)") == gone
+
+
 BRANCH = """from lib.core import A
 a = A()
 for step in a.steps():
