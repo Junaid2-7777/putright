@@ -1,13 +1,16 @@
 /* The recorded run without a server. Each reply was written beforehand by the program itself, one for every way a visitor can take with an answer (see site.py).
-   This file remembers the way in this browser and picks the reply. What the visitor typed, and the time of each click, are put in where the program would write them. */
+   This file remembers the way in this browser and picks the reply. What the visitor typed, and the times of what they did, are put in where the program would write them: see now(). */
 ;(() => {  // its names are its own, because every page has a script beside it
-const KEEP = 'putright-recording', files = new Map(), started = new Date().toISOString()
+const KEEP = 'putright-recording', files = new Map()
 /* decided: {answer: [{what, at, repair, ...what was typed}]}, the way it went. undone: repairs whose approval was taken back. seen, collected: when a letter was read, or went into the file.
-   objections: {repair: what a customer wrote}. asked: questions of the visitor. lessons: what the desk decided, as the agent would read it. log: what happened, oldest first */
-const fresh = () => ({decided: {}, undone: [], seen: {}, collected: {}, objections: {}, asked: [], lessons: [], forgotten: [], log: []})
-let mine = fresh(), forgets = false
+   objections: {repair: what a customer wrote}. asked: questions of the visitor. lessons: what the desk decided, as the agent would read it. log: what happened, oldest first.
+   done: how many things have been done here, for the clock */
+const fresh = () => ({decided: {}, undone: [], seen: {}, collected: {}, objections: {}, asked: [], lessons: [], forgotten: [], log: [], done: 0})
+let mine = fresh(), forgets = false, stopped = 0  // stopped: when the last thing in the recording happened
 /* Read again before every reply, because another tab may have decided something. What was decided on an older recording is dropped. */
 function recall(all) {
+  const {day, events} = all.desk, last = events[0]?.at || ''
+  stopped = Date.parse(last.startsWith(day) ? last : day + 'T09:00:00Z')
   let text
   try { text = localStorage.getItem(KEEP) } catch { forgets = true; return }  // no storage, so the decisions last until the page is left
   if (forgets) return
@@ -20,7 +23,10 @@ function file(name) {
   if (!files.has(name)) files.set(name, fetch('/data/' + name).then(r => { if (!r.ok) throw Object.assign(new Error('That was not found.'), {status: 404}); return r.json() }).catch(e => { files.delete(name); throw e }))
   return files.get(name)
 }
-const now = () => new Date().toISOString()
+/* The recording stands on the day of its newest pages, and what a visitor does is done on that day, as in the program: Copy in site.py has such a clock too.
+   With the date of today, their question would stand among cards of another year. The clock moves on by a second with each thing done,
+   so everything keeps its order and comes after what was recorded, whenever the visitor comes back. */
+const now = () => new Date(stopped + ++mine.done * 1000).toISOString()
 const refuse = (why, warnings, status = 409, more = {}) => { throw Object.assign(new Error(why), {status, warnings, ...more}) }
 const LIVE = 'This is a recorded run, and no AI model is connected to it. The README says how to start a live one.'
 const ONLY_NOTES = 'This is a recorded run. It can only play back the notes it was recorded with.', ONLY_QUESTIONS = 'This is a recorded run. It can only answer the questions it was recorded with.'
@@ -196,7 +202,7 @@ const note = (kind, text, answer, by = '', at = now()) => mine.log.push({at, kin
 const signature = by => { const name = (by || '').split(/\s+/).filter(Boolean).join(' ').slice(0, 80); return /^(?:putright|the recording script)$/i.test(name) ? '' : name }
 /* One more step on the way of an answer, if the program knows the state that it leads to */
 function go(all, id, step, impossible) {
-  const way = [...steps(id), {...step, by: signature(step.by), at: now()}], small = all.states[id]
+  const way = [...steps(id), {...step, by: signature(step.by), at: now(), pressed: Date.now()}], small = all.states[id]
   if (!small[wayOf(way)]) refuse(impossible)
   mine.decided[id] = way
   const next = filled(reply(small, wayOf(way)), way, n => letterNumber(all, id, n)), last = way.at(-1)
@@ -206,14 +212,15 @@ function go(all, id, step, impossible) {
   keep(all)
   return next
 }
-/* Two tabs, and the other one was faster. Whoever comes second reads what was decided and when, and that their own click did nothing. instead: the words on that. As in routes_desk.py */
-function ago(at) {
-  const minutes = Math.floor((Date.now() - new Date(at)) / 60_000), of = (n, one) => `${n} ${one}${n === 1 ? '' : 's'} ago`
+/* Two tabs, and the other one was faster. Whoever comes second reads what was decided and when, and that their own click did nothing. instead: the words on that. As in routes_desk.py,
+   and counted on the visitor's own clock, because the one of the recording stands still between two clicks */
+function ago({at, pressed}) {
+  const minutes = Math.floor((Date.now() - pressed) / 60_000), of = (n, one) => `${n} ${one}${n === 1 ? '' : 's'} ago`
   return minutes < 1 ? 'a moment ago' : minutes < 60 ? of(minutes, 'minute') : minutes < 1440 ? of(Math.floor(minutes / 60), 'hour') : `on ${day(at)}`
 }
 function decidedAlready(id, card, instead) {
-  const at = steps(id).findLast(s => s.repair === card.id)?.at || '', by = card.decided_by || ''
-  refuse(`${by.replace(/^./, c => c.toUpperCase()) || 'Somebody'} ${card.method === 'none' ? 'closed' : card.approval} this ${at ? ago(at) : 'already'}${instead}`, undefined, 409, {decided: card.approval, at, by})
+  const step = steps(id).findLast(s => s.repair === card.id), by = card.decided_by || ''
+  refuse(`${by.replace(/^./, c => c.toUpperCase()) || 'Somebody'} ${card.method === 'none' ? 'closed' : card.approval} this ${step ? ago(step) : 'already'}${instead}`, undefined, 409, {decided: card.approval, at: step?.at || '', by})
 }
 const withCard = (all, repair) => all.order.find(a => told(all, a, all.states[a]).rows.some(r => r.id === repair)) || refuse('There is no repair with this number.', undefined, 404)
 async function approve(all, repair, body) {
