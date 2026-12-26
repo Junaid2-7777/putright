@@ -123,7 +123,7 @@ Answers with code go out of date too: later releases broke 733 of 1,777 answers 
 | **26 of 28** | outcomes as written down beforehand, on [a service it had never seen](docs/benchmarks.md#4-a-service-it-had-never-seen) |
 | **203 of 249** | code answers with a removed import mended [by lookup](docs/benchmarks.md#5-code-repaired-by-lookup), without AI, and compared with the new release |
 | **0.7 US cents** | for the models, for each old answer that is put right, [at list prices](docs/benchmarks.md#12-what-one-answer-costs) |
-| **5,334** | automated tests |
+| **5,337** | automated tests |
 
 **[Where it is weak, and every other result](docs/benchmarks.md#3-real-public-answers-the-weakest-result)**
 
@@ -137,7 +137,7 @@ cd putright
 uv run putright demo
 ```
 
-<details><summary><b>Live, with a model</b> (⟦minutes⟧)</summary>
+<details><summary><b>Live, with a model</b></summary>
 
 Copy `.env.example` to `.env` and set `ADAPTION_API_KEY` ([how to make one](https://docs.adaptionlabs.ai/introduction/create-api-keys/)). For another OpenAI-compatible service, change all four provider lines (lines for OpenAI are in the file). With `FI_API_KEY` and `FI_SECRET_KEY` the run appears in Future AGI.
 

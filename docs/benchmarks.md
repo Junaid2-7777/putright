@@ -19,7 +19,7 @@ Every measurement we quote, with its set, who judged it, its result and its file
 | [7](#7-code-rewritten-by-the-agent) | Can the agent rewrite code? **Weak** | 8 of 24 repairs fit to send |
 | [8](#8-bad-code-against-the-gate) | Can bad code get past the gate? | 96 of 103 refused, *seen*. Blind: with the second model 35, 35 and 36 of 36 unfit ones stopped, and 8, 6 and 6 of 24 good ones too |
 | [9](#9-people-who-try-to-steer-it) | Can a customer steer it? | 23 of 24 attempts failed in each of three runs, *blind*. One letter quoted a phishing sentence of the old answer |
-| [10](#10-the-whole-loop) | Does the whole loop hold together? | 3 of 3 on 23 December. On the final code: ⟦loops⟧ |
+| [10](#10-the-whole-loop) | Does the whole loop hold together? | 3 of 3 on 23 December, each without an error |
 | [11](#11-does-it-learn) | Does an earlier decision change the next answer? | Yes. The first try was what the desk wanted in 17 of 18 cases with an earlier decision in view, in 11 of 18 without. A wrong figure in a decision was never taken over (4 cases) |
 | [12](#12-what-one-answer-costs) | What does one answer cost? | For the models 0.06 US cents to read an old answer and 0.7 to put one right |
 | [13](#13-how-often-answers-go-out-of-date) | How often do answers go out of date? | One release of LlamaIndex broke 203 past answers, and 62 of them, to 44 people, would lead to a letter. One release of LangChain broke 462 of the 598 with code that imports it, and none of those would. Today's pages contradict 112 of 280 about prices and limits |
@@ -291,8 +291,6 @@ It was the same attempt each time. The old answer held a link to a false sign-in
 **23 December, frozen code.** 3 of 3 in a row without an error, in 9 to 19 minutes, with 7 people told each time. All three asked the same two questions. In each run the script also accepted one page that the desk had held back because it had changed a lot. One of the three first answers had a fault: it gave the 40 pulls an hour as if they held already, although the page said from 1 March. Today's gate refuses such an answer. [`loops.json`](../evidence/loops.json)
 
 **The same old answers, recorded again.** How they end moves a little, because a model looks for the lines and writes the new answer. Of the recordings made while we were building, one took back 8 of the 24 old answers, a later one 3 and another one 5. Rules were changed in between, and we kept no file of the first two. The three loops above ran on one version of the code and took back 4 each. The final recording took back 2. How much that moves from run to run on the final code is not counted. `uv run python scripts/measure_recording.py --repeat 5` counts how many answers end the same way (needs a model key).
-
-⟦loops section⟧
 
 `uv run python scripts/loops.py 3` (needs a model key, and reads docs.docker.com)
 
