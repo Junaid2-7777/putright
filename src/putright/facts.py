@@ -371,7 +371,7 @@ def _named_wrongly(case: Asked, answer: str, given: list[str]) -> list[str]:
     for x in points(case.old):
         out += [f'the old answer names {name}, and a page says today: "{cut_short(first_that_says(name, line), 300)}" Say that as well, and list that statement'
                 for name, line in dropped(x, older, today, names) if line and (name not in answer or not any(name in y for y in given))]  # fmt: skip
-        out += [f"the old answer gives {said} as the default of {name}, and a page gives {now} today. Say that as well, and list that statement"
+        out += [f"the old answer gives {re.sub(r'(?<=[a-z])$', 's', said)} as the default of {name}, and a page gives {now} today. Say that as well, and list that statement"
                 for name, said, now in other_defaults(x, today) if name not in answer or now not in {y.replace(",", "") for y in re.findall(r"\d[\d,]*(?:\.\d+)?", answer)}]  # fmt: skip
         if (some := only_for_some(x, older, today, names)[0]) and not _stems(some) - _stems(x) <= _stems(answer):
             out.append(f'the old answer said "{cut_short(x)}", and a page says that only "for {some}" today. Say for whom it holds, and list that statement')

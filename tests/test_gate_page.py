@@ -112,7 +112,7 @@ def test_every_function_and_test_on_the_page_exists():
 
 
 def page_of(lines: list[str]) -> SimpleNamespace:
-    return SimpleNamespace(statements=lambda: [Statement("Limits", "", x) for x in lines], names=NAMES, day=TODAY, package="Docker", version="2025.2.22")
+    return SimpleNamespace(statements=lambda: [Statement("Limits", "", x) for x in lines], names=NAMES, day=TODAY, package="Docker", version="2025.2.22", folder=ROOT / "no older version")
 
 
 @cache
@@ -281,7 +281,7 @@ def test_an_answer_is_short_and_names_lines_that_exist():
 # Is every rule on the page?
 
 REASONS = {
-    "fact_gate": "_loose unsaid unproven for_another misjudged denies_alone promises_alone too_early", "facts": "objections unreadable _slips", "steered": "steered", "plan": "account", "language": "",
+    "fact_gate": "_loose unsaid unproven for_another misjudged denies_alone promises_alone too_early", "facts": "objections unreadable _slips _left_standing _named_wrongly", "steered": "steered", "plan": "account", "language": "",
     "proof": "prove hides_errors _trick only_for_the_test setup_does_too_much hidden_lines never_reached _must_fail _tree", "claims": "comment_contradicts thrown_away out_of_range objection", "harm": "shows_a_secret new_harm destroys", "wording": "objections",
 }  # fmt: skip
 SAID_BEFORE = "holds for people who are not signed in. Say so"  # no sentence was found that gets as far as this: "say for whom it holds" always speaks first
@@ -295,7 +295,8 @@ def reasons() -> list[tuple[str, str]]:
         for f in (n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name in names.split()):
             for n in ast.walk(f):
                 adds = isinstance(n, ast.Expr) and isinstance(n.value, ast.Call) and getattr(n.value.func, "attr", "") == "append" and getattr(n.value.func.value, "id", "") in ("out", "wrong", "slips")
-                said = n.value.args[0] if adds else n.exc.args[0] if isinstance(n, ast.Raise) and isinstance(n.exc, ast.Call) else n.value if isinstance(n, ast.Return) else None
+                many = isinstance(n, ast.AugAssign) and isinstance(n.value, ast.ListComp) and getattr(n.target, "id", "") in ("out", "wrong", "slips")
+                said = n.value.args[0] if adds else n.value.elt if many else n.exc.args[0] if isinstance(n, ast.Raise) and isinstance(n.exc, ast.Call) else n.value if isinstance(n, ast.Return) else None
                 texts = [t for t in ast.walk(said) if isinstance(t, (ast.JoinedStr, ast.Constant))] if said else []
                 fixed = lambda t: [x.value if isinstance(x, ast.Constant) else None for x in getattr(t, "values", [t])]  # noqa: E731
                 best = max((fixed(t) for t in texts if any(isinstance(x, str) for x in fixed(t))), key=lambda parts: sum(len(x or "") for x in parts), default=[])

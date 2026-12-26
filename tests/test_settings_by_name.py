@@ -156,6 +156,27 @@ def test_the_new_answer_has_to_name_a_setting_that_nothing_reads(monkeypatch, se
     assert "> KILN_STOP_AFTER. … Replaces the former KILN_RUN_TIMEOUT, which is no longer read." in good["message"], "and the letter shows the line that says so"
 
 
+def gate(settings, old, text, *because, still_true=False):
+    case = facts.Asked("How do I set it up?", settings[1], old=old, old_lines=lines(settings[0], row("KILN_MAX_BAKE")), before=settings[0])
+    return " ".join(facts.objections(case, facts.Stated(answer=text, because=list(because), changed="", still_true=still_true))[0])
+
+
+def test_the_gate_lets_no_replaced_name_stand(settings):
+    asks = "the old answer cannot stand as it was: the old answer names KILN_RUN_TIMEOUT"
+    assert asks in gate(settings, f"{POOL}\n{OVEN}", f"{POOL}\n{OVEN}", 1, still_true=True) and "cannot stand" not in gate(settings, POOL, POOL, 1, still_true=True)
+
+
+def test_the_new_answer_has_to_give_the_default_of_today(settings):
+    asks = "gives 1200 seconds as the default of KILN_MAX_BAKE_TIME, and a page gives 3600 today"
+    assert asks in gate(settings, BAKE, "KILN_IDLE_TIME counts the seconds until a cold kiln sleeps.", 3)
+    assert asks in gate(settings, BAKE, "KILN_MAX_BAKE_TIME is the longest time of one firing.", 2) and asks not in gate(settings, BAKE, "The default of KILN_MAX_BAKE_TIME is 3600 now.", 2)
+
+
+def test_the_new_answer_has_to_say_for_whom_a_rule_holds(settings):
+    asks = 'only "for gas kilns" today. Say for whom it holds'
+    assert asks in gate(settings, FORMULA, "The default of KILN_WORKER_AMOUNT is 1.", 0) and asks not in gate(settings, FORMULA, "For gas kilns, use (2 x CPU cores) + 1.", 0)
+
+
 def test_without_that_name_a_person_gets_the_case(monkeypatch, settings):
     row_of = told_by(monkeypatch, settings, "The default of KILN_MAX_BAKE_TIME is 3600 now.", (row("KILN_MAX_BAKE"),), BAKE, body=f"{BAKE}. {OVEN}.")
     assert row_of["status"] == "needs a person" and "KILN_RUN_TIMEOUT" in row_of["reason"] and "no longer read" in row_of["reason"] and not row_of["message"]
