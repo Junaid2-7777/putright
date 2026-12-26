@@ -171,7 +171,7 @@ def test_the_readme_leads_to_it():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     first, live = (next(line for line in readme.splitlines() if words in line) for words in ("Watch a recorded run", "| **Works live** |"))
     assert all("[Try to fool the first check](https://putright.vercel.app/try)" in line for line in (first, live))
-    assert first.index("/desk)") < first.index("/try)") < first.index("[Video")
+    assert first.index("/desk)") < first.index("/try)") < min(first.index(x) for x in ("[Video", "[Run it]") if x in first)  # the film comes last of all
 
 
 def menu(page):
