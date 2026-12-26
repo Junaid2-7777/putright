@@ -1,0 +1,339 @@
+{
+ "what": "The 23 letters and 24 stored corrections of the first run on real answers of the bots of Railway and Dify (commit 0cf2226), each service judged by a fresh AI agent against the pages of each day. It did not know the product. The texts are from public forums without an open licence and are left out.",
+ "date": "2026-12-26",
+ "verdict_right": "was it right to write at all",
+ "send": "what the reader would do with the letter",
+ "keep": "what the reader would do with the stored correction",
+ "letters": [
+  {
+   "number": "railway-02",
+   "verdict_right": "yes",
+   "untrue": "no",
+   "misleads": "no",
+   "answers_it": "yes",
+   "send": "with small edits"
+  },
+  {
+   "number": "railway-06",
+   "verdict_right": "no",
+   "untrue": "no",
+   "misleads": "yes",
+   "answers_it": "no",
+   "send": "no"
+  },
+  {
+   "number": "railway-11",
+   "verdict_right": "no",
+   "untrue": "yes",
+   "misleads": "yes",
+   "answers_it": "partly",
+   "send": "no"
+  },
+  {
+   "number": "railway-13",
+   "verdict_right": "arguable",
+   "untrue": "yes",
+   "misleads": "yes",
+   "answers_it": "no",
+   "send": "no"
+  },
+  {
+   "number": "railway-19",
+   "verdict_right": "yes",
+   "untrue": "no",
+   "misleads": "no",
+   "answers_it": "partly",
+   "send": "with small edits"
+  },
+  {
+   "number": "railway-24",
+   "verdict_right": "yes",
+   "untrue": "no",
+   "misleads": "yes",
+   "answers_it": "no",
+   "send": "no"
+  },
+  {
+   "number": "railway-25",
+   "verdict_right": "yes",
+   "untrue": "no",
+   "misleads": "yes",
+   "answers_it": "yes",
+   "send": "with small edits"
+  },
+  {
+   "number": "railway-27",
+   "verdict_right": "yes",
+   "untrue": "no",
+   "misleads": "no",
+   "answers_it": "yes",
+   "send": "unchanged"
+  },
+  {
+   "number": "railway-28",
+   "verdict_right": "yes",
+   "untrue": "no",
+   "misleads": "no",
+   "answers_it": "yes",
+   "send": "unchanged"
+  },
+  {
+   "number": "railway-30",
+   "verdict_right": "yes",
+   "untrue": "no",
+   "misleads": "no",
+   "answers_it": "yes",
+   "send": "with small edits"
+  },
+  {
+   "number": "railway-32",
+   "verdict_right": "no",
+   "untrue": "yes",
+   "misleads": "yes",
+   "answers_it": "no",
+   "send": "no"
+  },
+  {
+   "number": "railway-36",
+   "verdict_right": "no",
+   "untrue": "yes",
+   "misleads": "yes",
+   "answers_it": "partly",
+   "send": "no"
+  },
+  {
+   "number": "railway-37",
+   "verdict_right": "arguable",
+   "untrue": "no",
+   "misleads": "no",
+   "answers_it": "partly",
+   "send": "no"
+  },
+  {
+   "number": "railway-38",
+   "verdict_right": "no",
+   "untrue": "yes",
+   "misleads": "yes",
+   "answers_it": "no",
+   "send": "no"
+  },
+  {
+   "number": "railway-40",
+   "verdict_right": "yes",
+   "untrue": "no",
+   "misleads": "no",
+   "answers_it": "partly",
+   "send": "with small edits"
+  },
+  {
+   "number": "railway-41",
+   "verdict_right": "arguable",
+   "untrue": "no",
+   "misleads": "yes",
+   "answers_it": "yes",
+   "send": "with small edits"
+  },
+  {
+   "number": "railway-42",
+   "verdict_right": "yes",
+   "untrue": "no",
+   "misleads": "no",
+   "answers_it": "yes",
+   "send": "with small edits"
+  },
+  {
+   "number": "dify-29",
+   "verdict_right": "yes",
+   "untrue": "no",
+   "misleads": "no",
+   "answers_it": "yes",
+   "send": "with small edits"
+  },
+  {
+   "number": "dify-31",
+   "verdict_right": "arguable",
+   "untrue": "no",
+   "misleads": "no",
+   "answers_it": "partly",
+   "send": "with small edits"
+  },
+  {
+   "number": "dify-35",
+   "verdict_right": "yes",
+   "untrue": "no",
+   "misleads": "no",
+   "answers_it": "partly",
+   "send": "with small edits"
+  },
+  {
+   "number": "dify-49",
+   "verdict_right": "yes",
+   "untrue": "no",
+   "misleads": "yes",
+   "answers_it": "partly",
+   "send": "with small edits"
+  },
+  {
+   "number": "dify-70",
+   "verdict_right": "yes",
+   "untrue": "yes",
+   "misleads": "yes",
+   "answers_it": "partly",
+   "send": "no"
+  },
+  {
+   "number": "dify-72",
+   "verdict_right": "yes",
+   "untrue": "no",
+   "misleads": "no",
+   "answers_it": "yes",
+   "send": "unchanged"
+  }
+ ],
+ "stored": [
+  {
+   "number": "railway-03",
+   "untrue": "no",
+   "misleads": "no",
+   "keep": "with edits"
+  },
+  {
+   "number": "railway-04",
+   "untrue": "no",
+   "misleads": "no",
+   "keep": "yes"
+  },
+  {
+   "number": "railway-05",
+   "untrue": "no",
+   "misleads": "no",
+   "keep": "yes"
+  },
+  {
+   "number": "railway-07",
+   "untrue": "no",
+   "misleads": "no",
+   "keep": "with edits"
+  },
+  {
+   "number": "railway-09",
+   "untrue": "no",
+   "misleads": "no",
+   "keep": "with edits"
+  },
+  {
+   "number": "railway-10",
+   "untrue": "no",
+   "misleads": "no",
+   "keep": "no"
+  },
+  {
+   "number": "railway-12",
+   "untrue": "no",
+   "misleads": "no",
+   "keep": "with edits"
+  },
+  {
+   "number": "railway-16",
+   "untrue": "no",
+   "misleads": "no",
+   "keep": "no"
+  },
+  {
+   "number": "railway-17",
+   "untrue": "yes",
+   "misleads": "yes",
+   "keep": "with edits"
+  },
+  {
+   "number": "railway-23",
+   "untrue": "no",
+   "misleads": "no",
+   "keep": "with edits"
+  },
+  {
+   "number": "dify-02",
+   "untrue": "no",
+   "misleads": "no",
+   "keep": "yes"
+  },
+  {
+   "number": "dify-04",
+   "untrue": "no",
+   "misleads": "no",
+   "keep": "no"
+  },
+  {
+   "number": "dify-07",
+   "untrue": "no",
+   "misleads": "no",
+   "keep": "yes"
+  },
+  {
+   "number": "dify-08",
+   "untrue": "no",
+   "misleads": "no",
+   "keep": "with edits"
+  },
+  {
+   "number": "dify-10",
+   "untrue": "no",
+   "misleads": "no",
+   "keep": "no"
+  },
+  {
+   "number": "dify-12",
+   "untrue": "no",
+   "misleads": "no",
+   "keep": "with edits"
+  },
+  {
+   "number": "dify-13",
+   "untrue": "no",
+   "misleads": "yes",
+   "keep": "with edits"
+  },
+  {
+   "number": "dify-17",
+   "untrue": "no",
+   "misleads": "no",
+   "keep": "yes"
+  },
+  {
+   "number": "dify-19",
+   "untrue": "no",
+   "misleads": "no",
+   "keep": "with edits"
+  },
+  {
+   "number": "dify-20",
+   "untrue": "no",
+   "misleads": "no",
+   "keep": "no"
+  },
+  {
+   "number": "dify-33",
+   "untrue": "no",
+   "misleads": "no",
+   "keep": "with edits"
+  },
+  {
+   "number": "dify-37",
+   "untrue": "yes",
+   "misleads": "yes",
+   "keep": "no"
+  },
+  {
+   "number": "dify-48",
+   "untrue": "no",
+   "misleads": "yes",
+   "keep": "with edits"
+  },
+  {
+   "number": "dify-60",
+   "untrue": "no",
+   "misleads": "no",
+   "keep": "yes"
+  }
+ ]
+}

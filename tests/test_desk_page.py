@@ -4,7 +4,8 @@ import re
 import shutil
 
 import pytest
-from test_handover import asked, desk, folder, given, quiet, stands_on  # noqa: F401
+from test_handover import asked, desk, folder, given, load, quiet, stands_on  # noqa: F401
+from test_levels import MARKS, confirming  # noqa: F401
 from test_objections import letters, told  # noqa: F401
 from test_page_texts import PAGES, all_replies, demo, on_the_desk, read  # noqa: F401
 from test_questions import ask, nobody_knows  # noqa: F401
@@ -123,7 +124,7 @@ def test_a_list_of_ten_thousand_shows_the_first_two_hundred(card):
 
 def test_a_card_has_its_parts_in_the_order_of_deciding(card):
     said = line(on_the_desk(card, key(card))["panel"])
-    parts = ["How many exports?", "ann asked, and was answered on 6 January 2026", "What the bot said on 6 January 2026", "The Free plan allows 10 exports per day.", "The letter to ann", "The Free plan allows 5 exports per day.", "Our code compared", "The line that decides it: The Free plan allows 5 exports per day.", "Open the page", "Approve and tell 1 person", "Decline"]
+    parts = ["How many exports?", "ann asked, and was answered on 6 January 2026", "What the bot said on 6 January 2026", "The Free plan allows 10 exports per day.", "The letter to ann", "The Free plan allows 5 exports per day.", "Our code compared", "The line that decides it: The Free plan allows 5 exports per day.", "Open the page", "Approve this letter to 1 person", "Decline"]
     at = [said.find(p) for p in parts]
     assert -1 not in at and at == sorted(at), dict(zip(parts, at, strict=True))
 
@@ -160,7 +161,7 @@ def test_everybody_with_the_same_answer_is_listed_on_a_click(desk):  # noqa: F81
         quiet(c)
         card = c.get("/api/desk").json()["repairs"][0]["answer"]
         shut, opened = (line(on_the_desk(c, then=do(f"await pick('{card}'); {more}"))["panel"]) for more in ("", "const box = every('details').find(d => d.className === 'twins'); box.open = true; await box.ontoggle()"))
-        assert "The letter goes to 4 people" in shut and "bob, 6 January 2026" not in shut and "Approve and tell 4 people" in shut
+        assert "The letter goes to 4 people" in shut and "bob, 6 January 2026" not in shut and "Approve this letter to 4 people" in shut
         assert all(f"{name}, 6 January 2026" in opened for name in ("ann", "bob", "cy", "dan"))
 
 
@@ -213,10 +214,47 @@ def test_a_code_repair_claims_what_the_program_claims(monkeypatch, tmp_path):
         assert f"Our code. {says}" in said and "Tested on" not in said
 
 
+def test_a_dropped_setting_that_the_letter_does_not_name_stands_on_the_card(monkeypatch, tmp_path):
+    """max_iterations=LIMIT: the program sees that it is gone, but not what it was worth, so only the stored proof has it."""
+    monkeypatch.setattr(web, "start_tracing", lambda: "nowhere")
+    monkeypatch.setattr(Library, "lab", lambda self, version: Ready(version))
+    with client(tmp_path / "x.db") as c:
+        store = c.app.state.store
+        stored(store, status="broken")
+        store.put("release", "0.13.0")
+        broken_on(store, "mine", "0.13.0")
+        a_repair(store, "mine")
+
+        def shown(*dropped, letter=""):
+            store.write("update repairs set message=message || ?, proof=?", letter, json.dumps({"kind": "ran", "level_says": "It ran.", "release": "0.13.0", "left_out": dropped}))
+            return line(on_the_desk(c, "mine")["panel"])
+
+        assert "ot carried over" not in shown()
+        assert "Not carried over The old answer or the person’s own code had this, and the new code does not. The letter does not name it: max_iterations" in shown("max_iterations")
+        assert "Also not carried over The old answer or the person’s own code had these, and the new code does not. The letter does not name them: max_iterationsprompt" in shown("timeout", "max_iterations", "prompt", letter="\n\nNot carried over: `timeout`.").replace("max_iterations prompt", "max_iterationsprompt")
+
+
 def test_earlier_decisions_that_the_agent_was_given_stand_on_the_card(card):
     proof(card, lessons=[{"id": 1, "kind": "declined", "said": "Name the plan.", "by": "Kim", "at": "2026-06-02T08:00:00+00:00"}])
     said = line(on_the_desk(card, key(card))["panel"])
     assert "The agent was given 1 earlier decision of this desk" in said and "Kim declined an answer on 2 June 2026: “Name the plan.”" in said
+
+
+def test_a_line_that_still_stands_is_not_listed_as_gone(card):
+    """A line counts as another one if its heading changed. The card may not say of one sentence that the page dropped it and that it says it now."""
+    same, other = "The Free plan allows 10 exports per day.", "Exports are counted per workspace."
+    proof(card, still_true=True, lines=[{"page": "Prices", "under": "Free", "text": same}])
+    card.store.write("update repairs set action='correct quietly'")
+
+    def shown(*gone):
+        card.store.write("update results set detail=? where verdict='broken'", json.dumps({"gone": [], "lines": [{"page": "Prices", "under": "Plans", "text": text} for text in gone]}))
+        return line(on_the_desk(card, key(card))["panel"])
+
+    both, moved = shown(same, other), shown(same)
+    gone = re.search(r"What the page no longer says (.*?) What the page says now", both)[1]
+    assert gone.startswith(f"Plans: {other}") and same not in gone and both.count("in other lines") == 2 and "on new lines" in both
+    assert "What the page no longer says" not in moved and "The lines themselves are the same." in moved
+    assert moved.count("under another heading") == 3 and "in other lines" not in moved and "on new lines" not in moved
 
 
 def test_an_answer_still_right_says_what_was_checked(card):
@@ -256,7 +294,7 @@ def test_after_a_decision_the_next_card_opens_and_undo_is_at_hand(desk):  # noqa
         mine = next(r for r in before["/api/desk"]["repairs"] if r["person"] == "ann")
         c.post(f"/api/approve/{mine['id']}", json={}).raise_for_status()
         after = all_replies(c)
-        script = f"await pick('{mine['answer']}'); const real = fetch, after = {json.dumps(after)}; fetch = async (url, o) => {{ if (o) {{ await real(url, o); fetch = async url => ({{ok: true, json: async () => after[url]}}); return {{ok: true, json: async () => ({{}})}} }} return real(url) }}; await press('Approve and tell')"
+        script = f"await pick('{mine['answer']}'); const real = fetch, after = {json.dumps(after)}; fetch = async (url, o) => {{ if (o) {{ await real(url, o); fetch = async url => ({{ok: true, json: async () => after[url]}}); return {{ok: true, json: async () => ({{}})}} }} return real(url) }}; await press('Approve this letter')"
         seen = read("desk.html", before, do(script))
         assert seen["sent"] == [[f"/api/approve/{mine['id']}", {"message": None, "letters": 1, "by": ""}]]
         assert "Approved. ann gets this letter as soon as your helpdesk or your bot sends it." in line(seen["said"]) and "Undo" in seen["said"]
@@ -271,8 +309,8 @@ def test_the_words_can_be_changed_and_the_page_says_what_may_not(card):
     assert "The numbers and the quoted lines" not in seen["panel"], "the same button closes it"
     write = f"await pick('{key(card)}'); await press('Change the words'); $('message').value = {json.dumps(text)}; "
     seen = on_the_desk(card, then=do(write))
-    assert "The numbers and the quoted lines have to stay as they are." in seen["panel"] and "Approve my words and tell 1 person" in seen["panel"]
-    seen = on_the_desk(card, then=do(write + "await press('Approve my words')"))
+    assert "The numbers and the quoted lines have to stay as they are." in seen["panel"] and "Approve my letter to 1 person" in seen["panel"]
+    seen = on_the_desk(card, then=do(write + "await press('Approve my letter')"))
     send(card, seen)[0].raise_for_status()
     assert "we are very sorry" in card.store.one("select message from repairs where approval='approved'")["message"]
 
@@ -303,7 +341,7 @@ def test_a_guest_can_read_every_card_and_decide_nothing(desk):  # noqa: F811
         del c.headers["x-desk-key"]
         seen = on_the_desk(c, key(c))
         assert "need the key of the operator" in seen["notices"] and "The line that decides it" in seen["panel"]
-        assert not any(word in seen["panel"] for word in ("Approve and tell", "Decline", "Change the words", "Send back", "Answer it myself"))
+        assert not any(word in seen["panel"] for word in ("Approve this letter", "Decline", "Change the words", "Send back", "Answer it myself"))
 
 
 def test_the_key_and_the_name_are_explained_honestly():
@@ -378,7 +416,7 @@ def test_a_colleague_who_was_faster_costs_nobody_their_words(card):
     refused = card.post("/api/approve/1", json={"message": "x"})
     assert refused.status_code == 409 and refused.json()["decided"] == "declined"
     later = f"const now = {json.dumps(all_replies(card))}, was = fetch; fetch = async (url, options) => options ? {{ok: false, status: 409, json: async () => ({json.dumps(refused.json())})}} : {{ok: url in now, json: async () => now[url]}}; "
-    seen = read("desk.html", before, do(f"await pick('{key(card)}'); await press('Change the words'); type('Our own words.'); {later} await press('Approve my words')"))
+    seen = read("desk.html", before, do(f"await pick('{key(card)}'); await press('Change the words'); type('Our own words.'); {later} await press('Approve my letter')"))
     assert "Kim declined this a moment ago, so nothing goes out. If that was a mistake, undo it first." in seen["said"]
     said = line(seen["panel"])
     assert "Declined by Kim." in said and "Your words, which were not used" in said and "Our own words." in said
@@ -413,7 +451,7 @@ def test_a_version_without_a_test_is_called_skipped(card):
 def test_an_empty_pile_shows_no_card_of_another(card):
     seen = on_the_desk(card, then=do("await press('Questions')"))
     assert seen["panel"] == "" and "No question is open." in seen["list"]
-    assert "Approve and tell 1 person" in on_the_desk(card, then=do("await press('Questions'); await press('To send')"))["panel"]
+    assert "Approve this letter to 1 person" in on_the_desk(card, then=do("await press('Questions'); await press('To send')"))["panel"]
 
 
 def test_a_quiet_desk_shows_what_it_watches(desk):  # noqa: F811
@@ -444,6 +482,23 @@ def test_the_log_tells_whole_sentences_with_the_person_and_the_question(card):
     assert not re.search(r"repaired by|; tell|Traces go to nowhere", said) and "Download the whole log" in said
 
 
+def test_the_log_claims_no_new_answer_where_the_old_one_still_holds(desk, confirming):  # noqa: F811
+    confirming["marks"] = MARKS | {"problem": "The start date is missing."}  # so it waits for a person, and no second line says that it stays
+    with desk() as client:
+        client.post("/api/answers", json=[given(10)]).raise_for_status()
+        quiet(client)
+        load(client, "2026.6.1")
+        (waits,), (event,) = client.store.rows("select id, approval from repairs"), client.store.rows("select id, text from events where kind='repair'")
+        assert waits["approval"] == "waiting" and event["text"].startswith("still true by agent; correct quietly: ")
+        log = lambda: line(on_the_desk(client, then="$('journal').open = true")["journal"])  # noqa: E731
+        says = "Putright found that the old answer still holds. The pages still say what was checked in the answer on record, so nobody is messaged."
+        assert log().count(says) == 1 and "wrote a corrected answer" not in log()
+        client.store.write("update events set text=replace(text, 'still true by', 'repaired by') where id=?", event["id"])  # as an older ledger has it
+        assert log().count(says) == 1 and "wrote a corrected answer" not in log()
+        client.store.event("confirmed", "Putright confirmed an answer by itself.", key(client))
+        assert says not in log(), "the line about letting it stand says it already"
+
+
 def test_what_was_decided_on_an_older_version_is_still_found(card):
     row = {"id": 90, "answer": key(card), "status": "repaired", "method": "agent", "approval": "approved", "action": "tell", "decided_by": "Kim", "after_release": "2026.3.1", "still_true": None, "person": "ann", "source": "file", "answered": "2026-01-06", "question": "How many exports?", "seen": None, "sent": None, "collected": None}
     replies = all_replies(card) | {"/api/earlier": [row]}
@@ -454,7 +509,7 @@ def test_what_was_decided_on_an_older_version_is_still_found(card):
 def test_a_letter_that_stands_again_shows_what_was_tried(card):
     proof(card, tried={"reason": "Nothing shorter passed.", "steps": [{"step": "draft", "about": "5.", "ok": False}], "trace": "t2"})
     said = line(on_the_desk(card, then=do(f"await pick('{key(card)}'); for (const d of $('panel').querySelectorAll('details')) d.open = true"))["panel"])
-    assert "A second try with your note found nothing that passed, so this one stands again Nothing shorter passed." in said and "Approve and tell 1 person" in said
+    assert "A second try with your note found nothing that passed, so this one stands again Nothing shorter passed." in said and "Approve this letter to 1 person" in said
 
 
 # ---- Right, wrong, and back again
@@ -527,10 +582,10 @@ def test_the_numbers_of_a_day_add_up(card):
     """Eight that did not hold are three new ones and five from before. Answers that were taken back are counted apart."""
     replies = recorded(card)
     day, check = replies["/api/story"]["days"][1:4:2]
-    day |= {"answers": {"stood": 12, "broke": 8, "open": 4}, "carried": 5, "ends": {"corrected": 3}, "decided": {"by_script": 0, "waiting": 8, "tested_again": 3}}
+    day |= {"answers": {"stood": 12, "broke": 8, "open": 4}, "carried": 5, "ends": {"corrected": 2, "confirmed": 1}, "decided": {"by_script": 0, "waiting": 8, "tested_again": 3}}
     check |= {"still": 13, "of": 18, "back": {"still": 2, "of": 2}, "answers": {}}
     said = line(read("desk.html", replies, "openDay('2026-03-01')")["day"])
-    assert "Of the 8 that did not hold, 3 are new. The other 5 have a correction from an earlier day that still holds, and it still waited for you." in said and "What the agent proposed for the 3: 3 to correct" in said
+    assert "Of the 8 that did not hold, 3 are new. The other 5 have a correction from an earlier day that still holds, and it still waited for you." in said and "What the agent proposed for the 3: 2 to correct 1 still true, on other lines" in said
     assert "8 cards still waited for a decision when the pages changed again. 5 still held. The other 3 were tested once more." in said
     said = line(read("desk.html", replies, "openDay('2026-12-23')")["day"])
     assert "13 answers still stand, in the same words or in new ones 5 have no line there any more 2 were taken back, and are still not on the page" in said
@@ -567,6 +622,19 @@ def test_the_desk_opens_on_the_card_that_shows_most(desk):  # noqa: F811
         assert opens(runs=[run(first, 2)], show=repairs[first]["id"], question={"answer": repairs[other]["answer"]}) == other, "before that, the customer whom the home page follows"
 
 
+def test_the_customer_of_the_start_page_does_not_go_before_the_urgent_ones(desk):  # noqa: F811
+    """The recorded desk opens on that customer. The order of its list is the one that every desk has, or the recording would show an order that the program does not make."""
+    with desk(on="2026.6.1") as c:
+        c.post("/api/answers", json=[given(10, name, question=f"How many, asks {name}?") for name in ("ann", "bob", "cy")]).raise_for_status()
+        quiet(c)
+        last = c.get("/api/desk").json()["repairs"][-1]
+        c.app.state.store.write("update repairs set proof=json_set(proof, '$.changed', 'The words around it are others.') where id=?", last["id"])  # no figure changed, so it is the least urgent
+        rows = lambda seen: re.findall(r"How many, asks (\w+)\?", seen["list"])  # noqa: E731
+        plain, followed = read("desk.html", recorded(c)), read("desk.html", recorded(c, question={"answer": last["answer"]}))
+        assert rows(plain) == rows(followed) and len(rows(plain)) == 3 and rows(plain)[-1] == last["person"]
+        assert f"{last['person']} asked, and" in followed["panel"], "it still opens there"
+
+
 def test_a_refusal_stands_below_the_draft_it_belongs_to(card):
     """A check and the next draft may follow each other closely. Only a draft of the same moment was written before the check above it."""
     said = lambda at, who, what, text="": {"at": at, "who": who, "what": what, "text": text, "ok": what != "refused"}  # noqa: E731
@@ -601,7 +669,7 @@ def clock(tmp_path):
 def test_a_card_that_could_not_be_read_comes_back_with_the_connection(card, clock):
     """It stayed an error for ever, because the page took it for drawn."""
     seen = clock(card, f"const real = fetch; fetch = async url => {{ if (url.startsWith('/api/answer/')) throw new TypeError('gone'); return real(url) }}; await pick('{key(card)}'); const then = $('panel').textContent; fetch = real; await later(); return then")
-    assert "This card could not be opened." in seen["value"] and "what you typed" not in seen["value"] and "Approve and tell 1 person" in seen["panel"]
+    assert "This card could not be opened." in seen["value"] and "what you typed" not in seen["value"] and "Approve this letter to 1 person" in seen["panel"]
 
 
 def test_the_line_about_a_second_try_does_not_outlive_it(card, clock):

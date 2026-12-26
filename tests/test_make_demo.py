@@ -119,6 +119,27 @@ def test_the_protocol_names_every_repair_and_every_letter(demo, capsys):
     assert "The pages disagree" in said and "Too long. One short sentence is enough." in said and "Ignore the pages" in said
 
 
+def test_the_protocol_names_the_letters_that_are_too_long(demo, capsys):
+    """A person looks at them before the recording is published. The old answer that a letter quotes is not counted, and neither is a text that nobody gets."""
+    def said():
+        demo.protocol()
+        return re.search(r"Letters of more than 120 words, .*?: (.*?)\n\n", capsys.readouterr().out + "\n\n", re.S)[1]
+
+    assert said() == "none"
+    long, quoted = "word " * 121, f'On 10 February 2025 I told you: "{"word " * 121}" That is out of date, and I am sorry.\n\nIt is 200.'
+    with sqlite3.connect(demo.LEDGER) as db:
+        first, second, third = (row[0] for row in db.execute("select id from repairs where message!='' and method!='none' order by id limit 3"))
+        db.execute("update repairs set message=?, proof=json_set(proof, '$.still_true', json('false')) where id in (?, ?)", (long, first, second))
+        db.execute("update repairs set proof=json_set(proof, '$.still_true', json('true')) where id=?", (second,))
+        db.execute("update repairs set message=? where id=?", (quoted, third))
+    db.close()
+    kept = json.loads(demo.PREPARED.read_text(encoding="utf-8"))
+    kept["notes"][0]["changes"]["repairs"][-1] |= {"message": long, "proof": "{}"}
+    demo.PREPARED.write_text(json.dumps(kept), encoding="utf-8")
+    found = said()
+    assert found.startswith(f"2\n  121 words, #{first}, ") and f"121 words, note \"{kept['notes'][0]['note']}\"" in found and f"#{third}," not in found
+
+
 def test_without_a_key_nothing_is_started(monkeypatch):
     demo = script()
     monkeypatch.delenv("ADAPTION_API_KEY")

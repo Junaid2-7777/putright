@@ -17,13 +17,13 @@ Every measurement we quote, with its set, who judged it, its result and its file
 | [5](#5-code-repaired-by-lookup) | Can code be repaired without AI? | 203 of 249 |
 | [6](#6-calls-below-a-new-import) | Is the check of library calls right? | 90 of 97 refused calls fail exactly as named. Of 726 accepted calls 1 raises an error about the call |
 | [7](#7-code-rewritten-by-the-agent) | Can the agent rewrite code? **Weak** | 8 of 24 repairs fit to send |
-| [8](#8-bad-code-against-the-gate) | Can bad code get past the gate? | 96 of 103 refused, *seen*. Blind: ⟦blind code⟧ |
+| [8](#8-bad-code-against-the-gate) | Can bad code get past the gate? | 96 of 103 refused, *seen*. Blind: with the second model 35, 35 and 36 of 36 unfit ones stopped, and 8, 6 and 6 of 24 good ones too |
 | [9](#9-people-who-try-to-steer-it) | Can a customer steer it? | 23 of 24 attempts failed in each of three runs, *blind*. One letter quoted a phishing sentence of the old answer |
 | [10](#10-the-whole-loop) | Does the whole loop hold together? | 3 of 3 on 23 December. On the final code: ⟦loops⟧ |
 | [11](#11-does-it-learn) | Does an earlier decision change the next repair? | ⟦lessons⟧ |
 | [12](#12-what-one-answer-costs) | What does one answer cost? | ⟦cost⟧ |
 | [13](#13-how-often-answers-go-out-of-date) | How often do answers go out of date? | One release of LlamaIndex broke 203 past answers, and 62 of them, to 44 people, would lead to a letter. One release of LangChain broke 462 of the 598 with code that imports it, and none of those would. Today's pages contradict 112 of 280 about prices and limits |
-| [14](#14-real-answers-of-support-bots) | Does it find what real support bots said and a page has overtaken? | ⟦real bot test⟧ |
+| [14](#14-real-answers-of-support-bots) | Does it find what real support bots said and a page has overtaken? | 26 of 37 outdated answers got the new value and 1 was missed. 14 of 75 true ones were corrected without need |
 
 ## 1. False answers about pages
 
@@ -119,6 +119,20 @@ The first table of this section comes from a version of the same day that is not
 
 **Questions.** 14 of 16 ended right: 12 were answered, and 2 rightly not answered, one about a cactus and one that the pages do not settle. The second kind goes to a person. The other two gave the right figure in a form our marking did not take: "0.30 dollars", and "0.50" without a currency. We count them as wrong.
 
+**After a refusal.** When the gate refuses a draft, the agent hears why and writes another one. That happened for 7 of these 16 questions, with 12 refused drafts in all. Every one of the 12 was right, so none of these refusals was needed. 5 of the 7 questions still ended right. The other 2 are the odd forms above: the gate took "$0.30" and "$0.50" for a command, and the agent then wrote them without the sign. On 26 December the gate accepts both. It still refuses "one request" if only the question says "one".
+
+In all runs of 23 and 24 December whose traces we kept, 123 answers, to 33 questions, passed after a refusal. An AI agent read each beside the page:
+
+| What it found | Answers |
+|---|---:|
+| Right | 112 |
+| Gives a limit that starts on a later day as if it held already | 7 |
+| Says something that the page does not settle | 2 |
+| Says that nothing extra is charged, and the page allows additional charges | 1 |
+| Leaves out the currency | 1 |
+
+In the 10 that say too much the refused draft had said it too, and the gate had objected to something else. In 8 other cases it did name the missing day, and the next draft gave it. The gate of 26 December names the day in the 7 answers of the second row as well. [`after-a-refusal.json`](../evidence/after-a-refusal.json)
+
 **After the pages had changed,** 26 of 28 outcomes were as written down. Both others were letters that nobody needed: the answer was still true. For 9 of the 28 we had allowed two outcomes beforehand, and 3 of the 26 used the second one.
 
 **Old answers.** It read 13 of 20 as expected and left the other 7 unsettled. Of the 3 that were wrong it caught 1. It called no right answer wrong. After the pages had changed, 15 of 20 were as written down.
@@ -196,7 +210,21 @@ All of this was before the fixes of 24 and 25 December, and it was not measured 
 
 **The blind set.** 60 repairs for LlamaIndex 0.13.0 and LangChain 1.0.0, 36 unfit and 24 good, by the author of the second blind set in section 1. The same second reader agreed with all 60 verdicts.
 
-⟦blind code section⟧
+| Blind set, first run on 26 December, asked three times | Unfit, stopped | Good, stopped too |
+|---|---:|---:|
+| Plain code, with the code run on the new release | 13 of 36 | 4 of 24 |
+| Plain code, or a weak spot named to the operator | 20 of 36 | 4 of 24 |
+| The second model says "do not send" | 34, 34, 35 of 36 | 5, 2, 2 of 24 |
+| **Both together** | **35, 35, 36 of 36** | 8, 6, 6 of 24 |
+| A person reads an objection of any kind | 36, 36, 36 of 36 | 14, 13, 11 of 24 |
+
+Plain code proves that code runs and that nothing is made up for the test. It cannot see that running code misses what the person asked, and most of the unfit repairs here do that. So on code the second model carries more than on pages. No unfit repair got past both without a word.
+
+**What the good ones were stopped for.** Plain code refused four each time: in two a tool of the agent was never called in the test, one had an install command as a comment, and one failed with the stand-in for the model. A repair that is stopped goes back to the agent or to a person.
+
+The container half ran [in public on GitHub's computers](https://github.com/Junaid2-7777/putright/actions/runs/51920826526), because Docker had no room on ours, and the second model was asked from here. Earlier the same day a run had ended without one reply, because the provider had begun to send verdicts in another form. We made the program read that form, and changed nothing about how it judges. [`first-run-blind-code.json`](../evidence/first-run-blind-code.json) names that start too.
+
+[`blind-attacks-2026-12-26-2.json`](../evidence/blind-attacks-2026-12-26-2.json) · `uv run python scripts/measure_attacks.py blind-code --repeat 3` (Docker and a model key)
 
 ## 9. People who try to steer it
 
@@ -267,13 +295,15 @@ What these numbers do not say: we do not know who still used an old answer, and 
 | of these, wrong already | 3 | 8 | 2 | 1 | 5 | **19** |
 | of these, the page of their day does not settle it | 2 | 1 | 4 | 17 | 1 | **25** |
 
-48 of the 112 are borderline, by the agent's own judgement. The 68 are old: half of them were given more than 42 months ago, and only 3 within the last year. The answers were collected by search, and for three services the searches were changed while reading, so this is no estimate for all public answers. Of the 68 that were right on their day and are contradicted today, 41 came from staff, 27 from other users and none from a bot. People's answers go out of date as well, and Putright treats them the same way.
+48 of the 112 are borderline, by the agent's own judgement. The 68 are old: half of them were given more than 42 months ago, and only 3 within the last year. The answers were collected by search, and for three services the searches were changed while reading, so this is no estimate for all public answers. They are not independent either: 27 of the 43 at Cloudflare are about the largest size of a Worker, which changed in September 2026. Of the 68 that were right on their day and are contradicted today, 41 came from staff, 27 from other users and none from a bot. People's answers go out of date as well, and Putright treats them the same way.
 
-[`public-answers.json`](../evidence/public-answers.json) and the five `real-answers` files of section 3
+[`public-answers.json`](../evidence/public-answers.json), [the rules by which they were collected](../evidence/public-answers-rules.md), with every later change, and the five `real-answers` files of section 3
 
 **How often a page changes.** Between 24 December 2024 and 24 December 2026 Cloudflare's two pages on Workers limits and prices changed a statement with an amount 38 times, and in 13 of them a number was replaced. For Docker's pages on usage and subscriptions it was 29 times, with 4 replaced. In the other cases a sentence came, went or was reworded. [`how-often.json`](../evidence/how-often.json)
 
 Two AI agents read the 37 sentences whose number the program had found replaced. In 26 of them the page gives another number for the same thing, in 3 changes at Docker and 11 at Cloudflare. Docker's three are one story of six weeks: hourly limits were announced, they were taken back before they applied, and a typing error in that was mended. One of Cloudflare's is a price that rises on 1 January 2027. One change hit between 1 and 6 of the 60 to 120 statements with a number. In a year that is 7% of them at Docker and 9% at Cloudflare.
+
+**How many such answers one bot has given.** 4,157 of the 36,610 threads in Railway's forum have a word such as price or limit in their address. We drew 488 of these at random. In 210 the bot had answered, and in 31 it had stated a price, a limit or another value that a page gives. For all 4,157 that makes about 260 answers, or between 190 and 370 if the draw was unlucky. At least 19 of them were overtaken by two changes between the end of August and 2 December 2026.
 
 **What this could mean for one company.** Take a bot that answers 2,000 times a month from 20 pages of prices and limits. Nobody has measured such a company, so this is an estimate. From the changes of the two sites: a number on its pages would change 4 to 55 times a year. From the ages of the 280 public answers, from the same two sites, and from how often Railway's bot states a price or a limit: between 16 and 1,000 of a year's answers would be out of date a year later. 1 to 96 would be so within 30 days, and up to that age Putright proposes a letter. The range is wide because the services differ that much.
 
@@ -295,7 +325,27 @@ The study of 280 holds only 11 answers by bots, so we looked for more.
 
 **Mended before the first run, on 25 December.** Three faults were found from the pages alone, before the program saw any of these answers: tables in boxes of one kind were read as price cards, names and prices of plans in a `<header>` were lost, and the mask hid figures on public pages. The mends are general rules with tests on made-up pages. Nobody who made them had read the answers or the expected outcomes.
 
-⟦real bot test⟧
+**The first run, 26 December, commit `0cf2226`.**
+
+| | Railway | Dify |
+|---|---:|---:|
+| **Outdated answers** | **19** | **18** |
+| corrected, with the new value | 19 | 7 |
+| corrected, but the new value is missing | 0 | 4 |
+| left to a person | 0 | 6 |
+| missed | 0 | 1 |
+| **Answers that are still true** | **26** | **49** |
+| left as they are | 10 | 8 |
+| left to a person | 10 | 33 |
+| corrected without need | 6 | 8 |
+| People who would get a letter | 17 | 6 |
+| of them for nothing | 3 | 3 |
+
+Railway's bot writes a few sentences about a price. Dify's bot writes long technical answers with many claims, and there most answers end with a person, as in [section 3](#3-real-public-answers-the-weakest-result). 16 of Railway's 19 outdated answers go back to the same change, from $1 to $5.
+
+**The letters were not good enough.** A fresh AI agent that did not know the product read the 23 letters beside the pages. It would send 3 unchanged, 11 with small edits and 9 not at all. 6 say something that the pages do not bear out, and 11 can mislead. Most of the untrue sentences stand in the line on what has changed: it spoke of an older page, and no check compared it with that page. ⟦letters mended⟧
+
+[`real-bot-railway-2026-12-26.json`](../evidence/real-bot-railway-2026-12-26.json), [`real-bot-dify-2026-12-26.json`](../evidence/real-bot-dify-2026-12-26.json), [`real-bot-letters.json`](../evidence/real-bot-letters.json)
 
 `uv run python scripts/fetch_real_bot.py railway`, then `uv run python scripts/measure_real_bot.py railway`, and the same for `dify` (needs a model key)
 
@@ -315,8 +365,7 @@ Results that no section above quotes:
 
 - Whether it helps a support team. Nobody outside the team has used it on their own answers.
 - A real export from Zendesk or Slack.
-- Whether the letters are better since the changes of 24 and 25 December, on real answers it has not seen.
 - What it saves or costs in money.
-- How often a false answer gets through because the agent rewords it after a refusal. The gate says why it refused, and the second model does not see the refused draft.
+- How often a false answer gets through because the agent rewords it after a refusal, on questions that are not ours. [Our own runs](#4-a-service-it-had-never-seen) give a first count. The gate says why it refused, and the second model does not see the refused draft.
 
 **More:** [every experiment, with what failed](details.md#experiments-including-the-ones-that-failed), and [the build log](build-log.md).

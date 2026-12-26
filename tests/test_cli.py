@@ -1,4 +1,5 @@
 """The commands of the README, one after the other, on a computer that lacks something. No model, no network, no Docker."""
+import json
 import os
 import re
 import socket
@@ -73,8 +74,15 @@ def test_the_demo_serves_the_files_it_has_written(putright, monkeypatch, tmp_pat
     monkeypatch.setattr(plain, "ready", lambda: tmp_path)
     monkeypatch.setattr(cli, "run", lambda app, host, port, say, show: seen.append((TestClient(app).get("/").text, say, show)))
     (tmp_path / "index.html").write_text("the recorded run", encoding="utf-8")
+    (tmp_path / "data").mkdir()
+    story = {"answers": [{}] * 24, "days": [{"day": day} for day in ("2025-01-21", "2025-02-22", "2025-04-02")] + [{"day": "2026-12-23", "check": True}]}
+    (tmp_path / "data" / "story.json").write_text(json.dumps(story), encoding="utf-8")
     port = a_port()
     putright("demo", "--port", port)
+    assert "24 made-up answers met Docker's own pages of 21 January, 22 February and 2 April 2025. No model is asked now" in seen[0][1], "the days are those of the recording that is served"
+    (tmp_path / "data" / "story.json").write_text(json.dumps(story | {"days": [{"day": "2025-01-21"}, {"day": "2026-12-23"}]}), encoding="utf-8")
+    putright("demo", "--port", port)
+    assert "pages of 21 January 2025 and 23 December 2026. No model" in seen[1][1]
     assert seen[0][0] == "the recorded run" and seen[0][2] == f"http://127.0.0.1:{port}/" and "stays in your browser" in seen[0][1]
 
 

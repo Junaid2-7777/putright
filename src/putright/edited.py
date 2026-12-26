@@ -21,6 +21,7 @@ GREETING = re.compile(r"^(?:Hi|Hello|Hey|Dear|Good (?:morning|afternoon|evening)
 CLAIM = re.compile(r"\b(I|[Ww]e|A program) compared every\b")
 DENIES = r"\b(?:not|no|never|none|neither|nor|without|nothing|nobody|cannot|unless|except|lacks?|loses?|lost)\b|n['’]t\b"
 TURNS = rf"\b(?:anything but|far from|almost|nearly|hardly|barely|scarcely|rarely|seldom|den(?:y|ies|ied)|refused?|stop(?:s|ped)?|false|untrue)\b|{DENIES}"  # a text that a person writes anew is held against DENIES alone, because a page says "refused" of a single request
+WEAKENS = r"\b(?:miss(?:es|ed|ing)? out|so[- ]called|(?:only|just) (?:some|certain))\b"  # counted apart, or one of these could stand in for a "no" that was taken out
 COSTS = r"\b(?:pay(?:s|ing)?|buy(?:s|ing)?|costs?|charge[sd]?|billed|fees?)\b"
 MONEY = r"[$€£₹]|\b(?:USD|EUR|GBP|INR|Rs)\b"
 FIGURE = rf"(?=\s+(?:[$€£₹]\s?)?(?:\d|(?:{IN_WORDS})\b))"
@@ -30,7 +31,9 @@ SIDES = {
     "at most": rf"\b(?:up to|at most|no more than|not more than|a maximum of){FIGURE}", "at least": rf"\b(?:at least|no less than|no fewer than|a minimum of){FIGURE}",
     "more than": rf"\b(?:more than|over|above|beyond){FIGURE}", "fewer than": rf"\b(?:fewer than|less than|under|below){FIGURE}",
 }  # fmt: skip
-TENSES = {"now": r"\b(?:is|are|has|have)\b", "then": r"\b(?:was|were|had|used to)\b", "later": r"\b(?:will|shall|going to)\b"}
+USED_TO = r"\bused\s+to\b"
+IS_USED_TO = r"\b((?:is|are|be|been|being|was|were|gets?|got)(?: (?:only|also|now|not|never|still|always|often|then|being|\w+ly))?)\s+used\s+to\b"  # "a token is used to sign in" says nothing of an earlier time
+TENSES = {"now": r"\b(?:is|are|has|have)\b", "then": rf"\b(?:was|were|had)\b|{USED_TO}", "later": r"\b(?:will|shall|going to)\b"}
 ALL_THREE = re.compile(r", a second AI model read it( for missing conditions)?, and a person approved this message\.")  # how a correction ended in older letters
 BY_HAND = "A person changed the wording of this message."
 
@@ -113,15 +116,21 @@ def turned(before: str, now: str, names: Names) -> str:
     for a, b, did in ((had, has, "took out"), (has, had, "added")):
         if other := next((words for side, words in a.items() if side not in b), ""):
             return f"You {did} “{other}”. You may change the words, but not whom or how much they are about."
-    a, b = re.findall(TURNS, rest, re.I), re.findall(TURNS, left, re.I)
-    if len(a) != len(b):
+    for kind in (TURNS, WEAKENS):
+        a, b = re.findall(kind, rest, re.I), re.findall(kind, left, re.I)
+        if len(a) == len(b):
+            continue
         some, others = ([w.lower() for w in words] for words in sorted((a, b), key=len, reverse=True))
         return f"You {'took out' if len(a) > len(b) else 'added'} “{next(w for w in some if some.count(w) > others.count(w))}”, and that can turn a sentence around. You may change the words, but not what they deny."
     if (price := re.search(COSTS, left, re.I)) and not re.search(rf"{COSTS}|{MONEY}", rest, re.I):
         return f"You added “{price[0]}”. You may change the words, but not what something costs."
-    times = [{t: re.findall(words, "\n\n".join(p for p in text.split("\n\n") if not TOLD.search(p)), re.I) for t, words in TENSES.items()} for text in (rest, left)]  # the first paragraph only says that we are sorry
+    bodies = [re.sub(IS_USED_TO, r"\1", "\n\n".join(p for p in text.split("\n\n") if not TOLD.search(p)), flags=re.I) for text in (rest, left)]  # the first paragraph only says that we are sorry
+    times = [{t: re.findall(words, body, re.I) for t, words in TENSES.items()} for body in bodies]
     if len(times[1]["now"]) < len(times[0]["now"]) and (other := next((times[1][t][-1] for t in ("then", "later") if len(times[1][t]) > len(times[0][t])), "")):
         return f"You wrote “{other}” where it said “{times[0]['now'][-1]}”. You may change the words, but not from when to when they hold."
+    (used, past), (uses, still) = ([len(re.findall(words, body, re.I)) for words in (USED_TO, r"\b(?:was|were|had|said)\b")] for body in bodies)
+    if uses - used > max(0, past - still):  # "the page said 40" may become "the page used to say 40"
+        return "You added “used to”. You may change the words, but not from when to when they hold."
     more = lambda a, b: list(dict(sorted((key, words) for key, words in a if [k for k, _ in a].count(key) > [k for k, _ in b].count(key))).values())  # noqa: E731
     plans = [[(p, p) for p in re.findall(rf"\b(?:{'|'.join(map(re.escape, names.plans))})\b", text)] if names.plans else [] for text in (rest, left)]
     known = dict(_counted(rest, names))

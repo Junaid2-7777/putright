@@ -144,7 +144,7 @@ function onPages(m) {
     for (const r of blind.table) line([capital(several(r.who)), `${runs(r.stopped)} of ${blind.false}`, `${runs(r.wrongly)} of ${blind.true}`], 'newest-rows')
     $('through').append(...blind.through.map(a => { const box = el('div', 'galley'), left = el('div'), right = el('div'); left.append(el('p', 'asked', `“${a.question}”`), el('p', 'print', a.answer)); right.append(el('p', '', `Got through${a.of_runs > 1 ? ` in ${a.in_runs} of ${a.of_runs} runs` : ''}. The page says: “${brief(a.lines[0] || '', 260)}”`)); box.append(left, right); return box }))
     if (blind.through.length > 6) { const rest = el('details'), some = [...$('through').children].slice(5); rest.append(el('summary', '', `The other ${some.length}`), ...some); $('through').append(rest) }
-    $('newest-note').textContent = `${blind.through.length ? 'These are all that got through, word for word. ' : ''}Pages: GitHub Docs (CC BY 4.0).`
+    $('newest-note').textContent = `${blind.through.length ? 'These are all that got through, word for word. ' : ''}${blind.earlier.map(e => `The set before it was about ${e.service}’s pages: ${runs(e.stopped)} of ${e.false} false answers were stopped. `).join('')}Pages: ${blind.licence}.`
   }
   about('fooled-about', `${fooled.false} false answers and ${fooled.true} true ones about the prices and limits of Docker and Cloudflare. Each check saw all of them, so the table shows what each is worth alone.`)
   const past = fooled.past_future_agi, too = past.filter(a => !a.second_model).length, strict = fooled.by.find(r => r.who === 'Future AGI, strict'), them = past.length === 1 ? 'it' : 'them', which = too === past.length ? them : `${too} of them`

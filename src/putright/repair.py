@@ -29,7 +29,7 @@ from .lab import Lab, LabError
 from .message import around
 from .proof import Proof, Rejected, prove
 from .rehearse import Rehearsal
-from .review import Need, Review, review, set_exam
+from .review import Need, Reply, Review, review, set_exam
 from .rewrite import tidy
 from .runs import Branch, as_history, where_it_stopped
 from .settings import model
@@ -83,12 +83,12 @@ If the lab cannot reach their model or service, take it as a plain name such as 
 person creates it, with the import, for example {"name": "llm", "how": "from llama_index.llms.groq import Groq\\nllm = Groq(model=\\"llama3\\")"}."""
 
 
-class Supply(BaseModel):
+class Supply(Reply):
     name: str = Field(description="A name `code` uses and does not create")
     how: str = Field(description="One to three lines of code that create it in the person's project, or a few words if it is their own data")
 
 
-class Repaired(BaseModel):
+class Repaired(Reply):
     code: str = Field(description="The corrected code to send, without setup or asserts")
     setup: str = Field(default="", description="Stand-ins for the person's own data, run before the code")
     check: str = Field(description="Asserts about the content the person needs, for example that the right document was found")
@@ -119,7 +119,7 @@ If <proven_repairs> is present, those are answers that already ran on this relea
 HOW_IT_RUNS"""
 
 
-class Answered(BaseModel):
+class Answered(Reply):
     code: str = Field(description="The code to send, without setup or asserts")
     setup: str = Field(default="", description="Stand-ins for the person's own data, run before the code")
     check: str = Field(description="Asserts about the content the person needs")
@@ -133,7 +133,7 @@ class CannotAnswer(BaseModel):
     reason: str = Field(description="One or two short sentences: what you tried and what failed")
 
 
-class CannotRepair(BaseModel):
+class CannotRepair(Reply):
     reason: str = Field(description="At most two short sentences a support person can act on")
     instead: str = Field(default="", description="What a support person could tell them: a command, a setting, another way. Only what you have looked up")
     looked_at: list[str] = Field(default_factory=list)

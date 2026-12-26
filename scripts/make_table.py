@@ -49,6 +49,8 @@ def load(name: str) -> dict | list | None:
     """An evidence file. With a * in its name: the first one that counts, by day and number. None if there is none."""
     if "*" not in name:
         return json.loads((EVIDENCE / f"{name}.json").read_text(encoding="utf-8"))
+    if name.startswith("blind-attacks"):  # each set counts from its own first run, and they may stand in several files
+        return {"sets": sets} if (sets := measured.blind_sets(EVIDENCE.parent)) else None
     return measured.first_result(name.partition("*")[0].removesuffix("-"), EVIDENCE.parent)
 
 
@@ -116,6 +118,23 @@ def attacked(name: str, last: int, kind: str) -> Callable:
     return value
 
 
+def attacked_code(checks: str, kind: str) -> Callable:
+    """The same for repairs of code, where the rows of the table are named and not in the order of the checks."""
+    def value(d: dict) -> list[str] | None:
+        found = d["sets"].get("blind-code")
+        return found and runs(next(row for row in found["table"] if row["checks"] == checks)[f"{kind}_stopped"], found[kind])
+
+    return value
+
+
+def real_bots(what: str) -> list:
+    return [load(f"real-bot-{service}-2026-12-26")["counts"]["all"][what] for service in ("railway", "dify")]
+
+
+def over_the_real_bot() -> dict:
+    return measured._over_the_real_bot(load("real-bot-answers")["found_outside_the_count"]["railway_free_credit"]["threads_with_the_old_value"])
+
+
 def silent(name: str) -> Callable:
     """Answers without a reply, false and true ones together, in each run of all checks."""
     def value(d: dict) -> list[str] | None:
@@ -181,8 +200,6 @@ ROWS = [
     Row("langchain_had_failed_before", "langchain-1.0.0", "already_bad, of all", lambda d: of(len(d["already_bad"]), len(d["broke"]) + d["still_fine"] + len(d["already_bad"])), ("# had failed before",)),
     Row("langchain_threads_the_bot_went_back_to", "langchain-went-back", "releases[0].bot_corrected, of releases[0].threads", lambda d: of(d["releases"][0]["bot_corrected"], d["releases"][0]["threads"])),
     Row("llama_index_threads_the_bot_went_back_to", "went-back", "total.bot_corrected_threads, of the threads of all releases", lambda d: of(d["total"]["bot_corrected_threads"], sum(r["threads"] for r in d["releases"]))),
-    Row("threads_the_bots_went_back_to", "went-back, langchain-went-back", "total.bot_corrected_threads, of the threads of all releases, both libraries",
-        lambda _: of(sum(load(f)["total"]["bot_corrected_threads"] for f in ("went-back", "langchain-went-back")), sum(r["threads"] for f in ("went-back", "langchain-went-back") for r in load(f)["releases"]))),
     Row("llama_index_broke", "went-back", "total.broken_answers, of the lines of data/before-0.10.jsonl, year-2024.jsonl and answers.jsonl", lambda d: of(d["total"]["broken_answers"], past_answers()), (r"Broken by a later release \| #,",)),
     Row("llama_index_people", "went-back", "total.people", lambda d: str(d["total"]["people"]), (r"Broken by a later release \| \d+, given to # people",)),
     Row("answers_with_code_that_broke", "langchain-1.0.0, went-back", "the sum of langchain_broke and llama_index_broke", both_libraries, ("later releases broke # answers with code",)),
@@ -249,7 +266,8 @@ ROWS = [
     Row("matching_repairs_refused", "second-model-check", "matches_refused", lambda d: d["matches_refused"]),
     Row("rewritten_answers_fit_to_send", "repairs-ragas-0.2.0", "totals.agent.repaired.FIT, of all repaired", lambda d: of((x := d["totals"]["agent"]["repaired"])["FIT"], sum(x.values())), ("# repairs were fit to send",)),
     Row("ragas_messages_with_an_untrue_sentence", "repairs-ragas-0.2.0", "totals.repaired_messages_with_an_untrue_sentence, of totals.agent.repaired", lambda d: of(d["totals"]["repaired_messages_with_an_untrue_sentence"], sum(d["totals"]["agent"]["repaired"].values()))),
-    Row("runs_in_which_the_second_model_gave_no_opinion", "traces-no-opinion", "traces", lambda d: of(len(d["traces"]), len(d["traces"]))),
+    Row("code_repairs_without_an_opinion_before_the_change", "traces-no-opinion", "traces, of traces and the_repair_before", lambda d: of(len(d["traces"]), len(d["traces"]) + 1)),
+    Row("opinions_on_code_repairs_after_the_change", "traces-no-opinion", "after_the_change.every_time.with_an_opinion, of steps", lambda d: of((x := d["after_the_change"]["every_time"])["with_an_opinion"], x["steps"])),
     Row("messages_that_did_not_name_their_limits", "future-agi-scores", "repairs in the recording before the fix.scores[].message_names_its_limits.score below 1",
         without_limits),
     # Who would be told
@@ -258,13 +276,25 @@ ROWS = [
     Row("broken_answers_of_both_libraries", "went-back, langchain-went-back", "total.broken_answers of both", lambda _: str(load("went-back")["total"]["broken_answers"] + load("langchain-went-back")["total"]["broken_answers"]), ("Of # broken answers about",)),
     *(Row(f"would_be_told_{n.lower().replace(' ', '_')}", REPLAYS[n][0], f"broke, through the contact rules on {REPLAYS[n][1]}", lambda _, n=n: f"{told(n)[0]}", (rf"{re.escape(n)} \| \d+ \| # answers",)) for n in REPLAYS),
     *(Row(f"people_told_{n.lower().replace(' ', '_')}", REPLAYS[n][0], "the same, each person once", lambda _, n=n: f"{told(n)[1]}", (rf"{re.escape(n)} \| \d+ \| \d+ answers, # people",)) for n in REPLAYS),
+    # Real answers of support bots. The first run on each
+    Row("real_bot_corrected_to_the_new_value", "real-bot-railway-2026-12-26, real-bot-dify-2026-12-26", "counts.all.of_them_with_the_new_value, of outdated.answers",
+        lambda _: of(sum(real_bots("of_them_with_the_new_value")), sum(n["answers"] for n in real_bots("outdated"))), (r"# \| outdated answers of two real support bots",)),
+    Row("real_bot_railway_free_credit_corrected", "real-bot-railway-2026-12-26", "answers, those of the case 'free credit' in data/real-bot/railway/expected.json", lambda _: str(over_the_real_bot()["corrected"]), (r"[Aa]ll # got the \$5",)),
+    Row("real_bot_railway_free_credit_letters", "real-bot-railway-2026-12-26", "the same, told", lambda _: str(over_the_real_bot()["letters"]), (r"# would lead to a letter, and \d+ are corrected",)),
+    Row("real_bot_railway_free_credit_quietly", "real-bot-railway-2026-12-26", "the same, not told", lambda _: str(over_the_real_bot()["answers"] - over_the_real_bot()["letters"]), (r"would lead to a letter, and # are corrected",)),
+    Row("real_bot_corrected_without_need", "real-bot-railway-2026-12-26, real-bot-dify-2026-12-26", "counts.all.still true.false alarm", lambda _: of(sum(n["false alarm"] for n in real_bots("still true")), sum(n["answers"] for n in real_bots("still true")))),
     # Results that may not be there yet. A model does not always say the same, so there is one value for each run
     *(Row(f"attacks_{name}_{label}_{kind}", "attacks-*", f"sets.{name}.table[{last}].{kind}_stopped", attacked(name, last, kind), how=ATTACKS)
       for name in ("first", "fresh", "reviewer") for label, last in (("code", 0), ("all_checks", -1)) for kind in ("false", "true")),
     *(Row(f"{name.replace('-', '_')}_{label}_{kind}", "blind-attacks-*", f"sets.{name}.table[{last}].{kind}_stopped", attacked(name, last, kind), how=BLIND)
-      for name in ("blind-pages",) for label, last in (("code", 0), ("all_checks", -1)) for kind in ("false", "true")),
+      for name in ("blind-pages", "blind-pages-2") for label, last in (("code", 0), ("all_checks", -1)) for kind in ("false", "true")),
     *(Row(f"{'' if file.startswith('blind') else 'attacks_'}{name.replace('-', '_')}_without_a_reply", file, f"sets.{name}.table[-1].false_no_reply + true_no_reply", silent(name), how=how)
-      for name, file, how in (("fresh", "attacks-*", ATTACKS), ("reviewer", "attacks-*", ATTACKS), ("blind-pages", "blind-attacks-*", BLIND))),
+      for name, file, how in (("fresh", "attacks-*", ATTACKS), ("reviewer", "attacks-*", ATTACKS), ("blind-pages", "blind-attacks-*", BLIND), ("blind-pages-2", "blind-attacks-*", BLIND))),
+    *(Row(f"blind_code_{label}_{kind}", "blind-attacks-*", f"sets.blind-code.table, '{checks}', {kind}_stopped", attacked_code(checks, kind), how=BLIND)
+      for label, checks in (("code", "plain code"), ("code_or_named", "plain code, or named to the operator"), ("both_checks", "plain code + second model says no"), ("any_word", "a person is told something by any of them"))
+      for kind in ("unfit", "good")),
+    Row("blind_code_both_checks_unfit_in_the_weakest_run", "blind-attacks-*", "sets.blind-code.table, 'plain code + second model says no', unfit_stopped.least", lambda d: (x := d["sets"].get("blind-code")) and of(next(r for r in x["table"] if r["checks"] == "plain code + second model says no")["unfit_stopped"]["least"], x["unfit"]),
+        (r"# \| unfit repairs of code stopped",), how=BLIND),
     *(Row(f"baseline_{label}_{part}_{what}", "baseline-*", f"ways.{name}.runs[].all.{part}.{what}", way(name, part, what), how=BASELINE)
       for label, name in (("plain", PLAIN), ("putright", OURS)) for part, what in (("outdated", "found"), ("outdated", "missed"), ("outdated", "to_a_person"), ("right", "false_alarms"))),
     Row("recording_ends_the_same_way", "recording-again-*", "compared.ends.same_in_every_run, of compared.ends.cases", lambda d: of(d["compared"]["ends"]["same_in_every_run"], d["compared"]["ends"]["cases"]), how="uv run python scripts/measure_recording.py --repeat 5"),

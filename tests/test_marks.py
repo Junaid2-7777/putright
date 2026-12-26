@@ -35,6 +35,19 @@ def marked(before, after, lines=""):
     # A denial of the same words is no support for them
     ("Pulls above the included amount are charged at an on-demand rate.", "Pulls are included, and there is no on-demand charge above any amount.", "", [], []),
     ("Pulls above the included amount are charged at an on-demand rate.", "There is no charge for pulls above any included amount at an on-demand rate.", "Pulls have fair use.", ["Pulls above the included amount are charged at an on-demand rate."], []),
+    # Its words stand on the page, each in another sentence, and the new answer denies them before it says "not". Of visitor-23 in the recording
+    ("From March 1, 2025, pulls above the included amount are charged at an on-demand rate.",
+     "An authenticated Docker Pro user has an unlimited pull rate, so going over an included pull amount does not incur an on-demand pull charge. Excessive data transfer or pull rates can still lead to throttling or additional charges under fair use.",
+     "Docker Pro, Team, and Business users benefit from an unlimited pull rate. To ensure fair resource usage, we reserve the right to apply additional charges to accounts exhibiting excessive data and storage consumption.",
+     ["From March 1, 2025, pulls above the included amount are charged at an on-demand rate."], ["unlimited"]),
+    # What the page still says stays, although the same sentence goes on to deny something else
+    ("Anonymous pulls are counted by address.", "You get 100 pulls per 6 hours.", "Anonymous pulls are counted by address and not by account.", [], ["100 pulls per 6 hours"]),
+    ("Images can be pulled from public repositories.", "You get 100 pulls per 6 hours.", "Images can be pulled from public repositories without signing in.", [], ["100 pulls per 6 hours"]),
+    ("Downloads are charged by the gigabyte.", "Downloads are free.", "Downloads by the gigabyte are never charged.", ["Downloads are charged by the gigabyte."], []),
+    # One sentence of the old answer may be three on the page
+    ("Pro includes vulnerability analysis, local scanning and priority support.", "You get 100 pulls per 6 hours.", "Vulnerability analysis is included. Local scanning is included. Priority support is included.", [], ["100 pulls per 6 hours"]),
+    # The cells of one row belong together
+    ("Team pays for 10 seats. Vulnerability analysis comes with local scanning for the whole team.", "Team pays for 5 seats.", "Plan: Team. Vulnerability analysis: Included. Local scanning: Yes.", ["10"], ["5"]),
 ])  # fmt: skip
 def test_only_what_changed_is_marked(before, after, lines, struck, new):
     assert marked(before, after, lines) == (struck, new)

@@ -12,13 +12,13 @@ import shutil
 import tempfile
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 from . import levels, questions, try_it
 from .by_person import for_the_browser, line_that_decides
 from .facts import closest
-from .letters import answer_in, by_script
+from .letters import answer_in, by_script, in_words
 from .libraries import LIBRARIES
 from .record import RECORDS
 from .routes_visitor import OBJECTED
@@ -276,6 +276,14 @@ def without(traces: Path, runs: Iterable[str], to: Path) -> Path:
         with traces.open(encoding="utf-8") as every, to.open("w", encoding="utf-8", newline="\n") as kept:
             kept.writelines(line for line in every if not any(run in line for run in runs))
     return to
+
+
+def in_short(folder: Path) -> str:
+    """What the recording in this folder is, for whoever starts it. Read from its story, because the next recording has other days."""
+    told = json.loads((folder / "data" / "story.json").read_text(encoding="utf-8"))
+    days = [date.fromisoformat(d["day"]) for d in told["days"] if not d.get("check")]
+    names = [f"{d.day} {d:%B}" if later and later.year == d.year else in_words(d) for d, later in zip(days, [*days[1:], None], strict=True)]
+    return f"{len(told['answers'])} made-up answers met Docker's own pages of {' and '.join(filter(None, [', '.join(names[:-1]), names[-1]]))}."
 
 
 def export(to: Path, ledger: Path = LEDGER, traces: Path = TRACES, address: str = "", prepared: Path = PREPARED, code: Path = CODE) -> int:

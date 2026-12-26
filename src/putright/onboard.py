@@ -12,11 +12,11 @@ from datetime import date
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, Field
+from pydantic import Field
 
 from .amounts import MONEY, amounts
 from .pages import Amounts, Statement, _cut, _read, counted
-from .review import _ask
+from .review import Reply, _ask
 from .settings import NoKey
 from .watch import NoPage, fetch
 
@@ -28,12 +28,12 @@ FIRST = 4  # lines of each page that the person who sets it up gets to see, and 
 MEASURE = re.compile(r"(?i)\b(?:second|minute|hour|day|week|month|year|byte|[kmgt]i?b|dollar|euro|percent|limit|usage|size)s?\b")  # these are units already, or say too much
 
 
-class Counted(BaseModel):
+class Counted(Reply):
     thing: str = Field(description="What a limit or price on the pages counts, in the singular, for example request, seat, export")
     also: list[str] = Field(default_factory=list, max_length=4, description="Other words in the singular that a customer could put in its place without changing the meaning, as image for a pulled container image. Never a different limit, a wider word or a unit of time or size. Usually empty")
 
 
-class Words(BaseModel):
+class Words(Reply):
     brand: list[str] = Field(default_factory=list, max_length=6, description="Name of the company or product that may stand before a plan's name and adds nothing, one word each")
     plans: list[str] = Field(default_factory=list, max_length=30, description="Every plan, tier or edition with limits or prices of its own")
     paid: list[str] = Field(default_factory=list, max_length=30, description="Those of the plans that cost money")

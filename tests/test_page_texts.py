@@ -83,7 +83,7 @@ def waits(client, status="repaired", action="tell"):
 
 
 def test_a_letter_that_waits_says_who_sends_it(demo):
-    """The button reads "Approve and tell 1 person", and Putright itself writes to nobody."""
+    """The button reads "Approve this letter to 1 person", and Putright itself writes to nobody."""
     r = waits(demo)
     assert "Who sends it. Your helpdesk or your bot" in on_the_desk(demo, r["answer"])["panel"]
     approve(demo, r)
@@ -291,7 +291,7 @@ def test_a_stuck_ledger_can_be_freed_on_the_desk(desk):  # noqa: F811
         key = client.store.one("select id from answers")["id"]
         client.store.write("insert into repairs(answer,before_release,after_release,method,status,reason,action,action_reason,at) values(?,'2026.1.5','2026.1.5','none','needs a person','They wrote: no.','needs a person','','2026')", key)
         seen = on_the_desk(client, key)
-        assert "Approve and tell 1 person" in seen["panel"] and "1 person will get a message." in seen["under"]
+        assert "Approve this letter to 1 person" in seen["panel"] and "1 person will get a message." in seen["under"]
         first = client.store.one("select id from repairs where status='repaired'")["id"]
         client.post(f"/api/approve/{first}", json={}).raise_for_status()
         seen = on_the_desk(client, key)
@@ -369,7 +369,7 @@ def test_a_repair_about_other_pages_offers_no_approval(desk):  # noqa: F811
         c.store.put("release", "2026.1.5")
         can_only_be_declined(c, key, 1, "This is about the pages of 1 June 2026, and the desk works with the pages of 5 January 2026.")
         seen = on_the_desk(c, key)
-        assert "Declined. Nothing was sent or changed." in seen["panel"] and "still on the page" in states(c)
+        assert "Declined. Nothing was sent or changed." in seen["panel"] and "still true, nothing changed" in states(c)
 
 
 def test_a_repair_for_an_older_release_than_the_approved_one_offers_no_approval(monkeypatch, tmp_path):
@@ -420,7 +420,7 @@ def test_a_declined_answer_is_called_broken_and_nothing_else(desk, folder, monke
         client.post("/api/answers", json=[given(77, day="2025-11-01"), given(10, "bob")]).raise_for_status()
         quiet(client)
         client.post("/api/decline/1").raise_for_status()
-        assert states(client) == "1 still on the page 1 broken, not corrected"
+        assert states(client) == "1 still true, nothing changed 1 broken, not corrected"
         for version in ("2026.6.1", "2026.9.1"):  # each says something new, so each brings two new cards
             load(client, version)
             waiting = client.store.rows("select id from repairs where approval='waiting'")

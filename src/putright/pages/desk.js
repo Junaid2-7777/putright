@@ -44,7 +44,9 @@ const undecided = r => r?.approval === 'waiting' && ready(r)
 const did = r => r.status === 'taken back' ? 'Taken back' : (r.proof || r).still_true ? 'Still true' : 'Corrected'
 const told = r => r.source !== 'history' && r.action === 'tell' && ready(r) && !r.blocked
 const going = id => !!data.work.running || data.work.again.includes(id) || id in data.work.steps
-const quietly = r => ({'Taken back': 'Nobody is messaged. If you approve, the old answer is taken back, and the bot has none then.', 'Still true': 'Nobody is messaged. The page still says it, in other lines.'})[did(r)]
+/* Where the page says again what the old answer says. The same sentences may only have got another heading, and then the card calls them the same further down as well */
+const place = ({p, detail}) => detail.lines?.length && detail.lines.every(l => p.lines?.some(now => now.text === l.text)) ? 'under another heading' : 'in other lines'
+const quietly = c => ({'Taken back': 'Nobody is messaged. If you approve, the old answer is taken back, and the bot has none then.', 'Still true': `Nobody is messaged. The page still says it, ${place(c)}.`})[did(c.r)]
   || `Nobody is messaged. If you approve, the stored answer is corrected${data.pages ? '' : ', and new questions about the same thing can use it'}.`
 function outcome(r) {
   const by = r.decided_by === 'Putright' ? ' by Putright itself' : r.decided_by ? ` by ${r.decided_by}` : ''  // an older ledger does not say who decided
@@ -114,7 +116,7 @@ async function carryOn(pressed) {
 }
 
 /* ---- The line of days ---- */
-const STATES = {wait: 'waiting for your decision', person: 'left to a person', unsure: 'for you to read', done: 'corrected', kept: 'still true', taken: 'taken back', '': 'still on the page', read: 'read by you, and right', broken: 'broken, not corrected', waiting: 'not tested yet'}
+const STATES = {wait: 'waiting for your decision', person: 'left to a person', unsure: 'for you to read', done: 'corrected', kept: 'still true, on other lines', taken: 'taken back', '': 'still true, nothing changed', read: 'read by you, and right', broken: 'broken, not corrected', waiting: 'not tested yet'}
 function state(cell) {
   const r = byAnswer.get(cell.same_as || cell.id)
   if (r && r.approval !== 'declined') return r.approval === 'approved' ? cell.decided || 'done' : ready(r) ? 'wait' : 'person'
@@ -186,7 +188,7 @@ function toldDay({d, here}) {
   out.push(numbers([[d.answers.stood, `${be(d.answers.stood, 'answer', 'answers')} stood`], [d.answers.broke, 'did not hold'], [d.answers.open, `${be(d.answers.open, 'stays', 'stay')} open, because no line settles ${be(d.answers.open, 'it', 'them')}`]], 'Tested again:'))
   const carried = d.carried || 0, fresh = d.answers.broke - carried
   if (carried) out.push(el('p', '', `Of the ${d.answers.broke} that did not hold, ${fresh} ${be(fresh, 'is', 'are')} new. The other ${carried} ${be(carried, 'has', 'have')} a correction from an earlier day that still holds, and it still waited for you.`))
-  if (fresh > 0) out.push(numbers([[e.corrected, 'to correct'], [e.confirmed, 'still true on other lines'], [e['taken back'], 'to take back'], [e['left to a person'], 'to leave to a person']], `What the agent proposed for ${fresh === 1 ? 'the new one' : `the ${fresh}`}:`))
+  if (fresh > 0) out.push(numbers([[e.corrected, 'to correct'], [e.confirmed, STATES.kept], [e['taken back'], 'to take back'], [e['left to a person'], 'to leave to a person']], `What the agent proposed for ${fresh === 1 ? 'the new one' : `the ${fresh}`}:`))
   if (d.seconds) out.push(el('p', 'note', `The work took ${d.seconds < 100 ? count(Math.round(d.seconds), 'second') : count(Math.round(d.seconds / 60), 'minute')}.${!here && d.decided?.by_script ? ' The recording script approved the letters of that day. No person read them first.' : ''}`))
   const waited = d.decided?.waiting || 0, twice = d.decided?.tested_again || 0
   if (!here && waited) out.push(el('p', '', `${count(waited, 'card')} still waited for a decision when the pages changed again. ${[waited - twice && `${waited - twice === waited ? 'All' : waited - twice} still held.`, twice && `${waited === twice ? be(twice, 'It', 'All of them') : `The other ${twice}`} ${be(twice, 'was', 'were')} tested once more.`].filter(Boolean).join(' ')}`))
@@ -254,11 +256,11 @@ function sort() {
   const wait = data.repairs.filter(r => r.approval === 'waiting' && !r.again), fixed = wait.filter(ready), of = (r, text, more) => ({id: r.answer, q: r.question, who: whoAsked(r), text, r, ...more})
   const kindOf = r => r.blocked ? 'Can only be declined' : r.flags?.length ? 'Look first: ' + cut(r.flags[0].split(/(?<=\.) (?=[A-Z])/)[0], 100) : {'Taken back': 'Takes the old answer back', 'Still true': 'Still true, on other lines'}[did(r)]
   const same = r => (r.changed || '').replace(/^[^:]*: /, '')  // the same change stands together, so that one look serves for several
-  const up = r => r.answer === story?.question?.answer ? 9 : urgent(r), work = [...data.repairs.filter(r => r.again), ...data.pending.map(p => ({...p, answer: p.id}))]
+  const work = [...data.repairs.filter(r => r.again), ...data.pending.map(p => ({...p, answer: p.id}))]
   const wrote = r => ({id: r.answer, q: r.question, who: whoAsked(r)}), reads = data.to_read
   const groups = {
     work: [['', work.filter(r => going(r.answer)).sort((a, b) => !!data.work.steps[b.answer] - !!data.work.steps[a.answer]).map(r => ({...of(r, progress(r.answer)), live: true}))]],
-    tell: [['', fixed.filter(told).sort((a, b) => up(b) - up(a) || same(a).localeCompare(same(b))).map(r => of(r, kindOf(r)))]],
+    tell: [['', fixed.filter(told).sort((a, b) => urgent(b) - urgent(a) || same(a).localeCompare(same(b))).map(r => of(r, kindOf(r)))]],
     read: [
       ['The page seems to contradict these.', [...reads.filter(r => r.harm), ...reads.filter(r => r.against && !r.harm)].map(r => ({...wrote(r), text: r.harm ? 'About money, a refund, data or security' : ''}))],
       ['No correction passed the test for these.', [...wait.filter(r => !ready(r)).map(r => of(r, r.method === 'none' ? 'The customer says that it is wrong' : 'Needs a person'))]],
@@ -630,7 +632,7 @@ function checks(c) {
     if (r.method === 'agent') add('A second model', ...opinion(p))
   } else {
     const by_code = p.same_for_them && p.same_by === 'code'  // then no model was asked whether the change matters
-    add('Our code', by_code ? 'saw that the pages still say what this person was told, so nobody needs a letter.' : p.same_for_them ? 'compared every number, unit and name with the page and the question.' : p.still_true ? 'compared every amount in it with the page. The words stay as they were, on new lines.' : 'compared every number, unit and name with the page and the question.')
+    add('Our code', by_code ? 'saw that the pages still say what this person was told, so nobody needs a letter.' : p.same_for_them ? 'compared every number, unit and name with the page and the question.' : p.still_true ? 'compared every amount in it with the page. The words stay as they were, ' + (place(c) === 'in other lines' ? 'on new lines.' : 'on the same lines under another heading.') : 'compared every number, unit and name with the page and the question.')
     if (p.same_for_them && !by_code) add('A second model', 'says that the change does not matter to this person.')
     else if (m) add('A second model', m.supported && m.answers_it !== false ? 'had no objection.' : `objects: ${plain(m.problem || m.contradiction || 'it did not say why')}`)
     else add('A second model', p.still_true ? 'left no opinion here.' : 'gave no reply, so read this one closely.')
@@ -641,7 +643,7 @@ function checks(c) {
   if (!theirs.length && pages && !p.by_person) add('Future AGI', noVerdict(/no part in this answer|gave no verdict/.test(silent?.about || '') ? silent.about : ''))
   if (p.trace) { const li = add('Trace', ''); li.append(button(p.trace.slice(0, 8) + '…', 'link inline', () => { const box = $('panel').querySelector('.trace'); if (box) { box.open = true; box.scrollIntoView() } })) }
   if (r.approval === 'approved' && r.decided_by && r.decided_by !== 'Putright') add(r.decided_by, 'approved it.')
-  if (waits && !sent && !r.blocked) add(quietly(r).split('. ')[0] + '.', quietly(r).split('. ').slice(1).join('. '))
+  if (waits && !sent && !r.blocked) add(quietly(c).split('. ')[0] + '.', quietly(c).split('. ').slice(1).join('. '))
   if (waits && sent && a.source !== 'live') add('Who sends it.', data.recorded ? 'Your helpdesk or your bot, once you approve.' : 'Your helpdesk or your bot collects it, once you approve.')
   if (waits && sent && a.source === 'live') add('It is final.', 'The visitor reads it on their page at once, so it cannot be undone.')
   return list
@@ -736,10 +738,11 @@ function planned({p, fixed, taken}) {
   return [box]
 }
 /* Every refusal is in sight. What it searched and read is one click away. */
-function howItGotThere({r, p, run, fixed, taken}) {
+function howItGotThere(c) {
+  const {r, p, run, fixed, taken} = c
   if (r.method === 'none' || r.method === 'person' || p.by_person) return []
   const steps = inOrder(run?.steps?.length ? run.steps.filter(s => s.who !== 'person') : stepsOf(r)), no = steps.filter(saysNo), n = no.length, box = el('section', 'how'), seconds = run?.seconds || p.seconds
-  const by = r.method === 'lookup' ? 'A lookup of where the import went. No AI was used' : !steps.some(s => s.who === 'agent') && p.still_true ? 'Without the agent: the page says the same in other lines' : 'How the agent got there'
+  const by = r.method === 'lookup' ? 'A lookup of where the import went. No AI was used' : !steps.some(s => s.who === 'agent') && p.still_true ? `Without the agent: the page says the same ${place(c)}` : 'How the agent got there'
   const end = n ? `: refused ${times(n)}, ${fixed ? taken ? 'then the old answer was taken back' : 'then it passed' : 'and nothing passed'}` : by.startsWith('How') ? fixed ? ': nothing was refused' : '' : ''
   box.append(el('h3', '', by + end))
   const sight = []
@@ -910,7 +913,7 @@ function isBack() {
 }
 const whom = ({letters, a}) => letters > 1 ? `${letters} people` : a.source === 'live' ? 'the visitor' : '1 person'
 function approve(c, boxes) {
-  const {a, r, sent} = c, words = sent ? `Approve and tell ${whom(c)}` : 'Approve quietly', b = button(words, 'yes'); b.dataset.words = words
+  const {a, r, sent} = c, words = sent ? `Approve this letter to ${whom(c)}` : 'Approve quietly', b = button(words, 'yes'); b.dataset.words = words
   b.careful = sent && a.source === 'live' || !!r.flags?.length || careful(c).length > 0
   b.onclick = work(b, boxes.problem, () => { const own = $('message'); return send('/api/approve/' + r.id, {message: own ? own.value : null, letters: c.card?.letters, by: me()}) }, () => ({
     text: !sent ? `Approved. ${{'Taken back': 'The old answer is taken back', 'Still true': 'The old answer stays'}[did(r)] || 'The stored answer is corrected'}, and nobody is messaged.` : a.source === 'live' ? 'Approved. The visitor can read it now.' : `Approved. ${c.letters > 1 ? whom(c) : a.person} ${data.recorded ? 'would now get this letter' : c.letters > 1 ? 'get this letter as soon as your helpdesk or your bot sends it' : 'gets this letter as soon as your helpdesk or your bot sends it'}.`,
@@ -954,7 +957,7 @@ function reword(c, boxes) {
   const b = opener('Change the words', boxes, () => {
     const area = el('textarea'), slip = $('letter'), box = el('div', 'own'), yes = boxes.row.querySelector('.yes')
     area.id = 'message'; remembers(area, 'words ' + c.r.id, c.r.message); area.rows = c.pages ? 14 : 20; area.setAttribute('aria-label', 'The letter'); slip.hidden = true; slip.before(area)
-    if (yes) yes.textContent = c.sent ? `Approve my words and tell ${whom(c)}` : 'Approve my words quietly'
+    if (yes) yes.textContent = c.sent ? `Approve my letter to ${whom(c)}` : 'Approve my words quietly'
     $('panel').classList.add('writing')  // the buttons stand below the letter then, not over it
     box.append(el('p', '', c.pages ? 'Change any words in the letter above. The numbers and the quoted lines have to stay as they are.' : 'Change any words in the letter above. The code has to stay exactly as it was tested.'),
       el('p', 'note', 'Numbers, units and names are compared, and words like “not”. Whether a sentence still means the same is for you to read.'))
@@ -1081,6 +1084,8 @@ function facts({a, r, p, fixed, taken, again, check, detail, pages, byHand}) {
     if (shows && !taken && p.lines?.length) fact(list, 'What the page says now', quote(p.lines))
   } else if (shows) {
     if (p.need) fact(list, 'What they need', p.need.wants)
+    const unnamed = (p.left_out || []).filter(name => !(r.message || '').includes('`' + name + '`'))  // the letter names the first three settings that had a plain value
+    if (unnamed.length) fact(list, unnamed.length < p.left_out.length ? 'Also not carried over' : 'Not carried over', `The old answer or the person’s own code had ${be(unnamed.length, 'this, and the new code does not. The letter does not name it', 'these, and the new code does not. The letter does not name them')}: `, names(unnamed, 'bring', 20))
     if (taken) fact(list, 'What is offered instead', `The agent looked ${count(r.steps.filter(s => LOOKS.includes(s.step)).length, 'time')} and found nothing that passed the checks. ${r.reason ? `It says: ${plain(r.reason)}` : ''}`)
     if (p.by_person) fact(list, 'Written by', 'A person. No program has checked it.')
   }
@@ -1193,10 +1198,12 @@ async function drawLessons() {
 const FOUND = {fine: ['still holds', 'still hold'], broken: ['does not hold any more', 'do not hold any more'], 'still broken': ['still does not hold', 'still do not hold'], 'already broken': ['was wrong from the start', 'were wrong from the start'], unknown: ['is settled by no line', 'are settled by no line']}
 const counted = text => { const all = [...text.matchAll(/(\d+) ([a-z ]+?)(?=,|\.|$)/g)].map(([, n, what]) => FOUND[what] ? `${n} ${FOUND[what][+n === 1 ? 0 : 1]}` : `${n} ${what}`); return all.length ? several(all, 9) : '' }
 const WROTE = {repaired: {tell: 'wrote a corrected answer and a letter.', '': 'wrote a corrected answer.'}, 'taken back': {tell: 'found nothing that replaces the answer, and wrote a letter that takes it back.', '': 'found nothing that replaces the answer, and took it back.'}}
+const LEFT = /^(?:still true by |repaired by \w+; [^:]+: The pages still say what was checked in the )/  // the old answer was left as it is. An older ledger calls that repaired
 function sentence(e) {
   const dates = text => data.pages ? text.replace(/\b(\d{4}\.\d{1,2}\.\d{1,2})\b/g, (_, v) => dated(v)) : text, on = version => data.pages ? `the pages of ${dated(version)}` : version
   let m
-  if (e.kind === 'repair' && (m = e.text.match(/^(repaired|taken back|needs a person) by (\w+); ([^:]+): ([\s\S]*)$/))) {
+  if (e.kind === 'repair' && (m = e.text.match(/^(repaired|still true|taken back|needs a person) by (\w+); ([^:]+): ([\s\S]*)$/))) {
+    if (LEFT.test(e.text)) return `Putright found that the old answer still holds. ${dates(full(m[4]))}`
     const who = {agent: 'The agent', lookup: 'A lookup', person: 'A person'}[m[2]] || 'Putright'
     return `${who} ${WROTE[m[1]]?.[m[3] === 'tell' ? 'tell' : ''] || 'found no answer that passes the checks, and left this one to a person.'} ${dates(full(m[4]))}`
   }
@@ -1214,7 +1221,7 @@ function drawLog() {
   only($('journal').lastElementChild, [data.events[0]?.id ?? '', all.length, oldest, data.pages], () => {
     const lines = all.map(e => {
       if (e.kind === 'confirmed') confirmed.add(e.answer)
-      else if (e.kind === 'repair' && confirmed.delete(e.answer) && /^repaired/.test(e.text)) return null  // newest first: the line about letting it stand says this already
+      else if (e.kind === 'repair' && confirmed.delete(e.answer) && /^(?:repaired|still true)/.test(e.text)) return null  // newest first: the line about letting it stand says this already
       const p = el('p', e.kind === 'error' ? 'problem' : ''), name = title(e.question || ''); p.append(el('span', 'time', new Date(e.at).toLocaleString('en-GB', {day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'})), ` ${sentence(e)}${e.by ? ` (${e.by})` : ''} `)
       const words = [e.person && (e.person.startsWith('visitor-') && e.person.length > 20 ? 'Live visitor' : e.person), e.question && `“${cut(name, 90)}”`].filter(Boolean).join(': '), card = data.cells.some(c => c.id === e.answer)
       if (words) p.append(card ? button(words, 'link', () => { scrollTo({top: 0}); pick(e.answer) }) : words); return p

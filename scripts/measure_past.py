@@ -84,6 +84,8 @@ async def main() -> None:
     measuring.ready(given)
     out, about = measuring.result_file(given, f"past-{given.service}"), measuring.made_with(given) | {"command": measuring.command("measure_past")}
     many = len(read(PAGES / given.service / "past-answers.csv"))
+    # When the outcomes were written, and which answers were changed since, differs from service to service
+    written = json.loads((PAGES / given.service / "past-answers.expected.json").read_text(encoding="utf-8"))["about"]
     # Almost every answer gets one repair in the whole run: it was wrong from the start, or the new page breaks it
     measuring.announce(given.repeat * many * (measuring.EACH["reading"] + measuring.EACH["repair"]), f"{many} past answers, {measuring.times(given.repeat)}")
     ledgers = measuring.REHEARSALS if given.stand_in else Path(".cache")
@@ -92,7 +94,7 @@ async def main() -> None:
     spread = {k: measuring.spread([r["as_expected"][k] for r in runs]) | {"of": runs[0]["as_expected"]["of"]} for k in ("first_reading", "after_the_change")}
     print(f"\nFirst reading as written down: {measuring.in_words(spread['first_reading'])} of {many}. After the page changed: {measuring.in_words(spread['after_the_change'])} of {many}.")
     # The first run stands where the only one stood in older results
-    measuring.save(out, about | {"note": "Made-up answers, people and dates. Expected outcomes were written before the first run.", "spread": spread, **runs[0], "runs_after_the_first": runs[1:]})
+    measuring.save(out, about | {"note": "Made-up answers, people and dates.", "about_the_answers": written, "spread": spread, **runs[0], "runs_after_the_first": runs[1:]})
 
 
 if __name__ == "__main__":

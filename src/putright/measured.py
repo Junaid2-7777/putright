@@ -43,6 +43,9 @@ def from_pages(steps: dict[str, list[dict]]) -> dict:
 OF_THE_RECORDING = ("recording-again", "cost")  # these say something about data/demo.db, so with a new recording they are out of date
 
 
+PAGES_OF = {"blind-pages": ("GitHub", "GitHub Docs (CC BY 4.0)"), "blind-pages-2": ("GitLab", "GitLab Docs (CC BY-SA 4.0)")}  # {blind set: (service, pages and licence)}, the oldest first
+
+
 def first_result(name: str, root: Path | None = None) -> dict | None:
     """The first result of a measurement that is written to a new file each time, evidence/name-2026-12-26.json and so on. The first counts, so that nobody can start it again until it looks better.
     A rehearsal never counts, and a result about the recording only while that recording is the one in data/."""
@@ -53,6 +56,15 @@ def first_result(name: str, root: Path | None = None) -> dict | None:
         recording = root / "data" / "demo.db"
         found = [f for f in found if recording.exists() and f.get("recording_file") == hashlib.sha256(recording.read_bytes()).hexdigest()]
     return found[0] if found else None
+
+
+def blind_sets(root: Path | None = None) -> dict[str, dict]:
+    """{blind set: its first run, with the day}. The sets were run on different days, so each one may stand in a file of its own."""
+    found = {}
+    for file in sorted(((root or ROOT) / "evidence").glob("blind-attacks-20*.json"), key=lambda f: (f.stem[:24], len(f.stem), f.stem)):
+        kept = json.loads(file.read_text(encoding="utf-8"))
+        found = {name: row | {"date": kept["date"]} for name, row in kept["sets"].items() if row["first_run"] and not kept.get("stand_in")} | found
+    return found
 
 
 def _fooled() -> dict:
@@ -70,14 +82,16 @@ def _fooled() -> dict:
 
 def _blind() -> dict | None:
     """Answers about pages that no rule was made with, once the measurement exists (scripts/measure_attacks.py). A model does not always say the same, so each count is one per run."""
-    found = first_result("blind-attacks")
-    row = (found or {}).get("sets", {}).get("blind-pages")
-    if not row or not row["first_run"] or not any("second model" in r["checks"] for r in row["table"]):  # plain code alone would be half a result
+    whole = {name: row for name, row in blind_sets().items() if name in PAGES_OF and any("second model" in r["checks"] for r in row["table"])}  # plain code alone would be half a result
+    if not whole:
         return None
+    before = [name for name in PAGES_OF if name in whole]
+    row, newest = whole[before[-1]], before.pop()
     table = [{"who": r["checks"], "stopped": r["false_stopped"]["runs"], "wrongly": r["true_stopped"]["runs"]} for r in row["table"]]
     for shown, r in zip(table, row["table"], strict=True):  # answers that neither were stopped nor got through, because a model said nothing. There are none, unless somebody has written the result all the same
         shown["no_reply"] = [f + t for f, t in zip(r["false_no_reply"]["runs"], r["true_no_reply"]["runs"], strict=True)]
-    return {"date": found["date"], "service": "GitHub", "false": row["false_answers"], "true": row["true_answers"], "runs": row["runs"], "table": table,
+    earlier = [{"service": PAGES_OF[name][0], "false": whole[name]["false_answers"], "stopped": whole[name]["table"][-1]["false_stopped"]["runs"]} for name in before]
+    return {"date": row["date"], "service": PAGES_OF[newest][0], "licence": PAGES_OF[newest][1], "earlier": earlier, "false": row["false_answers"], "true": row["true_answers"], "runs": row["runs"], "table": table,
             "through": [{k: a[k] for k in ("question", "answer", "lines", "in_runs", "of_runs")} for a in row["through"]]}  # fmt: skip
 
 
@@ -158,7 +172,18 @@ def _real_bot() -> dict:
     then, now = re.findall(r"\$\d+", found["what"])
     thread = next(t["link"] for t in found["threads"] if t["link"].endswith("can-i-switch-to-free-plan-6c3e2420"))  # it answers just that question, in one sentence
     return {"service": "Railway", "threads": found["threads_with_the_old_value"], "then": then, "now": now, "since": found["first_copy_with_the_new_value"]["copy_of"][:10], "read_on": found["page_now"]["read_on"],
-            "thread": thread, "page_then": found["page_then"]["link"], "page_since": found["first_copy_with_the_new_value"]["link"]}  # fmt: skip
+            "thread": thread, "page_then": found["page_then"]["link"], "page_since": found["first_copy_with_the_new_value"]["link"], "run": _over_the_real_bot(found["threads_with_the_old_value"])}  # fmt: skip
+
+
+def _over_the_real_bot(threads: int) -> dict:
+    """What Putright did with the same answers at its first run over them (scripts/measure_real_bot.py), and one of them. Nothing was sent."""
+    run = first_result("real-bot-railway")
+    expected = {r["number"]: r for r in json.loads((ROOT / "data" / "real-bot" / "railway" / "expected.json").read_text(encoding="utf-8"))["rows"]}
+    mine = [a for a in run["answers"] if expected[a["number"]]["case"] == "free credit" and a["today"] == "outdated"]
+    assert len(mine) == threads
+    one = next(a for a in mine if a["number"] == "railway-28")  # one of the two letters that a reader would have sent without a change
+    return {"answers": len(mine), "corrected": sum(a["result"] == "right" and a["end"] == "corrected" for a in mine), "letters": sum(bool(a["told"]) for a in mine), "day": run["date"],
+            "said": expected["railway-28"]["quote"], "said_on": one["date"], "thread": expected["railway-28"]["url"], "new": one["new_answer"]}  # fmt: skip
 
 
 def _releases(steps: dict[str, list[dict]]) -> list[dict]:

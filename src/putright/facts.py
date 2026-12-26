@@ -73,7 +73,7 @@ from .letters import (
 from .outbox import clean
 from .pages import Pages, Statement, carried, folder_of
 from .plan import MOST, SHAPE, Accounts, Anything, Plan, sent, shares
-from .review import _ask
+from .review import Reply, _ask
 from .settings import NoKey, model
 from .steered import steered
 from .then_and_now import (
@@ -151,7 +151,7 @@ You gave the answer below, and then you took it back, because the pages had stop
 Set `still_true` to true only if they say all of it again. Then repeat it in `answer` word for word. Otherwise write what they say about it now, in one or two short sentences, and in `changed`, in one sentence, what is different from the old answer. If they still leave it open, return CannotSay: this person was told once that there is no answer, and nobody writes to them again to say so."""
 
 
-class Stated(BaseModel):
+class Stated(Reply):
     answer: str
     because: list[int] = Field(min_length=1, max_length=5, description="Numbers of the statements the answer stands on")
     still_true: bool = Field(default=False, description="Only when correcting: the old answer is still right as it was")

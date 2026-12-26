@@ -417,7 +417,8 @@ def tell(store: Store, runs: dict[str, Run], about: Library, prepared: dict | No
     for r in repairs:
         r["trace"] = json.loads(r["proof"]).get("trace") or ""
     told = [one_run(store, about, runs, r) for r in repairs]
-    order = list(releases)
+    tested = {r["release"] for r in store.rows("select distinct release from results")}
+    order = [v for v in releases if v in tested]  # of a version that the program never met nobody knows whether an answer broke, so it is no day of this run
     days = [_day(store, about, v, order[n - 1] if n else "", repairs, runs, recording) for n, v in enumerate(order)]
     if later := recording.get("later"):
         found = still_there(store, about.lab(later["version"]))
