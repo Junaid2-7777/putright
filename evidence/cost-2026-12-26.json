@@ -1,0 +1,179 @@
+{
+ "date": "2026-12-26",
+ "note": "Counted from the traces of one run. seconds: from the start of a case to its end, with the waits for the provider's limit. tokens: per case and model, input without what the provider had cached. price: null while a price is missing in the price table. of_1000_past_answers: each is read once, and the share that needs a repair after one change of the pages is put right. answers_and_repairs: how many past answers the recording has, and how many of them got a repair at each version of the pages.",
+ "traces": [
+  "demo-traces.jsonl"
+ ],
+ "recording_file": "193c02b93dd70811860c8d74adf674e5b268b72f93799d3b390aafc232221668",
+ "answers_and_repairs": {
+  "answers": 24,
+  "repaired": {
+   "2025.1.21": 3,
+   "2025.2.22": 14,
+   "2025.3.27": 11,
+   "2025.4.2": 8
+  }
+ },
+ "made_by": [
+  {
+   "version": null,
+   "commit": null,
+   "rules": null,
+   "spans": 1116
+  },
+  {
+   "version": "0.1.0",
+   "commit": "69fa175e8064",
+   "rules": "4e905c46",
+   "spans": 78
+  }
+ ],
+ "prices": {
+  "note": "What the two models and the evaluation in the cloud cost, for scripts/measure_cost.py. These are the prices of the provider that Putright asks unless told otherwise. Its page gives them in credits and does not say what a credit costs. A credit is counted as one dollar here, because the makers' own pages show the same numbers in dollars. Prices change: read the pages again before you quote a sum, and put in the prices of your own provider.",
+  "currency": "USD",
+  "source": "https://docs.adaptionlabs.ai/inference-stacks/models/",
+  "date": "2026-12-25",
+  "per_million_tokens": {
+   "deepseek-v4.1-flash-1017": {
+    "input": 0.3,
+    "cached_input": 0.006,
+    "output": 1.2
+   },
+   "glm-5.3-flash": {
+    "input": 0.15,
+    "cached_input": 0.03,
+    "output": 0.5
+   }
+  },
+  "per_evaluation_in_the_cloud": 0.001,
+  "evaluation": {
+   "source": "https://futureagi.com/pricing/",
+   "date": "2026-12-25",
+   "said": "1.00 dollar for 1,000 runs of a judge of the kind turing_flash, which is the one Putright uses. New accounts begin with free credits, and they are not taken off here."
+  },
+  "makers": {
+   "deepseek-v4.1-flash-1017": {
+    "source": "https://api-docs.deepseek.com/quick_start/pricing/",
+    "date": "2026-12-25",
+    "peak": {
+     "input": 0.3,
+     "cached_input": 0.006,
+     "output": 1.2
+    },
+    "off_peak": {
+     "input": 0.15,
+     "cached_input": 0.003,
+     "output": 0.6
+    },
+    "said": "The maker itself has served a newer version, 1214, since 14 December 2026. Its change log says that the price stayed the same with 1017 and with 1214. Peak is Monday to Friday, 01:00 to 04:00 and 06:00 to 10:00 UTC, except on Chinese public holidays."
+   },
+   "glm-5.3-flash": {
+    "source": "https://docs.z.ai/guides/overview/pricing",
+    "date": "2026-12-25",
+    "list": {
+     "input": 0.15,
+     "cached_input": 0.03,
+     "output": 0.5
+    },
+    "said": "Keeping cached input is free for a limited time."
+   }
+  }
+ },
+ "each": {
+  "reading": {
+   "cases": 29,
+   "requests": {
+    "mean": 1.5,
+    "median": 1,
+    "most": 3
+   },
+   "failed_requests": 0,
+   "evaluations_in_the_cloud": 0.0,
+   "tokens": {
+    "glm-5.3-flash": {
+     "input": 3956,
+     "cached_input": 150,
+     "output": 93
+    }
+   },
+   "all_tokens": 4199,
+   "seconds": {
+    "mean": 19.0,
+    "median": 4.7,
+    "most": 60.4
+   },
+   "price": 0.000644
+  },
+  "repair": {
+   "cases": 45,
+   "requests": {
+    "mean": 6.8,
+    "median": 6,
+    "most": 16
+   },
+   "failed_requests": 0,
+   "evaluations_in_the_cloud": 0.8,
+   "tokens": {
+    "deepseek-v4.1-flash-1017": {
+     "input": 4105,
+     "cached_input": 21572,
+     "output": 3216
+    },
+    "glm-5.3-flash": {
+     "input": 4292,
+     "cached_input": 967,
+     "output": 196
+    }
+   },
+   "all_tokens": 34348,
+   "seconds": {
+    "mean": 70.1,
+    "median": 59.7,
+    "most": 341.2
+   },
+   "price": 0.006747
+  },
+  "question": {
+   "cases": 4,
+   "requests": {
+    "mean": 4.2,
+    "median": 4.5,
+    "most": 5
+   },
+   "failed_requests": 0,
+   "evaluations_in_the_cloud": 0.5,
+   "tokens": {
+    "deepseek-v4.1-flash-1017": {
+     "input": 4884,
+     "cached_input": 9312,
+     "output": 2765
+    },
+    "glm-5.3-flash": {
+     "input": 729,
+     "cached_input": 0,
+     "output": 22
+    }
+   },
+   "all_tokens": 17712,
+   "seconds": {
+    "mean": 40.0,
+    "median": 32.5,
+    "most": 78.8
+   },
+   "price": 0.005459
+  },
+  "other": {
+   "cases": 0
+  }
+ },
+ "of_1000_past_answers": {
+  "share_that_needs_a_repair": 0.04,
+  "requests": 1772,
+  "tokens": 5572920,
+  "price": 0.91,
+  "hours": {
+   "at 18 requests a minute": 1.6,
+   "at 12 requests a minute": 2.5
+  }
+ }
+}

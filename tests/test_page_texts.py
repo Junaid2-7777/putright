@@ -82,6 +82,14 @@ def waits(client, status="repaired", action="tell"):
     return next(r for r in client.get("/api/desk").json()["repairs"] if (r["approval"], r["status"], r["action"]) == ("waiting", status, action))
 
 
+def takes_back(client):
+    """A letter that takes an answer back and waits. If the recording has none that waits, one that does gets the text of one that was sent."""
+    store, waiting = client.app.state.store, waits(client)
+    sent = store.one("select message, action_reason, proof, steps from repairs where status='taken back' and action='tell'")
+    store.write("update repairs set status='taken back', code='', message=?, action_reason=?, proof=?, steps=? where id=?", *(sent[k] for k in ("message", "action_reason", "proof", "steps")), waiting["id"])
+    return waits(client, "taken back")
+
+
 def test_a_letter_that_waits_says_who_sends_it(demo):
     """The button reads "Approve this letter to 1 person", and Putright itself writes to nobody."""
     r = waits(demo)
@@ -118,7 +126,7 @@ def test_the_desk_counts_decisions_and_not_corrections(demo):
     assert seen["under"].startswith(f"{letters} people will get a message. {silent} more change") and seen["under"].endswith(f"{read} answers are for you to read.")
     assert re.sub(r"\s+", " ", seen["piles"]).startswith(f"To send {letters} To read {read + stuck} Questions 0 Quiet {silent} Done ")
     assert states(demo).startswith(f"{len(cards) - stuck} waiting for your decision") and f"{read} for you to read" in states(demo)
-    unsettled = on_the_desk(demo, now["to_read"][0]["answer"])["panel"]
+    unsettled = on_the_desk(demo, next(a for a in now["to_read"] if not a["against"])["answer"])["panel"]
     assert "Why it is open. " in unsettled and "[object" not in unsettled
 
 
@@ -173,7 +181,7 @@ def test_scores_of_different_judges_are_never_added_up(demo):
 
 
 def test_a_doubt_about_taking_an_answer_back_is_shown_before_the_decision(demo):
-    r = waits(demo, "taken back")
+    r = takes_back(demo)
     scored(demo, r)
     assert "Future AGI gave no verdict." in on_the_desk(demo, r["answer"])["panel"], "silence is no approval, so the desk says that there was none"
     scored(demo, r, {"name": "rightly_taken_back", "by": "Future AGI", "score": 0, "why": "Future AGI finds the old answer on the page of today, so look before you send this."})
@@ -181,7 +189,7 @@ def test_a_doubt_about_taking_an_answer_back_is_shown_before_the_decision(demo):
 
 
 def test_only_a_link_that_is_not_ours_gets_a_warning(demo):
-    r = waits(demo, "taken back")
+    r = takes_back(demo)
     said = every_word(demo, r["answer"])
     assert "You can look for yourself: https://docs.docker.com" in said and "Check this link" not in said
     demo.app.state.store.write("update repairs set message=replace(message, 'Please do not', 'See https://evil.example. Please do not') where id=?", r["id"])
@@ -213,7 +221,7 @@ def test_the_desk_names_who_saw_that_nothing_matters_to_this_person(demo):
 
 
 def test_our_own_addresses_can_be_clicked_and_no_others(demo):
-    r = waits(demo, "taken back")
+    r = takes_back(demo)
     approve(demo, r)
     me = demo.get(f"/api/me?as={r['person']}").json()
     me["answers"][0]["body"] += "\n\nYou can look for yourself: https://evil.example/old"
@@ -224,10 +232,10 @@ def test_our_own_addresses_can_be_clicked_and_no_others(demo):
 
 def test_a_correction_that_was_taken_back_says_so_to_the_person(demo):
     """Somebody was told of a correction. Then the pages drop that line too, and it is withdrawn without a word to them."""
-    store, like = demo.app.state.store, waits(demo, "taken back")
+    store = demo.app.state.store
+    like = store.one("select * from repairs where status='taken back' and action='tell'")
     twice = store.one("select w.id, person from repairs w join repairs a on a.answer=w.answer join answers on answers.id=w.answer where w.approval='waiting' and a.approval='approved' and not coalesce(json_extract(a.proof, '$.still_true'), 0)")
-    row = store.one("select * from repairs where id=?", like["id"])
-    store.write("update repairs set status='taken back', code='', message=?, action='correct quietly', action_reason=?, proof=? where id=?", *(row[k] for k in ("message", "action_reason", "proof")), twice["id"])
+    store.write("update repairs set status='taken back', code='', message=?, action='correct quietly', action_reason=?, proof=? where id=?", *(like[k] for k in ("message", "action_reason", "proof")), twice["id"])
     assert "The answer was taken back later" not in for_the_person(demo, twice["person"])["thread"]
     approve(demo, twice)
     assert "The answer was taken back later, and they got no message about it." in for_the_person(demo, twice["person"])["thread"]

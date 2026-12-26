@@ -1218,6 +1218,30 @@
    "said": [
     "# \\| unfit repairs of code stopped"
    ]
+  },
+  {
+   "name": "requests_for_one_reading",
+   "value": "1.5",
+   "file": "evidence/cost-*.json",
+   "field": "each.reading.requests"
+  },
+  {
+   "name": "all_tokens_for_one_reading",
+   "value": "4,199",
+   "file": "evidence/cost-*.json",
+   "field": "each.reading.all_tokens"
+  },
+  {
+   "name": "requests_for_one_repair",
+   "value": "6.8",
+   "file": "evidence/cost-*.json",
+   "field": "each.repair.requests"
+  },
+  {
+   "name": "all_tokens_for_one_repair",
+   "value": "34,348",
+   "file": "evidence/cost-*.json",
+   "field": "each.repair.all_tokens"
   }
  ],
  "not_measured": [
@@ -1354,22 +1378,6 @@
    "how": "uv run python scripts/measure_lessons.py"
   },
   {
-   "name": "requests_for_one_reading",
-   "how": "uv run python scripts/measure_cost.py"
-  },
-  {
-   "name": "all_tokens_for_one_reading",
-   "how": "uv run python scripts/measure_cost.py"
-  },
-  {
-   "name": "requests_for_one_repair",
-   "how": "uv run python scripts/measure_cost.py"
-  },
-  {
-   "name": "all_tokens_for_one_repair",
-   "how": "uv run python scripts/measure_cost.py"
-  },
-  {
    "name": "loops_on_the_final_code",
    "how": "uv run python scripts/loops.py 3"
   },
@@ -1381,7 +1389,7 @@
  "size": {
   "python_modules": 74,
   "scripts": 57,
-  "evidence_files": 69,
+  "evidence_files": 70,
   "tests": 5316
  }
 }
