@@ -6,11 +6,13 @@
   "Putright": {
    "letters": 32,
    "untrue": 1,
+   "misleading": 3,
    "not_read": 0
   },
   "one plain request": {
    "letters": 40,
    "untrue": 4,
+   "misleading": 2,
    "not_read": 0
   }
  },

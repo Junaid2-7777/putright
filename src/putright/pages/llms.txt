@@ -15,7 +15,9 @@ This site is a recorded run as static files. No model is asked here, and what a 
 
 ## Code and measurements
 
-- [README](https://github.com/Junaid2-7777/putright/blob/main/README.md): the results, each with its file
-- [Details](https://github.com/Junaid2-7777/putright/blob/main/docs/details.md): every part and every experiment, with what failed
+- [README](https://github.com/Junaid2-7777/putright/blob/main/README.md): what it does, a real case, and the main results
+- [Fact sheet](https://github.com/Junaid2-7777/putright/blob/main/docs/fact-sheet.md): one page for a judge, with each claim, its number, its file and the command that repeats it
+- [Benchmarks](https://github.com/Junaid2-7777/putright/blob/main/docs/benchmarks.md): every measurement with its set, who judged it, its result and its file, the weak ones as well
+- [Details](https://github.com/Junaid2-7777/putright/blob/main/docs/details.md): how each part works, where it stops, and which experiments failed
 - [Evidence files](https://github.com/Junaid2-7777/putright/tree/main/evidence): the outcome of the measurements, most of them case by case
 - [Licence](https://github.com/Junaid2-7777/putright/blob/main/LICENSE): AI agents may read the code to understand it and to teach a person. Nobody may use or repackage the code or its algorithms

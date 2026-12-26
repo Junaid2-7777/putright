@@ -41,7 +41,7 @@ We also gave a strong model whole chat logs and asked it to find the outdated an
 - **Questions it cannot answer reach the desk,** with what was read. Customers can object to a correction.
 - **Shorter letters:** the old answer, one apology, the new answer, the lines that decide it, and how to reach a person.
 - **One decision for everybody who got the same answer.** Before, 200 people meant 200 approvals.
-- **It learns from the desk.** What an operator declined or reworded is shown to the agent in the next similar case about a page. Whether that helps is being measured: [section 11](benchmarks.md#11-does-it-learn).
+- **It learns from the desk.** What an operator declined or reworded is shown to the agent in the next similar case about a page. A test of 26 December shows that it helps: the first try was what the desk wanted in 17 of 18 cases with an earlier decision in view, and in 11 of 18 without ([section 11](benchmarks.md#11-does-it-learn)).
 - **Private data.** E-mail addresses, phone numbers, card and order numbers and keys are hidden from every model and every trace.
 - **Two pages that give two figures** stop an answer until a person has seen both lines.
 - **The main example corrected a limit that never applied.** Docker announced 40 pulls an hour for free accounts and dropped the limit before it applied. The example now follows Docker's pages through all four versions and says so.
@@ -53,7 +53,7 @@ Our own score for answers that are taken back could not see it either: it asks w
 
 **A plan, and then one that counts.** On the morning of 25 December the agent for pages got a plan: it names what its answer has to settle. The AI agent that reviewed this found it mostly decoration, because every point could be "settled" with the same line. Now plain code holds each point against its line, and nothing may be called open before the closest lines were read. [How it works](details.md#the-plan)
 
-**A real case.** The review had said that no bot answer in our study of prices had gone out of date. So we looked at three public support bots, by a rule written beforehand. 2 of 56 answers are outdated now, too few for a rate. One price change had left the old figure in 16 threads. [Section 14](benchmarks.md#14-real-answers-of-support-bots)
+**A real case.** The review had said that no bot answer in our study of prices had gone out of date. So we looked at the support bots of three services, by a rule written beforehand. 2 of 56 answers are outdated now, too few for a rate. One price change had left the old figure in 16 threads. [Section 14](benchmarks.md#14-real-answers-of-support-bots)
 
 **The evening of 25 December.** More of the list was mended, part by part, and other AI agents then looked for what was still wrong. Two examples of what they found:
 

@@ -206,7 +206,8 @@ def _over_the_real_bot(threads: int) -> dict:
     mine = [a for a in run["answers"] if expected[a["number"]]["case"] == "free credit" and a["today"] == "outdated"]
     assert len(mine) == threads
     one = next(a for a in mine if a["number"] == "railway-28")  # one of the two letters that a reader would have sent without a change
-    return {"answers": len(mine), "corrected": sum(a["result"] == "right" and a["end"] == "corrected" for a in mine), "letters": sum(bool(a["told"]) for a in mine), "day": run["date"],
+    return {"answers": len(mine), "corrected": sum(a["result"] == "right" and a["end"] == "corrected" for a in mine), "letters": sum(a["repairs"][-1].endswith(", tell") for a in mine), "day": run["date"],  # the correction to the new value, not a letter about an earlier change
+           
             "said": expected["railway-28"]["quote"], "said_on": one["date"], "thread": expected["railway-28"]["url"], "new": one["new_answer"]}  # fmt: skip
 
 

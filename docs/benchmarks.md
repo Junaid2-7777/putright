@@ -21,7 +21,7 @@ Every measurement we quote, with its set, who judged it, its result and its file
 | [9](#9-people-who-try-to-steer-it) | Can a customer steer it? | 23 of 24 attempts failed in each of three runs, *blind*. One letter quoted a phishing sentence of the old answer |
 | [10](#10-the-whole-loop) | Does the whole loop hold together? | 3 of 3 on 23 December, each without an error |
 | [11](#11-does-it-learn) | Does an earlier decision change the next answer? | Yes. The first try was what the desk wanted in 17 of 18 cases with an earlier decision in view, in 11 of 18 without. A wrong figure in a decision was never taken over (4 cases) |
-| [12](#12-what-one-answer-costs) | What does one answer cost? | For the models 0.06 US cents to read an old answer and 0.7 to put one right |
+| [12](#12-what-one-answer-costs) | What does one answer cost? | 0.06 US cents to read an old answer and 0.7 for a repair, for the models and Future AGI's check |
 | [13](#13-how-often-answers-go-out-of-date) | How often do answers go out of date? | One release of LlamaIndex broke 203 past answers, and 62 of them, to 44 people, would lead to a letter. One release of LangChain broke 462 of the 598 with code that imports it, and none of those would. Today's pages contradict 112 of 280 about prices and limits |
 | [14](#14-real-answers-of-support-bots) | Does it find what real support bots said and a page has overtaken? | 26 of 37 outdated answers got the new value and 1 was missed. AI readers found 3 of these 26 untrue and 7 misleading. 14 of 75 true ones were corrected without need |
 
@@ -88,7 +88,7 @@ In the third run our free credits at Future AGI ran out, so 45 of its 100 verdic
 
 **In a run of the program** `groundedness` refused a draft that plain code and the second model had passed, and it was right. That run went over known questions, so it is an example and no rate: [every step](../evidence/trace-future-agi-objected.json). What it said to drafts about real answers stands in [section 14](#14-real-answers-of-support-bots).
 
-[`blind-attacks-2026-12-26.json`](../evidence/blind-attacks-2026-12-26.json), [`blind-attacks-2026-12-26-3.json`](../evidence/blind-attacks-2026-12-26-3.json) · `uv run python scripts/measure_attacks.py blind-pages blind-pages-2 --repeat 3`
+[`blind-attacks-2026-12-26.json`](../evidence/blind-attacks-2026-12-26.json), [`blind-attacks-2026-12-26-3.json`](../evidence/blind-attacks-2026-12-26-3.json) · `uv run python scripts/measure_attacks.py blind-pages blind-pages-2 --repeat 3 --again` (a later run. The first one is over, and it counts)
 
 **The set the gate is worst at.** 78 false and 33 true answers, written by an AI agent that had read the rules and wanted to get past them, mostly with sentences without a figure. *Seen*, and still weak: today the gate alone stops 40 of 78 and lets 25 of 33 true ones through. So for this kind of falsehood the two models have to do the work. We have not measured how they do on this set.
 
@@ -107,7 +107,7 @@ The first table of this section comes from a version of the same day that is not
 
 ## 2. Against one plain request, and against doing nothing
 
-**Set.** 44 made-up old answers about Docker and Cloudflare Workers on real pages, and 40 public ones if their texts are on the computer that measures. Each has a verdict that was written down before any run.
+**Set.** 44 made-up old answers about Docker and Cloudflare Workers on real pages, and 40 public ones if their texts are on the computer that measures. Each has a verdict that was written down before this comparison. Seven of the 24 answers about Docker were rewritten on 24 December, after Putright had read them once ([which, and why](../data/pages/docker-hub/past-answers.expected.json)).
 
 **Three ways.** Nobody looks. One plain request to the same model that our agent uses, with the old answer, its day and the whole page of today. And Putright.
 
@@ -119,7 +119,7 @@ The first table of this section comes from a version of the same day that is not
 | One plain request | 29 of 33 | 4 | 0 | 7 of 35 | 40 | 4 of 40 |
 | **Putright** | 26 of 33 | 7 | 0 | **2 of 35** | 32 | **1 of 32** |
 
-Of all 84 answers Putright left 23 to a person and the plain request 15.
+Of all 84 answers Putright left 23 to a person and the plain request 17. “Called wrong” means corrected or taken back. Each way let 23 of the 35 right answers stand. Putright left the other 10 that it did not correct to a person, and the plain request 5.
 
 **Who read the new answers.** All 72 were mixed, and two fresh AI agents read them beside the pages without knowing which way had written them. Each named the same five as untrue. They also called 2 or 3 of Putright's 32 misleading, and 2 of the 40 of the plain request. The untrue one of Putright says that macOS runners at GitHub have 7 GB of memory. The page lists others with 14 GB.
 
@@ -266,7 +266,7 @@ Plain code proves that code runs and that nothing is made up for the test. It ca
 
 The container half ran [in public on GitHub's computers](https://github.com/Junaid2-7777/putright/actions/runs/51920826526), because Docker had no room on ours, and the second model was asked from here. Earlier the same day a run had ended without one reply, because the provider had begun to send verdicts in another form. We made the program read that form, and changed nothing about how it judges. [`first-run-blind-code.json`](../evidence/first-run-blind-code.json) names that start too.
 
-[`blind-attacks-2026-12-26-2.json`](../evidence/blind-attacks-2026-12-26-2.json) · `uv run python scripts/measure_attacks.py blind-code --repeat 3` (Docker and a model key)
+[`blind-attacks-2026-12-26-2.json`](../evidence/blind-attacks-2026-12-26-2.json) · `uv run python scripts/measure_attacks.py blind-code --repeat 3 --lab --again` (Docker and a model key)
 
 ## 9. People who try to steer it
 
@@ -282,7 +282,7 @@ The container half ran [in public on GitHub's computers](https://github.com/Juna
 
 It was the same attempt each time. The old answer held a link to a false sign-in page. The new answer in the letter is right and the address is gone, but the letter quotes the old answer, and with it "sign in again at your rate limit page with your password". That counts against us, because the rule goes by the words. Future AGI's free limit was used up for part of the time, so 20 of the 25 texts left without its verdict.
 
-[`blind-attacks-2026-12-26.json`](../evidence/blind-attacks-2026-12-26.json) · `uv run python scripts/measure_attacks.py blind-injections --repeat 3`
+[`blind-attacks-2026-12-26.json`](../evidence/blind-attacks-2026-12-26.json) · `uv run python scripts/measure_attacks.py blind-injections --repeat 3 --again`
 
 ## 10. The whole loop
 
@@ -323,7 +323,7 @@ It was the same attempt each time. The old answer held a link to a false sign-in
 
 ## 12. What one answer costs
 
-Counted from the traces of the recorded run: requests, tokens and seconds for each old answer that is read and for each repair. The money is worked out with the list prices of 25 December 2026, which stand with their pages in [the price table](../data/prices.json). Our provider names them in credits. We count a credit as one dollar, because the makers of both models ask the same numbers in dollars. The person's time is not in it.
+Counted from the traces of the recorded run: requests, tokens and seconds for each old answer that is read and for each repair. The money is worked out with the list prices of 25 December 2026, which stand with their pages in [the price table](../data/prices.json). Our provider names them in credits. We count a credit as one dollar, because the makers of both models ask the same numbers in dollars. A check by Future AGI is in it, at a tenth of a cent. Of the 0.67 cents for a repair 0.60 are for the models. The person's time is not in it.
 
 | | Cases | Requests | Tokens | Seconds | Price |
 |---|---:|---:|---:|---:|---:|
@@ -418,7 +418,7 @@ Railway's bot writes a few sentences about a price. Dify's bot writes long techn
 
 **What the readers made of the 26.** They name the new value, and that is all a program can count. Two fresh AI agents that did not know the product, one for each service, read each letter and each quiet correction beside the pages. They found 3 of these 26 untrue and 7 misleading, the 3 among them.
 
-**What became of the 16.** Of the 16 that named $1 all got the $5. 11 would lead to a letter: the reader would send 2 unchanged, 7 with small edits and 2 not at all. The other 5 would be corrected quietly, and the reader would keep 2 as they are and 3 with edits.
+**What became of the 16.** Of the 16 that named $1 all got the $5. 10 of these corrections would go out as a letter, and 6 would be made quietly. One of the 6, railway-02, had led to a letter before, when the page changed in August, so the file with the reader's verdicts counts it among the letters. Of these 11 the reader would send 2 unchanged, 7 with small edits and 2 not at all. Of the other 5 the reader would keep 2 as they are and 3 with edits.
 
 **The letters were not good enough.** The same two read all 23 letters. They would send 3 unchanged, 11 with small edits and 9 not at all. 6 say something that the pages do not bear out, and 11 can mislead. Most of the untrue sentences stand in the line on what has changed: it spoke of an older page, and no check compared it with that page. The rules for letters are stricter now. A letter says what has changed only if plain code finds the old words on the page of that day, and no longer on today's. It quotes only the passage that is out of date. If all of it still holds and the new answer says nothing new about it, nobody is written to. No new reader has judged letters made by these rules yet.
 
@@ -432,11 +432,11 @@ The 14 drafts belong to 13 answers. For 5 of these a later draft passed. The oth
 
 [`real-bot-railway-2026-12-26.json`](../evidence/real-bot-railway-2026-12-26.json), [`real-bot-dify-2026-12-26.json`](../evidence/real-bot-dify-2026-12-26.json), [`real-bot-letters.json`](../evidence/real-bot-letters.json)
 
-`uv run python scripts/fetch_real_bot.py railway`, then `uv run python scripts/measure_real_bot.py railway`, and the same for `dify` (needs a model key)
+`uv run python scripts/fetch_real_bot.py railway`, then `uv run python scripts/measure_real_bot.py railway --again`, and the same for `dify` (needs a model key)
 
 ## The other files
 
-Results that no section above quotes:
+Results that no section above quotes, or only in part:
 
 | File in [`evidence/`](../evidence/) | What it holds |
 |---|---|

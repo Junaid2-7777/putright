@@ -12,13 +12,13 @@ In Railway's public forum the support bot told people in at least 16 threads tha
 
 The bot was right on its day, and on 15 December it [told somebody else $5](https://station.railway.com/questions/trial-volume-preservation-and-reversible-f4a1e043). The people from before still read $1. Whoever left because that was too little does not know that it is five times as much now. The same bot told three others that an idle service falls asleep after 10 minutes, and since about the end of August the page says 5 to 10.
 
-**We ran Putright over these 16 answers, and all 16 got the $5.** 11 would lead to a letter, and 5 are corrected quietly. One of the letters begins like this:
+**We ran Putright over these 16 answers, and all 16 got the $5.** 10 of these corrections would go out as a letter, and 6 are made quietly. One of the letters begins like this:
 
 > On 9 October 2026 I told you, in part: "You get $1 of usage credit each month" That is out of date, and I am sorry.
 >
 > On the Free plan you now get $5 of resource usage each month, not $1. That $5 resets every billing cycle and does not roll over.
 
-Railway does not use Putright, and nothing was sent. We only read the forum. [All 16 threads](evidence/real-bot-answers.json) are listed, with [what became of each](docs/benchmarks.md#14-real-answers-of-support-bots).
+Railway does not use Putright, and nothing was sent. We only read the forum. [All 16 threads](evidence/real-bot-answers.json) are listed, and so is [what became of each answer](evidence/real-bot-railway-2026-12-26.json). [What a reader made of the letters](docs/benchmarks.md#14-real-answers-of-support-bots) stands in the benchmarks.
 
 ![Twenty seconds of a recorded run: two old figures are struck out, three checks read the correction, a person approves it, and the customer reads the letter](docs/loop.gif)
 
@@ -50,7 +50,7 @@ Docker's pages of [21 January](https://github.com/docker/docs/commit/cd6b6e66f),
 
 ## The two questions of Track 04
 
-**How often does it resolve the issue without a human?** On a service it had never seen, [14 of 16 new questions](evidence/pages-cloudflare-workers-first.json) ended right: 12 answered, 2 rightly declined, one of them for a person to settle. Of the 24 old answers in the recorded run, 9 were still true and closed without anybody, 12 were corrected or taken back with a click for each letter, and 3 went to a person. Our rules were mended with those 24 in view, so that is no forecast.
+**How often does it resolve the issue without a human?** On a service it had never seen, [14 of 16 new questions](evidence/pages-cloudflare-workers-first.json) ended right: 12 answered, 2 rightly declined, one of them for a person to settle. Of the 24 old answers in the recorded run, 9 were still true and closed without anybody, 12 were corrected or taken back, and 3 went to a person. No letter leaves without a click. A script gave it for the pages of January and February, and 8 corrections still wait for yours on [the desk](https://putright.vercel.app/desk). Our rules were mended with those 24 in view, so that is no forecast.
 
 A new answer leaves at once if every check passes, because somebody is waiting. A correction waits for one click, because a second wrong answer is worse than a late one.
 
@@ -70,7 +70,7 @@ The agent never decides that its own answer is right. Each of these can stop it:
 ## The agent
 
 - **Tools.** It searches the pages and reads around a line. For code it searches a release, reads its source, adds a package, and runs the result in a container without network or keys. Rewritten code is a draft for a person to finish.
-- **Memory.** A ledger keeps every answer and what became of it. For an answer from a page, the agent sees what a person decided in similar cases. With that in view its first try was what the desk wanted in **17 of 18** test cases, and without it in 11 ([every case](docs/benchmarks.md#11-does-it-learn)).
+- **Memory.** A ledger keeps every answer and what became of it. For an answer from a page, the agent sees what a person decided in similar cases. With that in view its first try was what the desk wanted in **17 of 18** test cases, and without it in 11 ([the test](docs/benchmarks.md#11-does-it-learn), [every case](evidence/lessons-2026-12-26.json)).
 - **Planning.** Before it writes about a page, it names up to four points its answer has to settle. Plain code holds the draft against that list, and sends it back once if a point is missing or given up too early.
 - **Human approval.** On the desk, a page for your team, a person approves, rewords, declines or writes the answer. One click covers everybody who got the same answer to the same question, and corrections that message nobody can be approved together. An old answer that is still true closes itself.
 - **Limits.** After an outage it tries again by itself, up to three times. If one change leaves it more than 200 different answers to correct, it asks before it goes on.
@@ -97,8 +97,9 @@ A run of 25 December 2026, on a made-up question about real Cloudflare pages: "C
 
 - **It has stopped what our own checks let through.** A draft let some free accounts use a storage type that Cloudflare gives only to paid ones. Plain code and our second model had passed it. `groundedness` refused it, and the next draft left it out ([the run, step by step](evidence/trace-future-agi-objected.json)). In the first runs over 129 real answers it refused 14 drafts that both had passed, [4 of them rightly](docs/benchmarks.md#14-real-answers-of-support-bots).
 - **A check that counts.** If it says no, the agent gets the reason and one more try. If it has had that try already, a person decides. On [three blind sets](docs/benchmarks.md#1-false-answers-about-pages) it stopped 138 of 146 false answers and passed 113 of 114 true ones. Our second model stopped 141 and passed 106 to 109.
+- **Watch it stop a draft.** [Open this card](https://putright.vercel.app/desk#past-513d7728b27e), press “It is wrong” and choose the note. Plain code and the second model pass a draft that does not say when the limit resets. Future AGI refuses it, and the last draft says that the pages give no clock time. Every step stays there under “Everything it did”.
 - **Traces** of every model call, lookup and refusal, through `traceai-openai` and `fi-instrumentation-otel`.
-- **Scores** for every correction from a page, on the desk and in the trace.
+- **Scores** on the desk and in the trace, for every correction from a page that its check has read. Where its free limit was used up, the card says so.
 - **It found a bug.** On 3 repairs of code that ran together our second model gave no opinion. [The traces](evidence/traces-no-opinion.json), written by Future AGI's tracer to a file here, showed why: it had spent its whole reply on thinking. We limited that.
 
 ## Who needs this
@@ -118,11 +119,11 @@ Answers with code go out of date too: later releases broke 733 of 1,777 answers 
 | **145 of 146** | false answers stopped, over three test sets written without sight of the rules. [The one that got through, and how many true ones passed](docs/benchmarks.md#1-false-answers-about-pages) |
 | **35 of 36** | unfit repairs of code stopped in the weakest of three runs, in a set written the same way. [How many good ones passed](docs/benchmarks.md#8-bad-code-against-the-gate) |
 | **26 of 37** | outdated answers of two real support bots now name the new value, at the first run. [What a reader made of them, and of the others](docs/benchmarks.md#14-real-answers-of-support-bots) |
-| **2 of 35** | right answers called wrong, against 7 of 35 for one plain request to the same model. Neither missed an outdated one. [The whole comparison](docs/benchmarks.md#2-against-one-plain-request-and-against-doing-nothing) |
+| **2 of 35** | right answers corrected without need, against 7 of 35 for one plain request to the same model. Neither took an outdated one for right. [The whole comparison, with what went to a person](docs/benchmarks.md#2-against-one-plain-request-and-against-doing-nothing) |
 | **17 of 18** | first tries as the desk wanted them, once the agent had seen an earlier decision, against 11 of 18 without one. [An example](docs/benchmarks.md#11-does-it-learn) |
 | **26 of 28** | outcomes as written down beforehand, on [a service it had never seen](docs/benchmarks.md#4-a-service-it-had-never-seen) |
 | **203 of 249** | code answers with a removed import mended [by lookup](docs/benchmarks.md#5-code-repaired-by-lookup), without AI, and compared with the new release |
-| **0.7 US cents** | for the models, for each old answer that is put right, [at list prices](docs/benchmarks.md#12-what-one-answer-costs) |
+| **0.7 US cents** | for the models and Future AGI's check, for each repair of an old answer, [at list prices](docs/benchmarks.md#12-what-one-answer-costs) |
 | **5,337** | automated tests |
 
 **[Where it is weak, and every other result](docs/benchmarks.md#3-real-public-answers-the-weakest-result)**

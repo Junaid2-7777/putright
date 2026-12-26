@@ -3,6 +3,7 @@ import hashlib
 import itertools
 import json
 import re
+from collections import Counter
 
 from putright import fact_gate, measured
 from putright.libraries import LIBRARIES
@@ -160,14 +161,19 @@ def test_what_the_test_of_the_memory_found_is_told_as_it_was():
 def test_the_comparison_with_one_plain_request_has_the_figures_of_its_files():
     kept = lambda name: json.loads((ROOT / "evidence" / f"{name}.json").read_text(encoding="utf-8"))  # noqa: E731
     found, readers, said = kept("baseline-2026-12-26"), [kept(f"baseline-letters-2026-12-26{n}") for n in ("", "-2")], plain(BENCHMARKS)
-    assert readers[0]["letters"] == readers[1]["letters"] and readers[0]["untrue"] == readers[1]["untrue"] and len(readers[0]["untrue"]) == 5 and "Each named the same five as untrue." in said
+    of_way = lambda what: [[reader["letters"][way][what] for reader in readers] for way in ("Putright", "one plain request")]  # noqa: E731
+    assert readers[0]["untrue"] == readers[1]["untrue"] and len(readers[0]["untrue"]) == 5 and of_way("untrue") == [[1, 1], [4, 4]] and "Each named the same five as untrue." in said
+    assert of_way("misleading") == [[2, 3], [2, 2]] and "They also called 2 or 3 of Putright's 32 misleading, and 2 of the 40 of the plain request." in said
     for way, label in (("one plain request", "One plain request"), ("Putright", "Putright")):
         run, read = found["ways"][way]["runs"][0]["all"], readers[0]["letters"][way]
         late, right = run["outdated"], run["right"]
         assert late["missed"] == 0 and read["letters"] == run["letters"]["sent"] and not read["not_read"]
         assert f"| {label} | {late['found']} of {late['answers']} | {late['to_a_person']} | 0 | {right['false_alarms']} of {right['answers']} | {read['letters']} | {read['untrue']} of {read['letters']} |" in said
-    left = {way: sum(found["ways"][way]["runs"][0]["all"][part]["to_a_person"] for part in ("outdated", "right", "silent")) for way in ("Putright", "one plain request")}
+    ends = lambda way, *truth: Counter(case[way][0]["end"] for case in found["each"].values() if not truth or case["truth"] in truth)  # noqa: E731
+    left = {way: ends(way)["a person"] for way in ("Putright", "one plain request")}
     assert f"Of all {found['answers']} answers Putright left {left['Putright']} to a person and the plain request {left['one plain request']}." in said
+    assert ends("Putright", "true")["left alone"] == ends("one plain request", "true")["left alone"] == 23 and "Each way let 23 of the 35 right answers stand." in said
+    assert f"Putright left the other {ends('Putright', 'true')['a person']} that it did not correct to a person, and the plain request {ends('one plain request', 'true')['a person']}." in said
     prices = json.loads((ROOT / "data" / "prices.json").read_text(encoding="utf-8"))["per_million_tokens"]
     spent = {way: found["ways"][way]["spent"][0] for way in left}
     cents = {round(sum(n * prices[model][kind] for model, used in s["tokens"].items() for kind, n in used.items()) / 10_000) for s in spent.values()}

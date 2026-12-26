@@ -93,7 +93,7 @@ def test_the_start_page_corrects_the_sentence_twice_and_gives_the_dates():
 
 
 def test_the_start_page_says_what_the_memory_brought():
-    assert home(a_story())["learnt"] == "It also remembers what you decide. When it had seen what a person said about a similar answer, its first try was what they wanted in 17 of 18 test cases. Without that it was 11."
+    assert home(a_story())["learnt"] == "It also remembers what you decide. In a test with cases that an AI agent made up, its first try was what the desk wanted in 17 of 18 once it had seen an earlier decision about a similar answer. Without one it was 11."
 
 
 def test_the_start_page_gives_the_answer_that_was_written_last():
@@ -120,8 +120,18 @@ def test_the_four_ends_have_the_numbers_of_the_recording():
     script = [d | {"decided": {"by_script": 2 * (d["day"] < "2025-03"), "waiting": 0}} for d in a_story()["days"] if not d.get("check")]
     assert "In the recording a script pressed Approve on 21 January and 22 February." in home(a_story(days=script))["ends-about"], "no person had read those letters"
     assert all(f"1 {end}" in seen["four"] for end in ("corrected", "still true", "taken back", "left to a person"))
-    assert "its groundedness check read 5 answers and stopped 1 of them." in seen["cloud-about"] and "keeps a trace for 14 days, so the recorded file of the run above is drawn here: trace 7f3a" in seen["cloud-about"]
+    assert "its groundedness check read 5 drafts and stopped 1 of them." in seen["cloud-about"] and "keeps a trace for 14 days, so the recorded file of the run above is drawn here: trace 7f3a" in seen["cloud-about"]
     assert "Searches and reads, 2 times" in seen["trace"] and "Future AGI: groundedness" in seen["trace"]
+
+
+def test_the_start_page_leads_to_the_draft_that_future_agi_stopped():
+    """Its two refusals stand in second tries, which open only after a note on the desk. Without this link nobody finds them."""
+    tries = [{"note": "Look again.", "steps": [{"at": 9.0, "who": "Future AGI", "what": "not grounded", "text": "", "ok": False}]}]
+    wrong = {"past-1": [{"note": "No.", "steps": []}], "past-2": tries}
+    script = "({said: $('cloud-about').textContent, to: [...$('cloud-about').querySelectorAll('a')].map(a => a.href)})"
+    seen = home(a_story(prepared={"notes": {}, "wrong": wrong, "questions": []}), script)["value"]
+    assert "stopped 1 of them. Watch it stop one: press “It is wrong” on that card and choose the note." in seen["said"] and seen["to"] == ["/desk#past-2"]
+    assert "Watch it stop one" not in home(a_story())["cloud-about"], "a recording without such a draft promises none"
 
 
 def test_the_run_that_future_agi_stopped_is_not_taken_for_the_one_that_is_drawn():
@@ -178,7 +188,7 @@ def test_the_figures_about_real_bots_come_from_the_evidence():
     first, public = m["releases"][0], m["public"]
     assert f"{first['library']} {first['release']} broke {first['broke']} code answers" in seen["real"] and f"{first['told']} of them had been given in the last 30 days, or in a thread that was still open, to {first['told_people']} people." in seen["real"]
     assert f"An AI agent also looked up {public['answers']} public answers about prices and limits, by staff, by other users and by bots. {public['contradicted']} contradict" in seen["real"] and f"{public['borderline']} of them narrowly" in seen["real"]
-    assert seen["bot"] == "In Railway’s public forum the support bot told people in at least 16 threads, such as this one, that the free plan includes $1 of usage a month. The price page said so then. Since 2 December 2026 it says $5, and on 25 December none of those threads had been corrected. The bot was right on its day, and nobody went back. So we ran Putright over these 16 answers. All 16 got the $5. 11 would lead to a letter, and 5 are corrected quietly. Railway does not use it, and nothing was sent."
+    assert seen["bot"] == "In Railway’s public forum the support bot told people in at least 16 threads, such as this one, that the free plan includes $1 of usage a month. The price page said so then. Since 2 December 2026 it says $5, and on 25 December none of those threads had been corrected. The bot was right on its day, and nobody went back. So we ran Putright over these 16 answers. All 16 got the $5. 10 of these corrections would go out as a letter, and 6 are made quietly. Railway does not use it, and nothing was sent."
     assert "On the Free plan you now get $5 of resource usage each month, not $1." in seen["pair"] and "You get $1 of usage credit each month." in seen["pair"], "one answer stands beside its correction"
     links = home(a_story(), "[...$('bot').querySelectorAll('a')].map(a => a.href)")["value"]
     assert links == [m["bot"][k] for k in ("thread", "page_then", "page_since")] and "station.railway.com" in links[0] and all("web.archive.org/web/202612" in link for link in links[1:])

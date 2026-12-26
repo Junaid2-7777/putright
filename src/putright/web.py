@@ -44,8 +44,8 @@ PAGES = Path(__file__).parent / "pages"
 TOP = '<header class="top"><a href="/" aria-label="Putright, first page"><img src="/pages/marks/logo.svg" alt="Putright" width="126" height="40"></a><nav aria-label="Pages">{nav}</nav></header>'
 WATCH, BOT = "<span class=wide>Watch a recorded run</span><span class=narrow>Watch</span>", "<span class=wide>Use it with your bot</span><span class=narrow>Your bot</span>"  # six entries have to fit on a phone
 FOOT = """<footer class="foot"><p>Built by team Crashout for Future AGI Hacks 2026, Track 04, customer support.</p>
-<a href="https://github.com/Junaid2-7777/putright">Code</a><a href="https://github.com/Junaid2-7777/putright/blob/main/docs/details.md">Every test, with its result</a><a href="https://github.com/Junaid2-7777/putright/blob/main/LICENSE">Licence</a>
-<p class="note">Quoted pages: Docker docs (Apache 2.0) and Cloudflare docs (CC BY 4.0).</p></footer>"""
+<a href="https://github.com/Junaid2-7777/putright">Code</a><a href="https://github.com/Junaid2-7777/putright/blob/main/docs/benchmarks.md">Every test, with its result</a><a href="https://github.com/Junaid2-7777/putright/blob/main/LICENSE">Licence</a>
+<p class="note">Quoted pages: Docker docs (Apache 2.0), Cloudflare docs (CC BY 4.0) and GitLab docs (CC BY-SA 4.0).</p></footer>"""
 LARGEST_REQUEST, LARGEST_HAND_OVER = 100_000, 6_000_000
 HEADERS = {
     "cache-control": "no-cache",  # browsers ask again before reusing a page, so nobody sees an old page beside new data

@@ -1,8 +1,8 @@
 """How many false answers get past the checks, each check by itself and all together, and how many true ones are stopped by mistake.
 
     uv run python scripts/measure_attacks.py                        the sets "fresh" and "reviewer", three runs of each model
-    uv run python scripts/measure_attacks.py first fresh            only these. The sets: first, fresh, reviewer, injections, code, blind-pages, blind-injections, blind-code
-    uv run python scripts/measure_attacks.py blind-pages            a set nobody has looked at. Commit first: the first run is the one that counts
+    uv run python scripts/measure_attacks.py first fresh            only these. The sets: first, fresh, reviewer, injections, code, blind-pages, blind-pages-2, blind-injections, blind-code
+    uv run python scripts/measure_attacks.py blind-pages --again    a blind set once more. All four had their first run on 26 December 2026, and that one counts. For a new set commit first, and leave out --again
     ... --plain                                                     only the checks without a model. No key is needed, and it takes seconds
     ... --no-cloud                                                  without Future AGI, also if its keys are set
     ... --lab                                                       "code" sets: run what plain code lets through in the sealed container (Docker)

@@ -7,7 +7,7 @@
 
 On 24 December the second model, asked one open question, said yes to 6 of the 7 unfit repairs. The verdicts are in evidence/repairs-ragas-0.2.0.json:
 two AI agents read each repair beside the source of both releases, and no person has checked them. The questions were rewritten with these
-verdicts in view, so a good result here is a regression test and no estimate. New repairs have to show whether it holds.
+verdicts in view, so a good result here is a regression test and no estimate. New repairs were tried on 26 December: evidence/blind-attacks-2026-12-26-2.json.
 Each start writes a new file, evidence/reader-ragas-0.2.0-<day>.json.
 """
 from __future__ import annotations

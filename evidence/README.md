@@ -30,6 +30,13 @@ What the results mean, with the weak ones, stands in [the benchmarks](../docs/be
 | `after-a-refusal.json` | 123 answers about these two services that passed the gate after it had refused a draft, each judged | `after_a_refusal.py`, then an AI agent judged them |
 | `past-docker-hub.json`, `past-cloudflare-workers-first.json`, `past-cloudflare-workers.json` | Made-up old answers about the same services | `measure_past.py` |
 | `loops.json` | Three runs of the whole program, from the question to the letter | `loops.py` |
+| `blind-attacks-2026-12-26.json` | The second blind set, 60 false and 40 true answers about GitHub's pages, and 24 attempts to steer the agent. First run, three times | `measure_attacks.py blind-pages blind-injections` |
+| `blind-attacks-2026-12-26-3.json` | The third blind set, 50 false and 50 true answers about GitLab's pages. First run, three times. In the third, 45 verdicts of Future AGI are missing | `measure_attacks.py blind-pages-2` |
+| `blind-attacks-2026-12-26-4.json` | The second blind set again, plain code alone, after the rules had been mended with it in view | `measure_attacks.py blind-pages --plain --again` |
+| `baseline-2026-12-26.json` | 84 old answers three ways: nobody looks, one plain request to the model, and Putright | `measure_baseline.py` |
+| `baseline-letters-2026-12-26.json`, `baseline-letters-2026-12-26-2.json` | Which of the 72 new answers of that comparison are untrue or misleading | two AI agents that did not know which way had written them |
+| `lessons-2026-12-26.json` | The same cases without and with an earlier decision of the desk | `measure_lessons.py` |
+| `cost-2026-12-26.json` | Requests, tokens, seconds and price of each answer in the recorded run | `measure_cost.py` |
 
 ## Public answers about prices and limits
 
@@ -41,10 +48,11 @@ What the results mean, with the weak ones, stands in [the benchmarks](../docs/be
 | `real-answers-messages.json` | The 42 letters of the third run | an AI agent that did not know the product judged them |
 | `public-answers.json` | Who gave the 280 answers, and how many the page of today contradicts | an AI agent collected and compared them |
 | [`public-answers-rules.md`](public-answers-rules.md) | The rules by which they were collected, written before any answer was read, with every later change | the notes of that agent, shortened |
-| `real-bot-answers.json` | 56 answers of three public support bots against the page of their day and of today, and the 16 threads in which one of them still names an old free limit | AI agents, by a rule written beforehand. The file says where they departed from it |
+| `real-bot-answers.json` | 56 answers of two public support bots, on three services, against the page of their day and of today, and the 16 threads in which one of them still names an old free limit | AI agents, by a rule written beforehand. The file says where they departed from it |
 | `real-bot-railway-*.json`, `real-bot-dify-*.json` | Putright on real answers of two of these bots, first run | `measure_real_bot.py` |
 | `real-bot-letters.json` | The 23 letters and 24 stored corrections of that run | AI agents that did not know the product judged them |
 | `how-often.json` | How often the pages of Docker and Cloudflare changed an amount in two years | `how_often.py` |
+| `how-much-work.json` | An estimate of the work for one company, with every assumption | `how_much_work.py` |
 
 In the `real-answers` files `own_day` and `today` are what Putright said, with its mistakes. `own_day_expected` and `page_of_today` are the opinion of one AI agent.
 

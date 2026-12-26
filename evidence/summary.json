@@ -793,22 +793,20 @@
   },
   {
    "name": "real_bot_railway_free_credit_letters",
-   "value": "11",
+   "value": "10",
    "file": "evidence/real-bot-railway-2026-12-26.json",
-   "field": "the same, told",
+   "field": "the same, the last of their repairs ends in tell",
    "said": [
-    "# would lead to a letter, and \\d+ are corrected",
-    "the \\$5\\. # would lead to a letter"
+    "# of these corrections would go out as a letter"
    ]
   },
   {
    "name": "real_bot_railway_free_credit_quietly",
-   "value": "5",
+   "value": "6",
    "file": "evidence/real-bot-railway-2026-12-26.json",
-   "field": "the same, not told",
+   "field": "the same, the last of their repairs ends in correct quietly",
    "said": [
-    "would lead to a letter, and # are corrected",
-    "The other # would be corrected quietly"
+    "would go out as a letter, and # (?:are|would be) made quietly"
    ]
   },
   {
@@ -1523,6 +1521,6 @@
   "python_modules": 74,
   "scripts": 57,
   "evidence_files": 77,
-  "tests": 5337
+  "tests": 5338
  }
 }

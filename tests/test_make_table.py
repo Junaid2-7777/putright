@@ -67,7 +67,7 @@ def test_the_section_on_two_real_bots_says_what_the_files_hold(table):
     for name, (_, patterns) in make_table.OF_TWO_BOTS.items():
         assert not patterns or re.search(patterns[0].replace("#", make_table.NUMBER), make_table.plain(said)), f"{name} is not said there any more, so nothing guards it"
     for right, wrong in (("found 3 of these 26 untrue", "found 2 of these 26 untrue"), ("untrue and 7 misleading, the 3", "untrue and 6 misleading, the 3"), ("At Dify 14 of the 20", "At Dify 13 of the 20"), ("rewrote 7 of them, 6 without", "rewrote 7 of them, 5 without"), ("none of the 5", "none of the 4"),
-                         ("Of the 16 that", "Of the 15 that"), ("$5. 11 would", "$5. 12 would"), ("The other 5 would", "The other 4 would"), ("each of the 25 new", "each of the 24 new"), ("new value and 1 was", "new value and 2 was")):  # fmt: skip
+                         ("Of the 16 that", "Of the 15 that"), ("$5. 10 of these", "$5. 11 of these"), ("a letter, and 6 would", "a letter, and 5 would"), ("each of the 25 new", "each of the 24 new"), ("new value and 1 was", "new value and 2 was")):  # fmt: skip
         assert right in said and make_table.complaints(said.replace(right, wrong), table), wrong
     held = make_table.load("real-bot-letters")["what"]
     assert "each service judged by a fresh AI agent" in held and "Two fresh AI agents that did not know the product, one for each service," in said and "The same reader" not in said, "nobody read the letters of both"
