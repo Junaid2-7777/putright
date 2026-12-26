@@ -113,6 +113,75 @@ def test_a_page_written_anew_breaks_nothing(monkeypatch, two):
     assert facts.answer_in(row["message"]) == ANSWER
 
 
+TRIAL_BODY = "The free trial ends after 30 days, or sooner once the $5 trial credit runs out. The Free plan includes $1 of usage credit each month."
+
+
+@pytest.fixture
+def trial(tmp_path):
+    """One line gives both amounts. Then there is a line for each, and then one of the two is another."""
+    texts = {"2026-10-01": "After 30 days pass or $5 is spent, the trial reverts to the Free plan, which provides $1 of free credit each month.",
+             "2026-11-01": "The trial ends after 30 days or when its credit of $5 is spent.\n\nThe Free plan includes $1 of usage credit each month.",
+             "2026-12-01": "The trial ends after 30 days or when its credit of $5 is spent.\n\nThe Free plan includes $5 of usage credit each month."}  # fmt: skip
+    for day, text in texts.items():
+        (tmp_path / day).mkdir()
+        (tmp_path / day / "plans.md").write_text(f"# Plans\n\n{text}\n", encoding="utf-8")
+    pages = [Pages("Rail", tmp_path, day) for day in texts]
+    lines = [{"page": s.page, "under": s.under, "text": s.text} for s in pages[0].statements()]
+    said = "The free trial ends after 30 days, or sooner once the $5 trial credit runs out."
+    return pages, {"lines": lines, "standing": tie.FINE, "why": "", "parts": [{"said": said, "standing": tie.FINE, "lines": lines}], "rest": "", "unchecked": []}
+
+
+def reads_both(monkeypatch):
+    """The model finds each of the two sentences on the line that has its words."""
+    asked = []
+
+    async def ask(name, rules, prompt, kind, model_name):
+        asked.append(prompt)
+        told = prompt.split("<answer>")[1].split("</answer>")[0]
+        facts_found = [tie.Part(said=x, because=[i]) for i, x in enumerate(TRIAL_BODY.replace("out. ", "out.|").split("|")) if x in told]
+        return tie.Parts(facts=facts_found, rest="")
+
+    monkeypatch.setattr(tie, "_ask", ask)
+    return asked
+
+
+def test_an_amount_beside_the_checked_part_is_watched_once_its_line_is_gone(monkeypatch, trial):
+    """It stood on the same line as the part, so nobody had named it as missing. The new page gives it on a line of its own, and that one has to be watched."""
+    async def never(*_, **__):
+        raise AssertionError("the agent was called")
+
+    pages, check = trial
+    monkeypatch.setattr(facts, "state", never)
+    reads_both(monkeypatch)
+    second(monkeypatch)
+    row = asyncio.run(facts.correct({"question": "What happens after the trial?", "body": TRIAL_BODY, "original_body": None}, check, check["lines"], pages[1], "1 October 2026", "1 November 2026"))
+    assert row["proof"]["still_true"] and not row["proof"]["unchecked"]
+    assert [p["said"].split()[1] for p in row["proof"]["parts"]] == ["Free", "free"] and any("$1 of usage" in x["text"] for x in row["proof"]["watched"])
+
+
+def test_an_amount_beside_the_checked_part_is_corrected_if_no_page_gives_it_any_more(monkeypatch, trial):
+    """Seen in a run on real answers: "the trial ends after 30 days" was confirmed, and "$1 of usage credit" stayed in the same answer after it had become $5."""
+    seen = {}
+
+    async def state(question, pages, watch, old, gone, note, was_wrong, only_part, *_):
+        seen.update(old=old, only_part=only_part)
+        lines = [{"page": s.page, "under": s.under, "text": s.text} for s in pages.statements()[1:]]
+        return facts.Said(facts.Stated(answer="The Free plan now includes $5 of usage credit each month.", because=[1], changed="The credit went up."), lines, None, [], 1, 1)
+
+    async def no(*_):
+        return ""
+
+    pages, check = trial
+    monkeypatch.setattr(facts, "state", state)
+    monkeypatch.setattr(facts, "nothing_changes", no)
+    reads_both(monkeypatch)
+    second(monkeypatch)
+    row = asyncio.run(facts.correct({"question": "What happens after the trial?", "body": TRIAL_BODY, "original_body": None}, check, check["lines"], pages[2], "1 October 2026", "1 December 2026"))
+    assert seen == {"old": "The Free plan includes $1 of usage credit each month.", "only_part": True}
+    assert not row["proof"]["still_true"] and 'in part: "The Free plan includes $1 of usage credit each month." That is out of date' in row["message"] and "$5 of usage credit" in row["message"]
+    assert "30 days" not in row["message"].split("The page, as it stood")[0] and len(row["proof"]["parts"]) == 2  # the part that still holds stays watched, and nobody is told that it changed
+
+
 def test_an_answer_that_is_all_facts_is_kept_if_the_new_page_still_says_them(monkeypatch, two):
     """The agent looks at the question, and gave up on "which hosts can do this?" although the price in the answer still stood."""
     async def never(*_, **__):

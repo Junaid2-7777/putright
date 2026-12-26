@@ -827,6 +827,32 @@ async def _still_by_part(question: str, lost: list[dict], after: Pages, together
     return ([], None, []) if objected else (list({x["text"]: x for p in again for x in p["lines"]}.values()), each[0][1], [])
 
 
+async def _beside(question: str, whole: str, check: dict, gone: list[dict], same: list[dict], after: Pages) -> tuple[list[dict], list[dict], list[str]]:
+    """Amounts of an old answer that no checked part speaks of, because a line of another part gave them too. When that line goes, somebody has to look at them:
+    "The trial ends after 30 days" was confirmed, and "$1 of free credit a month" in the same answer went with it, months after it had become $5.
+    Three things come back: what a page gives today, with its lines; the sentences whose amount no page gives any more, with the lines they stood on; and the amounts that a person has to look up."""
+    from .tie import FINE, NoReply, left_out, parts
+
+    known = check.get("parts") or []
+    without = lambda x, lines: left_out(question, x, [*({"said": p["said"], "lines": []} for p in known), {"said": "", "lines": lines}], after)  # noqa: E731
+    everywhere = [{"page": s.page, "under": s.under, "text": s.text} for s in after.statements()]
+    stand, fell, left = [], [], []
+    for x in points(whole) if known else ():
+        carried_by_them = [a for a in without(x, []) if a not in without(x, gone)]
+        if not (slipped := [a for a in carried_by_them if a in without(x, same)]):
+            continue
+        if nowhere := [a for a in slipped if a in without(x, everywhere)]:
+            fell.append({"said": x, "standing": FINE, "lines": [g for g in gone if any(a not in without(x, [g]) for a in nowhere)]})
+            continue
+        try:
+            found = [p for p in (await parts(question, x, after))[0] if p["standing"] == FINE and _flat(p["said"]) in _flat(whole)]
+        except NoReply:
+            found = []
+        stand += [p for p in found if any(a not in left_out(question, x, [p], after) for a in slipped)]
+        left += [a for a in slipped if a in left_out(question, x, found, after)]
+    return stand, fell, left
+
+
 def _advice_that_turned(old: str, check: dict, after: Pages, was_wrong: bool = False) -> list[str]:
     """Sentences of an old answer beside its checked parts that a page of today contradicts: "there is no way back to Free", where it now tells how,
     or a setting that nothing reads any more. They belong into the same letter. Each name counts once, and a letter has room for a few only."""
@@ -874,6 +900,10 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
         settled = [x for p in lost if p["said"] in [x["said"] for x in again] for x in p["lines"]]
         lost = [p for p in lost if p["said"] not in [x["said"] for x in again]]
         gone = [x for x in gone if x not in settled or any(x in p["lines"] for p in lost)]
+    beside, fell, unseen = await _beside(answer["question"], whole, check, gone, same, after) if same else ([], [], [])
+    if fell:  # what was looked at still holds, and an amount beside it is on no page any more
+        again, lost, same = [p | {"lines": same} for p in lost] + beside, fell, []
+        gone = [x for x in gone if any(x in p["lines"] for p in fell)]
     owed = bool(check.get("owed") and last_told)  # the letter they hold took the answer back and had no better one
     then = day_they_stood(gone, after, answer.get("release"), before and before.version)
     if before and answer.get("release") and before.missing(gone) and not (kept := replace(after, version=answer["release"])).missing(gone):
@@ -881,14 +911,14 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
     part = "\n".join([*(with_its_name(p["said"], old) for p in lost), *(_advice_that_turned(old, check, after, was_wrong) if lost and gone else ())])
     if lost and not any(p.get("corrected") or _flat(p["said"]) in _flat(old) for p in lost):  # this part has never been corrected, whatever happened to another one
         earlier = received = ""
-    others = [*(p for p in check.get("parts") or [] if p not in lost and p["said"] not in [x["said"] for x in again]), *again]  # they still hold, and somebody has to go on watching them
+    others = [*(p for p in check.get("parts") or [] if p not in lost and p["said"] not in [x["said"] for x in again]), *again, *(beside if same else ())]  # they still hold, and somebody has to go on watching them
     keep = lambda said, lines, changed=True: {"parts": [*others, *([{"said": said, "standing": "fine", "lines": lines, "corrected": changed}] if lines else [])], "watched": list({x["text"]: x for x in [*(x for p in others for x in p["lines"]), *lines]}.values())} if others else {}  # noqa: E731
     unread = "" if not part or " ".join(part.split()) == " ".join(old.split()) else part  # what the message may not claim to have checked
     checked = part  # the letter quotes these passages, and not the words around them
     part = "" if not others and len(part) > 0.7 * len(old) and all(_flat(p["said"]) in _flat(old) for p in lost) else part  # then it is the answer. Not if another part still holds: that one would be taken back with it
     if same:  # the page was only written anew
         return {"method": "agent", "status": "repaired", "code": quoted(same), "message": told(old, same, published, unread, AMOUNTS, after, answer["question"]), "reason": "", "steps": [{"step": "proof", "about": f"the page still says it, in {len(same)} other line{'s' if len(same) > 1 else ''}", "ok": True, "at": 0}],
-                "proof": {"seconds": 0, "tokens": 0, "was": check["lines"], "marks": marks.model_dump(), "kind": "pages", "release": after.version, "lines": [*(x for x in check["lines"] if x not in gone), *same], "still_true": True, "changed": "", "unchecked": check.get("unchecked") or []} | keep(part or old, same, False) | ({"part": part} if part else {})}  # fmt: skip
+                "proof": {"seconds": 0, "tokens": 0, "was": check["lines"], "marks": marks.model_dump(), "kind": "pages", "release": after.version, "lines": [*(x for x in check["lines"] if x not in gone), *same], "still_true": True, "changed": "", "unchecked": list(dict.fromkeys([*(check.get("unchecked") or []), *unseen]))} | keep(part or old, same, False) | ({"part": part} if part else {})}  # fmt: skip
     part = check.get("owed_part") or (old if check.get("owed") and others else part)  # only this was taken back. What is found now stands beside the others, and they are watched as before
     old = part or old
     said = await state(answer["question"], after, watch, old, gone, note, was_wrong, bool(part), before if gone and not was_wrong else None, lessons, **({"plan": check["plan"]} if check.get("plan") else {}), **({"owed": True} if check.get("owed") else {}))
