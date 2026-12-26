@@ -108,8 +108,8 @@ async def _tied(question: str, answer: str, pages: Pages) -> tuple[str, list[dic
         if isinstance(verdict, tuple):
             return *verdict, _other_way(found, question, answer, pages)
         prompt, picked, wrong = prompt + verdict.more, verdict.picked, verdict.wrong
-        if not picked:
-            break
+        if not verdict.more:
+            break  # a second request would hold nothing that the first did not
     return UNSURE, _kept(pages, picked), found.doubt or f"Not all of it stands on the page: {'; '.join(wrong)}", _other_way(found, question, answer, pages)
 
 
@@ -270,7 +270,7 @@ class Again:
     """The lines do not settle it yet, and this is what to tell the model."""
     picked: list[int]
     wrong: list[str]
-    more: str = ""
+    more: str = ""  # nothing if we know nothing that it has not read already
 
 
 def _judge(found: Found, question: str, answer: str, pages: Pages, near: list[int]) -> tuple[str, list[dict], str] | Again:
@@ -286,8 +286,10 @@ def _judge(found: Found, question: str, answer: str, pages: Pages, near: list[in
         return FINE, _kept(pages, picked), ""
     if not picked:
         return Again(picked, wrong)
-    better = _enough(answer, question, pages, near) if wrong else []
-    return Again(picked, wrong, f"\n\nYou pointed at {picked}. " + (f"They do not carry the whole answer: {'; '.join(wrong)}. " + (f"Lines {better} may. Read them." if better else "Point at the lines that do, if there are any.") if wrong else "Look once more: does the page say all of it or not?"))
+    if not wrong:  # the gate finds every amount in these lines, and the model still objects. There is nothing to tell it that it has not read, and an objection is not asked away
+        return Again(picked, wrong)
+    better = _enough(answer, question, pages, near)
+    return Again(picked, wrong, f"\n\nYou pointed at {picked}. They do not carry the whole answer: {'; '.join(wrong)}. " + (f"Lines {better} may. Read them." if better else "Point at the lines that do, if there are any."))
 
 
 def _enough(answer: str, question: str, pages: Pages, near: list[int]) -> list[int]:

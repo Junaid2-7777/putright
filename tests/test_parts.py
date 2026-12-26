@@ -419,3 +419,25 @@ def test_a_part_without_a_figure_is_not_called_out_of_date_because_the_page_fell
     check = {"lines": old, "standing": tie.FINE, "why": "", "parts": [{"said": said, "standing": tie.FINE, "lines": old}], "rest": "advice"}
     row = asyncio.run(facts.correct({"question": "How do I restore a table?", "body": f"{said}, and I would do that every single day before I touch anything.", "original_body": None}, check, old, after, "1 May 2025", "1 January 2026", before=before))
     assert "out of date" not in row["message"] and "This is what the page says about that now." in row["message"]
+
+
+@pytest.mark.parametrize(("found", "answer", "requests", "verdict"), [
+    # the gate finds the figure in the line, and the model objects all the same. It has read all that we know
+    ({"because": [0], "problem": "The line does not speak of scripts."}, "Workers Free allows a Worker size of 3 MB.", 1, tie.UNSURE), ({"because": [0], "everything_is_said": False}, "Workers Free allows a Worker size of 3 MB.", 1, tie.UNSURE),
+    ({"because": [0], "everything_is_said": True}, "Workers Free allows a Worker size of 3 MB.", 1, tie.FINE), ({"problem": "No line says it."}, "Workers Free allows a Worker size of 3 MB.", 1, tie.UNSURE),
+    # the gate does not find it there, and the second request says what is missing
+    ({"because": [1], "everything_is_said": True}, "Workers Free allows a Worker size of 3 MB.", 2, tie.UNSURE),
+])  # fmt: skip
+def test_the_reader_is_asked_again_only_if_there_is_something_new_to_tell_it(monkeypatch, tmp_path, found, answer, requests, verdict):
+    (tmp_path / "1").mkdir()
+    (tmp_path / "1" / "limits.md").write_text("# Limits\n\n| Feature | Workers Free | Workers Paid |\n| --- | --- | --- |\n| Worker size | 3 MB | 10 MB |\n\nQueues have no such limit.\n", encoding="utf-8")
+    prompts = []
+
+    async def reply(name, rules, prompt, kind, model_name):
+        prompts.append(prompt)
+        return tie.Found(**found)
+
+    monkeypatch.setattr(tie, "_ask", reply)
+    said = asyncio.run(tie.tie("How big may it be?", answer, Pages("Workers", tmp_path, "1", names=NAMES)))
+    assert (len(prompts), said[0]) == (requests, verdict), said
+    assert requests == 1 or prompts[1].startswith(prompts[0]) and "do not carry the whole answer" in prompts[1]
