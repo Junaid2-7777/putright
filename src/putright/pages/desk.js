@@ -92,7 +92,7 @@ function drawTop() {
 }
 /* Each notice says what is the matter and what to do about it */
 function drawNotices(busy) {
-  const key = data.no_key ? 'no key for an AI model is set. Copy .env.example to .env, put the key there and start again.' : 'the AI model gave no reply.'
+  const key = data.no_key ? 'no key for an AI model is set. Copy .env.example to .env, put the key there and start again.' : `${data.why_unread}.`
   const list = [
     data.looking_only && ['You can look at everything here. Deciding, sending back and loading a new version need the key of the operator.'],
     data.forgets && ['This browser keeps no data for this site, so your decisions last only until you leave this page.'],

@@ -20,6 +20,7 @@ def putright(monkeypatch):
     """Type one command. Nothing is really served."""
     monkeypatch.setattr(web, "start_tracing", lambda: "nowhere")
     monkeypatch.setattr(cli, "run", lambda *_: None)
+    monkeypatch.setattr(cli, "do_both_answer", lambda: "")  # see test_provider_faults.py
 
     def typed(*args):
         monkeypatch.setattr(sys, "argv", ["putright", *map(str, args)])

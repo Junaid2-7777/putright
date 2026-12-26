@@ -87,6 +87,7 @@ class Shared:
         self.nearby: dict[tuple[str, str], list[dict]] = {}  # see near()
         self.reporting: set[str] = set()  # answers a person reported and we are testing now
         self.unreadable: set[str] = set()  # past answers for which the model gave no reply. They wait for "Carry on" or a restart
+        self.why_unread = ""  # what the desk says of them. Kept from that moment, because a later request may go well, or fail in another way
         self.unreadable_pages = 0  # how many live pages the last look could not read
         self.said_again = lru_cache(maxsize=10_000)(self._said_again)  # the desk asks for every letter each time it is read, and a stored version never changes
         # People who are waiting on the page never queue behind a long run of repairs.

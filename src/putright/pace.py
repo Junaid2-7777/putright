@@ -14,7 +14,7 @@ from pathlib import Path
 import httpx
 from opentelemetry import trace
 
-from .settings import ROOT
+from .settings import ROOT, at_openai
 
 log = logging.getLogger("putright")
 URGENT: ContextVar[bool] = ContextVar("urgent", default=False)  # True while a person is waiting for the result
@@ -104,7 +104,8 @@ def pause() -> int:
 WHOLE = 150.0
 
 FIRST_TRY = 6500  # nine in ten replies fit in this, and the provider counts what is reserved, not what is used
-ROOM = re.compile(rb'("max_(?:completion_)?tokens"\s*:\s*)(\d+)')
+ROOM = re.compile(rb'("max_(?:completion_|output_)?tokens"\s*:\s*)(\d+)')
+CUT_OFF = re.compile(rb'"finish_reason"\s*:\s*"length"|"reason"\s*:\s*"max_output_tokens"')  # in a chat completion, and in a response of OpenAI
 
 
 def reserved(body: bytes) -> int:
@@ -119,7 +120,7 @@ class PacedClient(httpx.AsyncClient):
             small = ROOM.sub(lambda m: m[1] + str(FIRST_TRY).encode(), request.content, count=1)
             headers = {k: v for k, v in request.headers.items() if k != "content-length"}
             response = await self._paced(httpx.Request(request.method, request.url, headers=headers, content=small, extensions=request.extensions), **options)
-            if response.status_code != 200 or not re.search(rb'"finish_reason"\s*:\s*"length"', await response.aread()):
+            if response.status_code != 200 or not CUT_OFF.search(await response.aread()):
                 return response
         return await self._paced(request, **options)
 
@@ -139,7 +140,7 @@ class PacedClient(httpx.AsyncClient):
                     raise
                 raise httpx.ReadTimeout(f"no whole reply within {WHOLE:g} seconds", request=request) from None
             PACER.read(response.headers)
-            if response.status_code != 429 or attempt == PACER.max_waits:
+            if response.status_code != 429 or attempt == PACER.max_waits or at_openai() and b"insufficient_quota" in await response.aread():  # said of an account without credit, and no pause helps there. Others say it of a limit too
                 return response
             text = (await response.aread()).decode("utf-8", "replace")
             asked = re.search(r"after (\d+) sec", text)
