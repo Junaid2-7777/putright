@@ -237,11 +237,12 @@ async def run_release(here: Shared, old: str, new: str, retested: bool = False, 
 
 def say_what_was_down(here: Shared, version: str, not_begun: bool = False) -> None:
     """One sentence for all answers that got no repair because the model or the lab could not be reached. not_begun: also count those that nobody has tried since."""
-    held = here.store.rows(f"select r.reason from repairs r join answers a on a.id=r.answer where a.status='broken' and r.after_release=? and {HELD_UP}", version)
+    held = here.store.rows(f"select r.answer, r.reason from repairs r join answers a on a.id=r.answer where a.status='broken' and r.after_release=? and {HELD_UP}", version)
     if held:
-        count = len([b for b in here.unfinished() if b["tested_on"] == version]) if not_begun else len(held)
-        one, why = count == 1, " ".join(sorted({r["reason"] for r in held}))
-        here.store.event("error", f"{count} {'answer has' if one else 'answers have'} no repair yet. {why}" + ("" if tries_left(here) and not limits.reached(here.store, version) else f" Press Carry on to take {'it' if one else 'them'} up again."))
+        named = {b["id"] for b in here.unfinished() if b["tested_on"] == version} if not_begun else {r["answer"] for r in held}
+        one, why = len(named) == 1, " ".join(sorted({r["reason"] for r in held}))
+        by_itself = tries_left(here) and named <= held_up(here)  # else one of them waits for a person, and nobody would know
+        here.store.event("error", f"{len(named)} {'answer has' if one else 'answers have'} no repair yet. {why}" + ("" if by_itself else f" Press Carry on to take {'it' if one else 'them'} up again."))
 
 
 def ask_for_more(here: Shared, version: str) -> None:

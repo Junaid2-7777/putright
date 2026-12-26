@@ -200,6 +200,25 @@ def test_what_a_silent_provider_left_untouched_is_taken_up_as_well(desk, monkeyp
         assert limits.tries(client.store, "2026.6.1") == 1
 
 
+@pytest.mark.parametrize("fault", [False, True])
+def test_the_log_asks_for_the_button_if_one_of_them_waits_for_a_person(desk, monkeypatch, fault):  # noqa: F811
+    """A provider went silent, and the log names every answer without a repair. One that a fault of ours stopped is among them, and no try takes that one up."""
+
+    async def correct(answer, *_, **__):
+        if answer["person"] == "person0" and fault:
+            raise RuntimeError("a fault of ours")
+        await work.asyncio.sleep(60)
+
+    monkeypatch.setattr(engine, "correct", correct)
+    monkeypatch.setattr(engine, "FROM_PAGES", 0.3)
+    with desk() as client:
+        client.post("/api/answers", json=[given(10, f"person{n}", question=f"How many exports for {n} people?") for n in range(5)]).raise_for_status()
+        quiet(client)
+        load(client, "2026.6.1")
+        said = next(text for text in log(client, "error") if "no repair yet" in text)
+        assert said.startswith("5 answers have no repair yet. The AI model could not be reached") and said.endswith("Press Carry on to take them up again.") is fault
+
+
 @pytest.mark.parametrize("why, again", [("no model", True), ("unchecked", True), ("silent", False), ("disputed", False), ("jumped", False), ("error", False)])
 def test_only_a_question_that_an_outage_left_open_is_asked_again(desk, nobody_knows, monkeypatch, why, again):  # noqa: F811
     waits(monkeypatch, 0.2, LATER, LATER)
