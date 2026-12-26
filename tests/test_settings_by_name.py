@@ -184,3 +184,15 @@ def test_what_the_answer_leaves_out_is_said_by_code(monkeypatch, settings):
     assert "> KILN_MAX_BAKE_TIME: default 3600." in said["message"] and [x["text"] for x in said["proof"]["lines"]][-1].startswith(row("KILN_MAX_BAKE"))
     said = told_by(monkeypatch, settings, "The default of KILN_MAX_BAKE_TIME is 3600 now.", (row("KILN_MAX_BAKE"),), f"{BAKE}.", f"{FORMULA}.")
     assert 'The page says today: "For gas kilns, use (2 x CPU cores) + 1." The default of' in said["message"], said["message"]
+
+
+@pytest.mark.parametrize(("text", "untrue"), [
+    ("The pages no longer name the recipe for porcelain dolls.", True),
+    ("The page no longer gives 900 as a default or name the script that enforces it.", True),
+    ("The page no longer names the plates that stay hot over night.", False),
+    ("The page no longer gives 900 as a default.", False),
+    ("Pots are gone after a night outside.", False),  # not about a page
+])  # fmt: skip
+def test_a_page_did_not_drop_what_it_never_said(settings, text, untrue):
+    older, today = now_and_then(settings)
+    assert bool(then_and_now.never_so(text, older, today, KILN)) is untrue

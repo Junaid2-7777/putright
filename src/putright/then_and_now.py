@@ -66,6 +66,7 @@ FRAME = stems("""page pages line lines figure figures number numbers wording wor
     plan plans subject still also only just used there here which its their was were been will would should does did more
     the this that these those they them you your our and for with from may can has have had are""")
 WORDING = re.compile(r"\b(?:pages?|lines?|wording|words?|phrases?|text|headings?)\b", re.I)
+SAID_ONCE = re.compile(r"\bpages? (?:no longer|used to|once) (?:say|state|name|mention|describe|list|give|note|explain)s?\b", re.I)
 COMPARED = re.compile(
     r"\b(?:larger|bigger|higher|greater|smaller|lower|fewer|less|cheaper|shorter|stricter|looser|up|down"
     r"|rose|fell|raised|lowered|increased|decreased|reduced|doubled|halved)\b", re.I)  # fmt: skip
@@ -235,7 +236,7 @@ def borne_out(note: str, told: str, new: str, then: Sequence[str], today: Sequen
 
 def never_so(text: str, then: Sequence[str], today: Sequence[str], names: Names | None = None) -> str:
     """The first part of a text that calls something gone which no older page said, or says that a page has lost words which it still has.
-    It goes by figures and by words in quotation marks, because other words prove nothing. "It is gone after 30 days" may be a rule of today."""
+    It goes by figures and by words in quotation marks. Other words count only where the text speaks of a page: "It is gone after 30 days" may be a rule of today."""
     with _in_the_words_of(names):
         for piece in (x for sentence in SENTENCE.split(text) for x in PIECE.split(sentence)) if then else ():
             once = _two_sides(piece)[0] if ONCE.search(piece) else ""
@@ -244,6 +245,8 @@ def never_so(text: str, then: Sequence[str], today: Sequence[str], names: Names 
             else:
                 either = [*then, *today]
                 wrong = bool(gone_amounts(once, either, names)) or not numbers(once) <= {x for line in either for x in numbers(line)}
+                halves = (TWO.split(once) if numbers(once) else [once]) if SAID_ONCE.search(piece) else []  # "no longer give 1200 seconds or name the code for it"
+                wrong = wrong or any(_content(x) and not numbers(x) and not _enough(_content(x), then) for x in halves)
             if wrong:
                 return piece.strip(" .")
     return ""
