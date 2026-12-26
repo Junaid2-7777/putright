@@ -129,7 +129,8 @@ def new_number(run: str, day: date) -> str:
 
 
 def told(run: Run, today: date) -> str:
-    return f"A copy. This run was recorded on {in_words(run.began.date())} and sent again on {in_words(today)}, because Future AGI keeps a trace for {KEPT.days} days. Nothing was run again."
+    """True also for a run that was only kept on this computer until now, as those of a measurement are."""
+    return f"A copy. This run was recorded on {in_words(run.began.date())}, and the copy was sent on {in_words(today)}. Nothing was run again."
 
 
 def copy_of(run: Run, number: str, later: timedelta, resource: Resource, today: date) -> list[ReadableSpan]:

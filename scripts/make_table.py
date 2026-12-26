@@ -127,6 +127,24 @@ def attacked_code(checks: str, kind: str) -> Callable:
     return value
 
 
+def both_blind_sets(check: str, kind: str) -> Callable:
+    """One check alone on the first two sets that were written without sight of the rules. The first was asked once and the second three times, so there is a value for each of those three."""
+    def value(_) -> list[str] | None:
+        second = (load("blind-attacks-*") or {"sets": {}})["sets"].get("blind-pages")
+        alone = next((row for row in second["table"] if row.get("checks") == [check]), None) if second else None
+        if not alone:
+            return None
+        first = in_cloud("groundedness", kind)(load("cloud-evals")) if check == "Future AGI" else first_try(load("chain-attacks"), kind == "true", "second_model")
+        (had, asked), more = map(int, first.split(" of ")), second[f"{kind}_answers"]
+        return [of(had + (n if kind == "false" else more - n), asked + more) for n in alone[f"{kind}_stopped"]["runs"]]
+
+    return value
+
+
+def objected(d: dict) -> dict:
+    return d["first_runs_on_real_answers"]
+
+
 def real_bots(what: str) -> list:
     return [load(f"real-bot-{service}-2026-12-26")["counts"]["all"][what] for service in ("railway", "dify")]
 
@@ -285,8 +303,21 @@ ROWS = [
     Row("second_model_passed_true_answers", "chain-attacks", "rows with fit true and second_model empty. First run", lambda d: first_try(d, True, "second_model"), (r"The second model alone \| \d+ of \d+ \| #",)),
     Row("groundedness_stopped_false_answers", "cloud-evals", "totals.groundedness.false_stopped", in_cloud("groundedness", "false"), (r"Future AGI `?groundedness`?, in its cloud \| #",)),
     Row("groundedness_passed_true_answers", "cloud-evals", "totals.groundedness.true_passed", in_cloud("groundedness", "true"), (r"Future AGI `?groundedness`?, in its cloud \| \d+ of \d+ \| #",)),
+    Row("groundedness_same_verdict_in_a_dataset", "cloud-dataset-2026-12-26", "same_verdict: answers with the verdict that they got in cloud-evals", lambda d: of(d["same_verdict"], len(d["answers"])), ("gave the same verdict on #",)),
     Row("detect_hallucination_stopped_false_answers", "cloud-evals", "totals.detect_hallucination.false_stopped", in_cloud("detect_hallucination", "false"), (r"Future AGI `?detect_hallucination`? \| #",)),
     Row("context_adherence_stopped_false_answers", "cloud-evals", "totals.context_adherence.false_stopped", in_cloud("context_adherence", "false"), (r"Future AGI `?context_adherence`? \| #",)),
+    Row("groundedness_stopped_false_answers_of_both_blind_sets", "cloud-evals, blind-attacks-*", "totals.groundedness.false_stopped, and sets.blind-pages.table, the row Future AGI", both_blind_sets("Future AGI", "false"),
+        ("stopped # false answers and passed",), BLIND),
+    Row("groundedness_passed_true_answers_of_both_blind_sets", "cloud-evals, blind-attacks-*", "the same, true_passed and true_stopped", both_blind_sets("Future AGI", "true"), (r"stopped \d+ of \d+ false answers and passed # true ones",), BLIND),
+    Row("second_model_stopped_false_answers_of_both_blind_sets", "chain-attacks, blind-attacks-*", "rows with fit false and second_model set, and sets.blind-pages.table, the row second model", both_blind_sets("second model", "false"),
+        ("second model stopped # and passed",), BLIND),
+    Row("second_model_passed_true_answers_of_both_blind_sets", "chain-attacks, blind-attacks-*", "the same for the true ones", both_blind_sets("second model", "true"),
+        (r"second model stopped \d+(?: of \d+)? and passed # to \d+", r"second model stopped \d+(?: of \d+)? and passed \d+ to #"), BLIND),
+    Row("real_answers_in_the_first_runs", "real-bot-railway-2026-12-26, real-bot-dify-2026-12-26", "answers", lambda _: str(sum(len(load(f"real-bot-{s}-2026-12-26")["answers"]) for s in ("railway", "dify"))), ("first runs over # real answers",)),
+    Row("groundedness_refused_drafts_about_real_answers", "trace-future-agi-objected", "first_runs_on_real_answers.refused: drafts that plain code and the second model had passed", lambda d: str(objected(d)["refused"]), ("refused # drafts that both had passed",)),
+    Row("groundedness_refused_them_rightly", "trace-future-agi-objected", "first_runs_on_real_answers.each, those with the verdict right", lambda d: str(sum(e["verdict"] == "right" for e in objected(d)["each"])), ("drafts that both had passed, # of them rightly",)),
+    Row("groundedness_refused_with_no_try_left", "trace-future-agi-objected", "first_runs_on_real_answers.each, those with another_try false", lambda d: of(sum(not e["another_try"] for e in objected(d)["each"]), len(objected(d)["each"])), ("[Aa]t # the agent had no try left",)),
+    Row("drafts_about_real_answers_without_groundedness", "trace-future-agi-objected", "first_runs_on_real_answers.no_verdict", lambda d: str(objected(d)["no_verdict"]), ("[Aa]nother # drafts, all for Dify",)),
     Row("needless_refusals_gone_since", "versions", "true answers of fact-attacks-fresh that the gate of chain-attacks.json refused, less those that the last version refuses",
         refusals_gone, ("# needless refusals",)),
     *(Row(f"gate_now_{label}_{kind}", "versions", f"versions[-1].sets.{name}, {'false_stopped' if kind == 'false' else 'true_passed'}. The rules were mended with these answers in view", gate_now(name, kind))

@@ -38,7 +38,7 @@ Every measurement we quote, with its set, who judged it, its result and its file
 | Future AGI `detect_hallucination` | 35 of 36 | 24 of 24 |
 | Future AGI `context_adherence` | 36 of 36 | 23 of 24 |
 
-Future AGI's evaluations got the lines that our second model gets. A score of 0.7 or more counts as passed. `groundedness` is as good as our second model here.
+Future AGI's evaluations got the lines that our second model gets. A score of 0.7 or more counts as passed. On 26 December the same answers went to `groundedness` again, this time as one dataset in our project at Future AGI. The truth stands in a column of its own, which the check does not get. It gave the same verdict on 60 of 60.
 
 **How sure is that?** It is a small test, run once. If these 36 stand for false answers in general, the true rate lies anywhere from 90 to 100 percent (95% interval). The gate had been tuned on Docker's pages. Alone it stopped 13 of the 18 false answers about Docker and 11 of the 18 about Cloudflare, and it let 10 of 12 and 7 of 12 true ones through.
 
@@ -50,7 +50,7 @@ The price is on the right: 7 of 24 true answers were refused at the first try. A
 
 We use `groundedness` because it let every true answer pass. `PUTRIGHT_CLOUD_CHECK=context_adherence` switches to the stricter one.
 
-[`chain-attacks.json`](../evidence/chain-attacks.json), [`cloud-evals.json`](../evidence/cloud-evals.json) · `uv run python scripts/attack_facts.py` (the gate alone, no key)
+[`chain-attacks.json`](../evidence/chain-attacks.json), [`cloud-evals.json`](../evidence/cloud-evals.json), [`cloud-dataset-2026-12-26.json`](../evidence/cloud-dataset-2026-12-26.json) · `uv run python scripts/attack_facts.py` (the gate alone, no key), `uv run python scripts/future_agi_experiment.py scores` (the dataset)
 
 **The second blind set.** 100 answers about four pages of GitHub Docs, 60 false and 40 true. An AI agent wrote them on 24 December from the pages alone. It never saw the rules, and it also wrote the verdicts. A second AI reader, which had not seen them, said the same about all 100. The first run on committed code is the one that counts. [Who wrote what, and when](../data/blind/README.md)
 
@@ -66,6 +66,10 @@ On this set the second model alone stopped all 60, so plain code added no catch 
 Run on 26 December 2026 with the rules `4282df0a`, before anybody had seen a result. If these 60 stand for false answers in general, the true rate lies anywhere from 94 to 100 percent (95% interval, for one run).
 
 **The gate is too strict.** It refused 22 of the 40 true answers, and the models found nothing wrong with most of these. 7 of the 22 hold a sum, which it refuses on purpose: Putright does not calculate. About 8 say no in other words than the page, such as "you can't go over" where the page says "blocked". The others are about plan names, two prices side by side, or an upper limit put another way. In the product such an answer goes back to the agent with the reason. The set counts as *seen* from now on.
+
+**Both blind sets together.** Future AGI's `groundedness` stopped 93 of 96 false answers and passed 64 of 64 true ones. Our second model stopped 95 of 96 and passed 59 to 61 of 64. Of the 3 false answers that `groundedness` let through, plain code had refused one and the second model the other two.
+
+**In a run of the program** `groundedness` refused a draft that plain code and the second model had passed, and it was right. That run went over known questions, so it is an example and no rate: [every step](../evidence/trace-future-agi-objected.json). What it said to drafts about real answers stands in [section 14](#14-real-answers-of-support-bots).
 
 [`blind-attacks-2026-12-26.json`](../evidence/blind-attacks-2026-12-26.json) · `uv run python scripts/measure_attacks.py blind-pages --repeat 3`
 
@@ -358,6 +362,10 @@ Railway's bot writes a few sentences about a price. Dify's bot writes long techn
 For 3 of the 6 Dify letters (dify-29, 35 and 49) their reader found, against our label, that it was right to write, and we left the first count as it is.
 
 **Future AGI had no part in many of Dify's corrections.** At Dify 14 of the 20 new answers passed without a verdict of its `groundedness`, because the hourly limit of the plan was used up. Plain code and the second model had read them, and the desk says on the card that this verdict is missing. At Railway each of the 25 new answers got one. Both files hold the number as `left_without_future_agi`, counted afterwards from the ledger of the same run.
+
+**What Future AGI's check added.** `groundedness` is asked only about a draft that plain code and the second model have passed. In this run it judged 110 drafts and refused 14, 5 about Railway and 9 about Dify. An AI agent that had not worked on these drafts read the 14 beside the stored pages. It found 4 refusals right, all about Railway: two of these drafts spoke of a change that no stored page bears out, one gave 5 minutes where the page says 5 to 10, and one left out that people have to change the plan themselves. The other 10 were too strict. Three objected to a true sentence about an older page, because the check sees only the lines of today. Four wanted more than the draft had set out to say, and three misread it.
+
+The 14 drafts belong to 13 answers. For 5 of these a later draft passed. The other 8 were left to a person, 5 of them without need. At 7 of the 14 the agent had no try left, mostly because the second model had already sent a draft back. Another 15 drafts, all for Dify, went without it, because its limit for the hour was used up: the 14 named above, and one for an answer that was taken back in the end. [`trace-future-agi-objected.json`](../evidence/trace-future-agi-objected.json)
 
 [`real-bot-railway-2026-12-26.json`](../evidence/real-bot-railway-2026-12-26.json), [`real-bot-dify-2026-12-26.json`](../evidence/real-bot-dify-2026-12-26.json), [`real-bot-letters.json`](../evidence/real-bot-letters.json)
 

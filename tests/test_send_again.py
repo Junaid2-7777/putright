@@ -92,7 +92,7 @@ def test_a_copy_keeps_its_number_and_says_that_it_is_one(typed, tmp_path):
         moved = copy.start_time - send_again.nanoseconds(send_again.moment(old["start_time"]))
         assert moved % (86_400 * 10**9) == 0, "the time of the day stays"
         assert copy.end_time - copy.start_time == send_again.nanoseconds(send_again.moment(old["end_time"])) - send_again.nanoseconds(send_again.moment(old["start_time"]))
-        assert "November 2026 and sent again on" in copy.attributes["putright.copy"] and copy.attributes["tag.tags"] == ("copy",)
+        assert "November 2026, and the copy was sent on" in (says := copy.attributes["putright.copy"]) and "again on" not in says and copy.attributes["tag.tags"] == ("copy",)
         assert copy.attributes["putright.recorded_at"] == old["start_time"] and f"0x{copy.attributes['putright.copy_of']}" == old["context"]["trace_id"]
         assert old["attributes"].items() <= dict(copy.attributes).items(), "what the step says is as it was, also which version made it"
         assert copy.resource.attributes["project_name"] == "putright" and copy.resource.attributes["project_type"] == "observe"

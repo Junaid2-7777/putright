@@ -45,6 +45,9 @@ def test_every_row_says_where_its_number_came_from(table):
     ("316 people had asked.", 1), ("315 people had asked.", 0),
     ("| **112&nbsp;of&nbsp;280** | public answers by staff, users and bots contradict it. **67** of them were right on their day. |", 1),
     ("6 of the 7 needless refusals are gone", 0), ("It read 13 as expected", 0), ("It read 14 as expected", 1),
+    ("Our second model stopped 95 and passed 59 to 61.", 0), ("Our second model stopped 95 and passed 58 to 61.", 1),
+    ("It refused 14 drafts that both had passed, 4 of them rightly.", 0), ("It refused 14 drafts that both had passed, 5 of them rightly.", 1),
+    ("It gave the same verdict on 60 of 60.", 0), ("It gave the same verdict on 59 of 60.", 1),
     ("<!-- 1 of 2 -->A plan costs $5. We met 3 people on 4 December.", 0),
 ])  # fmt: skip
 def test_what_counts_as_another_number(text, wrong, table):
