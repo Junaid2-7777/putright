@@ -1,6 +1,8 @@
 """No test may reach a model provider, whatever key this computer holds. Set before putright is imported, because a .env file never overrides what is set."""
 import os
+import socket
 import tempfile
+import threading
 from pathlib import Path
 
 import pytest
@@ -8,9 +10,24 @@ import pytest
 os.environ["ADAPTION_API_KEY"] = "no-key-in-tests"
 os.environ["FI_API_KEY"] = os.environ["FI_SECRET_KEY"] = ""  # and no trace or evaluation of a test goes to Future AGI
 os.environ["PUTRIGHT_CLOUD_CHECK"] = os.environ["PUTRIGHT_COMMIT"] = os.environ["PUTRIGHT_KEEP_DAYS"] = os.environ["PUTRIGHT_CONTACT"] = os.environ["PUTRIGHT_MOST_REPAIRS"] = ""  # what an operator chose for their own computer
-os.environ["PUTRIGHT_BASE_URL"] = "http://127.0.0.1:9/v1"
+
+
+def nobody_at_home() -> str:
+    """An address of a provider that hangs up at once. Windows needs two seconds to find out that a port is closed, and a test may ask twelve times."""
+    door = socket.create_server(("127.0.0.1", 0))
+
+    def hang_up():
+        while True:
+            door.accept()[0].close()
+
+    threading.Thread(target=hang_up, daemon=True).start()
+    return f"http://127.0.0.1:{door.getsockname()[1]}/v1"
+
+
+os.environ["PUTRIGHT_BASE_URL"] = nobody_at_home()
 HERE = Path(tempfile.mkdtemp(prefix="putright-tests-"))
 os.environ["PUTRIGHT_PACE"] = str(HERE / "pace.db")  # else the tests stand in line behind a run that is going on
+os.environ["PUTRIGHT_PER_MINUTE"], os.environ["PUTRIGHT_TOKENS_PER_MINUTE"] = "100000", "1000000000"  # and nobody waits a minute for a provider that is not there
 
 from putright import tracing  # noqa: E402
 
