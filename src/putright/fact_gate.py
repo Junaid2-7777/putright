@@ -96,6 +96,9 @@ SAME = [(re.compile(pattern, re.I), put) for pattern, put in [
 ]]  # fmt: skip
 
 
+_SOME_OF_THEM = "behind|at|in|inside|within|outside|from|using|sharing|else|whose|you"  # "everyone behind the same address" and "everybody in your office" are a few people, whatever their plan
+
+
 @dataclass(frozen=True)
 class Names:
     """The words of one service. Without them the gate still ties every number to its unit, its rate and its condition, but not to a plan."""
@@ -123,7 +126,18 @@ class Names:
         plans, kind = "|".join(map(re.escape, self.plans)), r"(?:plan|subscription|account|tier|user)s?\b"
         own = [(rf"\b{self.branded}(?:{plans})(?= {kind})" + (rf"|\b(?:{'|'.join(map(re.escape, self.brand))}) (?:{plans})\b" if self.brand else ""), self.spelled)] if plans else []
         own += [(rf"\bfree (?={self.branded}{kind}|(?:and|or) (?:the |a )?paid {self.branded}{kind})", f"free {self.free} ")] if self.free else []
-        return SAME[:2] + [(re.compile(pattern, re.I), put) for pattern, put in own] + SAME[2:]
+        return SAME[:2] + [(re.compile(pattern, re.I), put) for pattern, put in own + self.for_some] + SAME[2:]
+
+    @cached_property
+    def for_some(self) -> list:
+        """A plan that comes in one kind for each sort of account, "Free for organizations" and "Free for personal accounts". Whoever writes "an organization on GitHub Free" or "a free personal account" has said which."""
+        out = []
+        for plan, base, users in ((plan, *plan.split(" for ", 1)) for plan in self.plans if " for " in plan):
+            one = re.escape(users.removesuffix("s"))
+            if base in self.plans:
+                out += [(rf"\b({one}s?(?: (?!(?:not|and|or|but|if|for|to|of|no|never)\b)[\w'’]+)?(?: on| with| using| has| have) (?:the )?{self.branded}){re.escape(base)}\b(?! for\b)", rf"\g<1>{plan}")]
+                out += [(rf"\bfree (?={one}s?\b)", f"{plan} ")] if base == self.free else []
+        return out
 
     def first(self, text: str) -> set[str]:
         """The plans that open a sentence. Any word begins with a capital there, so "Free pulls are counted" and "Team members can" name none, and "Pro costs" does."""
@@ -151,7 +165,7 @@ class Names:
         found = [*((rf"(?<!\w){re.escape(plan)}(?!\w)", frozenset({plan})) for plan in sorted(every)), (r"(?i)\bunauthenticated\b", frozenset({"unauthenticated"}))]
         if every:
             found += [(rf"(?i)\bpaid {self.branded}(?:plan|subscription|account|tier|user|customer|one)s?\b", paid), (r"(?i)(?<!\bnot )\b(?:all|every|any|each) (?:plan|subscription|account)s?\b", every)]  # "not all plans" says nothing of each of them
-            found += [(r"(?i)\b(?:all users|every user|everyone|everybody|anyone)\b(?! (?:with|on|who)\b)", every | {"unauthenticated"})]
+            found += [(rf"(?i)\b(?:all users|every user|everyone|everybody|anyone)\b(?! (?:with|on|who|{_SOME_OF_THEM})\b)", every | {"unauthenticated"})]
         return [(re.compile(pattern), kinds) for pattern, kinds in found]
 
     @cached_property
@@ -379,10 +393,22 @@ def unitless(text: str) -> list[str]:
     return [m[0] for m in VALUE.finditer(text) if not any(re.match(rf"[ -]?(?:{unit})\b", text[m.end() :], re.I) for unit in NAMES.get().units.values())]
 
 
+def _heading(text: str) -> str:
+    """ "Free and billed use" and "Free quota" are headings on what is free, and not on the plan with that name. "Free: 5 GB", "Free includes 5 GB" and "Free and Pro" name the plan."""
+    names, spots = NAMES.get(), {(start, end) for start, end, _ in who(text)}
+
+    def read(m: re.Match) -> str:
+        behind = text[m.end() :]
+        joined = re.match(rf" (?:and|or) (?!(?:the )?{names.branded}(?:{'|'.join(map(re.escape, names.plans))}|paid)\b)[a-z]", behind)
+        return "free" if m.span() in spots and (joined or re.match(r" [a-z]", behind) and not names.first(m[0] + behind)) else m[0]
+
+    return re.sub(r"(?:^|(?<=/ ))Free\b", read, text) if "Free" in names.plans else text
+
+
 def cells(line: str) -> list[Cell]:
     parts = re.split(r"(?<=[.;]) ", wording(line))
     bare = [x if who(x := re.sub(r"\b(?:the same as|unlike|other than) [^,.:]*", " ", part)) else part for part in parts]  # "If you are on Bundled, your limits are the same as on Paid except" is about Bundled
-    about = [next((frozenset().union(*(kinds for *_, kinds in who(x))) for x in reversed(part.split(": ")) if who(x)), frozenset()) for part in bare]
+    about = [next((frozenset().union(*(kinds for *_, kinds in who(x))) for x in reversed(part.split(": ")) if who(x)), frozenset()) for part in (_heading(bare[0]), *bare[1:])]
     is_row = len(parts) > 1 and all(re.fullmatch(r"[^:]+: (?:[^:()]|\([^()]*\))+\.", part) for part in parts[1:])  # "Paid: 5 min (default: 30 seconds)." is one cell
     for i in range(1, len(parts)):
         about[i] = about[i] or (about[i - 1] if parts[i - 1].endswith(";") else frozenset())
@@ -701,11 +727,39 @@ def _only_they(clause: str, statements: list[list[Cell]], question: str) -> bool
 _DENIED_FIGURE = re.compile(r"\bnot (?:get|have|receive|include|allow|offer|give|come with|make|pull)(?: (?!more\b|over\b|only\b|just\b|exactly\b|up\b|less\b|fewer\b)[a-z]+){0,2} $", re.I)
 
 
+_SIGNED_IN = re.compile(r"(?<!un)\b(?:authenticated|(?:signed|logged)[ -]in|(?:sign|log)(?:ing|ging)?[ -]in)\b", re.I)
+
+
+def _names_above(cell: Cell) -> set[str]:
+    """The names in the heading of a line that say what it is about: "Rate limit for Git LFS access" holds Git and LFS, and so nothing on requests to another part of the service."""
+    heading = cell.whole.split(": ")[0] if ": " in cell.whole else ""
+    return {w.lower() for w in re.findall(r"(?<=[a-z,] )[A-Z][\w-]+|(?<=[A-Z][a-z] )[A-Z][\w-]+|\b[A-Z]{2,}\b", heading)} - {w.lower() for w in NAMES.get().brand}
+
+
+_HALF = re.compile(r",? (?:and|but|while|whereas) |[,;] ")
+SIGNED_IN = frozenset({"people who are signed in"})
+
+
+def _of_the_signed_in(cell: Cell, claim: Claim, clause: str, everything: str) -> Cell:
+    """A sentence with two figures, "300 for unauthenticated requests and 3,000 for authenticated ones", names only the first people by a word that is a kind. The figure beside the second people is theirs, and holds
+    on any plan if the answer or the question speaks of somebody who is signed in. Not if the heading names a part of the service that nobody asked about."""
+    halves, without = _HALF.split(cell.text.split(": ")[-1]), lambda text: "unauthenticated" in text.lower()
+    mine = [half for half in halves if claim.value in {m[0].lower() for m in VALUE.finditer(half)}]
+    if cell.about != {"unauthenticated"} or cell.column or len(mine) != 1 or without(mine[0]) or not _SIGNED_IN.search(mine[0]) or not any(map(without, halves)):
+        return cell
+    here = clause[max((m.end() for m in _HALF.finditer(clause) if m.end() <= claim.at), default=0) :]
+    said = next((text for text in (_HALF.split(here)[0], clause, everything) if without(text) or _SIGNED_IN.search(text)), "")
+    if not said or without(said) or _names_above(cell) - set(re.findall(r"[\w-]+", everything.lower())):
+        return replace(cell, about=SIGNED_IN)
+    text = f"{cell.text.split(': ')[0]}: {mine[0]}" if ": " in cell.text else mine[0]
+    return Cell(text, frozenset(), " ".join(text if c.text == cell.text else c.text for c in cells(cell.whole)))
+
+
 def unproven(claim: Claim, kinds: frozenset[str], statements: list[list[Cell]], clause: str, answer: str, question: str) -> str:
     """Why the statements do not say this number of these people, or nothing."""
     if claim.value == "unlimited" and kinds and NOT_ENDLESS.search(clause) and all(_has_a_limit(k, claim, statements, question) for k in kinds):
         return ""
-    found = carriers(claim, statements, f"{answer} {question}")
+    found = [_of_the_signed_in(c, claim, clause, f"{answer} {question}") for c in carriers(claim, statements, f"{answer} {question}")]
     what = " ".join(x for x in ("at least" if claim.floor else "", claim.value, claim.unit, claim.direct and f"per {claim.direct.removeprefix('1 ')}") if x)
     if missing := sorted(k for k in kinds if not any(not c.about or k in c.whose(claim) for c in found)):
         return f'no statement says "{what}" of {", ".join(missing)}'
@@ -800,6 +854,13 @@ def _past_the_end(clause: str, statements: list[list[Cell]]) -> str:
     return ""
 
 
+def _only_these(half: str, text: str, page: list[tuple]) -> bool:
+    """ "Only personal accounts have a free quota" turns nothing round beside "plans for organizations have none", if another sentence says that personal accounts have it."""
+    m, no = re.match(r"\W*only ((?:[\w-]+ ){1,4}?)(?:ha(?:s|ve)|gets?|includes?|comes?|can|may|is|are)\b", half, re.I), NEGATES.search(text)
+    these = stems(m[1]) if m else set()
+    return bool(these and no) and not these & stems(text[: no.start()].split(": ")[-1]) and any(these <= stems(other.split(": ")[-1]) and denied is False for _, denied, other in page)
+
+
 def turned(clause: str, statements: list[list[Cell]]) -> str:
     """The words on the page nearest to the clause, if one of the two says "not" and the other does not."""
     if end := _past_the_end(clause, statements):
@@ -816,7 +877,7 @@ def turned(clause: str, statements: list[list[Cell]]) -> str:
         near = [(no, text) for there, no, text in page if len(words & there) == most]
         if any(len(words & there) > most for there in mixed):
             continue  # "Unused minutes are lost and do not roll over": what the second half denies is said of the first one's subject
-        if len(words) > 2 and most >= 0.6 * len(words) and all(no is not None and no != denies(half) and not _free_either_way(half, text) for no, text in near):
+        if len(words) > 2 and most >= 0.6 * len(words) and all(no is not None and no != denies(half) and not _free_either_way(half, text) and not _only_these(half, text, page) for no, text in near):
             return near[0][1].strip()
     return ""
 
@@ -1019,7 +1080,7 @@ def unsaid(answer: str, given: str, statements: list[list[Cell]], question: str)
             if m := next((m for m in pattern.finditer(clause) if not any(start <= m.start() < end for start, end, _ in who(clause))), None):  # the Free plan need not be free of charge
                 if m[0].lower() == "only" and _only_they(clause, statements, question):
                     continue
-                found = [c for row in statements for c in row if re.search(needs or re.escape(m[0]), c.text, re.I) or NOT_PAID.search(clause) and MONEY_TALK.search(m[0]) and re.search(r"\bfree\b", c.text, re.I)]
+                found = [c for row in statements for c in row if not (m[0].lower() == "free" and _one_kind_is_free(c, clause, f"{answer} {question}")) and re.search(needs or re.escape(m[0]), c.text, re.I) or NOT_PAID.search(clause) and MONEY_TALK.search(m[0]) and re.search(r"\bfree\b", c.text, re.I)]
                 if not found or any(named) and not any(c.about & kinds or not c.about and "retired" not in needs for c in found for kinds in named):
                     out.append(f'"{m[0]}" {TOO_MUCH}')
         for turn in (BEGINS, ENDS):
@@ -1566,6 +1627,16 @@ def _for_another_kind(claim: Claim, said: list[str], cell: Cell) -> tuple[str, s
                 return others[0], mine[0]
             break
     return None
+
+
+def _one_kind_is_free(cell: Cell, clause: str, everything: str) -> bool:
+    """Is only one kind of the thing free, and does nobody name that kind? "Container image storage is free" does not bear out "storage is free" for somebody who asked about packages."""
+    for m in re.finditer(r"(?:^|: |[.;] )([^.;:]+?) (?:is|are|stays?|remains?) (?:\w+ )?free\b", cell.text, re.I):
+        for part in re.split(r",? (?:and|or|for|of|in|on) |, ", nameless(m[1])):
+            for thing, kinds in _kind_of_what(part.split()).items():
+                if thing in stems(clause) and not any(x.startswith(kind) or kind.startswith(x) for kind in kinds for x in stems(everything)):
+                    return True
+    return False
 
 
 GENERIC = stems("limit limits pricing price usage plan plans billing cost account subscription overview rate quota feature detail general about fair use service table compare")
