@@ -78,6 +78,8 @@ def test_the_section_names_the_answers_it_speaks_of():
     read = {r["number"]: r for r in make_table.load("real-bot-letters")["letters"]}
     assert named(r"Dify letters \((.*?)\)") == [n for n, a in answers.items() if a.get("told") and a["today"] == "still true" and read[n]["verdict_right"] == "yes"]
     assert named(r"Another 5 of Dify's answers \((.*?)\)") == [n for n, a in answers.items() if a["today"] == "not on the page"]
+    ends = [(a["end"], "GRAPH_ENGINE_MIN_WORKERS" in a.get("new_answer", "")) for a in answers.values() if a["today"] == "not on the page"]
+    assert "none was taken back, 4 were left to a person, and 1 got a new answer that does not name the setting" in said and sorted(ends) == [("corrected", False), ("for a person", False), ("not settled", False), ("not settled", False), ("partly checked", False)]
 
 
 def test_in_the_first_blind_set_each_false_answer_stands_beside_its_line(table):
