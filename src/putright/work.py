@@ -108,9 +108,9 @@ def new_release(here: Shared, version: str) -> None:
 async def run_release(here: Shared, old: str, new: str, retested: bool = False, stopped: bool = True, only: set[str] | None = None) -> None:
     """stopped: also take up repairs that stood still because the model or the lab was down. A new answer is no reason to ask for all of those again. only: work on none but these answers."""
     store, lab, work = here.store, here.lab, here.work
-    here.down.discard("retesting")
     try:
         if not retested:
+            here.down.discard("retesting")  # only here: repairs on the version in use do not begin a re-test that the lab stopped
             store.put("retesting", new)  # first of all, so a restart goes on with it
             if new != list(here.releases)[-1]:
                 store.put("replayed", new)  # see Shared.calendar()

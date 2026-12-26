@@ -299,6 +299,29 @@ def test_a_retest_that_the_lab_stopped_begins_again(desk, monkeypatch):  # noqa:
         assert client.store.get("release") == "2026.6.1" and limits.tries(client.store, "2026.6.1") == 1
 
 
+def test_a_new_answer_does_not_make_it_forget_a_retest_that_the_lab_stopped(desk, monkeypatch):  # noqa: F811
+    """A bot hands over a wrong answer during the wait. It is corrected on the version in use, and the re-test is still to come."""
+    waits(monkeypatch, 1.5, LATER, LATER)
+    ready, down = Pages.ready, [True]
+
+    def down_at_first(self):
+        if self.version == "2026.6.1" and down:
+            raise LabDown("daemon")
+        return ready(self)
+
+    with desk() as client:
+        client.post("/api/answers", json=[given(10)]).raise_for_status()
+        quiet(client)
+        monkeypatch.setattr(Pages, "ready", down_at_first)
+        client.post("/api/release", json={"version": "2026.6.1"}).raise_for_status()
+        until(lambda: log(client))
+        client.post("/api/answers", json=[given(77, "bob", question="How many exports are there?")]).raise_for_status()
+        until(lambda: client.store.one("select 1 from repairs where after_release='2026.1.5'"))
+        assert quiet(client)["next_try"] and work.held_up(here_of(client)) == {"retesting"}
+        down.clear()
+        until(lambda: client.store.get("release") == "2026.6.1")
+
+
 def test_a_retest_that_a_fault_of_ours_stopped_waits_for_a_person(desk, monkeypatch):  # noqa: F811
     waits(monkeypatch, SOON, SOON, SOON)
     tried = []
