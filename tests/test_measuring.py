@@ -2,6 +2,7 @@
 import asyncio
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -10,6 +11,8 @@ import pytest
 ROOT = Path(__file__).parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import measuring  # noqa: E402
+
+from putright.pace import Pacer  # noqa: E402
 
 
 def given(*words):
@@ -49,7 +52,14 @@ def test_a_result_names_the_commit_the_hour_and_what_was_changed_since():
     assert len(about["commit"]) == 12 and about["time"] and isinstance(about["changed_files"], list) and "stand_in" not in about
 
 
-def test_the_minutes_follow_from_what_the_provider_lets_through():
+def test_a_program_that_a_test_starts_finds_no_real_key():
+    """A script of ours reads .env. Without the empty setting it took the real key from there, and sent made-up answers to Future AGI."""
+    said = subprocess.run([sys.executable, "-c", "import os; print([os.environ.get(name) for name in ('FI_API_KEY', 'FI_SECRET_KEY', 'ADAPTION_API_KEY')])"], capture_output=True, text=True)
+    assert said.stdout.strip() == "['', '', 'no-key-in-tests']"
+
+
+def test_the_minutes_follow_from_what_the_provider_lets_through(monkeypatch):
+    monkeypatch.setattr(measuring, "PACER", Pacer())
     least, most = measuring.minutes(360)
     assert (least, most) == (20, 30)  # 18 a minute, because a fifth of 23 stays free for visitors, and 12
 
