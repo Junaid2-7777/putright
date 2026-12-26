@@ -10,6 +10,7 @@ from test_desk_page import do, line, send
 from test_handover import asked, desk, folder, given, load, more_versions, page, quiet  # noqa: F401
 from test_outage import idle, model  # noqa: F401
 from test_page_texts import on_the_desk
+from test_questions import ask, nobody_knows  # noqa: F401
 from test_recover import LATER, here_of, log, until, waits
 from test_trouble import NEXT, OLD, FakeLab, past
 
@@ -292,6 +293,24 @@ def test_the_other_buttons_say_no_yes(desk, two, begun):  # noqa: F811
 
 
 @needs_node
+def test_other_work_that_stopped_needs_no_yes_to_the_next_ones(desk, two, begun, nobody_knows):  # noqa: F811
+    """An outage left a question open. Whoever wants only that one asked again does not have to let the agent write two more corrections."""
+    with desk() as client:
+        five_broke(client)
+        nobody_knows.why = "no model"
+        ask(client)
+        at = until(lambda: client.get("/api/desk").json()["next_try"])
+        seen = on_the_desk(client, then=do("const plain = every('button').find(b => b.textContent === 'Carry on'); await plain.onclick({target: plain})"))
+        said = line(seen["notices"])
+        assert "Carry on with the next 2" in said and "Some other work stopped before it was done. The program tries again by itself at " in said and at
+        assert seen["sent"] == [["/api/carry-on", {}]]
+        before, nobody_knows.answers = nobody_knows.calls, True
+        send(client, seen)[0].raise_for_status()
+        until(lambda: client.get("/api/me").json()["answers"])
+        assert nobody_knows.calls == before + 1 and len(begun) == 2 and "Some other work" not in on_the_desk(client)["notices"]
+
+
+@needs_node
 def test_a_guest_reads_no_question_and_gets_no_button(desk, two, begun):  # noqa: F811
     with desk(open_desk=True) as client:
         five_broke(client)
@@ -313,3 +332,33 @@ def test_the_desk_says_when_it_tries_again_by_itself(desk, model):  # noqa: F811
         seen = on_the_desk(client, then="$('journal').open = true")
         assert len(at) == 25 and f"1 answer has no correction yet, because the work stopped. The program tries again by itself at {local}. Carry on" in line(seen["notices"])
         assert f"The AI model could not be reached. Trying again by itself at {local}." in line(seen["journal"]) and "UTC" not in seen["journal"]
+
+
+@needs_node
+def test_the_desk_promises_no_try_for_what_waits_for_a_person(desk, asked, nobody_knows, begun, monkeypatch):  # noqa: F811
+    """A fault of ours stopped the corrections and one reading. The try that is planned is about a question and another reading."""
+    good = engine.correct
+
+    async def correct(answer, *given, **more):
+        if answer["person"] in ("ann", "bob"):
+            raise RuntimeError("a fault of ours")
+        return await good(answer, *given, **more)
+
+    monkeypatch.setattr(engine, "correct", correct)
+    with desk() as client:
+        client.post("/api/answers", json=many("ann", "bob")).raise_for_status()
+        quiet(client)
+        load(client, V)
+        nobody_knows.why = "no model"
+        ask(client)
+        until(lambda: client.get("/api/desk").json()["next_try"])
+        said = line(on_the_desk(client)["notices"])
+        assert "2 answers have no correction yet, because the work stopped. Carry on" in said and "by itself" not in said
+        here = here_of(client)
+        pending = [p["id"] for p in client.get("/api/desk").json()["pending"]]
+        here.down.add(pending[0])
+        assert "because the work stopped. The program tries 1 of them again by itself at " in line(on_the_desk(client)["notices"])
+        here.unreadable |= {"a", "b", "c"}
+        assert "3 past answers could not be read, because the AI model gave no reply. Read them now" in line(on_the_desk(client)["notices"])
+        here.down |= {"a", "b"}
+        assert "3 past answers could not be read, because the AI model gave no reply. The program tries 2 of them again by itself at " in line(on_the_desk(client)["notices"])

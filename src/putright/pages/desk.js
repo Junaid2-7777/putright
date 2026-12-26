@@ -93,16 +93,17 @@ function drawTop() {
 }
 /* Each notice says what is the matter and what to do about it */
 function drawNotices(busy) {
-  const itself = data.next_try && !busy ? ` The program tries again by itself at ${clock(data.next_try)}.` : '', ask = data.asks_first
+  const ask = data.asks_first, waits = total(data.pending)
+  const itself = (some, all) => data.next_try && some && !busy ? ` The program tries ${some < all ? `${num(some)} of them ` : ''}again by itself at ${clock(data.next_try)}.` : ''  // some: how many of all it takes up. The others wait for a person
   const key = data.no_key ? 'no key for an AI model is set. Copy .env.example to .env, put the key there and start again.' : 'the AI model gave no reply.'
   const list = [
     data.looking_only && ['You can look at everything here. Deciding, sending back and loading a new version need the key of the operator.'],
     data.forgets && ['This browser keeps no data for this site, so your decisions last only until you leave this page.'],
     data.why_empty && !busy && [data.why_empty],
     !data.why_empty && !busy && !data.cells.length && ['Past answers come from your bot, from a file, or from visitors who ask on this site.', '', 'How to give them to Putright', '/connect'],
-    data.unread && !busy && [`${count(data.unread, 'past answer')} could not be read, because ${key}${itself}`, 'Read them now'],
+    data.unread && !busy && [`${count(data.unread, 'past answer')} could not be read, because ${key}${itself(data.unread_by_itself, data.unread)}`, 'Read them now'],
     ask && !busy && [`${count(ask.done + ask.left, 'different answer')} need the agent on this version. ${num(ask.done)} ${be(ask.done, 'is', 'are')} done, and the agent does not go on without you.`, onward(ask), '', '', true],
-    data.can_carry_on && !data.unread && !ask && [(data.pending.length ? `${count(total(data.pending), 'answer')} ${be(total(data.pending), 'has', 'have')} no correction yet, because the work stopped.` : 'Some work stopped before it was done.') + itself, 'Carry on'],
+    data.can_carry_on && !data.unread && [ask ? 'Some other work stopped before it was done.' + itself(1, 1) : waits ? `${count(waits, 'answer')} ${be(waits, 'has', 'have')} no correction yet, because the work stopped.${itself(total(data.pending.filter(p => p.by_itself)), waits)}` : 'Some work stopped before it was done.' + itself(1, 1), 'Carry on'],
     data.no_key && !data.unread && !data.why_empty && !data.looking_only && ['No key for an AI model is set, so the agent cannot work here. You can still decide and write.'],
   ].filter(Boolean)
   only($('notices'), list, () => list.map(([text, act, words, to, more]) => {
