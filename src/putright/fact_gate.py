@@ -43,6 +43,12 @@ def _length(m: re.Match) -> str:
     return f"{n} {unit}s"
 
 
+# "It cannot increase beyond 12,500" and "it stops at 12,500" give the upper end of the same thing, and "it never falls below 12,500" the lower one
+RISES, FALLS = r"(?:increase[ds]?|grows?|rises?|raised?|go(?:es)?(?: up)?|climbs?|scales?(?: up)?|extended|gets?)", r"(?:decrease[ds]?|shrinks?|falls?|drops?|sinks?|go(?:es)?(?: down)?|lowered|reduced|gets?)"
+_NOT_EVER = r"\b(?:(?:can?|could|may|will|wo|would|do|does|must) not|never)(?: be)?(?: ever)?"  # "can't" is "ca not" by then
+_PAST, _BELOW = r"(?:beyond|above|over|past|higher than|more than)", r"(?:below|under|less than|lower than)"
+A_SIZE = r"\d+(?:\.\d+)?(?![\d:]| ?[ap]\.?m\b)"  # "sales stop at 5 pm" is no limit
+
 # Different words for one thing. Texts are compared after these replacements, made in this order.
 SAME = [(re.compile(pattern, re.I), put) for pattern, put in [
     (r"n['’]t\b|(?<=can)not\b", " not"),
@@ -86,6 +92,7 @@ SAME = [(re.compile(pattern, re.I), put) for pattern, put in [
     (r"\s?(?:%|\bper ?cent\b)", "%"),
     (r"\bIPs?\b(?! address)", "IP address"),
     (r"\b(?:rolls?|carry|carries|carried)[ -]?over\b", "rollover"),
+    (rf"{_NOT_EVER} {RISES} {_PAST} (?={A_SIZE})|\b(?:stops?|tops? out|peaks?|max(?:es)? out) at (?={A_SIZE})", "reaches at most "), (rf"{_NOT_EVER} {FALLS} {_BELOW} (?={A_SIZE})", "reaches at least "),
 ]]  # fmt: skip
 
 
@@ -628,6 +635,8 @@ def for_another(claim: Claim, clause: str, cell: Cell, answer: str = "", questio
                 return False
         for x in (x for x in rivals if part.words and _same_people(part.about, x.about)):
             ours, theirs = part.words - x.words, x.words - part.words
+            if near.words & ours == {"reach"} and "each" in near.words & theirs:
+                return False  # "each repository stops at 12,500", where the page gives one figure for each repository and another one as the end of all
             told_apart = words[:1] if x.claim.value in named else words  # who names the other figure as well has given each its place
             if not next((bool(there & ours) for there in told_apart if there & (ours | theirs)), True):
                 return False
@@ -774,8 +783,27 @@ def _free_either_way(one: str, other: str) -> bool:
     return any(NOT_PAID.search(x) and re.search(r"\bfree\b", y, re.I) for x, y in ((one, other), (other, one)))
 
 
+_NOT_SO_YET = re.compile(r"\b(?:if|when|once|whenever|unless|until|after|before|as soon as|that|which|who|what|whatever|to)\b", re.I)  # "if you go above 10 GB" and "to go above 10 GB" say of nobody that he may
+
+
+def _past_the_end(clause: str, statements: list[list[Cell]]) -> str:
+    """The end that only one of the two knows: "it can grow beyond 10 GB" beside "it cannot grow beyond 10 GB", which wording() has turned into "it reaches at most 10 GB"."""
+    kinds = frozenset().union(*(k for *_, k in who(clause)))
+    there = [c.text for row in statements for c in row if _same_people(c.about, kinds)]
+    for verbs, side, end in ((RISES, _PAST, "most"), (FALLS, _BELOW, "least")):
+        ends = lambda text, end=end: set(re.findall(rf"\breaches at {end} ({A_SIZE})", text))  # noqa: E731
+        passes = lambda text, verbs=verbs, side=side: {m[1] for m in re.finditer(rf"\b{verbs} {side} ({A_SIZE})", text, re.I) if not _NOT_SO_YET.search(re.split(r"[.,;:] ", text[: m.start()])[-1])}  # noqa: E731
+        for one, other in ((ends, passes), (passes, ends)):
+            found = [text for text in there if one(clause) & other(text)]
+            if found and not any(one(clause) & one(text) for text in there):
+                return found[0].strip()
+    return ""
+
+
 def turned(clause: str, statements: list[list[Cell]]) -> str:
     """The words on the page nearest to the clause, if one of the two says "not" and the other does not."""
+    if end := _past_the_end(clause, statements):
+        return end
     halves = lambda text: re.split(r",? (?:and|but|while|although) ", text)  # noqa: E731
     denies = lambda text: bool(re.search(r"\b(?:no|not(?! [^.]*\buntil\b)|never|none|nor|neither|without|unlimited)\b", text, re.I))  # noqa: E731  "not started until" is "waits until"
     goes_on = re.compile(r"\W*(?:do(?:es)?|is|are|was|were|will|can|may|must|has|have|not|never|cannot|unlimited)\b", re.I)

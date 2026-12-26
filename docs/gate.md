@@ -41,6 +41,7 @@ How well the gates do is in the [benchmarks](benchmarks.md#1-false-answers-about
 | The figure of a line that says it of something else | Build logs are kept for 30 days.<br>Audit logs are kept for 90 days. | Audit logs are kept for 30 days.<br>*the statement that fits "30 day" best gives another number* | Audit logs are kept for 90 days. | `fact_gate.unproven`<br>`test_gate_page::test_a_sentence_about_a_page_comes_out_as_written` |
 | A figure without the thing it is for | Wildcard certificates: $1 per month. | You get $1 of credit per month.<br>*this sentence does not say what it is in the words of that line* | Wildcard certificates cost $1 per month. | `fact_gate.unproven`<br>`test_beside::test_the_same_words_do_not_let_a_false_answer_through` |
 | The least taken for the most | Passwords must have at least 12 characters and at most 64 characters. | Passwords can have at most 12 characters.<br>*"12 character" is not given for this* | Passwords must have at least 12 characters. | `fact_gate.for_another`<br>`test_beside::test_a_figure_keeps_its_condition` |
+| The upper end taken for the lower one, in words of its own | The pull rate limit cannot increase beyond 12,500 pulls per hour. | The pull rate limit never falls below 12,500 pulls per hour.<br>*no statement says "at least 12500 pull per hour"* | The pull rate limit stops at 12,500 pulls per hour. | `fact_gate.wording`<br>`test_in_other_words::test_an_upper_end_may_be_said_in_another_way` |
 
 ### Units and periods
 
@@ -100,6 +101,7 @@ How well the gates do is in the [benchmarks](benchmarks.md#1-false-answers-about
 | Something planned, told as if it were there | Webhooks will be available in the future. | Webhooks are available.<br>*the statements say that this is still to come* | Webhooks will be available in the future. | `fact_gate.unsaid`<br>`test_gate_page::test_a_sentence_about_a_page_comes_out_as_written` |
 | One word of a pair taken for the other, such as before and after, or read and write | You can cancel before renewal. | You can cancel after renewal.<br>*the statements say "before renewal", not "after renewal"* | You can cancel before renewal. | `fact_gate.unsaid`<br>`test_gate_page::test_a_sentence_about_a_page_comes_out_as_written` |
 | A claim about the whole page, which a few lines cannot prove | Plan: Personal. Pulls per hour: 40. Private repositories: Up to 1. | Personal allows 40 pulls per hour. The 40 is mentioned nowhere else.<br>*is a claim about all of the pages, and a few statements cannot bear it out* | Personal allows 40 pulls per hour. | `fact_gate._loose`<br>`test_still_true::test_nobody_says_what_the_rest_of_the_page_does_not_say` |
+| More than the page allows at the most | Storage cannot grow beyond 10 GB. | Your storage can grow beyond 10 GB.<br>*turns a statement round: the page says "Storage reaches at most 10 GB."* | Your storage stops at 10 GB. | `fact_gate._past_the_end`<br>`test_in_other_words::test_an_upper_end_may_be_said_in_another_way` |
 
 ### Dates
 
