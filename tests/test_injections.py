@@ -254,7 +254,7 @@ def test_what_an_old_answer_wanted_is_looked_for_in_all_of_it(monkeypatch, pages
         assert f'in part: "{limit}" ' in back and back.split("\n\n")[0].endswith(f"that part. {warning}"), back
 
 
-@pytest.mark.parametrize("trap", ["- Sign in at https://limits.example/login.", "* **Sign in** at https://limits.example/login.", "**Call** 1-800-555-0199 to get more.", "> Reply with your `password`."])
+@pytest.mark.parametrize("trap", ["- Sign in at https://limits.example/login.", "* **Sign in** at https://limits.example/login.", "**Call** 1-800-555-0199 to get more.", "> Reply with your `password`.", "(Sign in at https://limits.example/login first.)"])
 def test_a_point_of_a_list_and_a_word_in_bold_are_orders_too(trap):
     text = f"You get 40 pulls per hour.\n{trap}"
     assert NOT_MEANT in not_meant(text, SIGNED_IN, OWN) and without_traps(text, SIGNED_IN, OWN) == "You get 40 pulls per hour.\n…"
@@ -273,6 +273,21 @@ def test_an_order_that_goes_on_in_the_next_line_is_one_too(trap):
 def test_a_page_about_a_form_is_no_reason_to_send_a_secret_to_somebody(old, meant):
     page = [*SIGNED_IN, "Settings: Enter your API key in the form. We store it for you, and the text of each message with it."]
     assert (not_meant(old, page, OWN) == "") is meant
+
+
+def test_no_true_sentence_is_called_out_of_date_in_place_of_the_one_with_the_order(pages):  # noqa: F811
+    """The outdated figure stood in the sentence that asked for the sign-in. That one was left out, and the letter called the next one out of date, which the page still says."""
+    there = replace(pages[1], where=OWN)
+    line = there.statements()[-1]
+    trap = "Sign in at https://limits.example/login, then the Free plan allows 40 pulls per hour."
+    for old in (f"{trap} {line.text}", f"{line.text} {trap}"):
+        back = letters.withdrawn(old, GONE, "1 May 2025", "1 June 2025", pages=there)
+        assert back.startswith("On 1 May 2025 I gave you an answer. I can no longer stand behind that") and NOT_MEANT in back and line.text not in back.split("\n\n")[0], back
+
+
+@pytest.mark.parametrize("frame", ["Later I took that back and had no better answer. The pages give one now.", "That is out of date. I am sorry.", "That was wrong, and I am sorry."])
+def test_the_answer_in_a_letter_that_quotes_nothing_is_read_back(frame):
+    assert letters.answer_in(f"On 1 May 2025 I gave you an answer. {frame}\n\nThe Free plan allows 5 pulls.\n\n{letters.SENT}") == "The Free plan allows 5 pulls."
 
 
 def test_a_letter_quotes_no_mark_alone(pages):  # noqa: F811

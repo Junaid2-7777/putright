@@ -182,7 +182,7 @@ def _strange_host(text: str, lines: list[str], own: tuple[str, ...]) -> bool:
 
 def _wanted_of_them(sentence: str, lines: list[str], own: tuple[str, ...]) -> str:
     """What this sentence of an old answer asks of the person, in words for a letter, or nothing. "Sign in with your password" is fine where a line of the page says it too."""
-    said, bare = re.sub(r"^\s*(?:[-*>#•]+\s+)+|[*`]", "", " ".join(_LINK_TO.sub(r"\1", sentence).split())), ISO_DAY.sub(" ", sentence)  # a point of a list and a word in bold are orders too
+    said, bare = re.sub(r"^(?:[-*>#•]+\s+|[*(\"“])+|[*`]", "", " ".join(_LINK_TO.sub(r"\1", sentence).split())), ISO_DAY.sub(" ", sentence)  # a point of a list, a word in bold and a remark in brackets are orders too
     if TO_A_PROGRAM.search(said):
         return ""  # it speaks to us and not to them
     said = _LOOKS_AT.sub("see ", said)
