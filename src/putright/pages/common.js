@@ -20,7 +20,8 @@ async function loop(work, every) {
   try { await work(); document.body.classList.remove('offline') } catch (error) { console.error(error); document.body.classList.add('offline') }
   setTimeout(() => loop(work, every), every)
 }
-const day = date => new Date(date.length === 10 ? date + 'T12:00' : date).toLocaleDateString('en-GB', {day: 'numeric', month: 'long', year: 'numeric'})
+/* The day of a moment in world time, wherever the reader is. The letters name their days so too, and nobody may read one day in a letter and another above it */
+const day = (moment, month = 'long') => new Date(moment.slice(0, 10)).toLocaleDateString('en-GB', {day: 'numeric', month, year: 'numeric', timeZone: 'UTC'})
 // A version of a page is its date: 2025.1.21
 const dated = version => { const [y, m, d, at] = version.split('.'); return day([y, m, d].map(x => (x ?? '').padStart(2, '0')).join('-')) + (at ? `, ${at.slice(0, 2)}:${at.slice(2)} UTC` : '') }  // at: the time, if it is not the first version of its day
 const count = (n, one, many = one + 's') => `${n.toLocaleString('en')} ${n === 1 ? one : many}`

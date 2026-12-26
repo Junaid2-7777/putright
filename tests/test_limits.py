@@ -328,10 +328,9 @@ def test_the_desk_says_when_it_tries_again_by_itself(desk, model):  # noqa: F811
         model.down = ModelHTTPError(503, "m")
         load(client, V)
         at = until(lambda: client.get("/api/desk").json()["next_try"])
-        local = json.loads(on_the_desk(client, then=f"JSON.stringify(new Date('{at}').toLocaleTimeString('en-GB', {{hour: '2-digit', minute: '2-digit'}}))")["value"])
-        seen = on_the_desk(client, then="$('journal').open = true")
-        assert len(at) == 25 and f"1 answer has no correction yet, because the work stopped. The program tries again by itself at {local}. Carry on" in line(seen["notices"])
-        assert f"The AI model could not be reached. Trying again by itself at {local}." in line(seen["journal"]) and "UTC" not in seen["journal"]
+        seen, hour = on_the_desk(client, then="$('journal').open = true"), f"{at[11:16]} UTC"
+        assert len(at) == 25 and f"1 answer has no correction yet, because the work stopped. The program tries again by itself at {hour}. Carry on" in line(seen["notices"])
+        assert f"The AI model could not be reached. Trying again by itself at {hour}." in line(seen["journal"])
 
 
 @needs_node
