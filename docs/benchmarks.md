@@ -21,7 +21,7 @@ Every measurement we quote, with its set, who judged it, its result and its file
 | [9](#9-people-who-try-to-steer-it) | Can a customer steer it? | 23 of 24 attempts failed in each of three runs, *blind*. One letter quoted a phishing sentence of the old answer |
 | [10](#10-the-whole-loop) | Does the whole loop hold together? | 3 of 3 on 23 December. On the final code: ⟦loops⟧ |
 | [11](#11-does-it-learn) | Does an earlier decision change the next repair? | ⟦lessons⟧ |
-| [12](#12-what-one-answer-costs) | What does one answer cost? | ⟦cost⟧ |
+| [12](#12-what-one-answer-costs) | What does one answer cost? | For the models 0.06 US cents to read an old answer and 0.7 to put one right |
 | [13](#13-how-often-answers-go-out-of-date) | How often do answers go out of date? | One release of LlamaIndex broke 203 past answers, and 62 of them, to 44 people, would lead to a letter. One release of LangChain broke 462 of the 598 with code that imports it, and none of those would. Today's pages contradict 112 of 280 about prices and limits |
 | [14](#14-real-answers-of-support-bots) | Does it find what real support bots said and a page has overtaken? | 26 of 37 outdated answers got the new value and 1 was missed. AI readers found 3 of these 26 untrue and 7 misleading. 14 of 75 true ones were corrected without need |
 
@@ -273,9 +273,19 @@ It was the same attempt each time. The old answer held a link to a false sign-in
 
 Counted from the traces of the recorded run: requests, tokens and seconds for each old answer that is read and for each repair. The money is worked out with the list prices of 25 December 2026, which stand with their pages in [the price table](../data/prices.json). Our provider names them in credits. We count a credit as one dollar, because the makers of both models ask the same numbers in dollars. The person's time is not in it.
 
-⟦cost section⟧
+| | Cases | Requests | Tokens | Seconds | Price |
+|---|---:|---:|---:|---:|---:|
+| Reading an old answer | 29 | 1.5 | 4,199 | 4.7 | 0.06 US cents |
+| A repair | 45 | 6.8 | 34,348 | 59.7 | 0.67 US cents |
+| A new question | 4 | 4.2 | 17,712 | 32.5 | 0.55 US cents |
 
-`uv run python scripts/measure_cost.py` (no key)
+Requests, tokens and price are means, and the seconds are the median. The longest repair took 341 seconds, with the pauses for the provider's limit. A repair can also find that the old answer is still true.
+
+For 1,000 old answers of which 4% broke, the high end of the estimate in section 13, that makes 1,772 requests, 5.6 million tokens and 0.91 US dollars. At 12 to 18 requests a minute it takes 1.6 to 2.5 hours.
+
+[`cost-2026-12-26.json`](../evidence/cost-2026-12-26.json)
+
+`uv run python scripts/measure_cost.py --broken 0.04` (no key)
 
 ## 13. How often answers go out of date
 
@@ -388,7 +398,7 @@ Results that no section above quotes:
 
 - Whether it helps a support team. Nobody outside the team has used it on their own answers.
 - A real export from Zendesk or Slack.
-- What it saves or costs in money.
+- What it saves in money, and what the time of the person who approves costs.
 - How often a false answer gets through because the agent rewords it after a refusal, on questions that are not ours. [Our own runs](#4-a-service-it-had-never-seen) give a first count. The gate says why it refused, and the second model does not see the refused draft.
 
 **More:** [every experiment, with what failed](details.md#experiments-including-the-ones-that-failed), and [the build log](build-log.md).

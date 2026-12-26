@@ -30,7 +30,9 @@ Railway does not use Putright, and nothing was sent. We only read the forum. [Al
 
 The letter of 2 April:
 
-> ⟦the letter of 2 April⟧
+> On 10 February 2025 I answered you. My correction said: "From April 1, 2025, you can pull 100 images per hour when you are signed in with a free Docker Personal account." That is out of date, and I am sorry.
+>
+> When you're signed in with a free Docker Personal account, you can pull 200 images per 6 hours.
 
 A letter gives the new answer, and quotes the line of the page that decides it.
 
@@ -48,7 +50,7 @@ Docker's pages of [21 January](https://github.com/docker/docs/commit/cd6b6e66f),
 
 ## The two questions of Track 04
 
-**How often does it resolve the issue without a human?** On a service it had never seen, [14 of 16 new questions](evidence/pages-cloudflare-workers-first.json) ended right: 12 answered, 2 rightly declined, one of them for a person to settle. Of the 24 old answers in the recorded run, ⟦rates⟧. Our rules were mended with those 24 in view, so that is no forecast.
+**How often does it resolve the issue without a human?** On a service it had never seen, [14 of 16 new questions](evidence/pages-cloudflare-workers-first.json) ended right: 12 answered, 2 rightly declined, one of them for a person to settle. Of the 24 old answers in the recorded run, 9 were still true and closed without anybody, 12 were corrected or taken back with a click for each letter, and 3 went to a person. Our rules were mended with those 24 in view, so that is no forecast.
 
 A new answer leaves at once if every check passes, because somebody is waiting. A correction waits for one click, because a second wrong answer is worse than a late one.
 
@@ -77,7 +79,7 @@ The agent finds and writes. Testing stored answers, looking up moved Python impo
 
 <details><summary><b>One real run</b></summary>
 
-A run of 25 December 2026, on a made-up question about real Cloudflare pages: "Can I use Durable Objects on the Workers Free plan?" We picked it because Future AGI stopped a draft in it. ⟦the best run of the final recording, linked to /watch⟧
+A run of 25 December 2026, on a made-up question about real Cloudflare pages: "Can I use Durable Objects on the Workers Free plan?" We picked it because Future AGI stopped a draft in it. The run behind the letter of 2 April [can be watched](https://putright.vercel.app/watch).
 
 1. **The plan.** The agent names three points: whether the free plan has it, with which kind of storage, and what else limits it there.
 2. **The lookups.** Two searches and four reads.
@@ -119,6 +121,7 @@ Answers with code go out of date too: later releases broke 733 of 1,777 answers 
 | **⟦baseline⟧** | outdated answers found, against one plain request to a model |
 | **26 of 28** | outcomes as written down beforehand, on [a service it had never seen](docs/benchmarks.md#4-a-service-it-had-never-seen) |
 | **203 of 249** | code answers with a removed import mended [by lookup](docs/benchmarks.md#5-code-repaired-by-lookup), without AI, and compared with the new release |
+| **0.7 US cents** | for the models, for each old answer that is put right, [at list prices](docs/benchmarks.md#12-what-one-answer-costs) |
 | **⟦n⟧** | automated tests |
 
 **[Where it is weak, and every other result](docs/benchmarks.md#3-real-public-answers-the-weakest-result)**
