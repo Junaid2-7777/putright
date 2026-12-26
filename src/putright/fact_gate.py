@@ -1503,16 +1503,21 @@ SMALL_WORDS = stems("following our its their they only when while also now all w
 
 # Words before a thing that do not say which kind of it is meant. "An extra seat" is one more of the same, and "you buy seats" speaks of any.
 ANY_KIND = _FILLER | PRICE_TALK - {"user"} | NO_SUBJECT | stems("free paid plan extra additional further another second third next new single individual separate whole entire normal regular ordinary standard average total overall base "
-                                                               "buy buys buying add adding get getting have having remove removing pay paying create creating rent order choose offer sell assign unused empty own certain active signed logged authenticated with but")  # fmt: skip
-SAME_KIND = [stems(words) for words in ("big large", "parallel concurrent simultaneous", "outbound outgoing egress", "inbound incoming ingress")]
+                                                               "overage excess surplus more buy buys buying add adding get getting have having remove removing pay paying create creating rent order choose offer sell assign unused empty own certain active signed logged authenticated with but")  # fmt: skip
+SAME_KIND = [stems(words) for words in ("big large bigger larger", "parallel concurrent simultaneous", "outbound outgoing egress", "inbound incoming ingress", "phone telephone", "email mail", "yearly annual")]
 _COSTS = re.compile(r"(?:(?:\b(?:costs?|is|are|was|were|will be|starts?|priced|sold|billed|charged|at|for|from|only|just|about|now)\b|[:=(])\s*)+$", re.I)
 _LEFT_BY_A_PLAN = re.compile(r"\b(?:on|in|with) +(?=\W*(?:costs?|is|are|at)\b)", re.I)  # "a full seat on Pro costs", without the name of the plan
 _PRICE_FOR = re.compile(rf"(?: ?(?:{CODES}))?\W*(?:for|per|each|every)\b(?: (?:an?|the|one|each|every))*", re.I)
 
 
+_LETTER = re.compile(r"\b[Cc]lass ([A-Z]|\d+)\b")  # "Class A operations" are other ones than "Class B operations"
+
+
 def _kind_of_what(words: list[str]) -> dict[str, dict[str, str]]:
-    """Which kind of a thing these words name, if they end with it: {"seat": {"collab": "Collab seat"}} for "a Collab seat"."""
+    """Which kind of a thing these words name, if they end with it: {"seat": {"collab": "Collab seat"}} for "a Collab seat". Minutes can be sold too: "build minutes", but not "100 minutes"."""
     thing, found = stems(words[-1]) - ANY_KIND if words else set(), {}
+    if len(words) > 1 and words[-1].lower() in ("minutes", "hours") and not re.search(r"\d", words[-2]):
+        thing = stems(words[-1])
     for word in reversed(words[-3:-1]):
         if not (kind := stems(word) - ANY_KIND):
             break
@@ -1539,6 +1544,9 @@ def _priced(claim: Claim, cell: Cell) -> dict[str, dict[str, str]]:
 def _for_another_kind(claim: Claim, said: list[str], cell: Cell) -> tuple[str, str] | None:
     """What has this price, and what the answer speaks of, if they are two kinds of one thing: a Collab seat and a full seat. Only if each has a word that the other text lacks.
     said: the sentence, the answer and last the question, which counts where the answer only says "it"."""
+    there, here = (_LETTER.findall(text) for text in (cell.whole, said[0]))
+    if there and here and not set(there) & set(here):
+        return f"Class {there[0]}", f"Class {here[0]}"
     for thing, theirs in _priced(claim, cell).items():
         for i, text in enumerate(said):
             ours = next((found[thing] for words in _phrases(nameless(VALUE.sub(" | ", RATE.sub(" | ", text)))) for n in range(len(words)) if thing in (found := _kind_of_what(words[: n + 1]))), None)
@@ -1576,7 +1584,7 @@ def _one_topic(x: Amount, c: Cell) -> bool:
     mine, theirs = _topic(_bare(x.cell), x.claim.unit), _topic(_bare(c), x.claim.unit)
     if re.search(r"\brate\b", c.text) and not re.search(r"\d", c.text) and not re.search(r"\brate\b", x.cell.text):
         return False  # "no pull rate limit" says how fast, and not how many in a month
-    letter = lambda cell: set(re.findall(r"\b[Cc]lass ([A-Z]|\d+)\b", cell.whole))  # "Class A operations" are other ones than "Class B operations"  # noqa: E731
+    letter = lambda cell: set(_LETTER.findall(cell.whole))  # noqa: E731
     return mine == theirs and letter(x.cell) == letter(c) and (bool(mine) or bool(x.whose & c.about) and (x.claim.unit in MONEY.values() or bool(PEOPLE.fullmatch(x.claim.unit or x.claim.noun))))
 
 
