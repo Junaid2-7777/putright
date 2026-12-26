@@ -183,7 +183,7 @@ With both keys set, every run goes to the project `putright` in the dashboard. W
 - **Before an answer from a page leaves,** `groundedness` reads it with the same lines our second model gets. A score below 0.7 sends it back to the agent with the reason. If the cloud gives no verdict within 20 seconds, the desk says that Future AGI had no part in this answer, and the answer is not held up. An objection to an earlier try stands until there is a new verdict.
 - **After a repair** its scores stand on the desk and in the trace, each under the name of who judged it. They are never added up. `rightly_taken_back` holds an answer that was withdrawn against the page of today.
 - **In the dashboard** `scripts/future_agi_setup.py` makes two evaluations and a task that runs them on new traces: `groundedness`, and our own check in plain code that compares every amount with its unit, period and plan.
-- **Limits.** The free plan keeps traces for 14 days and allows 300 evaluations an hour. `scripts/send_again.py` sends a recorded run once more, marked as a copy.
+- **Limits.** The free plan keeps traces for 14 days and allows 300 evaluations an hour. Its free credits are limited as well. Ours, 2,000 of them, ran out on 26 December after three days of tests. Then its check says nothing, the desk shows that, and plain code, the second model and the person go on without it. `scripts/send_again.py` sends a recorded run once more, marked as a copy.
 
 Code repairs do not go through `groundedness`, because no line of a page says whether code is right.
 

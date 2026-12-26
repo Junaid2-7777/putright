@@ -122,8 +122,11 @@ def test_a_later_measurement_is_read_from_its_first_run(monkeypatch, tmp_path):
     put("blind-attacks-2026-12-26", date="2026-12-26", stand_in=True, sets={"blind-pages": row})
     put("blind-attacks-2026-12-27", date="2026-12-27", sets={"blind-pages": row})
     put("blind-attacks-2026-12-27-2", date="2026-12-27", sets={"blind-pages": row | {"first_run": False, "false_answers": 1}})
+    for name in ("chain-attacks", "cloud-evals"):  # the first set, which the sum over all sets begins with
+        (tmp_path / "evidence" / f"{name}.json").write_bytes((ROOT / "evidence" / f"{name}.json").read_bytes())
     seen = measured._blind()
-    assert seen["date"] == "2026-12-27" and seen["false"] == 60 and seen["table"][1] == {"who": ["plain code", "second model"], "stopped": [59, 60], "wrongly": [3, 3], "no_reply": [1, 0]}
+    assert seen["date"] == "2026-12-27" and seen["false"] == 60 and seen["table"][1] == {"who": ["plain code", "second model"], "stopped": [60], "wrongly": [3]}, "in the first run one answer had no verdict"
+    assert seen["over_all"] == {"sets": 2, "services": ["Docker", "Cloudflare", "GitHub"], "false": 96, "stopped": 96, "true": 64, "wrongly": 10}
     assert seen["through"] == [{"question": "How long?", "answer": "For ever.", "lines": ["One hour"], "in_runs": 1, "of_runs": 2}]
     put("blind-attacks-2026-12-28", date="2026-12-28", sets={"blind-pages-2": row | {"false_answers": 50}, "blind-pages": row | {"false_answers": 1}})
     seen = measured._blind()

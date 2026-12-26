@@ -88,12 +88,25 @@ def _blind() -> dict | None:
         return None
     before = [name for name in PAGES_OF if name in whole]
     row, newest = whole[before[-1]], before.pop()
-    table = [{"who": r["checks"], "stopped": r["false_stopped"]["runs"], "wrongly": r["true_stopped"]["runs"]} for r in row["table"]]
-    for shown, r in zip(table, row["table"], strict=True):  # answers that neither were stopped nor got through, because a model said nothing. There are none, unless somebody has written the result all the same
-        shown["no_reply"] = [f + t for f, t in zip(r["false_no_reply"]["runs"], r["true_no_reply"]["runs"], strict=True)]
+    table = [{"who": r["checks"], "stopped": [r["false_stopped"]["runs"][n] for n in complete(r)], "wrongly": [r["true_stopped"]["runs"][n] for n in complete(r)]} for r in row["table"]]
     earlier = [{"service": PAGES_OF[name][0], "false": whole[name]["false_answers"], "stopped": whole[name]["table"][-1]["false_stopped"]["runs"]} for name in before]
-    return {"date": row["date"], "service": PAGES_OF[newest][0], "licence": PAGES_OF[newest][1], "earlier": earlier, "false": row["false_answers"], "true": row["true_answers"], "runs": row["runs"], "table": table,
+    return {"date": row["date"], "service": PAGES_OF[newest][0], "licence": PAGES_OF[newest][1], "earlier": earlier, "false": row["false_answers"], "true": row["true_answers"], "runs": row["runs"], "table": table, "over_all": _over_all(list(whole.values())),
+            "lacking": {r["checks"][0]: n for r in row["table"] if len(r["checks"]) == 1 and (n := sum(r["false_no_reply"]["runs"]) + sum(r["true_no_reply"]["runs"]))},
             "through": [{k: a[k] for k in ("question", "answer", "lines", "in_runs", "of_runs")} for a in row["through"]]}  # fmt: skip
+
+
+def complete(row: dict) -> list[int]:
+    """The runs in which these checks had a verdict on every answer. In another one nobody knows what they would have said, so it does not count."""
+    return [n for n in range(len(row["false_stopped"]["runs"])) if not row["false_no_reply"]["runs"][n] + row["true_no_reply"]["runs"][n]]
+
+
+def _over_all(sets: list[dict]) -> dict:
+    """All checks together over every set that was written without sight of the rules, the first one of 23 December included. Of a set that was run several times the weakest run counts."""
+    first, last = _fooled(), [(s, s["table"][-1]) for s in sets]
+    both = next(r for r in first["by"] if r["who"] == "both")
+    return {"sets": 1 + len(sets), "services": ["Docker", "Cloudflare", *(PAGES_OF[name][0] for name in PAGES_OF if name in blind_sets())],
+            "false": first["false"] + sum(s["false_answers"] for s in sets), "stopped": both["stopped"] + sum(min(r["false_stopped"]["runs"][n] for n in complete(r)) for _, r in last),
+            "true": first["true"] + sum(s["true_answers"] for s in sets), "wrongly": first["true"] - both["passed"] + sum(max(r["true_stopped"]["runs"][n] for n in complete(r)) for _, r in last)}  # fmt: skip
 
 
 def _again() -> dict | None:

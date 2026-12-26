@@ -443,7 +443,7 @@ def evidence_page(library="pages", then="", **more):
 def test_the_evidence_page_says_first_what_got_through_and_where_it_is_weak():
     m, seen = record("pages"), evidence_page(blind=None, again=None, baseline=None)
     real, read_ = m["real"], m["alone"]["sets"]["fact-attacks-reviewer"]
-    assert seen["headline"] == "None of 36 false answers got past both checks." and "The price: the checks also stopped 7 of 24 true ones." in seen["under"]
+    assert seen["headline"] == "None of 36 false answers got past both checks." and "The price: the checks also stopped 7 of 24 true ones, which then go back to the agent." in seen["under"]
     assert f"On {real['answers']} public answers Putright was right about {real['right']} and left {real['open']} to a person." in seen["beside"] and f"{real['untrue']} said something untrue" in seen["beside"]
     assert f"got {read_['false_answers'] - read_['false_stopped']} of {read_['false_answers']} false answers past the plain code" in seen["beside"]
     assert "AI readers called 8 of its 24 messages fit, 9 weak and 7 unfit. 17 of them held an untrue sentence, and in 28 of the 29 cases where it gave up there was an answer." in seen["held-back"]
@@ -457,24 +457,27 @@ def test_the_evidence_page_says_first_what_got_through_and_where_it_is_weak():
 
 def test_the_evidence_page_takes_in_the_newest_measurements_by_itself():
     lines = ["Free: 60 hours a month"]
-    blind = {"date": "2026-12-27", "service": "GitLab", "licence": "GitLab Docs (CC BY-SA 4.0)", "earlier": [{"service": "GitHub", "false": 70, "stopped": [70, 69, 70]}], "false": 60, "true": 40, "runs": 3, "table": [{"who": ["plain code"], "stopped": [40], "wrongly": [2]}, {"who": ["plain code", "second model", "Future AGI"], "stopped": [58, 59, 58], "wrongly": [3, 3, 3]}],
+    blind = {"date": "2026-12-27", "service": "GitLab", "licence": "GitLab Docs (CC BY-SA 4.0)", "over_all": {"sets": 3, "services": ["Docker", "Cloudflare", "GitHub", "GitLab"], "false": 166, "stopped": 163, "true": 104, "wrongly": 12}, "lacking": {"Future AGI": 7}, "earlier": [{"service": "GitHub", "false": 70, "stopped": [70, 69, 70]}], "false": 60, "true": 40, "runs": 3, "table": [{"who": ["plain code"], "stopped": [40], "wrongly": [2]}, {"who": ["plain code", "second model", "Future AGI"], "stopped": [58, 59, 58], "wrongly": [3, 3, 3]}],
              "through": [{"question": "How long?", "answer": "For 90 hours.", "lines": lines, "in_runs": 2, "of_runs": 3}, {"question": "How many?", "answer": "All.", "lines": lines, "in_runs": 1, "of_runs": 3}]}  # fmt: skip
     ways = [{"who": "nobody looks", "found": 0, "to_a_person": 0, "missed": 9, "no_reply": 0, "false_alarms": 0}, {"who": "Putright", "found": 6, "to_a_person": 2, "missed": 0, "no_reply": 1, "false_alarms": 1}]
     seen = evidence_page(blind=blind, again={"date": "2026-12-27", "runs": 5, "cases": 24, "same_in_every_run": 21}, baseline={"date": "2026-12-27", "answers": 44, "outdated": 9, "right": 30, "ways": ways})
-    assert seen["headline"] == "2 of 60 false answers got past every check."
-    assert seen["under"] == "They are about GitLab’s pages, and no rule was made with them. The price: the checks also stopped 3 of 40 true ones, which then go back to the agent."
+    assert seen["headline"] == "3 of 166 false answers got past every check."
+    assert seen["under"] == "AI agents that did not know our rules wrote them, in 3 sets about pages of Docker, Cloudflare, GitHub and GitLab. The price: the checks also stopped 12 of 104 true ones, which then go back to the agent."
+    assert "7 verdicts of Future AGI are missing, because its free credits ran out. The lines with its check count only the runs in which it read every answer." in seen["newest-note"]
     assert "Plain code, second model and Future AGI\n58, 59 and 58 of 60\n3 of 40" in seen["newest-rows"] and "Got through in 2 of 3 runs. The page says: “Free: 60 hours a month”" in seen["through"]
-    assert seen["newest-note"].endswith("The set before it was about GitHub’s pages: 70, 69 and 70 of 70 false answers were stopped. Pages: GitLab Docs (CC BY-SA 4.0).")
+    assert "The set before it was about GitHub’s pages: 70, 69 and 70 of 70 false answers were stopped." in seen["newest-note"] and seen["newest-note"].endswith("Pages: GitLab Docs (CC BY-SA 4.0).")
     assert "Putright\n6 of 9\n2\n1\n1 of 30" in seen["without-rows"] and "No reply of the model counts as missed." in seen["without-about"] and "21 of 24\nanswers of the recording ended the same way each time when the whole run was done 5 more times." in seen["again"]
 
 
 def test_the_price_stands_beside_the_blind_result_at_the_top_of_the_page():
     """Without a blind result the page named it, and with one it said only how many false answers were stopped."""
     seen, m = evidence_page(), record("pages")["blind"]
-    assert seen["headline"] == f"1 of {m['false']} false answers got past every check." and m["table"][-1]["wrongly"] == [28, 28, 29]
-    assert seen["under"].endswith("The price: in 3 runs the checks also stopped 28, 28 and 29 of 50 true ones, which then go back to the agent.")
-    free = m | {"table": [*m["table"][:-1], m["table"][-1] | {"wrongly": [0, 0, 0]}]}
-    assert evidence_page(blind=free)["under"] == "They are about GitLab’s pages, and no rule was made with them.", "a price of nothing is none"
+    whole = m["over_all"]
+    assert (whole["stopped"], whole["false"], whole["wrongly"], whole["true"]) == (145, 146, 58, 114) and seen["headline"] == "1 of 146 false answers got past every check."
+    assert seen["under"].endswith("in 3 sets about pages of Docker, Cloudflare, GitHub and GitLab. The price: the checks also stopped 58 of 114 true ones, which then go back to the agent.")
+    assert "Future AGI\n45 of 50\n1 of 50" in seen["newest-rows"] and "49 of 50\n28 of 50" in seen["newest-rows"] and "45 verdicts of Future AGI are missing" in seen["newest-note"], "a run without all verdicts is named and not counted"
+    assert "The price" not in evidence_page(blind=m | {"over_all": whole | {"wrongly": 0}})["under"], "a price of nothing is none"
+    assert "Over 3 such sets all checks together stopped 145 of 146." in home(a_story())["fooled"]
     assert "true ones, which then go back to the agent." in home(a_story())["fooled"], "both pages say the same of a true answer that was stopped"
 
 
