@@ -924,7 +924,7 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
             lost, still = what_still_holds(without_held_defaults(received or old, lines_of(after)), plain(gone), [str(s) for s in every], answer["question"], after.names) if gone and not was_wrong and not note else ([], [])
             about = on_the_matter(received or old, [str(s) for s in every], after.names)[:1] if gone and not was_wrong and not note else []
             still, about = [every[i].line() for i in still], [cut_to(every[i].line(), sentence) for i, sentence in about if i not in still]
-            row |= {"status": "taken back", "message": withdrawn(received or old, gone, on, published if was_wrong and gone else with_copies(after, published), was_wrong, earlier, bool(part) and not received, then, after, answer["question"], lost, still, about, whole, "" if received else checked)}
+            row |= {"status": "taken back", "message": withdrawn(received or old, gone, on, published if was_wrong and gone else with_copies(after, published), was_wrong, earlier, bool(part) and not received, then, after, answer["question"], lost, still, about, "" if received else whole, "" if received else checked)}
             row["proof"]["only_a_past_day"] = names_only_past_days(old, after.day)
             row["proof"]["weighs"] = weighs(received or old, plain(gone), "", [], [str(s) for s in every], answer["question"], after.names)
         return row
@@ -963,7 +963,7 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
     if gone and not (was_wrong or figures_stand):  # nothing is called out of date that every page still bears out
         stale = out_of_date(passages, plain(gone), today, answer["question"], after.names, older) or any(turned_round(x, today, after.names) for x in passages)
         figures_stand = not stale and not clash(without_held_defaults(received or old, today), [*now, said.result.answer], answer["question"], after.names)
-    letter = lambda: corrected(said, rows_that_gave(turned_later, after) or gone, on, published, was_wrong and not turned_later, bool(check.get("before_the_pages")), earlier, "" if received else part, figures_stand, received or old, after, answer["question"], whole, "" if received else checked, unnamed, unsaid)  # noqa: E731
+    letter = lambda: corrected(said, rows_that_gave(turned_later, after) or gone, on, published, was_wrong and not turned_later, bool(check.get("before_the_pages")), earlier, "" if received else part, figures_stand, received or old, after, answer["question"], "" if received else whole, "" if received else checked, unnamed, unsaid)  # noqa: E731
     if not (said.result.still_true or was_wrong or owed or unnamed or unsaid):
         same = STILL_RIGHT if received and stands(received, now, said.result.answer, answer["question"], after.names) else ""  # corrected twice, and back where it was
         if not same and gone and not note and figures_stand:

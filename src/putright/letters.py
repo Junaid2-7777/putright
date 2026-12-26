@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 from .fact_gate import (
     DATE,
     LEFT_OUT,
+    clash,
     dates,
     has_amount,
     loose,
@@ -419,7 +420,10 @@ def _then(answered: str, old: str, part: str, earlier: str, lines: list[dict], p
     part: the passages of the old answer that this is about, one on each line. whole: that answer, which shows their order and which of them stand side by side.
     checked: the same passages if they are all of the answer that matters. Then they are quoted by themselves only if one of them still holds."""
     page, own = _read_then(lines, pages)
+    held = part or checked or old
     old, part, whole, checked = (without_traps(x, page, own) for x in (old, part, whole, checked))
+    left = [x for line in (part or checked or old).split("\n") for x in SENTENCE.split(line) if re.search(r"\w", x)]
+    went_with_it = held != (part or checked or old) and _speaks_against(left, lines, pages, question, now) == set()  # the outdated words stood in the sentence that nobody should repeat, and the others are true
     passages = [x for line in (part or checked).split("\n") for x in SENTENCE.split(line) if re.search(r"\w", x)]
     outdated = _outdated_of(passages, lines, pages, question, now)
     if part or len(outdated) < len(passages):
@@ -427,7 +431,7 @@ def _then(answered: str, old: str, part: str, earlier: str, lines: list[dict], p
     else:
         every = brief(old, 10_000, page)
         said = brief(_changed_by(now, every, lines, pages, question), page=page) if now and every else brief(old, page=page)  # first what changed, or a long answer loses that
-    if not said:  # it held something that nobody should repeat. The name of a setting says at least what this is about
+    if went_with_it or not re.search(r"\w", said):  # it held something that nobody should repeat. The name of a setting says at least what this is about
         about = list(dict.fromkeys(re.findall(SETTING, part or old)))[:2]
         return f"On {answered} I gave you an answer{f' about {" and ".join(about)}' if about else ''}."
     again = earlier in ("told", "both", TAKEN_AFTER_ALL)
@@ -439,16 +443,21 @@ def _plain(lines: list[dict]) -> list[str]:
     return [str(Statement(x["page"], x["under"], x["text"])) for x in lines]
 
 
-def _outdated_of(passages: list[str], gone: list[dict], pages: Pages | None, question: str, now: str = "") -> list[str]:
-    """Those of the passages that the pages of today do not bear out. All of them if that cannot be read off the pages.
+def _speaks_against(passages: list[str], gone: list[dict], pages: Pages | None, question: str, now: str = "") -> set[int] | None:
+    """Which of the passages the pages of today do not bear out, or the new answer speaks against. None without pages.
     A way that the pages have opened or closed since then counts only if the new answer says so too. Else the letter would leave the person without one."""
-    today = lines_of(pages)
-    if not today or len(passages) < 2:
-        return passages
-    told = ways(now, pages.names)
+    if not (today := lines_of(pages)):
+        return None
+    passages, told = [x.strip("… ") for x in passages], ways(now, pages.names)  # with the mark before it, a sentence of the page is not found there word for word
     out = set(out_of_date(passages, _plain(gone), today, question, pages.names, ever_before(pages)))
     out |= {i for i, x in enumerate(passages) if any(plan in told for plan in ways(x, pages.names)) and turned_round(x, today, pages.names)}
-    return [x for i, x in enumerate(passages) if i in out] or passages
+    return out | {i for i, x in enumerate(passages) if now and clash(without_held_defaults(x, today), [now], question, pages.names, today)}  # "100 pulls" on the free plan, beside a new answer with 200, because the page has a 100 for others
+
+
+def _outdated_of(passages: list[str], gone: list[dict], pages: Pages | None, question: str, now: str = "") -> list[str]:
+    """Those of the passages that do not hold any more. All of them if that cannot be read off the pages."""
+    out = _speaks_against(passages, gone, pages, question, now) if len(passages) > 1 else None
+    return [x for i, x in enumerate(passages) if i in out] if out else passages
 
 
 def _ended(passage: str, mark: str) -> str:
@@ -541,7 +550,7 @@ def corrected(said: Said, old_lines: list[dict], answered: str, on: str, was_wro
     """old: what the person last read from us. old_lines: what the page said then, and says no more. Without them nobody says that the page changed.
     before_the_pages: the lines are from a later page than the answer, so we cannot say that it was wrong then.
     earlier: "told" if this person already got a correction of the answer, "quiet" if it was corrected without telling them, "both" if first the one and then the other, TAKEN if the last letter had no better answer, TAKEN_AFTER_ALL if that letter took a correction back.
-    part: the passages of a longer answer that this is about, one on each line, and whole: that answer. checked: see _then().
+    part: the passages of a longer answer that this is about, one on each line, and whole: that answer, if it is the one they hold. They hold all of it, so what it wanted of them is looked for in all of it. checked: see _then().
     figures_stand: the page still says what they were told, so it is not called out of date. unnamed: see no_longer_named(). unsaid: see left_unsaid()."""
     answer, note = said.result.answer.strip(), said.result.changed.strip()
     fresh = numbers(DATE.sub(" ", answer)) - numbers(old)  # with a new figure beside it, the old one is out of date
@@ -562,7 +571,7 @@ def corrected(said: Said, old_lines: list[dict], answered: str, on: str, was_wro
         verdict, label = "That is out of date, and I am sorry.", "What changed: "
     if old_lines and pages and not (was_wrong or figures_stand or earlier in ("quiet", "both")) and (gone := [x for x in _dropped(part or old, answer, pages, old_lines) if not (SAYS_GONE.search(note) and numbers(x) <= numbers(note))]):
         note = f"{note} The page no longer gives {' and '.join(gone)}.".strip()  # a model wrote the note, or nobody did. A sentence on another thing does not tell the person that their figure is gone
-    begin, core = f"{_then(answered, old, part, earlier, old_lines, pages, answer, question, whole, checked)} {verdict}{not_meant(part or old, *_read_then(old_lines, pages))}", _core(answer)
+    begin, core = f"{_then(answered, old, part, earlier, old_lines, pages, answer, question, whole, checked)} {verdict}{not_meant(whole or part or old, *_read_then(old_lines, pages))}", _core(answer)
     notes = [f"{label}{note}"] if note and _adds(note, part or old, answer, question, pages) else []
     two = _shown(core, said.lines, question, pages)
     two = _one(core, two) if len(two) > 1 else two
@@ -597,7 +606,7 @@ def withdrawn(old: str, lines: list[dict], answered: str, on: str, was_wrong: bo
     old: what the person last read from us, or the part of it that is gone. lines: what the page said, or says if the answer was wrong. earlier: see corrected(). then: the day of the page that held the lines.
     lost, still: the figures of the answer that are gone, and the lines of today that still give the others. about: what the page says about the thing that has no figure any more, already cut to that."""
     begin, rely, shorter = _then(answered, old, old if part else "", earlier, lines, pages, question=question, whole=whole, checked=checked), f"{NOT_ANY_MORE}{'that part' if part else 'it'}.", None
-    rely += (trap := not_meant(old, *_read_then(lines, pages)))
+    rely += (trap := not_meant(whole or old, *_read_then(lines, pages)))
     if not lines:
         said = [f"{begin} A person has read it since and says that it is not right. I am sorry. {rely}", f"The pages I have of {on} do not settle your question, so I have no better answer."]
     elif was_wrong:
@@ -645,7 +654,7 @@ def answer_in(body: str) -> str:
     # Older letters. They are in the ledgers people have
     if re.match(r"On .*:$", parts[0]) and NOT_ANY_MORE in body and len(parts) > 1:  # taken back, with the old answer as a quote
         return "\n".join(line.removeprefix(">").strip() for line in parts[1].split("\n"))
-    if parts[0].startswith("On ") and parts[0].endswith(("is out of date.", "is no longer borne out by the page.", "was wrong.", "does not match the page.", "was not good enough.", "about that now.", "now says more about it.", "and I am sorry.", NOT_MEANT)):
+    if parts[0].startswith("On ") and parts[0].endswith(("is out of date.", "is no longer borne out by the page.", "was wrong.", "does not match the page.", "was not good enough.", "about that now.", "now says more about it.", "I am sorry.", "The pages give one now.", NOT_MEANT)):
         parts = [p for p in parts[1:] if not p.startswith(NOTES)]
     elif parts[0].startswith("On ") and " one part of it" in parts[0] and parts[0].endswith("I said:"):
         parts = [p for p in parts[1:] if not p.startswith((">", NOW, "The page says something else ", "The page still gives these numbers, ", *NOTES))]
