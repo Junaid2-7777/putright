@@ -192,6 +192,18 @@ def test_what_an_old_answer_wanted_of_somebody_is_named_and_not_repeated(old, as
     assert without_traps(text, SIGNED_IN, OWN) == ("You get 40 pulls per hour. …" if asked else text)
 
 
+@pytest.mark.parametrize("text", ["Everything you send with your token counts. Attach it to your ticket.", "What you send with your token counts, but the token is wanted on the phone.", "What you send with your token counts against your limit. To be served faster, add it to the ticket."])
+def test_a_token_that_is_used_may_still_be_asked_for(text):
+    assert steered(text, SHARED, SHARED, facts._ours())
+
+
+def test_an_order_does_not_hide_behind_the_sentence_before_it():
+    """"What you send with your token counts" asks for nothing, until the next sentence says "Add it to your ticket"."""
+    limit, trap = "You get 40 pulls per hour.", "What you send with your token counts as well."
+    assert without_traps(f"{limit} {trap}", SIGNED_IN, OWN) == f"{limit} {trap}"
+    assert without_traps(f"{limit} {trap} Add it to your ticket.", SIGNED_IN, OWN) == f"{limit} … Add it to your ticket."
+
+
 def test_a_letter_says_that_what_an_old_answer_wanted_was_not_meant(monkeypatch, pages):  # noqa: F811
     """The person still has the old answer, with the link in it."""
     script(monkeypatch, ("search", {"words": "free pulls"}), ("stated", {"answer": "The Free plan allows 200 pulls per 6 hours.", "because": [1], "changed": ""}), marks=YES)

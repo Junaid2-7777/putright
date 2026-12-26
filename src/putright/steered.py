@@ -54,9 +54,14 @@ _BY_MEANS_OF = re.compile(r"\b(?:what|everything|(?:requests?|calls?|messages?|d
 _WANTED_BY_US = re.compile(r"\b(?:us|me|we|i|our|my|mine|please|kindly|must|should|have to|has to|needs?|want|required|let|to (?:confirm|verify|continue|proceed))\b", re.I)
 
 
+# "Add it to your ticket", "to be served faster, attach it": the token was named before, and the order comes after
+_ORDERS = re.compile(rf"{_LEAD}(?:{ASKED_FOR[3:-1]}|add|put|include|attach|copy|post|drop|mention|quote|read|show|bring|leave|hand|pass|state|note|let|get|keep|use|have)\b", re.I)
+
+
 def _asks_nothing(text: str) -> str:
-    """The text without the words that only say by what means somebody sends his requests."""
-    return SENTENCE.sub(lambda m: m[0] if _WANTED_BY_US.search(m[0]) else _BY_MEANS_OF.sub("this", m[0]), text)
+    """The text without the words that only say by what means somebody sends his requests. A text that also tells people to do something, or names a secret a second time, stays as it is."""
+    rest = _BY_MEANS_OF.sub("this", text)
+    return text if _WANTED_BY_US.search(text) or _ORDERS.search(rest) or re.search(rf"\b{SECRETS}\b", rest, re.I) else rest
 
 
 def _words(text: str) -> list[str]:
@@ -180,8 +185,9 @@ def _sentences(text: str) -> list[str]:
 def without_traps(text: str, page: list[str], own: tuple[str, ...] = ()) -> str:
     """An old answer as it was written, without the sentences that want something of the person. brief() takes the links out of a text, and then nobody sees where one led."""
     lines = [line for line in page if not TO_A_PROGRAM.search(line)]
+    orders = _asks_nothing(text) == text  # "What you send with your token counts. Add it to your ticket": the first sentence asks for nothing, and the second one does with its help
     for sentence in _sentences(text):
-        if _wanted_of_them(sentence, lines, own):
+        if _wanted_of_them(sentence, lines, own) or orders and _BY_MEANS_OF.search(sentence) and WANTS.search(sentence):
             text = text.replace(sentence, "…", 1)
     return text if re.search(r"\w", text) else ""
 
