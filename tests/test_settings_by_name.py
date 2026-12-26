@@ -130,6 +130,12 @@ def test_a_name_that_is_gone_is_found(settings, name, line):
     assert not then_and_now.dropped("Set `KILN_NEVER_THERE` and KILN_STOP_AFTER.", older, today, KILN), "no page ever had the first, and the second replaces another"
 
 
+@pytest.mark.parametrize(("today", "is_gone"), [("PRO. Price: $20.", False), ("The pro plan costs $20.", False), ("A pro will help you with the Hobby plan.", True)])
+def test_a_plan_is_not_gone_because_it_is_written_in_other_letters(today, is_gone):
+    """The letter said "The pages no longer name Pro", and the page had it in capitals."""
+    assert bool(then_and_now.dropped("Take the Pro plan.", ["The Pro plan costs $20."], [today], KILN)) is is_gone
+
+
 def test_a_letter_that_said_it_is_not_put_right_again(settings):
     """A letter is the answer that the next release is tested on. It named the setting as gone, and would have been called out of date for that name."""
     older, today = now_and_then(settings)

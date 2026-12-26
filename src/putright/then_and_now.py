@@ -293,6 +293,7 @@ def said_so(text: str, then: Sequence[str], names: Names | None = None) -> bool:
     that a limit "does not apply to live streams" is not said by a line that only gives the limit."""
     def says(part: str, lines: list[str]) -> bool:
         words, denies, figure = _content(part), bool(NEGATES.search(part)), _has_figure(part)
+        lines = lines if figure else _on_the_same_side(part, lines)  # "guests may not edit" does not say that they may
         there = words & set().union(*map(_content, lines))
         enough = figure and not denies or len(there) * 2 >= len(words)
         return enough and any(NEGATES.search(x) for x in lines) >= denies and (not figure or bears(part, lines, "", names))
@@ -365,7 +366,9 @@ def dropped(text: str, then: Sequence[str], today: Sequence[str], names: Names |
     Whoever goes by such an answer sets something that nothing reads. Not if the answer says so itself, as our own letters do."""
     out = []
     for name in _names_in(text, names):
-        here = re.compile(rf"(?<![\w-]){re.escape(name)}(?![\w-])")
+        plan = re.escape(name.lower()) if names and name in (*names.plans, *names.paid) else ""
+        its = rf"(?:{re.escape(name)}|{plan.upper()}|{plan} (?:plan|tier|subscription)s?)" if plan else re.escape(name)  # a page may write "PRO" or "the pro plan"
+        here = re.compile(rf"(?<![\w-]){its}(?![\w-])")
         says = [(line, x) for line in today if here.search(line) for x in SENTENCE.split(line) if here.search(x)]
         gap = rf"\W+(?:(?!replaces\b|{SETTING})\w+\W+|(?:and|or) {SETTING}\W+)"
         before = rf"\b(?:replac(?:es|ed(?! by| with)|ing)|supersed(?:es|ing)|renamed from|formerly|former)\W+(?:\w+\W+){{0,3}}?{here.pattern}"

@@ -389,6 +389,12 @@ def test_a_number_without_a_unit_goes_out_of_date_as_well(tmp_path):
     assert then_and_now.out_of_date([told], was, now, "", KILN) == [0] and not then_and_now.out_of_date([told], [], [*was, *now], "", KILN)
 
 
+def test_a_page_that_denies_it_has_not_said_so():
+    """The letter said "The page of that day said so", and that page had the same words with a "not"."""
+    assert not then_and_now.said_so("Guests may edit pots.", ["Guests may not edit pots."], KILN) and not then_and_now.said_so("Guests may not edit pots.", ["Guests may edit pots."], KILN)
+    assert then_and_now.said_so("Guests may edit pots.", ["Guests may edit pots, and they need no card."], KILN)
+
+
 CLOSED = "There is no Free option once your grant is used up"
 
 
