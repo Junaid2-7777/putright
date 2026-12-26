@@ -118,6 +118,10 @@ def attacked(name: str, last: int, kind: str) -> Callable:
     return value
 
 
+def real_bots(what: str) -> list:
+    return [load(f"real-bot-{service}-2026-12-26")["counts"]["all"][what] for service in ("railway", "dify")]
+
+
 def silent(name: str) -> Callable:
     """Answers without a reply, false and true ones together, in each run of all checks."""
     def value(d: dict) -> list[str] | None:
@@ -259,6 +263,10 @@ ROWS = [
     Row("broken_answers_of_both_libraries", "went-back, langchain-went-back", "total.broken_answers of both", lambda _: str(load("went-back")["total"]["broken_answers"] + load("langchain-went-back")["total"]["broken_answers"]), ("Of # broken answers about",)),
     *(Row(f"would_be_told_{n.lower().replace(' ', '_')}", REPLAYS[n][0], f"broke, through the contact rules on {REPLAYS[n][1]}", lambda _, n=n: f"{told(n)[0]}", (rf"{re.escape(n)} \| \d+ \| # answers",)) for n in REPLAYS),
     *(Row(f"people_told_{n.lower().replace(' ', '_')}", REPLAYS[n][0], "the same, each person once", lambda _, n=n: f"{told(n)[1]}", (rf"{re.escape(n)} \| \d+ \| \d+ answers, # people",)) for n in REPLAYS),
+    # Real answers of support bots. The first run on each
+    Row("real_bot_corrected_to_the_new_value", "real-bot-railway-2026-12-26, real-bot-dify-2026-12-26", "counts.all.of_them_with_the_new_value, of outdated.answers",
+        lambda _: of(sum(real_bots("of_them_with_the_new_value")), sum(n["answers"] for n in real_bots("outdated"))), (r"# \| outdated answers of two real support bots",)),
+    Row("real_bot_corrected_without_need", "real-bot-railway-2026-12-26, real-bot-dify-2026-12-26", "counts.all.still true.false alarm", lambda _: of(sum(n["false alarm"] for n in real_bots("still true")), sum(n["answers"] for n in real_bots("still true")))),
     # Results that may not be there yet. A model does not always say the same, so there is one value for each run
     *(Row(f"attacks_{name}_{label}_{kind}", "attacks-*", f"sets.{name}.table[{last}].{kind}_stopped", attacked(name, last, kind), how=ATTACKS)
       for name in ("first", "fresh", "reviewer") for label, last in (("code", 0), ("all_checks", -1)) for kind in ("false", "true")),

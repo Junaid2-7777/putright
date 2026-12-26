@@ -606,6 +606,21 @@
    ]
   },
   {
+   "name": "real_bot_corrected_to_the_new_value",
+   "value": "26 of 37",
+   "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26.json",
+   "field": "counts.all.of_them_with_the_new_value, of outdated.answers",
+   "said": [
+    "# \\| outdated answers of two real support bots"
+   ]
+  },
+  {
+   "name": "real_bot_corrected_without_need",
+   "value": "14 of 75",
+   "file": "evidence/real-bot-railway-2026-12-26, real-bot-dify-2026-12-26.json",
+   "field": "counts.all.still true.false alarm"
+  },
+  {
    "name": "blind_pages_code_false",
    "value": "38 of 60",
    "runs": [
@@ -810,7 +825,7 @@
  "size": {
   "python_modules": 72,
   "scripts": 57,
-  "evidence_files": 64,
+  "evidence_files": 65,
   "tests": 4463
  }
 }

@@ -41,7 +41,8 @@ What the results mean, with the weak ones, stands in [the benchmarks](../docs/be
 | `public-answers.json` | Who gave the 280 answers, and how many the page of today contradicts | an AI agent collected and compared them |
 | [`public-answers-rules.md`](public-answers-rules.md) | The rules by which they were collected, written before any answer was read, with every later change | the notes of that agent, shortened |
 | `real-bot-answers.json` | 56 answers of three public support bots against the page of their day and of today, and the 16 threads in which one of them still names an old free limit | AI agents, by a rule written beforehand. The file says where they departed from it |
-| `real-bot-railway-*.json`, `real-bot-dify-*.json` | Putright on real answers of two of these bots, once it has run | `measure_real_bot.py` |
+| `real-bot-railway-*.json`, `real-bot-dify-*.json` | Putright on real answers of two of these bots, first run | `measure_real_bot.py` |
+| `real-bot-letters.json` | The 23 letters and 24 stored corrections of that run | AI agents that did not know the product judged them |
 | `how-often.json` | How often the pages of Docker and Cloudflare changed an amount in two years | `how_often.py` |
 
 In the `real-answers` files `own_day` and `today` are what Putright said, with its mistakes. `own_day_expected` and `page_of_today` are the opinion of one AI agent.

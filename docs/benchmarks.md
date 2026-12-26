@@ -23,7 +23,7 @@ Every measurement we quote, with its set, who judged it, its result and its file
 | [11](#11-does-it-learn) | Does an earlier decision change the next repair? | ⟦lessons⟧ |
 | [12](#12-what-one-answer-costs) | What does one answer cost? | ⟦cost⟧ |
 | [13](#13-how-often-answers-go-out-of-date) | How often do answers go out of date? | One release of LlamaIndex broke 203 past answers, and 62 of them, to 44 people, would lead to a letter. One release of LangChain broke 462 of the 598 with code that imports it, and none of those would. Today's pages contradict 112 of 280 about prices and limits |
-| [14](#14-real-answers-of-support-bots) | Does it find what real support bots said and a page has overtaken? | ⟦real bot test⟧ |
+| [14](#14-real-answers-of-support-bots) | Does it find what real support bots said and a page has overtaken? | 26 of 37 outdated answers got the new value and 1 was missed. 14 of 75 true ones were corrected without need |
 
 ## 1. False answers about pages
 
@@ -309,7 +309,27 @@ The study of 280 holds only 11 answers by bots, so we looked for more.
 
 **Mended before the first run, on 25 December.** Three faults were found from the pages alone, before the program saw any of these answers: tables in boxes of one kind were read as price cards, names and prices of plans in a `<header>` were lost, and the mask hid figures on public pages. The mends are general rules with tests on made-up pages. Nobody who made them had read the answers or the expected outcomes.
 
-⟦real bot test⟧
+**The first run, 26 December, commit `0cf2226`.**
+
+| | Railway | Dify |
+|---|---:|---:|
+| **Outdated answers** | **19** | **18** |
+| corrected, with the new value | 19 | 7 |
+| corrected, but the new value is missing | 0 | 4 |
+| left to a person | 0 | 6 |
+| missed | 0 | 1 |
+| **Answers that are still true** | **26** | **49** |
+| left as they are | 10 | 8 |
+| left to a person | 10 | 33 |
+| corrected without need | 6 | 8 |
+| People who would get a letter | 17 | 6 |
+| of them for nothing | 3 | 3 |
+
+Railway's bot writes a few sentences about a price. Dify's bot writes long technical answers with many claims, and there most answers end with a person, as in [section 3](#3-real-public-answers-the-weakest-result). 16 of Railway's 19 outdated answers go back to the same change, from $1 to $5.
+
+**The letters were not good enough.** A fresh AI agent that did not know the product read the 23 letters beside the pages. It would send 3 unchanged, 11 with small edits and 9 not at all. 6 say something that the pages do not bear out, and 11 can mislead. Most of the untrue sentences stand in the line on what has changed: it spoke of an older page, and no check compared it with that page. ⟦letters mended⟧
+
+[`real-bot-railway-2026-12-26.json`](../evidence/real-bot-railway-2026-12-26.json), [`real-bot-dify-2026-12-26.json`](../evidence/real-bot-dify-2026-12-26.json), [`real-bot-letters.json`](../evidence/real-bot-letters.json)
 
 `uv run python scripts/fetch_real_bot.py railway`, then `uv run python scripts/measure_real_bot.py railway`, and the same for `dify` (needs a model key)
 
@@ -329,7 +349,6 @@ Results that no section above quotes:
 
 - Whether it helps a support team. Nobody outside the team has used it on their own answers.
 - A real export from Zendesk or Slack.
-- Whether the letters are better since the changes of 24 and 25 December, on real answers it has not seen.
 - What it saves or costs in money.
 - How often a false answer gets through because the agent rewords it after a refusal, on questions that are not ours. [Our own runs](#4-a-service-it-had-never-seen) give a first count. The gate says why it refused, and the second model does not see the refused draft.
 
