@@ -42,6 +42,8 @@ Future AGI's evaluations got the lines that our second model gets. A score of 0.
 
 **How sure is that?** It is a small test, run once. If these 36 stand for false answers in general, the true rate lies anywhere from 90 to 100 percent (95% interval). The gate had been tuned on Docker's pages. Alone it stopped 13 of the 18 false answers about Docker and 11 of the 18 about Cloudflare, and it let 10 of 12 and 7 of 12 true ones through.
 
+In this first set each false answer stands beside the line that speaks against it. That is easier than real use, see [section 14](#14-real-answers-of-support-bots).
+
 **Then why keep plain code?** On these 60 answers `context_adherence` alone does better than our two checks together. But a model gives a verdict, and plain code names the figure that is wrong, so the agent can mend it. It says the same every time and works without a network. And it does not share the blind spots of a model: one false answer, a date turned round, got past the second model, `groundedness` and `detect_hallucination`, and plain code had refused it.
 
 The price is on the right: 7 of 24 true answers were refused at the first try. A refused answer goes back to the agent with the reason, so a true one gets another try. 6 of these 7 pass today, but the rules were mended with them in view.
@@ -58,6 +60,8 @@ We use `groundedness` because it let every true answer pass. `PUTRIGHT_CLOUD_CHE
 | The second model alone | 60, 60, 60 of 60 | 38, 36, 37 of 40 |
 | Future AGI `groundedness` | 58, 58, 58 of 60 | 40, 40, 40 of 40 |
 | **All three together** | **60, 60, 60 of 60** | 18, 17, 18 of 40 |
+
+On this set the second model alone stopped all 60, so plain code added no catch here. What it adds is the name of the wrong figure, so that the agent can mend it.
 
 Run on 26 December 2026 with the rules `4282df0a`, before anybody had seen a result. If these 60 stand for false answers in general, the true rate lies anywhere from 94 to 100 percent (95% interval, for one run).
 

@@ -1,6 +1,7 @@
 """The page /try: the program's own checks in the browser of a visitor. That they are the same checks, that what the page offers comes out as it says, and that a real browser runs it from the plain files."""
 import ast
 import hashlib
+import itertools
 import json
 import os
 import re
@@ -165,6 +166,18 @@ def test_the_files_of_python_are_the_ones_that_were_published():
     assert f'Pyodide</a> {version}, unchanged, under the <a href="https://github.com/pyodide/pyodide/blob/{version}/LICENSE">Mozilla Public License 2.0</a>' in page and f"pyodide/tree/{version}" in page
 
 
+def test_the_readme_leads_to_it():
+    """It is the only thing on the public site that runs live, so a visitor finds it in the first line of links and beside "Works live"."""
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    first, live = (next(line for line in readme.splitlines() if words in line) for words in ("Watch a recorded run", "| **Works live** |"))
+    assert all("[Try to fool the first check](https://putright.vercel.app/try)" in line for line in (first, live))
+    assert first.index("/desk)") < first.index("/try)") < first.index("[Video")
+
+
+def menu(page):
+    return re.findall(r'href="([^"]+)"', re.search(r"<nav.*?</nav>", page, re.S)[0])
+
+
 def test_the_program_serves_the_page_and_what_it_needs(tmp_path, monkeypatch):
     monkeypatch.setattr(web, "start_tracing", lambda: "nowhere")
     app = web.create(tmp_path / "desk.db")
@@ -176,6 +189,7 @@ def test_the_program_serves_the_page_and_what_it_needs(tmp_path, monkeypatch):
             assert found.content == (SOURCE / f"{name}.py").read_bytes() and found.headers["content-type"].startswith("text/plain"), name
         assert browser.get("/pages/checks/try.json").json() == ABOUT
         assert browser.get("/pages/checks/web.py.txt").status_code == browser.get("/pages/checks/fact_gate.py").status_code == 404
+        assert menu(page.text) == ["/", "/record", "/connect"], "in a live copy the desk needs its key, and nobody has to try anything"
         assert browser.get("/pages/try-worker.js").status_code == 200 and browser.get("/pages/python/pyodide-lock.json").status_code == 200
 
 
@@ -187,7 +201,9 @@ def test_the_exported_site_holds_the_checks_byte_for_byte(built):  # noqa: F811
         assert (built / "pages" / "python" / file.name).read_bytes() == file.read_bytes(), file.name
     held = {h["key"]: h["value"] for h in json.loads((built / "vercel.json").read_text(encoding="utf-8"))["headers"][0]["headers"]}
     assert "'wasm-unsafe-eval'" in held["content-security-policy"]
-    assert 'href="/try"' in (built / "index.html").read_text(encoding="utf-8"), "the way there"
+    for name in ("index", "watch", "desk", "try", "record", "connect", "read"):
+        assert menu((built / f"{name}.html").read_text(encoding="utf-8")) == ["/", "/watch", "/desk", "/try", "/record", "/connect"], f"the way there, from {name}"
+    assert '<a href="/try" aria-current=page>Try it</a>' in (built / "try.html").read_text(encoding="utf-8")
     with TestClient(plain.serve(built)) as browser:  # a browser starts neither of the two if a server calls it something else
         assert browser.get("/pages/python/pyodide.mjs").headers["content-type"].startswith("text/javascript") and browser.get("/pages/python/pyodide.asm.wasm").headers["content-type"] == "application/wasm"
         assert browser.get("/try").status_code == 200
@@ -229,6 +245,16 @@ def in_chrome(site, then, **more):
     done = subprocess.run(["node", str(Path(__file__).with_name("chrome.js"))], input=json.dumps({"chrome": CHROME, "site": str(site), "path": "/try", "then": then, **more}), capture_output=True, text=True, encoding="utf-8", timeout=170)
     assert done.returncode == 0, done.stderr[-3000:]
     return json.loads(done.stdout)
+
+
+@pytest.mark.skipif(not CHROME or not shutil.which("node"), reason="needs Google Chrome and Node.js")
+@pytest.mark.parametrize("width", [320, 375, 601])
+def test_the_six_entries_of_the_menu_fit_in_one_row(built, width):  # noqa: F811
+    """Each stands clear of the next one, none is cut off, and the page is not wider than the screen."""
+    then = "await document.fonts.ready; return [[...document.querySelectorAll('.top nav a')].map(a => { const r = a.getBoundingClientRect(); return [r.left, r.right, r.top] }), document.documentElement.scrollWidth, document.querySelector('.top img').getBoundingClientRect().width]"
+    places, wide, logo = in_chrome(built, then, width=width, height=812)["value"]
+    assert len(places) == 6 and len({top for *_, top in places}) == 1 and wide <= width and logo > 95
+    assert places[0][0] >= 0 and places[-1][1] <= width and all(after[0] - before[1] >= 5 for before, after in itertools.pairwise(places)), places
 
 
 @pytest.mark.skipif(not CHROME or not shutil.which("node"), reason="needs Google Chrome and Node.js")
