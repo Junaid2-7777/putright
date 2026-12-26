@@ -68,6 +68,10 @@
   "reading": 387,
   "repair": 977
  },
+ "added_later": {
+  "on": "2026-12-26",
+  "what": "left_without_future_agi in the counts, and without_future_agi beside an answer: a new answer that passed without a verdict of Future AGI. Counted from the ledger of this same run with ends() of scripts/measure_real_bot.py, which writes it by itself from now on. Nothing was run again, and nothing else in this file was changed."
+ },
  "counts": {
   "all": {
    "answers": 49,
@@ -96,6 +100,7 @@
    "outdated_and_taken_back": 0,
    "would_be_told": 17,
    "told_for_nothing": 3,
+   "left_without_future_agi": 0,
    "ends": {
     "same for them": 3,
     "corrected": 25,
@@ -134,6 +139,7 @@
    "outdated_and_taken_back": 0,
    "would_be_told": 15,
    "told_for_nothing": 3,
+   "left_without_future_agi": 0,
    "ends": {
     "same for them": 3,
     "corrected": 25,
@@ -171,6 +177,7 @@
    "outdated_and_taken_back": 0,
    "would_be_told": 5,
    "told_for_nothing": 3,
+   "left_without_future_agi": 0,
    "ends": {
     "same for them": 3,
     "corrected": 7,
@@ -209,6 +216,7 @@
    "outdated_and_taken_back": 0,
    "would_be_told": 12,
    "told_for_nothing": 0,
+   "left_without_future_agi": 0,
    "ends": {
     "corrected": 18
    }

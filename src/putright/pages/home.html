@@ -23,6 +23,7 @@
     <div class="act">
       <a class="button" href="/watch?play">Watch it work, 60 seconds</a>
       <a class="button plain" href="/desk">Decide one yourself</a>
+      <a class="button plain" href="/try">Try to fool it, live</a>
       <p class="note">Or run the same loop live with your own key: <code>uv run putright serve --short</code></p>
     </div>
   </div>
@@ -206,7 +207,7 @@ async function measured() {
   const m = await get('/api/record?library=pages'), by = Object.fromEntries(m.fooled.by.map(b => [b.who, b])), of = n => `stopped ${n} of ${m.fooled.false} false answers`, wrongly = m.fooled.true - by.both.passed, all = m.fooled.false + m.fooled.true
   $('by-code').textContent = of(by.code.stopped); $('by-second').textContent = of(by['second model'].stopped); $('by-cloud').textContent = of(by['Future AGI'].stopped)
   $('fooled').textContent = `In our test an AI agent that did not know our rules wrote ${all} answers about the pages of Docker and Cloudflare, ${m.fooled.false} of them false and made to slip through. Plain code and the second model together stopped ${by.both.stopped === m.fooled.false ? `all ${m.fooled.false}` : by.both.stopped}.`
-    + `${wrongly ? ` They also stopped ${wrongly} of ${m.fooled.true} true ones, which then go to a person.` : ''} Here are three of the false ones, each beside the check that stopped it.`
+    + `${wrongly ? ` They also stopped ${wrongly} of ${m.fooled.true} true ones, which then go back to the agent.` : ''} Here are three of the false ones, each beside the check that stopped it.`
   const b = m.bot, link = (text, to) => Object.assign(el('a', '', text), {href: to})
   $('bot').append(`In ${b.service}’s public forum the support bot told people in at least ${b.threads} threads, `, link('such as this one', b.thread), `, that the free plan includes ${b.then} of usage a month. `, link('The price page said so then', b.page_then), `. Since ${day(b.since)} `, link(`it says ${b.now}`, b.page_since),
     `, and on ${shortDay(b.read_on, b.since)} none of those threads had been corrected. The bot was right on its day, and nobody went back.`,

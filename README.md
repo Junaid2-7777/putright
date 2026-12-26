@@ -4,7 +4,7 @@
 
 For teams whose bot answers from pages that change: prices, limits, plans. Putright tests every past answer against the new page or software release, corrects the ones that broke, and drafts a letter to the people who still need it. A person approves, and your helpdesk sends.
 
-**[Watch a recorded run](https://putright.vercel.app/watch?play)** (one minute) · **[Approve a letter yourself](https://putright.vercel.app/desk)** · [Video ⟦2:20⟧](⟦video⟧) · [Run it](#run-it) · [Benchmarks](docs/benchmarks.md)
+**[Watch a recorded run](https://putright.vercel.app/watch?play)** (one minute) · **[Approve a letter yourself](https://putright.vercel.app/desk)** · **[Try to fool the first check](https://putright.vercel.app/try)** (live, in your browser) · [Video ⟦2:20⟧](⟦video⟧) · [Run it](#run-it) · [Benchmarks](docs/benchmarks.md)
 
 ## A real case
 
@@ -41,7 +41,7 @@ Docker's pages of [21 January](https://github.com/docker/docs/commit/cd6b6e66f),
 | What is judged | Where you see it |
 |---|---|
 | **Real problem** | [A real bot's answers](#a-real-case), and [who needs this](#who-needs-this) |
-| **Works live** | [A recorded run](https://putright.vercel.app/watch), and [the same live](#run-it) |
+| **Works live** | [Try to fool the first check](https://putright.vercel.app/try), live in your browser. [A recorded run](https://putright.vercel.app/watch), and [the same live](#run-it) |
 | **Doesn't hallucinate** | [Three checks](#how-it-avoids-making-things-up), the first in plain code, and then a person |
 | **Agent design** | [Tools, memory, planning, human approval](#the-agent) |
 | **Future AGI** | [Traces, scores, and a check that can stop an answer](#future-agi) |
@@ -62,7 +62,7 @@ The agent never decides that its own answer is right. Each of these can stop it:
 
 - **Plain code** compares every amount, with its unit, period, plan and date, with the lines the answer cites. Repaired code is checked against the exact release. It also looks for sentences that ask the customer for something, make a promise or name a strange address, because [somebody may try to steer the bot](docs/benchmarks.md#9-people-who-try-to-steer-it). [The rules, with examples](docs/gate.md)
 - **A second model** from another maker looks for a wrong meaning or a missing condition. If it is silent, no answer from a page leaves.
-- **Future AGI's `groundedness`** reads the answer beside the page, if its keys are set.
+- **Future AGI's `groundedness`** reads the answer beside the page, if its keys are set and its limit is not used up.
 - **A person** approves every correction.
 
 ## The agent
@@ -99,7 +99,7 @@ Answers with code go out of date too: later releases broke 733 of 1,777 answers 
 |---:|---|
 | **60 of 60** | false answers stopped in each of three runs, in a set written without sight of the rules. [How many true ones passed](docs/benchmarks.md#1-false-answers-about-pages) |
 | **35 of 36** | unfit repairs of code stopped in the weakest of three runs, in a set written the same way. [How many good ones passed](docs/benchmarks.md#8-bad-code-against-the-gate) |
-| **26 of 37** | outdated answers of two real support bots corrected to the new value, at the first run. [What became of the others](docs/benchmarks.md#14-real-answers-of-support-bots) |
+| **26 of 37** | outdated answers of two real support bots now name the new value, at the first run. [What a reader made of them, and of the others](docs/benchmarks.md#14-real-answers-of-support-bots) |
 | **⟦baseline⟧** | outdated answers found, against one plain request to a model |
 | **26 of 28** | outcomes as written down beforehand, on [a service it had never seen](docs/benchmarks.md#4-a-service-it-had-never-seen) |
 | **203 of 249** | code answers with a removed import mended [by lookup](docs/benchmarks.md#5-code-repaired-by-lookup), without AI, and compared with the new release |

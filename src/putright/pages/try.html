@@ -55,6 +55,7 @@
 #how{border-block:1px solid var(--ink);margin-top:44px}
 #how>div{display:grid;gap:12px;padding-bottom:20px}
 #how p{max-width:46em}
+#whole{margin-top:22px;font-weight:700}
 @media(max-width:900px){
   .try .galley>.page{padding:0 0 18px}
   .try .arrival>:first-child{padding-bottom:0}
@@ -117,6 +118,7 @@
       <p>Python in the browser is <a href="https://pyodide.org">Pyodide</a> 314.0.8, unchanged, under the <a href="https://github.com/pyodide/pyodide/blob/314.0.8/LICENSE">Mozilla Public License 2.0</a>. Its <a href="https://github.com/pyodide/pyodide/tree/314.0.8">source code</a> is public.</p>
     </div>
   </details>
+  <p id="whole" hidden><a href="/read#trick">Or trick the whole bot, with recorded questions</a></p>
 </main>
 <!--foot-->
 <script src="/pages/common.js"></script>
@@ -249,6 +251,8 @@ fetch('/pages/checks/try.json').then(reply => { if (!reply.ok) throw new TypeErr
   for (const a of about.answers) { const b = el('button', 'pile', a.kind); b.type = 'button'; b.dataset.text = a.text; b.onclick = () => { choose(a); $('wait').textContent = '' }; $(a.true ? 'true' : 'wrong').append(b) }
   drawPage($('page'), about.cases.typed, 'h2'); choose(about.answers[0]); blind()
 }).catch(error => { $('check').disabled = true; $('wait').textContent = 'The page of Docker could not be loaded. ' + whatNow(error) })
+/* The way to the whole bot. Only a recorded run has it, and only if one of its questions tells the bot to ignore the pages, as on the first page */
+if ([...document.querySelectorAll('a')].some(a => a.getAttribute('href') === '/watch')) get('/api/story').then(story => { $('whole').hidden = !story.prepared?.questions?.some(q => q.kind === 'manipulation') }).catch(() => {})
 </script>
 </body>
 </html>
