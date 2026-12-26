@@ -221,6 +221,27 @@ def test_a_limit_at_the_evaluation_keeps_the_dataset(answers):
     assert not any(path.endswith("create-dataset-from-local-file/") for path, _ in answers.asked) and answers.out.exists()
 
 
+def test_scores_that_were_counted_are_never_written_again_under_a_new_date(answers, monkeypatch, tmp_path):
+    script.main()
+    answers.asked.clear()
+    monkeypatch.setattr(sys, "argv", ["script.py", "scores", "--out", str(tmp_path / "later.json")])
+    with pytest.raises(SystemExit, match="were counted on .* Nothing was asked and nothing written. To measure once more, delete .cache/dataset.json"):
+        script.main()
+    assert not answers.asked and not (tmp_path / "later.json").exists()
+    script.KEPT.unlink()
+    script.main()
+    assert any(path.endswith("create-dataset-from-local-file/") for path, _ in answers.asked) and (tmp_path / "later.json").exists()
+
+
+def test_a_dataset_that_is_gone_is_not_waited_for(answers):
+    answers.limit = 41
+    with pytest.raises(SystemExit):
+        script.main()
+    answers.refuses = "get-dataset-table/", 404, "Dataset not found"
+    with pytest.raises(SystemExit, match="(?s)Dataset not found.*If somebody has deleted the dataset, delete .cache/dataset.json and start again"):
+        script.main()
+
+
 def test_a_refusal_never_shows_a_key(answers):
     signed = "https://storage.example.com/up?X-Amz-Credential=AKIAIOSFODNN7EXAMPLE&X-Amz-Signature=fe5f80f77d5fa3beca038a248ff027d0445342fe2855ddc963176630326f1024"
     answers.refuses = "create-dataset-from-local-file/", 500, f'The file could not be stored. {{"secret_key": "q8Zt4LmW0x"}} {signed}'

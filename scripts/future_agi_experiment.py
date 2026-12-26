@@ -10,7 +10,7 @@
 
 `scores` asks no model of ours. It compares the scores with evidence/cloud-evals.json, where each answer was sent by itself. The free plan allows 300 evaluations an hour. If the
 limit is reached, it says so and stops. Started again, it goes on with the same dataset (.cache/future-agi-dataset.json) and asks only for what is missing.
-Delete that file to begin with a new one.
+Once all 60 are counted, another start asks nothing and writes nothing. Delete that file to begin with a new dataset, also if somebody has deleted the old one in the dashboard.
 
 What Future AGI calls an experiment runs a prompt on a model of its own list. Our second model is not on it, and a result on another model would say nothing about ours.
 So we ask our model, and Future AGI's side is the dataset: one row per answer, one column per version, and an evaluation of each column.
@@ -201,7 +201,8 @@ def test_set() -> list[dict]:
 def scores() -> None:
     if missing := missing_keys():
         sys.exit(f"{' and '.join(missing)} missing. Put both keys of Future AGI into .env. Nothing was sent.")
-    rows, cloud = test_set(), Cloud("Start the same command again later: it goes on where it stopped.")
+    anew = f"delete .cache/{KEPT.name} and start again: that makes a new one."
+    rows, cloud = test_set(), Cloud(f"Start the same command again later: it goes on where it stopped. If somebody has deleted the dataset, {anew}")
     text = io.StringIO()
     table = csv.DictWriter(text, ["question", "answer", "context", "truth"], extrasaction="ignore")
     table.writeheader()
@@ -209,6 +210,8 @@ def scores() -> None:
     sheet = text.getvalue().encode()
     of = hashlib.sha256(sheet).hexdigest()
     kept = json.loads(KEPT.read_text(encoding="utf-8")) if KEPT.is_file() else {}
+    if kept.get("of") == of and kept.get("counted"):  # the same scores under a new date would look like a second measurement
+        sys.exit(f'The scores of the dataset "{kept["name"]}" were counted on {kept["counted"]}. Nothing was asked and nothing written. To measure once more, {anew}')
     if kept.get("of") != of:  # none yet, or one of other answers
         kept = {"of": of, "name": f"Putright, 60 test answers, {time.strftime('%Y-%m-%d %H%M')}"}
         kept["dataset"] = cloud.upload(kept["name"], "putright-test-answers.csv", sheet)
@@ -226,6 +229,7 @@ def scores() -> None:
     if left := [x for x, verdict in found.items() if verdict is None]:
         sys.exit(f"{len(left)} of {len(rows)} have no score, which happens when the evaluations of the hour are used up. Nothing was written. {cloud.then}")
     report(kept["name"], rows, found)
+    KEPT.write_text(json.dumps(kept | {"counted": time.strftime("%Y-%m-%d")}), encoding="utf-8")
 
 
 def scored(cloud: Cloud, dataset: str, rows: list[dict]) -> dict[str, bool | None]:
