@@ -1137,7 +1137,7 @@ function oneRun(run) {
     const kind = /^(score |eval\.)/i.test(s.name) ? 'evals' : KIND[s.kind] || 'run', li = el('li', s.ok ? '' : 'bad'), row = el('details'), head = el('summary'), track = el('span', 'track'), bar = el('i', kind), name = el('span', 'step', s.name)
     used.add(kind); bar.style.left = `${Math.min(99.2, s.at / whole * 100)}%`; bar.style.width = `${Math.max(.8, Math.min(100 - s.at / whole * 100, s.seconds / whole * 100))}%`; track.append(bar); name.style.paddingLeft = `${s.depth * 14}px`
     head.append(name, track, el('span', 'took', s.seconds < .05 ? '0 s' : `${s.seconds.toFixed(1)} s`), el('span', 'used', s.tokens ? `${s.tokens.toLocaleString('en')} tokens` : ''))
-    row.append(head, el('p', 'about', `${s.model ? s.model + ': ' : ''}${s.about || 'Nothing was recorded.'}`)); li.append(row)
+    row.append(head, el('p', 'about', `${s.model ? s.model + ': ' : ''}${(s.about || 'Nothing was recorded.').replace(RESTS, '')}`)); li.append(row)
     for (const e of s.scores) li.append(el('p', 'score ' + (e.passed ? 'pass' : 'fail'), `${e.passed ? 'Passed' : 'Failed'}: ${e.name.replaceAll('_', ' ')}. ${e.why}`))
     ol.append(li)
   }

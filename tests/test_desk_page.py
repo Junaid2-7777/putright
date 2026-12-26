@@ -683,7 +683,7 @@ def test_the_line_about_a_second_try_does_not_outlive_it(card, clock):
 # ---- Days and hours
 
 
-FAR = pytest.mark.parametrize(("place", "hour"), [("Asia/Kolkata", "22:15"), ("America/Los_Angeles", "02:15")])  # at this hour of world time it is another day there
+FAR = pytest.mark.parametrize(("place", "hour"), [("Asia/Kolkata", "22:15"), ("America/Los_Angeles", "02:15"), ("Pacific/Kiritimati", "10:01"), ("Pacific/Honolulu", "00:02")])  # at this hour of world time it is another day there
 
 
 def in_two_places(monkeypatch, place, reads):
@@ -728,6 +728,16 @@ def test_a_recording_says_when_its_steps_were_really_recorded(card):
     replies = recorded(card) | {f"/api/trace/{key(card)}": [run]}
     seen = read("desk.html", replies, do(f"await pick('{key(card)}'); const box = $('panel').querySelector('.trace'); box.open = true; await box.ontoggle()"))
     assert "Recorded on 23 Dec 2026, 22:59 UTC. 3 s" in seen["panel"]
+
+
+def test_no_page_shows_the_hour_of_the_computer_that_the_program_runs_on(card):
+    """After a limit nothing is sent to Future AGI before 19:36, and that was read beside a log with 14:05 UTC."""
+    until = "nothing is sent before 19:36, because the limit of the plan is reached"
+    card.store.write("update repairs set steps=?", json.dumps([{"step": "proof", "about": "", "ok": True, "at": 1}, {"step": "cloud check", "about": f"Future AGI has no part in this answer: {until}", "ok": True, "at": 2}]))
+    step = {"name": "eval.groundedness", "kind": "GUARDRAIL", "depth": 0, "ok": True, "at": 0, "seconds": 0, "model": "", "tokens": 0, "about": f"not asked: {until}", "scores": []}
+    run = {"id": "t1", "began": "2026-06-02T14:05:00.029036Z", "seconds": 3, "model_calls": 0, "tokens": 0, "steps": [step]}
+    seen = read("desk.html", all_replies(card) | {f"/api/trace/{key(card)}": [run]}, do(f"await pick('{key(card)}'); for (const d of $('panel').querySelectorAll('details')) d.open = true; await $('panel').querySelector('.trace').ontoggle(); for (const d of $('panel').querySelectorAll('details')) d.open = true"))
+    assert "was not asked, because the limit of the plan is reached." in line(seen["panel"]) and "not asked: the limit of the plan is reached" in seen["panel"] and "19:36" not in seen["panel"]
 
 
 def test_a_guest_reads_why_a_card_is_open_and_is_not_asked_for_a_name():
