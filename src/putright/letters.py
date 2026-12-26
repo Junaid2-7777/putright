@@ -556,7 +556,7 @@ def corrected(said: Said, old_lines: list[dict], answered: str, on: str, was_wro
     news = _line_with(fact, two, said.lines, question, pages)
     two, by_name = _with_the_news(two, news, core), _by_its_name(part or old, said.lines, pages, unsaid)
     and_that = lambda shown: [*shown, *(x for x in by_name if x[0]["text"] not in [line["text"] for line, _ in shown])]  # noqa: E731
-    last = news or [two[i] for i in _nearest(core, [line for line, _ in two])[:1]]  # what stays if there is room for one line only
+    last = by_name if unsaid and by_name else news or [two[i] for i in _nearest(core, [line for line, _ in two])[:1]]  # what stays if there is room for one line only: the row that the first sentence of the letter speaks of
     decides = last[0][0]["text"] if last else ""
     figure = not (part or old) or has_amount(part or old, pages.names if pages else None) or numbers(DATE.sub(" ", part or old))
     elsewhere = " Another page may still give the figure." if silent and figure and old_lines and not was_wrong else ""
@@ -568,7 +568,7 @@ def corrected(said: Said, old_lines: list[dict], answered: str, on: str, was_wro
         return _signed([begin.replace(", and I am sorry.", ". I am sorry.") if bare else begin, " ".join(filter(None, [unsaid, answer, unnamed])), *notes, *_page(shown, on, pages), *still_open(() if part else said.left, pages), *look, SENT + elsewhere, *ask(pages)], pages)
 
     one = _with_the_news(_one(core, two, set() if numbers(DATE.sub(" ", core)) else rates(core)), news, core, 1)  # the line that says "unlimited" need not say that there is no limit per hour either
-    cut = lambda shown: [(line, _only_what_decides(text, f"{core} {fact}" if (line, text) in news else core)) for line, text in shown]  # noqa: E731
+    cut = lambda shown: [(line, _only_what_decides(text, unsaid if unsaid and (line, text) in by_name else f"{core} {fact}" if (line, text) in news else core)) for line, text in shown]  # noqa: E731
     return _short_enough([written(and_that(two)), written(and_that(one)), written(last), written(last, bare=True), written(and_that(cut(two))), written(and_that(cut(one))), written(cut(last)), written(cut(last), bare=True)])
 
 

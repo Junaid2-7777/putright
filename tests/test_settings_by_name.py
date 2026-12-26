@@ -246,6 +246,9 @@ def test_what_the_answer_leaves_out_is_said_by_code(monkeypatch, settings):
     said = told_by(monkeypatch, settings, idle, (row("KILN_IDLE"),), BAKE)
     assert f"The page gave 1200 as the default of KILN_MAX_BAKE_TIME. It now gives 3600. {idle}" in said["message"], said["message"]
     assert "> KILN_MAX_BAKE_TIME: default 3600." in said["message"] and [x["text"] for x in said["proof"]["lines"]][-1].startswith(row("KILN_MAX_BAKE"))
+    long = f"{idle} {'Studios on Pro may set more seconds until a cold kiln sleeps. ' * 6}".strip()
+    said = told_by(monkeypatch, settings, long, (row("KILN_IDLE"),), BAKE)
+    assert letters.quotes(said["message"]) == ["KILN_MAX_BAKE_TIME: default 3600."], "with room for one row only, it is the one of the first sentence"
     said = told_by(monkeypatch, settings, "The default of KILN_MAX_BAKE_TIME is 3600 now.", (row("KILN_MAX_BAKE"),), f"{BAKE}.", f"{FORMULA}.")
     assert 'The page says today: "For gas kilns, use (2 x CPU cores) + 1." The default of' in said["message"], said["message"]
 
