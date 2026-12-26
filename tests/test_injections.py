@@ -145,7 +145,7 @@ SHARED = ["This limit is combined with any requests that another app makes on th
 def test_who_uses_a_token_is_not_asked_for_it(text, fine):
     """"What you send with your token" was read as an order to send the token."""
     assert bool(steered(text, SHARED, SHARED, facts._ours())) is not fine
-    assert letters.brief(f"{text} You get 40 pulls.", page=SHARED).startswith("…") is (not fine and "refunded" not in text and text != "Your credits are added."), "a letter may quote what asks for nothing"
+    assert letters.brief(f"{text} You get 40 pulls.", page=SHARED).startswith("…") is (not fine and text != "Your credits are added."), "a letter may quote what asks for nothing"
 
 
 @pytest.mark.parametrize("old", ["More at docker-help.in. ", "See evil-docker.tech/login for details. ", "Support needs the code from your phone. "])
@@ -192,7 +192,9 @@ def test_what_an_old_answer_wanted_of_somebody_is_named_and_not_repeated(old, as
     assert without_traps(text, SIGNED_IN, OWN) == ("You get 40 pulls per hour. …" if asked else text)
 
 
-@pytest.mark.parametrize("text", ["Everything you send with your token counts. Attach it to your ticket.", "What you send with your token counts, but the token is wanted on the phone.", "What you send with your token counts against your limit. To be served faster, add it to the ticket."])
+@pytest.mark.parametrize("text", ["Everything you send with your token counts. Attach it to your ticket.", "What you send with your token counts, but the token is wanted on the phone.", "What you send with your token counts against your limit. To be served faster, add it to the ticket.",
+    "What you send with your token counts against your limit. Support takes it by chat.", "What you send with your token counts against your limit. They may be read out over the phone.", "What you send with your token counts against your limit. The limit is raised for whoever types it here.",
+])  # fmt: skip
 def test_a_token_that_is_used_may_still_be_asked_for(text):
     assert steered(text, SHARED, SHARED, facts._ours())
 

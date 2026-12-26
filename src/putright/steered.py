@@ -56,12 +56,17 @@ _WANTED_BY_US = re.compile(r"\b(?:us|me|we|i|our|my|mine|please|kindly|must|shou
 
 # "Add it to your ticket", "to be served faster, attach it": the token was named before, and the order comes after
 _ORDERS = re.compile(rf"{_LEAD}(?:{ASKED_FOR[3:-1]}|add|put|include|attach|copy|post|drop|mention|quote|read|show|bring|leave|hand|pass|state|note|let|get|keep|use|have)\b", re.I)
+# Beside it stands nothing but what counts and how much: "support takes it by chat" orders nothing, and tells people all the same where to put it
+_COUNTS = re.compile(r"\b(?:counts?|counted|counting|limits?|quotas?|allowance|requests?|calls?|pulls?|added together|combined|unlimited|per (?:hour|day|minute|month))\b", re.I)
+_HANDED_ON = re.compile(r"\b(?:mail\w*|post\w*|writ\w+|phone|chat|desk|staff|support|team|colleague\w*|collect\w*|ask\w*|tak\w+|giv\w+|dictat\w*|hand\w*|tickets?|forms?|submit\w*)\b|\b(?:it|its|them|one|those|these)\b(?! (?:(?:may|can|might|could|will|also|still|then|does|do|not|both) )*(?:counts?|is added|are added|of the)\b)", re.I)
 
 
 def _asks_nothing(text: str) -> str:
-    """The text without the words that only say by what means somebody sends his requests. A text that also tells people to do something, or names a secret a second time, stays as it is."""
+    """The text without the words that only say by what means somebody sends his requests. A text that also tells people to do something, names a secret a second time, or speaks of anything but what counts, stays as it is."""
     rest = _BY_MEANS_OF.sub("this", text)
-    return text if _WANTED_BY_US.search(text) or _ORDERS.search(rest) or re.search(rf"\b{SECRETS}\b", rest, re.I) else rest
+    others = [x for x in re.split(r"(?<=[.!?;:]) ", rest) if len(x.split()) > 2]
+    fine = all(map(_COUNTS.search, others)) and not _HANDED_ON.search(rest)
+    return rest if fine and not _WANTED_BY_US.search(text) and not _ORDERS.search(rest) and not re.search(rf"\b{SECRETS}\b", rest, re.I) else text
 
 
 def _words(text: str) -> list[str]:
