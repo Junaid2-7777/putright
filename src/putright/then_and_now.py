@@ -339,6 +339,13 @@ def dropped(text: str, then: Sequence[str], today: Sequence[str], names: Names |
     return out
 
 
+def with_its_name(passage: str, whole: str) -> str:
+    """The passage from the name of its setting on, if that stands right before it: "**POOL_SIZE**: This sets ... The default is 30." The model that looked for the facts often copies only what comes after the name."""
+    at = whole.find(passage)
+    before = None if at < 0 or re.search(SETTING, passage) else re.search(rf"[*`]*{SETTING}[*`]*:?[*`]* *$", whole[:at])
+    return f"{before[0]}{passage}" if before else passage
+
+
 def first_that_says(name: str, line: str) -> str:
     """The sentence of a line that names this, with the heading of the line left out."""
     return next((x for x in SENTENCE.split(line) if name in x), line)
@@ -429,7 +436,9 @@ def without_held_defaults(text: str, today: Sequence[str]) -> str:
     now = _given_defaults(today, {name for name, _ in found})
     for name, m in reversed(found):
         if any(_same_value(_with_unit(m), x) for x in now.get(name, [])):
-            text = f"{text[: m.start()]} {text[m.end() :]}"
+            again = re.match(rf" ?[(/] ?(?:i\.e\.,? )?{A_NUMBER}\)?", text[m.end() :])  # "60000 ms (60 seconds)"
+            end = m.end() + (again.end() if again and _same_value(_with_unit(m), _with_unit(again)) else 0)
+            text = f"{text[: m.start()]} {text[end:]}"
     return text
 
 

@@ -100,6 +100,7 @@ from .then_and_now import (
     step_left_out,
     turned_round,
     ways,
+    with_its_name,
     without_held_defaults,
 )
 from .tracing import span
@@ -875,7 +876,7 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
     then = day_they_stood(gone, after, answer.get("release"), before and before.version)
     if before and answer.get("release") and before.missing(gone) and not (kept := replace(after, version=answer["release"])).missing(gone):
         before = kept  # it is the last version that this answer was tested on and fine. A correction stood on a later one, for which it was written
-    part = "\n".join([*(p["said"] for p in lost), *(_advice_that_turned(old, check, after, was_wrong) if lost and gone else ())])
+    part = "\n".join([*(with_its_name(p["said"], old) for p in lost), *(_advice_that_turned(old, check, after, was_wrong) if lost and gone else ())])
     if lost and not any(p.get("corrected") or _flat(p["said"]) in _flat(old) for p in lost):  # this part has never been corrected, whatever happened to another one
         earlier = received = ""
     others = [*(p for p in check.get("parts") or [] if p not in lost and p["said"] not in [x["said"] for x in again]), *again]  # they still hold, and somebody has to go on watching them
@@ -907,9 +908,14 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
             said = replace(said, result=said.result.model_copy(update={"answer": old, "still_true": False, "changed": ""}))
     if by_rule or isinstance(said.result, CannotSay):
         row["reason"], row["proof"]["why"] = (said.result.answer, "silent") if by_rule else (said.result.reason, said.why)
-        if by_rule or said.settled and (gone or note):  # with a note, a person at the desk says that it is wrong
+        parts = [x for x in old.split("\n") if x.strip()]
+        held = bool(gone) and not (by_rule or was_wrong or note) and without_held_defaults(old, lines_of(after)) != old.replace("`", "") and not out_of_date(parts, plain(gone), lines_of(after), answer["question"], after.names, ever_before(after))
+        if held:
+            row["reason"] = f"The pages still give the defaults that the old answer gave, so it was not taken back. The agent said: {cut_short(row['reason'], 300)}"
+            row["proof"]["why"] = "stopped"
+        elif by_rule or said.settled and (gone or note):  # with a note, a person at the desk says that it is wrong
             row["proof"] |= {"kind": "pages", "release": after.version, "lines": [], "taken_back": True} | (keep("", []) | {"part": part} if part else {})
-            lost, still = what_still_holds(received or old, plain(gone), [str(s) for s in every], answer["question"], after.names) if gone and not was_wrong and not note else ([], [])
+            lost, still = what_still_holds(without_held_defaults(received or old, lines_of(after)), plain(gone), [str(s) for s in every], answer["question"], after.names) if gone and not was_wrong and not note else ([], [])
             about = on_the_matter(received or old, [str(s) for s in every], after.names)[:1] if gone and not was_wrong and not note else []
             still, about = [every[i].line() for i in still], [cut_to(every[i].line(), sentence) for i, sentence in about if i not in still]
             row |= {"status": "taken back", "message": withdrawn(received or old, gone, on, published if was_wrong and gone else with_copies(after, published), was_wrong, earlier, bool(part) and not received, then, after, answer["question"], lost, still, about, whole, "" if received else checked)}
@@ -917,13 +923,14 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
             row["proof"]["weighs"] = weighs(received or old, plain(gone), "", [], [str(s) for s in every], answer["question"], after.names)
         return row
     today, older, told_then = lines_of(after), ever_before(after), _on_their_day(answer, old if part else whole, before, after) or plain(gone)
-    named = dropped(received or whole, older, today, after.names) if gone and not (said.result.still_true or owed) else []
-    if silent := next(((name, line) for name, line in named if line and name not in said.result.answer), None):  # whoever goes by the old answer sets something that nothing reads
+    named = dropped(received or whole, older, today, after.names) if gone and not owed else []
+    if silent := next(((name, line) for name, line in named if line and (said.result.still_true or name not in said.result.answer)), None):  # whoever goes by the old answer sets something that nothing reads
         name, says = silent[0], first_that_says(*silent)
-        row["reason"] = f'The old answer names {name}, and a page says today: "{cut_short(says, 300)}" The new answer does not say so, so no letter was written: "{cut_short(said.result.answer, 300)}"'
+        rest = "So it cannot stand as it is." if said.result.still_true else f'The new answer does not say so, so no letter was written: "{cut_short(said.result.answer, 300)}"'
+        row["reason"] = f'The old answer names {name}, and a page says today: "{cut_short(says, 300)}" {rest}'
         row["proof"]["why"] = "stopped"
         return row
-    unnamed = no_longer_named([name for name, line in named if not line and name not in said.result.answer])
+    unnamed = no_longer_named([name for name, line in named if not line and name not in said.result.answer and not said.result.still_true])
     unsaid = left_unsaid(received or old, said.result.answer, older, today, after.names) if gone and not (said.result.still_true or owed) else ""
     if unsaid:  # the line that gives the other default belongs into the proof, and is watched from now on
         rows = rows_that_give([x for x in defaults_changed(received or old, older, today) if x[0] in unsaid], after)

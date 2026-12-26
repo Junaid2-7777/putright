@@ -206,10 +206,11 @@ def test_a_letter_says_at_least_what_it_is_about(settings):
     assert kept == "A firing ends after KILN_MAX_BAKE_TIME, 20 minutes, because … stops."
 
 
-def told_by(monkeypatch, settings, answer, cites, *parts, body=""):
+def told_by(monkeypatch, settings, answer, cites, *parts, body="", still_true=False):
     """The letter, if the agent got away with an answer that leaves something out."""
     async def silent(*_, **__):
-        return facts.Said(facts.Stated(answer=answer, because=[2], changed=""), lines(settings[1], *cites), facts.Marks(supported=True, answers_it=True), [], 1.0, 1)
+        said = facts.Stated(answer=answer, because=[2], changed="", still_true=still_true) if answer else facts.CannotSay(off_topic=False, reason="The pages leave it open.")
+        return facts.Said(said, lines(settings[1], *cites), facts.Marks(supported=True, answers_it=True), [], 1.0, 1, settled=not answer)
 
     monkeypatch.setattr(facts, "state", silent)
     return correct(monkeypatch, settings, *parts, answer="x", cites=cites, body=body, stood=(row("KILN_MAX_BAKE"),))
@@ -223,6 +224,34 @@ def test_what_the_answer_leaves_out_is_said_by_code(monkeypatch, settings):
     assert "> KILN_MAX_BAKE_TIME: default 3600." in said["message"] and [x["text"] for x in said["proof"]["lines"]][-1].startswith(row("KILN_MAX_BAKE"))
     said = told_by(monkeypatch, settings, "The default of KILN_MAX_BAKE_TIME is 3600 now.", (row("KILN_MAX_BAKE"),), f"{BAKE}.", f"{FORMULA}.")
     assert 'The page says today: "For gas kilns, use (2 x CPU cores) + 1." The default of' in said["message"], said["message"]
+
+
+def test_a_replaced_setting_is_not_confirmed(monkeypatch, settings):
+    said = told_by(monkeypatch, settings, POOL, (row("KILN_POOL"),), POOL, body=f"{POOL}. {OVEN}.", still_true=True)
+    assert said["status"] == "needs a person" and "KILN_RUN_TIMEOUT" in said["reason"] and "cannot stand" in said["reason"] and not said["message"]
+
+
+def test_a_default_that_stands_is_not_taken_back(monkeypatch, settings):
+    """The agent found that the pages leave the question open. The letter took back "30 connections", and the page still gives them."""
+    said = told_by(monkeypatch, settings, "", (), f"{POOL}.")
+    assert said["status"] == "needs a person" and "not taken back" in said["reason"] and not said["message"]
+    gone = told_by(monkeypatch, settings, "", (), "Set `KILN_HOT_PLATES` to a higher number.")
+    assert gone["status"] == "taken back" and "I can no longer stand behind that" in gone["message"]
+
+
+def test_a_passage_begins_with_the_name_of_its_setting(monkeypatch, settings):
+    """The model had copied "Longest time of one firing, default 1200", and the letter quoted that. Nobody could see which setting it is about, and neither could the program."""
+    said, body = "Longest time of one firing, with a default of 1200 seconds", "Two settings matter:\n\n1. **KILN_MAX_BAKE_TIME**: {}.\n2. **KILN_POOL_SIZE**: Connections, 30 of them. Raise it if the store is slow, and lower it if not."
+    fixed = correct(monkeypatch, settings, said, answer="The default of KILN_MAX_BAKE_TIME is 3600 now.", cites=(row("KILN_MAX_BAKE"),), body=body.format(said), stood=(row("KILN_MAX_BAKE"),))
+    assert quote(fixed["message"]) == f"KILN_MAX_BAKE_TIME: {said}." and fixed["proof"]["part"] in body.format(said)
+    assert then_and_now.with_its_name(POOL, f"KILN_X: {POOL}") == POOL and then_and_now.with_its_name("not there", body) == "not there"
+
+
+def test_a_default_may_be_given_twice(settings):
+    older, today = now_and_then(settings)
+    gone = [x for x in older if x not in today]
+    said = "`KILN_IDLE_TIME` defaults to 3600 seconds ({}) if you do not set it"
+    assert not then_and_now.out_of_date([said.format("60 minutes")], gone, today, "", KILN, older) and then_and_now.out_of_date([said.format("90 minutes")], gone, today, "", KILN, older)
 
 
 @pytest.mark.parametrize(("text", "untrue"), [
