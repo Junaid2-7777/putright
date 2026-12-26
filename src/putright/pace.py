@@ -1,4 +1,5 @@
-"""Stay inside the model provider's limits. One pacer is shared by every program on this computer that uses the key."""
+"""Stay inside the model provider's limits. One pacer is shared by every program that runs from this folder.
+A copy of Putright in another folder counts for itself, even with the same key, unless PUTRIGHT_PACE names one file for both."""
 from __future__ import annotations
 
 import asyncio

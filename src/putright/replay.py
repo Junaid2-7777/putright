@@ -12,7 +12,7 @@ from .lab import Lab
 class Shift:
     before: str
     after: str
-    broke: list[dict]  # every import worked before, at least one is gone now
+    broke: list[dict]  # no import was missing before, and at least one that worked is gone now
     still_fine: int
     already_bad: list[dict]  # at least one import was already missing before the release
     could_not_check: list[dict]

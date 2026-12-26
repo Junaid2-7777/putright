@@ -1,7 +1,8 @@
 """Run a proof with a real model's replies, without giving the container a network or a key.
 
 The container writes down what the code asks the model. Real replies are fetched out here, put into the next run, and so on until the code asks
-nothing new. So the code meets real replies while it stays sealed, and the recording can be played again at any time for free.
+nothing new, or has had enough: see ROUNDS and MOST. So the code meets real replies while it stays sealed,
+and the recording can be played again at any time for free.
 """
 from __future__ import annotations
 

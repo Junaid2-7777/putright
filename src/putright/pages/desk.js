@@ -8,7 +8,8 @@ const QUESTION = 'q-'  // a card is an answer, or a question that nobody answere
 
 /* Words */
 const num = n => n.toLocaleString('en')
-const clock = at => new Date(at).toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'})  // where the reader is
+const clock = at => new Date(at).toISOString().slice(11, 16) + ' UTC'  // of the same clock as day(). An hour of the reader's own could belong to another day
+const dayAndHour = at => `${day(at, 'short')}, ${clock(at)}`
 const be = (n, one, many) => n === 1 ? one : many
 const total = rows => rows.reduce((n, r) => n + (r.answers || 1), 0)  // one card may stand for the same answer to many people
 const people = rows => new Set(rows.map(r => r.who)).size + rows.reduce((n, r) => n + Math.max(0, (r.letters || 1) - 1), 0)  // one person may have several answers
@@ -553,7 +554,7 @@ function top({a, r, fixed, again, waits, check, pending, active, letters, sent, 
   if (!r && !active && a.check_data?.by_hand === data.release && a.check_data.before_by_hand && !data.looking_only) { const problem = alarm(), row = el('div', 'actions acts'); row.append(undo(`/api/by-hand/${a.id}/undo`, a.id, problem)); box.append(row, problem) }
   return box
 }
-const when = at => `on ${day(at.slice(0, 10))} at ${clock(at)}`
+const when = at => `on ${day(at)} at ${clock(at)}`
 /* A colleague decided while somebody was typing here. What they typed is still theirs. */
 function unused(card) {
   const left = draftsOf(card).map(k => drafts[k]); if (!left.length) return []
@@ -761,7 +762,7 @@ function howItGotThere(c) {
 }
 /* Earlier decisions of people that the agent was given for this answer */
 const LEARNT = {declined: 'declined an answer', reworded: 'changed the words of an answer', 'sent back': 'sent an answer back', 'called wrong': 'called an answer wrong', written: 'wrote the answer to a question like this'}
-const lesson = x => { const p = el('p'); p.append(el('b', '', `${x.by || 'A person'} ${LEARNT[x.kind] || x.kind}${x.at ? ` on ${day(x.at.slice(0, 10))}` : ''}: `), `“${x.said || x.given}”`); return p }
+const lesson = x => { const p = el('p'); p.append(el('b', '', `${x.by || 'A person'} ${LEARNT[x.kind] || x.kind}${x.at ? ` on ${day(x.at)}` : ''}: `), `“${x.said || x.given}”`); return p }
 const given = p => { if (!p.lessons?.length) return []; const box = el('section', 'how'); box.append(el('h3', '', `The agent was given ${count(p.lessons.length, 'earlier decision')} of this desk`), ...p.lessons.map(lesson)); return [box] }
 function nowDoing(live) {
   const box = el('section', 'how'); box.append(el('h3', '', live.length ? 'What the agent is doing' : 'The agent has not started yet'), walkOf(stepsOf({steps: live})))
@@ -1131,12 +1132,12 @@ function traceOf(id) {
 }
 function oneRun(run) {
   const box = el('section', 'run'), ol = el('ol'), whole = Math.max(run.seconds, .01), used = new Set()
-  box.append(el('h3', '', upper(run.steps[0].name)), el('p', 'note', `${new Date(run.began).toLocaleString('en-GB', {dateStyle: 'medium', timeStyle: 'short'})}. ${run.seconds} s, ${count(run.model_calls, 'model call')}, ${run.tokens.toLocaleString('en')} tokens. Trace ${run.id}.`))
+  box.append(el('h3', '', upper(run.steps[0].name)), el('p', 'note', `${data.recorded ? 'Recorded on ' : ''}${dayAndHour(run.began)}. ${run.seconds} s, ${count(run.model_calls, 'model call')}, ${run.tokens.toLocaleString('en')} tokens. Trace ${run.id}.`))
   for (const s of run.steps) {
     const kind = /^(score |eval\.)/i.test(s.name) ? 'evals' : KIND[s.kind] || 'run', li = el('li', s.ok ? '' : 'bad'), row = el('details'), head = el('summary'), track = el('span', 'track'), bar = el('i', kind), name = el('span', 'step', s.name)
     used.add(kind); bar.style.left = `${Math.min(99.2, s.at / whole * 100)}%`; bar.style.width = `${Math.max(.8, Math.min(100 - s.at / whole * 100, s.seconds / whole * 100))}%`; track.append(bar); name.style.paddingLeft = `${s.depth * 14}px`
     head.append(name, track, el('span', 'took', s.seconds < .05 ? '0 s' : `${s.seconds.toFixed(1)} s`), el('span', 'used', s.tokens ? `${s.tokens.toLocaleString('en')} tokens` : ''))
-    row.append(head, el('p', 'about', `${s.model ? s.model + ': ' : ''}${s.about || 'Nothing was recorded.'}`)); li.append(row)
+    row.append(head, el('p', 'about', `${s.model ? s.model + ': ' : ''}${(s.about || 'Nothing was recorded.').replace(RESTS, '')}`)); li.append(row)
     for (const e of s.scores) li.append(el('p', 'score ' + (e.passed ? 'pass' : 'fail'), `${e.passed ? 'Passed' : 'Failed'}: ${e.name.replaceAll('_', ' ')}. ${e.why}`))
     ol.append(li)
   }
@@ -1221,7 +1222,6 @@ function sentence(e) {
   if (e.kind === 'checked' && (m = e.text.match(/^(.+?): ([\d].*)$/))) return `${dates(m[1])}. ${full(counted(m[2]))}`
   if (e.kind === 'release' && (m = e.text.match(/^Release (\S+) arrived/))) return data.pages ? `The pages of ${dated(m[1])} were loaded.` : e.text
   if (e.kind === 'overtaken' && (m = e.text.match(/^(\d+) .* when (\S+) came/))) return `${count(+m[1], 'correction')} still waited for a decision, and ${on(m[2])} did not agree with ${be(+m[1], 'it', 'them')}. ${be(+m[1], 'Its answer was', 'Their answers were')} tested once more.`
-  if (e.kind === 'tries') return e.text.replace(/\b(\d\d):(\d\d) UTC/, (_, h, min) => clock(new Date(e.at).setUTCHours(h, min)))
   if (e.kind === 'tracing') return /nowhere/.test(e.text) ? 'No trace is sent or kept.' : e.text
   return dates(e.text.replace(/\brepair(s?)\b/g, 'correction$1').replace(/\bThe operator\b/g, 'A person at the desk'))
 }
@@ -1233,7 +1233,7 @@ function drawLog() {
     const lines = all.map(e => {
       if (e.kind === 'confirmed') confirmed.add(e.answer)
       else if (e.kind === 'repair' && confirmed.delete(e.answer) && /^(?:repaired|still true)/.test(e.text)) return null  // newest first: the line about letting it stand says this already
-      const p = el('p', e.kind === 'error' ? 'problem' : ''), name = title(e.question || ''); p.append(el('span', 'time', new Date(e.at).toLocaleString('en-GB', {day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'})), ` ${sentence(e)}${e.by ? ` (${e.by})` : ''} `)
+      const p = el('p', e.kind === 'error' ? 'problem' : ''), name = title(e.question || ''); p.append(el('span', 'time', dayAndHour(e.at)), ` ${sentence(e)}${e.by ? ` (${e.by})` : ''} `)
       const words = [e.person && (e.person.startsWith('visitor-') && e.person.length > 20 ? 'Live visitor' : e.person), e.question && `“${cut(name, 90)}”`].filter(Boolean).join(': '), card = data.cells.some(c => c.id === e.answer)
       if (words) p.append(card ? button(words, 'link', () => { scrollTo({top: 0}); pick(e.answer) }) : words); return p
     }).filter(Boolean)

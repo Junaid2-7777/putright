@@ -132,7 +132,8 @@ class Shared:
         return f"visitor-{hashlib.sha256(putright.encode()).hexdigest()[:24]}"
 
     def operator(self, request: Request) -> None:
-        """The desk always needs its key. A rule such as "only this computer" fails behind some proxies and against other web sites."""
+        """The desk needs its key on this computer too. A rule such as "only this computer" fails behind some proxies and against other web sites.
+        With --open-desk anybody may look, but not take the file with the letters. To decide always needs the key."""
         if not self.holds_key(request) and not (self.open_desk and request.method == "GET" and request.url.path != "/api/outbox.csv"):
             raise HTTPException(403, "The desk is for the operator. Open it with the link this program printed when it started.")
 

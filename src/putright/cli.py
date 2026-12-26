@@ -230,7 +230,7 @@ def main() -> None:
             raise SystemExit(str(why)) from why
         print(*about["read"].values(), "Compare these lines with the pages. If one of them was not read well, remove the folder and give another address.", sep="\n\n")
         if about["proposed"]:
-            print("A model proposed these words, and the ones that are not on the pages were removed. Read them once: the gate uses them to tell plans and limits apart.")
+            print("A model proposed these words, and the names that are not on the pages were removed. Under \"counted\" it may have put other words for the same thing, and nobody looked for those on the pages. Read all of them once: the gate uses them to tell plans and limits apart.")
             print(json.dumps(about["words"], indent=1, ensure_ascii=False))
         else:
             print("No model proposed the words of this service, so the gate cannot tell its plans apart yet. Fill in \"words\", as in data/pages/docker-hub/service.json.")

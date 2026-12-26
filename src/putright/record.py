@@ -1,4 +1,4 @@
-"""What releases did to real bots' answers, read from the replay files in evidence/, and what was measured on answers from pages. Nothing here is computed by a model."""
+"""What releases did to real bots' answers, read from the replay files in evidence/, and what was measured on answers from pages. No model is asked here."""
 from __future__ import annotations
 
 from functools import cache

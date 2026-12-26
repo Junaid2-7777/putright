@@ -1,6 +1,8 @@
 """Set up a service nobody has set up before: read its live pages, and let a model propose the words the gate needs.
 
-The words are a proposal. Whatever is not on the pages is thrown away, and the operator reads the rest before use.
+The words are a proposal, and the operator reads them before use. Names of plans and of counted things that are not on the pages are thrown away.
+The other words that the model proposes for a counted thing are kept, although nobody looked for them on the pages: customers use words that no page has.
+A wrong one goes to the gate, unless a person takes it out of service.json. The model's example of a question is not checked either.
 """
 from __future__ import annotations
 
@@ -49,7 +51,8 @@ def forms(word: str) -> str:
 
 
 def checked(words: Words, said: str) -> dict:
-    """The proposal without anything the pages do not hold."""
+    """The proposal without the names that the pages do not hold. Other words for a counted thing stay, wherever they are from.
+    Only one that is a counted thing itself, or a measure, is left out."""
     there = lambda word: bool(word.strip()) and bool(re.search(rf"(?<!\w){re.escape(word.strip())}(?!\w)", said))  # noqa: E731
     plans = list(dict.fromkeys(p.strip() for p in words.plans if there(p)))
     counted, things = {}, {c.thing.strip().lower() for c in words.counted}

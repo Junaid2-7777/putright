@@ -1,13 +1,16 @@
 /* The recorded run without a server. Each reply was written beforehand by the program itself, one for every way a visitor can take with an answer (see site.py).
-   This file remembers the way in this browser and picks the reply. What the visitor typed, and the time of each click, are put in where the program would write them. */
+   This file remembers the way in this browser and picks the reply. What the visitor typed, and the times of what they did, are put in where the program would write them: see now(). */
 ;(() => {  // its names are its own, because every page has a script beside it
-const KEEP = 'putright-recording', files = new Map(), started = new Date().toISOString()
+const KEEP = 'putright-recording', files = new Map()
 /* decided: {answer: [{what, at, repair, ...what was typed}]}, the way it went. undone: repairs whose approval was taken back. seen, collected: when a letter was read, or went into the file.
-   objections: {repair: what a customer wrote}. asked: questions of the visitor. lessons: what the desk decided, as the agent would read it. log: what happened, oldest first */
-const fresh = () => ({decided: {}, undone: [], seen: {}, collected: {}, objections: {}, asked: [], lessons: [], forgotten: [], log: []})
-let mine = fresh(), forgets = false
+   objections: {repair: what a customer wrote}. asked: questions of the visitor. lessons: what the desk decided, as the agent would read it. log: what happened, oldest first.
+   done: how many things have been done here, for the clock */
+const fresh = () => ({decided: {}, undone: [], seen: {}, collected: {}, objections: {}, asked: [], lessons: [], forgotten: [], log: [], done: 0})
+let mine = fresh(), forgets = false, stopped = 0  // stopped: when the last thing in the recording happened
 /* Read again before every reply, because another tab may have decided something. What was decided on an older recording is dropped. */
 function recall(all) {
+  const {day, events} = all.desk, last = events[0]?.at || ''
+  stopped = Date.parse(last.startsWith(day) ? last : day + 'T09:00:00Z')
   let text
   try { text = localStorage.getItem(KEEP) } catch { forgets = true; return }  // no storage, so the decisions last until the page is left
   if (forgets) return
@@ -20,7 +23,10 @@ function file(name) {
   if (!files.has(name)) files.set(name, fetch('/data/' + name).then(r => { if (!r.ok) throw Object.assign(new Error('That was not found.'), {status: 404}); return r.json() }).catch(e => { files.delete(name); throw e }))
   return files.get(name)
 }
-const now = () => new Date().toISOString()
+/* The recording stands on the day of its newest pages, and what a visitor does is done on that day, as in the program: Copy in site.py has such a clock too.
+   With the date of today, their question would stand among cards of another year. The clock moves on by a second with each thing done,
+   so everything keeps its order and comes after what was recorded, whenever the visitor comes back. */
+const now = () => new Date(stopped + ++mine.done * 1000).toISOString()
 const refuse = (why, warnings, status = 409, more = {}) => { throw Object.assign(new Error(why), {status, warnings, ...more}) }
 const LIVE = 'This is a recorded run, and no AI model is connected to it. The README says how to start a live one.'
 const ONLY_NOTES = 'This is a recorded run. It can only play back the notes it was recorded with.', ONLY_QUESTIONS = 'This is a recorded run. It can only answer the questions it was recorded with.'
@@ -196,7 +202,7 @@ const note = (kind, text, answer, by = '', at = now()) => mine.log.push({at, kin
 const signature = by => { const name = (by || '').split(/\s+/).filter(Boolean).join(' ').slice(0, 80); return /^(?:putright|the recording script)$/i.test(name) ? '' : name }
 /* One more step on the way of an answer, if the program knows the state that it leads to */
 function go(all, id, step, impossible) {
-  const way = [...steps(id), {...step, by: signature(step.by), at: now()}], small = all.states[id]
+  const way = [...steps(id), {...step, by: signature(step.by), at: now(), pressed: Date.now()}], small = all.states[id]
   if (!small[wayOf(way)]) refuse(impossible)
   mine.decided[id] = way
   const next = filled(reply(small, wayOf(way)), way, n => letterNumber(all, id, n)), last = way.at(-1)
@@ -206,14 +212,15 @@ function go(all, id, step, impossible) {
   keep(all)
   return next
 }
-/* Two tabs, and the other one was faster. Whoever comes second reads what was decided and when, and that their own click did nothing. instead: the words on that. As in routes_desk.py */
-function ago(at) {
-  const minutes = Math.floor((Date.now() - new Date(at)) / 60_000), of = (n, one) => `${n} ${one}${n === 1 ? '' : 's'} ago`
+/* Two tabs, and the other one was faster. Whoever comes second reads what was decided and when, and that their own click did nothing. instead: the words on that. As in routes_desk.py,
+   and counted on the visitor's own clock, because the one of the recording stands still between two clicks */
+function ago({at, pressed}) {
+  const minutes = Math.floor((Date.now() - pressed) / 60_000), of = (n, one) => `${n} ${one}${n === 1 ? '' : 's'} ago`
   return minutes < 1 ? 'a moment ago' : minutes < 60 ? of(minutes, 'minute') : minutes < 1440 ? of(Math.floor(minutes / 60), 'hour') : `on ${day(at)}`
 }
 function decidedAlready(id, card, instead) {
-  const at = steps(id).findLast(s => s.repair === card.id)?.at || '', by = card.decided_by || ''
-  refuse(`${by.replace(/^./, c => c.toUpperCase()) || 'Somebody'} ${card.method === 'none' ? 'closed' : card.approval} this ${at ? ago(at) : 'already'}${instead}`, undefined, 409, {decided: card.approval, at, by})
+  const step = steps(id).findLast(s => s.repair === card.id), by = card.decided_by || ''
+  refuse(`${by.replace(/^./, c => c.toUpperCase()) || 'Somebody'} ${card.method === 'none' ? 'closed' : card.approval} this ${step ? ago(step) : 'already'}${instead}`, undefined, 409, {decided: card.approval, at: step?.at || '', by})
 }
 const withCard = (all, repair) => all.order.find(a => told(all, a, all.states[a]).rows.some(r => r.id === repair)) || refuse('There is no repair with this number.', undefined, 404)
 async function approve(all, repair, body) {
@@ -234,20 +241,21 @@ async function approve(all, repair, body) {
   keep(all)
 }
 const settled = id => { const last = steps(id).at(-1); for (const o of objectionsTo(id).filter(open)) Object.assign(o, {state: 'corrected', replied: last.at, was: o.said, said: ''}) }
-/* The last decision about an answer, or the reply to a question, never happened. key: the number of a repair, an answer or a question */
-function undo(all, key) {
+/* The last decision about an answer, or the reply to a question, never happened, and nothing is learnt from it. key: the number of a repair, an answer or a question. by: who takes it back */
+function undo(all, key, by) {
   const asked = [...mine.asked, ...Object.values(mine.objections)].find(q => q.id === key)
   if (asked) {
     if (!['replied', 'closed'].includes(asked.state)) refuse('This can no longer be undone.')
-    note('undone', 'A person took a reply back.', asked.answer || asked.id)
+    note('undone', asked.state === 'closed' ? 'A person took this decision back.' : 'A person took a reply back.', asked.answer || asked.id, signature(by))
+    mine.lessons = mine.lessons.filter(l => l.answer !== key)
     Object.assign(asked, {state: 'open', reply: null, replied: null, said: asked.was ?? asked.said}); return keep(all)
   }
   const id = all.states[key] ? key : withCard(all, +key), last = steps(id).at(-1)
   if (!last || last.note || mine.collected[last.repair]) refuse('This can no longer be undone.')
   mine.decided[id].pop()
   if (!steps(id).length) delete mine.decided[id]
-  if (last.what === 'approved') { mine.undone.push(last.repair); note('undone', 'A person took an approval back. No bot and no file had collected it.', id) }
-  if (last.what === 'right' || last.what === 'written') note('undone', 'A person took this decision back.', id)
+  if (last.what === 'approved') { mine.undone.push(last.repair); note('undone', 'A person took an approval back. No bot and no file had collected it.', id, signature(by)) }
+  if (last.what === 'right' || last.what === 'written') note('undone', 'A person took this decision back.', id, signature(by))
   for (const o of objectionsTo(id)) if (o.state === 'corrected' && o.replied === last.at) Object.assign(o, {state: 'open', replied: null, said: o.was})
   mine.lessons = mine.lessons.filter(l => l.answer !== id || l.at < last.at)
   delete mine.seen[last.repair]; keep(all)
@@ -301,8 +309,7 @@ async function desk(all) {
 async function me(all, name) {
   const who = Object.hasOwn(all.people, name) ? name : all.first, id = all.people[who], {states} = await file(id + '.json'), asked = mine.asked.length ? await file('asked.json') : []
   const answers = told(all, id, states).mine, unread = answers.flatMap(a => a.corrections).filter(c => !c.seen)
-  for (const c of unread) mine.seen[c.repair] = now()
-  if (unread.length) keep(all)
+  if (unread.length) { const at = now(); for (const c of unread) mine.seen[c.repair] = at; keep(all) }
   const now_ = mine.asked.filter(q => q.who === who).map(q => { const was = asked[q.n], part = q.state === 'replied' ? {answer: was.replied} : q.state === 'closed' && was.closed ? {waiting: was.closed} : was; return {answer: part.answer && place(part.answer, was, q), waiting: part.waiting && place(part.waiting, was, q)} })
   return {...all.me, who, answers: [...answers, ...now_.map(q => q.answer).filter(Boolean)], waiting: [...all.me.waiting, ...now_.map(q => q.waiting).filter(Boolean)], ...(forgets ? {forgets} : {})}
 }
@@ -348,14 +355,14 @@ call = async (url, options) => {
       else if (reason && reason !== steps(id).findLast(s => s.repair === +rest)?.reason) decidedAlready(id, card, ', and your reason was not kept.')
       return {ok: true, answers: waits ? 1 : 0}
     }
-    case 'undo': undo(all, rest); return {approval: 'waiting', answers: 1}
+    case 'undo': undo(all, rest, body.by); return {approval: 'waiting', answers: 1}
     case 'approve-quiet': {
       const quiet = all.order.flatMap(id => told(all, id, all.states[id]).rows).filter(r => r.together && (!body.repairs || body.repairs.includes(r.id))).sort((a, b) => a.id - b.id)
       for (const r of quiet) await approve(all, r.id, {by: body.by})
       return {approved: quiet.length}
     }
     case 'by-hand': {
-      if (more_ === 'undo') { if (steps(rest).at(-1)?.what !== 'right') refuse('This can no longer be undone.'); undo(all, rest); return {ok: true, answers: 1} }
+      if (more_ === 'undo') { if (steps(rest).at(-1)?.what !== 'right') refuse('This can no longer be undone.'); undo(all, rest, body.by); return {ok: true, answers: 1} }
       if (body.right) { go(all, rest, {what: 'right', by: body.by}, 'This answer is not waiting for you to read it.'); return {ok: true, answers: 1} }
       if ((body.note || '').trim().length < 3) refuse('Write what is wrong with it, so the agent knows what to look for.', undefined, 422)
       return {ok: true, answers: 1, seconds: send(all, rest, 'wrong', 'wrong', body.note, body.by)}
@@ -392,7 +399,8 @@ document.addEventListener('click', async event => {
   const all = await file('desk.json'); recall(all)
   const rows = all.order.flatMap(id => told(all, id, all.states[id]).file).filter(r => r.holds && !(r.collected && pressed.getAttribute('href').endsWith('?new=1'))).sort((a, b) => a.number - b.number), heads = ['number', 'person', 'question', 'message', 'approved', 'repair', 'collected', 'send', 'kind', 'old_answer', 'new_answer', 'part', 'lines', 'page', 'release', 'sent_by', 'ticket']
   const plain = text => /^\s*[=+\-@＝＋－＠]/.test(text) ? `'${text}` : text, cell = text => /[",\n]/.test(text = plain(String(text ?? ''))) ? `"${text.replaceAll('"', '""')}"` : text  // a spreadsheet would run a cell that starts like a formula
-  for (const row of rows) mine.collected[row.repair] ||= now()
+  const at = now()  // one file, one moment
+  for (const row of rows) mine.collected[row.repair] ||= at
   keep(all)
   const link = document.createElement('a'); link.download = 'corrections.csv'
   link.href = URL.createObjectURL(new Blob(['\ufeff' + [heads, ...rows.map(r => ({...r, send: r.send ? 'yes' : 'no', lines: r.lines.join('\n')})).map(r => heads.map(h => r[h]))].map(r => r.map(cell).join(',')).join('\r\n') + '\r\n'], {type: 'text/csv'})); link.click()

@@ -7,6 +7,7 @@ import re
 import shutil
 import sqlite3
 import subprocess
+import time
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -227,6 +228,80 @@ def test_the_whole_log_can_be_read_and_names_the_person(built, program):
     assert all(e["person"] and e["question"] for e in (*first, *older) if e["answer"]) and any(e["answer"] for e in first)
 
 
+TIME = re.compile(r"20\d\d-\d\d-\d\dT[\d:.]+(?:Z|\+00:00)")
+
+
+@NODE
+def test_what_a_visitor_does_belongs_to_the_day_of_the_recording(built):
+    """A question that somebody asked today became a card of today, between cards of 2025."""
+    asked = next(q for q in json.loads((built / "data" / "asked.json").read_text(encoding="utf-8")) if q["desk"])
+    card, other = card_of(built, FREE), card_of(built, "Our company is on Docker Business. What is the pull allowance?")
+    person = f"/api/me?as={card['person']}"
+    reading = [("/api/desk", None), ("/api/log", None), ("/api/lessons", None), (person, None), (person, None), ("the file", None)]
+    does = [("/api/ask", {"question": asked["question"], "as": card["person"]}), ("/api/desk", None), (f"/api/approve/{card['id']}", {"by": "Sam"}), (person, None), (f"/api/object/{card['id']}", {"note": "I still see 40."}), ("/api/desk", None),
+            ("/api/reply/{11.questions.0.id}", {"text": "It costs 21 dollars.", "anyway": True}), ("/api/close/{11.questions.1.id}", {}), (f"/api/decline/{other['id']}", {"reason": "It is too long."}), ("the file", None)]  # fmt: skip
+    said = in_the_browser(built, [("/api/desk", None), *reading[1:], *does, *reading])
+    assert not any("refused" in x for x in said if isinstance(x, dict)), said
+    before, after, desk = said[:6], said[6:], said[-6]
+    recorded, newest = {t for x in before for t in TIME.findall(json.dumps(x))}, before[0]["events"][0]["at"]
+    mine = {t for x in after for t in TIME.findall(json.dumps(x))} - recorded
+    assert len(mine) > 8 and all(t.startswith(desk["day"]) and t[:19] > newest[:19] for t in mine), (newest, sorted(mine))
+    log = [e["at"][:19] for e in said[-5]]
+    assert log == sorted(log, reverse=True), "the newest line stands on top"
+    assert [q["kind"] for q in said[11]["questions"]] == ["question", "objection"], "in the order in which they came"
+
+
+@NODE
+def test_a_question_of_today_looks_like_the_cards_around_it(built, tmp_path):
+    files = {f"/data/{f.name}": json.loads(f.read_text(encoding="utf-8")) for f in (built / "data").iterdir()}
+    asked = {q["kind"]: q["question"] for q in files["/data/asked.json"]}
+    ask = "".join(f"await send('/api/ask', {json.dumps({'question': asked[kind], 'as': 'visitor-05'})}); " for kind in ("answered", "not on the page"))
+    (tmp_path / "clock.js").write_text("setTimeout = next => { globalThis.later = next }", encoding="utf-8")  # the desk looks again when the test says so
+    desk = read("desk.html", files, "(async () => { " + ask + "await later(); $('journal').open = true; await pick('q-' + (await get('/api/desk')).questions[0].id) })()", more=["recording.js", tmp_path / "clock.js"])
+    customer = read("ask.html", files, "(async () => { " + ask + "await refresh() })()", search="?as=visitor-05", more=["recording.js"])["thread"]
+    assert "visitor-05 asked on 2 April 2025." in desk["panel"] and "visitor-05, 2 April 2025" in desk["list"]
+    assert customer.index(asked["answered"]) >= 0 and not re.search(r"\b202[6-9]\b", desk["panel"] + desk["list"] + desk["journal"] + customer)
+
+
+@NODE
+def test_nothing_is_learnt_from_a_reply_that_was_taken_back(built):
+    """The answer that a visitor had withdrawn still stood among what the desk had taught the agent, and a closed question that was opened again was called a reply."""
+    asked = next(q for q in json.loads((built / "data" / "asked.json").read_text(encoding="utf-8")) if q["desk"])
+    reply = [("/api/reply/{0.id}", {"text": "It costs 21 dollars.", "anyway": True, "by": "Sam"}), ("/api/lessons", None), ("/api/undo/{0.id}", {"by": "Sam"}), ("/api/lessons", None), ("/api/desk", None)]
+    said = in_the_browser(built, [("/api/ask", {"question": asked["question"]}), *reply, ("/api/close/{0.id}", {"by": "Sam"}), ("/api/undo/{0.id}", {"by": "Sam"}), ("/api/desk", None), *reply])
+    lessons, desks = [said[n] for n in (2, 4, 10, 12)], [said[n] for n in (5, 8, 13)]
+    assert [[x["said"] for x in some] for some in lessons] == [["It costs 21 dollars."], []] * 2
+    assert [len(d["questions"]) for d in desks] == [1, 1, 1], "it waits on the desk again"
+    assert [d["events"][0]["text"] for d in desks] == ["Sam took a reply back.", "Sam took this decision back.", "Sam took a reply back."]
+
+
+@NODE
+def test_the_log_names_who_took_a_decision_back(built, program):
+    card, read_ = card_of(built, FREE), program.get("/api/desk").json()["to_read"][0]["answer"]
+    calls = [(f"/api/approve/{card['id']}", {"by": "Sam"}), (f"/api/undo/{card['id']}", {"by": "Kim"}), (f"/api/by-hand/{read_}", {"right": True, "by": "Sam"}), (f"/api/by-hand/{read_}/undo", {"by": "Kim"}), ("/api/log", None)]
+    compare(built, program, calls)
+    assert [e["text"].split()[0] for e in in_the_browser(built, calls)[-1][:4]] == ["Kim", "Sam", "Kim", "Sam"]
+
+
+@NODE
+def test_the_letters_of_one_file_were_collected_in_one_moment(built):
+    """Each had a second of its own, so one file could have been collected at 09:12 and at 09:13."""
+    waits = [r for r in in_the_browser(built, [("/api/desk", None)])[0]["repairs"] if r["approval"] == "waiting" and r["status"] == "repaired" and r["action"] == "tell"]
+    desk = in_the_browser(built, [*((f"/api/approve/{r['id']}", {}) for r in waits), ("the file", None), ("/api/desk", None)])[-1]
+    times = [r["collected"] for r in desk["repairs"] if r["id"] in [w["id"] for w in waits]]
+    assert len(times) == len(waits) > 1 and len(set(times)) == 1 and times[0].startswith(desk["day"])
+
+
+@NODE
+def test_a_colleague_reads_how_long_ago_it_really_was(built):
+    """The clock of the recording stands still between two clicks, and three hours may lie between them."""
+    card, all_ = card_of(built, FREE), json.loads((built / "data" / "desk.json").read_text(encoding="utf-8"))
+    step = {"what": "approved", "at": "2025-04-02T10:00:00.000Z", "repair": card["id"], "by": "Kim"}
+    for hours, says in ((0, "a moment ago"), (3, "3 hours ago"), (72, "on 2 April 2025")):
+        kept = {"of": all_["of"], "done": 1, "decided": {card["answer"]: [step | {"pressed": (time.time() - hours * 3600) * 1000}]}}
+        assert in_the_browser(built, [(f"/api/decline/{card['id']}", {})], kept=json.dumps(kept))[0]["refused"].startswith(f"Kim approved this {says}, so it was not declined.")
+
+
 @NODE
 def test_it_can_be_started_over(built):
     first = in_the_browser(built, [("/api/desk", None)])[0]
@@ -294,7 +369,7 @@ def test_a_note_brings_back_what_the_agent_really_wrote_then(built):
                                                                        (f"/api/trace/{card['answer']}", None), (f"/api/again/{card['id']}", {"note": note["note"]}), (f"/api/again/{card_of(built, FREE)['id']}", {"note": "Make it rhyme."})])  # fmt: skip
     wrote = note["changes"]["repairs"][-1]
     assert ok == {"ok": True, "seconds": note["seconds"]} and detail["repairs"][-1]["message"] == wrote["message"] != card.get("message")
-    assert me["repairs"][-1]["approval"] == "approved" and desk["events"][0]["at"] > "2026", "the log has the time of the click"
+    assert me["repairs"][-1]["approval"] == "approved" and desk["events"][0]["at"].startswith(desk["day"]), "what is done here is done on the day of the recording"
     assert any(run["prepared"] for run in trace), "the steps of that run are there"
     assert again["status"] == other["status"] == 409 and "can only play back the notes" in other["refused"]
     before = in_the_browser(built, [(f"/api/trace/{card['answer']}", None)])[0]

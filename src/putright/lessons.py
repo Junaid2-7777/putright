@@ -2,7 +2,8 @@
 
 A lesson is what a person did with an answer: declined it and said why, changed its words, sent it back with a note, called it wrong, or wrote it themselves.
 The two closest ones are given to the agent. They say how to answer. What is true still comes from the page, and the gate checks it as before.
-Only the words of our agent and of the desk are kept for the next prompt, never the question of the customer: that is used here to find what is alike."""
+Kept for the next prompt are the words of the desk and the answer they are about: one of our agent, or an old one of the bot that the desk called wrong.
+Never the question of the customer: that is used here to find what is alike."""
 from __future__ import annotations
 
 import difflib

@@ -20,7 +20,8 @@ async function loop(work, every) {
   try { await work(); document.body.classList.remove('offline') } catch (error) { console.error(error); document.body.classList.add('offline') }
   setTimeout(() => loop(work, every), every)
 }
-const day = date => new Date(date.length === 10 ? date + 'T12:00' : date).toLocaleDateString('en-GB', {day: 'numeric', month: 'long', year: 'numeric'})
+/* The day of a moment in world time, wherever the reader is. The letters name their days so too, and nobody may read one day in a letter and another above it */
+const day = (moment, month = 'long') => new Date(moment.slice(0, 10)).toLocaleDateString('en-GB', {day: 'numeric', month, year: 'numeric', timeZone: 'UTC'})
 // A version of a page is its date: 2025.1.21
 const dated = version => { const [y, m, d, at] = version.split('.'); return day([y, m, d].map(x => (x ?? '').padStart(2, '0')).join('-')) + (at ? `, ${at.slice(0, 2)}:${at.slice(2)} UTC` : '') }  // at: the time, if it is not the first version of its day
 const count = (n, one, many = one + 's') => `${n.toLocaleString('en')} ${n === 1 ? one : many}`
@@ -226,10 +227,12 @@ function brief(text, most = 220) {
 }
 const ended = text => /[.!?…]["”)]?$/.test(text) ? text : text + '.'
 const plainly = text => ended(curly(brief(text.replace(/^in `changed`, /, 'its note on what changed: ').replace(/^`changed` /, 'its note on what changed ').replace(/`([^`]*)`/g, '“$1”').replace(/ \((?:[A-Z][a-z]+){2,}\)/g, '')))).replace(/^[a-z]/, c => c.toUpperCase())
+/* After a limit the program asks Future AGI nothing for a while, and writes down until when, by the clock of its own computer. Nobody can tell that hour from those of the pages, which are in world time, so only the reason is shown */
+const RESTS = /nothing is sent before \d\d:\d\d, because /
 /* Future AGI may have no verdict on a draft: no keys, a limit, no reply. That lets the draft pass, and it is no approval. text: the sentence that the program wrote down about it */
 function noVerdict(text = '') {
-  const why = text.match(/(?:in this answer|last one stands): ([\s\S]+)/)?.[1]
-  return `${/^(?:no keys|nothing is sent)/.test(why || '') ? 'was not asked' : 'gave no verdict'}${why ? `, because ${why.replace(/ \([A-Z]\w+\)$/, '').replace(/^it gave no verdict$/, 'its reply holds none')}` : ''}.${/last one stands/.test(text) ? ' So its objection to the draft before still stands.' : ''}`
+  const why = text.replace(RESTS, '').match(/(?:in this answer|last one stands): ([\s\S]+)/)?.[1]
+  return `${/^no keys/.test(why || '') || RESTS.test(text) ? 'was not asked' : 'gave no verdict'}${why ? `, because ${why.replace(/ \([A-Z]\w+\)$/, '').replace(/^it gave no verdict$/, 'its reply holds none')}` : ''}.${/last one stands/.test(text) ? ' So its objection to the draft before still stands.' : ''}`
 }
 /* A row of a table is written down as "Column: cell. Column: cell.". Whoever reads that has to know why it is no sentence */
 const inTable = line => line.row || /^[A-Z][^:.“"]{1,60}: [^:]+\. [A-Z][^:.“"]{1,60}: \S/.test(line.text)  // the ledgers of older versions do not say which line was a row

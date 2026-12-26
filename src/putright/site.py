@@ -1,6 +1,8 @@
 """The recorded run as plain files, for any web host: the same pages, and the decisions stay in the visitor's browser.
 
-What the program would answer after each possible decision is worked out here, by the program itself, on copies of the ledger. pages/recording.js only picks the right one.
+What the program would answer after each possible decision is worked out here, by the program itself, on copies of the ledger.
+pages/recording.js picks the right one, and puts in what the visitor typed and when. It has no gate behind it:
+it looks over their words by the rules of edited.py and by_person.py, some of which are written there a second time.
 A state of an answer is the way that led there: "waiting", "approved", "approved/written", "again:0/declined". Each is kept as what differs from the one before it, because most of an answer stays the same.
 """
 from __future__ import annotations

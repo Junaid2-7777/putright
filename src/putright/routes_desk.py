@@ -1,4 +1,5 @@
-"""What the operator can see and decide. Every address here needs the key of the desk."""
+"""What the operator can see and decide. Every address here needs the key of the desk.
+With --open-desk anybody may look without it. A guest sees no names, gets no file with letters, and can decide nothing."""
 from __future__ import annotations
 
 import contextlib
@@ -578,7 +579,8 @@ def routes(here: Shared) -> APIRouter:
 
     @api.post("/api/undo/{repair_id}")
     async def undo(repair_id: Number, body: Signed | None = None) -> dict:
-        """Declined or approved by mistake. An approval can be undone until the message was taken along. One for a visitor of our own page is final, because it can be read at once."""
+        """Declined or approved by mistake. An approval can be undone until the message was taken along.
+        For a visitor of our own page only a confirmation can, because a correction can be read there at once."""
         same = store.twins(repair_id)
         if same and (work["running"].startswith("Re-testing") or any(r["answer"] in work["again"] or r["answer"] in here.reporting for r in same)):
             raise HTTPException(409, "This answer is being tested right now. Try again when that is done.")

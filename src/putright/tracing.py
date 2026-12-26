@@ -1,4 +1,4 @@
-"""Future AGI tracing. With FI keys, traces go to the dashboard. Without them, the same spans are written to a local file."""
+"""Future AGI tracing. The spans are written to a local file. With FI keys, the same ones go to the dashboard as well."""
 from __future__ import annotations
 
 import contextlib
@@ -82,7 +82,8 @@ def start(path: Path = TRACES) -> str:
 
 
 def text(value: object, limit: int = 6000) -> str:
-    """No private value leaves this computer with a trace, and none is written into the local file. A little more is read than is kept, so that none is cut in two."""
+    """What mask.py finds, such as an e-mail address or a phone number, leaves this computer in no trace and stands in no local file. A name is not found.
+    A little more is read than is kept, so that no value is cut in two."""
     return hide((value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str))[: limit + 200])[:limit]
 
 

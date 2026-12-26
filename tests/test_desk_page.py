@@ -7,7 +7,7 @@ import pytest
 from test_handover import asked, desk, folder, given, load, quiet, stands_on  # noqa: F401
 from test_levels import MARKS, confirming  # noqa: F401
 from test_objections import letters, told  # noqa: F401
-from test_page_texts import PAGES, all_replies, demo, on_the_desk, read  # noqa: F401
+from test_page_texts import PAGES, all_replies, demo, for_the_person, on_the_desk, read  # noqa: F401
 from test_questions import ask, nobody_knows  # noqa: F401
 from test_races import Ready, a_repair, broken_on, client, stored
 
@@ -678,6 +678,66 @@ def test_the_line_about_a_second_try_does_not_outlive_it(card, clock):
     busy = f"const real = fetch; let still = true; fetch = async (url, o) => {{ const r = await real(url, o); if (url !== '/api/desk') return r; const d = await r.json(); if (still) d.work.again = ['{key(card)}']; return {{ok: true, json: async () => d}} }}; "
     seen = clock(card, busy + back + "await later(); const during = $('said').textContent; still = false; await later(); return [then, during]")
     assert all("The agent works on it now" in said for said in seen["value"]) and seen["said"].startswith("The agent is done with your note.")
+
+
+# ---- Days and hours
+
+
+FAR = pytest.mark.parametrize(("place", "hour"), [("Asia/Kolkata", "22:15"), ("America/Los_Angeles", "02:15"), ("Pacific/Kiritimati", "10:01"), ("Pacific/Honolulu", "00:02")])  # at this hour of world time it is another day there
+
+
+def in_two_places(monkeypatch, place, reads):
+    """What the same page says to a reader in London in winter, and to one in this place."""
+    found = []
+    for zone in ("UTC", place):
+        monkeypatch.setenv("TZ", zone)
+        found.append(reads())
+    return found
+
+
+@FAR
+def test_a_card_names_one_day_and_the_hour_of_that_day_wherever_it_is_read(card, monkeypatch, place, hour):
+    """The letter says "On 6 January 2026", the card above it said the 7th in India, and "collected on 2 June at 03:45" was on the third."""
+    card.post("/api/approve/1", json={}).raise_for_status()
+    at, answer = f"2026-06-02T{hour}:00+00:00", key(card)
+    card.store.write("update answers set answered=?", f"2026-01-06T{hour}:00+00:00")
+    card.store.write("update deliveries set sent=?, collected=?", at, at)
+    card.store.write("update events set at=?", at)
+    card.store.write("insert into questions(id,person,question,asked,version,state) values('late','bob','Are there stickers?',?,'2026.6.1','open')", at)
+    run = {"id": "t1", "began": at.replace("+00:00", ".029036Z"), "seconds": 3, "model_calls": 1, "tokens": 9, "steps": [{"name": "page agent", "kind": "AGENT", "depth": 0, "ok": True, "at": 0, "seconds": 3, "model": "", "tokens": 9, "about": "", "scores": []}]}
+    replies = all_replies(card) | {f"/api/trace/{answer}": [run]}
+    script = do(f"await pick('{answer}'); $('journal').open = true; for (const d of $('panel').querySelectorAll('details')) d.open = true; await $('panel').querySelector('.trace').ontoggle(); const then = $('panel').seen(); await pick('q-late'); return then")
+    here, there = in_two_places(monkeypatch, place, lambda: read("desk.html", replies, script))
+    assert here == there
+    assert "ann asked, and was answered on 6 January 2026." in here["value"] and "On 6 January 2026 " in line(here["value"])
+    assert f"was collected on 2 June 2026 at {hour} UTC" in here["value"] and f"2 Jun 2026, {hour} UTC. 3 s" in here["value"] and "bob asked on 2 June 2026." in here["panel"] and f"2 Jun 2026, {hour} UTC" in here["journal"]
+
+
+@FAR
+def test_a_customer_reads_the_day_that_the_letter_names(told, monkeypatch, place, hour):  # noqa: F811
+    told.store.write("update answers set answered=?", f"2026-01-06T{hour}:00+00:00")
+    told.store.write("update deliveries set sent=?", f"2026-06-02T{hour}:00+00:00")
+    here, there = in_two_places(monkeypatch, place, lambda: for_the_person(told)["thread"])
+    assert here == there and "What I told you on 6 January 2026" in here and "Approved by a person, 2 June 2026" in here
+
+
+def test_a_recording_says_when_its_steps_were_really_recorded(card):
+    """The days of a recording are made up, and those of its traces are not."""
+    run = {"id": "t1", "began": "2026-12-23T22:59:47.029036Z", "seconds": 3, "model_calls": 1, "tokens": 9, "steps": []}
+    run["steps"] = [{"name": "page agent", "kind": "AGENT", "depth": 0, "ok": True, "at": 0, "seconds": 3, "model": "", "tokens": 9, "about": "", "scores": []}]
+    replies = recorded(card) | {f"/api/trace/{key(card)}": [run]}
+    seen = read("desk.html", replies, do(f"await pick('{key(card)}'); const box = $('panel').querySelector('.trace'); box.open = true; await box.ontoggle()"))
+    assert "Recorded on 23 Dec 2026, 22:59 UTC. 3 s" in seen["panel"]
+
+
+def test_no_page_shows_the_hour_of_the_computer_that_the_program_runs_on(card):
+    """After a limit nothing is sent to Future AGI before 19:36, and that was read beside a log with 14:05 UTC."""
+    until = "nothing is sent before 19:36, because the limit of the plan is reached"
+    card.store.write("update repairs set steps=?", json.dumps([{"step": "proof", "about": "", "ok": True, "at": 1}, {"step": "cloud check", "about": f"Future AGI has no part in this answer: {until}", "ok": True, "at": 2}]))
+    step = {"name": "eval.groundedness", "kind": "GUARDRAIL", "depth": 0, "ok": True, "at": 0, "seconds": 0, "model": "", "tokens": 0, "about": f"not asked: {until}", "scores": []}
+    run = {"id": "t1", "began": "2026-06-02T14:05:00.029036Z", "seconds": 3, "model_calls": 0, "tokens": 0, "steps": [step]}
+    seen = read("desk.html", all_replies(card) | {f"/api/trace/{key(card)}": [run]}, do(f"await pick('{key(card)}'); for (const d of $('panel').querySelectorAll('details')) d.open = true; await $('panel').querySelector('.trace').ontoggle(); for (const d of $('panel').querySelectorAll('details')) d.open = true"))
+    assert "was not asked, because the limit of the plan is reached." in line(seen["panel"]) and "not asked: the limit of the plan is reached" in seen["panel"] and "19:36" not in seen["panel"]
 
 
 def test_a_guest_reads_why_a_card_is_open_and_is_not_asked_for_a_name():
