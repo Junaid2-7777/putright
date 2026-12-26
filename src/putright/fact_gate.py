@@ -403,7 +403,7 @@ def unitless(text: str) -> list[str]:
     return [m[0] for m in VALUE.finditer(text) if not any(re.match(rf"[ -]?(?:{unit})\b", text[m.end() :], re.I) for unit in NAMES.get().units.values())]
 
 
-_FREE_USE = re.compile(r" (?:(?:and|or) (?:billed|billable|charged|chargeable|metered)|us(?:e|age) (?:of|by|for))\b")
+_FREE_USE = re.compile(r" (?:(?:and|or) (?:billed|billable|charged|chargeable|metered)(?: us(?:e|age))?|us(?:e|age)(?= of\b))\b(?! (?:us(?:e|age) )?(?:by|for) (?!(?:personal|individual|organi[sz]ation|all|any|every|your))| (?:plans?|accounts?|tiers?|customers?|users?|members?|teams?)\b)")  # "free use for schools" is for schools
 
 
 def _heading(text: str) -> str:
@@ -972,20 +972,26 @@ _POINT = stems("at that this point then moment")
 _ANOTHER = r"\b(?:owner|sender|author|creator|publisher|administrator|admin|organization)\b"
 
 
+# They speak of somebody else's, say that they are something else, or only use it
+_SOMEBODY_ELSES = re.compile(r"\b(?:colleague|friend|client|customer|someone|somebody|person|else|another [\w-]+|other [\w-]+)(?:['’]s|s['’])(?!\w)|\btheirs?\b|\bnot (?:the|an?|one of the) \w+|\b(?:i|we) (?:only |just )?(?:install|receive|pull|download|clone|fork)\b|\b(?:i am|i['’]m|we are|we['’]re) (?:only |just )?(?:an? )?(?:members?|guests?|contributors?|collaborators?|readers?|visitors?)\b", re.I)
+
+
 def _for_the_other(clause: str, page: list[str], around: str) -> str:
     """ "It counts for the owner, not for you" without its last words, if a line says of the same thing that it is the owner's, and speaks of nobody else. "It counts for you, not for the owner" stays as it is, and so
     does the first one for somebody who is the owner."""
     m = re.search(r",? (?:and )?not (?:for |to |on |in |against )?(?:you|yours?)\W*$", clause, re.I)
-    whose = m and re.search(_ANOTHER, clause[: m.start()], re.I)
+    whose = [x.lower() for x in re.findall(_ANOTHER, clause[: m.start()], re.I)] if m else []  # "the organization's owner" is two of them
     if not whose or _TO_YOU.search(clause[: m.start()]):
         return clause
     if any(re.match(r"\W*(?:for |to |on |in |against )(?:you|yours?)\b", text, re.I) for text in page):
         return clause  # "for the owner and for you"
-    he, does = whose[0].lower(), re.sub(r"(?:er|or)$", "", whose[0].lower())  # who sends is the sender
-    if re.search(rf"\b(?:i|we) (?:\w+ )?{does}|\b(?:i am|we are|i['’]m|we['’]re|as) (?:an? |the )?(?:[\w-]+ )?{he}\b|\b(?:to|into|in|from|of|with|is) (?:my|our|mine|ours)\b", around, re.I):
+    he, does = "|".join(whose), "|".join([*(re.sub(r"(?:er|or|ation)$", "", x) for x in whose), "run", "manage", "founded", "set up", "opened", "created", "bought", "registered", "started", "made", "built", "wrote", "pay"])  # who sends is the sender
+    if re.search(rf"\b(?:i|we) (?:\w+ )?(?:{does})|\b(?:i am|we are|i['’]m|we['’]re|as) (?:an? |the )?(?:[\w-]+ )?(?:{he})\b|\b(?:to|into|in|from|of|with|is) (?:my|our|mine|ours)\b", around, re.I):
         return clause
+    if any(re.search(rf"\b(?:i|we)\b.*\b(?:{he})s?\b", x, re.I) and not re.search(rf"\bnot (?:the |an? |one of the )?(?:\w+ )?(?:{he})", x, re.I) for x in re.split(r"(?<=[.!?]) ", around)) or not _SOMEBODY_ELSES.search(around):
+        return clause  # "I am one of the admins". And who does not say whose it is may well be the owner
     thing = stems(re.split(r"\b(?:is|are|was|were|counts?|goes|go|belongs?)\b", clause)[0])
-    return clause[: m.start()] if thing and any(re.search(rf"\b{he}(?:'s|s'|s)?\b", text, re.I) and thing <= stems(text) and not NEGATES.search(text) and not _TO_YOU.search(text) for text in page) else clause
+    return clause[: m.start()] if thing and any(all(re.search(rf"\b{x}", text, re.I) for x in whose) and thing <= stems(text) and not NEGATES.search(text) and not _TO_YOU.search(text) for text in page) else clause
 
 
 _HELPERS = stems("do does did will would can could may might be is are was were it this that")
@@ -1068,17 +1074,38 @@ _NO_LONGER_THERE = re.compile(r"^\W*(?:the |these |those )?([\w -]+?) (?:no long
 _COUNTS_AGAINST = re.compile(r"\bcounts? (?:against|towards?) (?:your|the|this|a|any) ((?:[\w-]+ ){0,4}?)(?:limit|quota|allowance|budget)s?\b", re.I)
 
 
+def _what_is_spared(cell: Cell, before: str) -> str:
+    """What a line says does not count: "Cancelled builds", or, for "Calling this endpoint", the name that stands before that word further up in the line: "the GET /rate_limit endpoint"."""
+    named = re.search(r"\bthis ([\w-]+)", before, re.I)
+    if named and (m := re.search(rf"([\w/.-]+) {re.escape(named[1])}\b", cell.whole.partition(before)[0], re.I)):
+        return m[1]
+    if any(map(_CONDITION.match, before.split(": "))):
+        return ""  # what stands in a condition is asked for elsewhere
+    return " ".join(w for w in re.findall(r"[a-z]{3,}|\d+", nameless(before).lower()) if w.isdigit() or stems(w) - _HELPERS - GENERIC - _DOING)
+
+
+def _of_others(there: list[Cell], around: str) -> bool:
+    """Do all lines that deny it speak of a plan that nobody named, or make an exception?"""
+    kinds = frozenset().union(*(kinds for *_, kinds in who(around)))
+    return bool(there) and all(c.about and not c.about & kinds or re.search(r"\b(?:except\w*|other than|apart from|excluding|unless)\b", c.text, re.I) for c in there)
+
+
+_DOING = stems("call calls use uses make send get run once arrive")
+
+
 def _another_limit(clause: str, statements: list[list[Cell]], answer: str, question: str) -> bool:
     """ "It does not count against your storage limit" beside "it does not count against your primary rate limit": the page names the limit, and it is another one. "Your limit" is not enough beside a line that goes on
-    "but it can count against your secondary rate limit", unless the answer says that as well. Nor is it enough if the line begins "Once the headers arrive" and nobody has spoken of that."""
+    "but it can count against your secondary rate limit", unless the answer says that as well. Nor is it enough if the line speaks of cancelled builds, or begins "Once the headers arrive", and nobody has said that."""
     if not (mine := _COUNTS_AGAINST.search(clause)):
         return False
-    which, small = stems(mine[1]) - stems("rate usage"), stems("rate usage")
-    halves = [(bool(NEGATES.search(half)), stems(m[1]) - small) for row in statements for c in row for half in re.split(r",? (?:and|but|while|although) ", c.text) if (m := _COUNTS_AGAINST.search(half))]
+    which, small, around = stems(mine[1]) - stems("rate usage"), stems("rate usage"), f"{answer} {question}"
     ahead = [stems(m[0]) for row in statements for c in row if _COUNTS_AGAINST.search(c.text) and NEGATES.search(c.text) for part in c.text.split(": ") if (m := _CONDITION.match(part))]
-    if ahead and all(len(x & stems(f"{answer} {question}")) < 0.6 * len(x) for x in ahead):
+    if ahead and all(len(x & stems(around)) < 0.6 * len(x) for x in ahead):
         return True
-    theirs, counted = [x for no, x in halves if no], [x for no, x in halves if not no]
+    halves = [(bool(NEGATES.search(half)), stems(m[1]) - small, _what_is_spared(c, half[: m.start()])) for row in statements for c in row for half in re.split(r",? (?:and|but|while|although) ", c.text) if (m := _COUNTS_AGAINST.search(half))]
+    theirs, counted, names = [x for no, x, _ in halves if no], [x for no, x, _ in halves if not no], [it for no, _, it in halves if no and it]
+    if re.match(r"\W*(?:it|this|that|them|these|those|they)\b", clause, re.I) and (names and not any(it.lower() in around.lower() if "/" in it else re.search(r"(?: [\w-]+){0,2} ".join(rf"\b{re.escape(w[:5])}\w*" for w in it.split()), around, re.I) for it in names) or _of_others([c for row in statements for c in row if _COUNTS_AGAINST.search(c.text) and NEGATES.search(c.text)], around)):
+        return True  # they asked about builds, or about failed ones, or are on another plan
     if not theirs:
         return not any(NEGATES.search(c.text) and {"count", "limit"} <= _denied(c.whole) for row in statements for c in row)
     if not which:
@@ -1086,12 +1113,25 @@ def _another_limit(clause: str, statements: list[list[Cell]], answer: str, quest
     return all(x and which - x for x in theirs)
 
 
-def _another_sum(clause: str, statements: list[list[Cell]]) -> bool:
+_IN_A_CASE = re.compile(r"\b(?:if|when|once|after|while|until|before|unless)\b[^,.;:]*", re.I)
+
+
+def _another_sum(clause: str, statements: list[list[Cell]], answer: str, question: str) -> bool:
     """ "Your price is not worked out again" beside "the storage usage for that month is not recalculated". The page says of one sum in one case that it stays, so a line has to have every word of the clause."""
     if not re.search(r"\brecalculated\b", clause, re.I):
         return False
-    there = [c.text for row in statements for c in row if re.search(r"\brecalculated\b", c.text, re.I) and NEGATES.search(c.text)]
-    return not any({w[:5] for w in _denied(clause) - POSSIBLE} <= {w[:5] for w in _denied(text)} and (not re.search(r"\bnever\b", clause, re.I) or re.search(r"\bnever\b", text, re.I)) for text in there)
+    lines = [c for row in statements for c in row if re.search(r"\brecalculated\b", c.text, re.I) and NEGATES.search(c.text)]
+    there = [] if _of_others(lines, f"{answer} {question}") else [c.text for c in lines]
+    always = lambda text: bool(re.search(r"\b(?:never|no|none|nothing)\b", text, re.I))  # noqa: E731  "no invoice" is more than "the invoice for that month"
+    short = lambda text: {w[:5] for w in _denied(text) - POSSIBLE}  # noqa: E731
+    around = short(f"{answer} {question}")
+
+    def in_that_case(text: str) -> bool:
+        """ "After it has been sent", or "if you delete files": two words in three, without those for the time. Without a case, one of the words that the clause has not."""
+        case, rest = _IN_A_CASE.search(text), short(text) - short(clause)
+        return 3 * len(when & around) >= 2 * len(when) if case and (when := short(re.sub(r"\b(?:partway|halfway|through\w*|during|calendar|middle|start|end|days?|weeks?|months?|years?)\b", " ", case[0], flags=re.I))) else not rest or bool(rest & around)
+
+    return not any(short(clause) <= {w[:5] for w in _denied(text)} and (always(text) or not always(clause)) and in_that_case(text) for text in there)
 
 
 # "Removed for new customers", "replaced on Pro" and "replaced with bigger ones" leave something of it
@@ -1130,25 +1170,30 @@ def _free_for_now(clause: str, question: str, statements: list[list[Cell]]) -> b
     if not (m := _NOT_NOW.match(clause)) or not (asked := _DO_YOU_CHARGE.match(question)):
         return False
     things = stems(" ".join(filter(None, (asked[1], *m.groups()))))
-    for cell in (c for row in statements for c in row if not c.about):
+    plans = frozenset().union(*(kinds for *_, kinds in who(question)))
+    for cell in (c for row in statements for c in row if not c.about or plans and plans <= c.about):
         *above, said = cell.text.split(": ")
         free = re.fullmatch(r"(.*?) (?:is|are) currently free\W*", said, re.I)
         if free and not any(map(_A_CASE.match, (*above, said))) and not VALUE.search(free[1]) and things <= stems(cell.text) and stems(free[1]) - things <= _MEASURED:
-            return True
+            somewhere = [x for x in above if not stems(x) & (stems(said) | GENERIC | stems("free billing"))]  # "Region Europe: transfer is currently free"
+            costs = any(things <= stems(c.text) and any(x.unit in MONEY.values() and x.value != "0" for x in claims(c.text)) for row in statements for c in row)
+            return not somewhere and not costs
     return False
 
 
-_AT_REST = re.compile(r"\b(?:stopped|paused|suspended|idle|inactive|shut down|turned off|not (?:active|running))\b", re.I)
+_AT_REST = r"(?:stopped|paused|suspended|idle|inactive|offline|asleep|shut down|turned off|not (?:active|running))\b"
+_RUNS = re.compile(r"(?<!not )\b(?:active|busy|running|runs|awake|working|online|again|restarted|resumed?|started)\b", re.I)
 
 
 def _only_then(clause: str, answer: str, question: str, statements: list[list[Cell]]) -> bool:
     """ "Compute time, no: that only runs while the machine is active", asked about a machine that is stopped. A line has to give the same thing with the same "while"."""
-    if not (m := re.match(r"\W*([\w -]+), no[:,;.]?\W*$", clause, re.I)) or not (rest := _AT_REST.search(question)):
+    if not (m := re.match(r"\W*([\w -]+), no[:,;.]?\W*$", clause, re.I)):
         return False
-    if NEGATES.search(re.split(r"[.,;:?!] ", question[: rest.start()])[-1]) or re.search(r"(?<!not )\b(?:active|busy|running|awake|working)\b", question, re.I):
-        return False  # "it is never idle", "one is stopped and the other one is running"
     then = re.search(rf"{re.escape(clause.strip())} (?:that|it|this) (?:is )?only [^.,;:]*?\b(while [^.,;:]+)", answer, re.I)
-    return bool(then) and any(stems(m[1]) <= stems(c.text) and (held := re.search(r"\b(while [^.,;:]+)", c.text, re.I)) and stems(held[1]) == stems(then[1]) and not NEGATES.search(c.text) for row in statements for c in row)
+    thing = then and re.match(r"while (?:the|an?|your) ([\w-]+)", then[1], re.I)
+    if not thing or not re.search(rf"\b{thing[1]}(?: (?:is|has been|['’]s)|['’]s)(?: (?:now|currently|just|already))? {_AT_REST}|\b(?:i|we)(?: have|['’]ve)?(?: just)? {_AT_REST} (?:my|our|the) {thing[1]}\b", question, re.I) or _RUNS.search(question):
+        return False  # "I paused another one", "it was paused and I started it again", "it is never idle"
+    return any(stems(m[1]) <= stems(c.text) and (held := re.search(r"\b(while [^.,;:]+)", c.text, re.I)) and stems(held[1]) == stems(then[1]) and not NEGATES.search(c.text) for row in statements for c in row)
 
 
 def denies_alone(answer: str, statements: list[list[Cell]], question: str = "") -> list[str]:
@@ -1177,7 +1222,7 @@ def denies_alone(answer: str, statements: list[list[Cell]], question: str = "") 
         if not what:
             continue
         enough = 1 if len(what) < 4 else 2
-        if not _another_limit(clause, statements, answer, question) and not _another_sum(clause, statements) and any(len(what & there) >= enough or len(what & there) and len(about & there) > 1 for _, there in held):
+        if not _another_limit(clause, statements, answer, question) and not _another_sum(clause, statements, answer, question) and any(len(what & there) >= enough or len(what & there) and len(about & there) > 1 for _, there in held):
             continue
         there = lambda c, word: not what - {word} or len(about & (_denied(c.whole) | {word})) > 1  # noqa: E731, B023
         kinds, every = plans(clause) or earlier | asked, [c for row in statements for c in row]
@@ -1354,11 +1399,14 @@ def ends_alone(answer: str, statements: list[list[Cell]], question: str, written
                 fine = not any(above) or any(below)
             elif _IT_STAYS.search(written):
                 fine = any(re.search(rf"\b(?!(?:limit|cap) (?:is|of)\b){_UPPER_END}{size}", c.text, re.I) for c in there)  # "a daily limit of 100,000" does not say that it will never rise
+            elif re.search(r"\bnever\b", written, re.I):
+                fine = any(above)  # "never" is more than a limit in a table
             else:
                 part = rf"(?<![\w.]){re.escape(m[2])}(?: [\w-]+){{0,3}} (?:of (?:your|the|its|their|this)|left|remaining|used|more)\b"  # "you have used 8 GB of your storage limit"
                 higher = rf"\b{_UPPER_END} (?:[a-z]+ )?(?!{re.escape(m[2])}(?![\w.]*\d))[$\d]"  # "10,000 (up to 10M)"
-                table = lambda c: c.whole if c.column else c.text  # noqa: E731  the name of a table holds for its rows, and "the limit is 10 GB" says nothing of the 8 GB in the sentence before
-                fine = any(up or not low and re.search(r"\b(?:limits?|limited|maximum|max|caps?|ceiling)\b", table(c), re.I) and not re.search(rf"{part}|{higher}", c.text, re.I) and not _EXTRA.search(c.whole) for c, up, low in zip(there, above, below, strict=True))
+                softer = rf"\b(?:bursts?|peaks?|on request)\b|\bdefault\b[^.;,\d]{{0,20}}{re.escape(m[2])}(?![\w.]*\d)|{re.escape(m[2])}[^.;,\d]{{0,20}} by default\b|\bcan be (?:raised|increased|extended)\b"
+                table = lambda c: c.whole if c.column or re.search(r"\b(?:it|this) is\b", c.text, re.I) else c.text  # noqa: E731  the name of a table holds for its rows, and "it" is the thing of the sentence before, and "the limit is 10 GB" says nothing of the 8 GB in the sentence before
+                fine = any(up or not low and re.search(r"\b(?:limits?|limited|maximum|max|caps?|ceiling)\b", table(c), re.I) and not re.search(rf"{part}|{higher}|{softer}", c.text, re.I) and not _EXTRA.search(c.whole) for c, up, low in zip(there, above, below, strict=True))
             if there and not fine:
                 figure = " ".join(clause[m.start(2) :].split()[:2]).rstrip(".,;:")  # with its unit
                 out.append(f'no statement says that {figure} is where it {"ends" if m[1] else "starts"}: the page says "{there[0].text.strip()}"')
@@ -1954,6 +2002,8 @@ def _for_another_kind(claim: Claim, said: list[str], cell: Cell) -> tuple[str, s
 def _one_kind_is_free(cell: Cell, clause: str, everything: str) -> bool:
     """Is only one kind of the thing free, and does nobody name that kind? "Container image storage is free" does not bear out "storage is free" for somebody who asked about packages."""
     for m in re.finditer(r"(?:^|: |[.;] )([^.;:]+?) (?:is|are|stays?|remains?) (?:\w+ )?free\b", cell.text, re.I):
+        if any(x[1] not in numbers(everything) for x in re.finditer(rf"\b(?:up to|below|under|first) ({A_SIZE})", m[1], re.I)):
+            return True  # "exports up to 5 GB are free"
         for part in re.split(r",? (?:and|or|for|of|in|on) |, ", nameless(m[1])):
             for thing, kinds in _kind_of_what(part.split()).items():
                 if thing in stems(clause) and not any(x.startswith(kind) or kind.startswith(x) for kind in kinds for x in stems(everything)):
