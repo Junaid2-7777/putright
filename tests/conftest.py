@@ -1,6 +1,7 @@
 """No test may reach a model provider, whatever key this computer holds. Set before putright is imported, because a .env file never overrides what is set."""
 import os
 import socket
+import subprocess
 import tempfile
 import threading
 from pathlib import Path
@@ -25,6 +26,15 @@ def nobody_at_home() -> str:
 
 
 os.environ["PUTRIGHT_BASE_URL"] = nobody_at_home()
+_begin = subprocess.Popen.__init__
+
+
+def _with_the_empty_ones(self, *args, env=None, **more):
+    """Windows drops a setting that is empty on the way to another program. That program would then take the real key out of .env and ask Future AGI."""
+    _begin(self, *args, env=dict(os.environ) if env is None else env, **more)
+
+
+subprocess.Popen.__init__ = _with_the_empty_ones
 HERE = Path(tempfile.mkdtemp(prefix="putright-tests-"))
 os.environ["PUTRIGHT_PACE"] = str(HERE / "pace.db")  # else the tests stand in line behind a run that is going on
 os.environ["PUTRIGHT_PER_MINUTE"], os.environ["PUTRIGHT_TOKENS_PER_MINUTE"] = "100000", "1000000000"  # and nobody waits a minute for a provider that is not there
