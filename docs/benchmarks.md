@@ -73,7 +73,7 @@ Run on 26 December 2026 with the rules `4282df0a`, before anybody had seen a res
 
 [`blind-attacks-2026-12-26.json`](../evidence/blind-attacks-2026-12-26.json) · `uv run python scripts/measure_attacks.py blind-pages --repeat 3`
 
-**The set the gate is worst at.** 78 false and 33 true answers, written by an AI agent that had read the rules and wanted to get past them, mostly with sentences without a figure. *Seen*, and still weak: today the gate alone stops 39 of 78 and lets 25 of 33 true ones through. So for this kind of falsehood the two models have to do the work. How they do: ⟦reviewer set⟧
+**The set the gate is worst at.** 78 false and 33 true answers, written by an AI agent that had read the rules and wanted to get past them, mostly with sentences without a figure. *Seen*, and still weak: today the gate alone stops 40 of 78 and lets 25 of 33 true ones through. So for this kind of falsehood the two models have to do the work. How they do: ⟦reviewer set⟧
 
 **The gate alone, from version to version.** False answers stopped and true ones let through. A number in italics comes from a version that was made without sight of that set:
 
@@ -82,6 +82,7 @@ Run on 26 December 2026 with the rules `4282df0a`, before anybody had seen a res
 | 23 December, the first one in this history | *23 of 36, 16 of 24* | *31 of 78, 21 of 33* |
 | 24 December, before the review | 27 of 36, 23 of 24 | *31 of 78, 23 of 33* |
 | 25 December | 30 of 36, 23 of 24 | 39 of 78, 25 of 33 |
+| 26 December | 30 of 36, 23 of 24 | 40 of 78, 25 of 33 |
 
 The first table of this section comes from a version of the same day that is not in this history: 24 of 36 and 17 of 24. [`versions.json`](../evidence/versions.json) · `uv run python scripts/versions.py` (no key)
 
@@ -357,7 +358,7 @@ Railway's bot writes a few sentences about a price. Dify's bot writes long techn
 
 **What became of the 16.** Of the 16 that named $1 all got the $5. 11 would lead to a letter: the reader would send 2 unchanged, 7 with small edits and 2 not at all. The other 5 would be corrected quietly, and the reader would keep 2 as they are and 3 with edits.
 
-**The letters were not good enough.** The same two read all 23 letters. They would send 3 unchanged, 11 with small edits and 9 not at all. 6 say something that the pages do not bear out, and 11 can mislead. Most of the untrue sentences stand in the line on what has changed: it spoke of an older page, and no check compared it with that page. ⟦letters mended⟧
+**The letters were not good enough.** The same two read all 23 letters. They would send 3 unchanged, 11 with small edits and 9 not at all. 6 say something that the pages do not bear out, and 11 can mislead. Most of the untrue sentences stand in the line on what has changed: it spoke of an older page, and no check compared it with that page. The rules for letters are stricter now. A letter says what has changed only if plain code finds the old words on the page of that day, and no longer on today's. It quotes only the passage that is out of date. If all of it still holds, nobody is written to. No new reader has judged letters made by these rules yet.
 
 For 3 of the 6 Dify letters (dify-29, 35 and 49) their reader found, against our label, that it was right to write, and we left the first count as it is.
 

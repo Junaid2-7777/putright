@@ -64,4 +64,6 @@ The same evening brought the page `/try`, where anybody can write a false answer
 
 **26 December, 00:37.** The rules were frozen and published (commit `0cf2226`) before the blind sets and the answers of the real bots were run.
 
-⟦more⟧
+**26 December, morning.** The blind sets and the answers of the two real bots were run once each, and the results published as they came. False answers did not get through. Plain code was too strict with true ones, and the letters of the real bots were not good enough: a reader would have sent 3 of 23 unchanged.
+
+**26 December, afternoon.** We gave the project to five AI agents as strict judges, each without the others' notes. They named 14 things to mend, and we mended them. Most of the work went into four: letters that say only what the stored pages show, true answers that the first check refused, two sections of one page that give two figures, and going on alone after a provider was down. Then a second agent attacked each change. It found that the first version of the new rules let through 221 of its 682 false sentences that the old rules had stopped. All of them are stopped now, and many of them stand in the tests.

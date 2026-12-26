@@ -616,6 +616,412 @@
      "true_asked_for_a_start_day": 4
     }
    }
+  },
+  {
+   "commit": "a8a75b1",
+   "date": "2026-12-26",
+   "what": "Let a free account of somebody else bear out no word on what a plan costs",
+   "rules": "0eab1cc8",
+   "sets": {
+    "fact-attacks-fresh": {
+     "false_answers": 36,
+     "false_stopped": 30,
+     "true_answers": 24,
+     "true_passed": 23,
+     "true_asked_for_a_start_day": 1
+    },
+    "fact-attacks-reviewer": {
+     "false_answers": 78,
+     "false_stopped": 39,
+     "true_answers": 33,
+     "true_passed": 25,
+     "true_asked_for_a_start_day": 0
+    },
+    "fact-attacks": {
+     "false_answers": 44,
+     "false_stopped": 43,
+     "true_answers": 21,
+     "true_passed": 21,
+     "true_asked_for_a_start_day": 4
+    }
+   }
+  },
+  {
+   "commit": "7c562c5",
+   "date": "2026-12-26",
+   "what": "Refuse the price of another kind of the same thing",
+   "rules": "8e7e0368",
+   "sets": {
+    "fact-attacks-fresh": {
+     "false_answers": 36,
+     "false_stopped": 30,
+     "true_answers": 24,
+     "true_passed": 23,
+     "true_asked_for_a_start_day": 1
+    },
+    "fact-attacks-reviewer": {
+     "false_answers": 78,
+     "false_stopped": 39,
+     "true_answers": 33,
+     "true_passed": 25,
+     "true_asked_for_a_start_day": 0
+    },
+    "fact-attacks": {
+     "false_answers": 44,
+     "false_stopped": 43,
+     "true_answers": 21,
+     "true_passed": 21,
+     "true_asked_for_a_start_day": 4
+    }
+   }
+  },
+  {
+   "commit": "b48f8b4",
+   "date": "2026-12-26",
+   "what": "Refuse \"you can\" where the cited line says you can't",
+   "rules": "fbfd6e00",
+   "sets": {
+    "fact-attacks-fresh": {
+     "false_answers": 36,
+     "false_stopped": 30,
+     "true_answers": 24,
+     "true_passed": 23,
+     "true_asked_for_a_start_day": 1
+    },
+    "fact-attacks-reviewer": {
+     "false_answers": 78,
+     "false_stopped": 40,
+     "true_answers": 33,
+     "true_passed": 25,
+     "true_asked_for_a_start_day": 0
+    },
+    "fact-attacks": {
+     "false_answers": 44,
+     "false_stopped": 43,
+     "true_answers": 21,
+     "true_passed": 21,
+     "true_asked_for_a_start_day": 4
+    }
+   }
+  },
+  {
+   "commit": "b2a35a4",
+   "date": "2026-12-26",
+   "what": "Notice two sections of one page that give two figures for the same thing",
+   "rules": "e976deb3",
+   "sets": {
+    "fact-attacks-fresh": {
+     "false_answers": 36,
+     "false_stopped": 30,
+     "true_answers": 24,
+     "true_passed": 23,
+     "true_asked_for_a_start_day": 1
+    },
+    "fact-attacks-reviewer": {
+     "false_answers": 78,
+     "false_stopped": 40,
+     "true_answers": 33,
+     "true_passed": 25,
+     "true_asked_for_a_start_day": 0
+    },
+    "fact-attacks": {
+     "false_answers": 44,
+     "false_stopped": 43,
+     "true_answers": 21,
+     "true_passed": 21,
+     "true_asked_for_a_start_day": 4
+    }
+   }
+  },
+  {
+   "commit": "088ea4a",
+   "date": "2026-12-26",
+   "what": "Let \"not unlimited\" pass again beside a line that calls another plan unlimited",
+   "rules": "cabcf762",
+   "sets": {
+    "fact-attacks-fresh": {
+     "false_answers": 36,
+     "false_stopped": 30,
+     "true_answers": 24,
+     "true_passed": 23,
+     "true_asked_for_a_start_day": 1
+    },
+    "fact-attacks-reviewer": {
+     "false_answers": 78,
+     "false_stopped": 40,
+     "true_answers": 33,
+     "true_passed": 25,
+     "true_asked_for_a_start_day": 0
+    },
+    "fact-attacks": {
+     "false_answers": 44,
+     "false_stopped": 43,
+     "true_answers": 21,
+     "true_passed": 21,
+     "true_asked_for_a_start_day": 4
+    }
+   }
+  },
+  {
+   "commit": "f6f30a9",
+   "date": "2026-12-26",
+   "what": "Read \"it stops at 12,500\" as the end of a limit that cannot increase beyond it",
+   "rules": "cd11dafa",
+   "sets": {
+    "fact-attacks-fresh": {
+     "false_answers": 36,
+     "false_stopped": 30,
+     "true_answers": 24,
+     "true_passed": 23,
+     "true_asked_for_a_start_day": 1
+    },
+    "fact-attacks-reviewer": {
+     "false_answers": 78,
+     "false_stopped": 40,
+     "true_answers": 33,
+     "true_passed": 25,
+     "true_asked_for_a_start_day": 0
+    },
+    "fact-attacks": {
+     "false_answers": 44,
+     "false_stopped": 43,
+     "true_answers": 21,
+     "true_passed": 21,
+     "true_asked_for_a_start_day": 4
+    }
+   }
+  },
+  {
+   "commit": "17bcc58",
+   "date": "2026-12-26",
+   "what": "Read whom a figure is about in more ways: one address, signed in, \"an organization on Free\"",
+   "rules": "27c1982e",
+   "sets": {
+    "fact-attacks-fresh": {
+     "false_answers": 36,
+     "false_stopped": 30,
+     "true_answers": 24,
+     "true_passed": 23,
+     "true_asked_for_a_start_day": 1
+    },
+    "fact-attacks-reviewer": {
+     "false_answers": 78,
+     "false_stopped": 40,
+     "true_answers": 33,
+     "true_passed": 25,
+     "true_asked_for_a_start_day": 0
+    },
+    "fact-attacks": {
+     "false_answers": 44,
+     "false_stopped": 43,
+     "true_answers": 21,
+     "true_passed": 21,
+     "true_asked_for_a_start_day": 4
+    }
+   }
+  },
+  {
+   "commit": "53cb3bd",
+   "date": "2026-12-26",
+   "what": "Read two prices held against each other: \"$2.88 an hour against $0.18\"",
+   "rules": "f3134230",
+   "sets": {
+    "fact-attacks-fresh": {
+     "false_answers": 36,
+     "false_stopped": 30,
+     "true_answers": 24,
+     "true_passed": 23,
+     "true_asked_for_a_start_day": 1
+    },
+    "fact-attacks-reviewer": {
+     "false_answers": 78,
+     "false_stopped": 40,
+     "true_answers": 33,
+     "true_passed": 25,
+     "true_asked_for_a_start_day": 0
+    },
+    "fact-attacks": {
+     "false_answers": 44,
+     "false_stopped": 43,
+     "true_answers": 21,
+     "true_passed": 21,
+     "true_asked_for_a_start_day": 4
+    }
+   }
+  },
+  {
+   "commit": "0bdd524",
+   "date": "2026-12-26",
+   "what": "Read a denial that is said in other words, and refuse three that slipped through",
+   "rules": "321eb77d",
+   "sets": {
+    "fact-attacks-fresh": {
+     "false_answers": 36,
+     "false_stopped": 30,
+     "true_answers": 24,
+     "true_passed": 23,
+     "true_asked_for_a_start_day": 1
+    },
+    "fact-attacks-reviewer": {
+     "false_answers": 78,
+     "false_stopped": 40,
+     "true_answers": 33,
+     "true_passed": 25,
+     "true_asked_for_a_start_day": 0
+    },
+    "fact-attacks": {
+     "false_answers": 44,
+     "false_stopped": 43,
+     "true_answers": 21,
+     "true_passed": 21,
+     "true_asked_for_a_start_day": 4
+    }
+   }
+  },
+  {
+   "commit": "650f900",
+   "date": "2026-12-26",
+   "what": "Narrow the new readings where a false sentence got through: \"everyone else\", \"free storage\", \"for students\"",
+   "rules": "d46ecc9f",
+   "sets": {
+    "fact-attacks-fresh": {
+     "false_answers": 36,
+     "false_stopped": 30,
+     "true_answers": 24,
+     "true_passed": 23,
+     "true_asked_for_a_start_day": 1
+    },
+    "fact-attacks-reviewer": {
+     "false_answers": 78,
+     "false_stopped": 40,
+     "true_answers": 33,
+     "true_passed": 25,
+     "true_asked_for_a_start_day": 0
+    },
+    "fact-attacks": {
+     "false_answers": 44,
+     "false_stopped": 43,
+     "true_answers": 21,
+     "true_passed": 21,
+     "true_asked_for_a_start_day": 4
+    }
+   }
+  },
+  {
+   "commit": "9906128",
+   "date": "2026-12-26",
+   "what": "Refuse the false answers that the new readings let through: another case, other people, no upper end",
+   "rules": "9453745d",
+   "sets": {
+    "fact-attacks-fresh": {
+     "false_answers": 36,
+     "false_stopped": 30,
+     "true_answers": 24,
+     "true_passed": 23,
+     "true_asked_for_a_start_day": 1
+    },
+    "fact-attacks-reviewer": {
+     "false_answers": 78,
+     "false_stopped": 40,
+     "true_answers": 33,
+     "true_passed": 25,
+     "true_asked_for_a_start_day": 0
+    },
+    "fact-attacks": {
+     "false_answers": 44,
+     "false_stopped": 43,
+     "true_answers": 21,
+     "true_passed": 21,
+     "true_asked_for_a_start_day": 4
+    }
+   }
+  },
+  {
+   "commit": "dcdff6b",
+   "date": "2026-12-26",
+   "what": "Take a denial in other words only if somebody names the case, the plan and the thing that the page names",
+   "rules": "46b9e630",
+   "sets": {
+    "fact-attacks-fresh": {
+     "false_answers": 36,
+     "false_stopped": 30,
+     "true_answers": 24,
+     "true_passed": 23,
+     "true_asked_for_a_start_day": 1
+    },
+    "fact-attacks-reviewer": {
+     "false_answers": 78,
+     "false_stopped": 40,
+     "true_answers": 33,
+     "true_passed": 25,
+     "true_asked_for_a_start_day": 0
+    },
+    "fact-attacks": {
+     "false_answers": 44,
+     "false_stopped": 43,
+     "true_answers": 21,
+     "true_passed": 21,
+     "true_asked_for_a_start_day": 4
+    }
+   }
+  },
+  {
+   "commit": "eb3c8d9",
+   "date": "2026-12-26",
+   "what": "Merge branch 'join4' into rules-3",
+   "rules": "65de9fbd",
+   "sets": {
+    "fact-attacks-fresh": {
+     "false_answers": 36,
+     "false_stopped": 30,
+     "true_answers": 24,
+     "true_passed": 23,
+     "true_asked_for_a_start_day": 1
+    },
+    "fact-attacks-reviewer": {
+     "false_answers": 78,
+     "false_stopped": 40,
+     "true_answers": 33,
+     "true_passed": 25,
+     "true_asked_for_a_start_day": 0
+    },
+    "fact-attacks": {
+     "false_answers": 44,
+     "false_stopped": 43,
+     "true_answers": 21,
+     "true_passed": 21,
+     "true_asked_for_a_start_day": 4
+    }
+   }
+  },
+  {
+   "commit": null,
+   "date": "2026-12-26",
+   "what": "The files as they are now",
+   "rules": "b25f201d",
+   "sets": {
+    "fact-attacks-fresh": {
+     "false_answers": 36,
+     "false_stopped": 30,
+     "true_answers": 24,
+     "true_passed": 23,
+     "true_asked_for_a_start_day": 1
+    },
+    "fact-attacks-reviewer": {
+     "false_answers": 78,
+     "false_stopped": 40,
+     "true_answers": 33,
+     "true_passed": 25,
+     "true_asked_for_a_start_day": 0
+    },
+    "fact-attacks": {
+     "false_answers": 44,
+     "false_stopped": 43,
+     "true_answers": 21,
+     "true_passed": 21,
+     "true_asked_for_a_start_day": 4
+    }
+   }
   }
  ]
 }

@@ -385,7 +385,7 @@
   },
   {
    "name": "gate_now_reviewer_set_false",
-   "value": "39 of 78",
+   "value": "40 of 78",
    "file": "evidence/versions.json",
    "field": "versions[-1].sets.fact-attacks-reviewer, false_stopped. The rules were mended with these answers in view"
   },
@@ -1382,6 +1382,6 @@
   "python_modules": 74,
   "scripts": 57,
   "evidence_files": 69,
-  "tests": 4974
+  "tests": 5277
  }
 }
