@@ -8,6 +8,7 @@ The newest version stands first. Results are in [docs/benchmarks.md](docs/benchm
 
 - The checks in plain code know many more ways to be wrong: a figure with the wrong plan, unit, period, condition or day, a "no" that the page does not say, a promise nobody made, an answer in another language. [docs/gate.md](docs/gate.md) lists the rules, most of them with an example.
 - The agent first writes down what the question asks for. A point that the pages leave open is named in the answer.
+- When a draft is refused or a reader objects, the agent may look things up again, up to four times.
 - Plain code now sees if two pages give two figures for the same thing. The agent looks once more, and if the answer still needs one of them, a person gets both lines.
 - Future AGI's `groundedness` can read every answer from a page before it leaves (optional). It can stop one and never approves one.
 - Text in a question, an old answer or a page that wants to steer the agent is refused.
@@ -41,6 +42,8 @@ The newest version stands first. Results are in [docs/benchmarks.md](docs/benchm
 - `PUTRIGHT_WEBHOOK` names an address that hears when somebody should look at the desk, and `/health` answers a monitor.
 - The container serves a service of your own from its volume.
 - `uv run putright serve` starts with Docker's pages if no library is named, and `--short` shows the whole loop with three old answers.
+- At the start it asks both models one tiny question, and says why one of them does not answer: a wrong key, no credit, an unknown model or no connection. The desk names the same reason.
+- Models of OpenAI are asked in the form they need. These requests are tested, but nobody has made a live run with them yet.
 - Every trace says which version, which rules and which commit made it.
 
 **Measuring**
