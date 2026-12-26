@@ -16,7 +16,7 @@ from datetime import date
 from itertools import combinations
 from pathlib import Path
 
-from pydantic import BaseModel, Field
+from pydantic import Field
 
 from . import imports
 from .fact_gate import (
@@ -35,7 +35,7 @@ from .fact_gate import (
 from .facts import Marks, _flat, closest, in_the_open, mark, not_english, shown
 from .imports import Answers
 from .pages import Pages
-from .review import _ask
+from .review import Reply, _ask
 
 FINE, WRONG, UNSURE = "fine", "already broken", "unknown"
 LONGEST, HINT_SECONDS = 4000, 10  # letters of an answer the model reads; the most time one hint may take
@@ -60,7 +60,7 @@ class NoReply(Exception):
     """The model said nothing usable. This says nothing about the answer, so it stays unread."""
 
 
-class Found(BaseModel):
+class Found(Reply):
     because: list[int] = Field(default_factory=list, max_length=5)
     against: list[int] = Field(default_factory=list, max_length=3)
     problem: str = ""
@@ -72,13 +72,13 @@ class Found(BaseModel):
         return "" if self.everything_is_said else self.problem.strip() or ("" if self.everything_is_said is None else "Not all of the answer stands on the page.")
 
 
-class Part(BaseModel):
+class Part(Reply):
     said: str
     because: list[int] = Field(default_factory=list, max_length=5)
     against: list[int] = Field(default_factory=list, max_length=3)
 
 
-class Parts(BaseModel):
+class Parts(Reply):
     facts: list[Part] = Field(default_factory=list, max_length=6)
     rest: str = ""
 

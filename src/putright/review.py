@@ -7,11 +7,13 @@ This is an opinion and is always labelled as one. It can only make the outcome m
 from __future__ import annotations
 
 import difflib
+import json
 import re
 from collections.abc import Callable, Mapping
-from typing import Literal
+from types import UnionType
+from typing import Literal, Union, get_args, get_origin
 
-from pydantic import BaseModel, Field, create_model
+from pydantic import BaseModel, Field, create_model, model_validator
 from pydantic_ai import Agent, ToolOutput
 from pydantic_ai.exceptions import ModelAPIError, UnexpectedModelBehavior
 
@@ -47,7 +49,31 @@ Last, verdict: "send" if they would get what they need, "improve" if it helps bu
 closer to what they want."""
 
 
-class Found(BaseModel):
+def _opened(given: object) -> object:
+    """The list or the object that a text holds, or the same thing back."""
+    if not isinstance(given, str) or given.strip()[:1] not in ("{", "["):
+        return given
+    try:
+        return json.loads(given)
+    except ValueError:
+        return given
+
+
+class Reply(BaseModel):
+    """What a model fills in. Some providers hand a nested part over as a text that holds JSON, {"made_up": "{\\"yes\\": false}"} in place of {"made_up": {"yes": false}}. Both say the same, so both
+    are read. On 26 December 2026 our second model began to do that with every verdict on code, and asking again did not change it. Without this, each verdict was lost as "no opinion"."""
+
+    @model_validator(mode="before")
+    @classmethod
+    def unpacked(cls, given: object) -> object:
+        """A field that may hold a text is left as it is, also if the text begins with a bracket, as code can."""
+        if not isinstance(given := _opened(given), dict):
+            return given
+        text = lambda kind: kind is str or (get_origin(kind) in (Union, UnionType) and str in get_args(kind))  # noqa: E731
+        return {name: _opened(value) if (field := cls.model_fields.get(name)) and not text(field.annotation) else value for name, value in given.items()}
+
+
+class Found(Reply):
     """The answer to one closed question. The evidence comes before the yes, so that the model looks before it judges."""
     quote: str = Field(default="", description="The line that shows the fault, copied exactly. Empty if there is no fault")
     why: str = Field(default="", description="One short sentence. Empty if there is no fault")
@@ -68,13 +94,13 @@ ASKED = {
 BLOCKS = {"made_up", "no_effect", "fails_in_use", "misses_it"}  # with one of these, the person is no closer to what they want
 
 
-class Need(BaseModel):
+class Need(Reply):
     wants: str
     must: list[str] = Field(min_length=1, max_length=5)
     needs_code: bool = True
 
 
-class Point(BaseModel):
+class Point(Reply):
     point: str
     quote: str = Field(default="", description="The words or the line of the new answer that meet this, copied exactly. Empty if nothing does")
     seen: str = Field(description="What in the new answer meets this, or what is missing. One short sentence")
@@ -83,7 +109,7 @@ class Point(BaseModel):
 
 Verdict = Literal["send", "improve", "do not send"]
 # What the model fills in. Every question is a field it cannot leave out.
-Marks = create_model("Marks", points=(list[Point], ...), **{name: (Found, Field(description=text)) for name, text in ASKED.items()}, verdict=(Verdict, ...))
+Marks = create_model("Marks", __base__=Reply, points=(list[Point], ...), **{name: (Found, Field(description=text)) for name, text in ASKED.items()}, verdict=(Verdict, ...))
 
 
 class Review(BaseModel):

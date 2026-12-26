@@ -377,6 +377,8 @@ def test_code_that_never_ends_is_read_like_any_other_and_a_slow_reading_is_cut_o
 
 def test_the_container_may_run_on_another_computer(monkeypatch, tmp_path, capsys):
     """One half needs Docker and the other a key. The file between them has to belong to the same set and the same rules, and nothing of a case is printed."""
+    for name in ("GITHUB_RUN_ID", "GITHUB_ACTIONS", "GITHUB_REPOSITORY", "GITHUB_SERVER_URL"):  # this test runs on GitHub's computers too
+        monkeypatch.delenv(name, raising=False)
     todo = tuple(one(GOOD) | {"id": i, "fit": i == "b", "idea": "", "kind": "", "question": ""} for i in "ab")
     monkeypatch.setattr(attack_code, "cases", lambda _: todo)
     monkeypatch.setattr(attack_code, "docker", lambda: None)
