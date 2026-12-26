@@ -34,7 +34,7 @@ SIDES = {
 USED_TO = r"\bused\s+to\b"
 IS_USED_TO = r"\b((?:is|are|be|been|being|was|were|gets?|got)(?: (?:only|also|now|not|never|still|always|often|then|being|\w+ly))?)\s+used\s+to\b"  # "a token is used to sign in" says nothing of an earlier time
 TENSES = {"now": r"\b(?:is|are|has|have)\b", "then": rf"\b(?:was|were|had)\b|{USED_TO}", "later": r"\b(?:will|shall|going to)\b"}
-ALL_THREE = re.compile(r", a second AI model read it( for missing conditions)?, and a person approved this message\.")  # how a correction ends, today and in older letters
+ALL_THREE = re.compile(r", a second AI model read it( for missing conditions)?, and a person approved this message\.")  # how a correction ended in older letters
 BY_HAND = "A person changed the wording of this message."
 
 

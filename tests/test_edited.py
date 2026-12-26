@@ -11,7 +11,7 @@ from putright import engine
 from putright.edited import BY_HAND, answer, moved, signed, turned
 from putright.fact_gate import Names
 from putright.facts import Said, Stated
-from putright.letters import APPROVED, answer_in, corrected, withdrawn
+from putright.letters import APPROVED, SENT, answer_in, corrected, withdrawn
 from putright.libraries import LIBRARIES
 from putright.site import Path, export
 from putright.store import CHANGES
@@ -193,7 +193,7 @@ def test_the_site_without_a_server_says_the_same_about_every_edit(tmp_path_facto
         proof, lines = json.loads(row["proof"]), json.loads(row["proof"])["lines"]
         said = Said(Stated(answer=answer_in(row["message"]), because=[1], changed=proof.get("changed") or ""), lines, None, [], 1, 1)
         now = withdrawn(answer_in(row["body"]), proof["was"], "10 February 2025", "23 December 2026") if row["status"] == "taken back" else corrected(said, proof["was"], "10 February 2025", "23 December 2026", old=answer_in(row["body"]))
-        store.write("update repairs set message=? where id=?", now, row["id"])
+        store.write("update repairs set message=? where id=?", now if row["id"] % 4 else now.replace(SENT, APPROVED), row["id"])  # some with the longer closing of older letters
     store.db.execute("pragma wal_checkpoint(truncate)")
     export(here / "site", here / "demo.db", DEMO.with_name("demo-traces.jsonl"), "https://putright.example")
     asides = ["\n\nBest wishes", "\n\nIt is 77 a day.", " Two hundred more.", " A dozen.", " 1M.", " 1,000,000", " Half of it.", " A token is being used to sign in, and is often used to pull.", " We used to say more.", " Nothing else has changed, have a good day."]

@@ -13,7 +13,7 @@ from test_handover import asked, desk, folder, given, load, mine, page, quiet, r
 from test_races import Ready, a_repair, broken_on, client, stored, visitor
 
 from putright import engine, facts, routes_desk, tie, web
-from putright.letters import APPROVED
+from putright.letters import SENT
 from putright.libraries import Library
 
 HERE, PAGES = Path(__file__).parent, Path(web.__file__).parent / "pages"
@@ -192,7 +192,7 @@ def test_the_letter_of_today_links_the_page_and_the_contact_and_nothing_else(dem
     """Both stand in the last three sentences, which are the program's own. An address in the old answer or in the new one gets no link, and the desk warns about it."""
     r, me = waits(demo), demo.get("/api/me?as=visitor-17").json()
     head = 'On 10 February 2025 I told you: "Read www.evil.example." That is out of date, and I am sorry.'
-    end = f"You can look for yourself: https://docs.docker.com/docker-hub/usage/pulls/\n\n{APPROVED}\n\nA person can help at https://www.docker.com/support/."
+    end = f"You can look for yourself: https://docs.docker.com/docker-hub/usage/pulls/\n\n{SENT}\n\nA person can help at https://www.docker.com/support/."
     letter = lambda answer: f"{head}\n\n{answer}\n\nThe page, as it stood on 23 December 2026, says:\n\n> Pull rate limit per 6 hours: 200.\n\n{end}"  # noqa: E731
     links = lambda text: read("ask.html", {"/api/me?as=visitor-17": me}, f"[...linked(prose({json.dumps(text)}, '', 'fresh')).querySelectorAll('a')].map(a => a.href)", "?as=visitor-17")["value"]  # noqa: E731
     for answer, warned in (("It is 200 pulls per 6 hours.", "www.evil.example"), ("You can look for yourself: https://evil.example/x", "www.evil.example")):
@@ -201,6 +201,15 @@ def test_the_letter_of_today_links_the_page_and_the_contact_and_nothing_else(dem
         assert links(letter(answer)) == ["https://docs.docker.com/docker-hub/usage/pulls/", "https://www.docker.com/support/"]
     demo.app.state.store.write("update repairs set message=? where id=?", letter("It is 200 pulls per 6 hours.").replace("Read www.evil.example.", "It is 40."), r["id"])
     assert "Open it before you approve" not in on_the_desk(demo, r["answer"])["panel"]
+
+
+def test_the_desk_names_who_saw_that_nothing_matters_to_this_person(demo):
+    """Plain code had compared the two answers, and the desk said that a second model did."""
+    r, model, code = waits(demo), "says that the change does not matter to this person.", "saw that the pages still say what this person was told"
+    for by, says, never in (("", model, code), ("code", code, model)):
+        demo.app.state.store.write("update repairs set proof=json_set(proof, '$.same_for_them', 'It still holds.', '$.same_by', ?) where id=?", by, r["id"])
+        card = every_word(demo, r["answer"])
+        assert says in card and never not in card
 
 
 def test_our_own_addresses_can_be_clicked_and_no_others(demo):

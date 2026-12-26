@@ -9,6 +9,7 @@ from datetime import date
 TELL, QUIET, PERSON, NOTHING = "tell", "correct quietly", "needs a person", "nothing"
 MONEY, LOWER = "money", "lowered"  # what a correction may cost the person, see fact_gate.weighs
 STILL_RIGHT = "What this person read last stands on the page again, so there is nothing to tell them."
+STILL_HOLDS = "All that was checked in the old answer still stands on the pages, and the new answer says nothing new about it, so there is nothing to tell this person."
 
 
 @dataclass(frozen=True)
@@ -53,6 +54,8 @@ def decide(
         return Decision(QUIET, "The pages still say what was checked in the answer on record, so nobody is messaged.", final=True)
     if same_for_them == STILL_RIGHT:  # code saw that, and no model was asked
         return Decision(QUIET, STILL_RIGHT, final=True)
+    if same_for_them == STILL_HOLDS:  # nor here, and a person may still see it otherwise
+        return Decision(QUIET, STILL_HOLDS, final=stays_on_old)
     if same_for_them:
         return Decision(QUIET, f"A second model compared the old answer with the new one, and says that the change does not matter to this person: {same_for_them}", final=stays_on_old)
     if taken_back and only_a_past_day:

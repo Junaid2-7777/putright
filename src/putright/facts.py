@@ -24,7 +24,7 @@ from pydantic_ai.exceptions import ModelAPIError, UnexpectedModelBehavior, Usage
 from pydantic_ai.tools import ToolDefinition
 from pydantic_ai.usage import UsageLimits
 
-from .decide import STILL_RIGHT
+from .decide import STILL_HOLDS, STILL_RIGHT
 from .fact_gate import (
     DATE,
     LEFT_OUT,
@@ -65,6 +65,7 @@ from .letters import (
     corrected,
     cut_to,
     in_words,
+    no_longer_named,
     quoted,
     told,
     withdrawn,
@@ -75,6 +76,33 @@ from .plan import MOST, SHAPE, Accounts, Anything, Plan, sent, shares
 from .review import Reply, _ask
 from .settings import NoKey, failure, model
 from .steered import steered
+from .then_and_now import (
+    ONCE,
+    SENTENCE,
+    borne_out,
+    by_default,
+    by_name,
+    defaults_changed,
+    dropped,
+    ever_before,
+    first_that_says,
+    left_unsaid,
+    lines_of,
+    never_so,
+    on_the_day,
+    only_for_some,
+    only_more,
+    other_defaults,
+    out_of_date,
+    points,
+    rows_that_gave,
+    rows_that_give,
+    step_left_out,
+    turned_round,
+    ways,
+    with_its_name,
+    without_held_defaults,
+)
 from .tracing import span
 
 RULES = """You answer questions about limits, prices and rules of one service, from its own published pages and from nothing else.
@@ -306,8 +334,14 @@ def objections(case: Asked, out: Stated) -> tuple[list[str], list[str]]:
         wrong += unreadable(out.answer) + steered(out.answer, given, [str(x) for x in every], _ours())
         if other := foreign(out.answer) or next(filter(None, map(foreign, given)), ""):
             wrong.append(f"the answer or a statement it stands on is not in English ({other}), and nobody could check it")
+    if out.still_true and case.old:
+        wrong += [f'the old answer cannot stand as it was: {why}' for why in _named_wrongly(case, "", given)[:1]]
     if corrects and case.before and (known := called_new(out.answer, case.before)):
         wrong.append(f'"{known}" is called new, and the page said so before it changed. Say it without "now"')
+    if corrects and not case.was_wrong and case.before:
+        wrong += _left_standing(case, out.answer, given)
+    if corrects:
+        wrong += _named_wrongly(case, out.answer, given)
     wrong += loose(out.answer, given, case.question, names) or too_early(out.answer, list(every), case.pages.day, case.question, names)
     if corrects and (known := changed_by_code(case, out)):  # nothing to check: it holds amounts of the page and no word of a model
         out.changed, case.changed_by = known, "code"
@@ -316,11 +350,50 @@ def objections(case: Asked, out: Stated) -> tuple[list[str], list[str]]:
     return wrong, _slips(case, out, given) if corrects else []
 
 
+def _left_standing(case: Asked, answer: str, given: list[str]) -> list[str]:
+    """What would mislead somebody who goes by the old answer and by this one: words called gone that no older page had,
+    a way that the old answer called closed and the pages open, and a step without the next one."""
+    today, names, wrong = lines_of(case.pages), case.pages.names, []
+    older = [*ever_before(case.pages), *(str(Statement("", x["under"], x["text"])) for x in case.old_lines)] if ONCE.search(answer) else []
+    if untrue := never_so(answer, older, today, names):
+        wrong.append(f'"{untrue}" calls something gone that no older page said, or that a page still says. Leave that out')
+    for x in SENTENCE.split(" ".join(case.old.split())):
+        if not (line := turned_round(x, today, names)):
+            continue
+        now = {(plan, is_open) for plan, is_open in ways(line, names).items() if plan in ways(x, names)}
+        if not now & ways(answer, names).items() or not any(now & ways(line, names).items() for line in given):
+            otherwise = f'the old answer said "{cut_short(x)}", and a page says otherwise: "{cut_short(line, 300)}"'
+            wrong.append(f"{otherwise} Put that right as well, and list that statement")
+            break
+    if step := step_left_out(answer, given, today, names):
+        wrong.append(f'the page says "{cut_short(step, 300)}" Your answer names the first step without the next one. Name both')
+    return wrong
+
+
+MOST_TO_NAME = 3  # so many things that the old answer has wrong by name are asked for at once. A letter has room for no more
+
+
+def _named_wrongly(case: Asked, answer: str, given: list[str]) -> list[str]:
+    """What the old answer says of a setting by its name and a page contradicts, as long as the new answer does not put it right: a name that is no longer in use, another default,
+    a rule that holds for some only now. A name that no page holds any more is not asked for, because no statement could bear it out: the letter says that by itself."""
+    today, names, older, out = lines_of(case.pages), case.pages.names, ever_before(case.pages), []
+    for x in points(case.old):
+        out += [f'the old answer names {name}, and a page says today: "{cut_short(first_that_says(name, line), 300)}" Say that as well, and list that statement'
+                for name, line in dropped(x, older, today, names) if line and (name not in answer or not any(name in y for y in given))]  # fmt: skip
+        out += [f"the old answer gives {re.sub(r'(?<=[a-z])$', 's', said)} as the default of {name}, and a page gives {now} today. Say that as well, and list that statement"
+                for name, said, now in other_defaults(x, today) if name not in answer or now not in {y.replace(",", "") for y in re.findall(r"\d[\d,]*(?:\.\d+)?", answer)}]  # fmt: skip
+        if (some := only_for_some(x, older, today, names)[0]) and not _stems(some) - _stems(x) <= _stems(answer):
+            out.append(f'the old answer said "{cut_short(x)}", and a page says that only "for {some}" today. Say for whom it holds, and list that statement')
+    return list(dict.fromkeys(out))[:MOST_TO_NAME]
+
+
 def changed_by_code(case: Asked, out: Stated) -> str:
     """The sentence on what changed, wherever the two versions of the page give an amount for the same thing, or the old amount is gone."""
     every = case.pages.statements()
+    if changed := [x for x in defaults_changed(case.old, ever_before(case.pages), lines_of(case.pages)) if x[0] in out.answer]:
+        return by_default(changed)
     then = [] if case.was_wrong else [str(Statement("", x["under"], x["text"])) for x in case.old_lines]
-    return what_changed(case.old, then, out.answer, [str(every[i]) for i in out.because], case.question, case.pages.names, [str(x) for x in case.before.statements()] if case.before else [], [str(x) for x in every])
+    return what_changed(without_held_defaults(case.old, lines_of(case.pages)), then, out.answer, [str(every[i]) for i in out.because], case.question, case.pages.names, [str(x) for x in case.before.statements()] if case.before else [], [str(x) for x in every])
 
 
 def overlooked(case: Asked) -> str:
@@ -754,6 +827,30 @@ async def _still_by_part(question: str, lost: list[dict], after: Pages, together
     return ([], None, []) if objected else (list({x["text"]: x for p in again for x in p["lines"]}.values()), each[0][1], [])
 
 
+def _advice_that_turned(old: str, check: dict, after: Pages, was_wrong: bool = False) -> list[str]:
+    """Sentences of an old answer beside its checked parts that a page of today contradicts: "there is no way back to Free", where it now tells how,
+    or a setting that nothing reads any more. They belong into the same letter. Each name counts once, and a letter has room for a few only."""
+    known, today, older = [_flat(x) for x in (*(p["said"] for p in check.get("parts") or []), *check.get("taken_back", ()))], lines_of(after), ever_before(after)
+    out, seen = [], set()
+    for x in points(old):
+        if any(_flat(x) in y or y in _flat(x) for y in known):
+            continue
+        found = {name for name, _ in dropped(x, older, today, after.names)} | {name for name, *_ in other_defaults(x, today)} | ({x} if only_for_some(x, older, today, after.names)[0] else set())
+        new = {name for name in found - seen if not any(_flat(name) in y for y in known)}
+        if new or not was_wrong and turned_round(x, today, after.names):
+            out, seen = [*out, x], seen | found
+    return out[:MOST_TO_NAME]
+
+
+def _on_their_day(answer: dict, old: str, before: Pages | None, after: Pages) -> list[str]:
+    """The lines of the pages on the day of the answer that the person holds. A correction of ours is as old as the version it was written for.
+    If no copy is as old as the answer, the lines of the version that it was tested on."""
+    first = _flat(answer_in(body := answer.get("original_body") or answer.get("body") or "") or body)
+    if not all(_flat(x) in first for x in old.split("\n")):
+        return lines_of(before)
+    return on_the_day(date.fromisoformat(answer["answered"][:10]) if answer.get("answered") else None, after) or lines_of(before)
+
+
 def with_copies(pages: Pages, published: str) -> str:
     """For "the pages I have of 23 December 2026": a page that was down then is among them as an older copy, and the letter has to say so."""
     if not (older := sorted(carried(folder_of(pages.folder, pages.version)).values())):
@@ -770,7 +867,7 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
     received = "" if _flat(received) == _flat(old) else received  # what the person holds, if it is not the text we keep today
     if reason := not_english(answer["question"], old):
         return {"method": "agent", "status": "needs a person", "code": "", "message": "", "reason": reason, "steps": [], "proof": {"seconds": 0, "tokens": 0, "was": check["lines"], "marks": None, "why": "language"}}
-    lost, again = [p for p in check.get("parts") or [] if was_wrong or any(x in p["lines"] for x in gone)], []
+    lost, again, whole = [p for p in check.get("parts") or [] if was_wrong or any(x in p["lines"] for x in gone)], [], old
     same, marks, found = await _look_again(answer["question"], "\n".join(p["said"] for p in lost) or old, len(lost), gone, after) if gone and not was_wrong and not note else ([], None, [])
     if not same and len(lost) > 1 and gone and not was_wrong and not note:  # a part that is out of date does not take the others with it
         same, marks, again = await _still_by_part(answer["question"], lost, after, found, bool(marks))
@@ -781,12 +878,13 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
     then = day_they_stood(gone, after, answer.get("release"), before and before.version)
     if before and answer.get("release") and before.missing(gone) and not (kept := replace(after, version=answer["release"])).missing(gone):
         before = kept  # it is the last version that this answer was tested on and fine. A correction stood on a later one, for which it was written
-    part = "\n".join(p["said"] for p in lost)
+    part = "\n".join([*(with_its_name(p["said"], old) for p in lost), *(_advice_that_turned(old, check, after, was_wrong) if lost and gone else ())])
     if lost and not any(p.get("corrected") or _flat(p["said"]) in _flat(old) for p in lost):  # this part has never been corrected, whatever happened to another one
         earlier = received = ""
     others = [*(p for p in check.get("parts") or [] if p not in lost and p["said"] not in [x["said"] for x in again]), *again]  # they still hold, and somebody has to go on watching them
     keep = lambda said, lines, changed=True: {"parts": [*others, *([{"said": said, "standing": "fine", "lines": lines, "corrected": changed}] if lines else [])], "watched": list({x["text"]: x for x in [*(x for p in others for x in p["lines"]), *lines]}.values())} if others else {}  # noqa: E731
     unread = "" if not part or " ".join(part.split()) == " ".join(old.split()) else part  # what the message may not claim to have checked
+    checked = part  # the letter quotes these passages, and not the words around them
     part = "" if not others and len(part) > 0.7 * len(old) and all(_flat(p["said"]) in _flat(old) for p in lost) else part  # then it is the answer. Not if another part still holds: that one would be taken back with it
     if same:  # the page was only written anew
         return {"method": "agent", "status": "repaired", "code": quoted(same), "message": told(old, same, published, unread, AMOUNTS, after, answer["question"]), "reason": "", "steps": [{"step": "proof", "about": f"the page still says it, in {len(same)} other line{'s' if len(same) > 1 else ''}", "ok": True, "at": 0}],
@@ -799,8 +897,8 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
            "proof": {"seconds": said.seconds, "tokens": said.tokens, "was": check["lines"], "marks": said.marks and said.marks.model_dump()} | ({"plan": said.plan} if said.plan else {})}  # fmt: skip
     plain = lambda some: [str(Statement(x["page"], x["under"], x["text"])) for x in some]  # noqa: E731
     # The same change has the same outcome for everybody, whatever the agent called it. A person who sent it back with a note wants something else.
-    by_rule = isinstance(said.result, Stated) and bool(gone) and not (said.result.still_true or was_wrong or note) and nothing_instead(old, said.result.answer, [str(s) for s in after.statements()], answer["question"], after.names, [str(s) for s in before.statements()] if before else plain(gone))
-    if by_rule and overlooked(Asked(answer["question"], after, old=old, old_lines=list(gone), before=before)):
+    by_rule = isinstance(said.result, Stated) and bool(gone) and not (said.result.still_true or was_wrong or note) and nothing_instead(without_held_defaults(old, lines_of(after)), said.result.answer, [str(s) for s in after.statements()], answer["question"], after.names, [str(s) for s in before.statements()] if before else plain(gone))
+    if by_rule and (other_defaults(old, lines_of(after)) or overlooked(Asked(answer["question"], after, old=old, old_lines=list(gone), before=before))):
         by_rule = False  # a page does give another figure for it, so nobody may be told that there is none
     if by_rule:
         row["steps"].append({"step": "by rule", "about": "no page gives a figure for this any more, and the new answer brings neither a figure nor a rule instead, so the old answer is taken back", "ok": True, "at": said.seconds})
@@ -812,15 +910,48 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
             said = replace(said, result=said.result.model_copy(update={"answer": old, "still_true": False, "changed": ""}))
     if by_rule or isinstance(said.result, CannotSay):
         row["reason"], row["proof"]["why"] = (said.result.answer, "silent") if by_rule else (said.result.reason, said.why)
-        if by_rule or said.settled and (gone or note):  # with a note, a person at the desk says that it is wrong
+        parts = [x for x in old.split("\n") if x.strip()]
+        held, silent = "", bool(gone) and not (by_rule or was_wrong or note)  # only then does the letter say that the pages give no figure
+        if silent and (another := other_defaults(old, lines_of(after))):
+            held = f"A page gives {another[0][2]} as the default of {another[0][0]}"
+        elif silent and without_held_defaults(old, lines_of(after)) != old.replace("`", "") and not out_of_date(parts, plain(gone), lines_of(after), answer["question"], after.names, ever_before(after)):
+            held = "The pages still give the defaults that the old answer gave"
+        if held:
+            row["reason"] = f"{held}, so it was not taken back. The agent said: {cut_short(row['reason'], 300)}"
+            row["proof"]["why"] = "stopped"
+        elif by_rule or said.settled and (gone or note):  # with a note, a person at the desk says that it is wrong
             row["proof"] |= {"kind": "pages", "release": after.version, "lines": [], "taken_back": True} | (keep("", []) | {"part": part} if part else {})
-            lost, still = what_still_holds(received or old, plain(gone), [str(s) for s in every], answer["question"], after.names) if gone and not was_wrong and not note else ([], [])
+            lost, still = what_still_holds(without_held_defaults(received or old, lines_of(after)), plain(gone), [str(s) for s in every], answer["question"], after.names) if gone and not was_wrong and not note else ([], [])
             about = on_the_matter(received or old, [str(s) for s in every], after.names)[:1] if gone and not was_wrong and not note else []
             still, about = [every[i].line() for i in still], [cut_to(every[i].line(), sentence) for i, sentence in about if i not in still]
-            row |= {"status": "taken back", "message": withdrawn(received or old, gone, on, published if was_wrong and gone else with_copies(after, published), was_wrong, earlier, bool(part) and not received, then, after, answer["question"], lost, still, about)}
+            row |= {"status": "taken back", "message": withdrawn(received or old, gone, on, published if was_wrong and gone else with_copies(after, published), was_wrong, earlier, bool(part) and not received, then, after, answer["question"], lost, still, about, whole, "" if received else checked)}
             row["proof"]["only_a_past_day"] = names_only_past_days(old, after.day)
             row["proof"]["weighs"] = weighs(received or old, plain(gone), "", [], [str(s) for s in every], answer["question"], after.names)
         return row
+    today, older, told_then = lines_of(after), ever_before(after), _on_their_day(answer, old if part else whole, before, after) or plain(gone)
+    named = dropped(received or whole, older, today, after.names) if gone and not owed else []
+    if silent := next(((name, line) for name, line in named if line and (said.result.still_true or name not in said.result.answer)), None):  # whoever goes by the old answer sets something that nothing reads
+        name, says = silent[0], first_that_says(*silent)
+        rest = "So it cannot stand as it is." if said.result.still_true else f'The new answer does not say so, so no letter was written: "{cut_short(said.result.answer, 300)}"'
+        row["reason"] = f'The old answer names {name}, and a page says today: "{cut_short(says, 300)}" {rest}'
+        row["proof"]["why"] = "stopped"
+        return row
+    unnamed = no_longer_named([name for name, line in named if not line and name not in said.result.answer and not said.result.still_true])
+    unsaid = left_unsaid(received or old, said.result.answer, older, today, after.names) if gone and not (said.result.still_true or owed) else ""
+    if unsaid:  # the line that gives the other default belongs into the proof, and is watched from now on
+        rows = rows_that_give([x for x in defaults_changed(received or old, older, today) if x[0] in unsaid], after)
+        said = replace(said, lines=[*said.lines, *(x for x in rows if x not in said.lines)])
+    passages = [x for line in (received or (old if part else checked or " ".join(old.split()))).split("\n") for x in SENTENCE.split(line) if x.strip()]
+    turned_later = was_wrong and [defaults_changed(x, older, today) for x in passages]
+    turned_later = [x for some in turned_later for x in some] if turned_later and all(turned_later) else []  # an older page gave these numbers, so nobody may call them wrong from the start
+    if turned_later:
+        said = replace(said, result=said.result.model_copy(update={"changed": by_default(turned_later)}), changed_by="code")
+    note_on_it, then_said = said.result.changed, [received or old, *points(received or old)] if was_wrong else told_then  # what was wrong from the start stood in the old answer, and not on a page
+    unproven = note_on_it and gone and not (turned_later or said.result.still_true) and note_on_it != by_default(defaults_changed(received or old, older, today))
+    if unproven and not borne_out(note_on_it, received or old, said.result.answer, then_said, today, after.names):
+        about = f'the sentence on what changed, because the stored pages do not show it: "{cut_short(note_on_it)}"'
+        row["steps"].append({"step": "left out", "about": about, "ok": True, "at": said.seconds})
+        said = replace(said, result=said.result.model_copy(update={"changed": ""}), changed_by="")
     row["proof"] |= {"kind": "pages", "release": after.version, "lines": said.lines, "still_true": said.result.still_true, "changed": said.result.changed, "changed_by": said.changed_by} | (keep(said.result.answer.strip(), said.lines) if part else {}) | ({"part": part} if part else {}) | ({"owed": True} if check.get("owed") else {})
     now = plain(said.lines)
     if gone and not was_wrong and (leap := jump(old, plain(gone), said.result.answer, now, answer["question"], after.names, [str(s) for s in before.statements()] if before else ())):
@@ -828,13 +959,22 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
     row["proof"]["weighs"] = weighs(received or old, plain(gone), said.result.answer, now, [str(s) for s in every], answer["question"], after.names, [str(s) for s in before.statements()] if before else ())
     figures_stand = bool(gone) and not was_wrong and stands(old, now, said.result.answer, answer["question"], after.names) and not narrower(old, plain(gone), now, answer["question"], after.names)  # "$25 (was $20)" still holds the 20
     figures_stand = figures_stand or bool(gone) and not was_wrong and in_doubt(old, now, answer["question"], after.names)
-    letter = lambda: corrected(said, gone, on, published, was_wrong, bool(check.get("before_the_pages")), earlier, "" if received else part, figures_stand, received or old, after, answer["question"])  # noqa: E731
-    if not said.result.still_true and not was_wrong and not owed:
+    figures_stand = figures_stand and not any(by_name(x, [*older, *plain(gone)], today, after.names) for x in passages)
+    if gone and not (was_wrong or figures_stand):  # nothing is called out of date that every page still bears out
+        stale = out_of_date(passages, plain(gone), today, answer["question"], after.names, older) or any(turned_round(x, today, after.names) for x in passages)
+        figures_stand = not stale and not clash(without_held_defaults(received or old, today), [*now, said.result.answer], answer["question"], after.names)
+    letter = lambda: corrected(said, rows_that_gave(turned_later, after) or gone, on, published, was_wrong and not turned_later, bool(check.get("before_the_pages")), earlier, "" if received else part, figures_stand, received or old, after, answer["question"], whole, "" if received else checked, unnamed, unsaid)  # noqa: E731
+    if not (said.result.still_true or was_wrong or owed or unnamed or unsaid):
         same = STILL_RIGHT if received and stands(received, now, said.result.answer, answer["question"], after.names) else ""  # corrected twice, and back where it was
+        if not same and gone and not note and figures_stand:
+            adds = only_more(passages, said.result.answer, now, plain(gone), [*told_then, *plain(gone)], today, answer["question"], after.names, note_on_it)
+            same = STILL_HOLDS if adds else ""
+        if same in (STILL_RIGHT, STILL_HOLDS):
+            row["proof"]["same_by"] = "code"  # the desk says who compared the two answers
         if same := same or await nothing_changes(answer["question"], received or old, said.result.answer, said.lines, after):
             row["proof"]["same_for_them"] = same
             row["proof"]["letter"] = letter()  # nobody gets it, unless the person at the desk wants to tell them all the same
-            return row | {"status": "repaired", "code": quoted(said.lines), "message": told(said.result.answer.strip(), said.lines, published, checked=CONFIRMED, pages=after, question=answer["question"])}
+            return row | {"status": "repaired", "code": quoted(said.lines), "message": told(said.result.answer.strip(), said.lines, published, checked=CONFIRMED, pages=after, question=answer["question"], unnamed=unnamed, unsaid=unsaid)}
     if said.result.still_true:
         message = told(old, said.lines, published, checked=CONFIRMED, pages=after, question=answer["question"])
     else:

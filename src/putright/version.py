@@ -11,8 +11,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 # The files with the two gates, with what each model is told and with what decides afterwards. First those for answers from a page, then those for code
-RULES = ("fact_gate", "facts", "plan", "language", "steered", "letters", "tie", "pages", "webpage", "mask", "decide", "evals", "amounts", "cloud",
+RULES = ("fact_gate", "facts", "plan", "language", "steered", "letters", "then_and_now", "tie", "pages", "webpage", "mask", "decide", "evals", "amounts", "cloud",
          "proof", "calls", "claims", "harm", "explain", "repair", "rewrite", "review", "message", "moves", "snippets", "wording")
+LATER = ("then_and_now",)  # a version from before these files keeps the stamp that it had
 
 
 def rules(package: Path = HERE) -> str:
@@ -20,6 +21,8 @@ def rules(package: Path = HERE) -> str:
     found = hashlib.sha256()
     for name in RULES:
         file = package / f"{name}.py"
+        if name in LATER and not file.exists():
+            continue
         found.update(name.encode() + (file.read_bytes().replace(b"\r\n", b"\n") if file.exists() else b""))
     return found.hexdigest()[:8]
 

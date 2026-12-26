@@ -26,7 +26,7 @@ def test_a_letter_claims_no_reader_who_was_not_there(monkeypatch, pages):  # noq
     line = [{"page": "Limits", "under": "", "text": "Ten."}]
     first, corrected = letters.told("Ten.", line, "1 May 2025"), mend(monkeypatch, pages[1])["message"]
     assert "a second AI model read it" in first and first.endswith("No person has read it.") and "approved" not in first
-    assert "a second AI model read it" in corrected and "and a person approved this message." in corrected and "No person" not in corrected
+    assert "A person approved this message." in corrected and "AI model" not in corrected and "No person" not in corrected
     amounts = letters.told("Ten.", line, "1 May 2025", checked=letters.AMOUNTS)
     assert "model" not in amounts and "person" not in amounts and "every amount" in amounts, "only the amounts were compared"
     assert "every number" not in letters.told("Ten. And advice.", line, "1 May 2025", "Ten")
@@ -109,15 +109,15 @@ def test_what_an_older_letter_says_the_page_said_is_no_quote_of_today(before):
     assert letters.quotes(letter) == ["Limits: 5 per hour.", "Limits: It counts per user."]
 
 
-def test_a_row_of_a_table_is_called_that(monkeypatch, pages):  # noqa: F811
-    """Whoever looks for "Pull rate limit per 6 hours: 200" on the page finds nothing: the words are from the head of the table and from a cell."""
+def test_a_row_of_a_table_is_read_out(monkeypatch, pages):  # noqa: F811
+    """"From a table: Plan: Free. Pulls per 6 hours: 200." read like a dump of data. The first cell names the row, and "Plan" adds nothing to it."""
     row, whole = {"page": "Pull limits", "under": "Limits", "text": "Plan: Free. Pulls per 6 hours: 200.", "row": True}, {"page": "Pull limits", "under": "Limits", "text": "Every pull counts."}
-    assert letters.quoted([row, whole]) == "> Pull limits, Limits, from a table: Plan: Free. Pulls per 6 hours: 200.\n>\n> Pull limits, Limits: Every pull counts."
-    assert letters.quoted([row | {"page": "", "under": ""}]) == "> From a table: Plan: Free. Pulls per 6 hours: 200."
-    for shown in (row, row | {"page": "", "under": ""}):
-        assert letters.quotes(letters.quoted([shown]))[0].endswith("Plan: Free. Pulls per 6 hours: 200.") and "table" not in letters.quotes(letters.quoted([shown]))[0], "that is our remark and no word of the page"
+    assert letters.quoted([row, whole]) == "> Pull limits, Limits: Free. Pulls per 6 hours: 200.\n>\n> Pull limits, Limits: Every pull counts."
+    assert letters.quoted([row | {"page": "", "under": ""}]) == "> Free. Pulls per 6 hours: 200."
+    for older in ("> Pull limits, Limits, from a table: Plan: Free.", "> From a table: Plan: Free."):
+        assert letters.quotes(older)[0].endswith("Plan: Free.") and "table" not in letters.quotes(older)[0], "that was our remark in older letters, and no word of the page"
     fixed = mend(monkeypatch, pages[1])
-    assert "> Pulls, from a table: Plan: Free. Pulls per 6 hours: 200." in fixed["message"] and fixed["proof"]["lines"][0]["row"] and "from a table" in fixed["code"]
+    assert "> Pulls: Free. Pulls per 6 hours: 200." in fixed["message"] and fixed["proof"]["lines"][0]["row"]
 
 
 def test_the_letters_in_the_ledger_quote_their_proof():
@@ -158,7 +158,7 @@ def test_every_letter_says_how_to_reach_a_person_if_there_is_one(monkeypatch, sh
 
 def test_the_contact_of_the_service_reaches_the_letters_of_the_agent(monkeypatch, pages):  # noqa: F811
     whole = replace(pages[1], contact="A person can help at https://service.example/support")
-    assert mend(monkeypatch, whole)["message"].endswith(f"{letters.APPROVED}\n\nA person can help at https://service.example/support"), "a sentence needs no words of ours before it"
+    assert mend(monkeypatch, whole)["message"].endswith(f"{letters.SENT}\n\nA person can help at https://service.example/support"), "a sentence needs no words of ours before it"
     here = replace(pages[1], contact="write to help@service.example")
     assert mend(monkeypatch, here)["message"].endswith("\n\nAsk a person: write to help@service.example")
     script(monkeypatch, ("search", {"words": "free pulls"}), ("cannot_say", {"off_topic": False, "reason": "Gone."}))
@@ -297,10 +297,10 @@ def test_a_letter_that_would_be_too_long_says_less_around_the_answer():
     for more in range(60):
         answer = f"{NEWS} It counts only if you are signed in{' and well' * (more // 2)}{' too' * (more % 2)}."
         text = letters.corrected(written(answer), WAS, *DAYS, old=OLD, pages=HERE)
-        ends.append("whole" if letters.APPROVED in text else "short" if ", and I am sorry." in text else "bare")
-        assert answer in text and "Pull rate limit per 6 hours: 200." in text and (letters.SENT in text) is (ends[-1] != "whole") and ("> Limits: " in text) is (ends[-1] != "bare")
+        ends.append("whole" if ", and I am sorry." in text else "bare")
+        assert answer in text and "Pull rate limit per 6 hours: 200." in text and letters.SENT in text and ("> Limits: " in text) is (ends[-1] == "whole")
         assert letters.length(text) <= 120 or ends[-1] == "bare", "the answer itself is never cut"
-    assert list(dict.fromkeys(ends)) == ["whole", "short", "bare"] and ends == sorted(ends, key=["whole", "short", "bare"].index)
+    assert set(ends) == {"whole", "bare"} and ends == sorted(ends, reverse=True)
 
 
 PARAGRAPH = ("Builds run on machines that you share with others, and a project may start a build if one of them is free. A project can start 40 builds a day. If a build of a project waits, it does not run until another build of this project ends. "
