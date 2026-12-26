@@ -306,16 +306,16 @@ def carry_on(here: Shared, held: set[str] | None = None) -> None:
 def go_on(here: Shared, held: set[str] | None = None, more: bool = False) -> bool:
     """Take up what stopped. The button on the desk does that, and so does the program by itself after an outage. held: only this, see held_up(). more: a person says that the agent may work on more answers than it may alone.
     Returns whether anything has begun."""
-    asked = ask_again(here, held is not None)
+    asked, left = ask_again(here, held is not None), something_is_left(here)
+    if left and more and asks_first(here):
+        limits.allow_more(here.store, here.store.get("release"))
+    if not (left := left and not only_a_yes_is_missing(here)) and not asked:
+        return False  # nothing begins, so nothing ends that would plan another try. The one that is planned stands
     here.next_try = None
     if held is None:
         here.tries_are_over = False  # if it fails once more, the log says again who has to press
-    if not something_is_left(here):
-        return bool(asked)
-    if more and asks_first(here):
-        limits.allow_more(here.store, here.store.get("release"))
-    if only_a_yes_is_missing(here):
-        return bool(asked)
+    if not left:
+        return True
     here.unreadable -= here.unreadable.copy() if held is None else held
     here.down -= here.down.copy() if held is None else held
     carry_on(here, held)

@@ -404,6 +404,19 @@ def test_a_person_who_presses_first_takes_the_place_of_the_try(desk, model, monk
         assert len(rounds) == 1 and limits.tries(client.store, "2026.6.1") == 0, "the try that was planned is off"
 
 
+def test_a_press_that_begins_nothing_leaves_the_plan_alone(desk, model):  # noqa: F811
+    """Old answers are being deleted in that moment, and nothing ends afterwards that would plan another try."""
+    with desk() as client:
+        broke_in_an_outage(client, model)
+        here = here_of(client)
+        planned = until(lambda: here.next_try)
+        here.work["running"] = "Deleting old answers"
+        assert client.post("/api/carry-on").status_code == 409 and here.next_try is planned
+        here.work["running"] = ""
+        client.post("/api/carry-on").raise_for_status()
+        assert here.next_try is not planned
+
+
 def test_a_person_who_presses_too_early_begins_a_new_wait(desk, model, monkeypatch):  # noqa: F811
     """The model is still down, so there is a new plan. The one before it may not come in between."""
     waits(monkeypatch, 0.4, LATER, LATER)
