@@ -259,6 +259,8 @@ def test_a_default_that_stands_is_not_taken_back(monkeypatch, settings):
     """The agent found that the pages leave the question open. The letter took back "30 connections", and the page still gives them."""
     said = told_by(monkeypatch, settings, "", (), f"{POOL}.")
     assert said["status"] == "needs a person" and "not taken back" in said["reason"] and not said["message"]
+    other = told_by(monkeypatch, settings, "", (), f"{BAKE}.")
+    assert other["status"] == "needs a person" and "A page gives 3600 as the default of KILN_MAX_BAKE_TIME" in other["reason"], "the letter would say that the pages give no other figure"
     gone = told_by(monkeypatch, settings, "", (), "Set `KILN_HOT_PLATES` to a higher number.")
     assert gone["status"] == "taken back" and "I can no longer stand behind that" in gone["message"]
 
@@ -275,7 +277,22 @@ def test_a_default_may_be_given_twice(settings):
     """ "60000 ms (60 seconds)" is one default. The second figure was left over, and the letter called it out of date."""
     today, said = now_and_then(settings)[1], "`KILN_IDLE_TIME` defaults to 3600 seconds ({}) if you do not set it"
     assert "60 minutes" not in then_and_now.without_held_defaults(said.format("60 minutes"), today)
+    assert "60 minutes" not in then_and_now.without_held_defaults("KILN_IDLE_TIME (default: 3600 seconds, i.e., 60 minutes)", today)
     assert "90 minutes" in then_and_now.without_held_defaults(said.format("90 minutes"), today), "another figure is no repetition"
+
+
+@pytest.mark.parametrize(("figure", "answer", "same"), [("1 minute", "`KILN_WAIT` defaults to 60000.", True), ("1 minute", "The default of KILN_WAIT is 90 now.", False), ("1 hour", "KILN_WAIT is an hour.", False),
+                                                        ("30 connections", "KILN_POOL_SIZE has a default of 30.", True), ("$5 per month", "KILN_WAIT defaults to 5.", False)])  # fmt: skip
+def test_a_default_in_another_unit_is_not_gone(figure, answer, same):
+    """The answer gave the default as 60000, and the letter went on: "What changed: The page no longer gives 1 minute." """
+    assert then_and_now.as_default(figure, answer) is same
+
+
+def test_no_letter_calls_a_default_gone_that_it_gives(settings):
+    news = facts.Said(facts.Stated(answer="KILN_IDLE_TIME still defaults to 3600. Studios on Pro may set more.", because=[3], changed=""), lines(settings[1], row("KILN_IDLE")), None, [], 1, 1)
+    was = [{"page": "Settings", "under": "", "text": "A cold kiln sleeps after 60 minutes."}]
+    text = letters.corrected(news, was, "5 March 2026", "1 December 2026", old="A cold kiln sleeps after 60 minutes.", pages=settings[1])
+    assert "no longer gives" not in text, text
 
 
 @pytest.mark.parametrize(("text", "untrue"), [

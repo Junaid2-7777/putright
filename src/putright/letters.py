@@ -26,6 +26,7 @@ from .steered import baits
 from .then_and_now import (
     SENTENCE,
     SETTING,
+    as_default,
     dropped,
     ever_before,
     lines_of,
@@ -501,7 +502,7 @@ def _dropped(old: str, answer: str, pages: Pages | None, gone: list[dict] | None
     """The figures that no page gives any more, with none in their place and no word about that in the answer. gone: the lines that the page has no more. A figure that none of them gave never stood on the page."""
     lines = None if gone is None else [str(Statement(x["page"], x["under"], x["text"])) for x in gone]
     today = lines_of(pages)
-    return [] if LEFT_OUT.search(answer) else without_another(without_held_defaults(old, today), answer, today, pages.names if pages else None, lines)
+    return [] if LEFT_OUT.search(answer) else [x for x in without_another(without_held_defaults(old, today), answer, today, pages.names if pages else None, lines) if not as_default(x, answer)]
 
 
 def length(letter: str) -> int:

@@ -104,7 +104,7 @@ The sentence "What changed: the page said 100 pulls per hour. It now says 200 pu
 - A default that still stands is not called out of date because another cell of its row changed.
 - For one that is another today, code writes the sentence itself: "The page gave 1200 as the default of WORKFLOW_MAX_EXECUTION_TIME. It now gives 3600."
 - A rule that once held for everybody and today stands only behind "For sync workers, ..." counts as out of date, unless the old answer said so.
-- An answer whose defaults all still stand is not taken back, even if the agent found nothing to say. A person gets it.
+- An answer about a default is not taken back while a page gives a default for that setting, the same or another one, even if the agent found nothing to say. A person gets it.
 - If the old answer names a setting, a command or a plan that a page calls replaced or no longer read, the new answer has to say so. If it does not, no letter is written, and a person gets the case with that reason.
 - If no page names it any more, the letter says just that: "The pages no longer name ...". This does not prove that the setting is gone.
 

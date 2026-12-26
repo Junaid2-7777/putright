@@ -392,6 +392,12 @@ def _given_defaults(lines: Sequence[str], some: Iterable[str]) -> dict[str, list
     return out
 
 
+def as_default(figure: str, answer: str) -> bool:
+    """Does the answer give this figure as a default, in another unit or in none? For a setting in milliseconds 60000 is one minute."""
+    m = re.fullmatch(A_NUMBER, figure)
+    return bool(m) and any(_same_value(_with_unit(m), _with_unit(x)) for _, x in _defaults(answer.replace("`", "")))
+
+
 def other_defaults(text: str, today: Sequence[str]) -> list[tuple[str, str, str]]:
     """The defaults in an old answer for which the pages of today give another number, with what the answer said: ("WORKFLOW_MAX_EXECUTION_TIME", "20 minute", "3600").
     A table gives no unit beside such a number, so the gate has nothing to compare it with. The name of the setting ties the two."""
@@ -436,7 +442,7 @@ def without_held_defaults(text: str, today: Sequence[str]) -> str:
     now = _given_defaults(today, {name for name, _ in found})
     for name, m in reversed(found):
         if any(_same_value(_with_unit(m), x) for x in now.get(name, [])):
-            again = re.match(rf" ?[(/] ?(?:i\.e\.,? )?{A_NUMBER}\)?", text[m.end() :])  # "60000 ms (60 seconds)"
+            again = re.match(rf" ?[(/,] ?(?:(?:i\.e\.|that is|or),? )?{A_NUMBER}\)?", text[m.end() :])  # "60000 ms (60 seconds)", "60000 ms, i.e., 60 seconds"
             end = m.end() + (again.end() if again and _same_value(_with_unit(m), _with_unit(again)) else 0)
             text = f"{text[: m.start()]} {text[end:]}"
     return text

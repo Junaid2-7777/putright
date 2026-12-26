@@ -909,9 +909,13 @@ async def correct(answer: dict, check: dict, gone: list[dict], after: Pages, on:
     if by_rule or isinstance(said.result, CannotSay):
         row["reason"], row["proof"]["why"] = (said.result.answer, "silent") if by_rule else (said.result.reason, said.why)
         parts = [x for x in old.split("\n") if x.strip()]
-        held = bool(gone) and not (by_rule or was_wrong or note) and without_held_defaults(old, lines_of(after)) != old.replace("`", "") and not out_of_date(parts, plain(gone), lines_of(after), answer["question"], after.names, ever_before(after))
+        held, silent = "", bool(gone) and not (by_rule or was_wrong or note)  # only then does the letter say that the pages give no figure
+        if silent and (another := other_defaults(old, lines_of(after))):
+            held = f"A page gives {another[0][2]} as the default of {another[0][0]}"
+        elif silent and without_held_defaults(old, lines_of(after)) != old.replace("`", "") and not out_of_date(parts, plain(gone), lines_of(after), answer["question"], after.names, ever_before(after)):
+            held = "The pages still give the defaults that the old answer gave"
         if held:
-            row["reason"] = f"The pages still give the defaults that the old answer gave, so it was not taken back. The agent said: {cut_short(row['reason'], 300)}"
+            row["reason"] = f"{held}, so it was not taken back. The agent said: {cut_short(row['reason'], 300)}"
             row["proof"]["why"] = "stopped"
         elif by_rule or said.settled and (gone or note):  # with a note, a person at the desk says that it is wrong
             row["proof"] |= {"kind": "pages", "release": after.version, "lines": [], "taken_back": True} | (keep("", []) | {"part": part} if part else {})
