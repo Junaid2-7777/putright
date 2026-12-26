@@ -122,3 +122,14 @@ def test_the_marks_rest_on_every_line_and_not_on_those_of_the_letter(waiting):
     me = waiting.get("/api/me").json()
     assert me["answers"][0]["corrections"][0]["lines"] == [ANSWER, "Every file may have 40 MB."] and "40 MB" not in me["answers"][0]["corrections"][0]["message"]
     assert read("ask.html", {"/api/me": me}, "$('thread').querySelectorAll('del').map(d => d.textContent)")["value"] == ["10 exports per day"]
+
+
+@pytest.mark.parametrize(("still_true", "says"), [(True, "Stored with it: the lines of the page"), (False, "The letter goes on: the lines of the page")])
+def test_a_card_from_which_nobody_gets_a_letter_does_not_speak_of_one(waiting, still_true, says):
+    waiting.words(letter(ANSWER, QUOTE, LOOK, APPROVED))
+    replies, last = all_replies(waiting), key(waiting)
+    repair = replies[f"/api/answer/{last}"]["repairs"][-1]
+    repair["proof"]["still_true"] = still_true
+    repair["action"] = "nothing" if still_true else "tell"
+    shown = read("desk.html", replies, do(f"await pick({json.dumps(last)}); return $('panel').querySelectorAll('details').map(d => d.textContent)"))["value"]
+    assert any(x.startswith(says) for x in shown) and still_true is not any(x.startswith("The letter goes on") for x in shown), shown

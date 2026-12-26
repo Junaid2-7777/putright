@@ -481,7 +481,7 @@ function letter(r, was, family, waits, sent) {
   const box = slip(r.message, was, family, stage(r, waits), label(r), !sent), text = box.querySelector('.prose'), parts = text ? [...text.children] : [], at = parts.findIndex(p => /^(?:The page, as it stood on |You can look for yourself: )/.test(p.textContent))
   if (at < 1) return box
   const rest = parts.slice(at), own = p => p.tagName === 'BLOCKQUOTE' || p.tagName === 'DETAILS' || /^(?:The page, as it stood on |The page of .* said|Before that, it said|You can look for yourself: )/.test(p.textContent) || CLOSING.test(p.textContent)
-  const contact = contactAt(rest.map(p => p.textContent)), fine = rest.every((p, i) => own(p) || contact > 0 && i >= contact), end = fold('rest', 'The letter goes on: the lines of the page, where to look, who read it')
+  const contact = contactAt(rest.map(p => p.textContent)), fine = rest.every((p, i) => own(p) || contact > 0 && i >= contact), end = fold('rest', (sent || did(r) !== 'Still true' ? 'The letter goes on' : 'Stored with it') + ': the lines of the page, where to look, who read it')
   end.open = !fine; end.append(...rest); text.append(end)
   return box
 }
