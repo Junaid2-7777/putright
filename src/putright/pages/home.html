@@ -128,6 +128,7 @@ function film() {
   Object.assign(video, {controls: true, preload: 'none', poster: '/pages/putright.jpg', width: 1920, height: 1080}); video.setAttribute('aria-label', 'Putright at work, a film of about two and a half minutes')
   Object.assign(source, {src: '/pages/putright.mp4', type: 'video/mp4'}); Object.assign(track, {kind: 'captions', src: '/pages/putright.vtt', srclang: 'en', label: 'English'})
   video.append(source, track); $('film').append(video); $('film').hidden = false
+  if (location.hash === '#film') $('film').scrollIntoView()  // it was hidden when the browser looked for it
 }
 async function oneRun(story, run) {
   if (!run) return $('run').remove()
