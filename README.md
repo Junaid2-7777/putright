@@ -20,7 +20,7 @@ The bot was right on its day, and on 15 December it [told somebody else $5](http
 
 Railway does not use Putright, and nothing was sent. We only read the forum. [All 16 threads](evidence/real-bot-answers.json) are listed, with [what became of each](docs/benchmarks.md#14-real-answers-of-support-bots).
 
-![⟦alt⟧](docs/loop.gif)
+![Twenty seconds of a recorded run: two old figures are struck out, three checks read the correction, a person approves it, and the customer reads the letter](docs/loop.gif)
 
 **Future AGI Hacks 2026, Track 04, customer support.** Python, FastAPI, Pydantic AI, SQLite, OpenTelemetry, Future AGI, Docker for code. DeepSeek writes, GLM checks.
 
@@ -99,6 +99,7 @@ A run of 25 December 2026, on a made-up question about real Cloudflare pages: "C
 - **A check that counts.** If it says no, the agent gets the reason and one more try. If it has had that try already, a person decides. On [two blind sets](docs/benchmarks.md#1-false-answers-about-pages) it stopped 93 of 96 false answers and passed 64 of 64 true ones. Our second model stopped 95 and passed 59 to 61.
 - **Traces** of every model call, lookup and refusal, through `traceai-openai` and `fi-instrumentation-otel`.
 - **Scores** for every correction from a page, on the desk and in the trace.
+- **It showed that our code was too strict.** On a blind set `groundedness` passed all 40 true answers, and plain code refused 22 of them. We mended the rules, and now it refuses 8 ([both runs](docs/benchmarks.md#1-false-answers-about-pages)).
 - **It found a bug.** On 3 repairs of code that ran together our second model gave no opinion. [The traces](evidence/traces-no-opinion.json), written by Future AGI's tracer to a file here, showed why: it had spent its whole reply on thinking. We limited that.
 
 ## Who needs this
@@ -122,7 +123,7 @@ Answers with code go out of date too: later releases broke 733 of 1,777 answers 
 | **26 of 28** | outcomes as written down beforehand, on [a service it had never seen](docs/benchmarks.md#4-a-service-it-had-never-seen) |
 | **203 of 249** | code answers with a removed import mended [by lookup](docs/benchmarks.md#5-code-repaired-by-lookup), without AI, and compared with the new release |
 | **0.7 US cents** | for the models, for each old answer that is put right, [at list prices](docs/benchmarks.md#12-what-one-answer-costs) |
-| **⟦n⟧** | automated tests |
+| **5,334** | automated tests |
 
 **[Where it is weak, and every other result](docs/benchmarks.md#3-real-public-answers-the-weakest-result)**
 

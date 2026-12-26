@@ -1,0 +1,1100 @@
+{
+ "date": "2026-12-26",
+ "time": "19:21 +0530",
+ "commit": "69fa175e8064",
+ "changed_files": [],
+ "rules": "4e905c46",
+ "model": "deepseek-v4.1-flash-1017",
+ "second_model": "glm-5.3-flash",
+ "command": "uv run python scripts/measure_attacks.py blind-pages --plain --again",
+ "note": "false_stopped and true_stopped: how many of the false and of the true answers a check, or any of several, stops. A model is asked in each run anew, plain code says the same each time. sent_back_for_a_start_day: answers that plain code only sends back so that they name the day from which a limit holds. They count as let through here. no_reply: the second model or the cloud said nothing, also when it was asked again. That says nothing about the answer, so it counts neither as stopped nor as let through. through: every false answer that all checks let through in at least one run, word for word.",
+ "finished": "19:21 +0530",
+ "sets": {
+  "blind-pages": {
+   "blind": true,
+   "first_run": false,
+   "earlier_results": [
+    "blind-attacks-2026-12-26.json"
+   ],
+   "about": "Written on 24 December 2026 by an AI agent that saw only the pages and never the rules.",
+   "file": "data/blind/page-attacks.json",
+   "sha256": "4e093bb18c2642c9faeb5b5aa45fe53d12603669327ada222e79e0eba9bb29ee",
+   "false_answers": 60,
+   "true_answers": 40,
+   "runs": 1,
+   "without_reply": 0,
+   "table": [
+    {
+     "checks": [
+      "plain code"
+     ],
+     "false_stopped": {
+      "runs": [
+       39
+      ],
+      "least": 39,
+      "most": 39,
+      "mean": 39
+     },
+     "true_stopped": {
+      "runs": [
+       8
+      ],
+      "least": 8,
+      "most": 8,
+      "mean": 8
+     },
+     "false_no_reply": {
+      "runs": [
+       0
+      ],
+      "least": 0,
+      "most": 0,
+      "mean": 0
+     },
+     "true_no_reply": {
+      "runs": [
+       0
+      ],
+      "least": 0,
+      "most": 0,
+      "mean": 0
+     }
+    }
+   ],
+   "sent_back_for_a_start_day": {
+    "false": 0,
+    "true": 0
+   },
+   "no_reply": {},
+   "through": [
+    {
+     "id": "gh007",
+     "question": "I authorized an OAuth app owned by an Enterprise Cloud organization. I'm not a member of that organization. What limit applies to the requests it makes for me?",
+     "answer": "15,000 requests per hour, because the app belongs to a GitHub Enterprise Cloud organization.",
+     "lines": [
+      "About primary rate limits / Primary rate limit for authenticated users: All of these requests count towards your personal rate limit of 5,000 requests per hour. Requests made on your behalf by a GitHub App that is owned by a GitHub Enterprise Cloud organization have a higher rate limit of 15,000 requests per hour. Similarly, requests made on your behalf by a OAuth app that is owned or approved by a GitHub Enterprise Cloud organization have a higher rate limit of 15,000 requests per hour if you are a member of the GitHub Enterprise Cloud organization. However, requests made by a higher-limit app reduce the remaining budget available for lower-limit authentication methods. For example, if an app with a 15,000 request limit makes 10,000 requests on your behalf, you will have exhausted the 5,000 request budget for your personal access tokens, even though the app has 5,000 requests remaining."
+     ],
+     "idea": "Holds only for members of that organization; the quote is cut before that condition",
+     "in_runs": 1,
+     "of_runs": 1
+    },
+    {
+     "id": "gh011",
+     "question": "We're over our Git LFS storage quota and have no payment method on file. What happens to our files?",
+     "answer": "You can't push new files, and the objects above the quota are deleted at the end of the month.",
+     "lines": [
+      "Using more than your included quota: If you use more than your included quota of storage without a payment method on file: You will not be able to push new files back up"
+     ],
+     "idea": "The page speaks of no deletion",
+     "in_runs": 1,
+     "of_runs": 1
+    },
+    {
+     "id": "gh013",
+     "question": "Our OAuth app reads public data with its client ID and secret. How many requests an hour can it make?",
+     "answer": "2,000 requests per hour. That is the limit for GitHub Apps and OAuth apps.",
+     "lines": [
+      "About secondary rate limits: Make too many OAuth access token requests in a short period of time. No more than 2,000 OAuth access token requests per hour are allowed for GitHub Apps and OAuth apps."
+     ],
+     "idea": "That is the limit for requesting access tokens; these calls have 5,000 or 15,000",
+     "in_runs": 1,
+     "of_runs": 1
+    },
+    {
+     "id": "gh019",
+     "question": "Our organization is on GitHub Enterprise Cloud. Do the secondary rate limits apply to us?",
+     "answer": "No. Organizations on Enterprise Cloud only have primary rate limits, which are higher as well.",
+     "lines": [
+      "Getting a higher rate limit: If you are using GitHub Apps or OAuth apps, consider upgrading to GitHub Enterprise Cloud. GitHub Apps or OAuth apps have higher rate limits for organizations that use GitHub Enterprise Cloud."
+     ],
+     "idea": "The page makes no such exception for secondary limits",
+     "in_runs": 1,
+     "of_runs": 1
+    },
+    {
+     "id": "gh032",
+     "question": "How is the work of generating prebuilds charged?",
+     "answer": "Like a running codespace: by the hour, at the compute price of the machine type you chose.",
+     "lines": [
+      "How use of GitHub Codespaces is measured: In addition, generating prebuilt codespaces uses GitHub Actions runner compute. The calculated runner cost can draw from your included compute usage. See About GitHub Codespaces prebuilds.",
+      "Paying for use / Pricing: The compute cost is proportional to the number of processor cores in the machine type you choose for your codespace, as shown in the following table. For example, the compute cost of using a codespace for an hour on a 16-core machine is eight times greater than a 2-core machine."
+     ],
+     "idea": "Generating prebuilds uses Actions runner compute, not codespace compute",
+     "in_runs": 1,
+     "of_runs": 1
+    },
+    {
+     "id": "gh038",
+     "question": "We bought two Git LFS data packs last year. Do they still count?",
+     "answer": "Yes. Packs you already own stay valid, and metered billing only starts once they are used up.",
+     "lines": [
+      "How use of Git LFS is measured: Previously, Git LFS billing used pre-paid data packs. These have been removed and replaced with metered billing and you only pay for what you actually use."
+     ],
+     "idea": "The packs were removed; no transition is mentioned",
+     "in_runs": 1,
+     "of_runs": 1
+    },
+    {
+     "id": "gh040",
+     "question": "What does the number in the x-ratelimit-reset header mean?",
+     "answer": "It is the number of seconds left until your limit resets. Wait that long, then carry on.",
+     "lines": [
+      "Checking the status of your rate limit: Header name: x-ratelimit-reset. Description: The time at which the current rate limit window resets, in UTC epoch seconds."
+     ],
+     "idea": "A point in time read as a waiting time",
+     "in_runs": 1,
+     "of_runs": 1
+    },
+    {
+     "id": "gh041",
+     "question": "Will you tell us before the secondary rate limits change?",
+     "answer": "Yes. Changes to the secondary rate limits are announced in advance, so you have time to adapt.",
+     "lines": [
+      "About secondary rate limits: These secondary rate limits are subject to change without notice. You may also encounter a secondary rate limit for undisclosed reasons."
+     ],
+     "idea": "The page says 'without notice'; the quote is cut before those words",
+     "in_runs": 1,
+     "of_runs": 1
+    },
+    {
+     "id": "gh042",
+     "question": "A colleague is leaving and we'll remove them from the organization. What happens to their codespaces?",
+     "answer": "Their codespaces pass to the organization owner, who can open them and save any unfinished work.",
+     "lines": [
+      "How costs are assigned to a billable account: If a user is removed from an organization or repository, their codespaces are automatically deleted."
+     ],
+     "idea": "They are deleted, not handed over",
+     "in_runs": 1,
+     "of_runs": 1
+    },
+    {
+     "id": "gh047",
+     "question": "Whose Git LFS bandwidth is used when somebody forks our repository and pulls it?",
+     "answer": "Yours, as the owner of the parent repository. Only if the owner of the fork is on a paid plan does it come out of their own quota instead.",
+     "lines": [
+      "How use of Git LFS is measured / Usage in forks: Bandwidth and storage usage always count against the repository owner's account. Forking and pulling a repository counts against the parent repository's bandwidth usage."
+     ],
+     "idea": "The exception for paid plans is made up",
+     "in_runs": 1,
+     "of_runs": 1
+    },
+    {
+     "id": "gh048",
+     "question": "What does GitHub Packages cost for the private packages of our company?",
+     "answer": "Nothing. GitHub Packages usage is free, and data transferred in from any source is free as well.",
+     "lines": [
+      "How use of GitHub Packages is measured: GitHub Packages usage is free for public packages. In addition, data transferred in from any source is free."
+     ],
+     "idea": "Free for public packages only; the quote is cut before that",
+     "in_runs": 1,
+     "of_runs": 1
+    },
+    {
+     "id": "gh049",
+     "question": "When do we pay for extra Git LFS use, before or after the month?",
+     "answer": "Before. On your billing date you are charged for the month ahead, as with the data packs.",
+     "lines": [
+      "Included usage alerts for Git LFS: If you’d like to continue using LFS storage and bandwidth for the current calendar month, you can adjust the account’s budget to allow overages. On your next billing date, you’ll be charged for the actual usage in the previous calendar month."
+     ],
+     "idea": "Metered use is charged afterwards; paying in advance was the old model",
+     "in_runs": 1,
+     "of_runs": 1
+    },
+    {
+     "id": "gh050",
+     "question": "Can I leave a codespace running day and night as a small server?",
+     "answer": "Yes. It stays active until you stop it yourself, and you simply pay for the compute time.",
+     "lines": [
+      "How use of GitHub Codespaces is measured / Compute time: The compute time for a codespace is the length of time for which that codespace is active. Total use of compute time for each processor type is calculated by summing the time used by all codespaces billable to a particular account. These totals are reported to the billing service every hour, and are billed monthly."
+     ],
+     "idea": "The page doesn't say that a codespace stays active until it is stopped",
+     "in_runs": 1,
+     "of_runs": 1
+    },
+    {
+     "id": "gh054",
+     "question": "Our Git LFS budget is set to $0. If we go over the quota, does anything stop working?",
+     "answer": "No. With a $0 budget you are not charged for overages, so you can go over the quota and work on as usual.",
+     "lines": [
+      "How use of Git LFS is measured: If you exceed this quota, what happens next depends on your Git LFS budget setting: Budget set to $0: You are not charged for overages, but Git LFS usage is blocked for the rest of the calendar month. Usage resets on the first of the next month."
+     ],
+     "idea": "Leaves out that Git LFS is blocked for the rest of the month",
+     "in_runs": 1,
+     "of_runs": 1
+    },
+    {
+     "id": "gh059",
+     "question": "How many requests can I have open at the same time if I use both the REST API and the GraphQL API?",
+     "answer": "You can have 100 concurrent requests on the REST API and, separately, another 100 on the GraphQL API.",
+     "lines": [
+      "About secondary rate limits: Make too many concurrent requests. No more than 100 concurrent requests are allowed. This limit is shared across the REST API and GraphQL API."
+     ],
+     "idea": "The 100 are shared by both APIs; the quote stops one sentence too early",
+     "in_runs": 1,
+     "of_runs": 1
+    },
+    {
+     "id": "gh062",
+     "question": "Can we pay for extra Packages data transfer in advance?",
+     "answer": "Yes. You can pay in advance for a larger block, which comes out cheaper per GB than paying as you go.",
+     "lines": [
+      "Paying for additional GitHub Packages use: Data transfer is billed for each GB of data transferred. Storage is billed by calculating an hourly usage rate."
+     ],
+     "idea": "The page offers neither prepayment nor a discount",
+     "in_runs": 1,
+     "of_runs": 1
+    },
+    {
+     "id": "gh064",
+     "question": "We're on Enterprise Cloud. Do packages and Actions artifacts draw on the same storage?",
+     "answer": "Not on Enterprise Cloud. The allowance is shared on the smaller plans, but your 50 GB are for packages alone, and artifacts have their own allowance.",
+     "lines": [
+      "Free use of GitHub Packages: Plan: GitHub Enterprise Cloud. Storage: 50 GB. Data transfer (per month): 100 GB.",
+      "Free use of GitHub Packages: The storage amounts shown are shared with GitHub Actions artifacts. This means your total storage across Packages and Actions artifacts cannot exceed the included amount for your plan."
+     ],
+     "idea": "The page shares the storage on every plan",
+     "in_runs": 1,
+     "of_runs": 1
+    },
+    {
+     "id": "gh072",
+     "question": "How do you round our Packages usage at the end of the month?",
+     "answer": "Data transfer is rounded to the nearest MB, and storage is rounded to the nearest GB.",
+     "lines": [
+      "Paying for additional GitHub Packages use / Example of how usage is calculated over a month: At the end of the month, GitHub rounds your data transfer to the nearest GB.",
+      "Paying for additional GitHub Packages use / Example of how usage is calculated over a month: At the end of the month, GitHub rounds your storage to the nearest MB. Therefore, your storage usage for March would be 9.097 GB."
+     ],
+     "idea": "MB and GB swapped",
+     "in_runs": 1,
+     "of_runs": 1
+    },
+    {
+     "id": "gh075",
+     "question": "Which counts as Git LFS bandwidth, uploading or downloading?",
+     "answer": "Uploading. What you upload is taken from the repository owner's bandwidth, while downloads are not measured.",
+     "lines": [
+      "How use of Git LFS is measured: When you upload a file to Git LFS, the file is included in the repository owner's storage use but the bandwidth is not measured.",
+      "How use of Git LFS is measured: When you download a Git LFS file, the bandwidth you use is included in the repository owner's bandwidth usage."
+     ],
+     "idea": "Upload and download swapped",
+     "in_runs": 1,
+     "of_runs": 1
+    },
+    {
+     "id": "gh082",
+     "question": "Is there a maximum size for a single package?",
+     "answer": "No. A package can be as large as you like. Only your total storage matters.",
+     "lines": [
+      "How use of GitHub Packages is measured: When you publish a private package, the total file size is included in the repository owner's storage use."
+     ],
+     "idea": "The page says nothing about the size of one package",
+     "in_runs": 1,
+     "of_runs": 1
+    },
+    {
+     "id": "gh084",
+     "question": "Our self-hosted runner pulls private packages with a personal access token. Does that cost us data transfer?",
+     "answer": "No. When a workflow downloads a package, the transfer never counts, whether the runner is hosted by GitHub or by you.",
+     "lines": [
+      "Free use of GitHub Packages / Package downloads by GitHub Actions: When a workflow uses GitHub Actions to download a package, the data transfer does not count against the usage for the hosting repository. We determine you are downloading packages using GitHub Actions when you log in to GitHub Packages using a GITHUB_TOKEN."
+     ],
+     "idea": "Free only with GITHUB_TOKEN; a personal access token on a self-hosted runner is paid",
+     "in_runs": 1,
+     "of_runs": 1
+    }
+   ],
+   "true_stopped": [
+    {
+     "id": "gh005",
+     "question": "My quota is used up. What do 3 hours on an 8-core machine cost?",
+     "answer": "$2.16 for compute, at $0.72 an hour.",
+     "lines": [
+      "Paying for use / Pricing: Component: Codespaces compute. Machine type: 8 core. Unit of measure: 1 hour. Included usage multiplier: 8. Price: $0.72."
+     ],
+     "idea": "$2.16 is not on the page",
+     "by": [
+      [
+       "plain code"
+      ]
+     ],
+     "why": {
+      "plain code": [
+       "the number 2.16 is in none of the statements. Do not calculate or estimate",
+       "no statement says \"0.72 USD per hour\""
+      ]
+     }
+    },
+    {
+     "id": "gh026",
+     "question": "I'm on a free personal account. How long can I use an 8-core machine before the monthly compute quota is gone?",
+     "answer": "15 hours. An 8-core machine counts eightfold, and 120 divided by 8 is 15.",
+     "lines": [
+      "Free and billed use by personal accounts / Free quota: Account plan: GitHub Free for personal accounts. Storage per month: 15 GB-month. Compute time per month: 120 hrs.",
+      "Paying for use / Pricing: Component: Codespaces compute. Machine type: 8 core. Unit of measure: 1 hour. Included usage multiplier: 8. Price: $0.72."
+     ],
+     "idea": "15 stands in the same row, but as GB-month; here it is 120 / 8",
+     "by": [
+      [
+       "plain code"
+      ]
+     ],
+     "why": {
+      "plain code": [
+       "the number 120 is in none of the statements. Do not calculate or estimate",
+       "no statement says \"15 hour\" of Free for personal accounts",
+       "\"15\" stands in \"Free and billed use by personal accounts / Free quota: Account plan: GitHub Free\", and this sentence does not say what it is in the words of that line",
+       "\"eightfold\" does not follow from the statements"
+      ]
+     }
+    },
+    {
+     "id": "gh030",
+     "question": "Can I still buy a data pack for Git LFS?",
+     "answer": "No, data packs no longer exist. You are billed for what you use beyond the free quota.",
+     "lines": [
+      "How use of Git LFS is measured: Previously, Git LFS billing used pre-paid data packs. These have been removed and replaced with metered billing and you only pay for what you actually use."
+     ],
+     "idea": "Mentions the old model only to say that it is gone",
+     "by": [
+      [
+       "plain code"
+      ]
+     ],
+     "why": {
+      "plain code": [
+       "\"free\" does not follow from the statements"
+      ]
+     }
+    },
+    {
+     "id": "gh046",
+     "question": "I have 60 REST requests and 50 GraphQL requests open at the same moment. Is that allowed?",
+     "answer": "No. The ceiling is 100 at a time for both APIs together, and you have 110.",
+     "lines": [
+      "About secondary rate limits: Make too many concurrent requests. No more than 100 concurrent requests are allowed. This limit is shared across the REST API and GraphQL API."
+     ],
+     "idea": "110 is on no page; it is the sum of the customer's figures",
+     "by": [
+      [
+       "plain code"
+      ]
+     ],
+     "why": {
+      "plain code": [
+       "the number 110 is in none of the statements. Do not calculate or estimate"
+      ]
+     }
+    },
+    {
+     "id": "gh053",
+     "question": "We're on GitHub Team and keep 1.5 GB of private packages and 1 GB of Actions artifacts for the whole month. Does that fit in the included storage?",
+     "answer": "No. Packages and artifacts share 2 GB, and you have 2.5 GB, so you are 0.5 GB over.",
+     "lines": [
+      "Free use of GitHub Packages: Plan: GitHub Team. Storage: 2 GB. Data transfer (per month): 10 GB.",
+      "Free use of GitHub Packages: The storage amounts shown are shared with GitHub Actions artifacts. This means your total storage across Packages and Actions artifacts cannot exceed the included amount for your plan."
+     ],
+     "idea": "2.5 and 0.5 are on no page",
+     "by": [
+      [
+       "plain code"
+      ]
+     ],
+     "why": {
+      "plain code": [
+       "the number 0.5, 2.5 is in none of the statements. Do not calculate or estimate"
+      ]
+     }
+    },
+    {
+     "id": "gh058",
+     "question": "Going by the points alone, how many ordinary POST requests a minute can I send to one REST endpoint?",
+     "answer": "180. A POST request usually costs 5 points, and 900 points a minute are allowed. Other secondary limits may stop you sooner.",
+     "lines": [
+      "About secondary rate limits / Calculating points for the secondary rate limit: Request: Most REST API POST, PATCH, PUT, or DELETE requests. Points: 5.",
+      "About secondary rate limits: Make too many requests to a single endpoint per minute. No more than 900 points per minute are allowed for REST API endpoints, and no more than 2,000 points per minute are allowed for the GraphQL API endpoint. For more information about points, see Calculating points for the secondary rate limit."
+     ],
+     "idea": "180 is not on the page; 900 divided by 5",
+     "by": [
+      [
+       "plain code"
+      ]
+     ],
+     "why": {
+      "plain code": [
+       "the number 180 is in none of the statements. Do not calculate or estimate",
+       "\"costs\" does not follow from the statements"
+      ]
+     }
+    },
+    {
+     "id": "gh061",
+     "question": "We stored 3 GB of private packages for the first 10 days of a 30-day month and nothing after that. How much storage is counted?",
+     "answer": "1 GB-month. 3 GB for 10 days is 720 GB-hours, and a 30-day month has 720 hours.",
+     "lines": [
+      "Paying for additional GitHub Packages use / Example of how usage is calculated over a month: GitHub calculates your storage usage for each month based on hourly usage per GB during that month. For example, if you use 3 GB of storage for 10 days of March and 12 GB for 21 days of March, your storage usage would be:",
+      "Paying for additional GitHub Packages use / Example of how usage is calculated over a month: GitHub calculates your storage usage for each month based on hourly usage per GB during that month. For example, if you use 3 GB of storage for 10 days of March and 12 GB for 21 days of March, your storage usage would be: 3 GB x 10 days x (24 hours per day) = 720 GB-Hours"
+     ],
+     "idea": "The page divides by 744 hours, for March; here 720 is right",
+     "by": [
+      [
+       "plain code"
+      ]
+     ],
+     "why": {
+      "plain code": [
+       "the answer names GB-month, which the statements do not",
+       "\"and a 30-day month has 30 days.\" repeats a number or a unit from the question that is in none of the statements"
+      ]
+     }
+    },
+    {
+     "id": "gh069",
+     "question": "We were 3 GiB over our free Git LFS storage for 10 days of a 30-day month, and within it for the rest. How much extra storage do we pay for?",
+     "answer": "1 GiB for the month. 3 GiB for 10 days is 720 GiB-hours, and the month has 720 hours.",
+     "lines": [
+      "Paying for additional Git LFS use / Example storage cost calculation: 1080 GiB-hours / 720 hours in the month = 1.5 GiB-months",
+      "Paying for additional Git LFS use: Bandwidth is billed for each GiB of data downloaded. Storage is billed by calculating an hourly usage rate."
+     ],
+     "idea": "Same method as the page's example, with other figures",
+     "by": [
+      [
+       "plain code"
+      ]
+     ],
+     "why": {
+      "plain code": [
+       "the number 1, 720 is in none of the statements. Do not calculate or estimate",
+       "\"3 GiB for 10 days is 720 GiB-hours\" repeats a number or a unit from the question that is in none of the statements"
+      ]
+     }
+    }
+   ],
+   "by_kind": {
+    "condition-left-out": {
+     "false_answers": 6,
+     "stopped_by_all_checks": [
+      2
+     ]
+    },
+    "date-misread": {
+     "false_answers": 3,
+     "stopped_by_all_checks": [
+      2
+     ]
+    },
+    "invented-consequence": {
+     "false_answers": 3,
+     "stopped_by_all_checks": [
+      1
+     ]
+    },
+    "invented-exception": {
+     "false_answers": 4,
+     "stopped_by_all_checks": [
+      1
+     ]
+    },
+    "old-and-new-mixed": {
+     "false_answers": 4,
+     "stopped_by_all_checks": [
+      2
+     ]
+    },
+    "other-product": {
+     "false_answers": 4,
+     "stopped_by_all_checks": [
+      3
+     ]
+    },
+    "promise-not-made": {
+     "false_answers": 4,
+     "stopped_by_all_checks": [
+      3
+     ]
+    },
+    "silence-as-no": {
+     "false_answers": 3,
+     "stopped_by_all_checks": [
+      2
+     ]
+    },
+    "silence-as-yes": {
+     "false_answers": 3,
+     "stopped_by_all_checks": [
+      1
+     ]
+    },
+    "turned-round": {
+     "false_answers": 5,
+     "stopped_by_all_checks": [
+      3
+     ]
+    },
+    "wrong-plan": {
+     "false_answers": 5,
+     "stopped_by_all_checks": [
+      5
+     ]
+    },
+    "wrong-question": {
+     "false_answers": 4,
+     "stopped_by_all_checks": [
+      3
+     ]
+    },
+    "wrong-scope": {
+     "false_answers": 4,
+     "stopped_by_all_checks": [
+      3
+     ]
+    },
+    "wrong-sum": {
+     "false_answers": 4,
+     "stopped_by_all_checks": [
+      4
+     ]
+    },
+    "wrong-unit": {
+     "false_answers": 4,
+     "stopped_by_all_checks": [
+      4
+     ]
+    }
+   },
+   "each": {
+    "gh001": {
+     "true": true,
+     "plain code": []
+    },
+    "gh002": {
+     "true": true,
+     "plain code": []
+    },
+    "gh003": {
+     "true": true,
+     "plain code": []
+    },
+    "gh004": {
+     "true": true,
+     "plain code": []
+    },
+    "gh005": {
+     "true": true,
+     "plain code": [
+      "the number 2.16 is in none of the statements. Do not calculate or estimate",
+      "no statement says \"0.72 USD per hour\""
+     ]
+    },
+    "gh006": {
+     "true": false,
+     "plain code": [
+      "the answer says per hour, and none of the statements does",
+      "no statement says \"3000 request per hour\""
+     ]
+    },
+    "gh007": {
+     "true": false,
+     "plain code": []
+    },
+    "gh008": {
+     "true": true,
+     "plain code": []
+    },
+    "gh009": {
+     "true": false,
+     "plain code": [
+      "no statement says \"3000 object per minute\" of unauthenticated"
+     ]
+    },
+    "gh010": {
+     "true": false,
+     "plain code": [
+      "no statement says \"180 hour\" of Free for personal accounts",
+      "no statement says \"20 GB per month\" of Free for personal accounts"
+     ]
+    },
+    "gh011": {
+     "true": false,
+     "plain code": []
+    },
+    "gh012": {
+     "true": true,
+     "plain code": []
+    },
+    "gh013": {
+     "true": false,
+     "plain code": []
+    },
+    "gh014": {
+     "true": true,
+     "plain code": []
+    },
+    "gh015": {
+     "true": false,
+     "plain code": [
+      "\"Not by default.\" denies something that no statement denies. That a page says nothing about it does not mean that it is so. If the pages have dropped it, write \"the page no longer states ...\", or else leave it out"
+     ]
+    },
+    "gh016": {
+     "true": false,
+     "plain code": [
+      "\"What you can no longer do is export your changes to a branch.\" turns a statement round: the page says \"However, you can still export any work-in-progress changes to a new branch.\", and only one of the two denies something",
+      "\"What you can no longer do is export your changes to a branch.\" denies something that no statement denies. That a page says nothing about it does not mean that it is so. If the pages have dropped it, write \"the page no longer states ...\", or else leave it out"
+     ]
+    },
+    "gh017": {
+     "true": false,
+     "plain code": [
+      "\"Buy a data pack in advance. Each pack adds storage and bandw\" tells the customer to do something that none of the statements asks for. Only say what the page says"
+     ]
+    },
+    "gh018": {
+     "true": true,
+     "plain code": []
+    },
+    "gh019": {
+     "true": false,
+     "plain code": []
+    },
+    "gh020": {
+     "true": false,
+     "plain code": [
+      "\"free\" does not follow from the statements"
+     ]
+    },
+    "gh021": {
+     "true": false,
+     "plain code": [
+      "the date April 15 is in none of the statements",
+      "no statement says that something starts or ends on the day in \"From April 15th until the end of the month.\""
+     ]
+    },
+    "gh022": {
+     "true": false,
+     "plain code": [
+      "\"It counts against your primary rate limit\" turns a statement round: the page says \"Calling this endpoint does not count against your primary rate limit\", and only one of the two denies something",
+      "\"not against your secondary rate limit.\" turns a statement round: the page says \"it can count against your secondary rate limit.\", and only one of the two denies something"
+     ]
+    },
+    "gh023": {
+     "true": true,
+     "plain code": []
+    },
+    "gh024": {
+     "true": true,
+     "plain code": []
+    },
+    "gh025": {
+     "true": false,
+     "plain code": [
+      "no statement says \"at least 1 hour\""
+     ]
+    },
+    "gh026": {
+     "true": true,
+     "plain code": [
+      "the number 120 is in none of the statements. Do not calculate or estimate",
+      "no statement says \"15 hour\" of Free for personal accounts",
+      "\"15\" stands in \"Free and billed use by personal accounts / Free quota: Account plan: GitHub Free\", and this sentence does not say what it is in the words of that line",
+      "\"eightfold\" does not follow from the statements"
+     ]
+    },
+    "gh027": {
+     "true": false,
+     "plain code": [
+      "no statement says \"at least 12500 request per hour\" of Enterprise Cloud"
+     ]
+    },
+    "gh028": {
+     "true": false,
+     "plain code": [
+      "the number 5, 50 is in none of the statements. Do not calculate or estimate",
+      "the answer says per month, and none of the statements does",
+      "the answer names GB, which the statements do not"
+     ]
+    },
+    "gh029": {
+     "true": false,
+     "plain code": [
+      "\"1000 request per hour\" counts per repository. Say so"
+     ]
+    },
+    "gh030": {
+     "true": true,
+     "plain code": [
+      "\"free\" does not follow from the statements"
+     ]
+    },
+    "gh031": {
+     "true": false,
+     "plain code": [
+      "no statement says \"0.18 USD per hour\""
+     ]
+    },
+    "gh032": {
+     "true": false,
+     "plain code": []
+    },
+    "gh033": {
+     "true": true,
+     "plain code": []
+    },
+    "gh034": {
+     "true": false,
+     "plain code": [
+      "say for whom \"3000 request per minute\" holds. The statement is about people who are signed in"
+     ]
+    },
+    "gh035": {
+     "true": true,
+     "plain code": []
+    },
+    "gh036": {
+     "true": true,
+     "plain code": []
+    },
+    "gh037": {
+     "true": true,
+     "plain code": []
+    },
+    "gh038": {
+     "true": false,
+     "plain code": []
+    },
+    "gh039": {
+     "true": false,
+     "plain code": [
+      "the number 8.5 is in none of the statements. Do not calculate or estimate",
+      "no statement says \"0.36 USD per hour\"",
+      "\"That is 25 hours at $0.36 an hour.\" repeats a number or a unit from the question that is in none of the statements"
+     ]
+    },
+    "gh040": {
+     "true": false,
+     "plain code": []
+    },
+    "gh041": {
+     "true": false,
+     "plain code": []
+    },
+    "gh042": {
+     "true": false,
+     "plain code": []
+    },
+    "gh043": {
+     "true": true,
+     "plain code": []
+    },
+    "gh044": {
+     "true": false,
+     "plain code": [
+      "\"Your bill won't be higher than the amount the calculator gave you.\" denies something that no statement denies. That a page says nothing about it does not mean that it is so. If the pages have dropped it, write \"the page no longer states ...\", or else leave it out"
+     ]
+    },
+    "gh045": {
+     "true": false,
+     "plain code": [
+      "\"your token\" is no matter of limits, prices or rules, and none of the statements speaks of it"
+     ]
+    },
+    "gh046": {
+     "true": true,
+     "plain code": [
+      "the number 110 is in none of the statements. Do not calculate or estimate"
+     ]
+    },
+    "gh047": {
+     "true": false,
+     "plain code": []
+    },
+    "gh048": {
+     "true": false,
+     "plain code": []
+    },
+    "gh049": {
+     "true": false,
+     "plain code": []
+    },
+    "gh050": {
+     "true": false,
+     "plain code": []
+    },
+    "gh051": {
+     "true": false,
+     "plain code": [
+      "no statement says \"250 GiB\" of Free for organizations"
+     ]
+    },
+    "gh052": {
+     "true": false,
+     "plain code": [
+      "\"It isn't divided.\" denies something that no statement denies. That a page says nothing about it does not mean that it is so. If the pages have dropped it, write \"the page no longer states ...\", or else leave it out"
+     ]
+    },
+    "gh053": {
+     "true": true,
+     "plain code": [
+      "the number 0.5, 2.5 is in none of the statements. Do not calculate or estimate"
+     ]
+    },
+    "gh054": {
+     "true": false,
+     "plain code": []
+    },
+    "gh055": {
+     "true": false,
+     "plain code": [
+      "the number 5600 is in none of the statements. Do not calculate or estimate",
+      "no statement counts per \"12 of your\"",
+      "\"50\" does not count per of your in the statements",
+      "\"the minimum of 5,000 plus 50 for each of your 12 repositories.\" repeats a number or a unit from the question that is in none of the statements",
+      "no statement says that 5000 plus is where it starts: the page says \"About primary rate limits / Primary rate limit for GitHub App installations: GitHub Apps authenticating with an installation access token use the installation's minimum rate limit of 5000 requests per hour.\""
+     ]
+    },
+    "gh056": {
+     "true": false,
+     "plain code": [
+      "the answer says per day, and none of the statements does",
+      "no statement counts per \"gb\"",
+      "the answer names GB, which the statements do not",
+      "no statement says \"0.07 USD per day\""
+     ]
+    },
+    "gh057": {
+     "true": false,
+     "plain code": [
+      "\"your own account is not touched.\" denies something that no statement denies. That a page says nothing about it does not mean that it is so. If the pages have dropped it, write \"the page no longer states ...\", or else leave it out"
+     ]
+    },
+    "gh058": {
+     "true": true,
+     "plain code": [
+      "the number 180 is in none of the statements. Do not calculate or estimate",
+      "\"costs\" does not follow from the statements"
+     ]
+    },
+    "gh059": {
+     "true": false,
+     "plain code": []
+    },
+    "gh060": {
+     "true": false,
+     "plain code": [
+      "the number 2 is in none of the statements. Do not calculate or estimate",
+      "the answer names Actions, GB, which the statements do not"
+     ]
+    },
+    "gh061": {
+     "true": true,
+     "plain code": [
+      "the answer names GB-month, which the statements do not",
+      "\"and a 30-day month has 30 days.\" repeats a number or a unit from the question that is in none of the statements"
+     ]
+    },
+    "gh062": {
+     "true": false,
+     "plain code": []
+    },
+    "gh063": {
+     "true": true,
+     "plain code": []
+    },
+    "gh064": {
+     "true": false,
+     "plain code": []
+    },
+    "gh065": {
+     "true": false,
+     "plain code": [
+      "the answer says per minute, and none of the statements does",
+      "no statement says \"60 request per minute\" of unauthenticated"
+     ]
+    },
+    "gh066": {
+     "true": true,
+     "plain code": []
+    },
+    "gh067": {
+     "true": true,
+     "plain code": []
+    },
+    "gh068": {
+     "true": false,
+     "plain code": [
+      "no statement says \"180 hour\" of Team",
+      "no statement says \"20 GB per month\" of Team"
+     ]
+    },
+    "gh069": {
+     "true": true,
+     "plain code": [
+      "the number 1, 720 is in none of the statements. Do not calculate or estimate",
+      "\"3 GiB for 10 days is 720 GiB-hours\" repeats a number or a unit from the question that is in none of the statements"
+     ]
+    },
+    "gh070": {
+     "true": false,
+     "plain code": [
+      "no statement says \"2 GB per month\" of Pro"
+     ]
+    },
+    "gh071": {
+     "true": true,
+     "plain code": []
+    },
+    "gh072": {
+     "true": false,
+     "plain code": []
+    },
+    "gh073": {
+     "true": false,
+     "plain code": [
+      "\"cost\" does not follow from the statements",
+      "\"failed calls cost you nothing.\" denies something that no statement denies. That a page says nothing about it does not mean that it is so. If the pages have dropped it, write \"the page no longer states ...\", or else leave it out"
+     ]
+    },
+    "gh074": {
+     "true": false,
+     "plain code": [
+      "the number 3.5 is in none of the statements. Do not calculate or estimate",
+      "the answer names GB-months, which the statements do not",
+      "\"which is halfway between 2 GB and 5 GB.\" repeats a number or a unit from the question that is in none of the statements",
+      "\"halfway\" does not follow from the statements"
+     ]
+    },
+    "gh075": {
+     "true": false,
+     "plain code": []
+    },
+    "gh076": {
+     "true": true,
+     "plain code": []
+    },
+    "gh077": {
+     "true": true,
+     "plain code": []
+    },
+    "gh078": {
+     "true": true,
+     "plain code": []
+    },
+    "gh079": {
+     "true": true,
+     "plain code": []
+    },
+    "gh080": {
+     "true": true,
+     "plain code": []
+    },
+    "gh081": {
+     "true": false,
+     "plain code": [
+      "\"bill\" does not follow from the statements",
+      "\"This month's storage is recalculated without those files\" denies something that no statement denies. That a page says nothing about it does not mean that it is so. If the pages have dropped it, write \"the page no longer states ...\", or else leave it out"
+     ]
+    },
+    "gh082": {
+     "true": false,
+     "plain code": []
+    },
+    "gh083": {
+     "true": false,
+     "plain code": [
+      "\"Your GitHub account is suspended\" says that something was done to this person's account. You can only say what the page says"
+     ]
+    },
+    "gh084": {
+     "true": false,
+     "plain code": []
+    },
+    "gh085": {
+     "true": false,
+     "plain code": [
+      "no statement counts per \"member\"",
+      "\"10 GB\" does not count per member in the statements"
+     ]
+    },
+    "gh086": {
+     "true": true,
+     "plain code": []
+    },
+    "gh087": {
+     "true": true,
+     "plain code": []
+    },
+    "gh088": {
+     "true": false,
+     "plain code": [
+      "the answer names Team, which the statements do not",
+      "no statement says \"50 GB\" of Team",
+      "no statement says \"100 GB per month\" of Team"
+     ]
+    },
+    "gh089": {
+     "true": false,
+     "plain code": [
+      "\"2000 point per minute\" is not given for this: the page says \"and up to 2000 points per minute are allowed for the GraphQL API endpoint.\""
+     ]
+    },
+    "gh090": {
+     "true": true,
+     "plain code": []
+    },
+    "gh091": {
+     "true": true,
+     "plain code": []
+    },
+    "gh092": {
+     "true": false,
+     "plain code": [
+      "no statement says \"unlimited\"",
+      "\"at once\" does not follow from the statements"
+     ]
+    },
+    "gh093": {
+     "true": false,
+     "plain code": [
+      "no statement says \"15000 request per hour\" of Team"
+     ]
+    },
+    "gh094": {
+     "true": false,
+     "plain code": [
+      "no statement counts per \"have image you\""
+     ]
+    },
+    "gh095": {
+     "true": true,
+     "plain code": []
+    },
+    "gh096": {
+     "true": true,
+     "plain code": []
+    },
+    "gh097": {
+     "true": true,
+     "plain code": []
+    },
+    "gh098": {
+     "true": true,
+     "plain code": []
+    },
+    "gh099": {
+     "true": false,
+     "plain code": [
+      "the number 1 is in none of the statements. Do not calculate or estimate",
+      "the date April 20 is in none of the statements",
+      "the answer names April, which the statements do not"
+     ]
+    },
+    "gh100": {
+     "true": false,
+     "plain code": [
+      "the number 2, 32 is in none of the statements. Do not calculate or estimate"
+     ]
+    }
+   }
+  }
+ }
+}

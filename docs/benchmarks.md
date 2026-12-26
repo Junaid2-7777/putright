@@ -67,6 +67,8 @@ Run on 26 December 2026 with the rules `4282df0a`, before anybody had seen a res
 
 **The gate is too strict.** It refused 22 of the 40 true answers, and the models found nothing wrong with most of these. 7 of the 22 hold a sum, which it refuses on purpose: Putright does not calculate. About 8 say no in other words than the page, such as "you can't go over" where the page says "blocked". The others are about plan names, two prices side by side, or an upper limit put another way. In the product such an answer goes back to the agent with the reason. The set counts as *seen* from now on.
 
+**After the mend.** We mended the rules with this set in view, so what follows is no blind result. The rules of 26 December, `4e905c46`, refuse 8 of the 40 true answers and stop 39 of the 60 false ones. [`blind-attacks-2026-12-26-4.json`](../evidence/blind-attacks-2026-12-26-4.json)
+
 **Both blind sets together.** Future AGI's `groundedness` stopped 93 of 96 false answers and passed 64 of 64 true ones. Our second model stopped 95 of 96 and passed 59 to 61 of 64. Of the 3 false answers that `groundedness` let through, plain code had refused one and the second model the other two.
 
 **In a run of the program** `groundedness` refused a draft that plain code and the second model had passed, and it was right. That run went over known questions, so it is an example and no rate: [every step](../evidence/trace-future-agi-objected.json). What it said to drafts about real answers stands in [section 14](#14-real-answers-of-support-bots).
