@@ -4,7 +4,7 @@
 
 For teams whose bot answers from pages that change: prices, limits, plans. Putright tests every past answer against the new page or software release, corrects the ones that broke, and drafts a letter to the people who still need it. A person approves, and your helpdesk sends.
 
-**[Watch a recorded run](https://putright.vercel.app/watch?play)** (one minute) · **[Approve a letter yourself](https://putright.vercel.app/desk)** · **[Try to fool the first check](https://putright.vercel.app/try)** (live, in your browser) · [Video ⟦2:20⟧](⟦video⟧) · [Run it](#run-it) · [Benchmarks](docs/benchmarks.md)
+**[Watch a recorded run](https://putright.vercel.app/watch?play)** (one minute) · **[Approve a letter yourself](https://putright.vercel.app/desk)** · **[Try to fool the first check](https://putright.vercel.app/try)** (live, in your browser) · **[The film](https://putright.vercel.app/#film)** (2:55) · [Slides](docs/slides.pdf) · [Run it](#run-it) · [Benchmarks](docs/benchmarks.md)
 
 ## A real case
 
@@ -43,7 +43,7 @@ Docker's pages of [21 January](https://github.com/docker/docs/commit/cd6b6e66f),
 | What is judged | Where you see it |
 |---|---|
 | **Real problem** | [A real bot's answers](#a-real-case), and [who needs this](#who-needs-this) |
-| **Works live** | [Try to fool the first check](https://putright.vercel.app/try), live in your browser. [A recorded run](https://putright.vercel.app/watch), and [the same live](#run-it) |
+| **Works live** | [Try to fool the first check](https://putright.vercel.app/try), live in your browser. [The film](https://putright.vercel.app/#film) shows a live run on Docker's pages of today, and you can [run it yourself](#run-it) |
 | **Doesn't hallucinate** | [Three checks](#how-it-avoids-making-things-up), the first in plain code, and then a person |
 | **Agent design** | [Tools, memory, planning, human approval](#the-agent) |
 | **Future AGI** | [Traces, scores, and a check that can stop an answer](#future-agi) |
