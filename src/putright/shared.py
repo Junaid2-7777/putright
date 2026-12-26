@@ -9,6 +9,7 @@ import re
 import secrets
 import time
 from collections import deque
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import date
 from functools import lru_cache
@@ -84,9 +85,14 @@ class Shared:
         self.spent: deque[tuple[float, str]] = deque()  # every question and report of the last hour: when, and from where
         self.work = {"running": "", "checked": {}, "steps": {}, "again": [], "looking": False}  # again: answers whose repair a person sent back
         self.tasks: set[asyncio.Task] = set()
+        self.after_work: Callable[[], None] = lambda: None  # called whenever a piece of background work has ended, see plan_a_try() in work.py
         self.nearby: dict[tuple[str, str], list[dict]] = {}  # see near()
         self.reporting: set[str] = set()  # answers a person reported and we are testing now
-        self.unreadable: set[str] = set()  # past answers for which the model gave no reply. They wait for "Carry on" or a restart
+        self.unreadable: set[str] = set()  # past answers for which the model gave no reply. They wait for the next try, for "Carry on" or for a restart
+        self.down: set[str] = set()  # what an outage stopped and no row of the ledger says so: numbers of answers, "again 12" for a repair that was sent back, "retesting" for a re-test. A restart takes all of it up
+        self.next_try: dict[str, str] | None = None  # {"at"}: when the program takes up by itself what an outage stopped
+        self.tries_are_over = False  # whether the log has said so since a person pressed Carry on
+        self.loading = False  # it looks for a newer release by itself, and may load one in the next moment
         self.unreadable_pages = 0  # how many live pages the last look could not read
         self.said_again = lru_cache(maxsize=10_000)(self._said_again)  # the desk asks for every letter each time it is read, and a stored version never changes
         # People who are waiting on the page never queue behind a long run of repairs.
@@ -108,7 +114,12 @@ class Shared:
     def background(self, coroutine) -> None:
         task = asyncio.create_task(coroutine)
         self.tasks.add(task)
-        task.add_done_callback(self.tasks.discard)
+        task.add_done_callback(self._ended)
+
+    def _ended(self, task: asyncio.Task) -> None:
+        self.tasks.discard(task)
+        if not task.cancelled():  # else the program is being stopped
+            self.after_work()
 
     # Who is asking
 

@@ -345,9 +345,10 @@ def hand_over(store: Store, rows: list[dict], releases: dict[str, str], roots: t
     return counts
 
 
-async def first_reading(store: Store, lab: Callable[[str], Pages], releases: dict[str, str], current: str, watch: Callable[[dict, str], None] | None = None) -> tuple[dict[str, int], list[str]]:
+async def first_reading(store: Store, lab: Callable[[str], Pages], releases: dict[str, str], current: str, watch: Callable[[dict, str], None] | None = None) -> tuple[dict[str, int], dict[str, bool]]:
     """Find the lines each past answer stands on, in the pages of the day it was given, and see whether today's pages still hold them. The same answer to many people is read once.
-    An answer that contradicted its own page counts as wrong only if today's page contradicts it too, and one that its own page did not settle is held against today's. Returns what it found, and the answers it could not read."""
+    An answer that contradicted its own page counts as wrong only if today's page contradicts it too, and one that its own page did not settle is held against today's.
+    Returns what it found, and the answers it could not read: True if the model gave no reply, False if something else went wrong."""
     counts: dict[str, int] = {}
     turns, declined, gone_silent = asyncio.Semaphore(8), _declined(store), []
 
@@ -388,7 +389,7 @@ async def first_reading(store: Store, lab: Callable[[str], Pages], releases: dic
     for problem in {f"{type(e).__name__}: {str(e)[:200]}" for e in ended if isinstance(e, Exception) and not isinstance(e, NoReply)}:
         store.event("error", f"A past answer could not be read. {problem}")
     left = {a["id"] for a in store.rows("select id from answers where status='unchecked'")}
-    return counts, [a["id"] for same, e in zip(groups, ended, strict=True) if e is not None for a in same if a["id"] in left]
+    return counts, {a["id"]: isinstance(e, NoReply) for same, e in zip(groups, ended, strict=True) if e is not None for a in same if a["id"] in left}
 
 
 def _too_soon(answer: dict, pages: Pages) -> str:
@@ -458,17 +459,18 @@ def compare_ahead(answers: list[dict], gone: dict[str, list], known: dict, relea
     verdicts(found, release.after)
 
 
-async def mend(store: Store, answer: dict, detail: dict, release: Release, known: dict | None = None, watch=None, use_agent: bool = True, note: str = "") -> dict:
-    """note is what a person at the desk said about the last repair. It goes to the agent, and the result passes the same gate."""
+async def mend(store: Store, answer: dict, detail: dict, release: Release, known: dict | None = None, watch=None, use_agent: bool = True, note: str = "", begins: Callable[[], None] = lambda: None) -> dict:
+    """note is what a person at the desk said about the last repair. It goes to the agent, and the result passes the same gate.
+    begins: called just before the agent is asked, so not for a repair by lookup. If it raises an error, the agent is not asked and nothing is written down."""
     given = {"question": answer["question"], "old_answer": answer["body"], "gone": detail["gone"] or [line["text"] for line in detail.get("lines") or []], "release": release.after.version}
     with span("put right one answer", "AGENT", given, session=answer["id"]) as s:
-        row = await _mend(store, answer, detail, release, known, watch, use_agent, note)
+        row = await _mend(store, answer, detail, release, known, watch, use_agent, note, begins)
         s.output({k: row[k] for k in ("status", "message", "method", "action", "action_reason", "reason")})
         s.score("repair_proof", row["status"] == "repaired", row["reason"] or "The proof gate passed.")
         return row
 
 
-async def _mend(store: Store, answer: dict, detail: dict, release: Release, known: dict | None, watch, use_agent: bool, note: str) -> dict:
+async def _mend(store: Store, answer: dict, detail: dict, release: Release, known: dict | None, watch, use_agent: bool, note: str, begins: Callable[[], None]) -> dict:
     key = alike(store, answer, detail, release, note)
     if answer["check_kind"] == "pages":
         on, published, check = in_words(date.fromisoformat(answer["answered"][:10])), in_words(date.fromisoformat(release.published)), json.loads(answer["check_data"])
@@ -478,12 +480,13 @@ async def _mend(store: Store, answer: dict, detail: dict, release: Release, know
         lines = detail.get("lines") or []
         detail = detail | {"lines": lines if check.get("standing") == WRONG else release.after.missing(lines)}  # an answer that no line settles comes with all of its lines, and most may still be there
         given = closest(store, answer["question"], answer["id"], note)
+        begins()
         work = correct(answer | {"body": plain(answer["body"])}, check, detail["lines"], release.after, on, published, watch, note, _last_told(store, answer, release), release.before, **({"lessons": for_the_agent(given)} if given else {}))
         row = await in_time(work, FROM_PAGES) or {"method": "agent", "status": "needs a person", "code": "", "message": "", "steps": []} | silent(FROM_PAGES)
         if given and row["proof"].get("tokens") != 0:  # else no agent wrote it, because the page only says the same in other words
             row["proof"]["lessons"] = given
     else:
-        row = await _mend_code(store, answer, detail, release, known, watch, use_agent, note)
+        row = await _mend_code(store, answer, detail, release, known, watch, use_agent, note, begins)
     if row["proof"].get("why") in DOWN and store.one(f"select 1 from repairs r where answer=? and after_release=? and not {HELD_UP}", answer["id"], release.after.version):
         raise HeldUp(row["reason"])
     if detail.get("owed") and row["status"] != "repaired" and row["proof"].get("why") not in DOWN:
@@ -535,7 +538,7 @@ def _last_told(store: Store, answer: dict, release: Release) -> str:
     return row["message"] if (row := _last_letter(store, answer, release.after.version)) else ""
 
 
-async def _mend_code(store: Store, answer: dict, detail: dict, release: Release, known: dict | None, watch, use_agent: bool, note: str) -> dict:
+async def _mend_code(store: Store, answer: dict, detail: dict, release: Release, known: dict | None, watch, use_agent: bool, note: str, begins: Callable[[], None] = lambda: None) -> dict:
     """Try the lookup first. Call the agent only if a name has no certain new home, or if moving it does not make the code run."""
     gone = [tuple(p) for p in detail["gone"]]
     check = json.loads(answer["check_data"])
@@ -582,6 +585,7 @@ async def _mend_code(store: Store, answer: dict, detail: dict, release: Release,
             row["steps"] = [{"step": "look up", "about": f"moving the imports was not enough: {str(why)[-250:]}", "ok": False}]
 
     if row["status"] != "repaired" and use_agent:
+        begins()
         case = Case(answer["question"], answer["body"], gone, release.before, after, watch=watch, released=release.published, fails=fails, about=about, proven_before=proven_repairs(store, version, gone, answer["id"]))
         if note:
             last = store.one("select code from repairs where answer=? and after_release=?", answer["id"], version)

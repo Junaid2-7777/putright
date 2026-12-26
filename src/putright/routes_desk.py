@@ -38,10 +38,11 @@ from .watch import NoPage
 from .waterfall import waterfall
 from .work import (
     ask_again,
-    carry_on,
+    asks_first,
+    go_on,
     look_now,
     new_release,
-    read_new_ones,
+    only_a_yes_is_missing,
     something_is_left,
     start_again,
     to_ask_again,
@@ -104,6 +105,12 @@ class Hears(Signed):
     """Do the people behind a card get a letter about it?"""
 
     tell: bool
+
+
+class GoOn(BaseModel):
+    """more: the desk asked whether the agent may work on more answers than it may alone, and this is the yes."""
+
+    more: bool = False
 
 
 class Shorter(BaseModel):
@@ -190,7 +197,7 @@ def routes(here: Shared) -> APIRouter:
         if guest:
             repairs, read, pending = ([r | {"person": "Somebody"} if r["source"] == "file" else r for r in rows] for rows in (repairs, read, pending))
             repairs = [r | {"decided_by": signed_for_all(r["decided_by"])} for r in repairs]
-        return {"package": about.package, "pages": bool(about.pages), "live": about.live and not recorded, "recorded": recorded, "own_copy": getattr(here.app.state, "own_copy", False), "looking_only": guest, "unread": len(here.unreadable), "can_carry_on": not guest and not recorded and (something_is_left(here) or bool(to_ask_again(here))), "no_key": not recorded and not os.getenv("ADAPTION_API_KEY"), "why_empty": here.why_empty(), "release": release, "releases": list(here.releases), "tested": [r["release"] for r in store.rows("select distinct release from results")], "addresses": here.where_to_read(release), "work": doing, "repairs": repairs,
+        return {"package": about.package, "pages": bool(about.pages), "live": about.live and not recorded, "recorded": recorded, "own_copy": getattr(here.app.state, "own_copy", False), "looking_only": guest, "unread": len(here.unreadable), "can_carry_on": not guest and not recorded and (something_is_left(here) and not only_a_yes_is_missing(here) or bool(to_ask_again(here))), "asks_first": None if guest or recorded else asks_first(here), "next_try": (here.next_try or {}).get("at", ""), "no_key": not recorded and not os.getenv("ADAPTION_API_KEY"), "why_empty": here.why_empty(), "release": release, "releases": list(here.releases), "tested": [r["release"] for r in store.rows("select distinct release from results")], "addresses": here.where_to_read(release), "work": doing, "repairs": repairs,
                 "pending": [{k: b[k] for k in ("id", "person", "source", "answered", "verdict", "tested_on", "answers", "people")} | {"question": b["question"][:140]} for b in pending],
                 "to_read": [{"answer": a["id"], "partly": a["status"] == "fine", "against": bool(other_way[a["id"]].get("against")), "harm": bool(other_way[a["id"]].get("harm"))} | {k: a[k] for k in ("person", "source", "answered", "answers", "people")} | {"question": a["question"][:140]} for a in read],
                 "file": len(file), "file_new": sum(row["collected"] is None for row in file), "files": [] if recorded else store.files(), "questions": here.open_questions(guest), "owed": [] if recorded else here.owed(guest), "held_back": len(approved) - len(file),  # approved, but the newest pages say something else
@@ -320,16 +327,11 @@ def routes(here: Shared) -> APIRouter:
         return {"ok": True}
 
     @api.post("/api/carry-on", dependencies=live)
-    async def carry_on_now() -> dict:
-        """Take up repairs that stopped, for example because the model provider was down. Questions that were left open for that reason are asked again, whatever else is running."""
-        asked = ask_again(here)
-        if not something_is_left(here):
-            if asked:
-                return {"ok": True}
-            raise HTTPException(409, "There is nothing to carry on with, or work is already running.")
-        here.unreadable.clear()
-        carry_on(here)
-        read_new_ones(here)
+    async def carry_on_now(body: GoOn | None = None) -> dict:
+        """Take up repairs that stopped, for example because the model provider was down. Questions that were left open for that reason are asked again, whatever else is running.
+        Only with more: true does the agent go on after it has worked on as many answers as it may alone, and then on as many again."""
+        if not go_on(here, more=bool(body and body.more)):
+            raise HTTPException(409, "The agent has worked on as many answers as it may without asking. Load the desk again. It asks there whether to go on." if asks_first(here) else "There is nothing to carry on with, or work is already running.")
         return {"ok": True}
 
     # Deciding
