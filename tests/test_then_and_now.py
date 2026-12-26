@@ -1,5 +1,6 @@
 """What a letter says about a change is held against the stored pages of both days. The service here is made up, and so is every sentence of its pages."""
 import asyncio
+from pathlib import Path
 
 import pytest
 from test_facts import YES, script
@@ -190,3 +191,44 @@ def test_what_still_holds_is_not_called_out_of_date(monkeypatch, kiln):
     more = "On Hobby a shelf still holds up to 8 GB. On Pro it holds up to 90 GB."
     row = correct(monkeypatch, kiln, SHELF, answer=more, cites=("On Hobby",), stood=("On Hobby",))
     assert "This is what the page says about that now." in row["message"] and "out of date" not in row["message"]
+
+
+PLANS = [{"page": "Plans", "under": "Trial", "text": "New accounts start with a trial of 20 days and a one-time grant of $7."},
+         {"page": "Plans", "under": "Small pots cost less here. We only charge you for the kilns that you use. / Free",
+          "text": "Up to 3 shelves of 1 GB, and a place in the queue."},
+         {"page": "Plans", "under": "Free",
+          "text": "Every studio can stay on the Free plan. It costs $0 a month, includes $7 of credit each month, and needs no card."},
+         {"page": "Plans", "under": "Table",
+          "text": "Plan: Hobby. Shelves: 8. Shelf size: 8 GB. Guests: 20. Kilns: 4. Queue: Fast. Support: By mail."}]  # fmt: skip
+
+
+@pytest.mark.parametrize("answer", [
+    "Your trial ends after 20 days or when the grant of $7 is spent, and your jobs stop. Go to the Free plan on the billing page and start them "
+    "again; it includes $7 of credit each month, and every bill starts it anew for you and for your studio.",
+    "The Free plan costs $0 a month and includes $7 of credit each month. Free keeps 3 shelves of 1 GB each for you and for your guests, "
+    "and Hobby has 8 shelves of 8 GB, 20 guests and 4 kilns for you and your whole studio.",
+    "When your trial of 20 days ends, your jobs stop. The Free plan gives $7 of credit each month, with up to 3 shelves of 1 GB, "
+    "and it has a place in the queue for each of your jobs and for those of all the people in your studio.",
+])  # fmt: skip
+def test_the_letter_shows_the_line_with_the_new_figure(answer):
+    """It showed the grant of the trial, another plan's row, or a slogan: whichever line had the most figures in common with the answer."""
+    here = Pages("Kiln", Path("nowhere"), "2026.12.1", KILN)
+    said = facts.Said(facts.Stated(answer=answer, because=[1], changed=""), PLANS, None, [], 1, 1)
+    old = "The trial ends after 20 days, or once the grant of $7 is spent. Free includes $2 of credit each month."
+    text = letters.corrected(said, [{"page": "Plans", "under": "", "text": OLD}], "5 March 2026", "1 December 2026", old=old, pages=here)
+    assert "includes $7 of credit each month" in text.partition("says:")[2] and letters.length(text) <= letters.MOST_OF_A_LETTER, text
+
+
+def test_a_slogan_is_no_heading():
+    line = PLANS[1] | {"text": "Up to 3 shelves of 1 GB."}
+    assert letters.quoted(letters._named([(line, line["text"])])) == "> Free: Up to 3 shelves of 1 GB."
+    asked = line | {"under": "Questions / Is the $7 one-time or monthly?"}
+    assert "Is the $7 one-time or monthly?" in letters.quoted(letters._named([(asked, line["text"])])), "a question says what the line is about"
+
+
+@pytest.mark.parametrize("rule", ["… This does not apply to live streams. …", f"Storage is limited. {'- One more limit of another thing. ' * 9}"])
+def test_a_withdrawal_shows_no_line_that_cannot_stand_alone(kiln, rule):
+    said, days = "Each key may send 900 requests per hour.", ("5 March 2026", "1 December 2026")
+    about = lambda text: [{"page": "Plans", "under": "", "text": text}]  # noqa: E731
+    say = lambda text: letters.withdrawn(said, lines(kiln[0], "Each key"), *days, pages=kiln[1], about=about(text))  # noqa: E731
+    assert "What they say about it now" not in say(rule) and "What they say about it now" in say("Requests are subject to fair use.")

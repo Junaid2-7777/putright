@@ -291,3 +291,21 @@ def out_of_date(passages: Sequence[str], gone: Sequence[str], today: Sequence[st
     found = set(outdated(" ".join(alone), list(today), list(gone), question, names))
     with _in_the_words_of(names):
         return [i for i, x in enumerate(alone) if i in found or without_another(x, "", list(today), names, list(gone)) or _only_an_end(x, gone, today)]
+
+
+def what_is_new(answer: str, told: str, names: Names | None = None) -> str:
+    """The part of the new answer that gives a figure which the old one did not: best one of the kind and for the time that the old one gave.
+    "$5 each month" is new to somebody who was told of $1 each month and of a grant of $5.
+    If the part does not name its plan, the last one named stands before it."""
+    figure = lambda claim: (claim.value, claim.unit or claim.noun, claim.direct)  # noqa: E731
+    best, found, plan = 0, "", ""
+    with _in_the_words_of(names):
+        had = {figure(claim) for claim in _claims(told)}
+        for piece in re.split(r"(?<=[.!?;]) |, (?:(?:and|but|while) )?| and (?=(?:it|you|your|the) )", answer):
+            new = {figure(claim) for claim in _claims(piece)} - had
+            fits = max((3 if any(x[1:] == y[1:] for y in had) else 2 if any(x[1] == y[1] for y in had) else 1 for x in new), default=0)
+            named = who(wording(piece))
+            if fits > best:
+                best, found = fits, piece if named or not plan else f"{plan}: {piece}"
+            plan = wording(piece)[named[-1][0] : named[-1][1]] if named else plan
+    return found.strip(" .;")

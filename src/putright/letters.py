@@ -28,6 +28,7 @@ from .then_and_now import (
     lines_of,
     out_of_date,
     said_so,
+    what_is_new,
 )
 
 if TYPE_CHECKING:
@@ -241,6 +242,28 @@ def _one(said: str, shown: list[tuple[dict, str]], leave: set = frozenset()) -> 
     return shown
 
 
+def _proves(news: str, line: dict, text: str, question: str, pages: Pages | None) -> bool:
+    return _bare(news, [line | {"text": text}], question, pages) and _figures(news) <= _figures(text)
+
+
+def _line_with(news: str, shown: list[tuple[dict, str]], lines: list[dict], question: str, pages: Pages | None) -> list[tuple[dict, str]]:
+    """The line that bears out what is new in the answer by itself, cut to that: one of those that are shown anyway, or else any.
+    A letter without it proves something else: the trial's $5 in place of the monthly $5."""
+    if not news:
+        return []
+    others = ((lines[i], x["text"]) for i in _nearest(news, lines) for x in _forms(lines[i], news))
+    return next(([(line, text)] for line, text in (*shown, *others) if _proves(news, line, text, question, pages)), [])
+
+
+def _with_the_news(shown: list[tuple[dict, str]], news: list[tuple[dict, str]], core: str, most: int = 2) -> list[tuple[dict, str]]:
+    """The lines of a letter with the one that holds the new figure among them, in place of the one that says least."""
+    if not news or news[0] in shown:
+        return shown
+    others = [x for x in shown if x[0]["text"] != news[0][0]["text"]]
+    kept = [others[i] for i in _nearest(core, [line for line, _ in others])[: most - 1]] if others else []
+    return [*news, *kept]
+
+
 def in_words(day: date) -> str:
     return f"{day.day} {day:%B %Y}"
 
@@ -274,7 +297,15 @@ def _on_one_page(shown: list[tuple[dict, str]], pages: Pages | None) -> list[tup
 def _named(shown: list[tuple[dict, str]]) -> list[dict]:
     """The lines as they are quoted. If they are from one page, the address below names it. The heading stays: a figure means little without it."""
     alone = len({line["page"] for line, _ in shown}) == 1
-    return [line | {"text": text} | ({"page": "", "under": "" if line["under"] == line["page"] else line["under"]} if alone else {}) for line, text in shown]
+    said = [line | {"text": text, "under": _heading(line["under"])} for line, text in shown]
+    return [x | {"page": "", "under": "" if x["under"] == x["page"] else x["under"]} for x in said] if alone else said
+
+
+def _heading(under: str) -> str:
+    """The headings above a line from the last one that is no slogan: "Pay less. We only charge you for what you use. / Free" is "Free"."""
+    named = under.split(" / ")
+    slogans = [i for i, x in enumerate(named) if re.search(r"[.!](?: |$)", x) and len(x.split()) > 5]
+    return " / ".join(named[slogans[-1] + 1 :]) if slogans else under
 
 
 def _look(lines: list[dict], pages: Pages | None, most: int = 1) -> list[str]:
@@ -461,8 +492,10 @@ def corrected(said: Said, old_lines: list[dict], answered: str, on: str, was_wro
     notes = [f"{label}{note}"] if note and _adds(note, part or old, answer, question, pages) else []
     two = _shown(core, said.lines, question, pages)
     two = _one(core, two) if len(two) > 1 else two
-    first = _nearest(core, [line for line, _ in two])[:1]
-    decides = two[first[0]][0]["text"] if first else ""
+    news = _line_with(what_is_new(answer, part or old, pages.names if pages else None), two, said.lines, question, pages)
+    two = _with_the_news(two, news, core)
+    last = news or [two[i] for i in _nearest(core, [line for line, _ in two])[:1]]  # what stays if there is room for one line only
+    decides = last[0][0]["text"] if last else ""
     elsewhere = " Another page may still give the figure." if silent and old_lines and not was_wrong else ""
 
     def written(shown: list[tuple[dict, str]], checked: str, bare: bool = False) -> str:
@@ -471,8 +504,13 @@ def corrected(said: Said, old_lines: list[dict], answered: str, on: str, was_wro
         look = _look([line | {"text": text} for line, text in sorted(shown, key=lambda x: x[0]["text"] != decides)], pages)
         return _signed([begin.replace(", and I am sorry.", ". I am sorry.") if bare else begin, answer, *notes, *_page(shown, on, pages), *still_open(() if part else said.left, pages), *look, checked + elsewhere, *ask(pages)], pages)
 
-    one = _one(core, two, set() if numbers(DATE.sub(" ", core)) else rates(core))  # the line that says "unlimited" need not say that there is no limit per hour either
-    return _short_enough([written(two, APPROVED), written(one, APPROVED), written(two, SENT), written([two[i] for i in first], SENT), written([two[i] for i in first], SENT, bare=True)])
+    one = _with_the_news(_one(core, two, set() if numbers(DATE.sub(" ", core)) else rates(core)), news, core, 1)  # the line that says "unlimited" need not say that there is no limit per hour either
+    return _short_enough([written(two, APPROVED), written(one, APPROVED), written(two, SENT), written(last, SENT), written(last, SENT, bare=True)])
+
+
+def _can_stand_alone(text: str) -> bool:
+    """A rule that a letter shows by itself. Not if it goes on about a sentence that was cut off, and not if it is a whole list of them."""
+    return len(text.split()) <= MOST_OF_A_LINE and not re.match(r"… (?:This|That|These|Those|It|They|Both)\b", text)
 
 
 def withdrawn(old: str, lines: list[dict], answered: str, on: str, was_wrong: bool = False, earlier: str = "", part: bool = False, then: str = "", pages: Pages | None = None, question: str = "",
@@ -494,7 +532,7 @@ def withdrawn(old: str, lines: list[dict], answered: str, on: str, was_wrong: bo
         if lost and still:  # nobody has to give up what the page still says
             said[0] = f"{begin} I can no longer stand behind {' and '.join(lost)}, and I am sorry. {NOT_ANY_MORE}that part."
     holds = [] if not lines or was_wrong else [(x, _tighter(excerpt(x, old), old)["text"]) for x in (still if lost else ())][:2]
-    rules = [] if not lines or was_wrong or len(holds) > 1 else [(x, x["text"]) for x in about][:1]
+    rules = [] if not lines or was_wrong or len(holds) > 1 else [(x, x["text"]) for x in about if _can_stand_alone(x["text"])][:1]
 
     def written(shown: list[tuple[dict, str]]) -> str:
         shown = _on_one_page(shown, pages)
