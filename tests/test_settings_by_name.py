@@ -176,7 +176,7 @@ def test_a_name_that_is_missing_does_not_make_the_answer_out_of_date(monkeypatch
     ("Plan: Free. Pulls per 6 hours: 200.", "Free. Pulls per 6 hours: 200."), ("Plan: Free. Pulls per hour: 40.", "Free. Pulls per hour: 40."),
     ("Plan: Free. … Shelves: 3. …", "Free. … Shelves: 3. …"),
     ("Status: 429. Description: Too many requests.", "Status: 429. Description: Too many requests."),  # "429." alone would not say what it is
-    ("Guests. Free: No. Pro: Yes.", "Guests. Free: No. Pro: Yes."),
+    ("Guests. Free: No. Pro: Yes.", "Guests. Free: No. Pro: Yes."), ("Hobby: For small studios.", "Hobby: For small studios."), ("Pro: $12 per month. …", "Pro: $12 per month. …"),
 ])  # fmt: skip
 def test_a_row_is_quoted_by_its_cells(line, shown):
     """"From a table: Variable: … Default: … Description: …" read like a dump of data."""
