@@ -23,13 +23,13 @@ from pydantic import BeforeValidator
 
 from . import levels, who
 from .decide import QUIET, TELL, Decision
-from .engine import decide_again, in_words, who_hears
+from .engine import CALLED_WRONG, decide_again, in_words, who_hears
 from .facts import closest
 from .libraries import LIBRARIES
 from .owed import still_owed
 from .pages import addresses, day_of, time_of
 from .releases import with_found
-from .store import HELD_UP, NEVER_SENT, OVERTAKEN, STAYS, Store, overtaken, today
+from .store import DOWN, HELD_UP, NEVER_SENT, OVERTAKEN, STAYS, Store, overtaken, today
 from .twins import grouped, said, state
 
 QUESTIONS_PER_HOUR, QUESTIONS_PER_HOUR_FROM_ALL = 8, 60
@@ -230,9 +230,16 @@ class Shared:
         return bool(self.store.one("select 1 from results where answer=? and release=? and verdict='fine'", row["answer"], coming))
 
     def note_left(self, answer_id: str) -> tuple[int, str]:
-        """What the operator wrote about the last repair of this answer, if a newer version came before the decision, or if it has to be written again. The next repair is made with it. Also the number of that repair."""
-        last = self.store.one("select id, coalesce(same_as, id) as first, approval, json_extract(proof, '$.note') as note, json_extract(proof, '$.why') as why from repairs where answer=? and method!='none' order by id desc", answer_id)
-        return (last["id"], self.store.get(f"again {last['id']}") or self.store.get(f"again {last['first']}") or last["note"] or "") if last and (last["approval"] == OVERTAKEN or last["why"] == NEVER_SENT) else (0, "")
+        """What the operator wrote about the last repair of this answer, if a newer version came before the decision, or if it has to be written again. The next repair is made with it. Also the number of that repair.
+        An outage takes no note away: it stays with the repair that came to nothing, or with the answer that the operator called wrong."""
+        last = self.store.one("""select id, coalesce(same_as, id) as first, method, approval, json_extract(proof, '$.note') as note, json_extract(proof, '$.why') as why from repairs r where answer=?
+          and (method!='none' or approval='waiting' and exists (select 1 from settings where key='again ' || coalesce(r.same_as, r.id) and value!='')) order by id desc""", answer_id)  # fmt: skip
+        return (last["id"], self.store.get(f"again {last['id']}") or self.store.get(f"again {last['first']}") or last["note"] or "") if last and (last["method"] == "none" or last["approval"] == OVERTAKEN or last["why"] in (*DOWN, NEVER_SENT)) else (0, "")
+
+    def note_went_along(self, answer_id: str, last: int) -> None:
+        """The repair on a newer version has the note now. If the operator had called the answer wrong and the agent never came to an end with it, that card is over as well."""
+        self.store.put(f"again {last}", "")
+        self.store.write("update repairs set approval=? where answer=? and method='none' and action_reason=? and approval='waiting' and exists (select 1 from repairs later where later.answer=repairs.answer and later.id>repairs.id)", OVERTAKEN, answer_id, CALLED_WRONG)
 
     def decision(self, answer_id: str, but_not: int = 0) -> bool:
         """Does a finished repair of this answer wait for a decision? A second one beside it would stand in its way."""
@@ -247,7 +254,7 @@ class Shared:
         found = self.store.rows(f"""select (select verdict from results t where t.answer=r.answer and t.release=r.after_release order by t.id desc limit 1) as verdict, json_extract(a.check_data, '$.standing') as standing, json_extract(r.proof, '$.still_true') as still_true, coalesce(json_extract(r.proof, '$.changed'), '') as changed,
           coalesce(json_extract(r.proof, '$.same_for_them'), '') as same_for_them, coalesce(json_extract(r.proof, '$.chosen.action'), '') as chosen, a.stays_on_old,
           r.id,coalesce(r.same_as, r.id) as same_as,r.alike,r.answer,r.method,r.status,r.action,r.action_reason,r.approval,r.decided_by,r.reason,r.after_release,a.person,a.source,a.answered,substr(a.question,1,140) as question,a.release as now_on,a.original_body is not null as mended, d.seen, case when d.send then d.sent end as sent, case when d.unsent then null else d.collected end as collected, d.unsent
-          from repairs r join answers a on a.id=r.answer left join deliveries d on d.repair=r.id where not {HELD_UP} and (r.after_release=? or r.method='none'
+          from repairs r join answers a on a.id=r.answer left join deliveries d on d.repair=r.id where not {HELD_UP} and (r.after_release=? or r.method='none' and r.approval!='{OVERTAKEN}'
           or r.approval='waiting' and (r.status in ('repaired','taken back') or r.after_release=(select release from results t where t.answer=r.answer order by t.id desc limit 1))) order by a.source desc, r.id""", release := self.store.get("release"))  # fmt: skip
         return [r | {"blocked": self.too_late(r, release)} for r in found]
 

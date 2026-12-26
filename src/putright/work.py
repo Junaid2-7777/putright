@@ -213,7 +213,7 @@ async def run_release(here: Shared, old: str, new: str, retested: bool = False, 
                     for r, (last, _) in zip(same, notes, strict=True):
                         here.mind_who_stays(r["id"])
                         if last:
-                            store.put(f"again {last}", "")
+                            here.note_went_along(r["id"], last)
                 except limits.Enough:
                     not_begun.extend(r["id"] for r in same)
                 finally:
