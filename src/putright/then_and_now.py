@@ -6,14 +6,16 @@ Whatever cannot be read off the pages counts as not found."""
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import replace
 from datetime import date
+from math import isclose
 
 from .fact_gate import (
     CLAUSE,
     DATE,
+    KILOBYTES,
     LEFT_OUT,
     NAMES,
     NEGATES,
@@ -297,6 +299,9 @@ OFF = r"(?:no longer|deprecated|removed|renamed|replaced|superseded|retired|disc
 FOR_SOME = re.compile(r"(?:^|(?<=[.;:] ))For (?!example|instance|more\b|all\b|every|each|any\b|most\b|the best)([^,.;:]{3,40}), (?=\S)")
 
 
+SHORT = {"s": "second", "sec": "second", "m": "minute", "min": "minute", "h": "hour", "hr": "hour", "ms": "millisecond"} | {x.lower(): x for x in (*SECONDS, *KILOBYTES)}
+
+
 def points(text: str) -> list[str]:
     """The sentences of an answer one by one, in the order in which they stand there: a point of a list is one, and so is each line of code."""
     out: list[str] = []
@@ -338,69 +343,80 @@ def first_that_says(name: str, line: str) -> str:
     return next((x for x in SENTENCE.split(line) if name in x), line)
 
 
-def _same_number(said: str, unit: str, page: str) -> bool:
-    """Is it the same value? A page gives 60000 for a setting in milliseconds, and an answer says 60 seconds."""
-    one, other, unit = float(said.replace(",", "")), float(page.replace(",", "")), re.sub(r"s$", "", unit.lower())
-    unit = {"s": "second", "sec": "second", "min": "minute", "m": "minute", "h": "hour", "hr": "hour", "ms": "millisecond"}.get(unit, unit)
+def _with_unit(m: re.Match) -> str:
+    """The number of a default with its unit, if that is one of time or of size: "20 minute", "5 GB", and "30" for "30 connections"."""
+    unit = (m["unit"] or "").lower()
+    return f"{m['number']} {SHORT.get(unit) or SHORT.get(unit.removesuffix('s'), '')}".strip()
+
+
+def _same_value(one: str, other: str) -> bool:
+    """Is it the same default? A page gives 60000 for a setting in milliseconds or 10485760 for one in bytes, and an answer says 60 seconds or 10 MB.
+    Without a unit on either side only the same number will do. Some count 1000 bytes as a kilobyte, and some 1024."""
+    (a, unit), (b, its) = ((float(number.replace(",", "")), unit) for number, _, unit in (one.partition(" "), other.partition(" ")))
+    if unit and its:
+        size = SECONDS if unit in SECONDS else KILOBYTES
+        return its in size and isclose(a * size[unit], b * size[its], rel_tol=0 if size is SECONDS else 0.1)
+    if its:
+        a, unit, b = b, its, a
     if unit in SECONDS:
-        return other in {one, one * SECONDS[unit], one * SECONDS[unit] * 1000}
-    return other in {one, *(one * of**n for of in (1000, 1024) for n in (1, 2, 3))}  # 10 for one in MB, and 10485760 for the same one in bytes
+        return b in (a, a * SECONDS[unit], a * SECONDS[unit] * 1000)
+    return a == b or bool(unit) and any(isclose(a * KILOBYTES[unit] * per, b, rel_tol=0.1) for per in (1, 1000))
 
 
 def _defaults(text: str, also: re.Pattern | None = None) -> list[tuple[str, re.Match]]:
-    """The settings of which a text gives the default, each with the place of the number: the setting that "default of" names, or the one named last before it, or else the first one after it in the same sentence."""
+    """The settings of which a text gives the default, each with the place of the number: the setting that "default of" names, or the one named last before it in the same paragraph,
+    or else the first one after it in the same sentence."""
     out = []
     for m in sorted([*DEFAULT.finditer(text), *(also.finditer(text) if also else ())], key=lambda m: m.start()):
-        before = re.findall(SETTING, text[: m.start()])
-        after = re.search(SETTING, re.split(r"[.!?;] ", text[m.end() :])[0])
+        before = re.findall(SETTING, NEW_ITEM.split(text[: m.start()])[-1])
+        after = re.search(SETTING, re.split(r"[.!?;] |\n", text[m.end() :])[0])
         if name := m.groupdict().get("own") or (before[-1] if before else after and after[0]):
             out.append((name, m))
     return out
 
 
-def _given_defaults(lines: Sequence[str]) -> dict[str, list[str]]:
+def _given_defaults(lines: Sequence[str], some: Iterable[str]) -> dict[str, list[str]]:
+    """The defaults that these lines give for some settings."""
     out: dict[str, list[str]] = {}
     for line in lines:
-        for name, m in _defaults(line) if "efault" in line else ():
-            out.setdefault(name, []).append(m["number"])
+        for name, m in _defaults(line) if "efault" in line and any(x in line for x in some) else ():
+            out.setdefault(name, []).append(_with_unit(m))
     return out
 
 
 def other_defaults(text: str, today: Sequence[str]) -> list[tuple[str, str, str]]:
-    """The defaults in an old answer for which the pages of today give another number, with what the answer said: ("WORKFLOW_MAX_EXECUTION_TIME", "1200s", "3600").
+    """The defaults in an old answer for which the pages of today give another number, with what the answer said: ("WORKFLOW_MAX_EXECUTION_TIME", "20 minute", "3600").
     A table gives no unit beside such a number, so the gate has nothing to compare it with. The name of the setting ties the two."""
-    found = _defaults(text.replace("`", ""))
-    now = _given_defaults([x for x in today if any(name in x for name, _ in found)])
-    other = [(name, m["number"] + (m["unit"] or ""), now[name][0]) for name, m in found if len(set(now.get(name, []))) == 1 and not _same_number(m["number"], m["unit"] or "", now[name][0])]
-    return list(dict.fromkeys(other))
+    found = [(name, _with_unit(m)) for name, m in _defaults(text.replace("`", ""))]
+    now = _given_defaults(today, {name for name, _ in found})
+    return list(dict.fromkeys((name, said, now[name][0]) for name, said in found if len(set(now.get(name, []))) == 1 and not _same_value(said, now[name][0])))
 
 
 def defaults_changed(text: str, then: Sequence[str], today: Sequence[str]) -> list[tuple[str, str, str]]:
     """Those of them that an older page gave as the answer did, with the number of that page."""
-    out = []
-    for name, said, now in other_defaults(text, today):
-        figure, unit = re.fullmatch(r"([\d,.]+)(.*)", said).groups()
-        if was := next((x for x in _given_defaults([x for x in then if name in x]).get(name, []) if _same_number(figure, unit, x)), ""):
-            out.append((name, was, now))
-    return out
+    other = other_defaults(text, today)
+    was = _given_defaults(then, {name for name, *_ in other})
+    return [(name, same[0], now) for name, said, now in other if (same := [x for x in was.get(name, []) if _same_value(said, x)])]
 
 
-def _row_of(name: str, number: str, pages: Pages) -> list[dict]:
-    return [s.line() for s in pages.statements() if name in s.text and number in _given_defaults([str(s)]).get(name, [])][:1]
+def _row_of(name: str, value: str, pages: Pages) -> list[dict]:
+    return [s.line() for s in pages.statements() if value in _given_defaults([str(s)], [name]).get(name, [])][:1]
 
 
 def rows_that_gave(changed: Sequence[tuple[str, str, str]], pages: Pages) -> list[dict]:
     """The newest older lines that gave these defaults."""
-    return [next(row[0] for older in reversed(_older(pages)) if (row := _row_of(name, was, older))) for name, was, _ in changed]
+    rows = ([_row_of(name, was, older) for older in reversed(_older(pages))] for name, was, _ in changed)
+    return [line for some in rows for line in next(filter(None, some), [])]
 
 
 def rows_that_give(changed: Sequence[tuple[str, str, str]], pages: Pages) -> list[dict]:
-    return [x for name, _, now in changed for x in _row_of(name, now, pages)]
+    return [line for name, _, now in changed for line in _row_of(name, now, pages)]
 
 
 def by_default(changed: Sequence[tuple[str, str, str]]) -> str:
     """The sentence on what changed, from the two rows of the page alone."""
-    was, now = (" and ".join(f"{x[i]} as the default of {x[0]}" if i == 1 else x[i] for x in changed[:2]) for i in (1, 2))
+    said = lambda x: x if " " not in x or x.split()[0] == "1" or x.split()[1] in KILOBYTES else f"{x}s"  # noqa: E731
+    was, now = (" and ".join(f"{said(x[i])} as the default of {x[0]}" if i == 1 else said(x[i]) for x in changed[:2]) for i in (1, 2))
     return f"The page gave {was}. It now gives {now}." if changed else ""
 
 
@@ -408,9 +424,9 @@ def without_held_defaults(text: str, today: Sequence[str]) -> str:
     """The text without the defaults that the pages of today still give for the same setting. "30 connections" is not gone because the page now has a 30 in one cell and the word "connections" in the next."""
     text = text.replace("`", "")
     found = _defaults(text, SET_TO)
-    now = _given_defaults([x for x in today if any(name in x for name, _ in found)])
+    now = _given_defaults(today, {name for name, _ in found})
     for name, m in reversed(found):
-        if any(_same_number(m["number"], m["unit"] or "", x) for x in now.get(name, [])):
+        if any(_same_value(_with_unit(m), x) for x in now.get(name, [])):
             text = f"{text[: m.start()]} {text[m.end() :]}"
     return text
 

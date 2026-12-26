@@ -63,7 +63,7 @@ Real answers mix a fact with advice, so each is read in two steps on the page of
 
 **Not settled** is a result of its own. The answer goes to a person, and it is read again as soon as a new version of the pages has a line close to it.
 
-**Older than the first copy.** An answer from before the first copy of a page is read against that copy, because there is nothing earlier to hold it to. If it does not fit, the letter says that it does not match the page, and not that it was wrong when it was given.
+**Older than the first copy.** An answer from before the first copy of a page is read against that copy, because there is nothing earlier to hold it to. If it does not fit, the letter says that it does not match the page, and not that it was wrong when it was given. If an older copy did give the default that was told, the letter calls it out of date.
 
 The same answer to the same question, both in the same words, is read once, repaired once and shown once. One decision counts for all of them, and a letter to one of them names their own day.
 
@@ -95,7 +95,15 @@ It takes an answer apart, clause by clause.
 
 The sentence "What changed: the page said 100 pulls per hour. It now says 200 pulls per 6 hours." is written by code from the two versions of the page wherever the two figures belong together. Elsewhere the agent writes it, and it passes the same gate. A letter leaves it out if the old answer and the new one say it already. It also leaves it out if the stored pages do not show the change: what the sentence says of before has to stand on the page of the day of the old answer and on no page today, and what it says of now on a page of today.
 
-**What a letter quotes.** Of the old answer it quotes only the passages that the pages of today do not bear out, and " … " stands between two that were apart. Of the page it shows the line that holds the new figure. If the old answer also said that there is a way to another plan, or that there is none, and a page says otherwise today, the same letter puts that right. Plain code compares these passages, so it sees figures, days, plans and denials, and not every change in meaning.
+**What a letter quotes.** Of the old answer it quotes only the passages that the pages of today do not bear out, and " … " stands between two that were apart. Of the page it shows the line that holds the new figure. If the old answer also said that there is a way to another plan, or that there is none, and a page says otherwise today, the same letter puts that right. A row of a table is quoted by its cells: `SERVER_WORKER_AMOUNT: default 1`. Plain code compares these passages, so it sees figures, days, plans and denials, and not every change in meaning.
+
+**Settings are compared by name.** Pages of settings give a number in one cell and its unit in another, or nowhere. So code reads the name of the setting, its default on the older pages and its default today:
+
+- A default that still stands is not called out of date because another cell of its row changed.
+- For one that is another today, code writes the sentence itself: "The page gave 1200 as the default of WORKFLOW_MAX_EXECUTION_TIME. It now gives 3600."
+- A rule that once held for everybody and today stands only behind "For sync workers, ..." counts as out of date, unless the old answer said so.
+- If the old answer names a setting, a command or a plan that a page calls replaced or no longer read, the new answer has to say so. If it does not, no letter is written, and a person gets the case with that reason.
+- If no page names it any more, the letter says just that: "The pages no longer name ...". This does not prove that the setting is gone.
 
 ## The gate for code
 

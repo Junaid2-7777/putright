@@ -80,13 +80,13 @@ def _where(line: dict) -> str:
 
 def cells(row: str) -> str:
     """A row of a table as a person would read it out: "SERVER_WORKER_AMOUNT: default 1. The number of workers." for "Variable: SERVER_WORKER_AMOUNT. Default: 1. Description: The number of workers."
-    The first cell names the row, and the name of its column says nothing more. A cell with a figure in the name of its column keeps it apart: "Pulls per 6 hours: 200"."""
+    The first cell names the row, and the name of its column says nothing more. A column with a longer name keeps it apart: "Pulls per 6 hours: 200"."""
     first, *others = re.split(r"(?<=[.…]) (?=[A-Z][^.:;…]{0,60}: |…(?: |$))", row)
     name = re.fullmatch(r"[^:.;…]{1,40}: ((?:(?!: ).)*[^\W\d_](?:(?!: ).)*)\.", first)  # a figure alone does not say what it is
     if not name:
         return row
     pairs = []
-    while others and (pair := re.fullmatch(r"([^:.;…\d]{1,30}): (\S+(?: \S+){0,5})\.", others[0])) and (pair[1] == "Default" or re.search(r"\d", pair[2])):
+    while others and (pair := re.fullmatch(r"([^\s:.;…\d]+(?: [^\s:.;…\d]+)?): (\S+(?: \S+){0,5})\.", others[0])) and (pair[1] == "Default" or re.search(r"\d", pair[2])):
         pairs, others = [*pairs, f"{pair[1].lower() if pair[1] == 'Default' else pair[1]} {pair[2]}"], others[1:]
     rest = [re.sub(rf"^(?:{'|'.join(PLAIN_TEXT)}): (?=[^\W\d_])", "", x) for x in others]
     return " ".join([f"{name[1]}: {', '.join(pairs)}." if pairs else f"{name[1]}.", *rest])
@@ -525,7 +525,7 @@ def corrected(said: Said, old_lines: list[dict], answered: str, on: str, was_wro
         verdict, label = f"{NOW}.", "What is different: "
     elif not old_lines:
         verdict, label = "That was not good enough, and I am sorry.", "What is different: "
-    elif silent:  # a page that falls silent does not make an answer wrong
+    elif silent or unnamed and not (fresh or unsaid):  # a page that falls silent does not make an answer wrong
         verdict, label = "The page no longer says that, and I am sorry.", "What changed: "
     else:
         verdict, label = "That is out of date, and I am sorry.", "What changed: "

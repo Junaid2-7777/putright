@@ -64,6 +64,26 @@ def test_a_setting_is_judged_by_its_own_row(settings, passage, is_out):
     assert bool(then_and_now.out_of_date([passage], gone, today, "", KILN, older)) is is_out
 
 
+@pytest.mark.parametrize(("told", "page", "same"), [
+    ("60 minutes", "1 hour", True), ("20 min", "1200", True), ("60s", "60000", True), ("5000 ms", "5000", True), ("10 MB", "10485760", True), ("5 GB", "5000 MB", True), ("30 connections", "30", True),
+    ("10 MB", "10 GB", False), ("5", "5000", False), ("20 minutes", "20 hours", False), ("1200s", "3600", False), ("30 seconds", "30 MB", False),
+])  # fmt: skip
+def test_two_defaults_are_the_same_in_whatever_unit(told, page, same):
+    assert bool(then_and_now.other_defaults(f"KILN_X (default {told})", [f"Variable: KILN_X. Default: {page}."])) is not same
+
+
+def test_a_default_belongs_to_the_setting_of_its_own_paragraph():
+    row_of = ["Variable: KILN_X. Default: 7."]
+    assert then_and_now.other_defaults("Set KILN_X. It counts pots. The default is 5.", row_of) and not then_and_now.other_defaults("Set KILN_X.\n\nThe oven has a default of 5 shelves.", row_of)
+
+
+def test_the_name_may_stand_in_the_heading(tmp_path):
+    """The older page had a heading for each setting, and the name was in no line below it."""
+    older, today = store(tmp_path, d2026_3_1="# Settings\n\n## KILN_MAX_BAKE_TIME\n\nDefault value: 1200. Longest time of one firing.\n", d2026_12_1=TODAY)
+    changed = then_and_now.defaults_changed(BAKE, then_and_now.ever_before(today), then_and_now.lines_of(today))
+    assert changed == [("KILN_MAX_BAKE_TIME", "1200", "3600")] and then_and_now.rows_that_gave(changed, today)[0]["text"].startswith("Default value: 1200")
+
+
 def test_only_the_passage_about_the_changed_setting_is_quoted(monkeypatch, settings):
     """A default that still stands was quoted as out of date, because another cell of its row had changed."""
     new = "The default of KILN_MAX_BAKE_TIME is 3600 now. KILN_POOL_SIZE still has 30."
@@ -146,7 +166,7 @@ def test_a_letter_does_not_deny_the_new_default(monkeypatch, settings):
 @pytest.mark.parametrize(("line", "shown"), [
     ("Variable: KILN_WORKER_AMOUNT. Default: 1. Description: The number of workers. More need more wood.", "KILN_WORKER_AMOUNT: default 1. The number of workers. More need more wood."),
     ("Setting: Retries. Free: 3. Pro: 10.", "Retries: Free 3, Pro 10."),
-    ("Plan: Free. Pulls per 6 hours: 200.", "Free. Pulls per 6 hours: 200."),
+    ("Plan: Free. Pulls per 6 hours: 200.", "Free. Pulls per 6 hours: 200."), ("Plan: Free. Pulls per hour: 40.", "Free. Pulls per hour: 40."),
     ("Plan: Free. … Shelves: 3. …", "Free. … Shelves: 3. …"),
     ("Status: 429. Description: Too many requests.", "Status: 429. Description: Too many requests."),  # "429." alone would not say what it is
     ("Guests. Free: No. Pro: Yes.", "Guests. Free: No. Pro: Yes."),
