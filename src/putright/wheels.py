@@ -34,7 +34,7 @@ def _published(package: str) -> tuple:
 def names_in(package: str, on: str, grace_days: int = 14) -> tuple[str, dict[str, set[str]]] | None:
     """(version, {module: names it defines or re-exports}) for the wheel people could install around that date.
 
-    `on` is the release date. An add-on may appear a few days later, so the first wheel within the grace period counts.
+    `on` is the release date. An add-on may appear a few days later, so the newest wheel up to the end of the grace period counts.
     """
     limit = (datetime.fromisoformat(on) + timedelta(days=grace_days)).isoformat()
     wheels = [w for w in _published(package) if w[0] <= limit]

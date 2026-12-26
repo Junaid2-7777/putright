@@ -1,4 +1,5 @@
-"""The two calls of a bot that already exists: it reports each answer it gives, and collects what an operator approved."""
+"""The calls of a bot that already exists: it reports each answer it gives, collects what an operator approved, asks for each letter before it sends it,
+passes on what a customer has against a correction, and reads what became of that."""
 from __future__ import annotations
 
 from datetime import date as day_type

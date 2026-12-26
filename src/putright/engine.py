@@ -542,7 +542,7 @@ def _last_told(store: Store, answer: dict, release: Release) -> str:
 
 
 async def _mend_code(store: Store, answer: dict, detail: dict, release: Release, known: dict | None, watch, use_agent: bool, note: str) -> dict:
-    """Try the lookup first. Call the agent only if a name has no certain new home, or if moving it does not make the code run."""
+    """Try the lookup first. Call the agent only if a name has no certain new home, if moving it is not enough, or if a person sent the last repair back."""
     gone = [tuple(p) for p in detail["gone"]]
     check = json.loads(answer["check_data"])
     package, version = release.after.package, release.after.version
@@ -760,7 +760,8 @@ def written_by_hand(store: Store, answer: dict, text: str, release: Release, roo
 
 
 async def reported(store: Store, answer: dict, note: str, release: Release, watch=None) -> str:
-    """A person says an answer did not work. Repeat its check on the release they use, and believe the check, not the claim or the bot."""
+    """A person says an answer did not work. Repeat its check on the release they use, and repair the answer if it fails there.
+    If it passes, or cannot be repeated, neither the check nor the claim is believed: a person at the desk decides."""
     with span("a person reported a problem", "CHAIN", {"answer": answer["id"], "note": note, "release": release.after.version}, session=answer["id"]) as s:
         verdict, detail = await asyncio.to_thread(check_answer, answer, release.after)
         s.output({"verdict": verdict, **detail})

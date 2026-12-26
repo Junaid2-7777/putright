@@ -1,7 +1,8 @@
 """A person at the desk decides otherwise than the contact rules: "Tell them anyway", or "Correct it without a letter". That is possible until the approval, and it can be undone.
 
 The choice stands in the proof of the repair, so it lives through everything that asks the rules again: a conversation that closes, another try of the agent, a program that starts anew.
-Three things nobody can turn round: if nothing changed there is nothing to write, and whoever said that they stay on the old release gets no letter about the new one.
+What nobody can turn round: if nothing changed there is nothing to write, whoever said that they stay on the old release gets no letter about the new one,
+whoever asked the same more than once gets one letter for all of it, and nobody from a public history is written to.
 And a visitor of our own page always reads the correction: it stands below the answer, writes to nobody, and without it they would go on reading what is wrong."""
 from __future__ import annotations
 

@@ -1,5 +1,6 @@
 """What was measured on answers from pages, and whom each release of code would have led to write to, as the site shows it.
-Every number is read from evidence/ or counted there. Nothing is computed by a model."""
+Every number is read from evidence/ and data/ or counted there, and no model is asked for one.
+Some of what is counted is the verdict of an AI agent, given when it was measured: whether a public answer contradicts its page, for example, or whether a message is true."""
 from __future__ import annotations
 
 import hashlib
@@ -14,7 +15,7 @@ from .decide import TELL, decide
 from .settings import ROOT
 
 SERVICES = {"real-answers": "Cloudflare Workers", "real-answers-github-actions": "GitHub Actions", "real-answers-gitlab": "GitLab.com", "real-answers-fly-io": "Fly.io", "real-answers-supabase": "Supabase"}
-LAST_BLIND = ("real-answers-fly-io", "real-answers-supabase")  # the newest rules, on answers that nobody had looked at before
+LAST_BLIND = ("real-answers-fly-io", "real-answers-supabase")  # the last blind run, on answers that nobody had looked at before, with the rules of 23 December 2026
 FUTURE_AGI = {"Future AGI": "groundedness", "Future AGI, strict": "context_adherence"}  # the evaluations that may stop an answer
 STILL_PASSES = ("fact-attacks-reviewer", "X07")  # a false answer without a figure, which plain code cannot stop. tests/test_measured.py holds it against the code
 RAGAS = ("ragas-0.2.0", "2024-10-14")  # it has no list of every answer, so it is not among the records with a stroke for each

@@ -1,4 +1,5 @@
-"""What happened in a recorded run, as the pages retell it: GET /api/story.
+"""What happened in a recorded run, as the pages retell it. site.py writes it down once, and pages/recording.js gives it to them as /api/story.
+The live program has no such address.
 
 Everything here is read from the ledger, from the traces and from the stored pages. Only DAYS is written by hand: where a version of the pages comes from, and one sentence on what it changed."""
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""What a visitor of our own page can do: ask, read, stay on an old release, and say that an answer did not work."""
+"""What a visitor of our own page can do: ask, read, stay on an old release, object to a correction, and say that an answer did not work."""
 from __future__ import annotations
 
 import json

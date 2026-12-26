@@ -1,4 +1,5 @@
-"""How much of a person's attention a finished repair needs. No model decides this.
+"""How much of a person's attention a finished repair needs. The three levels are a rule in plain code.
+Some of what the rule goes by is the word of a model: that an answer still holds, that a change does not matter to somebody, and what the second model remarked.
 
 1. An answer that was only confirmed closes itself. Nothing changes, nobody is messaged, and a person can undo it.
 2. A correction that messages nobody can be approved together with others like it.

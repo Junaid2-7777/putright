@@ -1,6 +1,7 @@
 """Releases of a library that are not in libraries.py: found on the public package index, and kept in the ledger, so that they are still known after a restart.
 
-Nothing here runs unless the operator started the program with --look-every. For a service with pages, watch.py does the same with its live pages.
+The index is asked only if the operator started the program with --look-every. What was found once is known at every start.
+For a service with pages, watch.py does the same with its live pages.
 """
 from __future__ import annotations
 

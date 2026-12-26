@@ -1,4 +1,5 @@
-"""Keys come from .env in this folder or the one above it. They are never printed or stored anywhere else."""
+"""Keys and settings come from the shell first, and then from .env in this folder. The one in the folder above is read only if there is none here.
+The key of a provider is never printed or stored anywhere else. Those of the desk and of the bot are: the start prints them, and the ledger keeps them."""
 from __future__ import annotations
 
 import os
@@ -65,7 +66,7 @@ def at_openai() -> bool:
 
 
 def model(name: str = ""):
-    """The chat model behind both agents. No private value reaches it: see mask.py."""
+    """The chat model behind both agents. Of what people wrote, e-mail addresses, phone numbers, keys and the like do not reach it. A name does: see mask.py."""
     import httpx
     from openai import AsyncOpenAI
     from pydantic_ai.models.openai import OpenAIChatModel, OpenAIResponsesModel

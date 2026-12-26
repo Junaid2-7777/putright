@@ -1,4 +1,5 @@
-"""Everything about one person is deleted from a ledger, because they asked for it. What cannot be reached from here is named."""
+"""Everything about one person is deleted from a ledger, because they asked for it. What cannot be reached from here is named.
+What stays is the day, and a mark made of their name, so that the same file does not bring them back: see _mark()."""
 from __future__ import annotations
 
 import hashlib

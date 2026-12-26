@@ -306,7 +306,7 @@ def without_a_break(work: Path, last: Path, *asked: str) -> tuple[dict | None, b
 def on_a_copy(work: Path, last: Path, what: str, question: str, given: str) -> dict | None:
     ledger, (version, day) = work / "copy.db", ROUNDS[-1]
     copy_ledger(last / "ledger.db", ledger)
-    moment = datetime.fromisoformat(f"{day}T23:59:50+00:00")  # site.py knows by it what this did, and recording.js puts the time of the click there
+    moment = datetime.fromisoformat(f"{day}T23:59:50+00:00")  # site.py knows by it what this did, and recording.js puts the time of its own clock there
     with pages_until(version), calendar(lambda: moment), running(ledger, work / "traces.jsonl") as client:
         until_quiet(client, lambda _: None)
         client.store.write("delete from events where kind='tracing' and at=?", moment.isoformat(timespec="seconds"))
