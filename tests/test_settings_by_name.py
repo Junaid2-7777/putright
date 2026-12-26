@@ -121,7 +121,7 @@ def test_the_new_answer_has_to_name_a_setting_that_nothing_reads(monkeypatch, se
     told = lambda answer, *cites: correct(monkeypatch, settings, BAKE, answer=answer, cites=cites, body=body, stood=(row("KILN_MAX_BAKE"),))  # noqa: E731
     good = told(both, row("KILN_MAX_BAKE"), row("KILN_STOP"))
     assert good["status"] == "repaired" and "KILN_RUN_TIMEOUT" in quote(good["message"]) and both in good["message"]
-    assert "… Replaces the former KILN_RUN_TIMEOUT, which is no longer read." in good["message"], "and the letter shows the line that says so"
+    assert "> KILN_STOP_AFTER. … Replaces the former KILN_RUN_TIMEOUT, which is no longer read." in good["message"], "and the letter shows the line that says so"
 
 
 def test_without_that_name_a_person_gets_the_case(monkeypatch, settings):
@@ -146,6 +146,20 @@ def test_a_letter_does_not_deny_the_new_default(monkeypatch, settings):
     """The page gives 3600 and no unit beside it, so the gate saw no figure in the new answer. The letter took the old one back and said that there is no other figure."""
     said = correct(monkeypatch, settings, BAKE, answer="The default of KILN_MAX_BAKE_TIME is 3600 now.", cites=(row("KILN_MAX_BAKE"),), stood=(row("KILN_MAX_BAKE"),))
     assert said["status"] == "repaired" and "no other figure" not in said["message"]
+
+
+@pytest.mark.parametrize(("line", "shown"), [
+    ("Variable: KILN_WORKER_AMOUNT. Default: 1. Description: The number of workers. More need more wood.", "KILN_WORKER_AMOUNT: default 1. The number of workers. More need more wood."),
+    ("Setting: Retries. Free: 3. Pro: 10.", "Retries: Free 3, Pro 10."),
+    ("Plan: Free. Pulls per 6 hours: 200.", "Free. Pulls per 6 hours: 200."),
+    ("Plan: Free. … Shelves: 3. …", "Free. … Shelves: 3. …"),
+    ("Status: 429. Description: Too many requests.", "Status: 429. Description: Too many requests."),  # "429." alone would not say what it is
+    ("Guests. Free: No. Pro: Yes.", "Guests. Free: No. Pro: Yes."),
+])  # fmt: skip
+def test_a_row_is_quoted_by_its_cells(line, shown):
+    """"From a table: Variable: … Default: … Description: …" read like a dump of data."""
+    here = {"page": "", "under": "Workers", "text": line}
+    assert letters.quoted([here | {"row": True}]) == f"> Workers: {shown}" and letters.quoted([here]) == f"> Workers: {line}"
 
 
 def test_a_letter_says_at_least_what_it_is_about(settings):

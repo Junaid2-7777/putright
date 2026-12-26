@@ -775,7 +775,8 @@ function stopped({a}) {
 
 /* ---- Deciding ---- */
 /* The line that decides it. The program chose the lines that the letter quotes; of several, the one that shares most figures with the new answer. Of the lines that are gone, the shortest is easiest to read. */
-const FROM_TABLE = /^(?:From a table|[^:]*, from a table): /  // how a letter begins the quote of a row. The desk says it in its own words
+const FROM_TABLE = /^(?:From a table|[^:]*, from a table): /  // how older letters begin the quote of a row. The desk says it in its own words
+const firstCell = l => l.row && /^[^:.;…]{1,40}: (.+?)\.(?: |$)/.exec(l.text)?.[1]  // a letter quotes a row by its cells, without the names of the columns that say nothing. The first cell names the row
 function deciding({r, p, taken, detail, a, byHand}) {
   if (!r || r.method === 'none' || !ready(r) && r.proof?.why === 'disputed') {
     const near = byHand && a.check_data?.against?.[0]
@@ -785,7 +786,7 @@ function deciding({r, p, taken, detail, a, byHand}) {
   if (!lines.length) return null
   const has = new Set(figures(bare(lost ? a.body : letter)).map(f => f.number)), score = l => figures(l.text).filter(f => has.has(f.number)).length
   const quotes = lost || from < 0 ? [] : letter.slice(from).split('\n').filter(l => l.startsWith('> ')).map(l => l.slice(2)).map(quote => {
-    const text = quote.replace(FROM_TABLE, ''), l = lines.find(l => text.includes(l.text) || text.split('…').some(x => x.trim().length > 20 && l.text.includes(x.trim()))) || lines.find(l => quote.startsWith(l.page)) || lines[0]
+    const text = quote.replace(FROM_TABLE, ''), l = lines.find(l => text.includes(l.text) || text.split('…').some(x => x.trim().length > 20 && l.text.includes(x.trim()))) || lines.find(l => firstCell(l) && text.includes(firstCell(l))) || lines.find(l => quote.startsWith(l.page)) || lines[0]
     return {text, page: l.page, row: l.row || text !== quote}
   })
   const best = (quotes.length ? quotes : lines).reduce((x, y) => score(y) > score(x) || lost && score(y) === score(x) && y.text.length < x.text.length ? y : x)

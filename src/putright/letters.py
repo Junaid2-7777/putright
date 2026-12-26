@@ -54,7 +54,8 @@ LOOK = "You can look for yourself: "
 ASK, ASK_INSTEAD = "Ask a person: ", "Please ask a person instead: "  # before the contact that service.json gives, unless that is a sentence of its own. Without one nobody is promised a person
 NOW = "This is what the page says about that now"
 NOT_ANY_MORE = "Please do not rely on "
-A_ROW = "from a table"
+A_ROW = "from a table"  # what older letters wrote in front of a row
+PLAIN_TEXT = ("Description", "Notes", "Note", "Details", "Definition", "Meaning")  # a column of this name holds sentences, which speak for themselves
 STILL_SAY, SAY_ABOUT_IT = "The pages still say this", "What they say about it now"
 NO_ANSWER = "I found no answer on the pages to "
 NOTES = ("What changed: ", "What was wrong: ", "What differs: ", "What is different: ")
@@ -70,13 +71,25 @@ MOST_OF_A_LETTER, MOST_OF_A_LINE = 120, 35  # words. A person in a hurry reads t
 
 def quoted(lines: list[dict]) -> str:
     lines = list({x["text"]: x for x in reversed(lines)}.values())[::-1]  # several pages may repeat one sentence
-    return "\n>\n".join(f"> {f'{where}: ' if (where := _where(x)) else ''}{x['text']}" for x in lines)
+    return "\n>\n".join(f"> {f'{where}: ' if (where := _where(x)) else ''}{cells(x['text']) if x.get('row') else x['text']}" for x in lines)
 
 
 def _where(line: dict) -> str:
-    """The page and the heading. A row of a table does not stand there in these words, so it says what it is."""
-    named = ", ".join(dict.fromkeys(w for w in (line["page"], line["under"]) if w))
-    return (f"{named}, {A_ROW}" if named else A_ROW.capitalize()) if line.get("row") else named
+    return ", ".join(dict.fromkeys(w for w in (line["page"], line["under"]) if w))
+
+
+def cells(row: str) -> str:
+    """A row of a table as a person would read it out: "SERVER_WORKER_AMOUNT: default 1. The number of workers." for "Variable: SERVER_WORKER_AMOUNT. Default: 1. Description: The number of workers."
+    The first cell names the row, and the name of its column says nothing more. A cell with a figure in the name of its column keeps it apart: "Pulls per 6 hours: 200"."""
+    first, *others = re.split(r"(?<=[.…]) (?=[A-Z][^.:;…]{0,60}: |…(?: |$))", row)
+    name = re.fullmatch(r"[^:.;…]{1,40}: ((?:(?!: ).)*[^\W\d_](?:(?!: ).)*)\.", first)  # a figure alone does not say what it is
+    if not name:
+        return row
+    pairs = []
+    while others and (pair := re.fullmatch(r"([^:.;…\d]{1,30}): (\S+(?: \S+){0,5})\.", others[0])) and (pair[1] == "Default" or re.search(r"\d", pair[2])):
+        pairs, others = [*pairs, f"{pair[1].lower() if pair[1] == 'Default' else pair[1]} {pair[2]}"], others[1:]
+    rest = [re.sub(rf"^(?:{'|'.join(PLAIN_TEXT)}): (?=[^\W\d_])", "", x) for x in others]
+    return " ".join([f"{name[1]}: {', '.join(pairs)}." if pairs else f"{name[1]}.", *rest])
 
 
 def brief(text: str, most: int = MOST_WORDS, page: list[str] | None = None) -> str:
