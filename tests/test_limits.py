@@ -4,6 +4,8 @@ import shutil
 from contextvars import ContextVar
 
 import pytest
+from pydantic_ai.exceptions import UnexpectedModelBehavior, UsageLimitExceeded
+from pydantic_ai.models.function import FunctionModel
 from test_desk_page import do, line, send
 from test_handover import asked, desk, folder, given, load, more_versions, page, quiet  # noqa: F401
 from test_outage import idle, model  # noqa: F401
@@ -11,7 +13,7 @@ from test_page_texts import on_the_desk
 from test_recover import LATER, here_of, log, until, waits
 from test_trouble import NEXT, OLD, FakeLab, past
 
-from putright import engine, limits, work
+from putright import engine, facts, limits, work
 from putright.engine import Release
 from putright.store import Store
 
@@ -145,6 +147,32 @@ def test_what_needed_no_model_after_all_leaves_its_place_to_another(desk, two, b
         seen = five_broke(client)
         assert len(seen["repairs"]) == 3 and limits.repairs(client.store, V) == 2 and seen["asks_first"] == {"done": 2, "left": 2, "next": 2}
         assert not log(client) and not log(client, "error") and work.held_up(here_of(client)) == set()
+
+
+@pytest.mark.parametrize("stop", [UsageLimitExceeded("150000 tokens"), UnexpectedModelBehavior("no answer in the right form")])
+def test_an_agent_that_stopped_halfway_counts(desk, two, monkeypatch, stop):  # noqa: F811
+    """It ends without a correction and names no tokens. It was asked all the same, and with 640 answers that is what the limit is for."""
+    begun, real = [], facts.correct
+
+    async def correct(answer, *given, **more):
+        begun.append(answer["person"])
+        return await real(answer, *given, **more)
+
+    def stops(*_):
+        raise stop
+
+    monkeypatch.setattr(engine, "correct", correct)
+    monkeypatch.setattr(facts, "model", lambda _="": FunctionModel(stops))
+    with desk() as client:
+        seen = five_broke(client)
+        assert {(p["why"], p["tokens"]) for p in map(json.loads, (r["proof"] for r in client.store.rows("select proof from repairs")))} == {("stopped", 0)}
+        assert len(begun) == 2 and seen["asks_first"] == {"done": 2, "left": 3, "next": 2}
+
+
+def test_who_was_asked_goes_by_more_than_the_tokens():
+    assert work.without_the_agent({"seconds": 0, "tokens": 0, "still_true": True}) and work.without_the_agent({"seconds": 0, "tokens": 0, "why": "language"})
+    assert not work.without_the_agent({"seconds": 31.5, "tokens": 0}), "some providers do not say how many tokens a request took"
+    assert not work.without_the_agent({"seconds": 0.0, "tokens": 0, "why": "stopped"}) and not work.without_the_agent({"seconds": 12.0, "tokens": 900}) and not work.without_the_agent({})
 
 
 def test_what_an_outage_stopped_takes_no_place(desk, two, begun, model, monkeypatch):  # noqa: F811

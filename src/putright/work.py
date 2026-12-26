@@ -162,7 +162,7 @@ async def run_release(here: Shared, old: str, new: str, retested: bool = False, 
                     if limits.reached(store, new) and not found_by_lookup(gone, known):
                         raise limits.Enough
                     made = await mend(store, row, *given, **more)
-                    free = bool(made) and (made["proof"].get("why") in DOWN or made["proof"].get("tokens") == 0)  # 0: plain code saw that the page says the same in other words
+                    free = bool(made) and (made["proof"].get("why") in DOWN or without_the_agent(made["proof"]))
                     return made
                 except limits.Enough:
                     while with_agent and limits.reached(store, new):
@@ -267,6 +267,12 @@ def asks_first(here: Shared) -> dict[str, int] | None:
 def found_by_lookup(names: list, known: dict) -> bool:
     """Is every name that went away known under a new one? Then no agent is needed, unless the code still fails with the new names."""
     return bool(names) and all(known.get(tuple(p)) for p in names)
+
+
+def without_the_agent(proof: dict) -> bool:
+    """Was this over before the agent was asked, because the page says the same in other words, or because the answer is not in English?
+    An agent that stopped halfway names no tokens either, and nor does a provider that does not count them. Both took their time and cost money."""
+    return proof.get("tokens") == 0 and not proof.get("seconds") and proof.get("why") != "stopped"
 
 
 def in_turn(broken: list[dict], gone: dict[str, list], known: dict) -> list[dict]:
