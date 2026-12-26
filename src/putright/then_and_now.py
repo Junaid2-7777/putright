@@ -32,6 +32,7 @@ from .fact_gate import (
     narrower,
     numbers,
     outdated,
+    rates,
     stems,
     who,
     without_another,
@@ -53,7 +54,7 @@ AMOUNT = re.compile(
     r"([$€£₹]?\d(?:[\d.,]*\d)?(?: ?(?:to|-|–) ?\d+)?|\bunlimited\b)(?: ?[KMGT]i?B\b)?"
     r"(?:[ -](?!(?:per|an?|each|every|as|of|for|and|or|with|to|in|on|at|from|after|before|is|are)\b)[a-z]+)?"
     r"((?:/| per | an? | each | every )(?:\d+ )?(?:second|minute|hour|day|week|month|year)s?\b)?", re.I)  # fmt: skip
-TWO = re.compile(r",? (?:and|or) (?:separately )?(?!\d)|, (?!\d)| \(")
+TWO = re.compile(r",? (?:and|or) (?:separately )?(?!\d)|, (?!\d)| \(|(?<=[a-z]) and (?=\d)")  # "900 requests and 20 days", but not "between 5 and 10 minutes"
 REPLACED_BY = re.compile(r" (?:is|are|was|were|has been|have been) replaced (?:by|with) ", re.I)
 FROM_TO = re.compile(r"\bfrom ([^,;]*?\d[^,;]*?) to (?=[^,;]*?\d)", re.I)
 # The whole piece speaks of what the page said once. "The limit was raised to 10" does not
@@ -138,10 +139,29 @@ def _shared(words: set[str], lines: Sequence[str]) -> int:
     return max((len(words & _content(line)) for line in lines), default=0)
 
 
-def _with_its_figures(text: str, lines: Sequence[str], plans: frozenset[str], names: Names | None) -> list[str]:
-    """The lines that give every figure of the text, for these plans or for everybody."""
+def _with_its_figures(text: str, lines: Sequence[str], plans: frozenset[str], names: Names | None, about: set[str] = frozenset()) -> list[str]:
+    """The lines that give every figure of the text, for these plans or for everybody.
+    about: what the figure is for, if the text is as bare as "It now says 256 KB". The row says "Log data per request: 256 KB", and the text need not repeat that."""
     theirs = [x for x in lines if not (kinds := _plans(x)) or not plans or kinds & plans]
-    return [x for x in theirs if bears(text, [x], "", names) and not gone_amounts(text, [x], names)]
+    found = [x for x in theirs if bears(text, [x], "", names) and not gone_amounts(text, [x], names)]
+    if found or not about - MEASURES or _content(text) - MEASURES or rates(text) or not _claims(text):
+        return found
+    return _about_it(about, frozenset(), [x for x in theirs if not gone_amounts(text, [x], names)])
+
+
+def _about_it(words: set[str], plans: frozenset[str], lines: Sequence[str]) -> list[str]:
+    """Those of the lines that give a figure for the thing itself. "200 ms" may stand in an example of a bill, and the note speaks of a start-up time.
+    A note without a word of its own, such as "The page said 900 requests per hour", goes by the figure."""
+    own = words - MEASURES
+    return [x for x in lines if own & _content(x) or plans and plans & _plans(x)] if own else list(lines)
+
+
+def _on_the_same_side(text: str, lines: Sequence[str]) -> list[str]:
+    """Those of the lines with a word of the text that deny something if the text does, and nothing if it does not.
+    "Unused credit rolls over" is not said by "Unused credit does not roll over". A long line is judged by its clause with most of the words."""
+    words, denies = _content(text), bool(NEGATES.search(text))
+    clause = lambda line: max(re.split(r"(?<=[.!?;:]) |, ", line), key=lambda x: len(words & _content(x)))  # noqa: E731
+    return [x for x in lines if words & _content(x) and bool(NEGATES.search(clause(x))) is denies]
 
 
 def _enough(words: set[str], lines: Sequence[str]) -> bool:
@@ -163,7 +183,7 @@ def _literally(words: str, lines: Sequence[str]) -> bool:
 
 
 def _only_moved(words: str, today: Sequence[str]) -> bool:
-    """Does the figure in a quotation such as "Projects: up to 5 GB" still stand on a page, in a cell of its own? Then at most the heading above it is gone."""
+    """Does the figure in a quotation such as "Shelves: up to 8 GB" still stand on a page, in a cell of its own? Then at most the heading above it is gone."""
     cells = [x.strip(" .") for line in today for x in re.split(r": |(?<=\.) |, ", line)]
     return any(re.search(r"\d", x) and _literally(x, cells) for x in words.split(": "))
 
@@ -175,14 +195,15 @@ def _was_there(once: str, told: str, then: Sequence[str], today: Sequence[str], 
     if quotes := QUOTED.findall(once):
         return all(_literally(x, then) and not _literally(x, today) and not _only_moved(x, today) for x in quotes)
     if _has_figure(once):
-        words, (had, has) = _content(once) | _content(told), (_with_its_figures(once, lines, plans, names) for lines in (then, today))
+        words, (had, has) = _content(once) | _content(told), (_with_its_figures(once, lines, plans, names, _content(told)) for lines in (then, today))
+        had = _about_it(_content(once) - MEASURES or words, plans, had)
         found = bool(had) and (not has or _shared(words, has) < _shared(words, had) or _only_an_end(once, had, today))
     elif numbers(once):
         found = any(_holds(once, line) for line in then) and not any(_holds(once, line) for line in today)
     else:
-        found = _enough(_content(once), then) and not _enough(_content(once), today)
+        found = _enough(_content(once), _on_the_same_side(once, then)) and not _enough(_content(once), _on_the_same_side(once, today))
     halves = [] if found else TWO.split(once, maxsplit=1)
-    return found or len(halves) == 2 and all(_content(x) and _was_there(x, told, then, today, plans, names) for x in halves)
+    return found or len(halves) == 2 and all((_content(x) or _has_figure(x)) and _was_there(x, told, then, today, plans, names) for x in halves)
 
 
 def _is_there(now: str, new: str, then: Sequence[str], today: Sequence[str], plans: frozenset[str], names: Names | None, news: bool) -> bool:
@@ -191,20 +212,23 @@ def _is_there(now: str, new: str, then: Sequence[str], today: Sequence[str], pla
         return all(_literally(x, today) and not (news and _literally(x, then)) for x in quotes)
     words = _content(now)
     if _has_figure(now):
-        has, had = (_with_its_figures(now, lines, plans, names) for lines in (today, then))
+        has, had = (_with_its_figures(now, lines, plans, names, _content(new)) for lines in (today, then))
         found = bool(has) and not (news and had and _shared(words | _content(new), had) >= _shared(words | _content(new), has))
     else:
-        has, had = ([x for x in lines if numbers(now) <= numbers(x)] for lines in (today, then))
+        has, had = (_on_the_same_side(now, [x for x in lines if numbers(now) <= numbers(x)]) for lines in (today, then))
         found = len(words) > 1 and _enough(words, has) and not (news and _shared(words, had) >= _shared(words, has))
     halves = [] if found else TWO.split(now, maxsplit=1)
-    return found or len(halves) == 2 and all(_content(x) and _is_there(x, new, then, today, plans, names, news) for x in halves)
+    return found or len(halves) == 2 and all((_content(x) or _has_figure(x)) and _is_there(x, new, then, today, plans, names, news) for x in halves)
 
 
 def _two_sides(piece: str) -> tuple[str, str]:
     """What it says of before, and what it says of today.
     "The credit is now $5 a month instead of $1" is "The credit is now $1 a month" and "The credit is now $5 a month"."""
+    piece = COMPARED.sub(" ", piece) if re.search(r"\d", piece) else piece  # with two figures beside it, "doubled" or "fell" says nothing more
     if m := FROM_TO.search(piece):
-        return piece[: m.start()] + m[1], piece[: m.start()] + piece[m.end() :]
+        unit = AMOUNT.match(piece, m.end())
+        unit = piece[m.end() + len(unit[1]) : unit.end()] if unit and re.fullmatch(r"[\d.,]*\d", m[1].strip()) else ""  # "from 20 to 14 days"
+        return piece[: m.start()] + m[1] + unit, piece[: m.start()] + piece[m.end() :]
     if m := REPLACED_BY.search(piece):
         return piece[: m.start()], piece[m.end() :]
     if m := IN_PLACE_OF.search(piece):

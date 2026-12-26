@@ -93,10 +93,51 @@ OLD, NEW = "The Free plan includes $2 of credit each month.", "The Free plan inc
     ("The monthly credit of the Free plan is larger now.", False),  # nobody can look that up
     ("The limit of 30 GB for each shelf is gone.", False),  # no page ever gave it
     ("The credit is now $7 instead of $2, and the grant of $7 is gone.", False),  # one half is true
+    ("The credit rose from 2 to 7 dollars.", True),  # the page has the sign and not the word
 ])  # fmt: skip
 def test_a_change_is_told_only_if_both_pages_show_it(kiln, note, stands):
     then, today = map(then_and_now.lines_of, kiln)
     assert then_and_now.borne_out(note, OLD, NEW, then, today, KILN) is stands
+
+
+RULES_THEN = """# Rules
+
+- Unused credit rolls over to the next month.
+- You do not pay for idle kilns.
+- The trial lasts 20 days.
+- A key wakes up within 400 ms.
+- A log line for each job may have 128 KB.
+- An example: a job that runs for 200 ms costs $1.
+"""
+RULES_TODAY = """# Rules
+
+- Unused credit does not roll over to the next month.
+- You pay for idle kilns.
+- The trial lasts 14 days.
+- A key wakes up within 1 second.
+- A log line for each job may have 256 KB.
+"""
+
+
+@pytest.mark.parametrize(("note", "stands"), [
+    ("Unused credit no longer rolls over.", True),
+    ("You now pay for idle kilns.", True),
+    ("The page no longer says that you do not pay for idle kilns.", True),
+    ("Unused credit now rolls over.", False),
+    ("You no longer pay for idle kilns.", False),
+    ("The trial went down from 20 to 14 days.", True),  # the 20 are days as well
+    ("The trial went down from 30 to 14 days.", False),
+    ("A key now wakes up within 1 second instead of 400 ms.", True),
+    ("A key now wakes up within 1 second instead of 200 ms.", False),  # that figure stood there in an example of a bill
+    ("The page said 128 KB. It now says 256 KB.", True),  # the row says "for each job", and the note need not
+    ("The page said 64 KB. It now says 256 KB.", False),
+    ("The page said 20 days and 128 KB. It now says 14 days and 256 KB.", True),  # as code writes it if two figures have changed
+    ("The page said 30 days and 128 KB. It now says 14 days and 256 KB.", False),
+])  # fmt: skip
+def test_a_rule_that_was_turned_round_is_a_change(tmp_path, note, stands):
+    """The words are the same on both days, and a "not" stands between them. Such a note was left out although it is true."""
+    then, today = map(then_and_now.lines_of, store(tmp_path, d2026_3_1=RULES_THEN, d2026_12_1=RULES_TODAY))
+    assert then_and_now.borne_out(note, "A log line for each job may have 128 KB. The trial lasts 20 days.", "A log line for each job may have 256 KB. The trial lasts 14 days.", then, today, KILN) is stands
 
 
 def test_a_letter_leaves_out_a_change_that_the_pages_do_not_show(monkeypatch, kiln):
@@ -367,7 +408,7 @@ def test_advice_that_the_page_contradicts_belongs_into_the_same_letter(monkeypat
 def test_a_way_is_open_or_closed():
     ways = lambda text: then_and_now.ways(text, KILN)  # noqa: E731
     assert ways("Switch to the Free plan on the billing page or upgrade to Hobby, then restart.") == {"Free": True, "Hobby": True}
-    assert ways("There is no self-serve Free option from here.") == {"Free": False} and ways("You cannot downgrade to Free.") == {"Free": False}
+    assert ways("There is no Free option on this page.") == {"Free": False} and ways("You cannot downgrade to Free.") == {"Free": False}
     assert ways("Your studio does not move to Free by itself.") == {} and ways("The Free plan costs $0.") == {}
 
 
