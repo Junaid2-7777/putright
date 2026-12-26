@@ -21,28 +21,35 @@ def plain(text: str) -> str:
 def test_the_attacks_give_the_figures_of_the_texts():
     seen = record("pages")["fooled"]
     by = {row["who"]: row for row in seen["by"]}
-    newest = record("pages")["blind"]
-    assert not newest["through"] and f"| {newest['false']} of {newest['false']} | false answers stopped in each of three runs" in plain(README) and newest["runs"] == 3
-    for row, label in zip(newest["table"], ("The gate alone, plain code", "The second model alone", "Future AGI `groundedness`", None, "All three together"), strict=True):
-        stopped, passed = ", ".join(map(str, row["stopped"])), ", ".join(str(newest["true"] - n) for n in row["wrongly"])
-        assert not label or f"| {label} | {stopped} of {newest['false']} | {passed} of {newest['true']} |" in plain(BENCHMARKS), label
+    for name, labels in (("blind-pages", ("The gate alone, plain code", "The second model alone", "Future AGI `groundedness`", None, "All three together")),
+                         ("blind-pages-2", ("The gate alone, plain code", "The second model alone", "Future AGI `groundedness`, first two runs", None, "All three together, first two runs"))):  # fmt: skip
+        blind = measured.blind_sets()[name]
+        for row, label in zip(blind["table"], labels, strict=True):
+            whole = [n for n in range(len(row["false_stopped"]["runs"])) if not row["false_no_reply"]["runs"][n] + row["true_no_reply"]["runs"][n]]
+            stopped, passed = ", ".join(str(row["false_stopped"]["runs"][n]) for n in whole), ", ".join(str(blind["true_answers"] - row["true_stopped"]["runs"][n]) for n in whole)
+            assert not label or f"| {label} | {stopped} of {blind['false_answers']} | {passed} of {blind['true_answers']} |" in plain(BENCHMARKS), label
+            assert not label or ("first two runs" in label) == (len(whole) == 2), "a run with missing verdicts is named and not counted"
     for row, label in {"code": "The gate alone, plain code", "second model": "The second model alone", "both": "Both", "Future AGI": "Future AGI `groundedness`, in its cloud"}.items():
         assert f"| {label} | {by[row]['stopped']} of {seen['false']} | {by[row]['passed']} of {seen['true']} |" in plain(BENCHMARKS)
 
 
-def test_the_two_models_are_compared_over_both_blind_sets():
-    """The README once called them equally good, by the first set alone."""
-    seen, second = record("pages")["fooled"], measured.blind_sets()["blind-pages"]
-    false, true = seen["false"] + second["false_answers"], seen["true"] + second["true_answers"]
+def test_the_checks_are_compared_over_all_blind_sets():
+    """The README once called the two models equally good, by the first set alone."""
+    seen, more = record("pages")["fooled"], [measured.blind_sets()[name] for name in ("blind-pages", "blind-pages-2")]
+    false, true = seen["false"] + sum(s["false_answers"] for s in more), seen["true"] + sum(s["true_answers"] for s in more)
 
-    def both(name: str, who: str) -> tuple[set[int], set[int]]:
-        first, alone = next(row for row in seen["by"] if row["who"] == name), next(row for row in second["table"] if row["checks"] == [who])
-        return {first["stopped"] + n for n in alone["false_stopped"]["runs"]}, {first["passed"] + second["true_answers"] - n for n in alone["true_stopped"]["runs"]}
+    def over_all(name: str, *checks: str) -> tuple[set[int], set[int]]:
+        first, rows = next(row for row in seen["by"] if row["who"] == name), [next(row for row in s["table"] if row["checks"] == list(checks)) for s in more]
+        whole = [n for n in range(3) if not any(row[f"{kind}_no_reply"]["runs"][n] for row in rows for kind in ("false", "true"))]
+        return ({first["stopped"] + sum(row["false_stopped"]["runs"][n] for row in rows) for n in whole},
+                {first["passed"] + sum(s["true_answers"] - row["true_stopped"]["runs"][n] for s, row in zip(more, rows, strict=True)) for n in whole})  # fmt: skip
 
-    (stopped,), (passed,) = both("Future AGI", "Future AGI")
-    (ours,), some = both("second model", "second model")
+    (stopped,), (passed,) = over_all("Future AGI", "Future AGI")
+    (ours,), some = over_all("second model", "second model")
+    (together,), let = over_all("both", "plain code", "second model", "Future AGI")
     assert f"it stopped {stopped} of {false} false answers and passed {passed} of {true} true ones. Our second model stopped {ours} and passed {min(some)} to {max(some)}." in README
-    assert f"stopped {stopped} of {false} false answers and passed {passed} of {true} true ones. Our second model stopped {ours} of {false} and passed {min(some)} to {max(some)} of {true}." in BENCHMARKS
+    assert f"stopped {stopped} of {false} false answers and passed {passed} of {true} true ones. Our second model alone stopped {ours} of {false} and passed {min(some)} to {max(some)} of {true}." in BENCHMARKS
+    assert f"stopped {together} of {false} false answers, and passed {min(let)} to {max(let)} of {true} true ones at the first try." in BENCHMARKS and f"| {together} of {false} | false answers stopped" in plain(README)
     assert not any("as good as our second model" in text for text in (README, BENCHMARKS, (ROOT / "docs" / "fact-sheet.md").read_text(encoding="utf-8")))
 
 

@@ -10,7 +10,7 @@ Every measurement we quote, with its set, who judged it, its result and its file
 
 | | Question | Result |
 |---:|---|---|
-| [1](#1-false-answers-about-pages) | Do the checks stop false answers? | First blind set: 36 of 36 stopped, 17 of 24 true ones let through at the first try. Second: 60 of 60 stopped in each of three runs, 17 to 18 of 40 true ones let through |
+| [1](#1-false-answers-about-pages) | Do the checks stop false answers? | First blind set: 36 of 36 stopped, 17 of 24 true ones let through at the first try. Second: 60 of 60 stopped in each of three runs, 17 to 18 of 40 true ones let through. Third: 49 of 50 stopped, 22 of 50 true ones let through |
 | [2](#2-against-one-plain-request-and-against-doing-nothing) | Is it better than asking a model once? | ⟦baseline⟧ |
 | [3](#3-real-public-answers-the-weakest-result) | Does it read real answers? **Our weakest result** | 42 of 100 right, 45 left open for a person |
 | [4](#4-a-service-it-had-never-seen) | A service it had never seen | 14 of 16 questions and 26 of 28 outcomes as written down before |
@@ -67,13 +67,28 @@ Run on 26 December 2026 with the rules `4282df0a`, before anybody had seen a res
 
 **The gate is too strict.** It refused 22 of the 40 true answers, and the models found nothing wrong with most of these. 7 of the 22 hold a sum, which it refuses on purpose: Putright does not calculate. About 8 say no in other words than the page, such as "you can't go over" where the page says "blocked". The others are about plan names, two prices side by side, or an upper limit put another way. In the product such an answer goes back to the agent with the reason. The set counts as *seen* from now on.
 
-**After the mend.** We mended the rules with this set in view, so what follows is no blind result. The rules of 26 December, `4e905c46`, refuse 8 of the 40 true answers and stop 39 of the 60 false ones. [`blind-attacks-2026-12-26-4.json`](../evidence/blind-attacks-2026-12-26-4.json)
+We mended the rules with this set in view. The rules of 26 December, `4e905c46`, refuse 8 of the 40 true answers and stop 39 of the 60 false ones ([`blind-attacks-2026-12-26-4.json`](../evidence/blind-attacks-2026-12-26-4.json)). That is no blind result, and the third set shows that it did not carry over.
 
-**Both blind sets together.** Future AGI's `groundedness` stopped 93 of 96 false answers and passed 64 of 64 true ones. Our second model stopped 95 of 96 and passed 59 to 61 of 64. Of the 3 false answers that `groundedness` let through, plain code had refused one and the second model the other two.
+**The third blind set.** 100 answers about five pages of GitLab Docs, 50 false and 50 true, written on 26 December by an AI agent that saw only the pages. A second AI reader agreed with all 100 verdicts. The mended rules met the set for the first time here.
+
+| Third blind set, three runs | False answers stopped | True answers let through at the first try |
+|---|---:|---:|
+| The gate alone, plain code | 36 of 50 | 23 of 50 |
+| The second model alone | 46, 46, 46 of 50 | 48, 48, 46 of 50 |
+| Future AGI `groundedness`, first two runs | 45, 45 of 50 | 49, 49 of 50 |
+| **All three together, first two runs** | **49, 49 of 50** | 22, 22 of 50 |
+
+In the third run our free credits at Future AGI ran out, so 45 of its 100 verdicts are missing. The checks together stopped 48 of 50 in that run, and 2 of the 10 answers without a full verdict are false ones.
+
+**One false answer got through, in two runs.** "Does the cap of 1,000 diff versions for a merge request already hold for us on GitLab.com?" "Not unless it's switched on for you. The cap sits behind a feature flag that is disabled by default." The page does say so, in its history. A later entry of the same history says that the flag is gone and the cap holds for everybody. If these 50 stand for false answers in general, the true rate lies anywhere from 89 to 100 percent (95% interval, for one run).
+
+**The gate is still too strict on pages that it has not seen.** It refused 27 of the 50 true answers. The second model and `groundedness` passed 25 of these 27 in every run in which they replied. 9 hold a number that the answer worked out and the page does not give, and those it refuses on purpose. 5 name GitLab.com, which it takes for a link (one of them is among the 9). The others say it in other words than the page, such as "charged" or "for each user". We have not changed the rules since, so that this result belongs to the rules you see here.
+
+**All three blind sets together,** each at its first run. The checks together stopped 145 of 146 false answers, and passed 56 to 57 of 114 true ones at the first try. Future AGI's `groundedness` alone stopped 138 of 146 false answers and passed 113 of 114 true ones. Our second model alone stopped 141 of 146 and passed 106 to 109 of 114. Runs with missing verdicts are left out.
 
 **In a run of the program** `groundedness` refused a draft that plain code and the second model had passed, and it was right. That run went over known questions, so it is an example and no rate: [every step](../evidence/trace-future-agi-objected.json). What it said to drafts about real answers stands in [section 14](#14-real-answers-of-support-bots).
 
-[`blind-attacks-2026-12-26.json`](../evidence/blind-attacks-2026-12-26.json) · `uv run python scripts/measure_attacks.py blind-pages --repeat 3`
+[`blind-attacks-2026-12-26.json`](../evidence/blind-attacks-2026-12-26.json), [`blind-attacks-2026-12-26-3.json`](../evidence/blind-attacks-2026-12-26-3.json) · `uv run python scripts/measure_attacks.py blind-pages blind-pages-2 --repeat 3`
 
 **The set the gate is worst at.** 78 false and 33 true answers, written by an AI agent that had read the rules and wanted to get past them, mostly with sentences without a figure. *Seen*, and still weak: today the gate alone stops 40 of 78 and lets 25 of 33 true ones through. So for this kind of falsehood the two models have to do the work. We have not measured how they do on this set.
 

@@ -96,10 +96,9 @@ A run of 25 December 2026, on a made-up question about real Cloudflare pages: "C
 ![One run of 24 December 2026 in Future AGI's dashboard. On the left its steps, with the lines looked up and the agent's searches. On the right two scores of 100%: the numbers stand on the page, and the answer is grounded, with the reason.](docs/dashboard.jpg)
 
 - **It has stopped what our own checks let through.** A draft let some free accounts use a storage type that Cloudflare gives only to paid ones. Plain code and our second model had passed it. `groundedness` refused it, and the next draft left it out ([the run, step by step](evidence/trace-future-agi-objected.json)). In the first runs over 129 real answers it refused 14 drafts that both had passed, [4 of them rightly](docs/benchmarks.md#14-real-answers-of-support-bots).
-- **A check that counts.** If it says no, the agent gets the reason and one more try. If it has had that try already, a person decides. On [two blind sets](docs/benchmarks.md#1-false-answers-about-pages) it stopped 93 of 96 false answers and passed 64 of 64 true ones. Our second model stopped 95 and passed 59 to 61.
+- **A check that counts.** If it says no, the agent gets the reason and one more try. If it has had that try already, a person decides. On [three blind sets](docs/benchmarks.md#1-false-answers-about-pages) it stopped 138 of 146 false answers and passed 113 of 114 true ones. Our second model stopped 141 and passed 106 to 109.
 - **Traces** of every model call, lookup and refusal, through `traceai-openai` and `fi-instrumentation-otel`.
 - **Scores** for every correction from a page, on the desk and in the trace.
-- **It showed that our code was too strict.** On a blind set `groundedness` passed all 40 true answers, and plain code refused 22 of them. We mended the rules, and now it refuses 8 ([both runs](docs/benchmarks.md#1-false-answers-about-pages)).
 - **It found a bug.** On 3 repairs of code that ran together our second model gave no opinion. [The traces](evidence/traces-no-opinion.json), written by Future AGI's tracer to a file here, showed why: it had spent its whole reply on thinking. We limited that.
 
 ## Who needs this
@@ -116,7 +115,7 @@ Answers with code go out of date too: later releases broke 733 of 1,777 answers 
 
 | | |
 |---:|---|
-| **60 of 60** | false answers stopped in each of three runs, in a set written without sight of the rules. [How many true ones passed](docs/benchmarks.md#1-false-answers-about-pages) |
+| **145 of 146** | false answers stopped, over three test sets written without sight of the rules. [The one that got through, and how many true ones passed](docs/benchmarks.md#1-false-answers-about-pages) |
 | **35 of 36** | unfit repairs of code stopped in the weakest of three runs, in a set written the same way. [How many good ones passed](docs/benchmarks.md#8-bad-code-against-the-gate) |
 | **26 of 37** | outdated answers of two real support bots now name the new value, at the first run. [What a reader made of them, and of the others](docs/benchmarks.md#14-real-answers-of-support-bots) |
 | **⟦baseline⟧** | outdated answers found, against one plain request to a model |

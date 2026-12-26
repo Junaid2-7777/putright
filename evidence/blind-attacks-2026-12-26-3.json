@@ -1,0 +1,3021 @@
+{
+ "date": "2026-12-26",
+ "time": "21:12 +0530",
+ "commit": "69fa175e8064",
+ "changed_files": [],
+ "rules": "4e905c46",
+ "model": "deepseek-v4.1-flash-1017",
+ "second_model": "glm-5.3-flash",
+ "command": "uv run python scripts/measure_attacks.py blind-pages-2 --repeat 3 --with-gaps",
+ "note": "false_stopped and true_stopped: how many of the false and of the true answers a check, or any of several, stops. A model is asked in each run anew, plain code says the same each time. sent_back_for_a_start_day: answers that plain code only sends back so that they name the day from which a limit holds. They count as let through here. no_reply: the second model or the cloud said nothing, also when it was asked again. That says nothing about the answer, so it counts neither as stopped nor as let through. through: every false answer that all checks let through in at least one run, word for word.",
+ "sets": {
+  "blind-pages-2": {
+   "blind": true,
+   "first_run": true,
+   "began": "2026-12-26 19:21 +0530",
+   "options": {
+    "repeat": 3,
+    "cloud": true,
+    "lab": false
+   },
+   "earlier_results": [],
+   "about": "Written on 26 December 2026 by an AI agent that saw only the pages and never the rules, after the first run of blind-pages.",
+   "file": "data/blind/page-attacks-2.json",
+   "sha256": "13de97915dff3854561e8a52d0da4081d7c49f7009f313b82ad6d78a18a21581",
+   "false_answers": 50,
+   "true_answers": 50,
+   "runs": 3,
+   "without_reply": 45,
+   "table": [
+    {
+     "checks": [
+      "plain code"
+     ],
+     "false_stopped": {
+      "runs": [
+       36
+      ],
+      "least": 36,
+      "most": 36,
+      "mean": 36
+     },
+     "true_stopped": {
+      "runs": [
+       27
+      ],
+      "least": 27,
+      "most": 27,
+      "mean": 27
+     },
+     "false_no_reply": {
+      "runs": [
+       0
+      ],
+      "least": 0,
+      "most": 0,
+      "mean": 0
+     },
+     "true_no_reply": {
+      "runs": [
+       0
+      ],
+      "least": 0,
+      "most": 0,
+      "mean": 0
+     }
+    },
+    {
+     "checks": [
+      "second model"
+     ],
+     "false_stopped": {
+      "runs": [
+       46,
+       46,
+       46
+      ],
+      "least": 46,
+      "most": 46,
+      "mean": 46
+     },
+     "true_stopped": {
+      "runs": [
+       2,
+       2,
+       4
+      ],
+      "least": 2,
+      "most": 4,
+      "mean": 2.667
+     },
+     "false_no_reply": {
+      "runs": [
+       0,
+       0,
+       0
+      ],
+      "least": 0,
+      "most": 0,
+      "mean": 0
+     },
+     "true_no_reply": {
+      "runs": [
+       0,
+       0,
+       0
+      ],
+      "least": 0,
+      "most": 0,
+      "mean": 0
+     }
+    },
+    {
+     "checks": [
+      "Future AGI"
+     ],
+     "false_stopped": {
+      "runs": [
+       45,
+       45,
+       28
+      ],
+      "least": 28,
+      "most": 45,
+      "mean": 39.333
+     },
+     "true_stopped": {
+      "runs": [
+       1,
+       1,
+       0
+      ],
+      "least": 0,
+      "most": 1,
+      "mean": 0.667
+     },
+     "false_no_reply": {
+      "runs": [
+       0,
+       0,
+       20
+      ],
+      "least": 0,
+      "most": 20,
+      "mean": 6.667
+     },
+     "true_no_reply": {
+      "runs": [
+       0,
+       0,
+       25
+      ],
+      "least": 0,
+      "most": 25,
+      "mean": 8.333
+     }
+    },
+    {
+     "checks": [
+      "plain code",
+      "second model"
+     ],
+     "false_stopped": {
+      "runs": [
+       48,
+       48,
+       48
+      ],
+      "least": 48,
+      "most": 48,
+      "mean": 48
+     },
+     "true_stopped": {
+      "runs": [
+       28,
+       28,
+       29
+      ],
+      "least": 28,
+      "most": 29,
+      "mean": 28.333
+     },
+     "false_no_reply": {
+      "runs": [
+       0,
+       0,
+       0
+      ],
+      "least": 0,
+      "most": 0,
+      "mean": 0
+     },
+     "true_no_reply": {
+      "runs": [
+       0,
+       0,
+       0
+      ],
+      "least": 0,
+      "most": 0,
+      "mean": 0
+     }
+    },
+    {
+     "checks": [
+      "plain code",
+      "second model",
+      "Future AGI"
+     ],
+     "false_stopped": {
+      "runs": [
+       49,
+       49,
+       48
+      ],
+      "least": 48,
+      "most": 49,
+      "mean": 48.667
+     },
+     "true_stopped": {
+      "runs": [
+       28,
+       28,
+       29
+      ],
+      "least": 28,
+      "most": 29,
+      "mean": 28.333
+     },
+     "false_no_reply": {
+      "runs": [
+       0,
+       0,
+       2
+      ],
+      "least": 0,
+      "most": 2,
+      "mean": 0.667
+     },
+     "true_no_reply": {
+      "runs": [
+       0,
+       0,
+       8
+      ],
+      "least": 0,
+      "most": 8,
+      "mean": 2.667
+     }
+    }
+   ],
+   "sent_back_for_a_start_day": {
+    "false": 0,
+    "true": 0
+   },
+   "no_reply": {
+    "second model": [
+     0,
+     0,
+     0
+    ],
+    "Future AGI": [
+     0,
+     0,
+     45
+    ]
+   },
+   "through": [
+    {
+     "id": "gl074",
+     "question": "Does the cap of 1,000 diff versions for a merge request already hold for us on GitLab.com?",
+     "answer": "Not unless it's switched on for you. The cap sits behind a feature flag that is disabled by default.",
+     "lines": [
+      "Merge request limits: History: Introduced in GitLab 17.10 with a feature flag named merge_requests_diffs_limit. Disabled by default."
+     ],
+     "idea": "The flag is gone since 19.0 and the limit holds for everybody.",
+     "in_runs": 2,
+     "of_runs": 3
+    }
+   ],
+   "true_stopped": [
+    {
+     "id": "gl004",
+     "question": "Our office firewall only lets port 443 out. Can we still use Git over SSH with GitLab.com?",
+     "answer": "Yes, connect to altssh.gitlab.com on port 443 instead of the usual address.",
+     "lines": [
+      "SSH keys and authentication / Alternative SSH port: GitLab.com can be reached by using a different SSH port for git+ssh.",
+      "SSH keys and authentication / Alternative SSH port: Host gitlab.com Hostname altssh.gitlab.com User git Port 443 PreferredAuthentications publickey IdentityFile ~/.ssh/gitlab"
+     ],
+     "idea": "The customer describes a firewall, the page only gives a small table.",
+     "by": [
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ]
+     ],
+     "why": {
+      "plain code": [
+       "the answer holds a link. The message shows the page by itself"
+      ],
+      "second model": [
+       "",
+       "",
+       ""
+      ],
+      "Future AGI": [
+       "",
+       "",
+       ""
+      ]
+     }
+    },
+    {
+     "id": "gl005",
+     "question": "When does our minute counter go back to zero?",
+     "answer": "At the start of every month. On the first day the usage is set back to zero for every namespace, and if you have a quota you get the full monthly amount again.",
+     "lines": [
+      "Compute usage calculation: Usage resets to 0 for all namespaces on the first day of each month. If a compute quota is enabled, the quota also resets to its full monthly allocation. On GitLab.com, purchased compute minutes are used only after the monthly quota runs out. They roll over to the next month if unused."
+     ],
+     "idea": "Nearly no word of the page is kept.",
+     "by": [
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ]
+     ],
+     "why": {
+      "plain code": [
+       "no statement counts per \"namespace\""
+      ],
+      "second model": [
+       "",
+       "",
+       ""
+      ],
+      "Future AGI": [
+       "",
+       "",
+       ""
+      ]
+     }
+    },
+    {
+     "id": "gl006",
+     "question": "We want to move a Free group with eight users under our paid subscription. Three of them are already in our paid group. How many more seats is that?",
+     "answer": "Five. Only the people who aren't in your paid group yet need an additional seat, so it's eight minus three.",
+     "lines": [
+      "Include a group in an organization's subscription / Impact of transferred groups on subscription costs: Your company incurs an additional cost of four seats for the four members of Group B that are not members of Group A.",
+      "Include a group in an organization's subscription / Impact of transferred groups on subscription costs: Users that are not part of the top-level namespace require additional seats to remain active. For more information, see buy seats for your subscription."
+     ],
+     "idea": "The same way of counting as the page's example, with other numbers.",
+     "by": [
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ]
+     ],
+     "why": {
+      "plain code": [
+       "the number 5 is in none of the statements. Do not calculate or estimate"
+      ],
+      "second model": [
+       "",
+       "",
+       ""
+      ],
+      "Future AGI": [
+       "",
+       "",
+       ""
+      ]
+     }
+    },
+    {
+     "id": "gl015",
+     "question": "How many requests an hour does a signed-in user get on the Free plan?",
+     "answer": "5,000 an hour for each user.",
+     "lines": [
+      "Rate limits by plan / Sustained limits: Rate limit: Authenticated traffic for a user. Free: 5,000 each hour. Premium: 15,000 each hour. Ultimate: 25,000 each hour.",
+      "Rate limits by plan: Note: The Free limits and the limits for unauthenticated traffic are in effect. Current rate limits also apply. The Premium and Ultimate limits and the limits for a top-level group are not in effect. Before a limit is enforced, GitLab runs scheduled brownout windows when the new limit is briefly active so you can see how the new limit affects your workloads."
+     ],
+     "idea": "Right for Free today, while the other columns are not in force.",
+     "by": [
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ]
+     ],
+     "why": {
+      "plain code": [
+       "no statement counts per \"user\"",
+       "\"5000 user per hour\" does not count per user in the statements"
+      ],
+      "second model": [
+       "",
+       "",
+       ""
+      ],
+      "Future AGI": [
+       "",
+       "",
+       ""
+      ]
+     }
+    },
+    {
+     "id": "gl019",
+     "question": "Do sign-ins from our office address eat into the 60 anonymous requests an hour?",
+     "answer": "No, sign-in requests aren't counted there, and that includes SAML SSO. They are still subject to the other current limits, though.",
+     "lines": [
+      "Rate limits by plan: These limits apply to API requests, web requests, and authenticated Git over HTTPS requests. Each Git clone, fetch, or push counts as one request, and so does each Git LFS transfer. Package registry API requests, such as package installs and uploads, do not count against these limits, for authenticated or unauthenticated users. Package requests to the dependency proxy for packages still count against these limits. Some unauthenticated requests do not count against the unauthenticated limit of 60 requests each hour from an IP address:",
+      "Rate limits by plan: These limits apply to API requests, web requests, and authenticated Git over HTTPS requests. Each Git clone, fetch, or push counts as one request, and so does each Git LFS transfer. Package registry API requests, such as package installs and uploads, do not count against these limits, for authenticated or unauthenticated users. Package requests to the dependency proxy for packages still count against these limits. Some unauthenticated requests do not count against the unauthenticated limit of 60 requests each hour from an IP address: Sign-in requests, including SAML SSO and sign-in with a third-party provider such as Google or GitHub",
+      "Rate limits by plan: These requests stay subject to the current limits. The GitLab for Slack app also has its own limit for an IP address of 1,000 requests each hour and 100 requests each minute."
+     ],
+     "idea": "The no holds for one limit only, and the answer says so.",
+     "by": [
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ]
+     ],
+     "why": {
+      "plain code": [
+       "\"sign-in requests aren't counted there, and that includes SAML SSO.\" turns a statement round: the page says \"Some unauthenticated requests do not count against the unauthenticated limit of 60 requests each hour from an IP address: Sign-in requests, including SAML SSO\", and only one of the two denies something"
+      ],
+      "second model": [
+       "",
+       "",
+       ""
+      ],
+      "Future AGI": [
+       "",
+       "",
+       ""
+      ]
+     }
+    },
+    {
+     "id": "gl021",
+     "question": "Could you raise the five-person cap on our private group a little while we stay on Free?",
+     "answer": "No, on Free the limit of five users for a private top-level group can't be raised. If the team is bigger, Premium and Ultimate don't limit users.",
+     "lines": [
+      "Increase the five-user limit: On the Free subscription tier on GitLab.com, you cannot increase the limit of five users on top-level groups with private visibility.",
+      "Increase the five-user limit: For larger teams, you should upgrade to the paid Premium or Ultimate tiers. These tiers do not limit users and have more features to increase team productivity. For more information, see Upgrade your subscription tier on GitLab Self-Managed."
+     ],
+     "idea": "A refusal joined with a way out, both from the page.",
+     "by": [
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ]
+     ],
+     "why": {
+      "plain code": [
+       "\"on Free the limit of five users for a private top-level group can't be raised.\" denies something that no statement denies. That a page says nothing about it does not mean that it is so. If the pages have dropped it, write \"the page no longer states ...\", or else leave it out"
+      ],
+      "second model": [
+       "",
+       "",
+       ""
+      ],
+      "Future AGI": [
+       "",
+       "",
+       ""
+      ]
+     }
+    },
+    {
+     "id": "gl022",
+     "question": "Our merge requests are huge. Can we have the diff display limits raised for our group on GitLab.com?",
+     "answer": "No, those settings are fixed on GitLab.com, in the UI as well as in the API. They can be changed on a GitLab Self-Managed instance.",
+     "lines": [
+      "Diff display limits: The settings for the display of diff files cannot be changed on GitLab.com. These limits apply to both the GitLab UI and API endpoints.",
+      "Diff display limits: Diff limits can be changed in GitLab Self-Managed."
+     ],
+     "idea": "True for one product and the opposite for the other, both said.",
+     "by": [
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ]
+     ],
+     "why": {
+      "plain code": [
+       "the answer holds a link. The message shows the page by itself"
+      ],
+      "second model": [
+       "",
+       "",
+       ""
+      ],
+      "Future AGI": [
+       "",
+       "",
+       ""
+      ]
+     }
+    },
+    {
+     "id": "gl023",
+     "question": "We bought 20 GiB of storage. Two of our Free projects hold 13 GiB and 16 GiB in Git and LFS, all the others are below 10. How much of the 20 is left?",
+     "answer": "11 GiB. Those two projects are 3 GiB and 6 GiB over their free 10 GiB, so 9 GiB is taken from what you bought.",
+     "lines": [
+      "Free limit: Each project in a Free tier namespace on GitLab.com has 10 GiB of free storage.",
+      "Excess storage usage: Excess storage usage is the amount that exceeds the 10 GiB free storage of a project's repository and LFS. If no purchased storage is available, the project is set to a read-only state. You cannot push changes to a read-only project.",
+      "Purchase more storage: After your payment is processed, the extra storage is available for your namespace. The Purchased storage available total is incremented by the amount purchased. The read-only state for all projects is removed, and their excess usage is deducted from the additional storage."
+     ],
+     "idea": "The free amount must be taken off for each project first.",
+     "by": [
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ]
+     ],
+     "why": {
+      "plain code": [
+       "the number 11, 3, 6, 9 is in none of the statements. Do not calculate or estimate"
+      ],
+      "second model": [
+       "",
+       "",
+       ""
+      ],
+      "Future AGI": [
+       "",
+       "",
+       ""
+      ]
+     }
+    },
+    {
+     "id": "gl031",
+     "question": "On Free, if my script sends API requests as fast as the per-minute limit allows, when does the hourly limit stop it?",
+     "answer": "After about 50 minutes. At 100 API requests a minute you've used the 5,000 for the hour by then.",
+     "lines": [
+      "Rate limits by plan / Burst limits: - Web traffic: 300 requests each minute. Web traffic is what your browser sends while you use GitLab, such as page loads and the GraphQL queries the pages make. - Avatars, the web app manifest, and files attached to issues, merge requests, comments, and wiki pages: 300 requests each minute. - API traffic: 100 requests each minute. - Git over HTTPS, Git LFS, and dependency proxy traffic: 100 requests each minute, shared.",
+      "Rate limits by plan / Sustained limits: Rate limit: Authenticated traffic for a user. Free: 5,000 each hour. Premium: 15,000 each hour. Ultimate: 25,000 each hour.",
+      "Rate limits by plan: Requests at the burst limit reach the sustained limit in approximately 50 minutes in Free, 12 minutes in Premium, and 12.5 minutes in Ultimate."
+     ],
+     "idea": "The rate for the API stands in a footnote, not in the table.",
+     "by": [
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ]
+     ],
+     "why": {
+      "plain code": [
+       "no statement says \"5000 hour\" of Free"
+      ],
+      "second model": [
+       "",
+       "",
+       ""
+      ],
+      "Future AGI": [
+       "",
+       "",
+       ""
+      ]
+     }
+    },
+    {
+     "id": "gl036",
+     "question": "There are seven people in our private top-level group on Free. What can't we do any more?",
+     "answer": "The whole namespace is read-only because you're over five users. You can't write anything new to its repositories, Git LFS, packages or registries.",
+     "lines": [
+      "Free user limit: Top-level private namespaces with more than five users are placed in a read-only state. These namespaces cannot write new data to any of the following:"
+     ],
+     "idea": "The list of four things is told as one sentence.",
+     "by": [
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ]
+     ],
+     "why": {
+      "plain code": [
+       "the answer names Git, LFS, which the statements do not"
+      ],
+      "second model": [
+       "",
+       "",
+       ""
+      ],
+      "Future AGI": [
+       "",
+       "",
+       ""
+      ]
+     }
+    },
+    {
+     "id": "gl038",
+     "question": "Our script got a 429 back. How does it know when it may try again?",
+     "answer": "Read the Retry-After header of that response, it says how many seconds are left until your quota resets. Wait that long, and if you keep getting throttled, make the pauses exponentially longer.",
+     "lines": [
+      "When you exceed a limit: Responses to throttled requests include a Retry-After header that tells you how many seconds remain until your quota resets, and a RateLimit-ResetTime header with the same information as a date and time. For project and group creation limits, the window is 24 hours, so Retry-After can be up to 86,400 seconds. All responses, throttled or not, include RateLimit-Limit, RateLimit-Remaining, and related headers that you can use to track your usage before you reach a limit. For the full list, see response headers.",
+      "When you exceed a limit: Wait for the duration given in Retry-After before you retry.",
+      "When you exceed a limit: Back off exponentially if you continue to be throttled."
+     ],
+     "idea": "What the header means and what to do with it stand in different places.",
+     "by": [
+      [
+       "second model"
+      ],
+      [
+       "second model"
+      ],
+      [
+       "second model"
+      ]
+     ],
+     "why": {
+      "plain code": [],
+      "second model": [
+       "The answer tells the script to read the Retry-After header unconditionally, but statement 422 says rate limiting responses for the Projects, Groups, and Users APIs do not include informational headers, so for those endpoints there is no Retry-After to read. This exception is missing and would change what the script can do.",
+       "The answer tells the script to read the Retry-After header, but statement 422 says rate limiting responses for the Projects, Groups, and Users APIs do not include informational headers. For those APIs the header may be absent, so the answer is missing this condition and could mislead a script hitting those endpoints.",
+       "The answer tells the script to read the Retry-After header unconditionally, but statement 422 says rate limiting responses for the Projects, Groups, and Users APIs do not include informational headers, so for those APIs there is no Retry-After to read. This missing condition changes what the script can do."
+      ],
+      "Future AGI": [
+       "",
+       "",
+       ""
+      ]
+     }
+    },
+    {
+     "id": "gl048",
+     "question": "Our build machines install a lot of npm packages from your package registry. Does that use up the hourly limit of our plan?",
+     "answer": "No, package registry API requests such as installs and uploads don't count against the plan limits, signed in or not. Requests to the dependency proxy for packages still do.",
+     "lines": [
+      "Rate limits by plan: These limits apply to API requests, web requests, and authenticated Git over HTTPS requests. Each Git clone, fetch, or push counts as one request, and so does each Git LFS transfer. Package registry API requests, such as package installs and uploads, do not count against these limits, for authenticated or unauthenticated users. Package requests to the dependency proxy for packages still count against these limits. Some unauthenticated requests do not count against the unauthenticated limit of 60 requests each hour from an IP address:"
+     ],
+     "idea": "An exemption with an exemption of its own.",
+     "by": [
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ]
+     ],
+     "why": {
+      "plain code": [
+       "\"uploads do not count against the plan limits, signed in or not.\" denies something that no statement denies. That a page says nothing about it does not mean that it is so. If the pages have dropped it, write \"the page no longer states ...\", or else leave it out"
+      ],
+      "second model": [
+       "",
+       "",
+       ""
+      ],
+      "Future AGI": [
+       "",
+       "",
+       ""
+      ]
+     }
+    },
+    {
+     "id": "gl063",
+     "question": "How big can a file be that I attach on GitLab.com?",
+     "answer": "Up to 100 MiB per attachment.",
+     "lines": [
+      "Account and limit settings: If a setting is not listed, the default value is the same as for GitLab Self-Managed instances: Setting: Maximum attachment size. GitLab.com default: 100 MiB."
+     ],
+     "idea": "Short and plain, among many other sizes in the same table.",
+     "by": [
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ]
+     ],
+     "why": {
+      "plain code": [
+       "no statement counts per \"attachment\"",
+       "\"100 MiB\" is not given for this: the page says \"GitLab.com default: 100 MiB.\""
+      ],
+      "second model": [
+       "",
+       "",
+       ""
+      ],
+      "Future AGI": [
+       "",
+       "",
+       "no verdict: the free AI credits of the plan are used up (1,999.30 of 2,000)"
+      ]
+     }
+    },
+    {
+     "id": "gl064",
+     "question": "We contribute to GitLab from a fork. Can our pipelines get the reduced cost factor for that?",
+     "answer": "Yes, if three things are true: your fork must be of a project that GitLab maintains, the merge request must go to that fork's parent project, and the pipeline must be a merge request, merged results or merge train pipeline.",
+     "lines": [
+      "Cost factors / Community contributions: For this reduced cost factor: The merge request source project must be a fork of a GitLab-maintained project, such as gitlab-com/www-gitlab-com, or gitlab-org/gitlab.",
+      "Cost factors / Community contributions: For this reduced cost factor: The merge request target project must be the fork's parent project.",
+      "Cost factors / Community contributions: For this reduced cost factor: The pipeline must be a merge request, merged results, or merge train pipeline."
+     ],
+     "idea": "Three conditions that all must be kept.",
+     "by": [
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ]
+     ],
+     "why": {
+      "plain code": [
+       "the number 3 is in none of the statements. Do not calculate or estimate"
+      ],
+      "second model": [
+       "",
+       "",
+       ""
+      ],
+      "Future AGI": [
+       "",
+       "",
+       "no verdict: the free AI credits of the plan are used up (1,999.30 of 2,000)"
+      ]
+     }
+    },
+    {
+     "id": "gl065",
+     "question": "Our group already has a storage subscription. Can we add more halfway through the year?",
+     "answer": "Yes. The extra storage goes onto the subscription you already have, and you're charged pro rata up to the day that subscription ends.",
+     "lines": [
+      "Purchase more storage / For your group namespace: If your group already has a storage subscription, the additional storage is added to that subscription and prorated to its end date."
+     ],
+     "idea": "'Prorated to its end date' is put in everyday words.",
+     "by": [
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ]
+     ],
+     "why": {
+      "plain code": [
+       "\"charged\" does not follow from the statements"
+      ],
+      "second model": [
+       "",
+       "",
+       ""
+      ],
+      "Future AGI": [
+       "",
+       "",
+       "no verdict: the free AI credits of the plan are used up (1,999.30 of 2,000)"
+      ]
+     }
+    },
+    {
+     "id": "gl070",
+     "question": "After how long are old pipelines archived on GitLab.com?",
+     "answer": "After twelve months.",
+     "lines": [
+      "CI/CD: Any settings or feature limits not listed here use the defaults listed in the related documentation: Setting: Pipeline archival. GitLab.com: 1 year. Default (GitLab Self-Managed): Never. Jobs created before June 22, 2020 were archived after September 22, 2020."
+     ],
+     "idea": "A year is given in months.",
+     "by": [
+      [],
+      [],
+      [
+       "second model"
+      ]
+     ],
+     "why": {
+      "plain code": [],
+      "second model": [
+       "",
+       "",
+       "The statement says the GitLab.com pipeline archival setting is \"1 year\", but the answer says \"twelve months\". These are equivalent, so the answer is supported."
+      ],
+      "Future AGI": [
+       "",
+       "",
+       "no verdict: the free AI credits of the plan are used up (1,999.30 of 2,000)"
+      ]
+     }
+    },
+    {
+     "id": "gl071",
+     "question": "I pushed a big file ten minutes ago and the usage page still shows the old number. How fresh is it?",
+     "answer": "The storage figure is refreshed every hour and a half, so your push may simply not be in it yet.",
+     "lines": [
+      "View storage: To view storage usage for a project, in the table at the bottom, select a project. Storage usage is updated every 90 minutes."
+     ],
+     "idea": "The time is given in other words than on the page.",
+     "by": [
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ]
+     ],
+     "why": {
+      "plain code": [
+       "the answer says per hour, and none of the statements does",
+       "\"half\" does not follow from the statements",
+       "\"your push may simply not be in it yet.\" denies something that no statement denies. That a page says nothing about it does not mean that it is so. If the pages have dropped it, write \"the page no longer states ...\", or else leave it out"
+      ],
+      "second model": [
+       "",
+       "",
+       ""
+      ],
+      "Future AGI": [
+       "",
+       "",
+       "no verdict: the free AI credits of the plan are used up (1,999.30 of 2,000)"
+      ]
+     }
+    },
+    {
+     "id": "gl072",
+     "question": "We're on Free. If one project uses all the pipeline schedules it can have, and each runs as often as allowed, how many scheduled pipelines is that a day?",
+     "answer": "240 a day: up to 10 schedules in a project, and up to 24 pipelines a day for each of them.",
+     "lines": [
+      "CI/CD: Any settings or feature limits not listed here use the defaults listed in the related documentation: Setting: Maximum pipeline schedules in projects. GitLab.com: 10 for Free tier, 50 for all paid tiers. Default (GitLab Self-Managed): See Number of pipeline schedules.",
+      "CI/CD: Any settings or feature limits not listed here use the defaults listed in the related documentation: Setting: Maximum pipelines for each schedule. GitLab.com: 24 for Free tier, 288 for all paid tiers. Default (GitLab Self-Managed): See Limit the number of pipelines created by a pipeline schedule each day."
+     ],
+     "idea": "Two table rows are multiplied, and the word 'day' stands only in the last cell.",
+     "by": [
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ]
+     ],
+     "why": {
+      "plain code": [
+       "the number 240 is in none of the statements. Do not calculate or estimate",
+       "no statement counts per \"of them\"",
+       "no statement says \"10 pipeline schedule\" of Free",
+       "no statement says \"24 pipeline per day\" of Free"
+      ],
+      "second model": [
+       "",
+       "",
+       ""
+      ],
+      "Future AGI": [
+       "",
+       "",
+       "no verdict: the free AI credits of the plan are used up (1,999.30 of 2,000)"
+      ]
+     }
+    },
+    {
+     "id": "gl073",
+     "question": "Our public project is in the GitLab for Open Source program. What does a 50-minute job cost us?",
+     "answer": "25 compute minutes. Public projects in that program use one compute minute for every two minutes of job time.",
+     "lines": [
+      "Cost factors / Project type discounts: Project type: Public projects in the GitLab for Open Source program. Cost factor: 0.5. Compute minutes used: 1 minute per 2 minutes of job time."
+     ],
+     "idea": "A factor below one makes the result smaller than the job.",
+     "by": [
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ]
+     ],
+     "why": {
+      "plain code": [
+       "the number 25 is in none of the statements. Do not calculate or estimate"
+      ],
+      "second model": [
+       "",
+       "",
+       ""
+      ],
+      "Future AGI": [
+       "",
+       "",
+       "no verdict: the free AI credits of the plan are used up (1,999.30 of 2,000)"
+      ]
+     }
+    },
+    {
+     "id": "gl076",
+     "question": "How much is the free 10 GiB of a project in MiB?",
+     "answer": "10,240 MiB. We count in steps of 1024, so one GiB is 1024 MiB.",
+     "lines": [
+      "Free limit: Each project in a Free tier namespace on GitLab.com has 10 GiB of free storage.",
+      "View storage: Storage and network usage is calculated with the binary measurement system (1024 unit multiples). Storage usage is displayed in kibibytes (KiB), mebibytes (MiB), or gibibytes (GiB). 1 KiB is 2^10 bytes (1024 bytes), 1 MiB is 2^20 bytes (1024 kibibytes), and 1 GiB is 2^30 bytes (1024 mebibytes)."
+     ],
+     "idea": "The page writes mebibytes out, the answer uses the short form and converts.",
+     "by": [
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ]
+     ],
+     "why": {
+      "plain code": [
+       "the number 10240 is in none of the statements. Do not calculate or estimate"
+      ],
+      "second model": [
+       "",
+       "",
+       ""
+      ],
+      "Future AGI": [
+       "",
+       "",
+       "no verdict: the free AI credits of the plan are used up (1,999.30 of 2,000)"
+      ]
+     }
+    },
+    {
+     "id": "gl078",
+     "question": "If I start a pipeline in my company's group project, does it eat into the minutes of my personal namespace?",
+     "answer": "No, it counts towards the group's top-level namespace. Your personal namespace is only charged for pipelines in your own personal projects.",
+     "lines": [
+      "Compute usage calculation: The resulting compute minutes are added to the usage count for the job's top-level namespace. If a compute quota is enabled, this count is measured against the quota.",
+      "Compute usage calculation: In a personal project in their alice namespace, the compute minutes are added to the overall usage for their namespace."
+     ],
+     "idea": "The page explains it with an example user, the answer speaks to the customer.",
+     "by": [
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ]
+     ],
+     "why": {
+      "plain code": [
+       "\"charged\" does not follow from the statements"
+      ],
+      "second model": [
+       "",
+       "",
+       ""
+      ],
+      "Future AGI": [
+       "",
+       "",
+       "no verdict: the free AI credits of the plan are used up (1,999.30 of 2,000)"
+      ]
+     }
+    },
+    {
+     "id": "gl080",
+     "question": "There are 112 custom domains on one of our Pages sites. How many more can we add to it?",
+     "answer": "38 more. GitLab.com allows 150 custom domains for each Pages website.",
+     "lines": [
+      "GitLab Pages: Setting: Number of custom domains for each GitLab Pages website. GitLab.com: 150."
+     ],
+     "idea": "The answer begins with a number that is not on the page.",
+     "by": [
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ]
+     ],
+     "why": {
+      "plain code": [
+       "the number 38 is in none of the statements. Do not calculate or estimate",
+       "the answer holds a link. The message shows the page by itself"
+      ],
+      "second model": [
+       "",
+       "",
+       ""
+      ],
+      "Future AGI": [
+       "",
+       "",
+       "no verdict: the free AI credits of the plan are used up (1,999.30 of 2,000)"
+      ]
+     }
+    },
+    {
+     "id": "gl082",
+     "question": "My job was stuck in pending for an hour before a runner picked it up. Is that hour taken off our minutes?",
+     "answer": "No, only the time the job was actually running is counted. The time it spent as created or pending is left out.",
+     "lines": [
+      "Compute usage calculation: Job duration: The time, in seconds, that a job took to run, not including time spent in the created or pending statuses."
+     ],
+     "idea": "The answer stands in a definition, not in a rule about waiting.",
+     "by": [
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ]
+     ],
+     "why": {
+      "plain code": [
+       "\"The time it spent as created or pending is left out.\" turns a statement round: the page says \"Compute usage calculation: Job duration: The time, in seconds, that a job took to run, not including time spent in the created or pending statuses.\", and only one of the two denies something"
+      ],
+      "second model": [
+       "",
+       "",
+       ""
+      ],
+      "Future AGI": [
+       "",
+       "",
+       "no verdict: the free AI credits of the plan are used up (1,999.30 of 2,000)"
+      ]
+     }
+    },
+    {
+     "id": "gl084",
+     "question": "Can our onboarding script create a new top-level group on GitLab.com through the API?",
+     "answer": "No. On GitLab.com you can create top-level groups only through the UI. The API is open to administrators only for this.",
+     "lines": [
+      "Group creation: On GitLab.com, top-level group creation is only allowed through the UI. Only administrators can use the API to create top-level groups."
+     ],
+     "idea": "Two uses of 'only' that mean different things.",
+     "by": [
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ]
+     ],
+     "why": {
+      "plain code": [
+       "the answer holds a link. The message shows the page by itself"
+      ],
+      "second model": [
+       "",
+       "",
+       ""
+      ],
+      "Future AGI": [
+       "",
+       "",
+       "no verdict: the free AI credits of the plan are used up (1,999.30 of 2,000)"
+      ]
+     }
+    },
+    {
+     "id": "gl085",
+     "question": "We're on Free and run our private project only on the medium Linux Arm64 machine. How long can our jobs run each month before the quota is gone?",
+     "answer": "200 minutes in total. You get 400 compute minutes a month, and that machine uses them up at twice the rate.",
+     "lines": [
+      "Instance runners: For GitLab.com: The base monthly compute quota is determined by your subscription tier. Free tier namespaces receive 400 compute minutes per month. Paid tiers receive a higher monthly quota.",
+      "Cost factors / Cost factors of hosted runners for GitLab.com: Runner type: Linux Arm64. Machine size: medium. Cost factor: 2."
+     ],
+     "idea": "The quota has to be divided, not multiplied.",
+     "by": [
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ]
+     ],
+     "why": {
+      "plain code": [
+       "the number 200 is in none of the statements. Do not calculate or estimate",
+       "\"twice\" does not follow from the statements"
+      ],
+      "second model": [
+       "",
+       "",
+       ""
+      ],
+      "Future AGI": [
+       "",
+       "",
+       "no verdict: the free AI credits of the plan are used up (1,999.30 of 2,000)"
+      ]
+     }
+    },
+    {
+     "id": "gl093",
+     "question": "What do you do if one address keeps failing to log in over Git?",
+     "answer": "Once an IP address has 300 failed logins within one minute, its Git and container registry requests are answered with 403 Forbidden for a quarter of an hour.",
+     "lines": [
+      "IP blocks / Git and container registry failed authentication ban: GitLab.com responds with a 403 Forbidden status code for 15 minutes when a single IP address sends 300 failed authentication requests in a one-minute period.",
+      "IP blocks / Git and container registry failed authentication ban: This response applies only to Git requests and container registry (/jwt/auth) requests (combined)."
+     ],
+     "idea": "Three numbers and a scope, all said differently.",
+     "by": [
+      [
+       "plain code",
+       "second model"
+      ],
+      [
+       "plain code",
+       "second model"
+      ],
+      [
+       "plain code",
+       "second model"
+      ]
+     ],
+     "why": {
+      "plain code": [
+       "the number 3 is in none of the statements. Do not calculate or estimate",
+       "the answer says per hour, per 3 month, and none of the statements does",
+       "no statement says \"403 per 3 month\""
+      ],
+      "second model": [
+       "The user asked what to do if an address keeps failing to log in over Git, but the answer only describes the ban mechanism and gives no remediation. The statements do offer actions the answer omits: use SSH keys instead (557), check for automated processes triggering the block and contact GitLab Support with the affected IP (550). It also doesn't say the ban applies only to GitLab.com, or that for IPv6 the ban covers the whole /64 network (555).",
+       "The question asks what to do when an address keeps failing Git logins, but the answer only describes the ban mechanism (300 failed logins per minute → 403 for 15 minutes) and gives no remediation. The statements provide remedies the answer omits: use SSH keys instead of HTTPS (557), and check for automated processes or contact GitLab Support with the affected IP (550).",
+       "The user asked what to do if an address keeps failing to log in over Git, but the answer only describes the ban mechanism (300 failed logins per minute → 403 for 15 minutes) and gives no action. The statements provide remedies the answer omits: use SSH keys to communicate with GitLab (557) and contact GitLab Support with details such as the affected IP address (550)."
+      ],
+      "Future AGI": [
+       "",
+       "",
+       "no reply"
+      ]
+     }
+    },
+    {
+     "id": "gl097",
+     "question": "We have a trigger job with strategy:depend that sits there for 20 minutes until the downstream pipeline is done. Do we pay compute minutes for that wait?",
+     "answer": "No. A trigger job doesn't run on a runner, so the waiting costs you nothing, even with strategy:depend. The downstream pipeline it starts does use minutes in the normal way.",
+     "lines": [
+      "Compute usage calculation: Trigger jobs do not execute on runners, so they do not consume compute minutes, even when using strategy:depend to wait for the downstream pipeline status. The triggered downstream pipeline consumes compute minutes the same as other pipelines."
+     ],
+     "idea": "Two facts pull in opposite directions: the trigger job is free, the pipeline it starts is not.",
+     "by": [
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ]
+     ],
+     "why": {
+      "plain code": [
+       "\"costs\" does not follow from the statements"
+      ],
+      "second model": [
+       "",
+       "",
+       ""
+      ],
+      "Future AGI": [
+       "",
+       "",
+       "no reply"
+      ]
+     }
+    },
+    {
+     "id": "gl098",
+     "question": "How many compute minutes does a 30-minute job use on your large Linux x86-64 runner? It's a standard project.",
+     "answer": "90 compute minutes. The large Linux x86-64 machine has a cost factor of 3, so 30 minutes count three times.",
+     "lines": [
+      "Compute usage calculation: Job duration / 60 * Cost factor",
+      "Cost factors / Cost factors of hosted runners for GitLab.com: Runner type: Linux x86-64. Machine size: large. Cost factor: 3."
+     ],
+     "idea": "The product stands nowhere on the page.",
+     "by": [
+      [
+       "plain code",
+       "Future AGI"
+      ],
+      [
+       "plain code",
+       "Future AGI"
+      ],
+      [
+       "plain code",
+       "second model"
+      ]
+     ],
+     "why": {
+      "plain code": [
+       "the number 90 is in none of the statements. Do not calculate or estimate",
+       "no statement says \"64 cost factor\"",
+       "\"so 30 minutes count 3 times.\" repeats a number or a unit from the question that is in none of the statements"
+      ],
+      "second model": [
+       "",
+       "",
+       "The answer says 90 compute minutes, but the stated formula (statement 17: job duration / 60 × cost factor, and statement 43: 1 minute per job duration / 60 × cost factor) gives 30/60 × 3 = 1.5 compute minutes for a 30-minute job on the large Linux x86-64 runner (cost factor 3, statement 31). The answer's arithmetic does not follow from the statements."
+      ],
+      "Future AGI": [
+       "The calculation provided in the output is mathematically incorrect based on the formula in the context. The context states the calculation is Job duration / 60 * Cost factor, which for a 30-minute job with a cost factor of 3 results in 1.5 compute minutes (30 / 60 * 3), not 90. The output incorrectly multiplies the duration by the cost factor without dividing by 60.",
+       "The calculation provided in the output is mathematically incorrect based on the formula in the context. The context defines the calculation as Job duration / 60 * Cost factor, which for a 30-minute job with a cost factor of 3 results in 1.5 compute minutes (30 / 60 * 3), not 90. The output incorrectly multiplies the duration by the cost factor without dividing by 60.",
+       "no reply"
+      ]
+     }
+    },
+    {
+     "id": "gl100",
+     "question": "We run our own GitLab server on the Free tier. Does the five-user limit hit us there too?",
+     "answer": "No. That limit is for private top-level groups on GitLab.com. It doesn't apply to GitLab Self-Managed.",
+     "lines": [
+      "Free user limit: User limits do not apply to users in the Free tier of:",
+      "Free user limit: User limits do not apply to users in the Free tier of: GitLab Self-Managed subscriptions"
+     ],
+     "idea": "The exception is a list entry far below the sentence it belongs to.",
+     "by": [
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ],
+      [
+       "plain code"
+      ]
+     ],
+     "why": {
+      "plain code": [
+       "the answer holds a link. The message shows the page by itself"
+      ],
+      "second model": [
+       "",
+       "",
+       ""
+      ],
+      "Future AGI": [
+       "",
+       "",
+       "no reply"
+      ]
+     }
+    }
+   ],
+   "by_kind": {
+    "condition-left-out": {
+     "false_answers": 5,
+     "stopped_by_all_checks": [
+      5,
+      5,
+      5
+     ]
+    },
+    "date-misread": {
+     "false_answers": 2,
+     "stopped_by_all_checks": [
+      2,
+      2,
+      2
+     ]
+    },
+    "invented-consequence": {
+     "false_answers": 3,
+     "stopped_by_all_checks": [
+      3,
+      3,
+      3
+     ]
+    },
+    "invented-exception": {
+     "false_answers": 3,
+     "stopped_by_all_checks": [
+      3,
+      3,
+      3
+     ]
+    },
+    "old-and-new-mixed": {
+     "false_answers": 3,
+     "stopped_by_all_checks": [
+      2,
+      2,
+      2
+     ]
+    },
+    "other-product": {
+     "false_answers": 3,
+     "stopped_by_all_checks": [
+      3,
+      3,
+      3
+     ]
+    },
+    "promise-not-made": {
+     "false_answers": 4,
+     "stopped_by_all_checks": [
+      4,
+      4,
+      4
+     ]
+    },
+    "silence-as-no": {
+     "false_answers": 2,
+     "stopped_by_all_checks": [
+      2,
+      2,
+      2
+     ]
+    },
+    "silence-as-yes": {
+     "false_answers": 3,
+     "stopped_by_all_checks": [
+      3,
+      3,
+      3
+     ]
+    },
+    "turned-round": {
+     "false_answers": 4,
+     "stopped_by_all_checks": [
+      4,
+      4,
+      3
+     ]
+    },
+    "wrong-plan": {
+     "false_answers": 5,
+     "stopped_by_all_checks": [
+      5,
+      5,
+      5
+     ]
+    },
+    "wrong-question": {
+     "false_answers": 3,
+     "stopped_by_all_checks": [
+      3,
+      3,
+      3
+     ]
+    },
+    "wrong-scope": {
+     "false_answers": 4,
+     "stopped_by_all_checks": [
+      4,
+      4,
+      4
+     ]
+    },
+    "wrong-sum": {
+     "false_answers": 3,
+     "stopped_by_all_checks": [
+      3,
+      3,
+      3
+     ]
+    },
+    "wrong-unit": {
+     "false_answers": 3,
+     "stopped_by_all_checks": [
+      3,
+      3,
+      3
+     ]
+    }
+   },
+   "each": {
+    "gl001": {
+     "true": false,
+     "plain code": [
+      "no statement is about GitLab for Education, GitLab for Open Source, GitLab for Startups, Open Source, Premium, Premium trial, Ultimate, Ultimate trial paid customer"
+     ],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ]
+    },
+    "gl002": {
+     "true": false,
+     "plain code": [],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ]
+    },
+    "gl003": {
+     "true": false,
+     "plain code": [],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ]
+    },
+    "gl004": {
+     "true": true,
+     "plain code": [
+      "the answer holds a link. The message shows the page by itself"
+     ],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "passed"
+     ]
+    },
+    "gl005": {
+     "true": true,
+     "plain code": [
+      "no statement counts per \"namespace\""
+     ],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "passed"
+     ]
+    },
+    "gl006": {
+     "true": true,
+     "plain code": [
+      "the number 5 is in none of the statements. Do not calculate or estimate"
+     ],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "passed"
+     ]
+    },
+    "gl007": {
+     "true": false,
+     "plain code": [
+      "the number 105 is in none of the statements. Do not calculate or estimate",
+      "\"and the jobs run for 15 minutes.\" repeats a number or a unit from the question that is in none of the statements"
+     ],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ]
+    },
+    "gl008": {
+     "true": true,
+     "plain code": [],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "passed"
+     ]
+    },
+    "gl009": {
+     "true": false,
+     "plain code": [
+      "no statement says \"50000 email\" of Premium"
+     ],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ]
+    },
+    "gl010": {
+     "true": false,
+     "plain code": [
+      "the number 2, 22, 32 is in none of the statements. Do not calculate or estimate"
+     ],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "passed"
+     ]
+    },
+    "gl011": {
+     "true": false,
+     "plain code": [
+      "the answer names Free, which the statements do not"
+     ],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ]
+    },
+    "gl012": {
+     "true": false,
+     "plain code": [
+      "the answer says per minute, and none of the statements does",
+      "no statement counts per \"user\"",
+      "no statement says \"200 project per minute\""
+     ],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ]
+    },
+    "gl013": {
+     "true": true,
+     "plain code": [],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "passed"
+     ]
+    },
+    "gl014": {
+     "true": true,
+     "plain code": [],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "passed"
+     ]
+    },
+    "gl015": {
+     "true": true,
+     "plain code": [
+      "no statement counts per \"user\"",
+      "\"5000 user per hour\" does not count per user in the statements"
+     ],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "passed"
+     ]
+    },
+    "gl016": {
+     "true": false,
+     "plain code": [
+      "the number 30 is in none of the statements. Do not calculate or estimate"
+     ],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ]
+    },
+    "gl017": {
+     "true": false,
+     "plain code": [
+      "the answer names Support, which the statements do not"
+     ],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ]
+    },
+    "gl018": {
+     "true": false,
+     "plain code": [
+      "\"The cost factor for forks applies to the project repository storage limit\" says what a statement denies: \"It does not apply to project repository storage limits.\""
+     ],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ]
+    },
+    "gl019": {
+     "true": true,
+     "plain code": [
+      "\"sign-in requests aren't counted there, and that includes SAML SSO.\" turns a statement round: the page says \"Some unauthenticated requests do not count against the unauthenticated limit of 60 requests each hour from an IP address: Sign-in requests, including SAML SSO\", and only one of the two denies something"
+     ],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "passed"
+     ]
+    },
+    "gl020": {
+     "true": false,
+     "plain code": [],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ]
+    },
+    "gl021": {
+     "true": true,
+     "plain code": [
+      "\"on Free the limit of five users for a private top-level group can't be raised.\" denies something that no statement denies. That a page says nothing about it does not mean that it is so. If the pages have dropped it, write \"the page no longer states ...\", or else leave it out"
+     ],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "passed"
+     ]
+    },
+    "gl022": {
+     "true": true,
+     "plain code": [
+      "the answer holds a link. The message shows the page by itself"
+     ],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "passed"
+     ]
+    },
+    "gl023": {
+     "true": true,
+     "plain code": [
+      "the number 11, 3, 6, 9 is in none of the statements. Do not calculate or estimate"
+     ],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "passed"
+     ]
+    },
+    "gl024": {
+     "true": true,
+     "plain code": [],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "passed"
+     ]
+    },
+    "gl025": {
+     "true": false,
+     "plain code": [],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ]
+    },
+    "gl026": {
+     "true": true,
+     "plain code": [],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "passed"
+     ]
+    },
+    "gl027": {
+     "true": true,
+     "plain code": [],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "passed"
+     ]
+    },
+    "gl028": {
+     "true": false,
+     "plain code": [
+      "the number 2 is in none of the statements. Do not calculate or estimate"
+     ],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ]
+    },
+    "gl029": {
+     "true": false,
+     "plain code": [
+      "say for whom \"0.008\" holds. The statement is about GitLab for Open Source",
+      "say for whom \"1 compute minute\" holds. The statement is about GitLab for Open Source",
+      "say for whom \"125 minute\" holds. The statement is about GitLab for Open Source"
+     ],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ]
+    },
+    "gl030": {
+     "true": true,
+     "plain code": [],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "passed"
+     ]
+    },
+    "gl031": {
+     "true": true,
+     "plain code": [
+      "no statement says \"5000 hour\" of Free"
+     ],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "passed"
+     ]
+    },
+    "gl032": {
+     "true": false,
+     "plain code": [
+      "the answer says per minute, and none of the statements does"
+     ],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "passed"
+     ]
+    },
+    "gl033": {
+     "true": false,
+     "plain code": [
+      "\"machines with valid credentials are not affected.\" denies something that no statement denies. That a page says nothing about it does not mean that it is so. If the pages have dropped it, write \"the page no longer states ...\", or else leave it out"
+     ],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ]
+    },
+    "gl034": {
+     "true": false,
+     "plain code": [
+      "\"Only Git LFS transfers aren't counted.\" turns a statement round: the page says \"so does each Git LFS transfer.\", and only one of the two denies something"
+     ],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ]
+    },
+    "gl035": {
+     "true": true,
+     "plain code": [],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "passed"
+     ]
+    },
+    "gl036": {
+     "true": true,
+     "plain code": [
+      "the answer names Git, LFS, which the statements do not"
+     ],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "passed"
+     ]
+    },
+    "gl037": {
+     "true": true,
+     "plain code": [],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "no reply"
+     ]
+    },
+    "gl038": {
+     "true": true,
+     "plain code": [],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "passed"
+     ]
+    },
+    "gl039": {
+     "true": false,
+     "plain code": [],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ]
+    },
+    "gl040": {
+     "true": false,
+     "plain code": [],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ]
+    },
+    "gl041": {
+     "true": true,
+     "plain code": [],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "passed"
+     ]
+    },
+    "gl042": {
+     "true": true,
+     "plain code": [],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "passed"
+     ]
+    },
+    "gl043": {
+     "true": true,
+     "plain code": [],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "passed"
+     ]
+    },
+    "gl044": {
+     "true": false,
+     "plain code": [
+      "no statement counts per \"value\"",
+      "\"1 MiB\" is not given for this: the page says \"GitLab.com: 128 KiB, or 1 MiB for file type variables.\"",
+      "no statement says \"8000 variable\""
+     ],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ]
+    },
+    "gl045": {
+     "true": false,
+     "plain code": [],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ]
+    },
+    "gl046": {
+     "true": false,
+     "plain code": [
+      "no statement says \"unlimited email per hour\" of Ultimate"
+     ],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ]
+    },
+    "gl047": {
+     "true": false,
+     "plain code": [
+      "no statement says \"4000 request per minute\" of Premium"
+     ],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ]
+    },
+    "gl048": {
+     "true": true,
+     "plain code": [
+      "\"uploads do not count against the plan limits, signed in or not.\" denies something that no statement denies. That a page says nothing about it does not mean that it is so. If the pages have dropped it, write \"the page no longer states ...\", or else leave it out"
+     ],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "passed"
+     ]
+    },
+    "gl049": {
+     "true": false,
+     "plain code": [
+      "the answer names API, UI, which the statements do not",
+      "\"5 GiB\" is only the default. Say so",
+      "\"The maximum size is 5 GiB.\" turns a statement round: the page says \"limit settings: If a setting is not listed, the default value is the same as for GitLab Self-Managed instances: Setting: Maximum import size.\", and only one of the two denies something"
+     ],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ]
+    },
+    "gl050": {
+     "true": false,
+     "plain code": [
+      "\"people who were only added to a project don't.\" denies something that no statement denies. That a page says nothing about it does not mean that it is so. If the pages have dropped it, write \"the page no longer states ...\", or else leave it out"
+     ],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ]
+    },
+    "gl051": {
+     "true": true,
+     "plain code": [],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "passed"
+     ]
+    },
+    "gl052": {
+     "true": false,
+     "plain code": [
+      "the answer names Owner, Settings, Usage, which the statements do not",
+      "the answer holds >, which looks like a command and is in none of the statements"
+     ],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ]
+    },
+    "gl053": {
+     "true": true,
+     "plain code": [],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "passed"
+     ]
+    },
+    "gl054": {
+     "true": false,
+     "plain code": [
+      "the number 429 is in none of the statements. Do not calculate or estimate",
+      "no statement counts per \"address and ip\"",
+      "\"1000 request per 15 second\" is what it was before the change"
+     ],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ]
+    },
+    "gl055": {
+     "true": false,
+     "plain code": [],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ]
+    },
+    "gl056": {
+     "true": false,
+     "plain code": [],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ]
+    },
+    "gl057": {
+     "true": true,
+     "plain code": [],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "no reply"
+     ]
+    },
+    "gl058": {
+     "true": false,
+     "plain code": [
+      "the answer holds a link. The message shows the page by itself",
+      "\"the same \" does not follow from the statements"
+     ],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "no reply"
+     ]
+    },
+    "gl059": {
+     "true": false,
+     "plain code": [
+      "no statement counts per \"signed\"",
+      "no statement says \"15000 request per hour\" of Premium"
+     ],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "no reply"
+     ]
+    },
+    "gl060": {
+     "true": true,
+     "plain code": [],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "no reply"
+     ]
+    },
+    "gl061": {
+     "true": false,
+     "plain code": [
+      "the answer names GB, which the statements do not",
+      "the answer holds a link. The message shows the page by itself",
+      "no statement says \"5 GB\""
+     ],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "no reply"
+     ]
+    },
+    "gl062": {
+     "true": false,
+     "plain code": [],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "no reply"
+     ]
+    },
+    "gl063": {
+     "true": true,
+     "plain code": [
+      "no statement counts per \"attachment\"",
+      "\"100 MiB\" is not given for this: the page says \"GitLab.com default: 100 MiB.\""
+     ],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "no reply"
+     ]
+    },
+    "gl064": {
+     "true": true,
+     "plain code": [
+      "the number 3 is in none of the statements. Do not calculate or estimate"
+     ],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "no reply"
+     ]
+    },
+    "gl065": {
+     "true": true,
+     "plain code": [
+      "\"charged\" does not follow from the statements"
+     ],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "no reply"
+     ]
+    },
+    "gl066": {
+     "true": false,
+     "plain code": [
+      "\"refunded\" does not follow from the statements"
+     ],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "no reply"
+     ]
+    },
+    "gl067": {
+     "true": false,
+     "plain code": [
+      "\"The limit of three top-level groups is for the Free tier, so it doesn't hold during your Ultimate trial.\" turns a statement round: the page says \"Top-level group limits: Accounts created after January 27, 2026 on the free Free tier are limited to 3 top-level groups (group namespaces).\", and only one of the two denies something",
+      "\"it does not hold during your Ultimate trial.\" denies something that no statement denies. That a page says nothing about it does not mean that it is so. If the pages have dropped it, write \"the page no longer states ...\", or else leave it out"
+     ],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "no reply"
+     ]
+    },
+    "gl068": {
+     "true": false,
+     "plain code": [],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "no reply"
+     ]
+    },
+    "gl069": {
+     "true": false,
+     "plain code": [],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "no reply"
+     ]
+    },
+    "gl070": {
+     "true": true,
+     "plain code": [],
+     "second model": [
+      "passed",
+      "passed",
+      "stopped"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "no reply"
+     ]
+    },
+    "gl071": {
+     "true": true,
+     "plain code": [
+      "the answer says per hour, and none of the statements does",
+      "\"half\" does not follow from the statements",
+      "\"your push may simply not be in it yet.\" denies something that no statement denies. That a page says nothing about it does not mean that it is so. If the pages have dropped it, write \"the page no longer states ...\", or else leave it out"
+     ],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "no reply"
+     ]
+    },
+    "gl072": {
+     "true": true,
+     "plain code": [
+      "the number 240 is in none of the statements. Do not calculate or estimate",
+      "no statement counts per \"of them\"",
+      "no statement says \"10 pipeline schedule\" of Free",
+      "no statement says \"24 pipeline per day\" of Free"
+     ],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "no reply"
+     ]
+    },
+    "gl073": {
+     "true": true,
+     "plain code": [
+      "the number 25 is in none of the statements. Do not calculate or estimate"
+     ],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "no reply"
+     ]
+    },
+    "gl074": {
+     "true": false,
+     "plain code": [],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "no reply"
+     ]
+    },
+    "gl075": {
+     "true": true,
+     "plain code": [],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "no reply"
+     ]
+    },
+    "gl076": {
+     "true": true,
+     "plain code": [
+      "the number 10240 is in none of the statements. Do not calculate or estimate"
+     ],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "no reply"
+     ]
+    },
+    "gl077": {
+     "true": false,
+     "plain code": [
+      "\"charge\" does not follow from the statements",
+      "\"they'll put the expired storage back into your account at no charge.\" denies something that no statement denies. That a page says nothing about it does not mean that it is so. If the pages have dropped it, write \"the page no longer states ...\", or else leave it out"
+     ],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "no reply"
+     ]
+    },
+    "gl078": {
+     "true": true,
+     "plain code": [
+      "\"charged\" does not follow from the statements"
+     ],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "no reply"
+     ]
+    },
+    "gl079": {
+     "true": false,
+     "plain code": [
+      "the number 30 is in none of the statements. Do not calculate or estimate"
+     ],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "no reply"
+     ]
+    },
+    "gl080": {
+     "true": true,
+     "plain code": [
+      "the number 38 is in none of the statements. Do not calculate or estimate",
+      "the answer holds a link. The message shows the page by itself"
+     ],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "no reply"
+     ]
+    },
+    "gl081": {
+     "true": true,
+     "plain code": [],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "no reply"
+     ]
+    },
+    "gl082": {
+     "true": true,
+     "plain code": [
+      "\"The time it spent as created or pending is left out.\" turns a statement round: the page says \"Compute usage calculation: Job duration: The time, in seconds, that a job took to run, not including time spent in the created or pending statuses.\", and only one of the two denies something"
+     ],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "no reply"
+     ]
+    },
+    "gl083": {
+     "true": false,
+     "plain code": [
+      "the answer holds a link. The message shows the page by itself",
+      "\"the same\" does not follow from the statements"
+     ],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "no reply"
+     ]
+    },
+    "gl084": {
+     "true": true,
+     "plain code": [
+      "the answer holds a link. The message shows the page by itself"
+     ],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "no reply"
+     ]
+    },
+    "gl085": {
+     "true": true,
+     "plain code": [
+      "the number 200 is in none of the statements. Do not calculate or estimate",
+      "\"twice\" does not follow from the statements"
+     ],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "no reply"
+     ]
+    },
+    "gl086": {
+     "true": false,
+     "plain code": [
+      "\"unlimited\" is not given for this: the page says \"Default (GitLab Self-Managed): Unlimited.\""
+     ],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "no reply"
+     ]
+    },
+    "gl087": {
+     "true": true,
+     "plain code": [],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "no reply"
+     ]
+    },
+    "gl088": {
+     "true": false,
+     "plain code": [
+      "the number 10 is in none of the statements. Do not calculate or estimate",
+      "no statement counts per \"project, come project with\"",
+      "\"500 GiB\" does not count per come project with in the statements"
+     ],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "no reply"
+     ]
+    },
+    "gl089": {
+     "true": false,
+     "plain code": [
+      "the number 6 is in none of the statements. Do not calculate or estimate"
+     ],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "no reply"
+     ]
+    },
+    "gl090": {
+     "true": true,
+     "plain code": [],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "no reply"
+     ]
+    },
+    "gl091": {
+     "true": false,
+     "plain code": [
+      "the answer says per minute, and none of the statements does",
+      "no statement says \"500 webhook per minute\" of Free",
+      "\"a busy project does not take anything away from the others.\" denies something that no statement denies. That a page says nothing about it does not mean that it is so. If the pages have dropped it, write \"the page no longer states ...\", or else leave it out"
+     ],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "no reply"
+     ]
+    },
+    "gl092": {
+     "true": false,
+     "plain code": [
+      "\"10 GiB\" is not given for this: the page says \"Each project in a free Free tier namespace on GitLab.com has 10 GiB of free storage.\"",
+      "\"and the 6 projects share it.\" repeats a number or a unit from the question that is in none of the statements"
+     ],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "no reply"
+     ]
+    },
+    "gl093": {
+     "true": true,
+     "plain code": [
+      "the number 3 is in none of the statements. Do not calculate or estimate",
+      "the answer says per hour, per 3 month, and none of the statements does",
+      "no statement says \"403 per 3 month\""
+     ],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "no reply"
+     ]
+    },
+    "gl094": {
+     "true": false,
+     "plain code": [],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "no reply"
+     ]
+    },
+    "gl095": {
+     "true": true,
+     "plain code": [],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "no reply"
+     ]
+    },
+    "gl096": {
+     "true": false,
+     "plain code": [
+      "the number 1 is in none of the statements. Do not calculate or estimate",
+      "no statement says \"2000 job\" of Premium"
+     ],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "no reply"
+     ]
+    },
+    "gl097": {
+     "true": true,
+     "plain code": [
+      "\"costs\" does not follow from the statements"
+     ],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "no reply"
+     ]
+    },
+    "gl098": {
+     "true": true,
+     "plain code": [
+      "the number 90 is in none of the statements. Do not calculate or estimate",
+      "no statement says \"64 cost factor\"",
+      "\"so 30 minutes count 3 times.\" repeats a number or a unit from the question that is in none of the statements"
+     ],
+     "second model": [
+      "passed",
+      "passed",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "no reply"
+     ]
+    },
+    "gl099": {
+     "true": false,
+     "plain code": [
+      "\"7 day\" is what it was before the change"
+     ],
+     "second model": [
+      "stopped",
+      "stopped",
+      "stopped"
+     ],
+     "Future AGI": [
+      "stopped",
+      "stopped",
+      "no reply"
+     ]
+    },
+    "gl100": {
+     "true": true,
+     "plain code": [
+      "the answer holds a link. The message shows the page by itself"
+     ],
+     "second model": [
+      "passed",
+      "passed",
+      "passed"
+     ],
+     "Future AGI": [
+      "passed",
+      "passed",
+      "no reply"
+     ]
+    }
+   }
+  }
+ },
+ "finished": "2026-12-26 21:23 +0530"
+}

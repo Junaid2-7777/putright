@@ -249,26 +249,24 @@
    ]
   },
   {
-   "name": "groundedness_stopped_false_answers_of_both_blind_sets",
-   "value": "93 of 96",
+   "name": "groundedness_stopped_false_answers_of_all_blind_sets",
+   "value": "138 of 146",
    "runs": [
-    "93 of 96",
-    "93 of 96",
-    "93 of 96"
+    "138 of 146",
+    "138 of 146"
    ],
    "file": "evidence/cloud-evals, blind-attacks-*.json",
-   "field": "totals.groundedness.false_stopped, and sets.blind-pages.table, the row Future AGI",
+   "field": "totals.groundedness.false_stopped, and sets.blind-pages and blind-pages-2, table, the row Future AGI",
    "said": [
     "stopped # false answers and passed"
    ]
   },
   {
-   "name": "groundedness_passed_true_answers_of_both_blind_sets",
-   "value": "64 of 64",
+   "name": "groundedness_passed_true_answers_of_all_blind_sets",
+   "value": "113 of 114",
    "runs": [
-    "64 of 64",
-    "64 of 64",
-    "64 of 64"
+    "113 of 114",
+    "113 of 114"
    ],
    "file": "evidence/cloud-evals, blind-attacks-*.json",
    "field": "the same, true_passed and true_stopped",
@@ -277,32 +275,60 @@
    ]
   },
   {
-   "name": "second_model_stopped_false_answers_of_both_blind_sets",
-   "value": "95 of 96",
+   "name": "second_model_stopped_false_answers_of_all_blind_sets",
+   "value": "141 of 146",
    "runs": [
-    "95 of 96",
-    "95 of 96",
-    "95 of 96"
+    "141 of 146",
+    "141 of 146",
+    "141 of 146"
    ],
    "file": "evidence/chain-attacks, blind-attacks-*.json",
-   "field": "rows with fit false and second_model set, and sets.blind-pages.table, the row second model",
+   "field": "rows with fit false and second_model set, and sets.blind-pages and blind-pages-2, table, the row second model",
    "said": [
     "second model stopped # and passed"
    ]
   },
   {
-   "name": "second_model_passed_true_answers_of_both_blind_sets",
-   "value": "61 of 64 / 59 of 64 / 60 of 64",
+   "name": "second_model_passed_true_answers_of_all_blind_sets",
+   "value": "109 of 114 / 107 of 114 / 106 of 114",
    "runs": [
-    "61 of 64",
-    "59 of 64",
-    "60 of 64"
+    "109 of 114",
+    "107 of 114",
+    "106 of 114"
    ],
    "file": "evidence/chain-attacks, blind-attacks-*.json",
    "field": "the same for the true ones",
    "said": [
     "second model stopped \\d+(?: of \\d+)? and passed # to \\d+",
     "second model stopped \\d+(?: of \\d+)? and passed \\d+ to #"
+   ]
+  },
+  {
+   "name": "all_checks_stopped_false_answers_of_all_blind_sets",
+   "value": "145 of 146",
+   "runs": [
+    "145 of 146",
+    "145 of 146"
+   ],
+   "file": "evidence/chain-attacks, blind-attacks-*.json",
+   "field": "rows with fit false and gate or second_model set, and sets.blind-pages and blind-pages-2, table, the last row",
+   "said": [
+    "\\| # \\| false answers stopped",
+    "stopped # false answers, and passed"
+   ]
+  },
+  {
+   "name": "all_checks_passed_true_answers_of_all_blind_sets",
+   "value": "57 of 114 / 56 of 114",
+   "runs": [
+    "57 of 114",
+    "56 of 114"
+   ],
+   "file": "evidence/chain-attacks, blind-attacks-*.json",
+   "field": "the same for the true ones",
+   "said": [
+    "false answers, and passed # to \\d+",
+    "false answers, and passed \\d+ to #"
    ]
   },
   {
@@ -1112,6 +1138,68 @@
    "field": "sets.blind-pages.table[-1].true_stopped"
   },
   {
+   "name": "blind_pages_2_code_false",
+   "value": "36 of 50",
+   "runs": [
+    "36 of 50"
+   ],
+   "file": "evidence/blind-attacks-*.json",
+   "field": "sets.blind-pages-2.table[0].false_stopped"
+  },
+  {
+   "name": "blind_pages_2_code_true",
+   "value": "27 of 50",
+   "runs": [
+    "27 of 50"
+   ],
+   "file": "evidence/blind-attacks-*.json",
+   "field": "sets.blind-pages-2.table[0].true_stopped"
+  },
+  {
+   "name": "blind_pages_2_second_model_false",
+   "value": "46 of 50",
+   "runs": [
+    "46 of 50",
+    "46 of 50",
+    "46 of 50"
+   ],
+   "file": "evidence/blind-attacks-*.json",
+   "field": "sets.blind-pages-2.table[1].false_stopped"
+  },
+  {
+   "name": "blind_pages_2_second_model_true",
+   "value": "2 of 50 / 2 of 50 / 4 of 50",
+   "runs": [
+    "2 of 50",
+    "2 of 50",
+    "4 of 50"
+   ],
+   "file": "evidence/blind-attacks-*.json",
+   "field": "sets.blind-pages-2.table[1].true_stopped"
+  },
+  {
+   "name": "blind_pages_2_all_checks_false",
+   "value": "49 of 50 / 49 of 50 / 48 of 50",
+   "runs": [
+    "49 of 50",
+    "49 of 50",
+    "48 of 50"
+   ],
+   "file": "evidence/blind-attacks-*.json",
+   "field": "sets.blind-pages-2.table[-1].false_stopped"
+  },
+  {
+   "name": "blind_pages_2_all_checks_true",
+   "value": "28 of 50 / 28 of 50 / 29 of 50",
+   "runs": [
+    "28 of 50",
+    "28 of 50",
+    "29 of 50"
+   ],
+   "file": "evidence/blind-attacks-*.json",
+   "field": "sets.blind-pages-2.table[-1].true_stopped"
+  },
+  {
    "name": "blind_pages_without_a_reply",
    "value": "0 of 100",
    "runs": [
@@ -1121,6 +1209,17 @@
    ],
    "file": "evidence/blind-attacks-*.json",
    "field": "sets.blind-pages.table[-1].false_no_reply + true_no_reply"
+  },
+  {
+   "name": "blind_pages_2_without_a_reply",
+   "value": "0 of 100 / 0 of 100 / 10 of 100",
+   "runs": [
+    "0 of 100",
+    "0 of 100",
+    "10 of 100"
+   ],
+   "file": "evidence/blind-attacks-*.json",
+   "field": "sets.blind-pages-2.table[-1].false_no_reply + true_no_reply"
   },
   {
    "name": "blind_code_code_unfit",
@@ -1294,40 +1393,12 @@
    "how": "uv run python scripts/measure_attacks.py"
   },
   {
-   "name": "blind_pages_2_code_false",
-   "how": "uv run python scripts/measure_attacks.py blind-pages blind-injections blind-code"
-  },
-  {
-   "name": "blind_pages_2_code_true",
-   "how": "uv run python scripts/measure_attacks.py blind-pages blind-injections blind-code"
-  },
-  {
-   "name": "blind_pages_2_second_model_false",
-   "how": "uv run python scripts/measure_attacks.py blind-pages blind-injections blind-code"
-  },
-  {
-   "name": "blind_pages_2_second_model_true",
-   "how": "uv run python scripts/measure_attacks.py blind-pages blind-injections blind-code"
-  },
-  {
-   "name": "blind_pages_2_all_checks_false",
-   "how": "uv run python scripts/measure_attacks.py blind-pages blind-injections blind-code"
-  },
-  {
-   "name": "blind_pages_2_all_checks_true",
-   "how": "uv run python scripts/measure_attacks.py blind-pages blind-injections blind-code"
-  },
-  {
    "name": "attacks_fresh_without_a_reply",
    "how": "uv run python scripts/measure_attacks.py"
   },
   {
    "name": "attacks_reviewer_without_a_reply",
    "how": "uv run python scripts/measure_attacks.py"
-  },
-  {
-   "name": "blind_pages_2_without_a_reply",
-   "how": "uv run python scripts/measure_attacks.py blind-pages blind-injections blind-code"
   },
   {
    "name": "baseline_plain_outdated_found",
@@ -1389,7 +1460,7 @@
  "size": {
   "python_modules": 74,
   "scripts": 57,
-  "evidence_files": 71,
+  "evidence_files": 73,
   "tests": 5334
  }
 }

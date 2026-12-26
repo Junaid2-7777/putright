@@ -1,0 +1,18 @@
+{
+ "set": "blind-pages-2",
+ "began": "2026-12-26 19:21 +0530",
+ "first_reply": "2026-12-26 19:22 +0530",
+ "finished": "2026-12-26 21:23 +0530",
+ "result": "blind-attacks-2026-12-26-3.json",
+ "commit": "69fa175e8064",
+ "rules": "4e905c46",
+ "model": "deepseek-v4.1-flash-1017",
+ "second_model": "glm-5.3-flash",
+ "sha256": "13de97915dff3854561e8a52d0da4081d7c49f7009f313b82ad6d78a18a21581",
+ "options": {
+  "repeat": 3,
+  "cloud": true,
+  "lab": false
+ },
+ "starts_without_a_reply": []
+}

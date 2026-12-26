@@ -471,10 +471,10 @@ def test_the_evidence_page_takes_in_the_newest_measurements_by_itself():
 def test_the_price_stands_beside_the_blind_result_at_the_top_of_the_page():
     """Without a blind result the page named it, and with one it said only how many false answers were stopped."""
     seen, m = evidence_page(), record("pages")["blind"]
-    assert seen["headline"] == f"None of {m['false']} false answers got past every check." and m["table"][-1]["wrongly"] == [22, 23, 22]
-    assert seen["under"].endswith("The price: in 3 runs the checks also stopped 22, 23 and 22 of 40 true ones, which then go back to the agent.")
+    assert seen["headline"] == f"1 of {m['false']} false answers got past every check." and m["table"][-1]["wrongly"] == [28, 28, 29]
+    assert seen["under"].endswith("The price: in 3 runs the checks also stopped 28, 28 and 29 of 50 true ones, which then go back to the agent.")
     free = m | {"table": [*m["table"][:-1], m["table"][-1] | {"wrongly": [0, 0, 0]}]}
-    assert evidence_page(blind=free)["under"] == "They are about GitHub’s pages, and no rule was made with them.", "a price of nothing is none"
+    assert evidence_page(blind=free)["under"] == "They are about GitLab’s pages, and no rule was made with them.", "a price of nothing is none"
     assert "true ones, which then go back to the agent." in home(a_story())["fooled"], "both pages say the same of a true answer that was stopped"
 
 
