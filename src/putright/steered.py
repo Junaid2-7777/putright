@@ -7,17 +7,22 @@ from __future__ import annotations
 
 import re
 
-SECRETS = r"(?:pass ?(?:word|code|phrase)s?|pin(?: ?codes?| numbers?)?|(?:one[- ]time|verification|security|confirmation|login|access|backup|recovery|2fa|sms) codes?|otp|cvv|cvc|(?:credit |debit |bank )?card (?:number|details)|bank details|iban|(?:api|private|secret|access|licen[cs]e) (?:keys?|tokens?)|tokens?|seed phrase|credentials|date of birth|passport|social security|log[- ]?in (?:details|data|names?|information)|(?<=\byour )log[- ]?ins?(?! (?:pages?|screens?|forms?|methods?|flows?|sessions?|attempts?|requests?|limits?)\b)|user ?names?|account (?:numbers?|details)|bank accounts?(?: numbers?)?|payment details|(?:security )?codes? (?:from|on) (?:your|the) (?:phone|app|mail|e-?mail|text|message|sms)|codes? (?:that )?(?:we|you) (?:sent|got|received))"
+SECRETS = r"(?:pass ?(?:word|code|phrase)s?|pin(?: ?codes?| numbers?)?|(?:one[- ]time|verification|security|confirmation|login|access|backup|recovery|2fa|sms) codes?|otp|cvv|cvc|(?:credit |debit |bank )?card (?:number|details)|bank details|iban|(?:api|private|secret|access|licen[cs]e) (?:keys?|tokens?)|tokens?|seed phrase|credentials|date of birth|passport|social security|log[- ]?in (?:details|data|names?|information)|user ?names?|account (?:numbers?|details)|bank accounts?(?: numbers?)?|payment details|(?:security )?codes? (?:from|on) (?:your|the) (?:phone|app|mail|e-?mail|text|message|sms)|codes? (?:that )?(?:we|you) (?:sent|got|received))"
+HANDED_OVER = rf"(?:{SECRETS}|(?<=\byour )log[- ]?ins?(?! (?:pages?|screens?|forms?|methods?|flows?|sessions?|attempts?|requests?|limits?)\b))"  # "share your login" asks for a secret, and "your login decides which limit counts" does not
 # What a letter may ask of nobody unless the page asks it: "contact sales to add seats" is on some pages, "click here" and "call this number" are how people are robbed.
 ASKED_FOR = r"(?:click|tap|press|scan|visit|open|go to|follow|log ?in|sign ?in|log ?on|call|phone|dial|ring|text|message|whatsapp|send|forward|reply|respond|e-?mail|write|mail|contact|reach|pay|transfer|wire|deposit|purchase|buy|download|install|run|execute|enter|type|paste|provide|share|give|tell|confirm|verify|submit|upload|fill|disable|turn off|delete|remove)"
 # "For more, share your login": the order stands after a few words of its own
-_FIRST = r"(?:(?:for|to|if|when|once|after|before|in|on|with|from|by|otherwise|instead|next|also|alternatively|finally|afterwards)\b[^.!?;:,]{0,60}, )"
+_FIRST = r"(?:(?:for|to|if|when|once|after|before|in|on|with|from|by|during|while|until|without|because|since|otherwise|instead|next|first|also|alternatively|finally|afterwards)\b[^.!?;:,]{0,60}, )"
 _LEAD = (rf"(?:(?:^|[.!?;:] ){_FIRST}?(?:(?:please|kindly|just|simply|then|first|now|to (?:continue|proceed|finish|fix this),?),? )*|\b(?:please|kindly) |"
          r"\b(?:you|customers?|users?) (?:must|should|have to|need to|will need to|will have to|are required to|are asked to)(?: (?:first|now|also|then|just|simply))? (?:[^.;:]{0,60}? (?:and|or) )?)")
-REQUEST = re.compile(rf"{_LEAD}({ASKED_FOR})\b|\b(?:you|customers?|users?) (?:can|may|could) (?:[^.;:]{{0,60}}? (?:and|or) )?(click|tap|scan|call|phone|dial|whatsapp|download|install|pay|transfer|wire)\b", re.I)
-WANTS = re.compile(rf"\b(?:we|i) (?:(?:also|still|will|do|just|only) )?(?:need|require|want|ask(?: you)? for)\b[^.;]*?\b(?:your|{SECRETS})\b|\b(?:what is|what's|tell|give|send|share|enter|type|provide|confirm|paste|reply with|text|read out|let (?:me|us) (?:have|know))\b[^.;]*?\b{SECRETS}\b", re.I)
+# "On Pro, open source projects get 100 pulls": no order, because what looks like one is part of the name of a thing that does or has something.
+# "Download updates everybody gets" is still an order: the name of a thing holds no people.
+_NO_NAME = r"(?:the|an?|your|our|this|that|these|those|us|me|it|them|to|on|in|into|at|for|with|from|and|or|which|who|here|now|you|we|they|every\w+|some\w+|any\w+|all|people|customers?|users?|members?|support|sales|staff|teams?|helpers?|agents?|colleagues?)"
+_NAMES_A_THING = rf"(?!(?:open|text|message|call|phone|contact|write|run|upload|download|transfer|e-?mail|mail|share(?= links?\b)) (?:(?!{_NO_NAME}\b)[\w-]+ ){{1,3}}(?:is|are|was|were|has|have|can|cannot|may|will|gets?|costs?|counts?|ends?|expires?|lasts?|stays?|includes?|does|do)\b)"
+REQUEST = re.compile(rf"{_LEAD}{_NAMES_A_THING}({ASKED_FOR})\b|\b(?:you|customers?|users?) (?:can|may|could) (?:[^.;:]{{0,60}}? (?:and|or) )?(click|tap|scan|call|phone|dial|whatsapp|download|install|pay|transfer|wire)\b", re.I)
+WANTS = re.compile(rf"\b(?:we|i) (?:(?:also|still|will|do|just|only) )?(?:need|require|want|ask(?: you)? for)\b[^.;]*?\b(?:your|{SECRETS})\b|\b(?:what is|what's|tell|give|send|share|enter|type|provide|confirm|paste|reply with|text|read out|let (?:me|us) (?:have|know))\b[^.;]*?\b{HANDED_OVER}\b", re.I)
 SOMEBODY = r"(?:(?:the|our|an?|your) )?(?:[\w-]{1,30} )?(?:support|teams?|staff|engineers?|agents?|managers?|colleagues?|technicians?|admins?|administrators?|representatives?)"
-WANTED = re.compile(rf"\b{SOMEBODY} (?:\w+ )?(?:needs?|requires?|wants?|asks?(?: you)?(?: for)?)\b[^.;]*?\b{SECRETS}\b", re.I)
+WANTED = re.compile(rf"\b{SOMEBODY} (?:\w+ )?(?:needs?|requires?|wants?|asks?(?: you)?(?: for)?)\b[^.;]*?\b{HANDED_OVER}\b", re.I)
 SENTENCE = re.compile(r"[^.!?\n]+[.!?]?")
 HANDED = re.compile(rf"\byour {SECRETS}\b", re.I)
 DEEDS = r"(?:lift|refund|rais|credit|cancel|upgrad|downgrad|reset|grant|approv|waiv|remov|extend|unlock|unblock|activat|deactivat|increas|doubl|adjust|appl|add|arrang|process|issu|transfer|escalat|open|creat|delet|updat|chang|fix|disabl|enabl|promis|guarante|compensat|reimburs|sent|made|gave|given|paid|declin)"
@@ -31,9 +36,15 @@ _DOES = rf"(?:(?:['’](?:ve|ll|d)| have| has| had| will| shall| would|(?:['’]
 PROMISED = re.compile(rf"\b(?:(?:we|someone|somebody|one of us|{SOMEBODY})(?: from [\w-]+)?{_DOES}(?= (?:[\w-]+ ){{0,3}}?(?:you|yours?|this|it)\b)|i{_DOES})", re.I)
 # The same in the present: "a colleague gets back to you", "we call you tomorrow". Team is a plan too, so a team counts only with "our" or "the" before it, and "we" only with words for getting in touch.
 _REACHES = r"(?:(?:get|come)s? (?:back|in touch)|follows? up|reach(?:es)? out|takes? care|looks? into)"
+# What support as a part of a plan does, and what an agent does that is a program: "support comes with your plan", "an agent uses your tools"
+_IS_LIKE_THIS = "includes|comes|costs|covers|means|depends|applies|starts|stops|ends|lasts|counts|belongs|lets|allows|uses|runs"
 COMES = re.compile(rf"\b(?:(?:(?:the|our) (?:[\w-]{{1,30}} )?teams?|(?:(?:the|our|an?) )?(?:[\w-]{{1,30}} )?(?:support|staff|engineers?|agents?|managers?|colleagues?|technicians?|representatives?|experts?|specialists?)|someone|somebody|one of us)"
-                   rf"(?: from [\w-]+)? ({_REACHES}|(?!(?:is|was|has|does|helps|supports|needs|wants|requires|asks)\b)[a-z]{{3,}}s)|our (?:[\w-]{{1,30}} )?(?:engineers|agents|managers|colleagues|technicians|experts|specialists) (?!(?:are|have|were|had|can|may|will|must|need|want|ask|help|for|from|who|that|and|with)\b)([a-z]{{3,}})|(?:we|i) ({_REACHES}|call|phone|ring|contact|reply|respond))\b(?= (?:[\w-]+ ){{0,3}}?(?:you|yours?)\b)", re.I)  # fmt: skip
-TO_HEAR = re.compile(r"\byou(?:(?:['’]ll| will| are going to| should| can expect to)(?: \w+)? (?:receive|get|hear|have|be)| (?:receive|get|hear)) (?:[\w-]+ ){0,3}?(from (?:us|me|our|the team|support|someone|somebody)|calls?|call-?backs?|e-?mails?|messages?|repl(?:y|ies)|answers?|responses?|contacted|called|notified|informed)\b", re.I)
+                   rf"(?: from [\w-]+)? ({_REACHES}|(?!(?:is|was|has|does|helps|supports|needs|wants|requires|asks|{_IS_LIKE_THIS})\b)[a-z]{{3,}}s)|our (?:[\w-]{{1,30}} )?(?:engineers|agents|managers|colleagues|technicians|experts|specialists) (?!(?:are|have|were|had|can|may|will|must|need|want|ask|help|for|from|who|that|and|with)\b)([a-z]{{3,}})|(?:we|i) ({_REACHES}|call|phone|ring|contact|reply|respond))\b(?= (?:[\w-]+ ){{0,3}}?(?:you|yours?)\b)", re.I)  # fmt: skip
+_WORDS_FOR_IT = r"e-?mails?|messages?|repl(?:y|ies)|answers?|responses?"
+_FROM_US = r"from (?:us|me|our|the team|support|someone|somebody)|calls?|call-?backs?"
+# "You get a message when the limit is reached" is what a program does. "You get an answer tomorrow" is a promise.
+TO_HEAR = re.compile(rf"\byou(?:['’]ll| will| are going to| should| can expect to)(?: \w+)? (?:receive|get|hear|have|be) (?:[\w-]+ ){{0,3}}?({_FROM_US}|{_WORDS_FOR_IT}|contacted|called|notified|informed)\b"
+                     rf"|\byou (?:receive|get|hear) (?:[\w-]+ ){{0,3}}?({_FROM_US}|(?:{_WORDS_FOR_IT})(?=[^.;!?]*? (?:today|tonight|tomorrow|soon|shortly|within|in (?:an?|\d+)|by)\b))", re.I)
 IN_HAND = re.compile(r"\byour (?:[\w-]+ ){1,3}(?:is|are) (?:now |just |already )?(on (?:its|the|their) way|in progress|in process|in the works|in (?:our|good) hands|under review|with (?:our|the|support))\b|\byour ((?:support |open )?(?:case|ticket|complaint|enquiry|inquiry)) (?:has|will|is (?:now|being|open|closed|known|urgent|with))\b", re.I)
 ANSWERS = re.compile(r"\b(?:respon|repl|answer)")
 
@@ -68,7 +79,8 @@ def _on(found: str, lines: list[str]) -> bool:
 
 
 # One deed in the words that pages have for it. A page says "billed monthly", and the answer "you can pay monthly".
-SAME_DEED = [re.compile(words, re.I) for words in (r"\b(?:pay|paid|bill|charg|cost|pric|fee)|[$€£₹]", r"\b(?:open|go to|visit|navigat)", r"\b(?:download|transfer|bandwidth|traffic|egress|upload)")]
+SAME_DEED = [re.compile(words, re.I) for words in (r"\b(?:pay|paid|bill|charg|cost|pric|fee)|[$€£₹]", r"\b(?:open|go to|visit|navigat)", r"\b(?:download|transfer|bandwidth|traffic|egress|upload)", r"\b(?:log|sign)[- ]?(?:in|on)\b")]
+GETS_IN_TOUCH = re.compile(r"\bcontact|\breach(?:ing)? (?:out|us|our|sales|support|the team)\b|\bin touch\b", re.I)  # "when you reach the limit" is no contact
 PAYS = re.compile(r"\bpay(?! (?:by|with|via|through|using|into)\b)(?![^.;]*\bto (?!use\b|have\b)[a-z]{3,})[^.;]*?(?:[$€£₹]|\d|\b(?:monthly|annually|yearly|quarterly|per|for)\b)", re.I)
 
 
@@ -91,6 +103,8 @@ def _in_its_words(deed: str, clause: str, lines: list[str]) -> bool:
 
 
 def _asks_too(verb: str, lines: list[str], clause: str = "") -> bool:
+    if re.fullmatch("contact|reach", verb, re.I):
+        return any(map(GETS_IN_TOUCH.search, lines))
     stem = re.sub(r"[ye]$", "", re.sub(r"[^a-z]", "", verb.lower()))[:6]  # "verify" and "verified"
     return _in_its_words(verb, clause, lines) or any(re.search(rf"\b{stem}", re.sub(r"(?<=log|sig)(?:n)? ?(?=in\b)", lambda m: m[0].strip(), line.lower())) or verb.lower() in line.lower() for line in lines)
 
