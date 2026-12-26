@@ -13,6 +13,7 @@ from dataclasses import dataclass, replace
 from datetime import date
 from functools import cache, cached_property, lru_cache
 from itertools import combinations
+from typing import NamedTuple
 
 ONES = {w: n for n, w in enumerate("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(), 1)}
 TENS = {w: n * 10 for n, w in enumerate("twenty thirty forty fifty sixty seventy eighty ninety".split(), 2)}
@@ -639,6 +640,8 @@ def for_another(claim: Claim, clause: str, cell: Cell, answer: str = "", questio
         return f'{amount} is not given for this: the page says "{cell.text.strip()}"'
     if not any(map(fits, mine)):
         return f'{amount} is not given for this: the page says "{mine[0].text.strip(" ,;")}"'
+    if claim.unit in MONEY.values() and (two := _for_another_kind(claim, said, cell)):
+        return f'{amount} is the price of "{two[0]}" on the page, and not of "{two[1]}"'
     if claim.unit in MONEY.values() and all(_EXTRA.search(x.text) for x in mine) and not _SAYS_EXTRA.search(f"{answer or clause} {question}"):
         return f'{amount} is the price of what goes beyond the included amount: the page says "{mine[0].text.strip(" ,;")}". Say so'
     usual = _default(cell.text)
@@ -814,12 +817,45 @@ ALONE = "denies something that no statement denies"
 TOO_MUCH = "does not follow from the statements"  # a word such as "only", "never" or "refund"
 
 
+_AVOIDS = re.compile(r"\bavoid\w*", re.I)  # "upgrade to avoid charges" says that there are some. It only bears out an answer that says how to avoid them
+ACCOUNT = r"(?:plan|subscription|account|tier|user|member|customer)s?\b"
+_ITS_OWN_PRICE = PRICE_TALK | WHOSE | {"money"}
+
+
+_PEOPLE = stems("user member customer")
+_NEXT_THOUGHT = r",? (?:but|while|whereas) |, and |; "
+
+
+def _called_free(cell: Cell, about: set[str], kinds: frozenset[str]) -> bool:
+    """Does the cell call this free for these people? "Users with a free Personal account" have an account that costs nothing. That bears out nothing on what Pro pays, and nothing on
+    what they pay for extra pulls themselves. The name of a plan called Free is no more than that either, but in "Egress. Free: Free. Pro: Free." the second "Free" is a price."""
+    for m in re.finditer(r"\bfree\b", cell.text, re.I):
+        behind, whose, own = cell.text[m.end() :], cell.about, False
+        if cell.text[: m.start()].endswith(": ") and re.fullmatch(r"\W*", behind) and stems(cell.column) - WHOSE:
+            whose = frozenset().union(*(kinds for *_, kinds in who(cell.column)))
+        else:
+            plan = next((x for start, end, x in who(cell.text) if start <= m.start() < end or start > m.end() and re.fullmatch(f" {NAMES.get().branded}", behind[: start - m.end()], re.I)), None)
+            own = plan is not None or bool(re.match(f" {ACCOUNT}", behind, re.I))
+            whose = (plan or frozenset()) if own else whose
+        thought = f"{re.split(_NEXT_THOUGHT, cell.text[: m.start()])[-1]} {re.split(_NEXT_THOUGHT, behind)[0]}"
+        its = _denied(cell.label) - {"money"} or _denied(thought) - {"money"}  # a row is about its first cell: "Egress. Standard storage: Free." says nothing of storage
+        if not its or re.match(r"\W*(?:they|it|this|these|those|both|all)\b", thought, re.I):
+            its = _denied(cell.whole)  # "Guests can look at a board. They are free."
+        its_price = about <= _ITS_OWN_PRICE and (own or whose & kinds or not kinds and not about & _PEOPLE)  # "members pay nothing" does not follow from "guests are free", nor "Pro costs nothing" from "start for free"
+        if _same_people(whose, kinds) and (its_price or not own and about & its):
+            return True
+    return False
+
+
 def denies_alone(answer: str, statements: list[list[Cell]], question: str = "") -> list[str]:
     """What the answer denies although no statement does. "The page no longer mentions a charge" does not mean that there is no charge: another page, or the invoice, may say otherwise."""
-    held = [(c, _denied(" ".join((c.text, c.column, c.label)))) for row in statements for c in row if HOLDS_BACK.search(c.text)]
-    out = []
+    holds = lambda text: HOLDS_BACK.search(text if _AVOIDS.search(answer) else _AVOIDS.sub(" ", text))  # noqa: E731
+    held = [(c, _denied(" ".join((c.text, c.column, c.label)))) for row in statements for c in row if holds(c.text)]
+    plans = lambda text: frozenset().union(*(kinds for *_, kinds in who(text)))  # noqa: E731
+    out, asked, earlier = [], plans(question), frozenset()
     clauses = re.split(r"(?<=[.!?;:]) |,? (?:while|whereas|but|although|though|and|so|therefore|thus|hence|meaning|(?:which|that) means)\b (?:that )?", answer)
     for clause, before in zip(clauses, ["", *clauses], strict=False):
+        earlier = plans(clause) or earlier  # a clause that names no plan goes on about the one before it
         clause = re.sub(r"^\W*(?:yes|no)\b(?:[,.:;!]+ ?|$)", "", clause, flags=re.I)
         said = re.sub(r"\b(?:if|when|unless|whether|in case|as long as|until) [^,]*,?", " ", clause, flags=re.I)  # a condition denies nothing
         undone = UNDONE.search(said) if not VALUE.search(said) else None
@@ -838,8 +874,11 @@ def denies_alone(answer: str, statements: list[list[Cell]], question: str = "") 
         if any(len(what & there) >= enough or len(what & there) and len(about & there) > 1 for _, there in held):
             continue
         there = lambda c, word: not what - {word} or len(about & (_denied(c.whole) | {word})) > 1  # noqa: E731, B023
-        if any(word in what and re.search(says, c.text, re.I) and there(c, word) for word, says in (("money", r"\bfree\b"), ("limit", r"\bunlimited\b")) for row in statements for c in row):
-            continue  # what is free costs nothing, and what is unlimited has no cap
+        kinds, every = plans(clause) or earlier | asked, [c for row in statements for c in row]
+        if "money" in what and any(there(c, "money") and _called_free(c, about, kinds) for c in every):
+            continue  # what is free costs nothing
+        if "limit" in what and any(there(c, "limit") and re.search(r"\bunlimited\b", c.text, re.I) for c in every):
+            continue  # what is unlimited has no cap. Whose cap it is, unproven() asks: "Personal is not unlimited" is true beside "Pro: unlimited"
         out.append(f'"{clause.strip()}" {ALONE}. That a page says nothing about it does not mean that it is so. If the pages have dropped it, write "the page no longer states ...", or else leave it out')
     return out
 
@@ -1005,7 +1044,7 @@ def _as_written(reasons: list[str], answer: str) -> list[str]:
         for clause in (*clauses, *(re.sub(r"^(?:yes|no)[,.] ", "", clause, flags=re.I) for clause in clauses)):  # the rules leave out a yes or a no before it
             if (read := wording(clause).strip()) != clause:
                 reasons = [reason.replace(f'"{read}"', f'"{clause}"') for reason in reasons]
-    return reasons
+    return [re.sub(r"\bwo not\b", "won't", re.sub(r"\bca not\b", "can't", reason)) for reason in reasons]  # in the words of the page too
 
 
 def _loose(answer: str, lines: list[str], question: str) -> list[str]:
@@ -1049,7 +1088,7 @@ def _loose(answer: str, lines: list[str], question: str) -> list[str]:
     rows = [cells(line) for line in lines]
     if other := answers_the_other_way(said, wording(question)):
         out.append(f'"{other}" is the wrong word before this sentence: it says the opposite of what follows')
-    return out + unsaid(said, given, rows, wording(question)) + misjudged(said, rows, question) + denies_alone(said, rows, wording(question)) + promises_alone(said, rows)
+    return out + unsaid(said, given, rows, wording(question)) + misjudged(said, rows, question) + denies_alone(said, rows, wording(question)) + promises_alone(said, rows, wording(question))
 
 
 def loosely(text: str) -> str:
@@ -1111,7 +1150,7 @@ def bears(said: str, lines: list[str], question: str = "", names: Names | None =
         if not all(there or theirs for there, theirs in held) or held and not any(there for there, _ in held):  # a number of the question needs no line, but one has to stand on the page
             return False
         rows = [cells(line) for line in lines]
-        if misjudged(text, rows, question) or any(_denied_outright(c, rows) for c in _clauses(said)):
+        if misjudged(text, rows, question) or any(_denied_outright(c, rows, wording(f"{question} {said}")) for c in _clauses(said)):
             return False
         if any(_apart(clause, [c for c, spoken in amounts if spoken == clause and c.unit and not _theirs(c, asked)], here, lines) for clause in dict.fromkeys(c for _, c in amounts)):
             return False
@@ -1462,6 +1501,75 @@ SCHEDULED = re.compile(r"\b(?:until|before|starting|from|as of|effective|after|w
 SMALL_WORDS = stems("following our its their they only when while also now all with within into using possible available keep kept large largest size hrs") | {"th"}  # "the", as stems() cuts it
 
 
+# Words before a thing that do not say which kind of it is meant. "An extra seat" is one more of the same, and "you buy seats" speaks of any.
+ANY_KIND = _FILLER | PRICE_TALK - {"user"} | NO_SUBJECT | stems("free paid plan extra additional further another second third next new single individual separate whole entire normal regular ordinary standard average total overall base "
+                                                               "overage excess surplus more buy buys buying add adding get getting have having remove removing pay paying create creating rent order choose offer sell assign unused empty own certain active signed logged authenticated with but")  # fmt: skip
+SAME_KIND = [stems(words) for words in ("big large bigger larger", "parallel concurrent simultaneous", "outbound outgoing egress", "inbound incoming ingress", "phone telephone", "email mail", "yearly annual")]
+_COSTS = re.compile(r"(?:(?:\b(?:costs?|is|are|was|were|will be|starts?|priced|sold|billed|charged|at|for|from|only|just|about|now)\b|[:=(])\s*)+$", re.I)
+_LEFT_BY_A_PLAN = re.compile(r"\b(?:on|in|with) +(?=\W*(?:costs?|is|are|at)\b)", re.I)  # "a full seat on Pro costs", without the name of the plan
+_PRICE_FOR = re.compile(rf"(?: ?(?:{CODES}))?\W*(?:for|per|each|every)\b(?: (?:an?|the|one|each|every))*", re.I)
+
+
+_LETTER = re.compile(r"\b[Cc]lass ([A-Z]|\d+)\b")  # "Class A operations" are other ones than "Class B operations"
+
+
+def _kind_of_what(words: list[str]) -> dict[str, dict[str, str]]:
+    """Which kind of a thing these words name, if they end with it: {"seat": {"collab": "Collab seat"}} for "a Collab seat". Minutes can be sold too: "build minutes", but not "100 minutes"."""
+    thing, found = stems(words[-1]) - ANY_KIND if words else set(), {}
+    if len(words) > 1 and words[-1].lower() in ("minutes", "hours") and not re.search(r"\d", words[-2]):
+        thing = stems(words[-1])
+    for word in reversed(words[-3:-1]):
+        if not (kind := stems(word) - ANY_KIND):
+            break
+        found |= dict.fromkeys(kind, f"{word} {words[-1]}")
+    return {min(thing): found} if thing and found else {}
+
+
+def _phrases(text: str) -> list[list[str]]:
+    return [part.split() for part in re.split(r"[^\w\s-]+", text)]
+
+
+def _priced(claim: Claim, cell: Cell) -> dict[str, dict[str, str]]:
+    """Which kind of which thing the cell gives this price for: "a Collab seat costs $3", "Collab seat: $3", "$3 for a Collab seat", or a row with "Seat: Collab"."""
+    text, out = nameless(RATE.sub(" ", cell.text)), {}
+    for m in (m for m in VALUE.finditer(text) if m[0] == claim.value):
+        behind = text[after.end() :] if (after := _PRICE_FOR.match(text, m.end())) else ""
+        for words in (_phrases(_COSTS.sub("", _LEFT_BY_A_PLAN.sub("", text[: m.start()])))[-1], *(_phrases(behind)[0][:n] for n in (2, 3))):
+            out |= _kind_of_what(words)
+    for m in re.finditer(r"(?:^|[.;:/] )([A-Za-z]{3,})(?: (?:type|kind|size|class|name))?: ([A-Za-z][\w -]*)(?=[.;]|$)", nameless(cell.whole) if cell.column else ""):
+        out |= _kind_of_what([*m[2].split()[:2], m[1]])
+    return out
+
+
+def _for_another_kind(claim: Claim, said: list[str], cell: Cell) -> tuple[str, str] | None:
+    """What has this price, and what the answer speaks of, if they are two kinds of one thing: a Collab seat and a full seat. Only if each has a word that the other text lacks.
+    said: the sentence, the answer and last the question, which counts where the answer only says "it"."""
+    there, here = (_LETTER.findall(text) for text in (cell.whole, said[0]))
+    if there and here and not set(there) & set(here):
+        return f"Class {there[0]}", f"Class {here[0]}"
+    for thing, theirs in _priced(claim, cell).items():
+        for i, text in enumerate(said):
+            ours = next((found[thing] for words in _phrases(nameless(VALUE.sub(" | ", RATE.sub(" | ", text)))) for n in range(len(words)) if thing in (found := _kind_of_what(words[: n + 1]))), None)
+            if ours is None:
+                continue
+            same = lambda kind, there: any(kind.startswith(x) or x.startswith(kind) or any({kind, x} <= alike for alike in SAME_KIND) for x in there)  # noqa: E731
+            mine, others = [ours[x] for x in ours if not same(x, stems(cell.whole))], [theirs[x] for x in theirs if not same(x, stems(" ".join(said if i == len(said) - 1 else said[:-1])))]
+            if mine and others:
+                return others[0], mine[0]
+            break
+    return None
+
+
+GENERIC = stems("limit limits pricing price usage plan plans billing cost account subscription overview rate quota feature detail general about fair use service table compare")
+A_PLACE = GENERIC | stems("get getting start started introduction summary note notes question questions faq frequently asked more here know need what how much many")  # a heading of these words says where a line stands, and not what it is about
+
+
+def _bare(cell: Cell) -> Cell:
+    """ "Overview: Pro allows 90 pulls" is about pulls, and not about an overview."""
+    heading, colon, rest = cell.text.partition(": ")
+    return replace(cell, text=rest) if colon and VALUE.search(rest) and not VALUE.search(heading) and not who(heading) and not stems(heading) - A_PLACE else cell
+
+
 def _topic(cell: Cell, unit: str = "") -> set[str]:
     """What it is about, without the words that any limit has and without the name of the service: "100 Docker Hub pulls an hour" and "Pull rate limit per 6 hours" are both about pulls.
     What the service counts has one name, so "100 image pulls" are pulls. A price needs no word that says it is one."""
@@ -1473,10 +1581,10 @@ def _topic(cell: Cell, unit: str = "") -> set[str]:
 
 def _one_topic(x: Amount, c: Cell) -> bool:
     """Are both about the same thing? A price or a number of users may stand beside the plan with no other word, and then the plan has to be the same."""
-    mine, theirs = _topic(x.cell, x.claim.unit), _topic(c, x.claim.unit)
+    mine, theirs = _topic(_bare(x.cell), x.claim.unit), _topic(_bare(c), x.claim.unit)
     if re.search(r"\brate\b", c.text) and not re.search(r"\d", c.text) and not re.search(r"\brate\b", x.cell.text):
         return False  # "no pull rate limit" says how fast, and not how many in a month
-    letter = lambda cell: set(re.findall(r"\b[Cc]lass ([A-Z]|\d+)\b", cell.whole))  # "Class A operations" are other ones than "Class B operations"  # noqa: E731
+    letter = lambda cell: set(_LETTER.findall(cell.whole))  # noqa: E731
     return mine == theirs and letter(x.cell) == letter(c) and (bool(mine) or bool(x.whose & c.about) and (x.claim.unit in MONEY.values() or bool(PEOPLE.fullmatch(x.claim.unit or x.claim.noun))))
 
 
@@ -1506,12 +1614,17 @@ def _figures(cell: Cell) -> set[str]:
     return {m[0].lower() for m in VALUE.finditer(RATE.sub(" ", cell.text))}
 
 
+def _names_another_matter(one: Cell, other: Cell) -> bool:
+    """Does the heading of the one line name something that the other line does not speak of? "Workers KV" and "Durable Objects" do, and "Limits", "Overview" and "Pricing" are three places for one figure."""
+    said = lambda text: {w for name in re.findall(r"[A-Z]{2,}\b|\w*\d\w*", text) for w in [name.lower()]} | stems(nameless(text))  # KV, D1, Tier 2  # noqa: E731
+    return bool(said(one.whole.rpartition(": ")[0] and one.whole.split(": ")[0]) - said(other.whole) - A_PLACE)
+
+
 def _two_things(x: Amount, piece: Cell) -> bool:
-    """Within one page two figures with two periods are two limits, and so are two under two headings, and two that stand beside other figures:
+    """Within one page two figures with two periods are two limits, and so are two under the headings of two matters, and two that stand beside other figures:
     "$42 a year for $5 of usage" and "$420 a year for $50 of usage"."""
-    heading = lambda cell: cell.whole.split(": ")[0]  # noqa: E731
     beside = _figures(x.cell) - {x.claim.value}
-    return rates(x.cell.whole) != rates(piece.whole) or heading(x.cell) != heading(piece) or bool(beside) and len(_figures(piece)) > 1 and not beside <= _figures(piece)
+    return rates(x.cell.whole) != rates(piece.whole) or _names_another_matter(x.cell, piece) or _names_another_matter(piece, x.cell) or bool(beside) and len(_figures(piece)) > 1 and not beside <= _figures(piece)
 
 
 def _disagrees(x: Amount, piece: Cell, named: set[str]) -> bool:
@@ -1523,9 +1636,6 @@ def _disagrees(x: Amount, piece: Cell, named: set[str]) -> bool:
     marks = lambda c: {word for _, word in _marked(c.text)[1]}  # noqa: E731
     another_offer_too = lambda c: any(_other_case(word) in marks(c) for word in marks(mine))  # "$11 billed monthly" and "$9 billed annually"  # noqa: E731
     return any(gives(x.claim, x.clause, c) is False and not another_offer(c) and not another_offer_too(c) and _one_topic(replace(x, cell=mine), c) and not named & (set(VALUE.findall(c.text)) - set(VALUE.findall(mine.text))) for c in _halves(piece))
-
-
-GENERIC = stems("limit limits pricing price usage plan plans billing cost account subscription overview rate quota feature detail general about fair use service table compare")
 
 
 def _of_another_product(x: Amount, said: str, home: str, line: str, page: str) -> bool:
@@ -1734,8 +1844,66 @@ _CAN_CHANGE = re.compile(r"\b(?:can|may|could) (?:\w+ )??(?:be )?(?:chang|config
 _FIXED = re.compile(r"\b(?:not|never|cannot(?: be)?) (?:be )?(?:configur|chang|adjust|extend)\w*", re.I)
 
 
-def _denied_outright(clause: str, statements: list[list[Cell]]) -> str:
+# "You can pause or delay a plan", "a plan can't be paused": who may, whether it is denied, what may be done, and to what
+_NOT_A_VERB = r"(?:you|your|we|it|its|they|them|he|she|the|an?|this|that|these|those|any|all|each|every|one|to|in|on|at|of|for|from|with|by|be|if|when|then|only|not|no)"
+_ONE_VERB = rf"(?!{_NOT_A_VERB}\b)[a-z][a-z-]+"
+_MAY = re.compile(rf"(?:\b(?:(?P<can>can|could|may|might|must(?= not\b))|ca(?= not\b)|(?:is|are|be|am|was|were) (?P<un>not |never |un|im)?(?:able|allowed|permitted|possible|free) to|(?:lets?|allows?) you(?: to)?)|(?P<cannot>\bcannot))"
+                  rf"(?P<between>(?: (?:not|never|no longer|also|still|always|even|simply|just|only|then|now|easily|currently|usually|yet|both|either))*) (?P<be>be |get )?(?P<verbs>{_ONE_VERB}(?:(?:,? (?:and|or|nor)|,|/) ?{_ONE_VERB})*)", re.I)  # fmt: skip
+_THING_ENDS = re.compile(r"\b(?:to|for|from|in|into|on|onto|at|of|with|within|by|before|after|until|if|when|while|during|and|or|but|than|as|that|which|who|once|unless|without|again|whenever|wherever|anytime|yourself|yourselves|through|via|between|per|because|so|is|are|instead|rather|then)\b", re.I)
+_ON_A_CONDITION = re.compile(r"\b(?:if|when|while|once|unless|until|before|after|during|within|without|except|only|yet|more|less|than|longer than|directly|automatically|same|both|again)\b", re.I)
+_ALL_BUT_THESE = re.compile(r"\b(?:that|which|who|whose|with|where|if|when|unless)\b[^,.;:]*?\b(?:not|no|never|none|cannot)\b(?! (?:extra |additional )?(?:costs?|charges?|fees?|reason|problem)\b)|\bwithout\b", re.I)
+_PIECE = re.compile(r"[.;:!?] |[.;:!?]$|,? but |, (?:and|so|or) (?=(?:you|we|they|it|the|an?|your)\b)", re.I)
+
+
+class Permission(NamedTuple):
+    verb: str
+    thing: str  # the last word of what it may be done to, "" if it says "it" or names nothing
+    more: set[str]  # what else the sentence says of it: "to another region"
+    denied: bool
+    but_not: bool  # "a seat that is not in use" is another one than "a seat that is in use"
+    text: str
+
+
+def _thing_of(text: str) -> str:
+    words = re.findall(r"[a-z][a-z-]*", _THING_ENDS.split(text)[0].split(",")[0], re.I)
+    return "" if not words or words[0].lower() in ("it", "them", "this", "these", "those", "one", "that") else next(iter({re.sub("subscription|membership", "plan", x) for x in stems(words[-1])}), "")
+
+
+def _permissions(text: str) -> list[Permission]:
+    """What a text says that somebody can do or can't do. "You can cancel, but you can't pause or delay a plan" holds three."""
+    for pattern, _ in NAMES.get().who:
+        text = pattern.sub("plan", text)
+    out = []
+    for piece in _PIECE.split(text):
+        for m in _MAY.finditer(piece):
+            subject, behind = re.split(r", | (?:and|or) ", piece[: m.start()])[-1], piece[m.end() :]
+            thing = _thing_of(subject if m["be"] else behind)
+            more = _denied(f"{subject} {behind}") - {thing} - stems("anybody anyone everybody everyone nobody customer user")
+            denied = bool(m["cannot"] or m["un"] or NEGATES.search(m["between"]))
+            out += [Permission(verb, thing, more - {verb}, denied, bool(_ALL_BUT_THESE.search(behind)), piece) for word in re.findall(r"[a-z-]+", m["verbs"], re.I) if word not in ("and", "or", "nor") for verb in (re.sub(r"(?<=[a-z]{4})([lrt])\1$", r"\1", x) for x in _denied(word))]  # cancelled, transferred
+    return out
+
+
+def _forbidden(clause: str, statements: list[list[Cell]], around: str) -> str:
+    """The sentence that says you can't do what the clause says you can: "you can pause a plan" beside "you can cancel, but you can't pause a plan". The rest of that sentence says "you can", so the "not" went unseen.
+    A line that forbids it on a condition, or for more than the clause names, forbids something else. around: the question and the whole answer, for a clause that only says "it"."""
+    kinds = frozenset().union(*(k for *_, k in who(clause)))
+    there = [c for row in statements for c in row if _same_people(c.about, kinds)]
+    allowed = [x for x in _permissions(clause) if not x.denied and not NEGATES.search(clause[: clause.lower().find(x.verb)])]
+    for mine in allowed:
+        for theirs in (x for c in there for x in _permissions(c.text) if x.denied and x.verb == mine.verb and x.thing):
+            same = theirs.thing == mine.thing or not mine.thing and theirs.thing in {re.sub("subscription|membership", "plan", x) for x in stems(around)}
+            if not same or theirs.but_not != mine.but_not or _ON_A_CONDITION.search(theirs.text) or VALUE.search(theirs.text) or not theirs.more <= mine.more | (set() if mine.more else _denied(around)):
+                continue
+            if not any(word.startswith(mine.verb) and not NEGATES.search(piece) for c in there for piece in _PIECE.split(c.text) for word in _denied(piece)):
+                return theirs.text.strip()
+    return ""
+
+
+def _denied_outright(clause: str, statements: list[list[Cell]], around: str = "") -> str:
     """The sentence that denies, without any condition, all that the clause says: "Renewals are not refunded" beside "renewals are refunded within 14 days". The number of days made the clause look proven."""
+    if forbidden := _forbidden(clause, statements, around):
+        return forbidden
     if NEGATES.search(clause):
         return ""
     words, kinds = _denied(clause), frozenset().union(*(k for *_, k in who(clause)))
@@ -1751,12 +1919,12 @@ def _denied_outright(clause: str, statements: list[list[Cell]]) -> str:
     return ""
 
 
-def promises_alone(answer: str, statements: list[list[Cell]]) -> list[str]:
+def promises_alone(answer: str, statements: list[list[Cell]], question: str = "") -> list[str]:
     """What the answer promises about money or data although its own statements only deny it: "you can get a refund" beside "payments are not refundable".
     A clause with a number or a condition may speak of the time or the case that the denial leaves open, and is compared elsewhere."""
     out, there = [], [ALREADY_GONE.sub(" ", c.text) for row in statements for c in row]
     for clause in _clauses(answer):
-        if denial := _denied_outright(clause, statements):
+        if denial := _denied_outright(clause, statements, f"{question} {answer}"):
             out.append(f'"{clause.strip()}" says what a statement denies: "{denial}"')
             continue
         if VALUE.search(clause) or HOLDS_BACK.search(clause):

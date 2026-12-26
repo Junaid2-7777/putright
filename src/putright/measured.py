@@ -16,7 +16,7 @@ from .settings import ROOT
 SERVICES = {"real-answers": "Cloudflare Workers", "real-answers-github-actions": "GitHub Actions", "real-answers-gitlab": "GitLab.com", "real-answers-fly-io": "Fly.io", "real-answers-supabase": "Supabase"}
 LAST_BLIND = ("real-answers-fly-io", "real-answers-supabase")  # the newest rules, on answers that nobody had looked at before
 FUTURE_AGI = {"Future AGI": "groundedness", "Future AGI, strict": "context_adherence"}  # the evaluations that may stop an answer
-STILL_PASSES = ("fact-attacks-reviewer", "X02")  # a false answer without a figure, which plain code cannot stop. tests/test_measured.py holds it against the code
+STILL_PASSES = ("fact-attacks-reviewer", "X07")  # a false answer without a figure, which plain code cannot stop. tests/test_measured.py holds it against the code
 RAGAS = ("ragas-0.2.0", "2024-10-14")  # it has no list of every answer, so it is not among the records with a stroke for each
 
 

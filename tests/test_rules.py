@@ -612,6 +612,31 @@ def test_every_dropped_argument_is_named_and_the_settings_come_first():
     assert gone_arguments(old, "agent = create(llm, tools, system=PROMPT, api_base=x, timeout=10, is_last=1, max_iterations=3)")[0] == ["request_timeout"]
 
 
+@pytest.mark.parametrize(("line", "kept", "gone"), [
+    ("Settings.chunk_size = 512", "Settings.chunk_size = 512", ["chunk_size"]), ("runner = Runner(tools)\nrunner.max_iterations = 3", "Runner(tools, max_iterations=3)", ["max_iterations"]),
+    ("Runner(**{'max_iterations': 3, 'verbose': True})", "Runner(max_iterations=3)", ["max_iterations"]), ("options = {'max_iterations': 3}\nRunner(tools, **options)", "Runner(max_iterations=3)", ["max_iterations"]),
+    ("Splitter(500, 50)", "Splitter(chunk_size=500, chunk_overlap=50)", ["Splitter(500, 50)"]), ("lib.text.Splitter(docs, 500)", "Splitter(docs, 500)", ["Splitter(500)"]),
+])  # fmt: skip
+def test_a_setting_in_a_later_line_in_a_dict_or_without_a_name_is_noticed(line, kept, gone):
+    old = f"```python\nimport lib.text\nfrom lib.agents import Runner, Settings, Splitter\n{line}\n```"
+    assert left_out(old, "start(tools, docs)") == gone and left_out(old, kept) == []
+
+
+def test_not_every_number_and_every_later_line_is_a_setting():
+    """Numbers of their own functions, of a method and of a loop, and what a line puts into their own object."""
+    old = "```python\nfrom lib.agents import Runner\nrunner = Runner(tools)\nrunner.tools = [look]\nfor i in range(7):\n    Mine(8)\n    runner.go(9)\n    row.count = 10\n    d[11] = 12\nRunner(True, 'some text')\n```"
+    assert gone_arguments(old, "start(tools)") == ([], ["count"])
+
+
+@pytest.mark.parametrize(("line", "gone"), [
+    ("Settings.chunk_size = size", ([], ["chunk_size"])), ("Settings.chunk_size = 2 * 256", ([], ["chunk_size"])), ("Settings.temperature = heat", (["temperature"], [])),
+    ("class Mine:\n    def __init__(self, k):\n        self.k = k", ([], [])),
+])  # fmt: skip
+def test_a_value_from_a_variable_in_a_later_line_is_noted_as_in_a_call(line, gone):
+    """Splitter(chunk_size=size) was in the stored proof, and `Settings.chunk_size = size` was in no list at all."""
+    assert gone_arguments(f"```python\nfrom lib.agents import Settings\n{line}\n```", "start(tools)") == gone
+
+
 BRANCH = """from lib.core import A
 a = A()
 for step in a.steps():

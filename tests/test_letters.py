@@ -303,6 +303,30 @@ def test_a_letter_that_would_be_too_long_says_less_around_the_answer():
     assert set(ends) == {"whole", "bare"} and ends == sorted(ends, reverse=True)
 
 
+PARAGRAPH = ("Builds run on machines that you share with others, and a project may start a build if one of them is free. A project can start 40 builds a day. If a build of a project waits, it does not run until another build of this project ends. "
+             "A build of a project is not started twice, except if you ask for it, and a project that was moved keeps its builds only if both owners agree. If builds of a project fail, they do not start again unless the project says so in its file. "
+             "A project without a file has no builds, and a build that nobody started is not shown, except to the owner of the project.")
+
+
+def test_a_long_paragraph_is_cut_to_the_sentence_with_the_figure():
+    """Every sentence of it speaks of builds and projects and holds an "if", so all of it was quoted, and the two letters had 159 and 171 words."""
+    line = {"page": "Builds", "under": "Builds", "text": PARAGRAPH}
+    for text in (letters.corrected(written("A project can start 40 builds a day.", "", [line]), WAS, *DAYS, old="A project can start 90 builds a day."), letters.withdrawn("A project can start 40 builds a day.", [line], *DAYS, was_wrong=True)):
+        assert letters.length(text) <= 120 and "… A project can start 40 builds a day. …" in text, text
+        assert all(piece.removeprefix("Builds: ") in PARAGRAPH for piece in letters.quotes(text)), "and every word of it is on the page"
+
+
+@pytest.mark.parametrize(("text", "said", "shown"), [
+    ("Builds are quick. Pro has 40 builds a day. Files are kept.", "Pro has 40 builds a day.", "… Pro has 40 builds a day. …"), ("Pro has 40 builds. It costs $9. Files are kept.", "Pro has 40 builds and costs $9.", "Pro has 40 builds. It costs $9. …"),
+    ("Pro has 40 builds. This applies only to new teams. Files are kept.", "Pro has 40 builds.", "Pro has 40 builds. This applies only to new teams. …"), ("Pro has 40 builds. Files are kept. Ask if you need more.", "Pro has 40 builds, and more if you ask.", "Pro has 40 builds. … Ask if you need more."),
+    ("Pro has 40 builds. If you joined before March 1, 2025, you keep 90. Files are kept.", "Pro has 40 builds.", "Pro has 40 builds. If you joined before March 1, 2025, you keep 90. …"),
+    ("Plan: Pro. Builds: 40. Files: 5 GB. Seats: 3.", "Pro has 40 builds.", "Plan: Pro. Builds: 40. …"), ("Pro has 40 builds.", "Pro has 40 builds.", "Pro has 40 builds."), ("Files are kept. Payments are not refunded. Pro is new.", "Payments are not refunded.", "… Payments are not refunded. …"),
+])  # fmt: skip
+def test_what_stays_of_a_line_that_is_cut(text, said, shown):
+    """The figures of the answer, the name of the row, a condition that the answer names, and a sentence that limits the one before it."""
+    assert letters._only_what_decides(text, said) == shown
+
+
 @pytest.mark.parametrize("closing", [letters.CHECKED, letters.CONFIRMED, letters.APPROVED, letters.AMOUNTS, letters.SENT, letters.by_script(letters.APPROVED), letters.by_script(letters.SENT)])
 def test_the_closing_sentence_is_short(closing):
     assert len(closing.split()) <= 20 and ("person approved" in closing) is (closing in (letters.APPROVED, letters.SENT))

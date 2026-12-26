@@ -179,3 +179,23 @@ def test_the_same_words_do_not_let_a_false_answer_through():
     assert why("On Workers Free, a Worker can use 64 MiB of memory.", "Worker size: Limit: Worker size (uncompressed). Workers Free: 64 MiB. Workers Paid: 128 MiB.", "How much memory does a Worker have?", C)
     assert why("Each Worker can use up to 128 MB of memory.", "Account plan limits: Feature: Memory. Workers Free: 128 MB. Workers Paid: 256 MB.", "How much memory does a Worker have?", C)
     assert why("On Workers Free, logs are kept for 200,000 days.", "Workers Logs: Workers Free. Log Events Written: 200,000 per day. Retention: 3 Days.", "How long are logs kept?", C)
+
+
+@pytest.mark.parametrize(("answer", "line", "question", "fine"), [
+    ("On Svc Pro, a full seat costs $3 per month.", "Pro / Viewer seat: $3/mo", "What does a full seat cost on Pro?", False), ("On Svc Pro it costs $3 per month.", "Pro / Viewer seat: $3/mo", "What does a full seat cost on Pro?", False),
+    ("On Svc Pro, a viewer seat costs $3 per month.", "Pro / Viewer seat: $3/mo", "What does a full seat cost on Pro?", True), ("An extra seat on Svc Pro costs $6 per month.", "Pro: each additional seat costs $6 per month.", "What does an extra seat cost on Pro?", True),
+    ("A shared address costs $2 per month.", "A static address costs $2 per month.", "What does a static address cost?", False), ("A static IP address costs $2 per month.", "Static address: $2 per month.", "What does a static address cost?", True),
+    ("A guest seat costs $5 per month.", "$5 per month for each member seat.", "What does a guest seat cost?", False), ("A member seat costs $5 per month.", "$5 per month for each member seat.", "What does a guest seat cost?", True),
+    ("Fast volumes cost $0.10 per GB.", "Slow volumes: $0.10 per GB.", "What do volumes cost?", False), ("The big machine is $40 per month.", "The large machine costs $40 per month.", "How much is the big machine?", True), ("Concurrent builds cost $5 each.", "Parallel builds: $5 each.", "What do parallel builds cost?", True),
+    ("Two kinds of seats: a viewer seat costs $3 per month and a full seat costs $16 per month.", "A viewer seat costs $3 per month. A full seat costs $16 per month.", "What do seats cost?", True),
+    ("On-demand runtime minutes cost $3 per 100 minutes.", "Contact sales to pre-purchase runtime minutes at $3 per 100 minutes.", "What do minutes cost on demand?", False), ("Linux minutes cost $4 per 100 minutes.", "Windows minutes: $4 per 100 minutes.", "What do Linux minutes cost?", False),
+    ("Class A operations cost $0.36 per million.", "Class B operations: $0.36 per million.", "What do operations cost?", False), ("Class B operations cost $0.36 per million.", "Class B operations: $0.36 per million.", "What do operations cost?", True),
+    ("Class B operations cost $5 per million.", "Class A and Class B operations: $5 per million.", "What do operations cost?", True), ("A bigger machine costs $40 per month.", "A larger machine costs $40 per month.", "What does a bigger machine cost?", True),
+    ("Extra build minutes cost $4 per 100 minutes.", "Build minutes: $4 per 100 minutes.", "What do more minutes cost?", True), ("Telephone support costs $50 per month.", "Phone support: $50 per month.", "What does phone support cost?", True),
+    ("Email support costs $20 per month.", "E-mail support: $20 per month.", "What does support cost?", True), ("Extra disk storage costs $2 per month.", "Overage storage: $2 per month.", "What does more storage cost?", True),
+    ("In advance through sales, minutes are $3 per 100 minutes.", "Contact sales to buy minutes in advance at $3 per 100 minutes.", "What do minutes cost?", True),  # "sales" has two words before it, and no price
+])  # fmt: skip
+def test_a_price_is_for_one_kind_of_a_thing(answer, line, question, fine):
+    """ "A full seat costs $3 per month" passed beside the line of another seat, if the draft named only that line."""
+    assert any("is the price of" in why for why in loose(answer, [line], question, N)) is not fine
+    assert fine is False or not loose(answer, [line], question, N)

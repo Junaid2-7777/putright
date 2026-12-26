@@ -143,6 +143,7 @@ def decide(function: str, cell: str) -> bool:
     said = labelled(cell)
     first = lambda label: (said.get(label) or [""])[0]  # noqa: E731
     old, new, then, now, other, ask = first("Old answer"), first("New answer"), said.get("Page then", []), said.get("Page now", []), said.get("Another page", []), "What applies?"
+    here = said.get("Elsewhere", [])  # another line of the same page
     return bool({
         "bears": lambda: fact_gate.bears(old, now, ask, NAMES),
         "clash": lambda: fact_gate.clash(old, now, ask, NAMES),
@@ -152,7 +153,7 @@ def decide(function: str, cell: str) -> bool:
         "nothing_instead": lambda: fact_gate.nothing_instead(old, new, now, ask, NAMES, then),
         "jump": lambda: fact_gate.jump(old, then, new, now, ask, NAMES, then),
         "another_matter": lambda: fact_gate.another_matter(old, new, ask, NAMES),
-        "rival": lambda: fact_gate.rival(new, now, [*now, *other], ask, NAMES, ["Limits"] * len(now) + ["Prices"] * len(other)),
+        "rival": lambda: fact_gate.rival(new, now, [*now, *here, *other], ask, NAMES, ["Limits"] * len([*now, *here]) + ["Prices"] * len(other)),
     }[function]())  # fmt: skip
 
 
