@@ -17,6 +17,7 @@ from .fact_gate import (
     LEFT_OUT,
     NAMES,
     NEGATES,
+    SECONDS,
     Claim,
     Names,
     bears,
@@ -282,18 +283,159 @@ def _only_an_end(text: str, gone: Sequence[str], today: Sequence[str]) -> bool:
     return False
 
 
+# A setting, as the pages and the answers write it: SERVER_WORKER_AMOUNT
+SETTING = r"(?<![\w$/.-])[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+(?![\w-])"
+CODE_BLOCK = re.compile(r"```[^\n]*\n(.*?)(?:```|\Z)", re.S)
+NEW_ITEM = re.compile(r"\n\s*(?:\n\s*|(?=(?:[-*>#]|\d+[.)])\s))")  # a blank line, or the next point of a list. Any other line may go on in the middle of a sentence
+A_NUMBER = r"(?P<number>\d(?:[\d,]*\d)?(?:\.\d+)?)(?: ?(?P<unit>[A-Za-z]+))?\b"
+DEFAULT = re.compile(rf"\b[Dd]efault(?:s|ing)?(?: value| setting)?(?: (?:of|for) (?P<own>{SETTING}))?(?: is| of| to|:)?(?: now)? *[(=]? *{A_NUMBER}")
+SET_TO = re.compile(rf"(?: (?:is |are )?(?:currently )?set to |=){A_NUMBER}")
+OFF = r"(?:no longer|deprecated|removed|renamed|replaced|superseded|retired|discontinued|obsolete)"
+FOR_SOME = re.compile(r"(?:^|(?<=[.;:] ))For (?!example|instance|more\b|all\b|every|each|any\b|most\b|the best)([^,.;:]{3,40}), (?=\S)")
+
+
+def points(text: str) -> list[str]:
+    """The sentences of an answer one by one, in the order in which they stand there: a point of a list is one, and so is each line of code."""
+    out: list[str] = []
+    for i, part in enumerate(CODE_BLOCK.split(text)):
+        for x in part.split("\n") if i % 2 else NEW_ITEM.split(f"\n{part}"):
+            out += [" ".join(x.split())] if i % 2 else SENTENCE.split(re.sub(r"^(?:(?:[-*>#]+|\d+[.)])\s+)+", "", " ".join(x.split())))
+    return [x for x in out if re.search(r"\w", x)]
+
+
+def _names_in(text: str, names: Names | None) -> list[str]:
+    """What a text calls by a name that a page can drop: a setting, a command or a file between backticks, and a plan of this service."""
+    code = [x for x in re.findall(r"`([^`\n]{3,60})`", CODE_BLOCK.sub(" ", text)) if re.search(r"[a-z]{2}[\w.]*[ ./-]\w", x, re.I) and not re.search(r"[=<>{}()+*×]|^\W", x)]
+    plans = [x for x in (*names.plans, *names.paid) if re.search(rf"(?<![\w-]){re.escape(x)}(?![\w-])", text)] if names else []
+    return list(dict.fromkeys([*re.findall(SETTING, text), *code, *plans]))
+
+
+def dropped(text: str, then: Sequence[str], today: Sequence[str], names: Names | None = None) -> list[tuple[str, str]]:
+    """The names in an old answer that stand on no page any more, and those that a page calls replaced or no longer in use, each with the sentence that says so.
+    Whoever goes by such an answer sets something that nothing reads."""
+    out = []
+    for name in _names_in(text, names):
+        here = re.compile(rf"(?<![\w-]){re.escape(name)}(?![\w-])")
+        says = [(line, x) for line in today if here.search(line) for x in SENTENCE.split(line) if here.search(x)]
+        if not says:
+            out += [(name, "")] if any(here.search(line) for line in then) else []
+            continue
+        gap = rf"\W+(?:(?!replaces\b|{SETTING})\w+\W+|(?:and|or) {SETTING}\W+)"
+        before = rf"\b(?:replac(?:es|ed(?! by| with)|ing)|supersed(?:es|ing)|renamed from|formerly|former)\W+(?:\w+\W+){{0,3}}?{here.pattern}"
+        after = rf"{here.pattern}(?:{gap}{{0,3}}?(?:is|are|was|were|been|now) {OFF}|{gap}?(?:no longer|has no effect)|\W*\({OFF})\b"
+        off = re.compile(f"{before}|{after}", re.I if name.islower() else 0)
+        if all(off.search(x) and not re.search(r"\bstill\b", x) for _, x in says):
+            out.append((name, says[0][0]))
+    return out
+
+
+def first_that_says(name: str, line: str) -> str:
+    """The sentence of a line that names this, with the heading of the line left out."""
+    return next((x for x in SENTENCE.split(line) if name in x), line)
+
+
+def _same_number(said: str, unit: str, page: str) -> bool:
+    """Is it the same value? A page gives 60000 for a setting in milliseconds, and an answer says 60 seconds."""
+    one, other, unit = float(said.replace(",", "")), float(page.replace(",", "")), re.sub(r"s$", "", unit.lower())
+    unit = {"s": "second", "sec": "second", "min": "minute", "m": "minute", "h": "hour", "hr": "hour", "ms": "millisecond"}.get(unit, unit)
+    if unit in SECONDS:
+        return other in {one, one * SECONDS[unit], one * SECONDS[unit] * 1000}
+    return other in {one, *(one * of**n for of in (1000, 1024) for n in (1, 2, 3))}  # 10 for one in MB, and 10485760 for the same one in bytes
+
+
+def _defaults(text: str, also: re.Pattern | None = None) -> list[tuple[str, re.Match]]:
+    """The settings of which a text gives the default, each with the place of the number: the setting that "default of" names, or the one named last before it, or else the first one after it in the same sentence."""
+    out = []
+    for m in sorted([*DEFAULT.finditer(text), *(also.finditer(text) if also else ())], key=lambda m: m.start()):
+        before = re.findall(SETTING, text[: m.start()])
+        after = re.search(SETTING, re.split(r"[.!?;] ", text[m.end() :])[0])
+        if name := m.groupdict().get("own") or (before[-1] if before else after and after[0]):
+            out.append((name, m))
+    return out
+
+
+def _given_defaults(lines: Sequence[str]) -> dict[str, list[str]]:
+    out: dict[str, list[str]] = {}
+    for line in lines:
+        for name, m in _defaults(line) if "efault" in line else ():
+            out.setdefault(name, []).append(m["number"])
+    return out
+
+
+def other_defaults(text: str, today: Sequence[str]) -> list[tuple[str, str, str]]:
+    """The defaults in an old answer for which the pages of today give another number, with what the answer said: ("WORKFLOW_MAX_EXECUTION_TIME", "1200s", "3600").
+    A table gives no unit beside such a number, so the gate has nothing to compare it with. The name of the setting ties the two."""
+    found = _defaults(text.replace("`", ""))
+    now = _given_defaults([x for x in today if any(name in x for name, _ in found)])
+    other = [(name, m["number"] + (m["unit"] or ""), now[name][0]) for name, m in found if len(set(now.get(name, []))) == 1 and not _same_number(m["number"], m["unit"] or "", now[name][0])]
+    return list(dict.fromkeys(other))
+
+
+def defaults_changed(text: str, then: Sequence[str], today: Sequence[str]) -> list[tuple[str, str, str]]:
+    """Those of them that an older page gave as the answer did, with the number of that page."""
+    out = []
+    for name, said, now in other_defaults(text, today):
+        figure, unit = re.fullmatch(r"([\d,.]+)(.*)", said).groups()
+        if was := next((x for x in _given_defaults([x for x in then if name in x]).get(name, []) if _same_number(figure, unit, x)), ""):
+            out.append((name, was, now))
+    return out
+
+
+def rows_that_gave(changed: Sequence[tuple[str, str, str]], pages: Pages) -> list[dict]:
+    """The newest older lines that gave these defaults."""
+    out = []
+    for name, was, _ in changed:
+        out += [s.line() for older in reversed(_older(pages)) for s in older.statements() if name in s.text and was in _given_defaults([str(s)]).get(name, [])][:1]
+    return out
+
+
+def by_default(changed: Sequence[tuple[str, str, str]]) -> str:
+    """The sentence on what changed, from the two rows of the page alone."""
+    was, now = (" and ".join(f"{x[i]} as the default of {x[0]}" if i == 1 else x[i] for x in changed[:2]) for i in (1, 2))
+    return f"The page gave {was}. It now gives {now}." if changed else ""
+
+
+def without_held_defaults(text: str, today: Sequence[str]) -> str:
+    """The text without the defaults that the pages of today still give for the same setting. "30 connections" is not gone because the page now has a 30 in one cell and the word "connections" in the next."""
+    text = text.replace("`", "")
+    found = _defaults(text, SET_TO)
+    now = _given_defaults([x for x in today if any(name in x for name, _ in found)])
+    for name, m in reversed(found):
+        if any(_same_number(m["number"], m["unit"] or "", x) for x in now.get(name, [])):
+            text = f"{text[: m.start()]} {text[m.end() :]}"
+    return text
+
+
+def only_for_some(text: str, then: Sequence[str], today: Sequence[str], names: Names | None = None) -> str:
+    """For whom a rule of the old answer holds today, if it once held for everybody: "sync workers", because the page says "For sync workers, use ..." now. Not if the text says so itself."""
+    with _in_the_words_of(names):
+        figures, words = numbers(text), _content(text)
+        gives = lambda lines: [x for line in lines if all(n in line for n in figures) for x in SENTENCE.split(line) if figures <= numbers(x) and len(words & _content(x)) > 1]  # noqa: E731
+        has = [(x, FOR_SOME.search(x)) for x in gives(today)] if figures else []
+        if not has or not all(m for _, m in has) or all(_content(m[1]) <= stems(text) for _, m in has):
+            return ""
+        return has[0][1][1] if any(not FOR_SOME.search(x) for x in gives(then)) else ""
+
+
 def as_sentence(passage: str) -> str:
     """Run together, a passage that still holds would fall with the next one. So each is one sentence, however it was cut out of the answer."""
     text = re.sub(r"[.!?] ", "; ", passage.rstrip(" ,;:"))
     return text if re.search(r"[.!?]$", text) else f"{text}."
 
 
-def out_of_date(passages: Sequence[str], gone: Sequence[str], today: Sequence[str], question: str = "", names: Names | None = None) -> list[int]:
-    """Which passages of an old answer the pages of today do not bear out any more. gone: the lines that the pages have no more."""
-    alone = [as_sentence(x) for x in passages]
+def by_name(passage: str, then: Sequence[str], today: Sequence[str], names: Names | None = None) -> bool:
+    """Does it hold a name that is gone, another default than the pages give for that setting today, or a rule that holds for some only now?"""
+    return bool(dropped(passage, then, today, names) or other_defaults(passage, today) or only_for_some(passage, then, today, names))
+
+
+def out_of_date(passages: Sequence[str], gone: Sequence[str], today: Sequence[str], question: str = "", names: Names | None = None, older: Sequence[str] = ()) -> list[int]:
+    """Which passages of an old answer the pages of today do not bear out any more. gone: the lines that the pages have no more. older: all lines of the versions before this one."""
+    alone = [as_sentence(without_held_defaults(x, today)) for x in passages]
     found = set(outdated(" ".join(alone), list(today), list(gone), question, names))
+    found -= {i for i, x in enumerate(alone) if x != as_sentence(passages[i].replace("`", "")) and not numbers(x)}  # all it had to compare was a default, and that still stands
     with _in_the_words_of(names):
-        return [i for i, x in enumerate(alone) if i in found or without_another(x, "", list(today), names, list(gone)) or _only_an_end(x, gone, today)]
+        found |= {i for i, x in enumerate(alone) if without_another(x, "", list(today), names, list(gone)) or _only_an_end(x, gone, today)}
+    return [i for i, x in enumerate(passages) if i in found or by_name(x, [*older, *gone], today, names)]
 
 
 def _still_says(passage: str, then: Sequence[str], today: Sequence[str]) -> bool:
@@ -311,8 +453,9 @@ def only_more(passages: Sequence[str], new: str, now: Sequence[str], gone: Seque
     now: the lines of the new answer. A figure or a day that the older pages did not give may matter, and so may a new condition on what they were told.
     Then this says no, and a model is asked."""
     told = " ".join(map(as_sentence, passages))
-    if not told or out_of_date(passages, gone, today, question, names) or clash(told, [*now, new], question, names):
+    if not told or out_of_date(passages, gone, today, question, names, then) or clash(without_held_defaults(told, today), [*now, new], question, names):
         return False
+    passages = [without_held_defaults(x, today) for x in passages]
     with _in_the_words_of(names):
         for x in passages:
             if not _has_figure(x):

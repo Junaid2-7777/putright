@@ -25,12 +25,15 @@ from .pages import Pages, Statement, addresses
 from .steered import baits
 from .then_and_now import (
     SENTENCE,
+    dropped,
+    ever_before,
     lines_of,
     out_of_date,
     said_so,
     turned_round,
     ways,
     what_is_new,
+    without_held_defaults,
 )
 
 if TYPE_CHECKING:
@@ -266,6 +269,17 @@ def _with_the_news(shown: list[tuple[dict, str]], news: list[tuple[dict, str]], 
     return [*news, *kept]
 
 
+def _that_it_is_gone(told: str, lines: list[dict], pages: Pages | None) -> list[tuple[dict, str]]:
+    """The line of the proof that calls a setting or a command of the old answer replaced, cut to that sentence. It holds no figure of the answer, so nothing else would show it."""
+    out = []
+    for name, _ in dropped(told, ever_before(pages), lines_of(pages), pages.names) if pages else ():
+        if line := next((x for x in lines if name in x["text"]), None):
+            every = re.split(r"(?<=[.;]) (?=[A-Z])", line["text"])
+            at = next((i for i, x in enumerate(every) if name in x), 0)
+            out.append((line, _joined(every, sorted({0, at}) if line.get("row") else [at])))
+    return out[:1]
+
+
 def in_words(day: date) -> str:
     return f"{day.day} {day:%B %Y}"
 
@@ -347,12 +361,18 @@ def ask(there: Pages | Lab | None, instead: bool = False) -> list[str]:
     return [there.contact if whole else f"{ASK_INSTEAD if instead else ASK}{there.contact}"]
 
 
-def told(answer: str, lines: list[dict], on: str, part: str = "", checked: str = CHECKED, pages: Pages | None = None, question: str = "", left: Sequence[str] = ()) -> str:
-    """What a visitor reads: the answer, and the lines it stands on, copied by this program. part: the only words of it that were checked. left: what they asked as well, and the pages leave open."""
+def no_longer_named(names: Sequence[str]) -> str:
+    """What stands behind an answer if the old one named something that is on no page any more. No line could bear that out, and this program has read them all."""
+    return f"The pages no longer name {' and '.join(filter(None, [', '.join(names[:-1]), names[-1]]))}." if names else ""
+
+
+def told(answer: str, lines: list[dict], on: str, part: str = "", checked: str = CHECKED, pages: Pages | None = None, question: str = "", left: Sequence[str] = (), unnamed: str = "") -> str:
+    """What a visitor reads: the answer, and the lines it stands on, copied by this program. part: the only words of it that were checked. left: what they asked as well, and the pages leave open.
+    unnamed: see no_longer_named()."""
     shown = _on_one_page(_shown(part or answer, lines, question, pages), pages)
     if part:
         checked = f'Only this part of the answer was checked: "{brief(part)}" A program compared every amount in it with these lines. That says nothing about the rest.'
-    return "\n\n".join([answer, *_page(shown, on, pages), *still_open(left, pages), *_look([line for line, _ in shown], pages, 2), checked, *ask(pages)])
+    return "\n\n".join([f"{answer} {unnamed}" if unnamed else answer, *_page(shown, on, pages), *still_open(left, pages), *_look([line for line, _ in shown], pages, 2), checked, *ask(pages)])
 
 
 def _then(answered: str, old: str, part: str, earlier: str, lines: list[dict], pages: Pages | None, now: str = "", question: str = "", whole: str = "", checked: str = "") -> str:
@@ -385,7 +405,7 @@ def _outdated_of(passages: list[str], gone: list[dict], pages: Pages | None, que
     if not today or len(passages) < 2:
         return passages
     told = ways(now, pages.names)
-    out = set(out_of_date(passages, _plain(gone), today, question, pages.names))
+    out = set(out_of_date(passages, _plain(gone), today, question, pages.names, ever_before(pages)))
     out |= {i for i, x in enumerate(passages) if any(plan in told for plan in ways(x, pages.names)) and turned_round(x, today, pages.names)}
     return [x for i, x in enumerate(passages) if i in out] or passages
 
@@ -448,7 +468,8 @@ def _adds(note: str, old: str, answer: str, question: str, pages: Pages | None, 
 def _dropped(old: str, answer: str, pages: Pages | None, gone: list[dict] | None = None) -> list[str]:
     """The figures that no page gives any more, with none in their place and no word about that in the answer. gone: the lines that the page has no more. A figure that none of them gave never stood on the page."""
     lines = None if gone is None else [str(Statement(x["page"], x["under"], x["text"])) for x in gone]
-    return [] if LEFT_OUT.search(answer) else without_another(old, answer, [str(s) for s in pages.statements()] if pages else [], pages.names if pages else None, lines)
+    today = lines_of(pages)
+    return [] if LEFT_OUT.search(answer) else without_another(without_held_defaults(old, today), answer, today, pages.names if pages else None, lines)
 
 
 def length(letter: str) -> int:
@@ -469,12 +490,12 @@ def _short_enough(ways: Iterable[str]) -> str:
 
 
 def corrected(said: Said, old_lines: list[dict], answered: str, on: str, was_wrong: bool = False, before_the_pages: bool = False, earlier: str = "", part: str = "", figures_stand: bool = False,
-              old: str = "", pages: Pages | None = None, question: str = "", whole: str = "", checked: str = "") -> str:  # fmt: skip
+              old: str = "", pages: Pages | None = None, question: str = "", whole: str = "", checked: str = "", unnamed: str = "") -> str:  # fmt: skip
     """old: what the person last read from us. old_lines: what the page said then, and says no more. Without them nobody says that the page changed.
     before_the_pages: the lines are from a later page than the answer, so we cannot say that it was wrong then.
     earlier: "told" if this person already got a correction of the answer, "quiet" if it was corrected without telling them, "both" if first the one and then the other, TAKEN if the last letter had no better answer, TAKEN_AFTER_ALL if that letter took a correction back.
     part: the passages of a longer answer that this is about, one on each line, and whole: that answer. checked: see _then().
-    figures_stand: the page still says what they were told, so it is not called out of date."""
+    figures_stand: the page still says what they were told, so it is not called out of date. unnamed: see no_longer_named()."""
     answer, note = said.result.answer.strip(), said.result.changed.strip()
     fresh = numbers(DATE.sub(" ", answer)) - numbers(old)  # with a new figure beside it, the old one is out of date
     silent = not fresh and (LEFT_OUT.search(answer) or LEFT_OUT.search(note))
@@ -499,7 +520,8 @@ def corrected(said: Said, old_lines: list[dict], answered: str, on: str, was_wro
     two = _shown(core, said.lines, question, pages)
     two = _one(core, two) if len(two) > 1 else two
     news = _line_with(what_is_new(answer, part or old, pages.names if pages else None), two, said.lines, question, pages)
-    two = _with_the_news(two, news, core)
+    two, gone_by_name = _with_the_news(two, news, core), _that_it_is_gone(part or old, said.lines, pages)
+    and_that = lambda shown: [*shown, *(x for x in gone_by_name if x[0]["text"] not in [line["text"] for line, _ in shown])]  # noqa: E731
     last = news or [two[i] for i in _nearest(core, [line for line, _ in two])[:1]]  # what stays if there is room for one line only
     decides = last[0][0]["text"] if last else ""
     figure = not (part or old) or has_amount(part or old, pages.names if pages else None) or numbers(DATE.sub(" ", part or old))
@@ -509,10 +531,10 @@ def corrected(said: Said, old_lines: list[dict], answered: str, on: str, was_wro
         """bare: without the heading above the line, and with the shorter excuse."""
         shown = [(line | {"under": line["page"]}, text) for line, text in _on_one_page(shown, pages)] if bare else _on_one_page(shown, pages)
         look = _look([line | {"text": text} for line, text in sorted(shown, key=lambda x: x[0]["text"] != decides)], pages)
-        return _signed([begin.replace(", and I am sorry.", ". I am sorry.") if bare else begin, answer, *notes, *_page(shown, on, pages), *still_open(() if part else said.left, pages), *look, SENT + elsewhere, *ask(pages)], pages)
+        return _signed([begin.replace(", and I am sorry.", ". I am sorry.") if bare else begin, f"{answer} {unnamed}" if unnamed else answer, *notes, *_page(shown, on, pages), *still_open(() if part else said.left, pages), *look, SENT + elsewhere, *ask(pages)], pages)
 
     one = _with_the_news(_one(core, two, set() if numbers(DATE.sub(" ", core)) else rates(core)), news, core, 1)  # the line that says "unlimited" need not say that there is no limit per hour either
-    return _short_enough([written(two), written(one), written(last), written(last, bare=True)])
+    return _short_enough([written(and_that(two)), written(and_that(one)), written(last), written(last, bare=True)])
 
 
 def _can_stand_alone(text: str) -> bool:
