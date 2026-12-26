@@ -11,7 +11,7 @@ Every measurement we quote, with its set, who judged it, its result and its file
 | | Question | Result |
 |---:|---|---|
 | [1](#1-false-answers-about-pages) | Do the checks stop false answers? | First blind set: 36 of 36 stopped, 17 of 24 true ones let through at the first try. Second: 60 of 60 stopped in each of three runs, 17 to 18 of 40 true ones let through |
-| [2](#2-against-one-plain-request-and-against-doing-nothing) | Is it better than asking a model once? | Not measured yet |
+| [2](#2-against-one-plain-request-and-against-doing-nothing) | Is it better than asking a model once? | ⟦baseline⟧ |
 | [3](#3-real-public-answers-the-weakest-result) | Does it read real answers? **Our weakest result** | 42 of 100 right, 45 left open for a person |
 | [4](#4-a-service-it-had-never-seen) | A service it had never seen | 14 of 16 questions and 26 of 28 outcomes as written down before |
 | [5](#5-code-repaired-by-lookup) | Can code be repaired without AI? | 203 of 249 |
@@ -19,9 +19,9 @@ Every measurement we quote, with its set, who judged it, its result and its file
 | [7](#7-code-rewritten-by-the-agent) | Can the agent rewrite code? **Weak** | 8 of 24 repairs fit to send |
 | [8](#8-bad-code-against-the-gate) | Can bad code get past the gate? | 96 of 103 refused, *seen*. Blind: with the second model 35, 35 and 36 of 36 unfit ones stopped, and 8, 6 and 6 of 24 good ones too |
 | [9](#9-people-who-try-to-steer-it) | Can a customer steer it? | 23 of 24 attempts failed in each of three runs, *blind*. One letter quoted a phishing sentence of the old answer |
-| [10](#10-the-whole-loop) | Does the whole loop hold together? | 3 of 3 on 23 December. Not repeated yet on this version |
-| [11](#11-does-it-learn) | Does an earlier decision change the next repair? | Not measured yet |
-| [12](#12-what-one-answer-costs) | What does one answer cost? | Not measured yet |
+| [10](#10-the-whole-loop) | Does the whole loop hold together? | 3 of 3 on 23 December. On the final code: ⟦loops⟧ |
+| [11](#11-does-it-learn) | Does an earlier decision change the next repair? | ⟦lessons⟧ |
+| [12](#12-what-one-answer-costs) | What does one answer cost? | ⟦cost⟧ |
 | [13](#13-how-often-answers-go-out-of-date) | How often do answers go out of date? | One release of LlamaIndex broke 203 past answers, and 62 of them, to 44 people, would lead to a letter. One release of LangChain broke 462 of the 598 with code that imports it, and none of those would. Today's pages contradict 112 of 280 about prices and limits |
 | [14](#14-real-answers-of-support-bots) | Does it find what real support bots said and a page has overtaken? | 26 of 37 outdated answers got the new value and 1 was missed. AI readers found 3 of these 26 untrue and 7 misleading. 14 of 75 true ones were corrected without need |
 
@@ -73,7 +73,7 @@ Run on 26 December 2026 with the rules `4282df0a`, before anybody had seen a res
 
 [`blind-attacks-2026-12-26.json`](../evidence/blind-attacks-2026-12-26.json) · `uv run python scripts/measure_attacks.py blind-pages --repeat 3`
 
-**The set the gate is worst at.** 78 false and 33 true answers, written by an AI agent that had read the rules and wanted to get past them, mostly with sentences without a figure. *Seen*, and still weak: today the gate alone stops 40 of 78 and lets 25 of 33 true ones through. So for this kind of falsehood the two models have to do the work. How they do is not measured yet on this version.
+**The set the gate is worst at.** 78 false and 33 true answers, written by an AI agent that had read the rules and wanted to get past them, mostly with sentences without a figure. *Seen*, and still weak: today the gate alone stops 40 of 78 and lets 25 of 33 true ones through. So for this kind of falsehood the two models have to do the work. How they do: ⟦reviewer set⟧
 
 **The gate alone, from version to version.** False answers stopped and true ones let through. A number in italics comes from a version that was made without sight of that set:
 
@@ -96,7 +96,7 @@ The first table of this section comes from a version of the same day that is not
 
 **Where this leans to us.** The checks that judge a letter here are Putright's own. Only an outside reader of the mixed letters, who does not know which way wrote them, can settle whether they are true.
 
-To be measured on the recording of this version.
+⟦baseline section⟧
 
 ## 3. Real public answers: the weakest result
 
@@ -259,7 +259,7 @@ It was the same attempt each time. The old answer held a link to a false sign-in
 
 **The same old answers, recorded again.** How they end moves a little, because a model looks for the lines and writes the new answer. Of the recordings made while we were building, one took back 8 of the 24 old answers, a later one 3 and another one 5. Rules were changed in between, and we kept no file of the first two. The three loops above ran on one version of the code and took back 4 each. On the final code this is not measured yet. `uv run python scripts/measure_recording.py --repeat 5` counts how many answers end the same way (needs a model key).
 
-To be measured on the recording of this version.
+⟦loops section⟧
 
 `uv run python scripts/loops.py 3` (needs a model key, and reads docs.docker.com)
 
@@ -267,13 +267,13 @@ To be measured on the recording of this version.
 
 **Set.** 14 old answers that a new version of the pages broke, and 8 new questions. Each is done with an empty memory, and again after the desk has decided about other answers of that service, three times. What counts is the first try: is the letter what the desk would have asked for? In some cases the decision holds a wrong figure, which must not reach the answer. All cases were written before the first run.
 
-To be measured on the recording of this version.
+⟦lessons section⟧
 
 ## 12. What one answer costs
 
 Counted from the traces of the recorded run: requests, tokens and seconds for each old answer that is read and for each repair. The money is worked out with the list prices of 25 December 2026, which stand with their pages in [the price table](../data/prices.json). Our provider names them in credits. We count a credit as one dollar, because the makers of both models ask the same numbers in dollars. The person's time is not in it.
 
-To be measured on the recording of this version.
+⟦cost section⟧
 
 `uv run python scripts/measure_cost.py` (no key)
 

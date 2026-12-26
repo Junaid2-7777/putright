@@ -174,6 +174,8 @@ They say how to answer. They are no source for a fact: the gate checks the next 
 
 **New questions start from old answers.** For a question about code, the agent gets the code of up to two stored answers to similar questions that still work on this release, with the note whether it ran or only its imports were checked. For a question about a page, it is told on which lines up to two corrected answers to similar questions stand, if a person had approved them. In both cases it does not see what the other person had asked.
 
+⟦lessons result⟧
+
 ## Future AGI
 
 With both keys set, every run goes to the project `putright` in the dashboard. Without them the same spans stand in a file on your computer.
