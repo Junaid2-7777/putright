@@ -25,6 +25,7 @@ TABLES = {  # what the tables of a ledger hold: one of it, and more
     "events": ("line of the log", "lines of the log"), "deliveries": ("letter", "letters"), "before_approval": ("earlier text", "earlier texts"), "lessons": ("lesson", "lessons"),
     "files": ("line about a downloaded file", "lines about downloaded files"),
 }  # fmt: skip
+PATIENCE = 30  # seconds that the start waits for the two models
 SHORT_LEDGERS = ROOT / ".cache" / "short"
 IMPORT_ROOTS = {"llama-index": "llama_index", "llama-index-core": "llama_index.core"}
 
@@ -89,12 +90,66 @@ What to do:
 5. Open the letter from the card, and read what the customer reads."""
 
 
+async def ask_once(name: str, how: dict, setting: str) -> str:
+    """One tiny request, in the shape and with the settings of the real ones. "" if the model answers, else what is wrong and where to look."""
+    from pydantic_ai import Agent, ToolOutput
+    from pydantic_ai.exceptions import UnexpectedModelBehavior
+
+    from .settings import failure, model
+
+    try:
+        asked = model(name)
+        async with asyncio.timeout(PATIENCE), asked.client:
+            await Agent(asked, output_type=ToolOutput(bool, name="result"), retries=2, model_settings=how | {"max_tokens": 3500}).run("This only tests the connection. Reply with true.")
+        return ""
+    except TimeoutError:
+        return f"there was no reply within {PATIENCE} seconds. The provider may be slow today, or its limit is used up for now."
+    except UnexpectedModelBehavior:
+        return f"its reply does not have the form that Putright asks for. Choose a model that can call tools: {setting} in .env."
+    except Exception as error:  # whatever it is, the server starts: the desk works without a model
+        return f"{failure(error, 'the provider')}. {where_to_look(error, name, setting)}"
+
+
+def where_to_look(problem: Exception, name: str, setting: str) -> str:
+    from .settings import fault
+
+    code = getattr(problem, "status_code", None)
+    if code in (401, 403):
+        return "Look at ADAPTION_API_KEY in .env."
+    if "credit" in fault(problem):
+        return "Look at the account that the key belongs to."
+    if code in (408, 429) or code and code >= 500:
+        return "This may be over in a few minutes."
+    if code:
+        return f"Look at {setting} in .env, which is {name} now{', and at PUTRIGHT_BASE_URL if that is right' if code == 404 else ''}."
+    return "Look at PUTRIGHT_BASE_URL in .env, and at the network of this computer."
+
+
+def do_both_answer() -> str:
+    """Asked at the start. A key that the provider does not take would otherwise show only as past answers that nobody could read."""
+    from .facts import _agent
+    from .pace import URGENT
+    from .review import how_it_is_asked
+    from .settings import MODEL, REVIEWER
+
+    async def both() -> list[str]:
+        URGENT.set(True)  # somebody sits there and waits for the addresses
+        return await asyncio.gather(ask_once(MODEL, _agent().model_settings, "PUTRIGHT_MODEL"), ask_once(REVIEWER, how_it_is_asked(REVIEWER), "PUTRIGHT_REVIEWER"))
+
+    first, second = asyncio.run(both())
+    if first == second:
+        return f"Neither model answers: {first}" if first else "Both models answer."
+    return "\n".join(f"The {which} model does not answer: {why}" for which, why in (("first", first), ("second", second)) if why)
+
+
 def serve(args: argparse.Namespace, create) -> None:
     app = create(args.db, history=not args.no_history, library=args.library, answers=args.answers, dates=args.dates, look_every=args.look_every, open_desk=args.open_desk, begin=args.begin)
     if args.begin and (stands := app.state.store.get("release")) != args.begin and LIBRARIES[args.library].releases.get(stands) != args.begin:
         print(f"This ledger stands on {stands} already, so --from {args.begin} changes nothing. A new one begins there: use another file with --db.")
     if why := app.state.why_empty:
         print(why)
+    if os.getenv("ADAPTION_API_KEY"):  # else main() has said that there is none
+        print(do_both_answer(), flush=True)
     run(app, args.host, args.port, f"Questions  http://{args.host}:{args.port}/\nDesk       http://{args.host}:{args.port}/desk?key={quote(app.state.desk_key, safe='')}\nThe desk link is for the operator only.\nYour bot   POST http://{args.host}:{args.port}/api/answers with the header x-bot-key: {app.state.bot_key}" + (SHORT if args.short else ""))
 
 

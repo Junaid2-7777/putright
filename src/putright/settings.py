@@ -33,6 +33,32 @@ class NoKey(RuntimeError):
     pass
 
 
+def fault(problem: BaseException, who: str = "it") -> str:
+    """What the provider did, in plain words for the operator, or "" if this is no fault of a provider. Its own text is left out: it may repeat a part of the key."""
+    import httpx
+    from pydantic_ai import exceptions
+
+    code, its = getattr(problem, "status_code", None), "its" if who == "it" else f"{who}'s"
+    known = {401: f"{who} does not accept the key", 402: "the account has no credit left", 403: f"{who} does not allow this", 404: f"{who} does not know this model", 408: f"{who} took too long", 429: f"{its} limit is used up"}
+    if isinstance(problem, NoKey):
+        return "no key is set"
+    if isinstance(problem, exceptions.ModelQuotaExceededError):  # OpenAI says it with the status of a limit
+        return known[402]
+    if code:
+        return known.get(code) or (f"{its} server failed" if code >= 500 else f"{who} refused the request")
+    if isinstance(problem, exceptions.ModelRequestRejectedError):
+        return f"{who} refused the request"
+    if isinstance(problem, (exceptions.ModelTimeoutError, httpx.TimeoutException, TimeoutError)):
+        return known[408]
+    return f"there is no connection to {who}" if isinstance(problem, (exceptions.ModelAPIError, httpx.HTTPError, OSError)) else ""
+
+
+def failure(problem: BaseException, who: str = "it") -> str:
+    """The same with the status, or the name of the error, to look it up."""
+    code = getattr(problem, "status_code", None)
+    return f"{fault(problem, who) or 'something went wrong'} ({f'status {code}' if code else type(problem).__name__})"
+
+
 def at_openai() -> bool:
     """Is it OpenAI itself, or one of its regions such as eu.api.openai.com? Other providers copy its older form of request, the chat completions, and OpenAI's own newer models take no tools there while they think."""
     return f".{urlsplit(BASE_URL).hostname}".endswith(".api.openai.com")

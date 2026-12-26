@@ -73,7 +73,7 @@ from .outbox import clean
 from .pages import Pages, Statement, carried, folder_of
 from .plan import MOST, SHAPE, Accounts, Anything, Plan, sent, shares
 from .review import Reply, _ask
-from .settings import NoKey, model
+from .settings import NoKey, failure, model
 from .steered import steered
 from .tracing import span
 
@@ -460,14 +460,6 @@ LEFT = "\n(Below the answer this program itself says that it found no answer on 
 
 
 DOWN = (ModelAPIError, NoKey, OSError, httpx.HTTPError)  # the provider failed, which says nothing about the pages
-
-
-def failure(problem: BaseException) -> str:
-    """What the provider did, in plain words for the operator. Its own text is left out: it may repeat a part of the key."""
-    code = getattr(problem, "status_code", None)
-    known = {401: "it does not accept the key", 402: "the account has no credit left", 403: "it does not allow this", 404: "it does not know this model", 408: "it took too long", 429: "its limit is used up"}
-    said = "no key is set" if isinstance(problem, NoKey) else known.get(code) or ("its server failed" if code and code >= 500 else "it refused the request" if code else "there is no connection to it")
-    return f"{said} ({f'status {code}' if code else type(problem).__name__})"
 
 
 PAUSE = 2.0  # seconds before a second model that said nothing is asked once more
