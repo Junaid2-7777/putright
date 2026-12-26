@@ -822,15 +822,27 @@ ACCOUNT = r"(?:plan|subscription|account|tier|user|member|customer)s?\b"
 _ITS_OWN_PRICE = PRICE_TALK | WHOSE | {"money"}
 
 
+_PEOPLE = stems("user member customer")
+_NEXT_THOUGHT = r",? (?:but|while|whereas) |, and |; "
+
+
 def _called_free(cell: Cell, about: set[str], kinds: frozenset[str]) -> bool:
     """Does the cell call this free for these people? "Users with a free Personal account" have an account that costs nothing. That bears out nothing on what Pro pays, and nothing on
-    what they pay for extra pulls themselves. The name of a plan called Free is no more than that either."""
+    what they pay for extra pulls themselves. The name of a plan called Free is no more than that either, but in "Egress. Free: Free. Pro: Free." the second "Free" is a price."""
     for m in re.finditer(r"\bfree\b", cell.text, re.I):
-        behind = cell.text[m.end() :]
-        plan = next((x for start, end, x in who(cell.text) if start <= m.start() < end or start > m.end() and re.fullmatch(f" {NAMES.get().branded}", behind[: start - m.end()], re.I)), None)
-        if plan is None and re.match(f" {ACCOUNT}", behind, re.I):
-            plan = frozenset()
-        if _same_people(cell.about if plan is None else plan, kinds) and (plan is None or about <= _ITS_OWN_PRICE):
+        behind, whose, own = cell.text[m.end() :], cell.about, False
+        if cell.text[: m.start()].endswith(": ") and re.fullmatch(r"\W*", behind) and stems(cell.column) - WHOSE:
+            whose = frozenset().union(*(kinds for *_, kinds in who(cell.column)))
+        else:
+            plan = next((x for start, end, x in who(cell.text) if start <= m.start() < end or start > m.end() and re.fullmatch(f" {NAMES.get().branded}", behind[: start - m.end()], re.I)), None)
+            own = plan is not None or bool(re.match(f" {ACCOUNT}", behind, re.I))
+            whose = (plan or frozenset()) if own else whose
+        thought = f"{re.split(_NEXT_THOUGHT, cell.text[: m.start()])[-1]} {re.split(_NEXT_THOUGHT, behind)[0]}"
+        its = _denied(cell.label) - {"money"} or _denied(thought) - {"money"}  # a row is about its first cell: "Egress. Standard storage: Free." says nothing of storage
+        if not its or re.match(r"\W*(?:they|it|this|these|those|both|all)\b", thought, re.I):
+            its = _denied(cell.whole)  # "Guests can look at a board. They are free."
+        its_price = about <= _ITS_OWN_PRICE and (own or whose & kinds or not kinds and not about & _PEOPLE)  # "members pay nothing" does not follow from "guests are free", nor "Pro costs nothing" from "start for free"
+        if _same_people(whose, kinds) and (its_price or not own and about & its):
             return True
     return False
 

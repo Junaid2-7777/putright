@@ -6,7 +6,7 @@ from test_facts import pages, script, words_of_the_model  # noqa: F401  (the pag
 
 from putright.fact_gate import Names, against, bears, endless_rate, loose
 from putright.facts import CannotSay, state
-from putright.libraries import LIBRARIES
+from putright.libraries import LIBRARIES, ROOT, from_pages
 from putright.pages import Pages
 
 N = Names(brand=("Svc",), plans=("Free", "Pro"), paid=("Pro",), free="Free", counted=(("pull", "pulls?"), ("project", "projects?")))
@@ -51,10 +51,23 @@ def test_an_account_that_is_free_says_nothing_of_what_others_pay(answer):
     ("There is no charge for extra pulls on Free.", "The Free plan includes 40 pulls per hour. Charges: see the price page.", False), ("There is no charge for extra pulls.", "Users with a free account get 40 pulls. Charges: see the price page.", False),
     ("There is no charge for extra pulls on Pro.", "Free: extra pulls are free of charge. Pro: 90 pulls per hour.", False), ("There is no charge for extra pulls on Pro.", "Free: 40 pulls per hour. Pro: extra pulls are free of charge.", True),
     ("The Free plan has no monthly charge.", "Users of the Free plan get 40 pulls. Charges: see the price page.", True), ("There is no charge for extra pulls.", "Extra pulls are free of charge.", True),
+    # what the line calls free has to be the thing itself, and not another one in the same line
+    ("There is no charge for storage.", "Guests are free. Storage is billed per GB.", False), ("Storage is not charged.", "Storage is billed per GB, but uploads are free.", False), ("Members are not charged.", "Guests are free of charge.", False), ("Pro is not charged.", "Start for free. Pro: $9 per month.", False),
+    ("You do not pay for guests.", "Guests can look at a board. They are free.", True), ("Uploads are not charged.", "Uploads count towards your storage, but are free.", True),
+    # in a row "Free" can be a price as well as the name of a plan
+    ("You do not pay for egress on Pro.", "Egress. Free: Free. Pro: Free.", True), ("You do not pay for egress.", "Egress (data transfer). Free: Free. Hot storage: Free.", True), ("You do not pay for egress on Pro.", "Egress. Free: Free. Pro: $1 per GB.", False),
+    ("You do not pay for storage.", "Egress. Free: Free. Hot storage: Free.", False), ("You do not pay for guests on Pro.", "Plan: Free. Price: $0. Guests: 5.", False),
     ("Extra pulls are not charged.", "Extra pulls are charged. To avoid charges, upgrade to Pro.", False), ("With Pro you avoid charges for extra pulls.", "Extra pulls are charged. To avoid charges, upgrade to Pro.", True),
 ])  # fmt: skip
 def test_what_is_free_has_to_be_the_thing_and_the_plan_of_the_answer(answer, line, fine):
     assert any("no statement denies" in why for why in refused(answer, line)) is not fine
+
+
+def test_what_a_real_table_calls_free_for_everybody_costs_nothing():
+    """The first "Free" of "Free: Free." is a plan, and the second one is a price. Read as two names of a plan, a true sentence about R2 was refused."""
+    page = from_pages(ROOT / "data" / "pages" / "cloudflare-workers").lab("2026.11.18")
+    line = next(str(s) for s in page.statements() if str(s).startswith("R2: Egress"))
+    assert not loose("Egress from R2 is free, so you do not pay for data transfer to the Internet.", [line], "What does R2 egress cost?", page.names)
 
 
 @pytest.mark.parametrize("answer", ["You won't see an error.", "Yes, you won't see an error."])
