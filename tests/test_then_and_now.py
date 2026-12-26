@@ -1,5 +1,6 @@
 """What a letter says about a change is held against the stored pages of both days. The service here is made up, and so is every sentence of its pages."""
 import asyncio
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -297,3 +298,17 @@ def test_a_cut_keeps_the_next_step():
     then = "and then restart each of the jobs that you want to run there."
     line = {"page": "", "under": "", "text": f"{first}, {then}"}
     assert letters._tighter(line, "Switch to the Free plan on the billing page.")["text"].endswith(then)
+
+
+def test_the_letter_ends_in_one_short_sentence_about_who_read_it(monkeypatch, kiln):
+    """A customer needs to know that a person stands behind it. What else was checked is for the desk."""
+    text = correct(monkeypatch, [kiln[0], replace(kiln[1], contact="Ask us.")], OLD, answer=NEW)["message"]
+    assert letters.SENT in text and "AI model" not in text and "A program" not in text
+
+
+def test_no_figure_is_promised_where_there_was_none(monkeypatch, kiln):
+    stated = facts.Stated(answer="The page no longer says whom Hobby is for.", because=[5], changed="")
+    said = facts.Said(stated, lines(kiln[1], "Hobby is made"), None, [], 1, 1)
+    say = lambda old: letters.corrected(said, lines(kiln[0], "Hobby is made"), "5 March 2026", "1 December 2026", old=old, pages=kiln[1])  # noqa: E731
+    offer = "Another page may still give the figure."
+    assert offer not in say("Hobby is for evening classes.") and offer in say("Hobby is for 30 guests per month.")

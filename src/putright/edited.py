@@ -31,7 +31,7 @@ SIDES = {
     "more than": rf"\b(?:more than|over|above|beyond){FIGURE}", "fewer than": rf"\b(?:fewer than|less than|under|below){FIGURE}",
 }  # fmt: skip
 TENSES = {"now": r"\b(?:is|are|has|have)\b", "then": r"\b(?:was|were|had|used to)\b", "later": r"\b(?:will|shall|going to)\b"}
-ALL_THREE = re.compile(r", a second AI model read it( for missing conditions)?, and a person approved this message\.")  # how a correction ends, today and in older letters
+ALL_THREE = re.compile(r", a second AI model read it( for missing conditions)?, and a person approved this message\.")  # how a correction ended in older letters
 BY_HAND = "A person changed the wording of this message."
 
 

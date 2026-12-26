@@ -26,7 +26,7 @@ def test_a_letter_claims_no_reader_who_was_not_there(monkeypatch, pages):  # noq
     line = [{"page": "Limits", "under": "", "text": "Ten."}]
     first, corrected = letters.told("Ten.", line, "1 May 2025"), mend(monkeypatch, pages[1])["message"]
     assert "a second AI model read it" in first and first.endswith("No person has read it.") and "approved" not in first
-    assert "a second AI model read it" in corrected and "and a person approved this message." in corrected and "No person" not in corrected
+    assert "A person approved this message." in corrected and "AI model" not in corrected and "No person" not in corrected
     amounts = letters.told("Ten.", line, "1 May 2025", checked=letters.AMOUNTS)
     assert "model" not in amounts and "person" not in amounts and "every amount" in amounts, "only the amounts were compared"
     assert "every number" not in letters.told("Ten. And advice.", line, "1 May 2025", "Ten")
@@ -158,7 +158,7 @@ def test_every_letter_says_how_to_reach_a_person_if_there_is_one(monkeypatch, sh
 
 def test_the_contact_of_the_service_reaches_the_letters_of_the_agent(monkeypatch, pages):  # noqa: F811
     whole = replace(pages[1], contact="A person can help at https://service.example/support")
-    assert mend(monkeypatch, whole)["message"].endswith(f"{letters.APPROVED}\n\nA person can help at https://service.example/support"), "a sentence needs no words of ours before it"
+    assert mend(monkeypatch, whole)["message"].endswith(f"{letters.SENT}\n\nA person can help at https://service.example/support"), "a sentence needs no words of ours before it"
     here = replace(pages[1], contact="write to help@service.example")
     assert mend(monkeypatch, here)["message"].endswith("\n\nAsk a person: write to help@service.example")
     script(monkeypatch, ("search", {"words": "free pulls"}), ("cannot_say", {"off_topic": False, "reason": "Gone."}))
@@ -297,10 +297,10 @@ def test_a_letter_that_would_be_too_long_says_less_around_the_answer():
     for more in range(60):
         answer = f"{NEWS} It counts only if you are signed in{' and well' * (more // 2)}{' too' * (more % 2)}."
         text = letters.corrected(written(answer), WAS, *DAYS, old=OLD, pages=HERE)
-        ends.append("whole" if letters.APPROVED in text else "short" if ", and I am sorry." in text else "bare")
-        assert answer in text and "Pull rate limit per 6 hours: 200." in text and (letters.SENT in text) is (ends[-1] != "whole") and ("> Limits: " in text) is (ends[-1] != "bare")
+        ends.append("whole" if ", and I am sorry." in text else "bare")
+        assert answer in text and "Pull rate limit per 6 hours: 200." in text and letters.SENT in text and ("> Limits: " in text) is (ends[-1] == "whole")
         assert letters.length(text) <= 120 or ends[-1] == "bare", "the answer itself is never cut"
-    assert list(dict.fromkeys(ends)) == ["whole", "short", "bare"] and ends == sorted(ends, key=["whole", "short", "bare"].index)
+    assert set(ends) == {"whole", "bare"} and ends == sorted(ends, reverse=True)
 
 
 @pytest.mark.parametrize("closing", [letters.CHECKED, letters.CONFIRMED, letters.APPROVED, letters.AMOUNTS, letters.SENT, letters.by_script(letters.APPROVED), letters.by_script(letters.SENT)])

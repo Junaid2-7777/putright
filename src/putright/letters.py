@@ -502,16 +502,17 @@ def corrected(said: Said, old_lines: list[dict], answered: str, on: str, was_wro
     two = _with_the_news(two, news, core)
     last = news or [two[i] for i in _nearest(core, [line for line, _ in two])[:1]]  # what stays if there is room for one line only
     decides = last[0][0]["text"] if last else ""
-    elsewhere = " Another page may still give the figure." if silent and old_lines and not was_wrong else ""
+    figure = not (part or old) or has_amount(part or old, pages.names if pages else None) or numbers(DATE.sub(" ", part or old))
+    elsewhere = " Another page may still give the figure." if silent and figure and old_lines and not was_wrong else ""
 
-    def written(shown: list[tuple[dict, str]], checked: str, bare: bool = False) -> str:
+    def written(shown: list[tuple[dict, str]], bare: bool = False) -> str:
         """bare: without the heading above the line, and with the shorter excuse."""
         shown = [(line | {"under": line["page"]}, text) for line, text in _on_one_page(shown, pages)] if bare else _on_one_page(shown, pages)
         look = _look([line | {"text": text} for line, text in sorted(shown, key=lambda x: x[0]["text"] != decides)], pages)
-        return _signed([begin.replace(", and I am sorry.", ". I am sorry.") if bare else begin, answer, *notes, *_page(shown, on, pages), *still_open(() if part else said.left, pages), *look, checked + elsewhere, *ask(pages)], pages)
+        return _signed([begin.replace(", and I am sorry.", ". I am sorry.") if bare else begin, answer, *notes, *_page(shown, on, pages), *still_open(() if part else said.left, pages), *look, SENT + elsewhere, *ask(pages)], pages)
 
     one = _with_the_news(_one(core, two, set() if numbers(DATE.sub(" ", core)) else rates(core)), news, core, 1)  # the line that says "unlimited" need not say that there is no limit per hour either
-    return _short_enough([written(two, APPROVED), written(one, APPROVED), written(two, SENT), written(last, SENT), written(last, SENT, bare=True)])
+    return _short_enough([written(two), written(one), written(last), written(last, bare=True)])
 
 
 def _can_stand_alone(text: str) -> bool:
