@@ -542,7 +542,8 @@ def _last_told(store: Store, answer: dict, release: Release) -> str:
 
 
 async def _mend_code(store: Store, answer: dict, detail: dict, release: Release, known: dict | None, watch, use_agent: bool, note: str) -> dict:
-    """Try the lookup first. Call the agent only if a name has no certain new home, if moving it is not enough, or if a person sent the last repair back."""
+    """Try the lookup first. Call the agent only if a name has no certain new home, if moving it is not enough, or if a person sent the last repair back.
+    If no name is gone and the release only refuses a call, there is nothing to look up, and the agent is called at once."""
     gone = [tuple(p) for p in detail["gone"]]
     check = json.loads(answer["check_data"])
     package, version = release.after.package, release.after.version
