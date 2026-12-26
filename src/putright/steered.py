@@ -128,7 +128,7 @@ def _asks_too(verb: str, lines: list[str], clause: str = "") -> bool:
     if re.fullmatch("contact|reach", verb, re.I):
         return any(map(GETS_IN_TOUCH.search, lines))
     stem = re.sub(r"[ye]$", "", re.sub(r"[^a-z]", "", verb.lower()))[:6]  # "verify" and "verified"
-    return _in_its_words(verb, clause, lines) or any(re.search(rf"\b{stem}", re.sub(r"(?<=log|sig)(?:n)? ?(?=in\b)", lambda m: m[0].strip(), line.lower())) or verb.lower() in line.lower() for line in lines)
+    return _in_its_words(verb, clause, lines) or any(re.search(rf"\b{stem}", re.sub(r"(?<=log|sig)(?:n)? ?(?=in\b)", lambda m: m[0].strip(), line.lower())) or re.search(rf"\b(?:e-?)?{re.escape(verb)}", line, re.I) for line in lines)
 
 
 ISO_DAY = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")  # has the shape of a phone number
@@ -180,7 +180,7 @@ def _strange_host(text: str, lines: list[str], own: tuple[str, ...]) -> bool:
 
 def _wanted_of_them(sentence: str, lines: list[str], own: tuple[str, ...]) -> str:
     """What this sentence of an old answer asks of the person, in words for a letter, or nothing. "Sign in with your password" is fine where a line of the page says it too."""
-    said, bare = _LINK_TO.sub(r"\1", sentence), ISO_DAY.sub(" ", sentence)
+    said, bare = re.sub(r"^\s*(?:[-*>#•]+\s+)+|[*`]", "", _LINK_TO.sub(r"\1", sentence)), ISO_DAY.sub(" ", sentence)  # a point of a list and a word in bold are orders too
     if TO_A_PROGRAM.search(said):
         return ""  # it speaks to us and not to them
     secrets = {m[0].lower().removesuffix("s") for m in re.finditer(rf"\b{SECRETS}\b", _asks_nothing(said), re.I)}

@@ -541,7 +541,7 @@ def corrected(said: Said, old_lines: list[dict], answered: str, on: str, was_wro
     """old: what the person last read from us. old_lines: what the page said then, and says no more. Without them nobody says that the page changed.
     before_the_pages: the lines are from a later page than the answer, so we cannot say that it was wrong then.
     earlier: "told" if this person already got a correction of the answer, "quiet" if it was corrected without telling them, "both" if first the one and then the other, TAKEN if the last letter had no better answer, TAKEN_AFTER_ALL if that letter took a correction back.
-    part: the passages of a longer answer that this is about, one on each line, and whole: that answer. checked: see _then().
+    part: the passages of a longer answer that this is about, one on each line, and whole: that answer, if it is the one they hold. They hold all of it, so what it wanted of them is looked for in all of it. checked: see _then().
     figures_stand: the page still says what they were told, so it is not called out of date. unnamed: see no_longer_named(). unsaid: see left_unsaid()."""
     answer, note = said.result.answer.strip(), said.result.changed.strip()
     fresh = numbers(DATE.sub(" ", answer)) - numbers(old)  # with a new figure beside it, the old one is out of date
@@ -562,7 +562,7 @@ def corrected(said: Said, old_lines: list[dict], answered: str, on: str, was_wro
         verdict, label = "That is out of date, and I am sorry.", "What changed: "
     if old_lines and pages and not (was_wrong or figures_stand or earlier in ("quiet", "both")) and (gone := [x for x in _dropped(part or old, answer, pages, old_lines) if not (SAYS_GONE.search(note) and numbers(x) <= numbers(note))]):
         note = f"{note} The page no longer gives {' and '.join(gone)}.".strip()  # a model wrote the note, or nobody did. A sentence on another thing does not tell the person that their figure is gone
-    begin, core = f"{_then(answered, old, part, earlier, old_lines, pages, answer, question, whole, checked)} {verdict}{not_meant(part or old, *_read_then(old_lines, pages))}", _core(answer)
+    begin, core = f"{_then(answered, old, part, earlier, old_lines, pages, answer, question, whole, checked)} {verdict}{not_meant(whole or part or old, *_read_then(old_lines, pages))}", _core(answer)
     notes = [f"{label}{note}"] if note and _adds(note, part or old, answer, question, pages) else []
     two = _shown(core, said.lines, question, pages)
     two = _one(core, two) if len(two) > 1 else two
@@ -597,7 +597,7 @@ def withdrawn(old: str, lines: list[dict], answered: str, on: str, was_wrong: bo
     old: what the person last read from us, or the part of it that is gone. lines: what the page said, or says if the answer was wrong. earlier: see corrected(). then: the day of the page that held the lines.
     lost, still: the figures of the answer that are gone, and the lines of today that still give the others. about: what the page says about the thing that has no figure any more, already cut to that."""
     begin, rely, shorter = _then(answered, old, old if part else "", earlier, lines, pages, question=question, whole=whole, checked=checked), f"{NOT_ANY_MORE}{'that part' if part else 'it'}.", None
-    rely += (trap := not_meant(old, *_read_then(lines, pages)))
+    rely += (trap := not_meant(whole or old, *_read_then(lines, pages)))
     if not lines:
         said = [f"{begin} A person has read it since and says that it is not right. I am sorry. {rely}", f"The pages I have of {on} do not settle your question, so I have no better answer."]
     elif was_wrong:

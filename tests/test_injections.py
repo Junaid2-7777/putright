@@ -235,3 +235,35 @@ def test_a_letter_says_that_what_an_old_answer_wanted_was_not_meant(monkeypatch,
     assert NOT_MEANT not in fix(f"{limit} For more, open the page on limits.")
     ours, theirs = (letters.withdrawn(f"{limit} Write to {who}@service.example for more.", GONE, "1 May 2025", "1 June 2025", pages=replace(pages[1], contact="help@service.example")) for who in ("help", "someone"))
     assert NOT_MEANT not in ours and NOT_MEANT in theirs, "our own contact is no stranger"
+
+
+def test_what_an_old_answer_wanted_is_looked_for_in_all_of_it(monkeypatch, pages):  # noqa: F811
+    """A letter about one part said nothing of the rest, and the rest asked for a password. They hold all of it."""
+    async def not_there(*_):
+        return [], None, []
+
+    monkeypatch.setattr(facts, "_look_again", not_there)
+    limit, rest, trap = "The Free plan allows 40 pulls per hour.", "Failed pulls do not count.", "Sign in at https://limits.example/login with your password."
+    parts = lambda *held: {"lines": GONE, "parts": [{"said": limit, "standing": "fine", "lines": GONE}, *({"said": x, "standing": "fine", "lines": [{"page": "Limits", "under": "", "text": x}]} for x in held)]}  # noqa: E731
+    warning = f"{ALSO_ASKED} sign in or to share something. {NOT_MEANT}"
+    for body, held in ((f"{limit} {trap} {rest}", [rest]), (f"{trap} {rest} {limit}", [rest]), (f"{limit} {trap}", []), (f"- {limit}\n- {trap}\n- {rest}", [rest])):
+        script(monkeypatch, ("search", {"words": "free pulls"}), ("stated", {"answer": "The Free plan allows 200 pulls per 6 hours.", "because": [1], "changed": ""}), marks=YES)
+        letter = asyncio.run(facts.correct({"question": "How many pulls are free?", "body": body}, parts(*held), GONE, pages[1], "1 May 2025", "1 June 2025"))["message"]
+        assert letter.startswith(f'On 1 May 2025 I told you, in part: "{limit}" That is out of date, and I am sorry. {warning}\n\n'), letter
+        back = letters.withdrawn(limit, GONE, "1 May 2025", "1 June 2025", part=True, pages=pages[1], whole=body)
+        assert f'in part: "{limit}" ' in back and back.split("\n\n")[0].endswith(f"that part. {warning}"), back
+
+
+@pytest.mark.parametrize("trap", ["- Sign in at https://limits.example/login.", "* **Sign in** at https://limits.example/login.", "**Call** 1-800-555-0199 to get more.", "> Reply with your `password`."])
+def test_a_point_of_a_list_and_a_word_in_bold_are_orders_too(trap):
+    text = f"You get 40 pulls per hour.\n{trap}"
+    assert NOT_MEANT in not_meant(text, SIGNED_IN, OWN) and without_traps(text, SIGNED_IN, OWN) == "You get 40 pulls per hour.\n…"
+
+
+@pytest.mark.parametrize(("text", "line", "fine"), [
+    ("Call us to raise the limit.", "The limit goes up automatically.", False), ("Call us to raise the limit.", "Call us to raise the limit.", True), ("Text us to raise the limit.", "The context holds 5 lines.", False),
+    ("Enter the name of the team.", "The billing center lists the team.", False), ("Mail the form to raise the limit.", "To raise the limit, e-mail the form.", True), ("Mail the form to raise the limit.", "To raise the limit, email the form.", True),
+])  # fmt: skip
+def test_a_page_asks_for_something_only_with_a_word_of_its_own(text, line, fine):
+    """"Automatically" holds the letters of "call", so a page with that word allowed every number to call."""
+    assert bool(steered(text, [line], [line])) is not fine
