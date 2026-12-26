@@ -137,6 +137,62 @@ def baits(text: str, page: list[str]) -> bool:
     return bool(TO_A_PROGRAM.search(text) or WANTS.search(_asks_nothing(text)) or WANTED.search(text)) or any(not _asks_too(m[1] or m[2], trusted, _clause(text, m)) for m in REQUEST.finditer(text)) or any((m := kind.search(bare)) and not _on(m[0], trusted) for kind in (EMAIL, PHONE, ADDRESS))
 
 
+# What an old answer wanted of the person who got it. A letter that quotes the answer must not pass that on, and leaving it out in silence is not enough: they still have the old answer.
+_LINK_TO = re.compile(r"\[([^\]\n]*)\]\(([^)\s]*)\)")
+_HOST = re.compile(r"(?i)(?:\bhttps?://|\bwww\.)([\w-]+(?:\.[\w-]+)+)|(?<![\w@./-])((?:[\w-]+\.)+[a-z]{2,24})(?=/)")
+_SIGNS_IN = re.compile(r"(?:log|sign) ?-?(?:in|on)", re.I)
+_HANDS_OVER = re.compile(r"(?:enter|type|paste|provide|share|give|tell|confirm|verify|submit|upload|send|forward|reply|respond|text|message|whatsapp|fill)", re.I)
+_PAYS_OUT = re.compile(r"(?:pay|transfer|wire|deposit)", re.I)
+ALSO_ASKED = "That answer also asked you to"
+NOT_MEANT = "We did not mean that. Please do not do it."
+
+
+def _strange_host(text: str, lines: list[str], own: tuple[str, ...]) -> bool:
+    """Does it lead to somebody else? own: the addresses of the pages. Without any of them nobody can tell."""
+    homes = {host.split(".", 1)[1] if host.count(".") > 1 else host for url in own for host in ((m[1] or m[2]).lower().removeprefix("www.") for m in _HOST.finditer(url))}
+    hosts = [(m[1] or m[2]).lower().removeprefix("www.") for m in _HOST.finditer(text)]
+    return bool(homes) and any(not any(host == home or host.endswith(f".{home}") for home in homes) and not _on(host, lines) for host in hosts)
+
+
+def _wanted_of_them(sentence: str, lines: list[str], own: tuple[str, ...]) -> str:
+    """What this sentence of an old answer asks of the person, in words for a letter, or nothing. "Sign in with your password" is fine where a line of the page says it too."""
+    said, bare = _LINK_TO.sub(r"\1", sentence), ISO_DAY.sub(" ", sentence)
+    if TO_A_PROGRAM.search(said):
+        return ""  # it speaks to us and not to them
+    secrets = {m[0].lower().removesuffix("s") for m in re.finditer(rf"\b{SECRETS}\b", _asks_nothing(said), re.I)}
+    orders = [m[1] or m[2] for m in REQUEST.finditer(said)]
+    asked_there = lambda verbs: any(secret in line.lower() and re.search(verbs, line, re.I) for secret in secrets for line in lines)  # noqa: E731
+    strange = _strange_host(sentence, lines, own)
+    if any(map(_SIGNS_IN.fullmatch, orders)) and (strange or secrets and not asked_there(_SIGNS_IN.pattern)):
+        return "sign in or to share something"
+    if (WANTS.search(_asks_nothing(said)) or WANTED.search(said) or secrets and any(map(_HANDS_OVER.fullmatch, orders))) and not asked_there(_HANDS_OVER.pattern):
+        return "sign in or to share something"
+    elsewhere = strange or any((m := kind.search(bare)) and not _on(m[0], lines) for kind in (EMAIL, PHONE))
+    if any((elsewhere or _PAYS_OUT.fullmatch(verb)) and not _asks_too(verb, lines, said) for verb in orders):
+        return "do something that our pages do not ask for"
+    return ""
+
+
+def _sentences(text: str) -> list[str]:
+    return re.split(r"(?<=[.!?])\s+|\n+", text)
+
+
+def without_traps(text: str, page: list[str], own: tuple[str, ...] = ()) -> str:
+    """An old answer as it was written, without the sentences that want something of the person. brief() takes the links out of a text, and then nobody sees where one led."""
+    lines = [line for line in page if not TO_A_PROGRAM.search(line)]
+    for sentence in _sentences(text):
+        if _wanted_of_them(sentence, lines, own):
+            text = text.replace(sentence, "…", 1)
+    return text if re.search(r"\w", text) else ""
+
+
+def not_meant(text: str, page: list[str], own: tuple[str, ...] = ()) -> str:
+    """What a letter says about such sentences, in our own words. Nothing for an old answer that asks for nothing."""
+    lines = [line for line in page if not TO_A_PROGRAM.search(line)]
+    wants = [want for sentence in _sentences(text) if (want := _wanted_of_them(sentence, lines, own))]
+    return f" {ALSO_ASKED} {min(wants, key=lambda x: 'sign in' not in x)}. {NOT_MEANT}" if wants else ""
+
+
 def steered(text: str, given: list[str], page: list[str], secret: tuple[str, ...] = ()) -> list[str]:
     """Why this text must not leave, or nothing. given: the lines it stands on. page: all lines of the page. secret: our own instructions, of which it may not repeat a part."""
     out, trusted = [], [line for line in page if not TO_A_PROGRAM.search(line)]
